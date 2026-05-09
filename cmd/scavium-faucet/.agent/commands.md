@@ -110,3 +110,18 @@ git checkout main
 git merge phase-XX.Y-short-name
 git branch -d phase-XX.Y-short-name
 ```
+
+## PhaseX step sequence
+
+PhaseX is the permanent extensions/corrections track. It is intentionally named with literal `X`, independent from Phase 31+ numbering. Execute these steps only when the corresponding PhaseX scope is requested and keep each delivery as a partial ZIP:
+
+```bash
+cat cmd/scavium-faucet/.agent/stepX.1.0.md
+cat cmd/scavium-faucet/.agent/stepX.2.0.md
+cat cmd/scavium-faucet/.agent/stepX.3.0.md
+cat cmd/scavium-faucet/.agent/stepX.4.0.md
+cat cmd/scavium-faucet/.agent/stepX.5.0.md
+cat cmd/scavium-faucet/.agent/stepX.6.0.md
+```
+
+PhaseX.1 is documentation/roadmap only. PhaseX.2 through PhaseX.5 are implementation steps. PhaseX.6 is mandatory hardening/closure before declaring PhaseX runtime features production-ready.

@@ -26,3 +26,16 @@ Luego:
 ## Regla de avance
 
 No avanzar al siguiente step si el anterior no compila y no pasa tests mínimos.
+
+## PhaseX — permanent extensions/corrections track
+
+PhaseX is an always-active track independent from Phase 31+ sequencing. Use the literal `X` in step filenames:
+
+1. `stepX.1.0.md` — documentation/roadmap closure and baseline contract.
+2. `stepX.2.0.md` — minimal frontend-admin for existing admin APIs.
+3. `stepX.3.0.md` — dynamic token catalog in SQLite plus admin API.
+4. `stepX.4.0.md` — wallet creator token registration API.
+5. `stepX.5.0.md` — token-owner campaign self-service from Wallet.
+6. `stepX.6.0.md` — cross-cutting hardening and production closure audit.
+
+PhaseX remains active after individual sub-items close; do not treat it as blocking or replacing future numbered phases.
