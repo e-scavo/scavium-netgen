@@ -212,6 +212,23 @@ Deferred professional-scale wallet backlog remains explicit: multi-wallet UX neg
 - App-origin policy.
 - Wallet UX contract examples.
 
+### PhaseX — Persistent Extensions Track — ACTIVE BACKLOG
+
+PhaseX is opened as a permanent extensions and correction track independent from Phase 31+ sequencing. The `X` is literal and means extensions. PhaseX can receive corrections to earlier phases and dynamic administration work without blocking future numbered phases.
+
+Initial PhaseX backlog:
+
+- **PhaseX.1 — Documentation and roadmap for dynamic extensions.** Status: opened by `docs/scavium-faucet/phasex-extensions-roadmap.md`; no runtime behavior changed.
+- **PhaseX.2 — Minimal frontend-admin for existing admin APIs.** Planned: operator UI over the already implemented bearer-token protected admin APIs.
+- **PhaseX.3 — Dynamic token catalog in SQLite plus admin API.** Planned: move beyond `SCAVIUM_FAUCET_TOKENS_JSON` while preserving legacy/default token behavior.
+- **PhaseX.4 — Wallet creator token registration API.** Planned: wallet-authenticated ERC20 creator/owner registration with replay-safe proof and durable review/audit.
+- **PhaseX.5 — Token-owner campaign self-service from Wallet.** Planned: owner-scoped campaign creation and budget controls without bypassing global faucet safety limits.
+- **PhaseX.6 — Cross-cutting hardening, docs, OpenAPI, and tests.** Planned: mandatory closure layer for audit, rollback, SQLite/fallback parity, HTTP tests, OpenAPI, and deployment consistency.
+
+Current boundary: SCAVIUM Wallet can already consume `GET /api/v1/tokens` / `GET /api/v1/faucet/tokens` and pass `token_id` to `POST /api/v1/claim`. Dynamic token registration, creator self-service, owner-managed campaigns, and admin frontend UX are PhaseX planned work, not current runtime features.
+
+See [`phasex-extensions-roadmap.md`](phasex-extensions-roadmap.md) for the maintained PhaseX contract.
+
 ### Deferred Stage 4 / professional-scale features
 
 The following remain intentionally deferred until the production single-instance SQLite faucet is mature:

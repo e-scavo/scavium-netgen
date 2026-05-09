@@ -1,0 +1,205 @@
+# PhaseX — Persistent extensions track
+
+PhaseX is the permanent extensions and correction track for `scavium-faucet`. The name is literal: `X` means **extensions** and is intentionally independent from the numbered Phase 31+ roadmap.
+
+PhaseX exists so production corrections, dynamic-administration work, and wallet-facing extension APIs can continue without blocking or being blocked by future sequential phases. It does not close Phase 30 and it does not replace the broader post-Phase-19 roadmap. It is an always-active branch of work for scoped extensions over the current production faucet.
+
+## Current PhaseX status
+
+Status: **planned / active backlog**.
+
+This document introduces the PhaseX workstream only. It does **not** implement new runtime behavior, migrations, frontend assets, API handlers, token mutability, creator self-service, or campaign self-service.
+
+The production baseline remains Phase 30 post-completion:
+
+- Public token discovery is already available through `GET /api/v1/tokens` and `GET /api/v1/faucet/tokens`.
+- Claims already accept optional `token_id` and remain backward-compatible with the default/native token path.
+- Wallet challenge/proof is already available for address-control verification on claims.
+- Admin campaign, invitation, allowlist, runtime policy, queue, metrics, and audit APIs already exist behind the bearer-token admin middleware.
+- Token registration is still config-driven through `SCAVIUM_FAUCET_TOKENS_JSON`.
+- No embedded/private admin frontend exists in this backend bundle.
+- Token-owner self-service registration and token-owner campaign creation are not implemented yet.
+
+## PhaseX invariants
+
+Every PhaseX change must preserve the production constraints already used by previous phases:
+
+1. Keep legacy/native claims working when clients omit `token_id`.
+2. Keep wallet proof optional unless a specific PhaseX endpoint requires creator/owner authorization.
+3. Keep SQLite and in-memory fallback behavior semantically aligned.
+4. Keep admin APIs protected by `SCAVIUM_FAUCET_ADMIN_TOKEN` or a future explicitly documented admin auth layer.
+5. Keep public endpoints claim-safe and avoid leaking secrets, private keys, admin tokens, raw signatures, or internal config.
+6. Make durable changes transactional where partial persistence could create orphaned tokens, campaigns, claims, budgets, or audit records.
+7. Roll back fully when durable audit for a critical mutation fails.
+8. Keep OpenAPI, API docs, configuration docs, roadmap, tests, and deployment notes synchronized with runtime behavior.
+9. Treat production config as externally managed; repository deployment files remain templates unless an operator explicitly applies generated candidates.
+10. Avoid cosmetic-only churn; each PhaseX implementation bundle must be small, complete, and auditable.
+
+## PhaseX.1 — Documentation and roadmap for dynamic extensions
+
+Goal: define the long-lived PhaseX scope and make current capability boundaries explicit.
+
+Initial deliverables:
+
+- Add this PhaseX roadmap.
+- Link PhaseX from the maintained docs index.
+- Link PhaseX from the post-Phase-19 roadmap.
+- Record that the current token catalog is public but config-driven.
+- Record that the current admin surface is API-only from this backend repository.
+- Record that token-owner registration and token-owner campaign creation are future work.
+
+Acceptance checklist:
+
+- No runtime behavior changes.
+- No new public/admin API contract is claimed as implemented.
+- Existing Phase 30 wallet integration status remains unchanged.
+- Docs clearly distinguish implemented APIs from PhaseX planned extensions.
+
+## PhaseX.2 — Minimal frontend-admin for existing admin APIs
+
+Goal: provide an operator UI for the admin APIs that already exist today, without changing their backend semantics.
+
+Expected scope:
+
+- Private admin entry point or separately built frontend-admin artifact.
+- Bearer-token based access matching the current backend admin middleware, unless a future auth model is explicitly designed.
+- Dashboard/status view backed by existing admin runtime/dashboard endpoints.
+- Runtime policy view/update/clear controls.
+- Campaign list/create/update/disable controls backed by existing campaign APIs.
+- Invitation-code and allowlist management backed by existing APIs.
+- Queue inspection plus retry/cancel controls.
+- Metrics/audit visibility where already exposed safely.
+
+Non-goals for PhaseX.2:
+
+- No token catalog mutation unless PhaseX.3 is already implemented.
+- No token-owner self-service unless PhaseX.4/PhaseX.5 are implemented.
+- No secret editing from the browser.
+- No replacement of existing deployment templates without explicit operator flow.
+
+Required validation:
+
+- Admin auth failure handling.
+- Invalid JSON / invalid method / content-type handling where frontend writes data.
+- HTTP status and `code`/`reason` display parity with backend responses.
+- Safe handling of unavailable admin endpoints.
+- No admin token persistence in repository files or public frontend bundles.
+
+## PhaseX.3 — Dynamic token catalog in SQLite plus admin API
+
+Goal: extend the config-driven Phase 17 token registry into a durable runtime-managed token catalog.
+
+Expected scope:
+
+- SQLite schema for dynamic tokens.
+- Admin APIs to create, update, disable, and list dynamic tokens.
+- Migration/import behavior from `SCAVIUM_FAUCET_TOKENS_JSON` without breaking existing deployments.
+- Runtime token lookup that merges or resolves config/default tokens and durable tokens deterministically.
+- Public token catalog continues exposing only claim-safe metadata.
+- Claim validation accepts enabled dynamic tokens and rejects disabled/unknown tokens with controlled errors.
+- In-memory fallback implements equivalent token mutation behavior for development/non-SQLite modes.
+- Durable audit entries for token mutations.
+
+Design decisions to document before implementation:
+
+- Source precedence between config-defined tokens and SQLite-defined tokens.
+- Whether config tokens are immutable, shadowable, or import-only.
+- Canonical token id format and uniqueness rules.
+- ERC20 metadata validation requirements: chain id, contract address, decimals, symbol, and amount/budget fields.
+- Rollback behavior when token mutation succeeds but audit fails.
+
+Required validation:
+
+- SQLite migrations idempotent and tolerant of partially migrated databases.
+- Duplicate token ids return controlled client errors, not 500.
+- Disabled tokens cannot be claimed.
+- Public `/api/v1/tokens` and `/api/v1/faucet/tokens` match runtime-effective token state.
+- Runtime policy and token budget enforcement remain coherent for dynamic tokens.
+
+## PhaseX.4 — Wallet creator token registration API
+
+Goal: allow token creators/owners to request or activate faucet support through a wallet-authenticated API.
+
+Expected scope:
+
+- Public or wallet-scoped registration endpoint that requires wallet proof.
+- Ownership/creator proof model for ERC20 tokens.
+- Pending/approved/rejected token registration states.
+- Admin review path unless a token can be safely auto-approved.
+- Durable audit trail for registration submissions, approvals, rejections, and ownership checks.
+- Replay-safe challenge usage that does not weaken Phase 30 claim proofs.
+
+Ownership proof options to evaluate before implementation:
+
+- Contract owner/admin read call if the token contract exposes a known ownership interface.
+- Creator/deployer proof if available from chain data or explorer/RPC support.
+- Signed ownership attestation by a configured deployer/owner address.
+- Manual admin approval when ownership cannot be proven automatically.
+
+Security requirements:
+
+- Do not trust client-submitted token metadata without chain validation where possible.
+- Do not reconstruct wallet challenge messages on the client.
+- Enforce challenge expiry and single-use consumption.
+- Keep browser origin enforcement scoped to wallet proof flows.
+- Rate-limit registration attempts by address/IP/fingerprint where existing abuse plumbing can be reused.
+
+## PhaseX.5 — Token-owner campaign self-service from Wallet
+
+Goal: let approved token owners create and manage faucet campaigns for their own enabled tokens.
+
+Expected scope:
+
+- Wallet-authenticated campaign creation/update/disable endpoints scoped to tokens the caller owns.
+- Budget configuration for owner-managed campaigns.
+- Campaign scope support: public, invite, and allowlist where safe.
+- Owner-visible campaign status and consumption metrics.
+- Admin override/disable capability remains authoritative.
+- Durable audit for owner actions and admin overrides.
+
+Design requirements:
+
+- Token owners cannot mutate campaigns for tokens they do not own.
+- Owner budgets cannot bypass global faucet safety limits.
+- Campaign budget accounting remains transactional with claim insertion and idempotency.
+- Invite/allowlist mutations remain bounded and abuse-resistant.
+- Public error messages do not reveal private campaign membership details.
+
+Required validation:
+
+- Ownership authorization tests.
+- Budget exhaustion tests.
+- Duplicate concurrent campaign creation/update tests.
+- SQLite and fallback parity tests.
+- Admin override and rollback tests.
+
+## PhaseX.6 — Cross-cutting hardening, docs, OpenAPI, and tests
+
+Goal: close PhaseX implementation gaps before any PhaseX runtime feature is declared production-ready.
+
+Required scope for every runtime PhaseX feature:
+
+- HTTP tests for auth, invalid methods, invalid JSON, invalid content-type, duplicate/concurrent errors, and expected rejection codes.
+- SQLite/store tests for migrations, rollback, idempotency, and partial persistence failures.
+- Fallback tests matching SQLite semantics.
+- OpenAPI updates for public and admin/owner endpoints.
+- API docs, configuration docs, runbook notes, deployment templates, and roadmap/index updates.
+- Observability: structured logs and safe metrics where useful.
+- Audit durability and rollback behavior for critical mutations.
+- Manual operator validation notes when behavior depends on external RPC/token contracts.
+
+## Current SCAVIUM Wallet integration guidance
+
+SCAVIUM Wallet can already integrate the implemented token-selection path without waiting for PhaseX:
+
+1. Read `GET /api/v1/tokens` or `GET /api/v1/faucet/tokens` when opening the faucet screen.
+2. Render the returned enabled tokens as selectable claim targets.
+3. Submit the selected `token_id` in `POST /api/v1/claim`.
+4. Keep the existing wallet challenge/proof flow for address-control claims.
+5. Preserve legacy/default behavior when the user does not select a token.
+
+Wallet-side token registration, token-owner campaign creation, and creator self-service must wait for PhaseX.4 and PhaseX.5 backend/API support.
+
+## Closure rule
+
+PhaseX remains active permanently. Individual PhaseX sub-items can be marked closed only when implementation, tests, documentation, OpenAPI, runtime wiring, SQLite persistence, fallback behavior, observability, audit/rollback, and deployment consistency have all been reviewed together.

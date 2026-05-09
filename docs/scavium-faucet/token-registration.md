@@ -114,3 +114,9 @@ For local or staging validation with the dev captcha provider, use the configure
 Phase 17.2 is closed for the current public testnet scope. Token registration is intentionally configuration-driven, loaded at startup, validated by runtime config parsing, and exposed through the public catalog endpoints for operator and frontend discovery.
 
 The closure does not add frontend selection, runtime admin token creation, dynamic token mutation, hot reload, or database-backed token catalogs. Those remain explicitly outside this phase so the public claim contract, deployment model, and SQLite claim history stay stable while later phases harden token-aware validation and operator controls.
+## PhaseX dynamic registration boundary
+
+As of the Phase 30 production baseline, token registration remains configuration-driven. Operators add native/ERC20 faucet assets through reviewed environment configuration, primarily `SCAVIUM_FAUCET_TOKENS_JSON`, and restart/redeploy using the documented production process. The public catalog endpoints (`GET /api/v1/tokens` and `GET /api/v1/faucet/tokens`) expose claim-safe metadata for configured assets, and claims can select a token with `token_id`.
+
+PhaseX will extend this model in later implementation bundles. Planned work includes a durable SQLite token catalog, admin token create/update/disable APIs, wallet-authenticated creator/owner registration, and token-owner campaign self-service. Until those PhaseX items are implemented and documented, token owners cannot self-register tokens through the Wallet API, and the backend bundle does not include an admin frontend for token management.
+
