@@ -537,8 +537,31 @@ func claimStatusCountsForDailyBudget(status domain.ClaimStatus) bool {
 }
 
 func validateClaimToken(cfg config.Config, tokenID string) (config.TokenConfig, error) {
-	token, ok := cfg.TokenByID(tokenID)
-	if !ok {
+	return validateClaimTokenFromList(cfg.NormalizedTokens(), cfg.DefaultTokenID, tokenID)
+}
+
+func validateClaimTokenFromList(tokens []config.TokenConfig, defaultTokenID, tokenID string) (config.TokenConfig, error) {
+	needle := strings.TrimSpace(tokenID)
+	if needle == "" {
+		needle = strings.TrimSpace(defaultTokenID)
+		if needle == "" {
+			needle = "native"
+		}
+	}
+	var token config.TokenConfig
+	found := false
+	for _, candidate := range tokens {
+		if candidate.ID == needle {
+			token = candidate
+			found = true
+			break
+		}
+	}
+	if !found && strings.TrimSpace(tokenID) == "" && len(tokens) > 0 {
+		token = tokens[0]
+		found = true
+	}
+	if !found {
 		return config.TokenConfig{}, claimError(ErrClaimRejected, "invalid_token")
 	}
 	if token.ID == "" || token.Symbol == "" || !domain.IsValidTokenType(token.Type) {
@@ -646,4 +669,37 @@ func (s *InMemoryReadService) verifyOptionalWalletProofLocked(request ClaimReque
 	c.ConsumedAt = &now
 	s.walletChallenges[c.ID] = c
 	return nil
+}
+
+// TokenRegistrationRequest is submitted by wallets to request admin review of a token.
+type TokenRegistrationRequest struct {
+	OwnerAddress      common.Address
+	TokenID           string
+	Symbol            string
+	Name              string
+	Type              domain.TokenType
+	Address           common.Address
+	Decimals          int
+	AmountWei         *big.Int
+	DailyBudgetWei    *big.Int
+	WalletChallengeID string
+	WalletSignature   string
+	RemoteIP          string
+	Fingerprint       string
+}
+
+// VerifyWalletProof verifies and consumes a wallet challenge for in-memory wallet APIs.
+func (s *InMemoryReadService) VerifyWalletProof(_ context.Context, address common.Address, challengeID, signature string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.verifyOptionalWalletProofLocked(ClaimRequest{Address: address, WalletChallengeID: challengeID, WalletSignature: signature})
+}
+
+// SubmitTokenRegistration validates wallet proof for in-memory fallback; durable review state is unavailable.
+func (s *InMemoryReadService) SubmitTokenRegistration(ctx context.Context, req TokenRegistrationRequest) (domain.FaucetTokenRegistration, error) {
+	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	now := s.now().UTC()
+	return domain.FaucetTokenRegistration{ID: "inmemory", TokenID: strings.TrimSpace(req.TokenID), Symbol: strings.TrimSpace(req.Symbol), Name: strings.TrimSpace(req.Name), Type: req.Type, Address: req.Address, Decimals: req.Decimals, AmountWei: copyBigInt(req.AmountWei), DailyBudgetWei: copyBigIntOrNil(req.DailyBudgetWei), OwnerAddress: req.OwnerAddress, Status: domain.TokenRegistrationPending, WalletChallengeID: strings.TrimSpace(req.WalletChallengeID), CreatedAt: now, UpdatedAt: now}, nil
 }

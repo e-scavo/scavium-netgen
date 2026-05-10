@@ -821,3 +821,30 @@ The embedded public frontend now consumes the Phase 25 address status and histor
 This is a client-side UX addition only. The backend API contracts remain unchanged: claim creation, claim lookup, status, token catalog, address status, address history, normalized error envelopes, request IDs, admin authentication, and alias routes keep their documented behavior. The frontend renders only the public-safe fields returned by those endpoints and never displays idempotency keys, captcha tokens, fingerprints, raw abuse signals, private blocklist notes, or admin-only queue/audit metadata.
 
 Explorer links in the claim result and history panels are optional. The browser renders them only when `explorer_tx_url` is an absolute HTTP(S) template with a `{txHash}` placeholder and the claim contains a valid 32-byte EVM transaction hash. Missing, relative, non-HTTP(S), or malformed values result in no link.
+
+## PhaseX admin/frontend and dynamic-token APIs
+
+### Admin frontend
+
+`GET /admin/` serves the minimal private Faucet admin UI. The frontend stores the operator bearer token only in browser `sessionStorage` and calls admin APIs with `Authorization: Bearer <SCAVIUM_FAUCET_ADMIN_TOKEN>`.
+
+### Dynamic token admin APIs
+
+All endpoints require admin bearer auth:
+
+- `GET /api/v1/admin/tokens?include_disabled=true` lists runtime-managed tokens.
+- `POST /api/v1/admin/tokens` creates a runtime-managed token.
+- `PUT /api/v1/admin/tokens/{id}` updates mutable token metadata/configuration.
+- `POST /api/v1/admin/tokens/{id}/disable` disables a runtime-managed token.
+- `GET /api/v1/admin/token-registrations?status=pending` lists wallet-submitted token registrations.
+- `POST /api/v1/admin/token-registrations/{id}/review` accepts `{ "status": "approved" | "rejected", "reason": "..." }`.
+
+Config-backed tokens remain supported and take precedence over dynamic tokens with the same `id`.
+
+### Wallet token registration and owner campaigns
+
+- `POST /api/v1/wallet/tokens/register` submits a pending token registration. It requires `owner_address`, token metadata, `wallet_challenge_id`, and `wallet_signature` from the existing Phase 30 challenge flow.
+- `GET /api/v1/wallet/campaigns?owner_address=0x...` lists owner-scoped campaigns.
+- `POST /api/v1/wallet/campaigns` creates an owner-scoped campaign and requires wallet proof.
+
+Browser wallets must satisfy the configured wallet origin policy. Desktop/mobile clients without an `Origin` header continue to work with Phase 30 semantics.

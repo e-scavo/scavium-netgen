@@ -60,6 +60,15 @@ type runtimePolicyProvider interface {
 	GetRuntimePolicy(ctx context.Context) (domain.RuntimePolicy, error)
 }
 
+type faucetTokenCatalogStore interface {
+	ListFaucetTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error)
+	GetFaucetToken(ctx context.Context, id string) (domain.FaucetTokenCatalogEntry, error)
+}
+
+func dynamicTokenToConfig(token domain.FaucetTokenCatalogEntry) config.TokenConfig {
+	return config.TokenConfig{ID: token.ID, Symbol: token.Symbol, Type: token.Type, Address: token.Address, Decimals: token.Decimals, AmountWei: copyBigInt(token.AmountWei), DailyBudgetWei: copyBigIntOrNil(token.DailyBudgetWei)}
+}
+
 // PersistentReadService implements ReadService using durable stores.
 type PersistentReadService struct {
 	modeMu          sync.RWMutex
@@ -127,6 +136,40 @@ func (s *PersistentReadService) SetCampaignStore(store domain.CampaignStore) {
 	s.campaigns = store
 }
 
+func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.TokenConfig, error) {
+	base := s.cfg.NormalizedTokens()
+	store, ok := s.claims.(faucetTokenCatalogStore)
+	if !ok {
+		return base, nil
+	}
+	dynamic, err := store.ListFaucetTokens(ctx, false, 500, 0)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]struct{}{}
+	for _, token := range base {
+		seen[token.ID] = struct{}{}
+	}
+	for _, token := range dynamic {
+		if !token.Enabled {
+			continue
+		}
+		if _, exists := seen[token.ID]; exists {
+			continue
+		}
+		base = append(base, dynamicTokenToConfig(token))
+	}
+	return base, nil
+}
+
+func (s *PersistentReadService) runtimeTokenByID(ctx context.Context, tokenID string) (config.TokenConfig, error) {
+	tokens, err := s.runtimeTokens(ctx)
+	if err != nil {
+		return config.TokenConfig{}, err
+	}
+	return validateClaimTokenFromList(tokens, s.cfg.DefaultTokenID, tokenID)
+}
+
 // SetFaucetMode updates the live operational faucet mode. It is used by the
 // admin control plane and intentionally only changes runtime behavior; it does
 // not persist configuration or alter public API contracts.
@@ -162,7 +205,11 @@ func (s *PersistentReadService) Config(ctx context.Context) (ConfigResponse, err
 		amountWei = s.cfg.AmountWei.String()
 	}
 
-	tokens := tokenResponsesWithRuntimePolicy(s.cfg.NormalizedTokens(), policy)
+	runtimeTokens, err := s.runtimeTokens(ctx)
+	if err != nil {
+		return ConfigResponse{}, err
+	}
+	tokens := tokenResponsesWithRuntimePolicy(runtimeTokens, policy)
 	return ConfigResponse{
 		NetworkName:         s.cfg.NetworkName,
 		ChainID:             s.cfg.ChainID,
@@ -200,7 +247,11 @@ func (s *PersistentReadService) Tokens(ctx context.Context) ([]TokenResponse, er
 	if err != nil {
 		return nil, err
 	}
-	return tokenResponsesWithRuntimePolicy(s.cfg.NormalizedTokens(), policy), nil
+	tokens, err := s.runtimeTokens(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return tokenResponsesWithRuntimePolicy(tokens, policy), nil
 }
 
 func (s *PersistentReadService) AddressStatus(ctx context.Context, address common.Address) (AddressStatusResponse, error) {
@@ -324,7 +375,10 @@ func (s *PersistentReadService) AddressHistory(ctx context.Context, address comm
 }
 
 func (s *PersistentReadService) tokenStatuses(ctx context.Context, address common.Address) ([]TokenStatus, error) {
-	tokens := s.cfg.NormalizedTokens()
+	tokens, err := s.runtimeTokens(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]TokenStatus, 0, len(tokens))
 	for _, token := range tokens {
 		remaining, nextEligible, err := s.cooldown(ctx, address, token.ID)
@@ -464,7 +518,7 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		return ClaimResponse{}, claimError(ErrFaucetUnavailable, fmt.Sprintf("faucet mode is %s", modeStatus))
 	}
 
-	token, err := validateClaimToken(s.cfg, request.TokenID)
+	token, err := s.runtimeTokenByID(ctx, request.TokenID)
 	if err != nil {
 		s.recordAbuseSignal(ctx, request, domain.AbuseSignalInvalidToken, "", "invalid_token", 0)
 		return ClaimResponse{}, err
@@ -1051,4 +1105,40 @@ func (s *PersistentReadService) enforceCampaign(ctx context.Context, request Cla
 		}
 	}
 	return campaign, inviteCode, nil
+}
+
+type tokenRegistrationStore interface {
+	CreateTokenRegistration(ctx context.Context, registration domain.FaucetTokenRegistration) (domain.FaucetTokenRegistration, error)
+}
+
+// VerifyWalletProof verifies and consumes a Phase 30 wallet challenge for non-claim wallet APIs.
+func (s *PersistentReadService) VerifyWalletProof(ctx context.Context, address common.Address, challengeID, signature string) error {
+	return s.verifyOptionalWalletProof(ctx, ClaimRequest{Address: address, WalletChallengeID: challengeID, WalletSignature: signature})
+}
+
+// SubmitTokenRegistration persists a pending wallet-authenticated token registration request.
+func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req TokenRegistrationRequest) (domain.FaucetTokenRegistration, error) {
+	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	store, ok := s.claims.(tokenRegistrationStore)
+	if !ok {
+		return domain.FaucetTokenRegistration{}, errors.New("token registration store unavailable")
+	}
+	id, err := randomID("tokreg")
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	now := s.now().UTC()
+	reg := domain.FaucetTokenRegistration{ID: id, TokenID: strings.TrimSpace(req.TokenID), Symbol: strings.TrimSpace(req.Symbol), Name: strings.TrimSpace(req.Name), Type: req.Type, Address: req.Address, Decimals: req.Decimals, AmountWei: copyBigInt(req.AmountWei), DailyBudgetWei: copyBigIntOrNil(req.DailyBudgetWei), OwnerAddress: req.OwnerAddress, Status: domain.TokenRegistrationPending, WalletChallengeID: strings.TrimSpace(req.WalletChallengeID), RemoteIP: strings.TrimSpace(req.RemoteIP), Fingerprint: strings.TrimSpace(req.Fingerprint), CreatedAt: now, UpdatedAt: now}
+	if reg.TokenID == "" || reg.Symbol == "" || !domain.IsValidTokenType(reg.Type) || reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || reg.OwnerAddress == (common.Address{}) {
+		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
+	}
+	if reg.Type == domain.TokenTypeERC20 && reg.Address == (common.Address{}) {
+		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
+	}
+	if reg.Decimals < 0 {
+		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
+	}
+	return store.CreateTokenRegistration(ctx, reg)
 }

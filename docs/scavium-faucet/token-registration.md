@@ -120,3 +120,14 @@ As of the Phase 30 production baseline, token registration remains configuration
 
 PhaseX will extend this model in later implementation bundles. Planned work includes a durable SQLite token catalog, admin token create/update/disable APIs, wallet-authenticated creator/owner registration, and token-owner campaign self-service. Until those PhaseX items are implemented and documented, token owners cannot self-register tokens through the Wallet API, and the backend bundle does not include an admin frontend for token management.
 
+
+## Implemented PhaseX flow
+
+Token registration is now a two-step flow:
+
+1. Wallet obtains a challenge from `POST /api/v1/wallet/challenge` and signs the server-provided message exactly as returned.
+2. Wallet submits `POST /api/v1/wallet/tokens/register` with token metadata, `owner_address`, `wallet_challenge_id`, and `wallet_signature`.
+
+Submissions are stored as `pending` in SQLite. Admins review them via `GET /api/v1/admin/token-registrations` and `POST /api/v1/admin/token-registrations/{id}/review`. Approval creates an enabled runtime-managed token in `faucet_tokens`; rejection records the reason and does not expose the token publicly.
+
+The public token list stays claim-safe: `/api/v1/tokens` and `/api/v1/faucet/tokens` expose enabled config-backed tokens plus enabled dynamic tokens. Config-backed IDs take precedence.

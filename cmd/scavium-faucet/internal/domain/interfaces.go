@@ -12,6 +12,24 @@ import (
 // ErrNotFound reports that a requested persisted domain record does not exist.
 var ErrNotFound = errors.New("not found")
 
+// FaucetTokenCatalogStore persists runtime-managed faucet tokens.
+type FaucetTokenCatalogStore interface {
+	CreateFaucetToken(ctx context.Context, token FaucetTokenCatalogEntry) (FaucetTokenCatalogEntry, error)
+	UpdateFaucetToken(ctx context.Context, token FaucetTokenCatalogEntry) (FaucetTokenCatalogEntry, error)
+	GetFaucetToken(ctx context.Context, id string) (FaucetTokenCatalogEntry, error)
+	ListFaucetTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]FaucetTokenCatalogEntry, error)
+	SetFaucetTokenEnabled(ctx context.Context, id string, enabled bool) error
+	DeleteFaucetToken(ctx context.Context, id string) error
+}
+
+// FaucetTokenRegistrationStore persists wallet-authenticated token submissions.
+type FaucetTokenRegistrationStore interface {
+	CreateTokenRegistration(ctx context.Context, registration FaucetTokenRegistration) (FaucetTokenRegistration, error)
+	GetTokenRegistration(ctx context.Context, id string) (FaucetTokenRegistration, error)
+	ListTokenRegistrations(ctx context.Context, status TokenRegistrationStatus, limit, offset int) ([]FaucetTokenRegistration, error)
+	SetTokenRegistrationStatus(ctx context.Context, id string, status TokenRegistrationStatus, reason string) (FaucetTokenRegistration, error)
+}
+
 // ClaimStore persists claims and claim state transitions.
 type ClaimStore interface {
 	CreateClaim(ctx context.Context, claim Claim) (Claim, error)

@@ -26,6 +26,9 @@ func Handler() http.Handler {
 		if path == "" {
 			path = "index.html"
 		}
+		if path == "admin" || path == "admin/" {
+			path = "admin/index.html"
+		}
 		if info, err := fs.Stat(sub, path); err == nil && !info.IsDir() {
 			fileServer.ServeHTTP(w, r)
 			return

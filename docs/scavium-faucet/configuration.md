@@ -266,3 +266,7 @@ Use `GET /api/v1/admin/policy`, `PUT /api/v1/admin/policy`, and `DELETE /api/v1/
 ## Phase 30 wallet integration configuration
 
 Phase 30 introduces optional wallet proof fields on the existing claim request plus `POST /api/v1/wallet/challenge` and `/api/v1/faucet/wallet/challenge`. No private keys, production origins, wallet secrets, or RPC credentials are added to configuration. `SCAVIUM_FAUCET_WALLET_ALLOWED_ORIGINS` is the only new operator setting, is optional, rejects wildcard values, and uses exact string matching.
+
+## PhaseX dynamic token configuration
+
+`SCAVIUM_FAUCET_TOKENS_JSON` remains supported and is still the safest bootstrap path for native/default tokens. Runtime-managed tokens live in SQLite table `faucet_tokens` and are managed by admin APIs. When a config token and dynamic token share the same `id`, the config token wins to preserve deployment rollback safety.

@@ -52,6 +52,7 @@ type senderBundle struct {
 
 type walletRuntimeProvider struct {
 	cfg           config.Config
+	catalog       domain.FaucetTokenCatalogStore
 	client        chain.ChainClient
 	pendingNoncer chain.PendingNonceClient
 	caller        chain.ContractCaller
@@ -115,7 +116,7 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 			WalletAllowedOrigins:  cfg.WalletAllowedOrigins,
 			Logger:                logger,
 			Metrics:               metrics,
-			WalletRuntimeProvider: newWalletRuntimeProvider(cfg, senderBundle),
+			WalletRuntimeProvider: newWalletRuntimeProvider(cfg, senderBundle, store),
 		}),
 		ctx:    ctx,
 		cancel: cancel,
@@ -266,13 +267,13 @@ func newSender(ctx context.Context, cfg config.Config) (senderBundle, error) {
 	}, nil
 }
 
-func newWalletRuntimeProvider(cfg config.Config, bundle senderBundle) httpapi.WalletRuntimeProvider {
+func newWalletRuntimeProvider(cfg config.Config, bundle senderBundle, catalog domain.FaucetTokenCatalogStore) httpapi.WalletRuntimeProvider {
 	if cfg.DryRun || bundle.chainClient == nil || bundle.signer == nil {
-		return walletRuntimeProvider{cfg: cfg}
+		return walletRuntimeProvider{cfg: cfg, catalog: catalog}
 	}
 	caller, _ := bundle.chainClient.(chain.ContractCaller)
 	pendingNoncer, _ := bundle.chainClient.(chain.PendingNonceClient)
-	return walletRuntimeProvider{cfg: cfg, client: bundle.chainClient, pendingNoncer: pendingNoncer, caller: caller, signer: bundle.signer}
+	return walletRuntimeProvider{cfg: cfg, catalog: catalog, client: bundle.chainClient, pendingNoncer: pendingNoncer, caller: caller, signer: bundle.signer}
 }
 
 func (p walletRuntimeProvider) WalletRuntime(ctx context.Context) httpapi.AdminWalletRuntime {
@@ -303,6 +304,21 @@ func (p walletRuntimeProvider) WalletRuntime(ctx context.Context) httpapi.AdminW
 	}
 
 	tokens := p.cfg.NormalizedTokens()
+	if p.catalog != nil {
+		dynamic, err := p.catalog.ListFaucetTokens(ctx, false, 500, 0)
+		if err == nil {
+			seen := map[string]struct{}{}
+			for _, token := range tokens {
+				seen[token.ID] = struct{}{}
+			}
+			for _, token := range dynamic {
+				if _, exists := seen[token.ID]; exists {
+					continue
+				}
+				tokens = append(tokens, config.TokenConfig{ID: token.ID, Symbol: token.Symbol, Type: token.Type, Address: token.Address, Decimals: token.Decimals, AmountWei: token.AmountWei, DailyBudgetWei: token.DailyBudgetWei})
+			}
+		}
+	}
 	snapshot.Tokens = make([]httpapi.AdminWalletTokenRuntime, 0, len(tokens))
 	for _, token := range tokens {
 		tr := httpapi.AdminWalletTokenRuntime{

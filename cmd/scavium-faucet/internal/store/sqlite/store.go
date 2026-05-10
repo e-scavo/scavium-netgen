@@ -1859,9 +1859,9 @@ func (s *Store) CreateCampaign(ctx context.Context, campaign domain.Campaign) (d
 		budget = campaign.BudgetWei.String()
 	}
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO campaigns (id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt))
+		INSERT INTO campaigns (id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt))
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -1892,9 +1892,9 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	}
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE campaigns
-		SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, created_at = ?, updated_at = ?
+		SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, owner_address = ?, created_at = ?, updated_at = ?
 		WHERE id = ?
-	`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), campaign.ID)
+	`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), campaign.ID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -1906,7 +1906,7 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 }
 
 func (s *Store) GetCampaign(ctx context.Context, id string) (domain.Campaign, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, created_at, updated_at FROM campaigns WHERE id = ?`, strings.TrimSpace(id))
+	row := s.db.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, strings.TrimSpace(id))
 	return scanCampaign(row)
 }
 
@@ -1917,7 +1917,7 @@ func (s *Store) ListCampaigns(ctx context.Context, limit, offset int) ([]domain.
 	if offset < 0 {
 		offset = 0
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, created_at, updated_at FROM campaigns ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?`, limit, offset)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -2127,10 +2127,10 @@ func (s *Store) CampaignUsage(ctx context.Context, campaignID string, statuses [
 type campaignScanner interface{ Scan(dest ...any) error }
 
 func scanCampaign(scanner campaignScanner) (domain.Campaign, error) {
-	var id, name, tokenID, scope, budget, createdAt, updatedAt string
+	var id, name, tokenID, scope, budget, ownerAddress, createdAt, updatedAt string
 	var enabled int
 	var startsAt, endsAt sql.NullString
-	if err := scanner.Scan(&id, &name, &tokenID, &scope, &budget, &enabled, &startsAt, &endsAt, &createdAt, &updatedAt); err != nil {
+	if err := scanner.Scan(&id, &name, &tokenID, &scope, &budget, &enabled, &startsAt, &endsAt, &ownerAddress, &createdAt, &updatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return domain.Campaign{}, ErrNotFound
 		}
@@ -2167,7 +2167,11 @@ func scanCampaign(scanner campaignScanner) (domain.Campaign, error) {
 		}
 		b = v
 	}
-	return domain.Campaign{ID: id, Name: name, TokenID: tokenID, Scope: domain.CampaignScope(scope), BudgetWei: b, Enabled: enabled != 0, StartsAt: starts, EndsAt: ends, CreatedAt: created, UpdatedAt: updated}, nil
+	campaign := domain.Campaign{ID: id, Name: name, TokenID: tokenID, Scope: domain.CampaignScope(scope), BudgetWei: b, Enabled: enabled != 0, StartsAt: starts, EndsAt: ends, CreatedAt: created, UpdatedAt: updated}
+	if common.IsHexAddress(ownerAddress) {
+		campaign.OwnerAddress = common.HexToAddress(ownerAddress)
+	}
+	return campaign, nil
 }
 
 func scanInvitationCode(scanner campaignScanner) (domain.InvitationCode, error) {
@@ -2323,4 +2327,250 @@ func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address c
 	}
 	c.ConsumedAt = &consumed
 	return c, nil
+}
+
+// CreateFaucetToken inserts a runtime-managed token. Config tokens with the
+// same id remain authoritative in service-layer precedence, but duplicate
+// dynamic ids are rejected by SQLite.
+func (s *Store) CreateFaucetToken(ctx context.Context, token domain.FaucetTokenCatalogEntry) (domain.FaucetTokenCatalogEntry, error) {
+	if token.CreatedAt.IsZero() {
+		token.CreatedAt = time.Now().UTC()
+	}
+	if token.UpdatedAt.IsZero() {
+		token.UpdatedAt = token.CreatedAt
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO faucet_tokens (id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, strings.TrimSpace(token.ID), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.CreatedAt), formatTime(token.UpdatedAt))
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	return s.GetFaucetToken(ctx, token.ID)
+}
+
+// UpdateFaucetToken replaces mutable metadata for a runtime-managed token.
+func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenCatalogEntry) (domain.FaucetTokenCatalogEntry, error) {
+	if token.UpdatedAt.IsZero() {
+		token.UpdatedAt = time.Now().UTC()
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = ?, metadata = ?, updated_at = ? WHERE id = ?`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID))
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return domain.FaucetTokenCatalogEntry{}, ErrNotFound
+	}
+	return s.GetFaucetToken(ctx, token.ID)
+}
+
+func (s *Store) GetFaucetToken(ctx context.Context, id string) (domain.FaucetTokenCatalogEntry, error) {
+	row := s.db.QueryRowContext(ctx, `SELECT id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at FROM faucet_tokens WHERE id = ?`, strings.TrimSpace(id))
+	return scanFaucetToken(row)
+}
+
+func (s *Store) ListFaucetTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	query := `SELECT id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at FROM faucet_tokens`
+	args := []any{}
+	if !includeDisabled {
+		query += ` WHERE enabled = 1`
+	}
+	query += ` ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?`
+	args = append(args, limit, offset)
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.FaucetTokenCatalogEntry{}
+	for rows.Next() {
+		token, err := scanFaucetToken(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, token)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) SetFaucetTokenEnabled(ctx context.Context, id string, enabled bool) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = ?, updated_at = ? WHERE id = ?`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id))
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) DeleteFaucetToken(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM faucet_tokens WHERE id = ?`, strings.TrimSpace(id))
+	return err
+}
+
+func (s *Store) CreateTokenRegistration(ctx context.Context, registration domain.FaucetTokenRegistration) (domain.FaucetTokenRegistration, error) {
+	if registration.CreatedAt.IsZero() {
+		registration.CreatedAt = time.Now().UTC()
+	}
+	if registration.UpdatedAt.IsZero() {
+		registration.UpdatedAt = registration.CreatedAt
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, registration.ID, registration.TokenID, registration.Symbol, registration.Name, string(registration.Type), tokenAddressHex(registration.Address), registration.Decimals, bigString(registration.AmountWei), bigString(registration.DailyBudgetWei), registration.OwnerAddress.Hex(), string(registration.Status), registration.Reason, registration.WalletChallengeID, registration.RemoteIP, registration.Fingerprint, formatTime(registration.CreatedAt), formatTime(registration.UpdatedAt))
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	return s.GetTokenRegistration(ctx, registration.ID)
+}
+
+func (s *Store) GetTokenRegistration(ctx context.Context, id string) (domain.FaucetTokenRegistration, error) {
+	row := s.db.QueryRowContext(ctx, `SELECT id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at FROM token_registrations WHERE id = ?`, strings.TrimSpace(id))
+	return scanTokenRegistration(row)
+}
+
+func (s *Store) ListTokenRegistrations(ctx context.Context, status domain.TokenRegistrationStatus, limit, offset int) ([]domain.FaucetTokenRegistration, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	query := `SELECT id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at FROM token_registrations`
+	args := []any{}
+	if status != "" {
+		query += ` WHERE status = ?`
+		args = append(args, string(status))
+	}
+	query += ` ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?`
+	args = append(args, limit, offset)
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.FaucetTokenRegistration{}
+	for rows.Next() {
+		reg, err := scanTokenRegistration(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, reg)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) SetTokenRegistrationStatus(ctx context.Context, id string, status domain.TokenRegistrationStatus, reason string) (domain.FaucetTokenRegistration, error) {
+	res, err := s.db.ExecContext(ctx, `UPDATE token_registrations SET status = ?, reason = ?, updated_at = ? WHERE id = ?`, string(status), strings.TrimSpace(reason), formatTime(time.Now().UTC()), strings.TrimSpace(id))
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return domain.FaucetTokenRegistration{}, ErrNotFound
+	}
+	return s.GetTokenRegistration(ctx, id)
+}
+
+type faucetTokenScanner interface{ Scan(dest ...any) error }
+
+func scanFaucetToken(scanner faucetTokenScanner) (domain.FaucetTokenCatalogEntry, error) {
+	var t domain.FaucetTokenCatalogEntry
+	var typ, addr, amount, budget, owner, created, updated string
+	var enabled int
+	if err := scanner.Scan(&t.ID, &t.Symbol, &t.Name, &typ, &addr, &t.Decimals, &amount, &budget, &enabled, &owner, &t.Source, &t.Metadata, &created, &updated); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.FaucetTokenCatalogEntry{}, ErrNotFound
+		}
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	t.Type = domain.TokenType(typ)
+	if common.IsHexAddress(addr) {
+		t.Address = common.HexToAddress(addr)
+	}
+	if common.IsHexAddress(owner) {
+		t.OwnerAddress = common.HexToAddress(owner)
+	}
+	var err error
+	t.AmountWei, err = parseOptionalBig(amount, true)
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	t.DailyBudgetWei, err = parseOptionalBig(budget, false)
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	t.Enabled = enabled != 0
+	t.CreatedAt, err = parseTime(created)
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	t.UpdatedAt, err = parseTime(updated)
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	return t, nil
+}
+
+func scanTokenRegistration(scanner faucetTokenScanner) (domain.FaucetTokenRegistration, error) {
+	var r domain.FaucetTokenRegistration
+	var typ, addr, amount, budget, owner, status, created, updated string
+	if err := scanner.Scan(&r.ID, &r.TokenID, &r.Symbol, &r.Name, &typ, &addr, &r.Decimals, &amount, &budget, &owner, &status, &r.Reason, &r.WalletChallengeID, &r.RemoteIP, &r.Fingerprint, &created, &updated); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.FaucetTokenRegistration{}, ErrNotFound
+		}
+		return domain.FaucetTokenRegistration{}, err
+	}
+	r.Type = domain.TokenType(typ)
+	if common.IsHexAddress(addr) {
+		r.Address = common.HexToAddress(addr)
+	}
+	if common.IsHexAddress(owner) {
+		r.OwnerAddress = common.HexToAddress(owner)
+	}
+	var err error
+	r.AmountWei, err = parseOptionalBig(amount, true)
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	r.DailyBudgetWei, err = parseOptionalBig(budget, false)
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	r.Status = domain.TokenRegistrationStatus(status)
+	r.CreatedAt, err = parseTime(created)
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	r.UpdatedAt, err = parseTime(updated)
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	return r, nil
+}
+
+func bigString(v *big.Int) string {
+	if v == nil {
+		return ""
+	}
+	return v.String()
+}
+
+func parseOptionalBig(text string, required bool) (*big.Int, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		if required {
+			return nil, errors.New("big integer is required")
+		}
+		return nil, nil
+	}
+	v, ok := new(big.Int).SetString(text, 10)
+	if !ok {
+		return nil, fmt.Errorf("invalid big integer: %s", text)
+	}
+	return v, nil
 }

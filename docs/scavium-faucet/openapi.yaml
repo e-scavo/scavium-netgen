@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: SCAVIUM Faucet API
-  version: phase-30
+  version: phase-x
   description: |
     Lightweight maintained contract for the implemented SCAVIUM Faucet HTTP API.
     This document mirrors real code and intentionally avoids generator dependencies.
@@ -265,6 +265,103 @@ paths:
       summary: Admin wallet visibility
       responses:
         '200': { description: Operator-safe wallet state }
+  /api/v1/wallet/tokens/register:
+    post:
+      summary: Submit a wallet-authenticated token registration for admin review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '202': { description: Token registration accepted for review }
+        '400': { description: Invalid token registration or wallet proof }
+  /api/v1/wallet/campaigns:
+    get:
+      summary: List owner-scoped campaigns
+      parameters:
+        - name: owner_address
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Owner campaign list }
+    post:
+      summary: Create an owner-scoped campaign with wallet proof
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Owner campaign created }
+        '401': { description: Invalid wallet proof }
+  /api/v1/admin/tokens:
+    get:
+      security: [ { bearerAuth: [] } ]
+      summary: List runtime-managed faucet tokens
+      responses:
+        '200': { description: Runtime-managed token list }
+    post:
+      security: [ { bearerAuth: [] } ]
+      summary: Create a runtime-managed faucet token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Token created }
+        '400': { description: Invalid token }
+  /api/v1/admin/tokens/{id}:
+    put:
+      security: [ { bearerAuth: [] } ]
+      summary: Update a runtime-managed faucet token
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Token updated }
+  /api/v1/admin/tokens/{id}/disable:
+    post:
+      security: [ { bearerAuth: [] } ]
+      summary: Disable a runtime-managed faucet token
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Token disabled }
+  /api/v1/admin/token-registrations:
+    get:
+      security: [ { bearerAuth: [] } ]
+      summary: List wallet token registration submissions
+      responses:
+        '200': { description: Token registrations }
+  /api/v1/admin/token-registrations/{id}/review:
+    post:
+      security: [ { bearerAuth: [] } ]
+      summary: Approve or reject a wallet token registration
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Token registration reviewed }
 components:
   securitySchemes:
     bearerAuth:

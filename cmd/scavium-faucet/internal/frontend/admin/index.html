@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SCAVIUM Faucet Admin</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:0;background:#0b1020;color:#eef2ff}main{max-width:1100px;margin:auto;padding:24px}section{background:#111936;border:1px solid #26345f;border-radius:14px;padding:16px;margin:16px 0}input,textarea,select,button{font:inherit;border-radius:8px;border:1px solid #3a4a7a;padding:8px;background:#0b1020;color:#eef2ff}button{cursor:pointer;background:#3157d5;border-color:#3157d5}pre{white-space:pre-wrap;background:#070b16;padding:12px;border-radius:10px;overflow:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.muted{color:#aab4d8}.danger{color:#ffb4b4}</style>
+</head>
+<body>
+<main>
+  <h1>SCAVIUM Faucet Admin</h1>
+  <p class="muted">Private UI over existing admin APIs. Tokens are stored only in this browser session.</p>
+  <section>
+    <label>Admin bearer token <input id="token" type="password" autocomplete="off" placeholder="SCAVIUM_FAUCET_ADMIN_TOKEN"></label>
+    <button id="saveToken">Use token</button>
+    <span id="authStatus" class="muted"></span>
+  </section>
+  <section class="grid">
+    <button data-load="/api/v1/admin/dashboard">Dashboard</button>
+    <button data-load="/api/v1/admin/runtime">Runtime</button>
+    <button data-load="/api/v1/admin/wallet">Wallet</button>
+    <button data-load="/api/v1/admin/queue">Queue</button>
+    <button data-load="/api/v1/admin/campaigns">Campaigns</button>
+    <button data-load="/api/v1/admin/tokens?include_disabled=true">Dynamic tokens</button>
+    <button data-load="/api/v1/admin/token-registrations">Token registrations</button>
+    <button data-load="/api/v1/admin/audit">Audit</button>
+  </section>
+  <section>
+    <h2>Create / update dynamic token</h2>
+    <div class="grid">
+      <input id="tokId" placeholder="id">
+      <input id="tokSymbol" placeholder="symbol">
+      <input id="tokName" placeholder="name">
+      <select id="tokType"><option value="erc20">erc20</option><option value="native">native</option></select>
+      <input id="tokAddress" placeholder="erc20 address">
+      <input id="tokDecimals" type="number" value="18" placeholder="decimals">
+      <input id="tokAmount" placeholder="amount_wei">
+      <input id="tokBudget" placeholder="daily_budget_wei optional">
+      <input id="tokOwner" placeholder="owner address optional">
+    </div>
+    <p><button id="createToken">Create token</button> <button id="updateToken">Update token by id</button></p>
+  </section>
+  <section>
+    <h2>Create campaign</h2>
+    <div class="grid">
+      <input id="campId" placeholder="id">
+      <input id="campName" placeholder="name">
+      <input id="campToken" placeholder="token_id">
+      <select id="campScope"><option>public</option><option>invite</option><option>allowlist</option></select>
+      <input id="campBudget" placeholder="budget_wei optional">
+    </div>
+    <p><button id="createCampaign">Create campaign</button></p>
+  </section>
+  <section><h2>Response</h2><pre id="out">Ready.</pre></section>
+</main>
+<script src="/admin/admin.js"></script>
+</body>
+</html>

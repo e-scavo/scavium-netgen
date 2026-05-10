@@ -156,14 +156,15 @@ type SetModeRequest struct {
 
 // CampaignRequest is the admin body for creating campaigns.
 type CampaignRequest struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	TokenID   string `json:"token_id"`
-	Scope     string `json:"scope"`
-	BudgetWei string `json:"budget_wei"`
-	Enabled   bool   `json:"enabled"`
-	StartsAt  string `json:"starts_at"`
-	EndsAt    string `json:"ends_at"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	TokenID      string `json:"token_id"`
+	Scope        string `json:"scope"`
+	BudgetWei    string `json:"budget_wei"`
+	Enabled      bool   `json:"enabled"`
+	StartsAt     string `json:"starts_at"`
+	EndsAt       string `json:"ends_at"`
+	OwnerAddress string `json:"owner_address"`
 }
 
 // InvitationCodeRequest is the admin body for creating invitation codes.
@@ -299,17 +300,19 @@ type ModeController interface {
 
 // InMemoryAdminService is a standalone in-memory implementation of AdminService.
 type InMemoryAdminService struct {
-	mu            sync.RWMutex
-	mode          string
-	claims        map[string]domain.Claim
-	blocklist     *abuse.Blocklist
-	auditLog      *AuditLog
-	modeCtl       ModeController
-	runtimePolicy domain.RuntimePolicy
-	campaigns     map[string]domain.Campaign
-	invitations   map[string]domain.InvitationCode
-	allowlist     map[string]map[string]domain.CampaignAllowlistEntry
-	now           func() time.Time
+	mu                 sync.RWMutex
+	mode               string
+	claims             map[string]domain.Claim
+	blocklist          *abuse.Blocklist
+	auditLog           *AuditLog
+	modeCtl            ModeController
+	runtimePolicy      domain.RuntimePolicy
+	campaigns          map[string]domain.Campaign
+	invitations        map[string]domain.InvitationCode
+	allowlist          map[string]map[string]domain.CampaignAllowlistEntry
+	dynamicTokens      map[string]domain.FaucetTokenCatalogEntry
+	tokenRegistrations map[string]domain.FaucetTokenRegistration
+	now                func() time.Time
 }
 
 // SQLiteReadAdminService uses SQLite-backed admin read/control/audit/blocklist
@@ -324,14 +327,16 @@ type SQLiteReadAdminService struct {
 // NewInMemoryAdminService creates an in-memory admin service in "active" mode.
 func NewInMemoryAdminService() *InMemoryAdminService {
 	return &InMemoryAdminService{
-		mode:        "active",
-		claims:      make(map[string]domain.Claim),
-		blocklist:   abuse.NewBlocklist(),
-		auditLog:    NewAuditLog(500),
-		campaigns:   make(map[string]domain.Campaign),
-		invitations: make(map[string]domain.InvitationCode),
-		allowlist:   make(map[string]map[string]domain.CampaignAllowlistEntry),
-		now:         time.Now,
+		mode:               "active",
+		claims:             make(map[string]domain.Claim),
+		blocklist:          abuse.NewBlocklist(),
+		auditLog:           NewAuditLog(500),
+		campaigns:          make(map[string]domain.Campaign),
+		invitations:        make(map[string]domain.InvitationCode),
+		allowlist:          make(map[string]map[string]domain.CampaignAllowlistEntry),
+		dynamicTokens:      make(map[string]domain.FaucetTokenCatalogEntry),
+		tokenRegistrations: make(map[string]domain.FaucetTokenRegistration),
+		now:                time.Now,
 	}
 }
 
@@ -1384,6 +1389,12 @@ func campaignFromRequest(req CampaignRequest, now time.Time) (domain.Campaign, e
 		now = now.UTC()
 	}
 	campaign := domain.Campaign{ID: strings.TrimSpace(req.ID), Name: strings.TrimSpace(req.Name), TokenID: strings.TrimSpace(req.TokenID), Scope: domain.CampaignScope(strings.TrimSpace(req.Scope)), Enabled: req.Enabled, CreatedAt: now, UpdatedAt: now}
+	if strings.TrimSpace(req.OwnerAddress) != "" {
+		if !common.IsHexAddress(req.OwnerAddress) {
+			return domain.Campaign{}, ErrInvalidCampaign
+		}
+		campaign.OwnerAddress = common.HexToAddress(req.OwnerAddress)
+	}
 	if campaign.ID == "" || campaign.Name == "" || !domain.IsValidCampaignScope(campaign.Scope) {
 		return domain.Campaign{}, ErrInvalidCampaign
 	}
@@ -1412,4 +1423,435 @@ func campaignFromRequest(req CampaignRequest, now time.Time) (domain.Campaign, e
 		return domain.Campaign{}, ErrInvalidCampaign
 	}
 	return campaign, nil
+}
+
+// TokenRequest is the admin body for runtime-managed faucet tokens.
+type TokenRequest struct {
+	ID             string `json:"id"`
+	Symbol         string `json:"symbol"`
+	Name           string `json:"name"`
+	Type           string `json:"type"`
+	Address        string `json:"address"`
+	Decimals       int    `json:"decimals"`
+	AmountWei      string `json:"amount_wei"`
+	DailyBudgetWei string `json:"daily_budget_wei"`
+	Enabled        bool   `json:"enabled"`
+	OwnerAddress   string `json:"owner_address"`
+	Metadata       string `json:"metadata"`
+}
+
+// RegistrationReviewRequest is the admin body for token registration review.
+type RegistrationReviewRequest struct {
+	Status string `json:"status"`
+	Reason string `json:"reason"`
+}
+
+// OwnerCampaignRequest is the wallet-owner body for owner-scoped campaigns.
+type OwnerCampaignRequest struct {
+	CampaignRequest
+	OwnerAddress string `json:"owner_address"`
+}
+
+type TokenAdminService interface {
+	ListTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error)
+	CreateToken(ctx context.Context, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error)
+	UpdateToken(ctx context.Context, id string, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error)
+	DisableToken(ctx context.Context, id, actor string) error
+	ListTokenRegistrations(ctx context.Context, status string, limit, offset int) ([]domain.FaucetTokenRegistration, error)
+	ReviewTokenRegistration(ctx context.Context, id string, req RegistrationReviewRequest, actor string) (domain.FaucetTokenRegistration, error)
+}
+
+type OwnerCampaignService interface {
+	ListOwnerCampaigns(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error)
+	CreateOwnerCampaign(ctx context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error)
+	UpdateOwnerCampaign(ctx context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error)
+	DisableOwnerCampaign(ctx context.Context, owner common.Address, id, actor string) error
+}
+
+func tokenFromRequest(req TokenRequest, now time.Time, source string) (domain.FaucetTokenCatalogEntry, error) {
+	id := strings.TrimSpace(req.ID)
+	symbol := strings.TrimSpace(req.Symbol)
+	if id == "" || symbol == "" {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+	typ := domain.TokenType(strings.TrimSpace(req.Type))
+	if typ == "" {
+		typ = domain.TokenTypeERC20
+	}
+	if !domain.IsValidTokenType(typ) {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+	var addr common.Address
+	if strings.TrimSpace(req.Address) != "" {
+		if !common.IsHexAddress(req.Address) {
+			return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+		}
+		addr = common.HexToAddress(req.Address)
+	}
+	if typ == domain.TokenTypeERC20 && addr == (common.Address{}) {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+	amount, ok := new(big.Int).SetString(strings.TrimSpace(req.AmountWei), 10)
+	if !ok || amount.Sign() <= 0 {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+	var budget *big.Int
+	if strings.TrimSpace(req.DailyBudgetWei) != "" {
+		b, ok := new(big.Int).SetString(strings.TrimSpace(req.DailyBudgetWei), 10)
+		if !ok || b.Sign() < 0 {
+			return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+		}
+		budget = b
+	}
+	var owner common.Address
+	if strings.TrimSpace(req.OwnerAddress) != "" {
+		if !common.IsHexAddress(req.OwnerAddress) {
+			return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+		}
+		owner = common.HexToAddress(req.OwnerAddress)
+	}
+	decimals := req.Decimals
+	if decimals < 0 {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+	if decimals == 0 && typ == domain.TokenTypeERC20 {
+		decimals = 18
+	}
+	if source == "" {
+		source = "admin"
+	}
+	return domain.FaucetTokenCatalogEntry{ID: id, Symbol: symbol, Name: strings.TrimSpace(req.Name), Type: typ, Address: addr, Decimals: decimals, AmountWei: amount, DailyBudgetWei: budget, Enabled: req.Enabled, OwnerAddress: owner, Source: source, Metadata: strings.TrimSpace(req.Metadata), CreatedAt: now, UpdatedAt: now}, nil
+}
+
+func tokenRequestFromRegistration(r domain.FaucetTokenRegistration) TokenRequest {
+	budget := ""
+	if r.DailyBudgetWei != nil {
+		budget = r.DailyBudgetWei.String()
+	}
+	amount := ""
+	if r.AmountWei != nil {
+		amount = r.AmountWei.String()
+	}
+	return TokenRequest{ID: r.TokenID, Symbol: r.Symbol, Name: r.Name, Type: string(r.Type), Address: tokenAddressForAdmin(r.Address), Decimals: r.Decimals, AmountWei: amount, DailyBudgetWei: budget, Enabled: true, OwnerAddress: r.OwnerAddress.Hex()}
+}
+
+func tokenAddressForAdmin(addr common.Address) string {
+	if addr == (common.Address{}) {
+		return ""
+	}
+	return addr.Hex()
+}
+
+func (s *InMemoryAdminService) ListTokens(_ context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	tokens := make([]domain.FaucetTokenCatalogEntry, 0, len(s.dynamicTokens))
+	for _, token := range s.dynamicTokens {
+		if includeDisabled || token.Enabled {
+			tokens = append(tokens, token)
+		}
+	}
+	sort.SliceStable(tokens, func(i, j int) bool { return tokens[i].ID < tokens[j].ID })
+	if offset >= len(tokens) {
+		return []domain.FaucetTokenCatalogEntry{}, nil
+	}
+	end := offset + limit
+	if end > len(tokens) {
+		end = len(tokens)
+	}
+	return append([]domain.FaucetTokenCatalogEntry(nil), tokens[offset:end]...), nil
+}
+
+func (s *InMemoryAdminService) CreateToken(_ context.Context, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	token, err := tokenFromRequest(req, s.now().UTC(), "admin")
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, exists := s.dynamicTokens[token.ID]; exists {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+	s.dynamicTokens[token.ID] = token
+	s.auditLog.Append(AuditEntry{Action: "token_create", Actor: actor, Target: token.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)})
+	return token, nil
+}
+func (s *InMemoryAdminService) UpdateToken(_ context.Context, id string, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	req.ID = id
+	token, err := tokenFromRequest(req, s.now().UTC(), "admin")
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous, ok := s.dynamicTokens[id]
+	if !ok {
+		return domain.FaucetTokenCatalogEntry{}, ErrNotFound
+	}
+	token.CreatedAt = previous.CreatedAt
+	token.UpdatedAt = s.now().UTC()
+	s.dynamicTokens[id] = token
+	s.auditLog.Append(AuditEntry{Action: "token_update", Actor: actor, Target: id, CreatedAt: token.UpdatedAt.Format(time.RFC3339)})
+	return token, nil
+}
+func (s *InMemoryAdminService) DisableToken(_ context.Context, id string, actor string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	token, ok := s.dynamicTokens[id]
+	if !ok {
+		return ErrNotFound
+	}
+	token.Enabled = false
+	token.UpdatedAt = s.now().UTC()
+	s.dynamicTokens[id] = token
+	s.auditLog.Append(AuditEntry{Action: "token_disable", Actor: actor, Target: id, CreatedAt: token.UpdatedAt.Format(time.RFC3339)})
+	return nil
+}
+func (s *InMemoryAdminService) ListTokenRegistrations(_ context.Context, status string, limit, offset int) ([]domain.FaucetTokenRegistration, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	out := []domain.FaucetTokenRegistration{}
+	for _, reg := range s.tokenRegistrations {
+		if status == "" || string(reg.Status) == status {
+			out = append(out, reg)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	if offset >= len(out) {
+		return []domain.FaucetTokenRegistration{}, nil
+	}
+	end := offset + limit
+	if end > len(out) {
+		end = len(out)
+	}
+	return append([]domain.FaucetTokenRegistration(nil), out[offset:end]...), nil
+}
+func (s *InMemoryAdminService) ReviewTokenRegistration(_ context.Context, id string, req RegistrationReviewRequest, actor string) (domain.FaucetTokenRegistration, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	reg, ok := s.tokenRegistrations[id]
+	if !ok {
+		return domain.FaucetTokenRegistration{}, ErrNotFound
+	}
+	status := domain.TokenRegistrationStatus(strings.TrimSpace(req.Status))
+	if status != domain.TokenRegistrationApproved && status != domain.TokenRegistrationRejected {
+		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+	}
+	reg.Status = status
+	reg.Reason = strings.TrimSpace(req.Reason)
+	reg.UpdatedAt = s.now().UTC()
+	s.tokenRegistrations[id] = reg
+	if status == domain.TokenRegistrationApproved {
+		token := mustTokenFromRegistration(reg, s.now().UTC())
+		s.dynamicTokens[token.ID] = token
+	}
+	s.auditLog.Append(AuditEntry{Action: "token_registration_review", Actor: actor, Target: id, Detail: string(status), CreatedAt: reg.UpdatedAt.Format(time.RFC3339)})
+	return reg, nil
+}
+
+func (s *SQLiteReadAdminService) ListTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error) {
+	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
+	if !ok {
+		return s.fallback.ListTokens(ctx, includeDisabled, limit, offset)
+	}
+	return store.ListFaucetTokens(ctx, includeDisabled, limit, offset)
+}
+func (s *SQLiteReadAdminService) CreateToken(ctx context.Context, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
+	if !ok {
+		return s.fallback.CreateToken(ctx, req, actor)
+	}
+	token, err := tokenFromRequest(req, s.now().UTC(), "admin")
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	created, err := store.CreateFaucetToken(ctx, token)
+	if err != nil {
+		if isDuplicateOrConstraintError(err) {
+			return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+		}
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	if err := s.appendAudit(ctx, AuditEntry{Action: "token_create", Actor: actor, Target: created.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
+		_ = store.DeleteFaucetToken(ctx, created.ID)
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	return created, nil
+}
+func (s *SQLiteReadAdminService) UpdateToken(ctx context.Context, id string, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
+	if !ok {
+		return s.fallback.UpdateToken(ctx, id, req, actor)
+	}
+	prev, err := store.GetFaucetToken(ctx, id)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.FaucetTokenCatalogEntry{}, ErrNotFound
+		}
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	req.ID = id
+	token, err := tokenFromRequest(req, s.now().UTC(), prev.Source)
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	token.CreatedAt = prev.CreatedAt
+	updated, err := store.UpdateFaucetToken(ctx, token)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.FaucetTokenCatalogEntry{}, ErrNotFound
+		}
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	if err := s.appendAudit(ctx, AuditEntry{Action: "token_update", Actor: actor, Target: updated.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
+		_, _ = store.UpdateFaucetToken(ctx, prev)
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	return updated, nil
+}
+func (s *SQLiteReadAdminService) DisableToken(ctx context.Context, id, actor string) error {
+	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
+	if !ok {
+		return s.fallback.DisableToken(ctx, id, actor)
+	}
+	prev, err := store.GetFaucetToken(ctx, id)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return ErrNotFound
+		}
+		return err
+	}
+	if err := store.SetFaucetTokenEnabled(ctx, id, false); err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return ErrNotFound
+		}
+		return err
+	}
+	if err := s.appendAudit(ctx, AuditEntry{Action: "token_disable", Actor: actor, Target: id, CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
+		_, _ = store.UpdateFaucetToken(ctx, prev)
+		return err
+	}
+	return nil
+}
+func (s *SQLiteReadAdminService) ListTokenRegistrations(ctx context.Context, status string, limit, offset int) ([]domain.FaucetTokenRegistration, error) {
+	store, ok := s.reads.(domain.FaucetTokenRegistrationStore)
+	if !ok {
+		return s.fallback.ListTokenRegistrations(ctx, status, limit, offset)
+	}
+	return store.ListTokenRegistrations(ctx, domain.TokenRegistrationStatus(strings.TrimSpace(status)), limit, offset)
+}
+func (s *SQLiteReadAdminService) ReviewTokenRegistration(ctx context.Context, id string, req RegistrationReviewRequest, actor string) (domain.FaucetTokenRegistration, error) {
+	store, ok := s.reads.(domain.FaucetTokenRegistrationStore)
+	if !ok {
+		return s.fallback.ReviewTokenRegistration(ctx, id, req, actor)
+	}
+	status := domain.TokenRegistrationStatus(strings.TrimSpace(req.Status))
+	if status != domain.TokenRegistrationApproved && status != domain.TokenRegistrationRejected {
+		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+	}
+	previous, err := store.GetTokenRegistration(ctx, id)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.FaucetTokenRegistration{}, ErrNotFound
+		}
+		return domain.FaucetTokenRegistration{}, err
+	}
+	updated, err := store.SetTokenRegistrationStatus(ctx, id, status, req.Reason)
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if status == domain.TokenRegistrationApproved {
+		if tokenStore, ok := s.reads.(domain.FaucetTokenCatalogStore); ok {
+			_, err := tokenStore.CreateFaucetToken(ctx, mustTokenFromRegistration(updated, s.now().UTC()))
+			if err != nil && !isDuplicateOrConstraintError(err) {
+				_, _ = store.SetTokenRegistrationStatus(ctx, id, previous.Status, previous.Reason)
+				return domain.FaucetTokenRegistration{}, err
+			}
+		}
+	}
+	if err := s.appendAudit(ctx, AuditEntry{Action: "token_registration_review", Actor: actor, Target: id, Detail: string(status), CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
+		_, _ = store.SetTokenRegistrationStatus(ctx, id, previous.Status, previous.Reason)
+		return domain.FaucetTokenRegistration{}, err
+	}
+	return updated, nil
+}
+
+func mustTokenFromRegistration(r domain.FaucetTokenRegistration, now time.Time) domain.FaucetTokenCatalogEntry {
+	return domain.FaucetTokenCatalogEntry{ID: r.TokenID, Symbol: r.Symbol, Name: r.Name, Type: r.Type, Address: r.Address, Decimals: r.Decimals, AmountWei: r.AmountWei, DailyBudgetWei: r.DailyBudgetWei, Enabled: true, OwnerAddress: r.OwnerAddress, Source: "wallet_registration", CreatedAt: now, UpdatedAt: now}
+}
+
+func (s *InMemoryAdminService) ListOwnerCampaigns(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
+	campaigns, err := s.ListCampaigns(ctx, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	out := []domain.Campaign{}
+	for _, c := range campaigns {
+		if c.OwnerAddress == owner {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+func (s *InMemoryAdminService) CreateOwnerCampaign(ctx context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
+	req.OwnerAddress = owner.Hex()
+	return s.CreateCampaign(ctx, req, actor)
+}
+func (s *InMemoryAdminService) UpdateOwnerCampaign(ctx context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
+	req.OwnerAddress = owner.Hex()
+	return s.UpdateCampaign(ctx, id, req, actor)
+}
+func (s *InMemoryAdminService) DisableOwnerCampaign(ctx context.Context, owner common.Address, id, actor string) error {
+	return s.DisableCampaign(ctx, id, actor)
+}
+
+func (s *SQLiteReadAdminService) ListOwnerCampaigns(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
+	campaigns, err := s.ListCampaigns(ctx, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	out := []domain.Campaign{}
+	for _, c := range campaigns {
+		if c.OwnerAddress == owner {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+func (s *SQLiteReadAdminService) CreateOwnerCampaign(ctx context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
+	req.OwnerAddress = owner.Hex()
+	return s.CreateCampaign(ctx, req, actor)
+}
+func (s *SQLiteReadAdminService) UpdateOwnerCampaign(ctx context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
+	campaign, err := s.reads.(CampaignStore).GetCampaign(ctx, id)
+	if err != nil {
+		return domain.Campaign{}, ErrNotFound
+	}
+	if campaign.OwnerAddress != owner {
+		return domain.Campaign{}, ErrNotFound
+	}
+	req.OwnerAddress = owner.Hex()
+	return s.UpdateCampaign(ctx, id, req, actor)
+}
+func (s *SQLiteReadAdminService) DisableOwnerCampaign(ctx context.Context, owner common.Address, id, actor string) error {
+	campaign, err := s.reads.(CampaignStore).GetCampaign(ctx, id)
+	if err != nil {
+		return ErrNotFound
+	}
+	if campaign.OwnerAddress != owner {
+		return ErrNotFound
+	}
+	return s.DisableCampaign(ctx, id, actor)
 }

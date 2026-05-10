@@ -139,6 +139,56 @@ type FaucetToken struct {
 	DailyBudget *big.Int
 }
 
+// FaucetTokenCatalogEntry represents a runtime-managed faucet token.
+// Config-backed tokens remain authoritative when ids collide; dynamic tokens
+// fill operational gaps without changing legacy env-based behavior.
+type FaucetTokenCatalogEntry struct {
+	ID             string
+	Symbol         string
+	Name           string
+	Type           TokenType
+	Address        common.Address
+	Decimals       int
+	AmountWei      *big.Int
+	DailyBudgetWei *big.Int
+	Enabled        bool
+	OwnerAddress   common.Address
+	Source         string
+	Metadata       string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+// TokenRegistrationStatus captures creator/self-service review state.
+type TokenRegistrationStatus string
+
+const (
+	TokenRegistrationPending  TokenRegistrationStatus = "pending"
+	TokenRegistrationApproved TokenRegistrationStatus = "approved"
+	TokenRegistrationRejected TokenRegistrationStatus = "rejected"
+)
+
+// FaucetTokenRegistration is a wallet-authenticated token-owner submission.
+type FaucetTokenRegistration struct {
+	ID                string
+	TokenID           string
+	Symbol            string
+	Name              string
+	Type              TokenType
+	Address           common.Address
+	Decimals          int
+	AmountWei         *big.Int
+	DailyBudgetWei    *big.Int
+	OwnerAddress      common.Address
+	Status            TokenRegistrationStatus
+	Reason            string
+	WalletChallengeID string
+	RemoteIP          string
+	Fingerprint       string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
 // IsValidTokenType reports whether tokenType is supported by the faucet sender.
 func IsValidTokenType(tokenType TokenType) bool {
 	switch tokenType {
@@ -227,16 +277,17 @@ const (
 
 // Campaign represents a bounded faucet distribution campaign.
 type Campaign struct {
-	ID        string
-	Name      string
-	TokenID   string
-	Scope     CampaignScope
-	BudgetWei *big.Int
-	Enabled   bool
-	StartsAt  *time.Time
-	EndsAt    *time.Time
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID           string
+	Name         string
+	TokenID      string
+	Scope        CampaignScope
+	BudgetWei    *big.Int
+	Enabled      bool
+	StartsAt     *time.Time
+	EndsAt       *time.Time
+	OwnerAddress common.Address
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // InvitationCode represents a reusable invite/access code.

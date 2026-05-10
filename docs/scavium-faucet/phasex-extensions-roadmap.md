@@ -203,3 +203,15 @@ Wallet-side token registration, token-owner campaign creation, and creator self-
 ## Closure rule
 
 PhaseX remains active permanently. Individual PhaseX sub-items can be marked closed only when implementation, tests, documentation, OpenAPI, runtime wiring, SQLite persistence, fallback behavior, observability, audit/rollback, and deployment consistency have all been reviewed together.
+
+## PhaseX implementation closure — dynamic tokens, admin UI, registration, owner campaigns
+
+PhaseX now has a runtime implementation baseline in addition to the always-active roadmap contract:
+
+- **PhaseX.2 admin frontend:** `/admin/` serves a minimal private operator UI. It does not embed secrets; operators paste the bearer token for the browser session and the UI calls existing/new admin APIs.
+- **PhaseX.3 dynamic token catalog:** SQLite migration `010_phasex_dynamic_tokens.sql` adds `faucet_tokens`. Config tokens from `SCAVIUM_FAUCET_TOKENS_JSON` remain authoritative when IDs collide. Enabled dynamic tokens are merged into `/api/v1/tokens`, `/api/v1/faucet/tokens`, config, address status, and claim validation.
+- **PhaseX.4 wallet token registration:** wallets can submit pending token registrations through wallet proof/challenge without client-side challenge reconstruction. Admins review pending submissions before they become enabled faucet tokens.
+- **PhaseX.5 owner campaigns:** wallet-authenticated owners can create/list owner-scoped campaigns for their own address. Admin campaign APIs remain authoritative.
+- **PhaseX.6 hardening:** token/catalog mutations write durable audit entries through the admin audit path and rollback critical dynamic-token mutations if audit persistence fails.
+
+PhaseX remains open as a permanent extension/correction lane; this closure marks only the first implemented PhaseX feature set.

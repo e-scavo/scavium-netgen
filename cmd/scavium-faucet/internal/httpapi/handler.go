@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http"
 	"strconv"
 	"strings"
@@ -23,6 +24,8 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/observability"
 	"scavium-netgen/cmd/scavium-faucet/internal/ready"
 	"scavium-netgen/cmd/scavium-faucet/internal/version"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 const requestIDHeader = "X-Request-ID"
@@ -151,6 +154,8 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/config", handleFaucetConfig(deps.ReadService))
 	mux.HandleFunc("/api/v1/tokens", handleFaucetTokens(deps.ReadService))
 	mux.HandleFunc("/api/v1/wallet/challenge", handleWalletChallenge(deps.ReadService, deps.WalletAllowedOrigins))
+	mux.HandleFunc("/api/v1/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins))
+	mux.HandleFunc("/api/v1/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins))
 	mux.HandleFunc("/api/v1/claim", handleCreateClaim(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger, deps.Metrics))
 	mux.HandleFunc("/api/v1/claim/", handleGetClaim(deps.ReadService, "/api/v1/claim/"))
 	mux.HandleFunc("/api/v1/address/", handleAddressDispatch(deps.ReadService, "/api/v1/address/", "/status"))
@@ -158,6 +163,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/faucet/config", handleFaucetConfig(deps.ReadService))
 	mux.HandleFunc("/api/v1/faucet/tokens", handleFaucetTokens(deps.ReadService))
 	mux.HandleFunc("/api/v1/faucet/wallet/challenge", handleWalletChallenge(deps.ReadService, deps.WalletAllowedOrigins))
+	mux.HandleFunc("/api/v1/faucet/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins))
 	mux.HandleFunc("/api/v1/faucet/claim", handleCreateClaim(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger, deps.Metrics))
 	mux.HandleFunc("/api/v1/faucet/claim/", handleGetClaim(deps.ReadService, "/api/v1/faucet/claim/"))
 	mux.HandleFunc("/api/v1/faucet/address/", handleAddressDispatch(deps.ReadService, "/api/v1/faucet/address/", "/eligibility"))
@@ -171,6 +177,10 @@ func NewHandler(deps Dependencies) http.Handler {
 	adminMux.HandleFunc("/api/v1/admin/dashboard", handleAdminDashboard(deps.AdminService))
 	adminMux.HandleFunc("/api/v1/admin/runtime", handleAdminRuntime(deps.AdminService, deps.ReadinessChecks, deps.Metrics, deps.WalletRuntimeProvider))
 	adminMux.HandleFunc("/api/v1/admin/wallet", handleAdminWallet(deps.WalletRuntimeProvider))
+	adminMux.HandleFunc("/api/v1/admin/tokens", handleAdminTokens(deps.AdminService, deps.Logger, deps.TrustedProxy))
+	adminMux.HandleFunc("/api/v1/admin/tokens/", handleAdminTokenDispatch(deps.AdminService, deps.Logger, deps.TrustedProxy, "/api/v1/admin/tokens/"))
+	adminMux.HandleFunc("/api/v1/admin/token-registrations", handleAdminTokenRegistrations(deps.AdminService))
+	adminMux.HandleFunc("/api/v1/admin/token-registrations/", handleAdminTokenRegistrationDispatch(deps.AdminService, deps.Logger, deps.TrustedProxy, "/api/v1/admin/token-registrations/"))
 	adminMux.HandleFunc("/api/v1/admin/queue", handleAdminQueue(deps.AdminService))
 	adminMux.HandleFunc("/api/v1/admin/queue/", handleAdminQueueDispatch(deps.AdminService, deps.Logger, deps.TrustedProxy, "/api/v1/admin/queue/"))
 	adminMux.HandleFunc("/api/v1/admin/metrics", handleAdminMetrics(deps.Metrics))
@@ -1499,4 +1509,306 @@ func handleAdminServiceError(w http.ResponseWriter, r *http.Request, err error) 
 	default:
 		WriteError(w, r, http.StatusInternalServerError, "internal_error", "internal error", nil)
 	}
+}
+
+type walletProofVerifier interface {
+	VerifyWalletProof(context.Context, common.Address, string, string) error
+}
+type tokenRegistrationSubmitter interface {
+	SubmitTokenRegistration(context.Context, faucet.TokenRegistrationRequest) (domain.FaucetTokenRegistration, error)
+}
+
+type walletTokenRegistrationRequest struct {
+	OwnerAddress      string `json:"owner_address"`
+	TokenID           string `json:"token_id"`
+	Symbol            string `json:"symbol"`
+	Name              string `json:"name"`
+	Type              string `json:"type"`
+	Address           string `json:"address"`
+	Decimals          int    `json:"decimals"`
+	AmountWei         string `json:"amount_wei"`
+	DailyBudgetWei    string `json:"daily_budget_wei"`
+	WalletChallengeID string `json:"wallet_challenge_id"`
+	WalletSignature   string `json:"wallet_signature"`
+	Fingerprint       string `json:"fingerprint"`
+}
+
+type walletOwnerCampaignRequest struct {
+	admin.CampaignRequest
+	OwnerAddress      string `json:"owner_address"`
+	WalletChallengeID string `json:"wallet_challenge_id"`
+	WalletSignature   string `json:"wallet_signature"`
+}
+
+func handleWalletTokenRegistration(read faucet.ReadService, trustedProxy string, allowedOrigins []string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+			return
+		}
+		if !allowWalletOrigin(w, r, allowedOrigins) {
+			return
+		}
+		if !requireJSONContentType(w, r) {
+			return
+		}
+		submitter, ok := read.(tokenRegistrationSubmitter)
+		if !ok {
+			WriteError(w, r, http.StatusServiceUnavailable, "token_registration_unavailable", "token registration unavailable", nil)
+			return
+		}
+		var body walletTokenRegistrationRequest
+		if err := decodeJSONBody(w, r, &body); err != nil {
+			WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
+			return
+		}
+		owner, ok := parseHexAddress(body.OwnerAddress)
+		if !ok {
+			WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
+			return
+		}
+		var tokenAddr common.Address
+		if strings.TrimSpace(body.Address) != "" {
+			var valid bool
+			tokenAddr, valid = parseHexAddress(body.Address)
+			if !valid {
+				WriteError(w, r, http.StatusBadRequest, "invalid_token_address", "invalid token address", nil)
+				return
+			}
+		}
+		amount, ok := parseDecimalBig(body.AmountWei)
+		if !ok || amount.Sign() <= 0 {
+			WriteError(w, r, http.StatusBadRequest, "invalid_amount", "invalid amount", nil)
+			return
+		}
+		var budget *big.Int
+		if strings.TrimSpace(body.DailyBudgetWei) != "" {
+			var valid bool
+			budget, valid = parseDecimalBig(body.DailyBudgetWei)
+			if !valid || budget.Sign() < 0 {
+				WriteError(w, r, http.StatusBadRequest, "invalid_daily_budget", "invalid daily budget", nil)
+				return
+			}
+		}
+		reg, err := submitter.SubmitTokenRegistration(r.Context(), faucet.TokenRegistrationRequest{OwnerAddress: owner, TokenID: body.TokenID, Symbol: body.Symbol, Name: body.Name, Type: domain.TokenType(strings.TrimSpace(body.Type)), Address: tokenAddr, Decimals: body.Decimals, AmountWei: amount, DailyBudgetWei: budget, WalletChallengeID: body.WalletChallengeID, WalletSignature: body.WalletSignature, RemoteIP: iputil.RealIP(r, trustedProxy), Fingerprint: body.Fingerprint})
+		if err != nil {
+			WriteError(w, r, http.StatusBadRequest, "token_registration_failed", "token registration failed", map[string]any{"reason": err.Error()})
+			return
+		}
+		WriteJSON(w, http.StatusAccepted, reg)
+	}
+}
+
+func handleAdminTokens(svc admin.AdminService, logger *observability.Logger, trustedProxy string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		tokenSvc, ok := svc.(admin.TokenAdminService)
+		if !ok {
+			WriteError(w, r, http.StatusServiceUnavailable, "tokens_unavailable", "tokens unavailable", nil)
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			includeDisabled := r.URL.Query().Get("include_disabled") == "true"
+			tokens, err := tokenSvc.ListTokens(r.Context(), includeDisabled, adminListLimitFromQuery(r, 100), 0)
+			if err != nil {
+				WriteError(w, r, http.StatusInternalServerError, "tokens_unavailable", "tokens unavailable", nil)
+				return
+			}
+			WriteJSON(w, http.StatusOK, map[string]any{"tokens": tokens})
+		case http.MethodPost:
+			if !requireJSONContentType(w, r) {
+				return
+			}
+			var body admin.TokenRequest
+			if err := decodeJSONBody(w, r, &body); err != nil {
+				WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
+				return
+			}
+			actor := actorFromRequest(r, trustedProxy)
+			token, err := tokenSvc.CreateToken(r.Context(), body, actor)
+			if err != nil {
+				WriteError(w, r, http.StatusBadRequest, "token_create_failed", "token create failed", nil)
+				return
+			}
+			logAdminAudit(logger, r, "token_create", actor, token.ID, map[string]any{"result": "success"})
+			WriteJSON(w, http.StatusCreated, token)
+		default:
+			w.Header().Set("Allow", "GET, POST")
+			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+		}
+	}
+}
+
+func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logger, trustedProxy, prefix string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		tokenSvc, ok := svc.(admin.TokenAdminService)
+		if !ok {
+			WriteError(w, r, http.StatusServiceUnavailable, "tokens_unavailable", "tokens unavailable", nil)
+			return
+		}
+		tail := strings.Trim(strings.TrimPrefix(r.URL.Path, prefix), "/")
+		parts := strings.Split(tail, "/")
+		if len(parts) == 1 && parts[0] != "" && r.Method == http.MethodPut {
+			if !requireJSONContentType(w, r) {
+				return
+			}
+			var body admin.TokenRequest
+			if err := decodeJSONBody(w, r, &body); err != nil {
+				WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
+				return
+			}
+			actor := actorFromRequest(r, trustedProxy)
+			token, err := tokenSvc.UpdateToken(r.Context(), parts[0], body, actor)
+			if err != nil {
+				WriteError(w, r, http.StatusBadRequest, "token_update_failed", "token update failed", nil)
+				return
+			}
+			logAdminAudit(logger, r, "token_update", actor, token.ID, map[string]any{"result": "success"})
+			WriteJSON(w, http.StatusOK, token)
+			return
+		}
+		if len(parts) == 2 && parts[1] == "disable" && r.Method == http.MethodPost {
+			actor := actorFromRequest(r, trustedProxy)
+			if err := tokenSvc.DisableToken(r.Context(), parts[0], actor); err != nil {
+				WriteError(w, r, http.StatusBadRequest, "token_disable_failed", "token disable failed", nil)
+				return
+			}
+			logAdminAudit(logger, r, "token_disable", actor, parts[0], map[string]any{"result": "success"})
+			WriteJSON(w, http.StatusOK, map[string]string{"status": "disabled", "id": parts[0]})
+			return
+		}
+		handleNotFound(w, r)
+	}
+}
+
+func handleAdminTokenRegistrations(svc admin.AdminService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		tokenSvc, ok := svc.(admin.TokenAdminService)
+		if !ok {
+			WriteError(w, r, http.StatusServiceUnavailable, "token_registrations_unavailable", "token registrations unavailable", nil)
+			return
+		}
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", http.MethodGet)
+			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+			return
+		}
+		regs, err := tokenSvc.ListTokenRegistrations(r.Context(), r.URL.Query().Get("status"), adminListLimitFromQuery(r, 100), 0)
+		if err != nil {
+			WriteError(w, r, http.StatusInternalServerError, "token_registrations_unavailable", "token registrations unavailable", nil)
+			return
+		}
+		WriteJSON(w, http.StatusOK, map[string]any{"registrations": regs})
+	}
+}
+
+func handleAdminTokenRegistrationDispatch(svc admin.AdminService, logger *observability.Logger, trustedProxy, prefix string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		tokenSvc, ok := svc.(admin.TokenAdminService)
+		if !ok {
+			WriteError(w, r, http.StatusServiceUnavailable, "token_registrations_unavailable", "token registrations unavailable", nil)
+			return
+		}
+		tail := strings.Trim(strings.TrimPrefix(r.URL.Path, prefix), "/")
+		parts := strings.Split(tail, "/")
+		if len(parts) != 2 || parts[1] != "review" || r.Method != http.MethodPost {
+			handleNotFound(w, r)
+			return
+		}
+		if !requireJSONContentType(w, r) {
+			return
+		}
+		var body admin.RegistrationReviewRequest
+		if err := decodeJSONBody(w, r, &body); err != nil {
+			WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
+			return
+		}
+		actor := actorFromRequest(r, trustedProxy)
+		reg, err := tokenSvc.ReviewTokenRegistration(r.Context(), parts[0], body, actor)
+		if err != nil {
+			WriteError(w, r, http.StatusBadRequest, "token_registration_review_failed", "token registration review failed", nil)
+			return
+		}
+		logAdminAudit(logger, r, "token_registration_review", actor, reg.ID, map[string]any{"status": reg.Status})
+		WriteJSON(w, http.StatusOK, reg)
+	}
+}
+
+func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService, trustedProxy string, allowedOrigins []string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodPost {
+			w.Header().Set("Allow", "GET, POST")
+			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+			return
+		}
+		ownerText := r.URL.Query().Get("owner_address")
+		if r.Method == http.MethodPost {
+			if !allowWalletOrigin(w, r, allowedOrigins) {
+				return
+			}
+			if !requireJSONContentType(w, r) {
+				return
+			}
+			var body walletOwnerCampaignRequest
+			if err := decodeJSONBody(w, r, &body); err != nil {
+				WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
+				return
+			}
+			ownerText = body.OwnerAddress
+			owner, ok := parseHexAddress(ownerText)
+			if !ok {
+				WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
+				return
+			}
+			verifier, ok := read.(walletProofVerifier)
+			if !ok {
+				WriteError(w, r, http.StatusServiceUnavailable, "wallet_proof_unavailable", "wallet proof unavailable", nil)
+				return
+			}
+			if err := verifier.VerifyWalletProof(r.Context(), owner, body.WalletChallengeID, body.WalletSignature); err != nil {
+				WriteError(w, r, http.StatusUnauthorized, "invalid_wallet_proof", "invalid wallet proof", nil)
+				return
+			}
+			ownerSvc, ok := svc.(admin.OwnerCampaignService)
+			if !ok {
+				WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
+				return
+			}
+			campaign, err := ownerSvc.CreateOwnerCampaign(r.Context(), owner, body.CampaignRequest, owner.Hex())
+			if err != nil {
+				WriteError(w, r, http.StatusBadRequest, "owner_campaign_create_failed", "owner campaign create failed", nil)
+				return
+			}
+			WriteJSON(w, http.StatusCreated, campaign)
+			return
+		}
+		owner, ok := parseHexAddress(ownerText)
+		if !ok {
+			WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
+			return
+		}
+		ownerSvc, ok := svc.(admin.OwnerCampaignService)
+		if !ok {
+			WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
+			return
+		}
+		campaigns, err := ownerSvc.ListOwnerCampaigns(r.Context(), owner, adminListLimitFromQuery(r, 100), 0)
+		if err != nil {
+			WriteError(w, r, http.StatusInternalServerError, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
+			return
+		}
+		WriteJSON(w, http.StatusOK, map[string]any{"campaigns": campaigns})
+	}
+}
+
+func parseHexAddress(text string) (common.Address, bool) {
+	if !common.IsHexAddress(strings.TrimSpace(text)) {
+		return common.Address{}, false
+	}
+	return common.HexToAddress(strings.TrimSpace(text)), true
+}
+func parseDecimalBig(text string) (*big.Int, bool) {
+	v, ok := new(big.Int).SetString(strings.TrimSpace(text), 10)
+	return v, ok
 }

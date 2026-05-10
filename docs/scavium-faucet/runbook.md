@@ -695,3 +695,11 @@ If the migration reaches `/api/v1/admin/wallet`, the service journal records `st
 ## Phase 30 SQLite migration startup failure
 
 If a Phase 30 migration causes nginx `502` responses and the service journal shows an error similar to `apply migration 004_token_claim_metadata.sql: duplicate column name: token_id`, the backend failed during SQLite startup migration. The migration runner in the current source handles partially applied `ALTER TABLE ... ADD COLUMN` migrations idempotently: it skips duplicate-column additions, applies remaining missing columns/indexes, and records the migration only after the full transaction succeeds. Rebuild the binary from this source and rerun `scripts/migrate-scavium-faucet-phase30.sh --execute`; the helper will keep taking a pre-migration backup and will roll back the previous binary if smoke still fails.
+
+## PhaseX operations
+
+- Open `/admin/` on the faucet host and paste the admin bearer token for the current browser session.
+- Use `GET /api/v1/admin/tokens?include_disabled=true` before editing dynamic tokens.
+- Prefer disabling tokens over deletion. Disabled tokens are removed from public discovery and claim validation.
+- Review wallet token submissions from `GET /api/v1/admin/token-registrations?status=pending`; approve only after validating token metadata and owner intent.
+- If a PhaseX smoke fails after token/catalog changes, inspect `admin_audit_logs`, `faucet_tokens`, `token_registrations`, and recent service logs before rollback.

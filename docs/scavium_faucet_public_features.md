@@ -567,3 +567,10 @@ The current production faucet has already implemented the first operational obse
 - Treasury/refill seguro
 - Auditoría reforzada
 - Runbooks completos
+
+## PhaseX public/admin extension baseline
+
+- Public token discovery now includes enabled dynamic faucet tokens in addition to config-backed tokens.
+- Claims may target enabled dynamic token IDs while preserving legacy/default native token behavior.
+- Wallet users can submit token registration requests using the existing replay-safe wallet proof flow.
+- Operators can use `/admin/` and bearer-authenticated admin APIs to review registrations, manage dynamic tokens, and manage campaigns.
