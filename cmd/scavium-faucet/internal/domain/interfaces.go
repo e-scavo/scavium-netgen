@@ -28,6 +28,7 @@ type FaucetTokenRegistrationStore interface {
 	GetTokenRegistration(ctx context.Context, id string) (FaucetTokenRegistration, error)
 	ListTokenRegistrations(ctx context.Context, status TokenRegistrationStatus, limit, offset int) ([]FaucetTokenRegistration, error)
 	SetTokenRegistrationStatus(ctx context.Context, id string, status TokenRegistrationStatus, reason string) (FaucetTokenRegistration, error)
+	DeleteTokenRegistration(ctx context.Context, id string) error
 }
 
 // ClaimStore persists claims and claim state transitions.

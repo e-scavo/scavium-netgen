@@ -278,16 +278,25 @@ paths:
         '400': { description: Invalid token registration or wallet proof }
   /api/v1/wallet/campaigns:
     get:
-      summary: List owner-scoped campaigns
+      summary: List owner-scoped campaigns with wallet proof
       parameters:
         - name: owner_address
           in: query
           required: true
           schema: { type: string }
+        - name: wallet_challenge_id
+          in: query
+          required: true
+          schema: { type: string }
+        - name: wallet_signature
+          in: query
+          required: true
+          schema: { type: string }
       responses:
         '200': { description: Owner campaign list }
+        '401': { description: Invalid wallet proof }
     post:
-      summary: Create an owner-scoped campaign with wallet proof
+      summary: Create an owner-scoped campaign for a token owned by the wallet signer
       requestBody:
         required: true
         content:
@@ -295,6 +304,41 @@ paths:
             schema: { type: object }
       responses:
         '201': { description: Owner campaign created }
+        '400': { description: Invalid campaign or token ownership }
+        '401': { description: Invalid wallet proof }
+  /api/v1/wallet/campaigns/{id}:
+    put:
+      summary: Update an owner-scoped campaign for a token owned by the wallet signer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Owner campaign updated }
+        '400': { description: Invalid campaign or token ownership }
+        '401': { description: Invalid wallet proof }
+  /api/v1/wallet/campaigns/{id}/disable:
+    post:
+      summary: Disable an owner-scoped campaign with wallet proof
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Owner campaign disabled }
+        '400': { description: Invalid campaign ownership }
         '401': { description: Invalid wallet proof }
   /api/v1/admin/tokens:
     get:

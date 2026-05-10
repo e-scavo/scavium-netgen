@@ -6,19 +6,19 @@ PhaseX exists so production corrections, dynamic-administration work, and wallet
 
 ## Current PhaseX status
 
-Status: **planned / active backlog**.
+Status: **implemented baseline / active permanent track**.
 
-This document introduces the PhaseX workstream only. It does **not** implement new runtime behavior, migrations, frontend assets, API handlers, token mutability, creator self-service, or campaign self-service.
+This document started as the PhaseX roadmap and now records the first PhaseX runtime baseline. PhaseX remains permanently active for future extensions/corrections, but the initial admin frontend, dynamic token catalog, wallet token registration, owner campaign APIs, and hardening layer are implemented in this bundle.
 
-The production baseline remains Phase 30 post-completion:
+The production baseline now includes Phase 30 plus the first PhaseX extension set:
 
-- Public token discovery is already available through `GET /api/v1/tokens` and `GET /api/v1/faucet/tokens`.
-- Claims already accept optional `token_id` and remain backward-compatible with the default/native token path.
-- Wallet challenge/proof is already available for address-control verification on claims.
-- Admin campaign, invitation, allowlist, runtime policy, queue, metrics, and audit APIs already exist behind the bearer-token admin middleware.
-- Token registration is still config-driven through `SCAVIUM_FAUCET_TOKENS_JSON`.
-- No embedded/private admin frontend exists in this backend bundle.
-- Token-owner self-service registration and token-owner campaign creation are not implemented yet.
+- Public token discovery is available through `GET /api/v1/tokens` and `GET /api/v1/faucet/tokens` and includes enabled dynamic tokens after config-backed token precedence is applied.
+- Claims accept optional `token_id` and remain backward-compatible with the default/native token path.
+- Wallet challenge/proof is available for address-control verification on claims and is required/consumed by PhaseX wallet token-registration and owner-campaign APIs.
+- Admin campaign, invitation, allowlist, runtime policy, queue, metrics, audit, token, and token-registration review APIs exist behind the bearer-token admin middleware.
+- Config-backed token registration through `SCAVIUM_FAUCET_TOKENS_JSON` remains supported and authoritative on ID collisions.
+- `/admin/` serves the minimal private operator frontend without embedding secrets.
+- Token-owner self-service registration and token-owner campaign list/create/update/disable are implemented with wallet proof and ownership enforcement.
 
 ## PhaseX invariants
 
@@ -46,14 +46,14 @@ Initial deliverables:
 - Link PhaseX from the post-Phase-19 roadmap.
 - Record that the current token catalog is public but config-driven.
 - Record that the current admin surface is API-only from this backend repository.
-- Record that token-owner registration and token-owner campaign creation are future work.
+- Record the original boundary and subsequent implementation closure for token-owner registration and owner-campaign APIs.
 
 Acceptance checklist:
 
-- No runtime behavior changes.
-- No new public/admin API contract is claimed as implemented.
-- Existing Phase 30 wallet integration status remains unchanged.
-- Docs clearly distinguish implemented APIs from PhaseX planned extensions.
+- PhaseX.1 itself introduced no runtime behavior changes.
+- Later PhaseX implementation sections explicitly document the runtime/API contracts added after the baseline docs step.
+- Existing Phase 30 wallet integration status remains backward-compatible.
+- Docs distinguish historical PhaseX planning from the implemented PhaseX baseline.
 
 ## PhaseX.2 — Minimal frontend-admin for existing admin APIs
 
@@ -211,7 +211,7 @@ PhaseX now has a runtime implementation baseline in addition to the always-activ
 - **PhaseX.2 admin frontend:** `/admin/` serves a minimal private operator UI. It does not embed secrets; operators paste the bearer token for the browser session and the UI calls existing/new admin APIs.
 - **PhaseX.3 dynamic token catalog:** SQLite migration `010_phasex_dynamic_tokens.sql` adds `faucet_tokens`. Config tokens from `SCAVIUM_FAUCET_TOKENS_JSON` remain authoritative when IDs collide. Enabled dynamic tokens are merged into `/api/v1/tokens`, `/api/v1/faucet/tokens`, config, address status, and claim validation.
 - **PhaseX.4 wallet token registration:** wallets can submit pending token registrations through wallet proof/challenge without client-side challenge reconstruction. Admins review pending submissions before they become enabled faucet tokens.
-- **PhaseX.5 owner campaigns:** wallet-authenticated owners can create/list owner-scoped campaigns for their own address. Admin campaign APIs remain authoritative.
-- **PhaseX.6 hardening:** token/catalog mutations write durable audit entries through the admin audit path and rollback critical dynamic-token mutations if audit persistence fails.
+- **PhaseX.5 owner campaigns:** wallet-authenticated owners can list/create/update/disable campaigns only for enabled dynamic tokens owned by the signing wallet. Each owner API operation consumes a Phase 30 wallet challenge. Admin campaign APIs remain authoritative.
+- **PhaseX.6 hardening:** token/catalog and wallet-registration mutations write durable audit entries through the admin audit path and rollback critical dynamic-token/registration mutations if audit persistence fails.
 
 PhaseX remains open as a permanent extension/correction lane; this closure marks only the first implemented PhaseX feature set.

@@ -218,14 +218,14 @@ PhaseX is opened as a permanent extensions and correction track independent from
 
 Initial PhaseX backlog:
 
-- **PhaseX.1 — Documentation and roadmap for dynamic extensions.** Status: opened by `docs/scavium-faucet/phasex-extensions-roadmap.md`; no runtime behavior changed.
-- **PhaseX.2 — Minimal frontend-admin for existing admin APIs.** Planned: operator UI over the already implemented bearer-token protected admin APIs.
-- **PhaseX.3 — Dynamic token catalog in SQLite plus admin API.** Planned: move beyond `SCAVIUM_FAUCET_TOKENS_JSON` while preserving legacy/default token behavior.
-- **PhaseX.4 — Wallet creator token registration API.** Planned: wallet-authenticated ERC20 creator/owner registration with replay-safe proof and durable review/audit.
-- **PhaseX.5 — Token-owner campaign self-service from Wallet.** Planned: owner-scoped campaign creation and budget controls without bypassing global faucet safety limits.
-- **PhaseX.6 — Cross-cutting hardening, docs, OpenAPI, and tests.** Planned: mandatory closure layer for audit, rollback, SQLite/fallback parity, HTTP tests, OpenAPI, and deployment consistency.
+- **PhaseX.1 — Documentation and roadmap for dynamic extensions.** Status: implemented as the always-active PhaseX contract.
+- **PhaseX.2 — Minimal frontend-admin for existing admin APIs.** Status: implemented at `/admin/`; operators paste the bearer token and no secret is embedded.
+- **PhaseX.3 — Dynamic token catalog in SQLite plus admin API.** Status: implemented with `faucet_tokens`, admin create/update/disable/list, config-token precedence, public-token merging, claim validation, and fallback alignment.
+- **PhaseX.4 — Wallet creator token registration API.** Status: implemented as wallet-authenticated pending registration plus admin review/approval/rejection and durable audit.
+- **PhaseX.5 — Token-owner campaign self-service from Wallet.** Status: implemented for list/create/update/disable with wallet proof and enabled-token ownership enforcement.
+- **PhaseX.6 — Cross-cutting hardening, docs, OpenAPI, and tests.** Status: implemented for the first PhaseX baseline; PhaseX remains permanently active for future extensions/corrections.
 
-Current boundary: SCAVIUM Wallet can already consume `GET /api/v1/tokens` / `GET /api/v1/faucet/tokens` and pass `token_id` to `POST /api/v1/claim`. Dynamic token registration, creator self-service, owner-managed campaigns, and admin frontend UX are PhaseX planned work, not current runtime features.
+Current boundary: SCAVIUM Wallet can consume `GET /api/v1/tokens` / `GET /api/v1/faucet/tokens` and pass `token_id` to `POST /api/v1/claim`. It can also use the PhaseX wallet APIs for pending token registration and owner-scoped campaign management once the token has been approved by admin review. Owner campaign operations require a fresh Phase 30 wallet challenge and are limited to enabled dynamic tokens owned by the signing wallet.
 
 See [`phasex-extensions-roadmap.md`](phasex-extensions-roadmap.md) for the maintained PhaseX contract.
 

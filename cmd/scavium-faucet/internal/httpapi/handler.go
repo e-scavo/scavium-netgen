@@ -156,6 +156,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/wallet/challenge", handleWalletChallenge(deps.ReadService, deps.WalletAllowedOrigins))
 	mux.HandleFunc("/api/v1/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins))
 	mux.HandleFunc("/api/v1/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins))
+	mux.HandleFunc("/api/v1/wallet/campaigns/", handleWalletOwnerCampaignDispatch(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/wallet/campaigns/"))
 	mux.HandleFunc("/api/v1/claim", handleCreateClaim(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger, deps.Metrics))
 	mux.HandleFunc("/api/v1/claim/", handleGetClaim(deps.ReadService, "/api/v1/claim/"))
 	mux.HandleFunc("/api/v1/address/", handleAddressDispatch(deps.ReadService, "/api/v1/address/", "/status"))
@@ -164,6 +165,8 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/faucet/tokens", handleFaucetTokens(deps.ReadService))
 	mux.HandleFunc("/api/v1/faucet/wallet/challenge", handleWalletChallenge(deps.ReadService, deps.WalletAllowedOrigins))
 	mux.HandleFunc("/api/v1/faucet/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins))
+	mux.HandleFunc("/api/v1/faucet/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins))
+	mux.HandleFunc("/api/v1/faucet/wallet/campaigns/", handleWalletOwnerCampaignDispatch(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/campaigns/"))
 	mux.HandleFunc("/api/v1/faucet/claim", handleCreateClaim(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger, deps.Metrics))
 	mux.HandleFunc("/api/v1/faucet/claim/", handleGetClaim(deps.ReadService, "/api/v1/faucet/claim/"))
 	mux.HandleFunc("/api/v1/faucet/address/", handleAddressDispatch(deps.ReadService, "/api/v1/faucet/address/", "/eligibility"))
@@ -1742,12 +1745,13 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
 			return
 		}
-		ownerText := r.URL.Query().Get("owner_address")
+		ownerSvc, ok := svc.(admin.OwnerCampaignService)
+		if !ok {
+			WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
+			return
+		}
 		if r.Method == http.MethodPost {
-			if !allowWalletOrigin(w, r, allowedOrigins) {
-				return
-			}
-			if !requireJSONContentType(w, r) {
+			if !allowWalletOrigin(w, r, allowedOrigins) || !requireJSONContentType(w, r) {
 				return
 			}
 			var body walletOwnerCampaignRequest
@@ -1755,42 +1759,28 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 				WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
 				return
 			}
-			ownerText = body.OwnerAddress
-			owner, ok := parseHexAddress(ownerText)
+			owner, ok := parseHexAddress(body.OwnerAddress)
 			if !ok {
 				WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
 				return
 			}
-			verifier, ok := read.(walletProofVerifier)
-			if !ok {
-				WriteError(w, r, http.StatusServiceUnavailable, "wallet_proof_unavailable", "wallet proof unavailable", nil)
-				return
-			}
-			if err := verifier.VerifyWalletProof(r.Context(), owner, body.WalletChallengeID, body.WalletSignature); err != nil {
-				WriteError(w, r, http.StatusUnauthorized, "invalid_wallet_proof", "invalid wallet proof", nil)
-				return
-			}
-			ownerSvc, ok := svc.(admin.OwnerCampaignService)
-			if !ok {
-				WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
+			if !verifyWalletOwnerProof(w, r, read, owner, body.WalletChallengeID, body.WalletSignature) {
 				return
 			}
 			campaign, err := ownerSvc.CreateOwnerCampaign(r.Context(), owner, body.CampaignRequest, owner.Hex())
 			if err != nil {
-				WriteError(w, r, http.StatusBadRequest, "owner_campaign_create_failed", "owner campaign create failed", nil)
+				WriteError(w, r, http.StatusBadRequest, "owner_campaign_create_failed", "owner campaign create failed", map[string]any{"reason": err.Error()})
 				return
 			}
 			WriteJSON(w, http.StatusCreated, campaign)
 			return
 		}
-		owner, ok := parseHexAddress(ownerText)
+		owner, ok := parseHexAddress(r.URL.Query().Get("owner_address"))
 		if !ok {
 			WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
 			return
 		}
-		ownerSvc, ok := svc.(admin.OwnerCampaignService)
-		if !ok {
-			WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
+		if !allowWalletOrigin(w, r, allowedOrigins) || !verifyWalletOwnerProof(w, r, read, owner, r.URL.Query().Get("wallet_challenge_id"), r.URL.Query().Get("wallet_signature")) {
 			return
 		}
 		campaigns, err := ownerSvc.ListOwnerCampaigns(r.Context(), owner, adminListLimitFromQuery(r, 100), 0)
@@ -1800,6 +1790,69 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 		}
 		WriteJSON(w, http.StatusOK, map[string]any{"campaigns": campaigns})
 	}
+}
+
+func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminService, trustedProxy string, allowedOrigins []string, prefix string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ownerSvc, ok := svc.(admin.OwnerCampaignService)
+		if !ok {
+			WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
+			return
+		}
+		tail := strings.Trim(strings.TrimPrefix(r.URL.Path, prefix), "/")
+		parts := strings.Split(tail, "/")
+		if len(parts) < 1 || parts[0] == "" || len(parts) > 2 || (len(parts) == 2 && parts[1] != "disable") {
+			handleNotFound(w, r)
+			return
+		}
+		if !allowWalletOrigin(w, r, allowedOrigins) || !requireJSONContentType(w, r) {
+			return
+		}
+		var body walletOwnerCampaignRequest
+		if err := decodeJSONBody(w, r, &body); err != nil {
+			WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
+			return
+		}
+		owner, ok := parseHexAddress(body.OwnerAddress)
+		if !ok {
+			WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
+			return
+		}
+		if !verifyWalletOwnerProof(w, r, read, owner, body.WalletChallengeID, body.WalletSignature) {
+			return
+		}
+		switch {
+		case len(parts) == 1 && r.Method == http.MethodPut:
+			campaign, err := ownerSvc.UpdateOwnerCampaign(r.Context(), owner, parts[0], body.CampaignRequest, owner.Hex())
+			if err != nil {
+				WriteError(w, r, http.StatusBadRequest, "owner_campaign_update_failed", "owner campaign update failed", map[string]any{"reason": err.Error()})
+				return
+			}
+			WriteJSON(w, http.StatusOK, campaign)
+		case len(parts) == 2 && parts[1] == "disable" && r.Method == http.MethodPost:
+			if err := ownerSvc.DisableOwnerCampaign(r.Context(), owner, parts[0], owner.Hex()); err != nil {
+				WriteError(w, r, http.StatusBadRequest, "owner_campaign_disable_failed", "owner campaign disable failed", map[string]any{"reason": err.Error()})
+				return
+			}
+			WriteJSON(w, http.StatusOK, map[string]string{"status": "disabled", "id": parts[0]})
+		default:
+			w.Header().Set("Allow", "PUT, POST")
+			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+		}
+	}
+}
+
+func verifyWalletOwnerProof(w http.ResponseWriter, r *http.Request, read faucet.ReadService, owner common.Address, challengeID, signature string) bool {
+	verifier, ok := read.(walletProofVerifier)
+	if !ok {
+		WriteError(w, r, http.StatusServiceUnavailable, "wallet_proof_unavailable", "wallet proof unavailable", nil)
+		return false
+	}
+	if err := verifier.VerifyWalletProof(r.Context(), owner, challengeID, signature); err != nil {
+		WriteError(w, r, http.StatusUnauthorized, "invalid_wallet_proof", "invalid wallet proof", nil)
+		return false
+	}
+	return true
 }
 
 func parseHexAddress(text string) (common.Address, bool) {

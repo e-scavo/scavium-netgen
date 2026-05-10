@@ -1772,17 +1772,28 @@ func (s *SQLiteReadAdminService) ReviewTokenRegistration(ctx context.Context, id
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
+	createdTokenID := ""
 	if status == domain.TokenRegistrationApproved {
 		if tokenStore, ok := s.reads.(domain.FaucetTokenCatalogStore); ok {
-			_, err := tokenStore.CreateFaucetToken(ctx, mustTokenFromRegistration(updated, s.now().UTC()))
-			if err != nil && !isDuplicateOrConstraintError(err) {
-				_, _ = store.SetTokenRegistrationStatus(ctx, id, previous.Status, previous.Reason)
-				return domain.FaucetTokenRegistration{}, err
+			token := mustTokenFromRegistration(updated, s.now().UTC())
+			_, err := tokenStore.CreateFaucetToken(ctx, token)
+			if err != nil {
+				if !isDuplicateOrConstraintError(err) {
+					_, _ = store.SetTokenRegistrationStatus(ctx, id, previous.Status, previous.Reason)
+					return domain.FaucetTokenRegistration{}, err
+				}
+			} else {
+				createdTokenID = token.ID
 			}
 		}
 	}
 	if err := s.appendAudit(ctx, AuditEntry{Action: "token_registration_review", Actor: actor, Target: id, Detail: string(status), CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
 		_, _ = store.SetTokenRegistrationStatus(ctx, id, previous.Status, previous.Reason)
+		if createdTokenID != "" {
+			if tokenStore, ok := s.reads.(domain.FaucetTokenCatalogStore); ok {
+				_ = tokenStore.DeleteFaucetToken(ctx, createdTokenID)
+			}
+		}
 		return domain.FaucetTokenRegistration{}, err
 	}
 	return updated, nil
@@ -1790,6 +1801,21 @@ func (s *SQLiteReadAdminService) ReviewTokenRegistration(ctx context.Context, id
 
 func mustTokenFromRegistration(r domain.FaucetTokenRegistration, now time.Time) domain.FaucetTokenCatalogEntry {
 	return domain.FaucetTokenCatalogEntry{ID: r.TokenID, Symbol: r.Symbol, Name: r.Name, Type: r.Type, Address: r.Address, Decimals: r.Decimals, AmountWei: r.AmountWei, DailyBudgetWei: r.DailyBudgetWei, Enabled: true, OwnerAddress: r.OwnerAddress, Source: "wallet_registration", CreatedAt: now, UpdatedAt: now}
+}
+
+func (s *InMemoryAdminService) ownerCanManageTokenLocked(owner common.Address, tokenID string) bool {
+	token, ok := s.dynamicTokens[strings.TrimSpace(tokenID)]
+	return ok && token.Enabled && token.OwnerAddress == owner
+}
+
+func requireOwnerCampaignToken(req CampaignRequest, owner common.Address, allowed func(common.Address, string) bool) error {
+	if owner == (common.Address{}) || strings.TrimSpace(req.TokenID) == "" {
+		return ErrInvalidCampaign
+	}
+	if !allowed(owner, strings.TrimSpace(req.TokenID)) {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *InMemoryAdminService) ListOwnerCampaigns(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
@@ -1806,14 +1832,33 @@ func (s *InMemoryAdminService) ListOwnerCampaigns(ctx context.Context, owner com
 	return out, nil
 }
 func (s *InMemoryAdminService) CreateOwnerCampaign(ctx context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
+	s.mu.RLock()
+	allowed := s.ownerCanManageTokenLocked(owner, req.TokenID)
+	s.mu.RUnlock()
+	if !allowed {
+		return domain.Campaign{}, ErrNotFound
+	}
 	req.OwnerAddress = owner.Hex()
 	return s.CreateCampaign(ctx, req, actor)
 }
 func (s *InMemoryAdminService) UpdateOwnerCampaign(ctx context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
+	s.mu.RLock()
+	campaign, ok := s.campaigns[id]
+	allowed := s.ownerCanManageTokenLocked(owner, req.TokenID)
+	s.mu.RUnlock()
+	if !ok || campaign.OwnerAddress != owner || !allowed {
+		return domain.Campaign{}, ErrNotFound
+	}
 	req.OwnerAddress = owner.Hex()
 	return s.UpdateCampaign(ctx, id, req, actor)
 }
 func (s *InMemoryAdminService) DisableOwnerCampaign(ctx context.Context, owner common.Address, id, actor string) error {
+	s.mu.RLock()
+	campaign, ok := s.campaigns[id]
+	s.mu.RUnlock()
+	if !ok || campaign.OwnerAddress != owner {
+		return ErrNotFound
+	}
 	return s.DisableCampaign(ctx, id, actor)
 }
 
@@ -1830,27 +1875,43 @@ func (s *SQLiteReadAdminService) ListOwnerCampaigns(ctx context.Context, owner c
 	}
 	return out, nil
 }
+func (s *SQLiteReadAdminService) ownerCanManageToken(ctx context.Context, owner common.Address, tokenID string) bool {
+	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
+	if !ok {
+		s.fallback.mu.RLock()
+		defer s.fallback.mu.RUnlock()
+		return s.fallback.ownerCanManageTokenLocked(owner, tokenID)
+	}
+	token, err := store.GetFaucetToken(ctx, strings.TrimSpace(tokenID))
+	return err == nil && token.Enabled && token.OwnerAddress == owner
+}
+
 func (s *SQLiteReadAdminService) CreateOwnerCampaign(ctx context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
+	if !s.ownerCanManageToken(ctx, owner, req.TokenID) {
+		return domain.Campaign{}, ErrNotFound
+	}
 	req.OwnerAddress = owner.Hex()
 	return s.CreateCampaign(ctx, req, actor)
 }
 func (s *SQLiteReadAdminService) UpdateOwnerCampaign(ctx context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
-	campaign, err := s.reads.(CampaignStore).GetCampaign(ctx, id)
-	if err != nil {
-		return domain.Campaign{}, ErrNotFound
+	campaignStore, ok := s.reads.(CampaignStore)
+	if !ok {
+		return s.fallback.UpdateOwnerCampaign(ctx, owner, id, req, actor)
 	}
-	if campaign.OwnerAddress != owner {
+	campaign, err := campaignStore.GetCampaign(ctx, id)
+	if err != nil || campaign.OwnerAddress != owner || !s.ownerCanManageToken(ctx, owner, req.TokenID) {
 		return domain.Campaign{}, ErrNotFound
 	}
 	req.OwnerAddress = owner.Hex()
 	return s.UpdateCampaign(ctx, id, req, actor)
 }
 func (s *SQLiteReadAdminService) DisableOwnerCampaign(ctx context.Context, owner common.Address, id, actor string) error {
-	campaign, err := s.reads.(CampaignStore).GetCampaign(ctx, id)
-	if err != nil {
-		return ErrNotFound
+	campaignStore, ok := s.reads.(CampaignStore)
+	if !ok {
+		return s.fallback.DisableOwnerCampaign(ctx, owner, id, actor)
 	}
-	if campaign.OwnerAddress != owner {
+	campaign, err := campaignStore.GetCampaign(ctx, id)
+	if err != nil || campaign.OwnerAddress != owner {
 		return ErrNotFound
 	}
 	return s.DisableCampaign(ctx, id, actor)

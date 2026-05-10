@@ -844,7 +844,9 @@ Config-backed tokens remain supported and take precedence over dynamic tokens wi
 ### Wallet token registration and owner campaigns
 
 - `POST /api/v1/wallet/tokens/register` submits a pending token registration. It requires `owner_address`, token metadata, `wallet_challenge_id`, and `wallet_signature` from the existing Phase 30 challenge flow.
-- `GET /api/v1/wallet/campaigns?owner_address=0x...` lists owner-scoped campaigns.
-- `POST /api/v1/wallet/campaigns` creates an owner-scoped campaign and requires wallet proof.
+- `GET /api/v1/wallet/campaigns?owner_address=0x...&wallet_challenge_id=...&wallet_signature=...` lists owner-scoped campaigns after consuming wallet proof for the requested owner.
+- `POST /api/v1/wallet/campaigns` creates an owner-scoped campaign and requires wallet proof. The requested `token_id` must belong to the signing owner through an enabled dynamic token record.
+- `PUT /api/v1/wallet/campaigns/{id}` updates an owner-scoped campaign and requires wallet proof plus ownership of the campaign and target token.
+- `POST /api/v1/wallet/campaigns/{id}/disable` disables an owner-scoped campaign and requires wallet proof plus ownership of the campaign.
 
-Browser wallets must satisfy the configured wallet origin policy. Desktop/mobile clients without an `Origin` header continue to work with Phase 30 semantics.
+Browser wallets must satisfy the configured wallet origin policy. Desktop/mobile clients without an `Origin` header continue to work with Phase 30 semantics. Owner campaign list/create/update/disable operations intentionally consume a challenge, so clients must request a fresh challenge for each operation.

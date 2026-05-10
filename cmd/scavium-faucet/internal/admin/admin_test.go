@@ -1118,3 +1118,30 @@ func TestInMemoryAdminServiceAllowlistAddIsIdempotent(t *testing.T) {
 		t.Fatalf("allowlist note = %q, want first", entry.Note)
 	}
 }
+
+func TestInMemoryOwnerCampaignRequiresOwnedToken(t *testing.T) {
+	svc := NewInMemoryAdminService()
+	owner := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	other := common.HexToAddress("0x2222222222222222222222222222222222222222")
+
+	_, err := svc.CreateToken(context.Background(), TokenRequest{ID: "owner-token", Symbol: "OWN", Name: "Owner Token", Type: string(domain.TokenTypeERC20), Address: "0x3333333333333333333333333333333333333333", Decimals: 18, AmountWei: "100", Enabled: true, OwnerAddress: owner.Hex()}, "operator")
+	if err != nil {
+		t.Fatalf("CreateToken error = %v", err)
+	}
+	if _, err := svc.CreateOwnerCampaign(context.Background(), other, CampaignRequest{ID: "bad-campaign", Name: "Bad", TokenID: "owner-token", Scope: string(domain.CampaignScopePublic), Enabled: true}, other.Hex()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("CreateOwnerCampaign other owner error = %v, want ErrNotFound", err)
+	}
+	created, err := svc.CreateOwnerCampaign(context.Background(), owner, CampaignRequest{ID: "good-campaign", Name: "Good", TokenID: "owner-token", Scope: string(domain.CampaignScopePublic), Enabled: true}, owner.Hex())
+	if err != nil {
+		t.Fatalf("CreateOwnerCampaign owner error = %v", err)
+	}
+	if created.OwnerAddress != owner {
+		t.Fatalf("owner address = %s, want %s", created.OwnerAddress.Hex(), owner.Hex())
+	}
+	if _, err := svc.UpdateOwnerCampaign(context.Background(), other, "good-campaign", CampaignRequest{Name: "Steal", TokenID: "owner-token", Scope: string(domain.CampaignScopePublic), Enabled: true}, other.Hex()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("UpdateOwnerCampaign other owner error = %v, want ErrNotFound", err)
+	}
+	if err := svc.DisableOwnerCampaign(context.Background(), other, "good-campaign", other.Hex()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("DisableOwnerCampaign other owner error = %v, want ErrNotFound", err)
+	}
+}

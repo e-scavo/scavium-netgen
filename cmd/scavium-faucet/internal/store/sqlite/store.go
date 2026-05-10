@@ -2476,6 +2476,11 @@ func (s *Store) SetTokenRegistrationStatus(ctx context.Context, id string, statu
 	return s.GetTokenRegistration(ctx, id)
 }
 
+func (s *Store) DeleteTokenRegistration(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM token_registrations WHERE id = ?`, strings.TrimSpace(id))
+	return err
+}
+
 type faucetTokenScanner interface{ Scan(dest ...any) error }
 
 func scanFaucetToken(scanner faucetTokenScanner) (domain.FaucetTokenCatalogEntry, error) {

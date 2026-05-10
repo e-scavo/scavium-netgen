@@ -128,6 +128,18 @@ Token registration is now a two-step flow:
 1. Wallet obtains a challenge from `POST /api/v1/wallet/challenge` and signs the server-provided message exactly as returned.
 2. Wallet submits `POST /api/v1/wallet/tokens/register` with token metadata, `owner_address`, `wallet_challenge_id`, and `wallet_signature`.
 
-Submissions are stored as `pending` in SQLite. Admins review them via `GET /api/v1/admin/token-registrations` and `POST /api/v1/admin/token-registrations/{id}/review`. Approval creates an enabled runtime-managed token in `faucet_tokens`; rejection records the reason and does not expose the token publicly.
+Submissions are stored as `pending` in SQLite and append durable audit entry `token_registration_submit`; if audit persistence fails, the pending submission is rolled back. Admins review them via `GET /api/v1/admin/token-registrations` and `POST /api/v1/admin/token-registrations/{id}/review`. Approval creates an enabled runtime-managed token in `faucet_tokens`; rejection records the reason and does not expose the token publicly.
 
 The public token list stays claim-safe: `/api/v1/tokens` and `/api/v1/faucet/tokens` expose enabled config-backed tokens plus enabled dynamic tokens. Config-backed IDs take precedence.
+
+
+## Owner campaign self-service
+
+Approved token owners can manage campaigns through wallet-authenticated APIs only for enabled dynamic tokens whose `owner_address` matches the signing wallet:
+
+- `GET /api/v1/wallet/campaigns?owner_address=0x...&wallet_challenge_id=...&wallet_signature=...` lists owner-scoped campaigns and consumes the challenge.
+- `POST /api/v1/wallet/campaigns` creates an owner-scoped campaign.
+- `PUT /api/v1/wallet/campaigns/{id}` updates an owner-scoped campaign.
+- `POST /api/v1/wallet/campaigns/{id}/disable` disables an owner-scoped campaign.
+
+The backend rejects attempts to create or move owner campaigns to tokens not owned by the signing wallet, rejects cross-owner update/disable attempts, and keeps admin campaign APIs authoritative for operator overrides. Clients must request a fresh Phase 30 challenge for every owner campaign operation.

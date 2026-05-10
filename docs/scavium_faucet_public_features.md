@@ -573,4 +573,5 @@ The current production faucet has already implemented the first operational obse
 - Public token discovery now includes enabled dynamic faucet tokens in addition to config-backed tokens.
 - Claims may target enabled dynamic token IDs while preserving legacy/default native token behavior.
 - Wallet users can submit token registration requests using the existing replay-safe wallet proof flow.
+- Approved token owners can list/create/update/disable their own token-scoped campaigns after signing a fresh wallet challenge; the backend rejects cross-owner campaign mutations.
 - Operators can use `/admin/` and bearer-authenticated admin APIs to review registrations, manage dynamic tokens, and manage campaigns.

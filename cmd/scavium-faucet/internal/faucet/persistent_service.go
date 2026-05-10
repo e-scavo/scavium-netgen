@@ -1111,6 +1111,14 @@ type tokenRegistrationStore interface {
 	CreateTokenRegistration(ctx context.Context, registration domain.FaucetTokenRegistration) (domain.FaucetTokenRegistration, error)
 }
 
+type tokenRegistrationRollbackStore interface {
+	DeleteTokenRegistration(ctx context.Context, id string) error
+}
+
+type tokenRegistrationAuditStore interface {
+	AppendAdminAudit(ctx context.Context, entry domain.AdminAuditEntry) error
+}
+
 // VerifyWalletProof verifies and consumes a Phase 30 wallet challenge for non-claim wallet APIs.
 func (s *PersistentReadService) VerifyWalletProof(ctx context.Context, address common.Address, challengeID, signature string) error {
 	return s.verifyOptionalWalletProof(ctx, ClaimRequest{Address: address, WalletChallengeID: challengeID, WalletSignature: signature})
@@ -1140,5 +1148,17 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	if reg.Decimals < 0 {
 		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
 	}
-	return store.CreateTokenRegistration(ctx, reg)
+	created, err := store.CreateTokenRegistration(ctx, reg)
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if auditStore, ok := s.claims.(tokenRegistrationAuditStore); ok {
+		if err := auditStore.AppendAdminAudit(ctx, domain.AdminAuditEntry{Action: "token_registration_submit", Actor: req.OwnerAddress.Hex(), Target: created.ID, Detail: created.TokenID, CreatedAt: now.Format(time.RFC3339)}); err != nil {
+			if rollback, ok := s.claims.(tokenRegistrationRollbackStore); ok {
+				_ = rollback.DeleteTokenRegistration(ctx, created.ID)
+			}
+			return domain.FaucetTokenRegistration{}, err
+		}
+	}
+	return created, nil
 }
