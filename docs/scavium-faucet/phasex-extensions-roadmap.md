@@ -198,7 +198,7 @@ SCAVIUM Wallet can already integrate the implemented token-selection path withou
 4. Keep the existing wallet challenge/proof flow for address-control claims.
 5. Preserve legacy/default behavior when the user does not select a token.
 
-Wallet-side token registration, token-owner campaign creation, and creator self-service must wait for PhaseX.4 and PhaseX.5 backend/API support.
+Wallet-side token registration, token-owner campaign creation, and creator self-service are now available through the PhaseX.4 and PhaseX.5 backend APIs. Wallet clients must use fresh Phase 30 challenges for each protected operation and may only manage campaigns for approved dynamic tokens owned by the signing wallet.
 
 ## Closure rule
 
@@ -209,7 +209,7 @@ PhaseX remains active permanently. Individual PhaseX sub-items can be marked clo
 PhaseX now has a runtime implementation baseline in addition to the always-active roadmap contract:
 
 - **PhaseX.2 admin frontend:** `/admin/` serves a minimal private operator UI. It does not embed secrets; operators paste the bearer token for the browser session and the UI calls existing/new admin APIs.
-- **PhaseX.3 dynamic token catalog:** SQLite migration `010_phasex_dynamic_tokens.sql` adds `faucet_tokens`. Config tokens from `SCAVIUM_FAUCET_TOKENS_JSON` remain authoritative when IDs collide. Enabled dynamic tokens are merged into `/api/v1/tokens`, `/api/v1/faucet/tokens`, config, address status, and claim validation.
+- **PhaseX.3 dynamic token catalog:** SQLite migration `010_phasex_dynamic_tokens.sql` adds `faucet_tokens`. Config tokens from `SCAVIUM_FAUCET_TOKENS_JSON` remain authoritative and reserved when IDs collide; dynamic/admin/wallet paths cannot use those IDs to gain owner permissions. Enabled dynamic tokens are merged into `/api/v1/tokens`, `/api/v1/faucet/tokens`, config, address status, and claim validation.
 - **PhaseX.4 wallet token registration:** wallets can submit pending token registrations through wallet proof/challenge without client-side challenge reconstruction. Admins review pending submissions before they become enabled faucet tokens.
 - **PhaseX.5 owner campaigns:** wallet-authenticated owners can list/create/update/disable campaigns only for enabled dynamic tokens owned by the signing wallet. Each owner API operation consumes a Phase 30 wallet challenge. Admin campaign APIs remain authoritative.
 - **PhaseX.6 hardening:** token/catalog and wallet-registration mutations write durable audit entries through the admin audit path and rollback critical dynamic-token/registration mutations if audit persistence fails.

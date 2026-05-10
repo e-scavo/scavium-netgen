@@ -1126,9 +1126,6 @@ func (s *PersistentReadService) VerifyWalletProof(ctx context.Context, address c
 
 // SubmitTokenRegistration persists a pending wallet-authenticated token registration request.
 func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req TokenRegistrationRequest) (domain.FaucetTokenRegistration, error) {
-	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
-		return domain.FaucetTokenRegistration{}, err
-	}
 	store, ok := s.claims.(tokenRegistrationStore)
 	if !ok {
 		return domain.FaucetTokenRegistration{}, errors.New("token registration store unavailable")
@@ -1147,6 +1144,14 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	}
 	if reg.Decimals < 0 {
 		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
+	}
+	for _, token := range s.cfg.NormalizedTokens() {
+		if token.ID == reg.TokenID {
+			return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "reserved_token_id")
+		}
+	}
+	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
+		return domain.FaucetTokenRegistration{}, err
 	}
 	created, err := store.CreateTokenRegistration(ctx, reg)
 	if err != nil {

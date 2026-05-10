@@ -269,4 +269,4 @@ Phase 30 introduces optional wallet proof fields on the existing claim request p
 
 ## PhaseX dynamic token configuration
 
-`SCAVIUM_FAUCET_TOKENS_JSON` remains supported and is still the safest bootstrap path for native/default tokens. Runtime-managed tokens live in SQLite table `faucet_tokens` and are managed by admin APIs. When a config token and dynamic token share the same `id`, the config token wins to preserve deployment rollback safety.
+`SCAVIUM_FAUCET_TOKENS_JSON` remains supported and is still the safest bootstrap path for native/default tokens. Runtime-managed tokens live in SQLite table `faucet_tokens` and are managed by admin APIs. Config-backed token IDs are reserved and authoritative: dynamic/admin/wallet registration paths must not shadow them or grant owner permissions for those IDs. This preserves deployment rollback safety and prevents a wallet registration from taking ownership of the native/default faucet asset.

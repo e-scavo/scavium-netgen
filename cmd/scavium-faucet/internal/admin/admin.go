@@ -312,6 +312,7 @@ type InMemoryAdminService struct {
 	allowlist          map[string]map[string]domain.CampaignAllowlistEntry
 	dynamicTokens      map[string]domain.FaucetTokenCatalogEntry
 	tokenRegistrations map[string]domain.FaucetTokenRegistration
+	reservedTokenIDs   map[string]struct{}
 	now                func() time.Time
 }
 
@@ -319,9 +320,10 @@ type InMemoryAdminService struct {
 // interfaces when available, while retaining an in-memory fallback for tests
 // and configurations that only provide a partial admin store.
 type SQLiteReadAdminService struct {
-	reads    ReadStore
-	fallback *InMemoryAdminService
-	now      func() time.Time
+	reads            ReadStore
+	fallback         *InMemoryAdminService
+	reservedTokenIDs map[string]struct{}
+	now              func() time.Time
 }
 
 // NewInMemoryAdminService creates an in-memory admin service in "active" mode.
@@ -336,6 +338,7 @@ func NewInMemoryAdminService() *InMemoryAdminService {
 		allowlist:          make(map[string]map[string]domain.CampaignAllowlistEntry),
 		dynamicTokens:      make(map[string]domain.FaucetTokenCatalogEntry),
 		tokenRegistrations: make(map[string]domain.FaucetTokenRegistration),
+		reservedTokenIDs:   make(map[string]struct{}),
 		now:                time.Now,
 	}
 }
@@ -345,10 +348,49 @@ func NewInMemoryAdminService() *InMemoryAdminService {
 // the provided store implements those capabilities.
 func NewSQLiteReadAdminService(reads ReadStore) *SQLiteReadAdminService {
 	return &SQLiteReadAdminService{
-		reads:    reads,
-		fallback: NewInMemoryAdminService(),
-		now:      time.Now,
+		reads:            reads,
+		fallback:         NewInMemoryAdminService(),
+		reservedTokenIDs: make(map[string]struct{}),
+		now:              time.Now,
 	}
+}
+
+// SetReservedTokenIDs prevents runtime-managed records from shadowing immutable
+// config-backed tokens. Config tokens remain authoritative for claims and public
+// discovery, so a dynamic row with the same id must not grant owner permissions
+// or be created through admin/review paths.
+func (s *InMemoryAdminService) SetReservedTokenIDs(ids []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reservedTokenIDs = tokenIDSet(ids)
+}
+
+// SetReservedTokenIDs prevents SQLite-backed dynamic tokens from shadowing
+// immutable config-backed tokens and keeps the in-memory fallback aligned.
+func (s *SQLiteReadAdminService) SetReservedTokenIDs(ids []string) {
+	s.reservedTokenIDs = tokenIDSet(ids)
+	s.fallback.SetReservedTokenIDs(ids)
+}
+
+func tokenIDSet(ids []string) map[string]struct{} {
+	out := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id != "" {
+			out[id] = struct{}{}
+		}
+	}
+	return out
+}
+
+func (s *InMemoryAdminService) isReservedTokenIDLocked(id string) bool {
+	_, ok := s.reservedTokenIDs[strings.TrimSpace(id)]
+	return ok
+}
+
+func (s *SQLiteReadAdminService) isReservedTokenID(id string) bool {
+	_, ok := s.reservedTokenIDs[strings.TrimSpace(id)]
+	return ok
 }
 
 // withClock replaces the time source. Useful for testing.
@@ -1575,6 +1617,9 @@ func (s *InMemoryAdminService) CreateToken(_ context.Context, req TokenRequest, 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.isReservedTokenIDLocked(token.ID) {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
 	if _, exists := s.dynamicTokens[token.ID]; exists {
 		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
 	}
@@ -1590,6 +1635,9 @@ func (s *InMemoryAdminService) UpdateToken(_ context.Context, id string, req Tok
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.isReservedTokenIDLocked(id) {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
 	previous, ok := s.dynamicTokens[id]
 	if !ok {
 		return domain.FaucetTokenCatalogEntry{}, ErrNotFound
@@ -1649,6 +1697,9 @@ func (s *InMemoryAdminService) ReviewTokenRegistration(_ context.Context, id str
 	if status != domain.TokenRegistrationApproved && status != domain.TokenRegistrationRejected {
 		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
 	}
+	if status == domain.TokenRegistrationApproved && s.isReservedTokenIDLocked(reg.TokenID) {
+		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+	}
 	reg.Status = status
 	reg.Reason = strings.TrimSpace(req.Reason)
 	reg.UpdatedAt = s.now().UTC()
@@ -1677,6 +1728,9 @@ func (s *SQLiteReadAdminService) CreateToken(ctx context.Context, req TokenReque
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
+	if s.isReservedTokenID(token.ID) {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
 	created, err := store.CreateFaucetToken(ctx, token)
 	if err != nil {
 		if isDuplicateOrConstraintError(err) {
@@ -1694,6 +1748,9 @@ func (s *SQLiteReadAdminService) UpdateToken(ctx context.Context, id string, req
 	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
 	if !ok {
 		return s.fallback.UpdateToken(ctx, id, req, actor)
+	}
+	if s.isReservedTokenID(id) {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
 	}
 	prev, err := store.GetFaucetToken(ctx, id)
 	if err != nil {
@@ -1725,6 +1782,9 @@ func (s *SQLiteReadAdminService) DisableToken(ctx context.Context, id, actor str
 	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
 	if !ok {
 		return s.fallback.DisableToken(ctx, id, actor)
+	}
+	if s.isReservedTokenID(id) {
+		return ErrInvalidCampaign
 	}
 	prev, err := store.GetFaucetToken(ctx, id)
 	if err != nil {
@@ -1774,6 +1834,10 @@ func (s *SQLiteReadAdminService) ReviewTokenRegistration(ctx context.Context, id
 	}
 	createdTokenID := ""
 	if status == domain.TokenRegistrationApproved {
+		if s.isReservedTokenID(updated.TokenID) {
+			_, _ = store.SetTokenRegistrationStatus(ctx, id, previous.Status, previous.Reason)
+			return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+		}
 		if tokenStore, ok := s.reads.(domain.FaucetTokenCatalogStore); ok {
 			token := mustTokenFromRegistration(updated, s.now().UTC())
 			_, err := tokenStore.CreateFaucetToken(ctx, token)
@@ -1804,6 +1868,9 @@ func mustTokenFromRegistration(r domain.FaucetTokenRegistration, now time.Time) 
 }
 
 func (s *InMemoryAdminService) ownerCanManageTokenLocked(owner common.Address, tokenID string) bool {
+	if s.isReservedTokenIDLocked(tokenID) {
+		return false
+	}
 	token, ok := s.dynamicTokens[strings.TrimSpace(tokenID)]
 	return ok && token.Enabled && token.OwnerAddress == owner
 }
@@ -1876,6 +1943,9 @@ func (s *SQLiteReadAdminService) ListOwnerCampaigns(ctx context.Context, owner c
 	return out, nil
 }
 func (s *SQLiteReadAdminService) ownerCanManageToken(ctx context.Context, owner common.Address, tokenID string) bool {
+	if s.isReservedTokenID(tokenID) {
+		return false
+	}
 	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
 	if !ok {
 		s.fallback.mu.RLock()

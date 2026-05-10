@@ -116,10 +116,9 @@ Phase 17.2 is closed for the current public testnet scope. Token registration is
 The closure does not add frontend selection, runtime admin token creation, dynamic token mutation, hot reload, or database-backed token catalogs. Those remain explicitly outside this phase so the public claim contract, deployment model, and SQLite claim history stay stable while later phases harden token-aware validation and operator controls.
 ## PhaseX dynamic registration boundary
 
-As of the Phase 30 production baseline, token registration remains configuration-driven. Operators add native/ERC20 faucet assets through reviewed environment configuration, primarily `SCAVIUM_FAUCET_TOKENS_JSON`, and restart/redeploy using the documented production process. The public catalog endpoints (`GET /api/v1/tokens` and `GET /api/v1/faucet/tokens`) expose claim-safe metadata for configured assets, and claims can select a token with `token_id`.
+As of the PhaseX runtime baseline, token registration supports both the original configuration-driven path and the new dynamic path. Operators can still bootstrap native/ERC20 faucet assets through reviewed environment configuration, primarily `SCAVIUM_FAUCET_TOKENS_JSON`, and those config-backed IDs remain immutable/authoritative. Runtime-managed tokens are stored in SQLite and can be created by admin API or by approving a wallet-submitted registration.
 
-PhaseX will extend this model in later implementation bundles. Planned work includes a durable SQLite token catalog, admin token create/update/disable APIs, wallet-authenticated creator/owner registration, and token-owner campaign self-service. Until those PhaseX items are implemented and documented, token owners cannot self-register tokens through the Wallet API, and the backend bundle does not include an admin frontend for token management.
-
+The public catalog endpoints (`GET /api/v1/tokens` and `GET /api/v1/faucet/tokens`) expose claim-safe metadata for configured assets plus enabled dynamic assets. Dynamic records are not allowed to shadow config-backed token IDs for owner permissions or wallet registrations, so token owners cannot claim ownership of the native/default asset by submitting a duplicate `token_id`.
 
 ## Implemented PhaseX flow
 
@@ -130,7 +129,7 @@ Token registration is now a two-step flow:
 
 Submissions are stored as `pending` in SQLite and append durable audit entry `token_registration_submit`; if audit persistence fails, the pending submission is rolled back. Admins review them via `GET /api/v1/admin/token-registrations` and `POST /api/v1/admin/token-registrations/{id}/review`. Approval creates an enabled runtime-managed token in `faucet_tokens`; rejection records the reason and does not expose the token publicly.
 
-The public token list stays claim-safe: `/api/v1/tokens` and `/api/v1/faucet/tokens` expose enabled config-backed tokens plus enabled dynamic tokens. Config-backed IDs take precedence.
+The public token list stays claim-safe: `/api/v1/tokens` and `/api/v1/faucet/tokens` expose enabled config-backed tokens plus enabled dynamic tokens. Config-backed IDs take precedence and are reserved: admin/dynamic records or wallet registrations with the same `token_id` are rejected for mutation/ownership purposes.
 
 
 ## Owner campaign self-service

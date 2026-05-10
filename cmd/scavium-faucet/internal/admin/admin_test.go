@@ -1145,3 +1145,37 @@ func TestInMemoryOwnerCampaignRequiresOwnedToken(t *testing.T) {
 		t.Fatalf("DisableOwnerCampaign other owner error = %v, want ErrNotFound", err)
 	}
 }
+
+func TestInMemoryAdminServiceReservedTokenIDsCannotBeShadowed(t *testing.T) {
+	svc := NewInMemoryAdminService()
+	svc.SetReservedTokenIDs([]string{"native"})
+	owner := common.HexToAddress("0x1111111111111111111111111111111111111111")
+
+	_, err := svc.CreateToken(context.Background(), TokenRequest{ID: "native", Symbol: "FAKE", Name: "Shadow", Type: string(domain.TokenTypeERC20), Address: "0x3333333333333333333333333333333333333333", Decimals: 18, AmountWei: "100", Enabled: true, OwnerAddress: owner.Hex()}, "operator")
+	if !errors.Is(err, ErrInvalidCampaign) {
+		t.Fatalf("CreateToken reserved error = %v, want ErrInvalidCampaign", err)
+	}
+	svc.dynamicTokens["native"] = domain.FaucetTokenCatalogEntry{ID: "native", Symbol: "FAKE", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x3333333333333333333333333333333333333333"), Decimals: 18, AmountWei: big.NewInt(100), Enabled: true, OwnerAddress: owner, Source: "wallet_registration", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
+	_, err = svc.CreateOwnerCampaign(context.Background(), owner, CampaignRequest{ID: "shadow-campaign", Name: "Shadow", TokenID: "native", Scope: string(domain.CampaignScopePublic), Enabled: true}, owner.Hex())
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("CreateOwnerCampaign reserved token error = %v, want ErrNotFound", err)
+	}
+}
+
+func TestInMemoryAdminServiceReservedRegistrationReviewRollsBackStatus(t *testing.T) {
+	svc := NewInMemoryAdminService()
+	svc.SetReservedTokenIDs([]string{"native"})
+	now := time.Now().UTC()
+	svc.tokenRegistrations["reg-native"] = domain.FaucetTokenRegistration{ID: "reg-native", TokenID: "native", Symbol: "SCAV", Type: domain.TokenTypeNative, Decimals: 18, AmountWei: big.NewInt(100), OwnerAddress: common.HexToAddress("0x1111111111111111111111111111111111111111"), Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
+
+	_, err := svc.ReviewTokenRegistration(context.Background(), "reg-native", RegistrationReviewRequest{Status: string(domain.TokenRegistrationApproved)}, "operator")
+	if !errors.Is(err, ErrInvalidCampaign) {
+		t.Fatalf("ReviewTokenRegistration error = %v, want ErrInvalidCampaign", err)
+	}
+	if got := svc.tokenRegistrations["reg-native"].Status; got != domain.TokenRegistrationPending {
+		t.Fatalf("registration status = %s, want pending", got)
+	}
+	if _, ok := svc.dynamicTokens["native"]; ok {
+		t.Fatal("reserved registration created dynamic token shadow")
+	}
+}

@@ -101,6 +101,7 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 	}
 	readService.SetCaptchaVerifier(captchaVerifier)
 	adminService := admin.NewSQLiteReadAdminService(store)
+	adminService.SetReservedTokenIDs(configTokenIDs(cfg))
 	adminService.SetModeController(readService)
 	readinessChecks := runtimeChecks(cfg, store, senderBundle.chainClient, senderBundle.signer)
 	metrics := observability.NewRuntimeMetrics(version.Current())
@@ -391,4 +392,13 @@ func defaultCaptchaVerifyURL(provider string) string {
 	default:
 		return ""
 	}
+}
+
+func configTokenIDs(cfg config.Config) []string {
+	tokens := cfg.NormalizedTokens()
+	ids := make([]string, 0, len(tokens))
+	for _, token := range tokens {
+		ids = append(ids, token.ID)
+	}
+	return ids
 }
