@@ -232,3 +232,19 @@ production consistency correction, not a new API contract.
 path currently returns a synthetic pending record rather than sharing the admin
 service's in-memory registration registry. This must not be described as full
 SQLite/fallback parity until the runtime services share a registration store.
+
+### Impl7: in-memory registration review parity
+
+The in-memory read service no longer returns a synthetic successful registration.
+Callers must explicitly connect a `TokenRegistrationSink` (for example,
+`admin.InMemoryAdminService`) before accepting wallet submissions without SQLite.
+The sink publishes a unique pending registration to the same registry used by
+admin listing/review and rejects duplicate registration IDs, pending token IDs,
+reserved IDs and already-created dynamic tokens. A missing sink fails closed.
+In-memory review also rejects repeated decisions on a non-pending registration.
+This is a non-durable development fallback; it does **not** replace SQLite's
+transactional audit/persistence guarantees. The production app continues to use
+SQLite. Wallet proof validates control of the submitting wallet address, not
+necessarily contract creator/deployer status; production ownership verification
+must not be represented as on-chain creator verification without a separate
+contract-level mechanism.

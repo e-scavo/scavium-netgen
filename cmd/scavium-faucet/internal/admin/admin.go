@@ -1661,6 +1661,32 @@ func (s *InMemoryAdminService) DisableToken(_ context.Context, id string, actor 
 	s.auditLog.Append(AuditEntry{Action: "token_disable", Actor: actor, Target: id, CreatedAt: token.UpdatedAt.Format(time.RFC3339)})
 	return nil
 }
+
+// CreatePendingTokenRegistration publishes a wallet-authenticated submission to
+// the same registry consumed by admin review. The caller verifies wallet proof.
+func (s *InMemoryAdminService) CreatePendingTokenRegistration(_ context.Context, reg domain.FaucetTokenRegistration) (domain.FaucetTokenRegistration, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if reg.ID == "" || reg.TokenID == "" || reg.Status != domain.TokenRegistrationPending ||
+		s.isReservedTokenIDLocked(reg.TokenID) {
+		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+	}
+	if _, exists := s.tokenRegistrations[reg.ID]; exists {
+		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+	}
+	if _, exists := s.dynamicTokens[reg.TokenID]; exists {
+		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+	}
+	for _, existing := range s.tokenRegistrations {
+		if existing.TokenID == reg.TokenID && existing.Status == domain.TokenRegistrationPending {
+			return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+		}
+	}
+	s.tokenRegistrations[reg.ID] = reg
+	s.auditLog.Append(AuditEntry{Action: "token_registration_submit", Actor: reg.OwnerAddress.Hex(), Target: reg.ID, Detail: reg.TokenID, CreatedAt: reg.CreatedAt.Format(time.RFC3339)})
+	return reg, nil
+}
+
 func (s *InMemoryAdminService) ListTokenRegistrations(_ context.Context, status string, limit, offset int) ([]domain.FaucetTokenRegistration, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -1694,6 +1720,9 @@ func (s *InMemoryAdminService) ReviewTokenRegistration(_ context.Context, id str
 		return domain.FaucetTokenRegistration{}, ErrNotFound
 	}
 	previous := reg
+	if reg.Status != domain.TokenRegistrationPending {
+		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+	}
 	status := domain.TokenRegistrationStatus(strings.TrimSpace(req.Status))
 	if status != domain.TokenRegistrationApproved && status != domain.TokenRegistrationRejected {
 		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign

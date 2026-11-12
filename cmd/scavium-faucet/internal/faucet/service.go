@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"math"
 	"math/big"
@@ -160,6 +161,7 @@ type InMemoryReadService struct {
 	claimIDsByIdem   map[string]string
 	generateClaimID  func() (string, error)
 	walletChallenges map[string]WalletChallenge
+	registrationSink TokenRegistrationSink
 }
 
 // NewInMemoryReadService creates a default in-memory read service.
@@ -695,11 +697,56 @@ func (s *InMemoryReadService) VerifyWalletProof(_ context.Context, address commo
 	return s.verifyOptionalWalletProofLocked(ClaimRequest{Address: address, WalletChallengeID: challengeID, WalletSignature: signature})
 }
 
-// SubmitTokenRegistration validates wallet proof for in-memory fallback; durable review state is unavailable.
+// TokenRegistrationSink shares pending registrations with the administrative review
+// service when running without SQLite. It must reject duplicate IDs and token IDs.
+type TokenRegistrationSink interface {
+	CreatePendingTokenRegistration(context.Context, domain.FaucetTokenRegistration) (domain.FaucetTokenRegistration, error)
+}
+
+// SetTokenRegistrationSink connects the in-memory wallet submission path to an
+// in-memory admin registry. Without a sink, registration fails closed.
+func (s *InMemoryReadService) SetTokenRegistrationSink(sink TokenRegistrationSink) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.registrationSink = sink
+}
+
+// SubmitTokenRegistration validates metadata and wallet proof before publishing a
+// pending registration to the same registry used by admin review.
 func (s *InMemoryReadService) SubmitTokenRegistration(ctx context.Context, req TokenRegistrationRequest) (domain.FaucetTokenRegistration, error) {
-	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
+	id, err := randomID("tokreg")
+	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
 	now := s.now().UTC()
-	return domain.FaucetTokenRegistration{ID: "inmemory", TokenID: strings.TrimSpace(req.TokenID), Symbol: strings.TrimSpace(req.Symbol), Name: strings.TrimSpace(req.Name), Type: req.Type, Address: req.Address, Decimals: req.Decimals, AmountWei: copyBigInt(req.AmountWei), DailyBudgetWei: copyBigIntOrNil(req.DailyBudgetWei), OwnerAddress: req.OwnerAddress, Status: domain.TokenRegistrationPending, WalletChallengeID: strings.TrimSpace(req.WalletChallengeID), CreatedAt: now, UpdatedAt: now}, nil
+	reg := domain.FaucetTokenRegistration{
+		ID: id, TokenID: strings.TrimSpace(req.TokenID), Symbol: strings.TrimSpace(req.Symbol),
+		Name: strings.TrimSpace(req.Name), Type: req.Type, Address: req.Address,
+		Decimals: req.Decimals, AmountWei: copyBigInt(req.AmountWei),
+		DailyBudgetWei: copyBigIntOrNil(req.DailyBudgetWei), OwnerAddress: req.OwnerAddress,
+		Status: domain.TokenRegistrationPending, WalletChallengeID: strings.TrimSpace(req.WalletChallengeID),
+		RemoteIP: strings.TrimSpace(req.RemoteIP), Fingerprint: strings.TrimSpace(req.Fingerprint),
+		CreatedAt: now, UpdatedAt: now,
+	}
+	if reg.TokenID == "" || reg.Symbol == "" || !domain.IsValidTokenType(reg.Type) ||
+		reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || reg.OwnerAddress == (common.Address{}) ||
+		reg.Decimals < 0 || (reg.DailyBudgetWei != nil && reg.DailyBudgetWei.Sign() < 0) ||
+		(reg.Type == domain.TokenTypeERC20 && reg.Address == (common.Address{})) {
+		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
+	}
+	for _, token := range s.cfg.NormalizedTokens() {
+		if token.ID == reg.TokenID {
+			return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "reserved_token_id")
+		}
+	}
+	s.mu.RLock()
+	sink := s.registrationSink
+	s.mu.RUnlock()
+	if sink == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("in-memory token registration registry unavailable")
+	}
+	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	return sink.CreatePendingTokenRegistration(ctx, reg)
 }
