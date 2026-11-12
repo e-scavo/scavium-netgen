@@ -2476,6 +2476,61 @@ func (s *Store) SetTokenRegistrationStatus(ctx context.Context, id string, statu
 	return s.GetTokenRegistration(ctx, id)
 }
 
+// ReviewTokenRegistrationAtomic applies a registration decision, optional token creation,
+// and its durable audit in one SQLite transaction. No partial approval is visible.
+func (s *Store) ReviewTokenRegistrationAtomic(ctx context.Context, id string, status domain.TokenRegistrationStatus, reason, actor string, now time.Time) (domain.FaucetTokenRegistration, error) {
+	if status != domain.TokenRegistrationApproved && status != domain.TokenRegistrationRejected {
+		return domain.FaucetTokenRegistration{}, fmt.Errorf("invalid registration status: %s", status)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	defer tx.Rollback()
+	var reg domain.FaucetTokenRegistration
+	var typ, addr, owner, amount, budget, oldStatus, created, updated string
+	var challengeID, remoteIP, fingerprint string
+	err = tx.QueryRowContext(ctx, `SELECT id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at FROM token_registrations WHERE id = ?`, strings.TrimSpace(id)).Scan(&reg.ID, &reg.TokenID, &reg.Symbol, &reg.Name, &typ, &addr, &reg.Decimals, &amount, &budget, &owner, &oldStatus, &reg.Reason, &challengeID, &remoteIP, &fingerprint, &created, &updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.FaucetTokenRegistration{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if oldStatus != string(domain.TokenRegistrationPending) {
+		return domain.FaucetTokenRegistration{}, fmt.Errorf("registration already reviewed")
+	}
+	reg.WalletChallengeID, reg.RemoteIP, reg.Fingerprint = challengeID, remoteIP, fingerprint
+	reg.Type = domain.TokenType(typ)
+	if common.IsHexAddress(addr) {
+		reg.Address = common.HexToAddress(addr)
+	}
+	if common.IsHexAddress(owner) {
+		reg.OwnerAddress = common.HexToAddress(owner)
+	}
+	reg.AmountWei, _ = new(big.Int).SetString(amount, 10)
+	reg.DailyBudgetWei, _ = new(big.Int).SetString(budget, 10)
+	if status == domain.TokenRegistrationApproved {
+		_, err = tx.ExecContext(ctx, `INSERT INTO faucet_tokens (id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'wallet_registration', '', ?, ?)`, reg.TokenID, reg.Symbol, reg.Name, typ, addr, reg.Decimals, amount, budget, owner, formatTime(now), formatTime(now))
+		if err != nil {
+			return domain.FaucetTokenRegistration{}, err
+		}
+	}
+	reg.Status, reg.Reason, reg.UpdatedAt = status, strings.TrimSpace(reason), now.UTC()
+	_, err = tx.ExecContext(ctx, `UPDATE token_registrations SET status = ?, reason = ?, updated_at = ? WHERE id = ?`, string(status), reg.Reason, formatTime(now), reg.ID)
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES ('token_registration_review', ?, ?, ?, ?)`, strings.TrimSpace(actor), reg.ID, string(status), now.UTC().Format(time.RFC3339))
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	return reg, nil
+}
+
 func (s *Store) DeleteTokenRegistration(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM token_registrations WHERE id = ?`, strings.TrimSpace(id))
 	return err

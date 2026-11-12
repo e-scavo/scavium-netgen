@@ -215,3 +215,7 @@ PhaseX now has a runtime implementation baseline in addition to the always-activ
 - **PhaseX.6 hardening:** token/catalog and wallet-registration mutations write durable audit entries through the admin audit path and rollback critical dynamic-token/registration mutations if audit persistence fails.
 
 PhaseX remains open as a permanent extension/correction lane; this closure marks only the first implemented PhaseX feature set.
+
+### PhaseX follow-up: transactional token-registration review
+
+SQLite-backed registration review now uses a single transaction for the approval/rejection status, approved token insertion, and durable admin audit. A duplicate dynamic token ID aborts the transaction and leaves the registration pending and existing token ownership intact. This supersedes the earlier best-effort compensation sequence for the concrete SQLite store; non-SQLite custom stores retain the compatibility path. The in-memory implementation rejects duplicates before publishing approval. This does not certify unrelated PhaseX mutations as transactional.

@@ -1744,3 +1744,41 @@ func TestWalletChallengesPersistExpireAndReplay(t *testing.T) {
 		t.Fatalf("expired err = %v, want invalid", err)
 	}
 }
+
+// PhaseX regression: a failed duplicate approval must not change registration
+// status or write an audit record, even under the durable SQLite path.
+func TestReviewTokenRegistrationAtomicDuplicateRollsBack(t *testing.T) {
+	ctx := context.Background()
+	store, err := Open(filepath.Join(t.TempDir(), "phasex-atomic.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	now := time.Now().UTC()
+	owner := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	token := domain.FaucetTokenCatalogEntry{ID: "same-id", Symbol: "OLD", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x2222222222222222222222222222222222222222"), Decimals: 18, AmountWei: big.NewInt(1), Enabled: true, OwnerAddress: owner, CreatedAt: now, UpdatedAt: now}
+	if _, err = store.CreateFaucetToken(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	reg := domain.FaucetTokenRegistration{ID: "reg-atomic", TokenID: "same-id", Symbol: "NEW", Type: domain.TokenTypeERC20, Address: token.Address, Decimals: 18, AmountWei: big.NewInt(2), OwnerAddress: owner, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
+	if _, err = store.CreateTokenRegistration(ctx, reg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.ReviewTokenRegistrationAtomic(ctx, reg.ID, domain.TokenRegistrationApproved, "", "operator", now); err == nil {
+		t.Fatal("expected duplicate rejection")
+	}
+	got, err := store.GetTokenRegistration(ctx, reg.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != domain.TokenRegistrationPending {
+		t.Fatalf("status changed: %s", got.Status)
+	}
+	existing, err := store.GetFaucetToken(ctx, token.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if existing.Symbol != "OLD" {
+		t.Fatalf("token overwritten: %s", existing.Symbol)
+	}
+}

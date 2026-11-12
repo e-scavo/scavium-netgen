@@ -1826,6 +1826,31 @@ func (s *SQLiteReadAdminService) ReviewTokenRegistration(ctx context.Context, id
 	if status != domain.TokenRegistrationApproved && status != domain.TokenRegistrationRejected {
 		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
 	}
+	// Prefer the transactional SQLite implementation: status, token and audit
+	// must commit or roll back together under concurrent operator requests.
+	if atomicStore, ok := s.reads.(interface {
+		ReviewTokenRegistrationAtomic(context.Context, string, domain.TokenRegistrationStatus, string, string, time.Time) (domain.FaucetTokenRegistration, error)
+	}); ok {
+		previous, err := store.GetTokenRegistration(ctx, id)
+		if err != nil {
+			if errors.Is(err, domain.ErrNotFound) {
+				return domain.FaucetTokenRegistration{}, ErrNotFound
+			}
+			return domain.FaucetTokenRegistration{}, err
+		}
+		if status == domain.TokenRegistrationApproved && s.isReservedTokenID(previous.TokenID) {
+			return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+		}
+		updated, err := atomicStore.ReviewTokenRegistrationAtomic(ctx, id, status, req.Reason, actor, s.now().UTC())
+		if err != nil {
+			if isDuplicateOrConstraintError(err) || strings.Contains(err.Error(), "already reviewed") {
+				return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+			}
+			return domain.FaucetTokenRegistration{}, err
+		}
+		s.fallback.auditLog.Append(AuditEntry{Action: "token_registration_review", Actor: actor, Target: id, Detail: string(status), CreatedAt: updated.UpdatedAt.Format(time.RFC3339)})
+		return updated, nil
+	}
 	previous, err := store.GetTokenRegistration(ctx, id)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
