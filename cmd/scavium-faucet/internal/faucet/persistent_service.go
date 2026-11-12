@@ -1150,6 +1150,13 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 			return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "reserved_token_id")
 		}
 	}
+	if tokenStore, ok := s.claims.(faucetTokenCatalogStore); ok {
+		if existing, err := tokenStore.GetFaucetToken(ctx, reg.TokenID); err == nil && existing.ID != "" {
+			return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "token_already_exists")
+		} else if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return domain.FaucetTokenRegistration{}, err
+		}
+	}
 	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}

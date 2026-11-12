@@ -1693,6 +1693,7 @@ func (s *InMemoryAdminService) ReviewTokenRegistration(_ context.Context, id str
 	if !ok {
 		return domain.FaucetTokenRegistration{}, ErrNotFound
 	}
+	previous := reg
 	status := domain.TokenRegistrationStatus(strings.TrimSpace(req.Status))
 	if status != domain.TokenRegistrationApproved && status != domain.TokenRegistrationRejected {
 		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
@@ -1706,6 +1707,10 @@ func (s *InMemoryAdminService) ReviewTokenRegistration(_ context.Context, id str
 	s.tokenRegistrations[id] = reg
 	if status == domain.TokenRegistrationApproved {
 		token := mustTokenFromRegistration(reg, s.now().UTC())
+		if _, exists := s.dynamicTokens[token.ID]; exists {
+			s.tokenRegistrations[id] = previous
+			return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+		}
 		s.dynamicTokens[token.ID] = token
 	}
 	s.auditLog.Append(AuditEntry{Action: "token_registration_review", Actor: actor, Target: id, Detail: string(status), CreatedAt: reg.UpdatedAt.Format(time.RFC3339)})
@@ -1842,13 +1847,13 @@ func (s *SQLiteReadAdminService) ReviewTokenRegistration(ctx context.Context, id
 			token := mustTokenFromRegistration(updated, s.now().UTC())
 			_, err := tokenStore.CreateFaucetToken(ctx, token)
 			if err != nil {
-				if !isDuplicateOrConstraintError(err) {
-					_, _ = store.SetTokenRegistrationStatus(ctx, id, previous.Status, previous.Reason)
-					return domain.FaucetTokenRegistration{}, err
+				_, _ = store.SetTokenRegistrationStatus(ctx, id, previous.Status, previous.Reason)
+				if isDuplicateOrConstraintError(err) {
+					return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
 				}
-			} else {
-				createdTokenID = token.ID
+				return domain.FaucetTokenRegistration{}, err
 			}
+			createdTokenID = token.ID
 		}
 	}
 	if err := s.appendAudit(ctx, AuditEntry{Action: "token_registration_review", Actor: actor, Target: id, Detail: string(status), CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {

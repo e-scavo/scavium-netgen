@@ -1423,3 +1423,26 @@ func TestInMemoryAddressStatusReportsCooldownParity(t *testing.T) {
 		t.Fatalf("token status = %#v, want cooldown_active with 540 seconds", status.Tokens)
 	}
 }
+
+func TestPersistentReadServiceTokenRegistrationRejectsExistingDynamicTokenBeforeProof(t *testing.T) {
+	store := openPersistentTestStore(t, "")
+	defer store.Close()
+	service := newPersistentTestService(t, store, persistentTestConfig(), persistentTestNow())
+	owner := persistentTestAddress()
+	_, err := store.CreateFaucetToken(context.Background(), domain.FaucetTokenCatalogEntry{ID: "dup-token", Symbol: "DUP", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x3333333333333333333333333333333333333333"), Decimals: 18, AmountWei: big.NewInt(100), Enabled: true, OwnerAddress: owner, Source: "admin", CreatedAt: persistentTestNow(), UpdatedAt: persistentTestNow()})
+	if err != nil {
+		t.Fatalf("CreateFaucetToken: %v", err)
+	}
+
+	_, err = service.SubmitTokenRegistration(context.Background(), TokenRegistrationRequest{OwnerAddress: owner, TokenID: "dup-token", Symbol: "DUP2", Name: "Duplicate", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x4444444444444444444444444444444444444444"), Decimals: 18, AmountWei: big.NewInt(200), WalletChallengeID: "missing", WalletSignature: "0xdeadbeef"})
+	if err == nil {
+		t.Fatal("SubmitTokenRegistration returned nil error")
+	}
+	var claimErr *ClaimError
+	if !errors.As(err, &claimErr) {
+		t.Fatalf("error = %T, want ClaimError", err)
+	}
+	if claimErr.Reason != "token_already_exists" {
+		t.Fatalf("reason = %q, want token_already_exists", claimErr.Reason)
+	}
+}
