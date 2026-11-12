@@ -1179,3 +1179,63 @@ func TestInMemoryAdminServiceReservedRegistrationReviewRollsBackStatus(t *testin
 		t.Fatal("reserved registration created dynamic token shadow")
 	}
 }
+
+func TestInMemoryAdminServiceRegistrationApprovalRejectsDuplicateDynamicToken(t *testing.T) {
+	svc := NewInMemoryAdminService()
+	ownerA := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	ownerB := common.HexToAddress("0x2222222222222222222222222222222222222222")
+	now := time.Now().UTC()
+	svc.dynamicTokens["dup-token"] = domain.FaucetTokenCatalogEntry{ID: "dup-token", Symbol: "DUP", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x3333333333333333333333333333333333333333"), Decimals: 18, AmountWei: big.NewInt(100), Enabled: true, OwnerAddress: ownerA, Source: "admin", CreatedAt: now, UpdatedAt: now}
+	svc.tokenRegistrations["reg-dup"] = domain.FaucetTokenRegistration{ID: "reg-dup", TokenID: "dup-token", Symbol: "DUP2", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x4444444444444444444444444444444444444444"), Decimals: 18, AmountWei: big.NewInt(200), OwnerAddress: ownerB, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
+
+	_, err := svc.ReviewTokenRegistration(context.Background(), "reg-dup", RegistrationReviewRequest{Status: string(domain.TokenRegistrationApproved)}, "operator")
+	if !errors.Is(err, ErrInvalidCampaign) {
+		t.Fatalf("ReviewTokenRegistration duplicate error = %v, want ErrInvalidCampaign", err)
+	}
+	if got := svc.tokenRegistrations["reg-dup"].Status; got != domain.TokenRegistrationPending {
+		t.Fatalf("registration status = %s, want pending", got)
+	}
+	if got := svc.dynamicTokens["dup-token"]; got.OwnerAddress != ownerA || got.Symbol != "DUP" {
+		t.Fatalf("dynamic token overwritten = %#v", got)
+	}
+}
+
+func TestSQLiteReadAdminServiceRegistrationApprovalRejectsDuplicateDynamicToken(t *testing.T) {
+	dir := t.TempDir()
+	store, err := storesqlite.Open(filepath.Join(dir, "faucet.db"))
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer store.Close()
+	svc := NewSQLiteReadAdminService(store)
+	ownerA := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	ownerB := common.HexToAddress("0x2222222222222222222222222222222222222222")
+	now := time.Now().UTC()
+	_, err = store.CreateFaucetToken(context.Background(), domain.FaucetTokenCatalogEntry{ID: "dup-token", Symbol: "DUP", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x3333333333333333333333333333333333333333"), Decimals: 18, AmountWei: big.NewInt(100), Enabled: true, OwnerAddress: ownerA, Source: "admin", CreatedAt: now, UpdatedAt: now})
+	if err != nil {
+		t.Fatalf("CreateFaucetToken existing: %v", err)
+	}
+	_, err = store.CreateTokenRegistration(context.Background(), domain.FaucetTokenRegistration{ID: "reg-dup", TokenID: "dup-token", Symbol: "DUP2", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x4444444444444444444444444444444444444444"), Decimals: 18, AmountWei: big.NewInt(200), OwnerAddress: ownerB, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now})
+	if err != nil {
+		t.Fatalf("CreateTokenRegistration: %v", err)
+	}
+
+	_, err = svc.ReviewTokenRegistration(context.Background(), "reg-dup", RegistrationReviewRequest{Status: string(domain.TokenRegistrationApproved)}, "operator")
+	if !errors.Is(err, ErrInvalidCampaign) {
+		t.Fatalf("ReviewTokenRegistration duplicate error = %v, want ErrInvalidCampaign", err)
+	}
+	reg, err := store.GetTokenRegistration(context.Background(), "reg-dup")
+	if err != nil {
+		t.Fatalf("GetTokenRegistration: %v", err)
+	}
+	if reg.Status != domain.TokenRegistrationPending {
+		t.Fatalf("registration status = %s, want pending", reg.Status)
+	}
+	token, err := store.GetFaucetToken(context.Background(), "dup-token")
+	if err != nil {
+		t.Fatalf("GetFaucetToken: %v", err)
+	}
+	if token.OwnerAddress != ownerA || token.Symbol != "DUP" {
+		t.Fatalf("dynamic token overwritten = %#v", token)
+	}
+}

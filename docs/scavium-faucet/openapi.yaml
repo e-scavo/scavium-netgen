@@ -275,7 +275,7 @@ paths:
             schema: { type: object }
       responses:
         '202': { description: Token registration accepted for review }
-        '400': { description: Invalid token registration or wallet proof }
+        '400': { description: Invalid token registration, duplicate token id, or wallet proof }
   /api/v1/wallet/campaigns:
     get:
       summary: List owner-scoped campaigns with wallet proof
@@ -405,7 +405,7 @@ paths:
           application/json:
             schema: { type: object }
       responses:
-        '200': { description: Token registration reviewed }
+        '200': { description: Token registration reviewed; duplicate dynamic token ids are rejected without approving the registration }
 components:
   securitySchemes:
     bearerAuth:

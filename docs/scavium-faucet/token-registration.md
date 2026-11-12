@@ -127,7 +127,7 @@ Token registration is now a two-step flow:
 1. Wallet obtains a challenge from `POST /api/v1/wallet/challenge` and signs the server-provided message exactly as returned.
 2. Wallet submits `POST /api/v1/wallet/tokens/register` with token metadata, `owner_address`, `wallet_challenge_id`, and `wallet_signature`.
 
-Submissions are stored as `pending` in SQLite and append durable audit entry `token_registration_submit`; if audit persistence fails, the pending submission is rolled back. Admins review them via `GET /api/v1/admin/token-registrations` and `POST /api/v1/admin/token-registrations/{id}/review`. Approval creates an enabled runtime-managed token in `faucet_tokens`; rejection records the reason and does not expose the token publicly.
+Submissions are stored as `pending` in SQLite and append durable audit entry `token_registration_submit`; if audit persistence fails, the pending submission is rolled back. Admins review them via `GET /api/v1/admin/token-registrations` and `POST /api/v1/admin/token-registrations/{id}/review`. Approval creates an enabled runtime-managed token in `faucet_tokens`; rejection records the reason and does not expose the token publicly. Duplicate dynamic `token_id` approvals are rejected and leave the registration pending, so review cannot overwrite an existing token owner or mark a request approved without creating the corresponding token.
 
 The public token list stays claim-safe: `/api/v1/tokens` and `/api/v1/faucet/tokens` expose enabled config-backed tokens plus enabled dynamic tokens. Config-backed IDs take precedence and are reserved: admin/dynamic records or wallet registrations with the same `token_id` are rejected for mutation/ownership purposes.
 
