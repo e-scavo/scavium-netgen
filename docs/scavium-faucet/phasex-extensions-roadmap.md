@@ -219,3 +219,16 @@ PhaseX remains open as a permanent extension/correction lane; this closure marks
 ### PhaseX follow-up: transactional token-registration review
 
 SQLite-backed registration review now uses a single transaction for the approval/rejection status, approved token insertion, and durable admin audit. A duplicate dynamic token ID aborts the transaction and leaves the registration pending and existing token ownership intact. This supersedes the earlier best-effort compensation sequence for the concrete SQLite store; non-SQLite custom stores retain the compatibility path. The in-memory implementation rejects duplicates before publishing approval. This does not certify unrelated PhaseX mutations as transactional.
+
+### PhaseX follow-up: atomic wallet registration submission
+
+The SQLite wallet token-registration submission now commits the pending registration
+and its durable `token_registration_submit` audit entry in one transaction. An audit
+failure rolls back the registration rather than attempting a compensating delete.
+The existing approval/rejection transaction remains independent. This is a
+production consistency correction, not a new API contract.
+
+**Remaining verification boundary:** the in-memory read-service registration
+path currently returns a synthetic pending record rather than sharing the admin
+service's in-memory registration registry. This must not be described as full
+SQLite/fallback parity until the runtime services share a registration store.

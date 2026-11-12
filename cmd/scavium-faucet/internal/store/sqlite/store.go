@@ -2428,6 +2428,34 @@ func (s *Store) CreateTokenRegistration(ctx context.Context, registration domain
 	return s.GetTokenRegistration(ctx, registration.ID)
 }
 
+// CreateTokenRegistrationWithAudit commits the registration and its audit as one unit.
+// A failed audit insert must never leave an unreviewed, unaudited registration.
+func (s *Store) CreateTokenRegistrationWithAudit(ctx context.Context, registration domain.FaucetTokenRegistration, audit domain.AdminAuditEntry) (domain.FaucetTokenRegistration, error) {
+	if registration.CreatedAt.IsZero() {
+		registration.CreatedAt = time.Now().UTC()
+	}
+	if registration.UpdatedAt.IsZero() {
+		registration.UpdatedAt = registration.CreatedAt
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, registration.ID, registration.TokenID, registration.Symbol, registration.Name, string(registration.Type), tokenAddressHex(registration.Address), registration.Decimals, bigString(registration.AmountWei), bigString(registration.DailyBudgetWei), registration.OwnerAddress.Hex(), string(registration.Status), registration.Reason, registration.WalletChallengeID, registration.RemoteIP, registration.Fingerprint, formatTime(registration.CreatedAt), formatTime(registration.UpdatedAt))
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, strings.TrimSpace(audit.Action), strings.TrimSpace(audit.Actor), strings.TrimSpace(audit.Target), strings.TrimSpace(audit.Detail), strings.TrimSpace(audit.CreatedAt))
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, fmt.Errorf("append registration audit: %w", err)
+	}
+	if err = tx.Commit(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	return s.GetTokenRegistration(ctx, registration.ID)
+}
+
 func (s *Store) GetTokenRegistration(ctx context.Context, id string) (domain.FaucetTokenRegistration, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at FROM token_registrations WHERE id = ?`, strings.TrimSpace(id))
 	return scanTokenRegistration(row)

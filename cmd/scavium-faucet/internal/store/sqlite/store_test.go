@@ -1782,3 +1782,29 @@ func TestReviewTokenRegistrationAtomicDuplicateRollsBack(t *testing.T) {
 		t.Fatalf("token overwritten: %s", existing.Symbol)
 	}
 }
+
+func TestCreateTokenRegistrationWithAuditRollback(t *testing.T) {
+	store := openTempStore(t)
+	defer store.Close()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	owner := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	reg := domain.FaucetTokenRegistration{ID: "reg-submit-atomic", TokenID: "submit-atomic", Symbol: "TST", Name: "Test", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x2222222222222222222222222222222222222222"), Decimals: 18, AmountWei: big.NewInt(1), OwnerAddress: owner, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
+	// Force the second insert to fail without affecting the first one.
+	if _, err := store.db.ExecContext(ctx, `CREATE TRIGGER reject_registration_audit BEFORE INSERT ON admin_audit_logs WHEN NEW.action = 'token_registration_submit' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END`); err != nil {
+		t.Fatal(err)
+	}
+	_, err := store.CreateTokenRegistrationWithAudit(ctx, reg, domain.AdminAuditEntry{Action: "token_registration_submit", Actor: owner.Hex(), Target: reg.ID, Detail: reg.TokenID, CreatedAt: now.Format(time.RFC3339)})
+	if err == nil {
+		t.Fatal("expected audit failure")
+	}
+	if _, err := store.GetTokenRegistration(ctx, reg.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("registration must roll back, got %v", err)
+	}
+	if _, err := store.db.ExecContext(ctx, `DROP TRIGGER reject_registration_audit`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateTokenRegistrationWithAudit(ctx, reg, domain.AdminAuditEntry{Action: "token_registration_submit", Actor: owner.Hex(), Target: reg.ID, Detail: reg.TokenID, CreatedAt: now.Format(time.RFC3339)}); err != nil {
+		t.Fatal(err)
+	}
+}

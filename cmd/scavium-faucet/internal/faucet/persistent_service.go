@@ -1160,6 +1160,16 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
+	// Prefer a single durable transaction over compensating deletes. A rollback
+	// after an audit failure is not safe under concurrent readers or writers.
+	if atomicStore, ok := s.claims.(interface {
+		CreateTokenRegistrationWithAudit(context.Context, domain.FaucetTokenRegistration, domain.AdminAuditEntry) (domain.FaucetTokenRegistration, error)
+	}); ok {
+		return atomicStore.CreateTokenRegistrationWithAudit(ctx, reg, domain.AdminAuditEntry{
+			Action: "token_registration_submit", Actor: req.OwnerAddress.Hex(),
+			Target: reg.ID, Detail: reg.TokenID, CreatedAt: now.Format(time.RFC3339),
+		})
+	}
 	created, err := store.CreateTokenRegistration(ctx, reg)
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
