@@ -228,10 +228,11 @@ failure rolls back the registration rather than attempting a compensating delete
 The existing approval/rejection transaction remains independent. This is a
 production consistency correction, not a new API contract.
 
-**Remaining verification boundary:** the in-memory read-service registration
-path currently returns a synthetic pending record rather than sharing the admin
-service's in-memory registration registry. This must not be described as full
-SQLite/fallback parity until the runtime services share a registration store.
+**Historical gap (resolved in Impl7 and the subsequent HTTP wiring fix):**
+the earlier in-memory read service returned a synthetic pending record without
+sharing the admin registry. It now requires a sink and `httpapi.NewHandler` wires
+the in-memory admin registry automatically when both services support it.
+This is behavioral parity, not durable SQLite transaction/audit parity.
 
 ### Impl7: in-memory registration review parity
 
@@ -248,3 +249,7 @@ SQLite. Wallet proof validates control of the submitting wallet address, not
 necessarily contract creator/deployer status; production ownership verification
 must not be represented as on-chain creator verification without a separate
 contract-level mechanism.
+
+### PhaseX follow-up: HTTP in-memory registration wiring
+
+`httpapi.NewHandler` now connects an in-memory Wallet read service to an admin service implementing `TokenRegistrationSink`, including the default in-memory admin service. Wallet submissions and admin review/list operations therefore share the same pending registry when SQLite is absent. Production continues using the SQLite-backed services. The integration test covers a signed challenge, submission, admin visibility and approval. Custom admin services without the sink interface remain fail-closed for wallet registration.

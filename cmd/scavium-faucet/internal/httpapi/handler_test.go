@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math/big"
@@ -20,7 +21,9 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/ready"
 	"scavium-netgen/cmd/scavium-faucet/internal/version"
 
+	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 func TestHealth(t *testing.T) {
@@ -2959,5 +2962,46 @@ func TestWalletOriginPolicy(t *testing.T) {
 	NewHandler(Dependencies{ReadService: testReadService(), WalletAllowedOrigins: []string{"https://wallet.example"}}).ServeHTTP(rec, req)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("missing origin status = %d, want %d", rec.Code, http.StatusCreated)
+	}
+}
+
+// PhaseX: the HTTP constructor must wire the wallet submission path to the
+// same in-memory admin registry used by review/list endpoints.
+func TestPhaseXHandlerWiresInMemoryRegistrationToAdmin(t *testing.T) {
+	read := faucet.NewInMemoryReadService(configDefaults())
+	operator := admin.NewInMemoryAdminService()
+	_ = NewHandler(Dependencies{ReadService: read, AdminService: operator})
+	key, err := crypto.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := crypto.PubkeyToAddress(key.PublicKey)
+	challenge, err := read.CreateWalletChallenge(context.Background(), faucet.WalletChallengeRequest{Address: owner})
+	if err != nil {
+		t.Fatal(err)
+	}
+	signature, err := crypto.Sign(accounts.TextHash([]byte(challenge.Message)), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, err := read.SubmitTokenRegistration(context.Background(), faucet.TokenRegistrationRequest{
+		OwnerAddress: owner, TokenID: "phasex-wallet-token", Symbol: "PXT", Name: "PhaseX Test",
+		Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x3333333333333333333333333333333333333333"),
+		Decimals: 18, AmountWei: big.NewInt(100), WalletChallengeID: challenge.ID,
+		WalletSignature: "0x" + hex.EncodeToString(signature),
+	})
+	if err != nil {
+		t.Fatalf("wallet submission: %v", err)
+	}
+	pending, err := operator.ListTokenRegistrations(context.Background(), "pending", 100, 0)
+	if err != nil || len(pending) != 1 || pending[0].ID != reg.ID {
+		t.Fatalf("admin pending registrations = %+v, err %v", pending, err)
+	}
+	if _, err := operator.ReviewTokenRegistration(context.Background(), reg.ID, admin.RegistrationReviewRequest{Status: "approved"}, "operator"); err != nil {
+		t.Fatalf("admin review: %v", err)
+	}
+	tokens, err := operator.ListTokens(context.Background(), true, 100, 0)
+	if err != nil || len(tokens) != 1 || tokens[0].OwnerAddress != owner {
+		t.Fatalf("admin token ownership = %+v, err %v", tokens, err)
 	}
 }

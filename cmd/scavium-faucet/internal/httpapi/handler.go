@@ -146,6 +146,14 @@ func NewHandler(deps Dependencies) http.Handler {
 	if deps.AdminService == nil {
 		deps.AdminService = admin.NewInMemoryAdminService()
 	}
+	// Share the same pending registration registry with Wallet and Admin when
+	// running without SQLite. Do not replace a custom sink with a store that
+	// cannot accept registrations.
+	if read, ok := deps.ReadService.(*faucet.InMemoryReadService); ok {
+		if sink, ok := deps.AdminService.(faucet.TokenRegistrationSink); ok {
+			read.SetTokenRegistrationSink(sink)
+		}
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", handleHealth(deps.Metrics))
