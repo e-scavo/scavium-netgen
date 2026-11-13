@@ -1,4 +1,4 @@
-# PhaseX impl26 — cumulative static implementation audit (iteration 2)
+# PhaseX impl26 — cumulative static implementation audit (iteration 4)
 
 **Baseline:** `scavium-netgen-phaseX.impl26.zip` plus the preceding 3-file documentation incremental. **Audit scope:** code implementation, runtime wiring, API contracts, persistence, and documentation; **not** execution tests, live RPC, VPS or Wallet integration. PhaseX is permanent; this review concerns the defined X.1–X.7 baseline only.
 
@@ -58,3 +58,30 @@ No live tests, Wallet changes or production configuration edits are requested fo
 ## Current decision
 
 **NOT CLOSED.** This cumulative iteration expands static traceability and corrects additional administrative OpenAPI route omissions. It does not claim a completed exhaustive code audit or an implementation-level 100% certificate. This cumulative bundle can remain unapplied while further internal source review proceeds; no VPS deployment is needed for documentation-only changes.
+
+## Iteration 4 — privileged mutation branch review (source-only)
+
+This pass reviewed the **actual SQL write predicates**, rather than merely counting handlers. Findings below are limited to the inspected branches; they are not runtime acceptance claims.
+
+| Entry / path | Evidence in impl26 | Static result |
+|---|---|---|
+| Ordinary admin token update | `internal/admin/admin.go:UpdateToken` → `internal/store/sqlite/store.go:UpdateFaucetToken` | Verified-registration tokens cannot be enabled through ordinary update; contract/owner/name/symbol/decimals are protected against mutation, including an SQL-side predicate. |
+| Direct token enabled toggle | `internal/store/sqlite/store.go:SetFaucetTokenEnabled` | Enabling a token with an approved on-chain registration is blocked both before and in the SQL update; disabling a token with an enabled campaign is rejected by this generic method. The dedicated audited disable is a separate path. |
+| Ordinary admin campaign create | `internal/admin/admin.go:CreateCampaign` → `internal/store/sqlite/store.go:CreateCampaign` | SQL `INSERT ... SELECT ... WHERE` prevents creating an **enabled** campaign for a verified-registration token without fresh activation. |
+| Ordinary admin campaign update | `internal/admin/admin.go:UpdateCampaign` → `internal/store/sqlite/store.go:UpdateCampaign` | SQL blocks `enabled=true` when either the old or the requested token has an approved on-chain registration. This also blocks changing the token behind an enabled verified campaign through this route. |
+| Direct campaign enabled toggle | `internal/store/sqlite/store.go:SetCampaignEnabled` | SQL-side guard blocks ordinary enabling of a campaign linked to a verified-registration token. |
+| Verified token activation | `internal/store/sqlite/authority_activation.go:RevalidateAndEnableToken` | Fresh trusted-RPC verification; identity comparison; optimistic row predicate; approved verified registration; state update and audit in one transaction; rechecks evidence before commit. |
+| Verified campaign activation | `internal/store/sqlite/authority_activation.go:RevalidateAndEnableCampaign` | Fresh verification; enabled token requirement; campaign/token identity and scheduling predicates; transactional audit; evidence recheck before commit. |
+| Administrative disable | `internal/store/sqlite/authority_activation.go:DisableTokenWithAudit`, `DisableCampaignWithAudit` | Audited transactional disable; token disable also disables dependent enabled campaigns in the same transaction. |
+
+**Outcome of this pass:** No demonstrated authority-bypass defect in these eight inspected SQLite paths. This is **not** a proof that all mutations, fallback implementations, concurrency interactions or business invariants are complete. The earlier audit's generic statement “privileged mutation paths not reviewed” is now narrowed to the uninspected paths and cross-component interactions.
+
+### Further static closure work, in priority order
+
+1. **X.4 registration lifecycle:** challenge consumption/replay, duplicate registration transitions, approve/reject races, and exact token/owner binding through both API and SQLite paths.
+2. **X.5 ownership and budgets:** owner-authenticated mutations, ownership transfer/identity rules, campaign budget enforcement and SQLite transaction boundaries.
+3. **X.3 catalog and fallback:** effective-catalog collisions/precedence, reserved IDs, in-memory parity and concurrent writes.
+4. **X.6 API contract:** enumerate public, wallet and owner endpoints and verify request/response/error schema parity, not just path presence.
+5. **X.1–X.2 plus cross-cutting:** remaining security controls, configuration precedence, migration assumptions, documentation acceptance matrix and all uninspected branches.
+
+**Release decision unchanged:** Do not apply the cumulative documentation-only bundle yet; do not change production or begin Wallet integration on the basis of this source review. The implementation-completeness audit remains open.
