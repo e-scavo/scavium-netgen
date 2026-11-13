@@ -417,3 +417,12 @@ regression test covers both activation paths with a blocking persistent store.
 
 This is a concurrency hardening measure, not evidence of passing the full suite:
 Go 1.24+ compilation, integration and race tests must still run before rollout.
+
+
+### Iteración 30 — confirmaciones mínimas obligatorias
+
+El verificador de autoridad y las activaciones administrativas persistentes rechazan
+explícitamente `confirmations == 0`. No se admite el bloque `latest` como evidencia
+confirmada, aun si una configuración administrativa inválida llegase al servicio.
+Se incorporaron pruebas negativas para el verificador y para activaciones SQLite.
+La suite Go sigue requiriendo ejecución con Go 1.24 o superior antes de integrar.

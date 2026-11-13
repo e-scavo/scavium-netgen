@@ -76,7 +76,7 @@ func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, c
 	if err := ctx.Err(); err != nil {
 		return AuthorityEvidence{}, err
 	}
-	if rpc == nil || chainID <= 0 || contract == (common.Address{}) || signer == (common.Address{}) {
+	if rpc == nil || chainID <= 0 || confirmations == 0 || contract == (common.Address{}) || signer == (common.Address{}) {
 		return AuthorityEvidence{}, errors.New("invalid authority verification inputs")
 	}
 	base, at, err := verifyERC20AuthorityBase(ctx, rpc, chainID, contract, signer, confirmations)
@@ -123,7 +123,7 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 	if err := ctx.Err(); err != nil {
 		return AuthorityEvidence{}, nil, err
 	}
-	if rpc == nil || chainID <= 0 || contract == (common.Address{}) || signer == (common.Address{}) {
+	if rpc == nil || chainID <= 0 || confirmations == 0 || contract == (common.Address{}) || signer == (common.Address{}) {
 		return AuthorityEvidence{}, nil, errors.New("invalid authority verification inputs")
 	}
 	actual, err := rpc.ChainID(ctx)

@@ -510,3 +510,21 @@ func TestActivationEvidenceRecheckedBeforeCommit(t *testing.T) {
 		t.Fatal("cancelled activation was not rejected")
 	}
 }
+
+func TestVerifiedActivationRejectsZeroConfirmations(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	rpc := activationRPC{owner: owner, chainID: 31337}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", rpc, 31337, 0, common.Hash{}); err == nil {
+		t.Fatal("zero-confirmation token activation accepted")
+	}
+	token, err := s.GetFaucetToken(ctx, id)
+	if err != nil || token.Enabled {
+		t.Fatalf("token enabled after rejected activation: %+v %v", token, err)
+	}
+	if err := s.RevalidateAndEnableCampaign(ctx, "any", "operator", rpc, 31337, 0, common.Hash{}); err == nil {
+		t.Fatal("zero-confirmation campaign activation accepted")
+	}
+}

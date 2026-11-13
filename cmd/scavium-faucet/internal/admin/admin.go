@@ -397,7 +397,7 @@ func (s *SQLiteReadAdminService) EnableVerifiedToken(ctx context.Context, id, ac
 	s.authorityMu.RLock()
 	defer s.authorityMu.RUnlock()
 	reader, chainID, confirmations, role := s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole
-	if reader == nil || chainID <= 0 || s.isReservedTokenID(id) {
+	if reader == nil || chainID <= 0 || confirmations == 0 || s.isReservedTokenID(id) {
 		return errors.New("verified token activation unavailable")
 	}
 	store, ok := s.reads.(authorityActivationStore)
@@ -414,7 +414,7 @@ func (s *SQLiteReadAdminService) EnableVerifiedCampaign(ctx context.Context, id,
 	s.authorityMu.RLock()
 	defer s.authorityMu.RUnlock()
 	reader, chainID, confirmations, role := s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole
-	if reader == nil || chainID <= 0 {
+	if reader == nil || chainID <= 0 || confirmations == 0 {
 		return errors.New("verified campaign activation unavailable")
 	}
 	// A campaign may refer to a dynamic catalog row whose ID collides with an

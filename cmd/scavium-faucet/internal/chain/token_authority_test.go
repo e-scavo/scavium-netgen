@@ -282,3 +282,16 @@ func TestVerifyERC20AuthorityFallbackUsesOneConfirmedSnapshot(t *testing.T) {
 		}
 	}
 }
+
+// A latest-head read is not a confirmed snapshot. The verifier must never
+// silently accept an operator misconfiguration that requests zero confirmations.
+func TestAuthorityRejectsZeroConfirmations(t *testing.T) {
+	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
+	signer := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	if _, err := VerifyERC20Authority(context.Background(), nil, 31337, contract, signer, 0, common.Hash{}); err == nil {
+		t.Fatal("zero-confirmation authority accepted")
+	}
+	if _, err := VerifyERC20Owner(context.Background(), nil, 31337, contract, signer, 0); err == nil {
+		t.Fatal("zero-confirmation owner accepted")
+	}
+}

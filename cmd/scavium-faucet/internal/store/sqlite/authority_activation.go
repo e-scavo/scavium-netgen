@@ -17,7 +17,7 @@ import (
 // The caller must separately enforce administrator authentication and authorization.
 func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, rpc chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash) error {
 	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
-	if id == "" || actor == "" || rpc == nil {
+	if id == "" || actor == "" || rpc == nil || chainID <= 0 || confirmations == 0 {
 		return errors.New("missing activation inputs")
 	}
 	token, err := s.GetFaucetToken(ctx, id)
@@ -81,7 +81,7 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 // together, and identity changes during RPC verification invalidate the write.
 func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, actor string, rpc chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash) error {
 	campaignID, actor = strings.TrimSpace(campaignID), strings.TrimSpace(actor)
-	if campaignID == "" || actor == "" || rpc == nil {
+	if campaignID == "" || actor == "" || rpc == nil || chainID <= 0 || confirmations == 0 {
 		return errors.New("missing campaign activation inputs")
 	}
 	campaign, err := s.GetCampaign(ctx, campaignID)
