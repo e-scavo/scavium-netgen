@@ -667,3 +667,47 @@ func TestDisableCampaignWithAuditAtomicRollback(t *testing.T) {
 		t.Fatalf("duplicate disable: %v", err)
 	}
 }
+
+// Direct catalog writes must not orphan an enabled campaign. The audited
+// DisableTokenWithAudit path is responsible for cascading dependent campaigns.
+func TestDirectTokenDisableCannotLeaveEnabledCampaign(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	rpc := activationRPC{owner: owner, chainID: 31337}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	campaign := domain.Campaign{ID: "direct-disable-guard", Name: "Guard", TokenID: id, Scope: domain.CampaignScopePublic, CreatedAt: now, UpdatedAt: now}
+	if _, err := s.CreateCampaign(ctx, campaign); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RevalidateAndEnableCampaign(ctx, campaign.ID, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetFaucetTokenEnabled(ctx, id, false); err == nil {
+		t.Fatal("direct disable bypassed dependent campaign guard")
+	}
+	token, err := s.GetFaucetToken(ctx, id)
+	if err != nil || !token.Enabled {
+		t.Fatalf("token unexpectedly disabled: %+v %v", token, err)
+	}
+	token.Enabled = false
+	token.UpdatedAt = time.Now().UTC()
+	if _, err := s.UpdateFaucetToken(ctx, token); err == nil {
+		t.Fatal("direct update bypassed dependent campaign guard")
+	}
+	got, err := s.GetCampaign(ctx, campaign.ID)
+	if err != nil || !got.Enabled {
+		t.Fatalf("campaign unexpectedly disabled: %+v %v", got, err)
+	}
+	if err := s.DisableTokenWithAudit(ctx, id, "operator"); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.GetCampaign(ctx, campaign.ID)
+	if err != nil || got.Enabled {
+		t.Fatalf("audited cascade failed: %+v %v", got, err)
+	}
+}
