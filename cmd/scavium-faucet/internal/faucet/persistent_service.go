@@ -1142,7 +1142,7 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	if reg.Type == domain.TokenTypeERC20 && reg.Address == (common.Address{}) {
 		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
 	}
-	if reg.Decimals < 0 {
+	if reg.Decimals < 0 || (reg.DailyBudgetWei != nil && reg.DailyBudgetWei.Sign() < 0) {
 		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
 	}
 	for _, token := range s.cfg.NormalizedTokens() {

@@ -253,3 +253,7 @@ contract-level mechanism.
 ### PhaseX follow-up: HTTP in-memory registration wiring
 
 `httpapi.NewHandler` now connects an in-memory Wallet read service to an admin service implementing `TokenRegistrationSink`, including the default in-memory admin service. Wallet submissions and admin review/list operations therefore share the same pending registry when SQLite is absent. Production continues using the SQLite-backed services. The integration test covers a signed challenge, submission, admin visibility and approval. Custom admin services without the sink interface remain fail-closed for wallet registration.
+
+### PhaseX validation parity: registration budgets
+
+SQLite-backed wallet token registration rejects negative `daily_budget_wei` before consuming wallet proof, matching the in-memory validation path. The regression test covers a negative budget with an intentionally invalid challenge.

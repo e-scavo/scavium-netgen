@@ -1446,3 +1446,22 @@ func TestPersistentReadServiceTokenRegistrationRejectsExistingDynamicTokenBefore
 		t.Fatalf("reason = %q, want token_already_exists", claimErr.Reason)
 	}
 }
+
+// PhaseX: invalid negative budgets must be rejected before wallet proof is consumed,
+// consistently with the in-memory registration service.
+func TestPersistentReadServiceTokenRegistrationRejectsNegativeBudgetBeforeProof(t *testing.T) {
+	store := openPersistentTestStore(t, "")
+	defer store.Close()
+	service := newPersistentTestService(t, store, persistentTestConfig(), persistentTestNow())
+	_, err := service.SubmitTokenRegistration(context.Background(), TokenRegistrationRequest{
+		OwnerAddress: persistentTestAddress(), TokenID: "negative-budget", Symbol: "NEG",
+		Name: "Negative budget", Type: domain.TokenTypeERC20,
+		Address:  common.HexToAddress("0x4444444444444444444444444444444444444444"),
+		Decimals: 18, AmountWei: big.NewInt(100), DailyBudgetWei: big.NewInt(-1),
+		WalletChallengeID: "missing", WalletSignature: "0xdeadbeef",
+	})
+	var claimErr *ClaimError
+	if !errors.As(err, &claimErr) || claimErr.Reason != "invalid_token_registration" {
+		t.Fatalf("error = %v, want invalid_token_registration before wallet proof", err)
+	}
+}
