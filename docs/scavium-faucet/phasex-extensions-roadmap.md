@@ -257,3 +257,12 @@ contract-level mechanism.
 ### PhaseX validation parity: registration budgets
 
 SQLite-backed wallet token registration rejects negative `daily_budget_wei` before consuming wallet proof, matching the in-memory validation path. The regression test covers a negative budget with an intentionally invalid challenge.
+
+### PhaseX follow-up: restrict Wallet token registration to ERC20
+
+Wallet-submitted token registrations now reject `native` assets before consuming
+the wallet challenge in both SQLite and in-memory paths. Native faucet assets
+remain operator-managed. Wallet address control alone is not on-chain proof of
+contract creator/deployer status; automated creator verification remains a
+separate, unimplemented authorization enhancement requiring a defined on-chain
+ownership/deployer policy. The existing admin-review workflow remains mandatory.

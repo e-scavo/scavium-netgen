@@ -142,3 +142,14 @@ Approved token owners can manage campaigns through wallet-authenticated APIs onl
 - `POST /api/v1/wallet/campaigns/{id}/disable` disables an owner-scoped campaign.
 
 The backend rejects attempts to create or move owner campaigns to tokens not owned by the signing wallet, rejects cross-owner update/disable attempts, and keeps admin campaign APIs authoritative for operator overrides. Clients must request a fresh Phase 30 challenge for every owner campaign operation.
+
+## PhaseX wallet-registration asset boundary
+
+Wallet self-service registration accepts **ERC20 contracts only**. Native assets are
+operator-managed through reviewed configuration or administrative operations;
+a signed wallet challenge does not authorize a wallet to register an additional
+native faucet asset under a different token ID. Invalid native registration
+requests are rejected before the challenge is consumed. Wallet proof establishes
+control of the signing address, **not** on-chain ERC20 deployer/contract ownership.
+An administrative review remains required for ERC20 registration approval; do
+not describe the current process as automatic creator verification.

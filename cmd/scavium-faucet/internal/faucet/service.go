@@ -728,7 +728,7 @@ func (s *InMemoryReadService) SubmitTokenRegistration(ctx context.Context, req T
 		RemoteIP: strings.TrimSpace(req.RemoteIP), Fingerprint: strings.TrimSpace(req.Fingerprint),
 		CreatedAt: now, UpdatedAt: now,
 	}
-	if reg.TokenID == "" || reg.Symbol == "" || !domain.IsValidTokenType(reg.Type) ||
+	if reg.TokenID == "" || reg.Symbol == "" || reg.Type != domain.TokenTypeERC20 ||
 		reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || reg.OwnerAddress == (common.Address{}) ||
 		reg.Decimals < 0 || (reg.DailyBudgetWei != nil && reg.DailyBudgetWei.Sign() < 0) ||
 		(reg.Type == domain.TokenTypeERC20 && reg.Address == (common.Address{})) {

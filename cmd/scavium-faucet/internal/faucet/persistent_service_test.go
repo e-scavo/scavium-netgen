@@ -1465,3 +1465,33 @@ func TestPersistentReadServiceTokenRegistrationRejectsNegativeBudgetBeforeProof(
 		t.Fatalf("error = %v, want invalid_token_registration before wallet proof", err)
 	}
 }
+
+// Native assets are operator-managed: a wallet signature must not allow a
+// self-service native-token registration under a fresh, non-reserved ID.
+func TestPersistentReadServiceRejectsNativeWalletRegistrationBeforeProof(t *testing.T) {
+	store := openPersistentTestStore(t, "")
+	defer store.Close()
+	service := newPersistentTestService(t, store, persistentTestConfig(), persistentTestNow())
+	_, err := service.SubmitTokenRegistration(context.Background(), TokenRegistrationRequest{
+		OwnerAddress: persistentTestAddress(), TokenID: "other-native", Symbol: "FAKE",
+		Name: "Fake native", Type: domain.TokenTypeNative, Decimals: 18,
+		AmountWei: big.NewInt(100), WalletChallengeID: "missing", WalletSignature: "0xdeadbeef",
+	})
+	var claimErr *ClaimError
+	if !errors.As(err, &claimErr) || claimErr.Reason != "invalid_token_registration" {
+		t.Fatalf("error = %v, want invalid_token_registration before wallet proof", err)
+	}
+}
+
+func TestInMemoryReadServiceRejectsNativeWalletRegistrationBeforeProof(t *testing.T) {
+	service := NewInMemoryReadService(testConfig())
+	_, err := service.SubmitTokenRegistration(context.Background(), TokenRegistrationRequest{
+		OwnerAddress: persistentTestAddress(), TokenID: "other-native", Symbol: "FAKE",
+		Name: "Fake native", Type: domain.TokenTypeNative, Decimals: 18,
+		AmountWei: big.NewInt(100), WalletChallengeID: "missing", WalletSignature: "0xdeadbeef",
+	})
+	var claimErr *ClaimError
+	if !errors.As(err, &claimErr) || claimErr.Reason != "invalid_token_registration" {
+		t.Fatalf("error = %v, want invalid_token_registration before wallet proof", err)
+	}
+}

@@ -1136,7 +1136,7 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	}
 	now := s.now().UTC()
 	reg := domain.FaucetTokenRegistration{ID: id, TokenID: strings.TrimSpace(req.TokenID), Symbol: strings.TrimSpace(req.Symbol), Name: strings.TrimSpace(req.Name), Type: req.Type, Address: req.Address, Decimals: req.Decimals, AmountWei: copyBigInt(req.AmountWei), DailyBudgetWei: copyBigIntOrNil(req.DailyBudgetWei), OwnerAddress: req.OwnerAddress, Status: domain.TokenRegistrationPending, WalletChallengeID: strings.TrimSpace(req.WalletChallengeID), RemoteIP: strings.TrimSpace(req.RemoteIP), Fingerprint: strings.TrimSpace(req.Fingerprint), CreatedAt: now, UpdatedAt: now}
-	if reg.TokenID == "" || reg.Symbol == "" || !domain.IsValidTokenType(reg.Type) || reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || reg.OwnerAddress == (common.Address{}) {
+	if reg.TokenID == "" || reg.Symbol == "" || reg.Type != domain.TokenTypeERC20 || reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || reg.OwnerAddress == (common.Address{}) {
 		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
 	}
 	if reg.Type == domain.TokenTypeERC20 && reg.Address == (common.Address{}) {
