@@ -455,3 +455,41 @@ func TestVerifiedCampaignActivationRejectsUnversionedOperationalWrite(t *testing
 		t.Fatalf("campaign activated after edit: %+v %v", got, err)
 	}
 }
+
+// Cancellation must never persist a verified registration, its catalog token,
+// or a success audit, even if the supplied on-chain evidence is otherwise valid.
+func TestVerifiedRegistrationCancelledBeforeWrite(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	owner := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
+	now := time.Now().UTC()
+	reg := domain.FaucetTokenRegistration{
+		ID: "cancelled-reg", TokenID: "cancelled-token", Symbol: "EXM", Name: "Example",
+		Type: domain.TokenTypeERC20, Address: contract, Decimals: 18,
+		AmountWei: big.NewInt(100), OwnerAddress: owner,
+		Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now,
+	}
+	evidence := chain.AuthorityEvidence{
+		ChainID: 31337, Block: 90, Contract: contract, Signer: owner, Owner: owner,
+		Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now,
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := s.CreateVerifiedTokenRegistration(ctx, reg, evidence); err == nil {
+		t.Fatal("cancelled request created verified registration")
+	}
+	var count int
+	for _, query := range []string{
+		"SELECT count(*) FROM token_registrations WHERE id = 'cancelled-reg'",
+		"SELECT count(*) FROM faucet_tokens WHERE id = 'cancelled-token'",
+		"SELECT count(*) FROM admin_audit_logs WHERE target = 'cancelled-reg' AND action = 'token_registration_auto_approved'",
+	} {
+		if err := s.db.QueryRowContext(context.Background(), query).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count != 0 {
+			t.Fatalf("cancelled request persisted %d rows: %s", count, query)
+		}
+	}
+}

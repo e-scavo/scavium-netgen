@@ -362,3 +362,20 @@ continúa limitada al almacenamiento persistente; la implementación in-memory
 no debe conceder aprobaciones on-chain sin evidencia y auditoría durables.
 
 **Validación pendiente:** ejecutar la suite con Go 1.24 o superior y `-race`.
+
+### Iteración acumulativa 26 — durabilidad y paridad explícita
+
+- El alta automática verificada en SQLite vuelve a validar cancelación y antigüedad
+  de evidencia después de adquirir la transacción y antes del commit. Si se
+  cancela la solicitud o vence la evidencia, se revierte el alta, el token y
+  la auditoría conjuntamente.
+- Se incorpora una regresión que exige cero filas de registro, catálogo y
+  auditoría ante cancelación antes de persistir.
+- **Paridad deliberadamente limitada:** el backend in-memory conserva el alta
+  pendiente y la revisión manual, pero no habilita autoaprobación on-chain ni
+  endpoints `enable-verified`, porque no garantiza evidencia/auditoría durable.
+  Se incorpora una prueba HTTP explícita del rechazo `503` en ese modo.
+- Estas pruebas son código incorporado, **no ejecutado** en el entorno de
+  preparación (Go 1.23.2; el módulo requiere Go 1.24.0). Antes de integrar:
+  `go test -count=1 ./...` y `go test -race ./cmd/scavium-faucet/internal/...`
+  con Go 1.24 o superior.

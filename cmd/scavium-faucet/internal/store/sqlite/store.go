@@ -2596,6 +2596,14 @@ func (s *Store) CreateVerifiedTokenRegistration(ctx context.Context, reg domain.
 		return domain.FaucetTokenRegistration{}, err
 	}
 	defer tx.Rollback()
+	// A transaction can wait for SQLite's writer lock. Do not persist a
+	// registration based on evidence that expired while waiting.
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if age := time.Since(evidence.VerifiedAt); age < -30*time.Second || age > 2*time.Minute {
+		return domain.FaucetTokenRegistration{}, errors.New("stale verified token authority evidence before write")
+	}
 	reg.Status = domain.TokenRegistrationApproved
 	if evidence.Mechanism == "owner()" {
 		reg.Reason = "verified_owner_onchain"
@@ -2621,6 +2629,14 @@ func (s *Store) CreateVerifiedTokenRegistration(ctx context.Context, reg domain.
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_registration_auto_approved", reg.OwnerAddress.Hex(), reg.ID, detail, reg.UpdatedAt.Format(time.RFC3339))
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
+	}
+	// Fail closed if the request was canceled or the evidence expired while
+	// inserting the registration, token and audit rows. Rollback is deferred.
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if age := time.Since(evidence.VerifiedAt); age < -30*time.Second || age > 2*time.Minute {
+		return domain.FaucetTokenRegistration{}, errors.New("stale verified token authority evidence before commit")
 	}
 	if err = tx.Commit(); err != nil {
 		return domain.FaucetTokenRegistration{}, err

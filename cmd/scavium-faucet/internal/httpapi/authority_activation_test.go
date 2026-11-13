@@ -106,3 +106,20 @@ func TestVerifiedActivationHTTPFailClosed(t *testing.T) {
 		})
 	}
 }
+
+// The in-memory admin implementation intentionally does not expose verified
+// activation: it cannot provide durable on-chain evidence and atomic auditing.
+func TestVerifiedActivationInMemoryExplicitlyUnavailable(t *testing.T) {
+	deps := testAdminDeps()
+	deps.AdminService = admin.NewInMemoryAdminService()
+	for _, path := range []string{
+		"/api/v1/admin/tokens/token-1/enable-verified",
+		"/api/v1/admin/campaigns/campaign-1/enable-verified",
+	} {
+		rec := httptest.NewRecorder()
+		NewHandler(deps).ServeHTTP(rec, adminRequest(http.MethodPost, path, nil))
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Errorf("in-memory verified activation %s: status %d, want 503", path, rec.Code)
+		}
+	}
+}
