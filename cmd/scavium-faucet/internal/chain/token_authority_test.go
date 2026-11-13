@@ -1,22 +1,26 @@
 package chain
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"math/big"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/crypto"
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 )
 
 type authorityMock struct {
-	chain   int64
-	latest  uint64
-	code    []byte
-	owner   common.Address
-	storage []byte
-	callErr error
+	chain       int64
+	latest      uint64
+	code        []byte
+	owner       common.Address
+	storage     []byte
+	callErr     error
+	badMetadata bool
 }
 
 func (m authorityMock) ChainID(context.Context) (*big.Int, error)   { return big.NewInt(m.chain), nil }
@@ -27,9 +31,28 @@ func (m authorityMock) CodeAt(context.Context, common.Address, *big.Int) ([]byte
 func (m authorityMock) StorageAt(context.Context, common.Address, common.Hash, *big.Int) ([]byte, error) {
 	return m.storage, nil
 }
-func (m authorityMock) CallContract(_ context.Context, _ ethereum.CallMsg, _ *big.Int) ([]byte, error) {
+func (m authorityMock) CallContract(_ context.Context, msg ethereum.CallMsg, _ *big.Int) ([]byte, error) {
 	if m.callErr != nil {
 		return nil, m.callErr
+	}
+	if bytes.Equal(msg.Data, crypto.Keccak256([]byte("name()"))[:4]) || bytes.Equal(msg.Data, crypto.Keccak256([]byte("symbol()"))[:4]) {
+		if m.badMetadata {
+			return []byte{1}, nil
+		}
+		value := "Example"
+		if bytes.Equal(msg.Data, crypto.Keccak256([]byte("symbol()"))[:4]) {
+			value = "EXM"
+		}
+		out := make([]byte, 96)
+		out[31] = 32
+		out[63] = byte(len(value))
+		copy(out[64:], value)
+		return out, nil
+	}
+	if bytes.Equal(msg.Data, crypto.Keccak256([]byte("decimals()"))[:4]) {
+		out := make([]byte, 32)
+		out[31] = 18
+		return out, nil
 	}
 	out := make([]byte, 32)
 	copy(out[12:], m.owner.Bytes())
@@ -40,7 +63,7 @@ func TestVerifyERC20Owner(t *testing.T) {
 	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
 	base := authorityMock{chain: 31337, latest: 100, code: []byte{0x60, 0x00}, owner: signer}
 	ev, err := VerifyERC20Owner(context.Background(), base, 31337, contract, signer, 12)
-	if err != nil || ev.Block != 88 || ev.Owner != signer {
+	if err != nil || ev.Block != 88 || ev.Owner != signer || ev.Name != "Example" || ev.Symbol != "EXM" || ev.Decimals != 18 {
 		t.Fatalf("positive owner: %+v, %v", ev, err)
 	}
 	cases := []struct {
@@ -54,6 +77,7 @@ func TestVerifyERC20Owner(t *testing.T) {
 		{"no code", authorityMock{chain: 31337, latest: 100, owner: signer}, 31337, 0},
 		{"different owner", authorityMock{chain: 31337, latest: 100, code: base.code, owner: contract}, 31337, 0},
 		{"proxy", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, storage: []byte{1}}, 31337, 0},
+		{"bad metadata", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, badMetadata: true}, 31337, 0},
 		{"rpc failure", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, callErr: errors.New("unavailable")}, 31337, 0},
 	}
 	for _, tc := range cases {

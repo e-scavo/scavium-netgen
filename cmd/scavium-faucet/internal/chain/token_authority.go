@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/big"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
@@ -29,6 +30,9 @@ type AuthorityEvidence struct {
 	Signer     common.Address
 	Owner      common.Address
 	Mechanism  string
+	Name       string
+	Symbol     string
+	Decimals   uint8
 	VerifiedAt time.Time
 }
 
@@ -84,6 +88,20 @@ func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, c
 			}
 		}
 	}
+	// A successful owner() call is not sufficient to prove this is an ERC20.
+	// Require canonical, bounded ERC20 metadata at the same confirmed block.
+	name, err := readERC20String(ctx, rpc, contract, at, "name()")
+	if err != nil {
+		return AuthorityEvidence{}, fmt.Errorf("token name: %w", err)
+	}
+	symbol, err := readERC20String(ctx, rpc, contract, at, "symbol()")
+	if err != nil {
+		return AuthorityEvidence{}, fmt.Errorf("token symbol: %w", err)
+	}
+	decimals, err := readERC20Decimals(ctx, rpc, contract, at)
+	if err != nil {
+		return AuthorityEvidence{}, fmt.Errorf("token decimals: %w", err)
+	}
 	selector := crypto.Keccak256([]byte("owner()"))[:4]
 	output, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: selector}, at)
 	if err != nil {
@@ -101,5 +119,65 @@ func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, c
 	if owner == (common.Address{}) || owner != signer {
 		return AuthorityEvidence{}, errors.New("signer is not verified contract owner")
 	}
-	return AuthorityEvidence{ChainID: chainID, Block: block, Contract: contract, Signer: signer, Owner: owner, Mechanism: "owner()", VerifiedAt: time.Now().UTC()}, nil
+	return AuthorityEvidence{ChainID: chainID, Block: block, Contract: contract, Signer: signer, Owner: owner, Mechanism: "owner()", Name: name, Symbol: symbol, Decimals: decimals, VerifiedAt: time.Now().UTC()}, nil
+}
+
+// readERC20String accepts canonical ABI dynamic strings only; legacy bytes32
+// metadata is intentionally routed to manual review rather than guessed.
+func readERC20String(ctx context.Context, rpc AuthorityReader, contract common.Address, at *big.Int, method string) (string, error) {
+	selector := crypto.Keccak256([]byte(method))[:4]
+	out, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: selector}, at)
+	if err != nil {
+		return "", err
+	}
+	if len(out) < 96 || len(out) > 4160 || len(out)%32 != 0 {
+		return "", errors.New("invalid metadata ABI length")
+	}
+	if new(big.Int).SetBytes(out[:32]).Cmp(big.NewInt(32)) != 0 {
+		return "", errors.New("noncanonical metadata offset")
+	}
+	length := new(big.Int).SetBytes(out[32:64])
+	if !length.IsUint64() || length.Uint64() == 0 || length.Uint64() > 256 {
+		return "", errors.New("invalid metadata string length")
+	}
+	n := int(length.Uint64())
+	padded := (n + 31) / 32 * 32
+	if len(out) != 64+padded {
+		return "", errors.New("noncanonical metadata padding")
+	}
+	for _, b := range out[64+n:] {
+		if b != 0 {
+			return "", errors.New("nonzero metadata padding")
+		}
+	}
+	value := string(out[64 : 64+n])
+	if !utf8.ValidString(value) {
+		return "", errors.New("invalid metadata utf8")
+	}
+	for _, r := range value {
+		if r < 32 || r == 127 {
+			return "", errors.New("control character in metadata")
+		}
+	}
+	return value, nil
+}
+
+func readERC20Decimals(ctx context.Context, rpc AuthorityReader, contract common.Address, at *big.Int) (uint8, error) {
+	selector := crypto.Keccak256([]byte("decimals()"))[:4]
+	out, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: selector}, at)
+	if err != nil {
+		return 0, err
+	}
+	if len(out) != 32 {
+		return 0, errors.New("invalid decimals ABI length")
+	}
+	for _, b := range out[:31] {
+		if b != 0 {
+			return 0, errors.New("invalid decimals ABI value")
+		}
+	}
+	if out[31] > 36 {
+		return 0, errors.New("unsupported token decimals")
+	}
+	return out[31], nil
 }
