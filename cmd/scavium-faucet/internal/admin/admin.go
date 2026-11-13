@@ -321,6 +321,8 @@ type InMemoryAdminService struct {
 // interfaces when available, while retaining an in-memory fallback for tests
 // and configurations that only provide a partial admin store.
 type SQLiteReadAdminService struct {
+	// Protect the operator policy as one coherent snapshot across concurrent requests.
+	authorityMu            sync.RWMutex
 	authorityReader        chain.AuthorityReader
 	authorityChainID       int64
 	authorityConfirmations uint64
@@ -375,11 +377,20 @@ type authorityActivationStore interface {
 // ConfigureAuthorityActivation installs operator-controlled authority policy.
 // A nil RPC leaves activation disabled (fail closed).
 func (s *SQLiteReadAdminService) ConfigureAuthorityActivation(reader chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash) {
+	s.authorityMu.Lock()
+	defer s.authorityMu.Unlock()
 	s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole = reader, chainID, confirmations, role
 }
 
+func (s *SQLiteReadAdminService) authoritySnapshot() (chain.AuthorityReader, int64, uint64, common.Hash) {
+	s.authorityMu.RLock()
+	defer s.authorityMu.RUnlock()
+	return s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole
+}
+
 func (s *SQLiteReadAdminService) EnableVerifiedToken(ctx context.Context, id, actor string) error {
-	if s.authorityReader == nil || s.authorityChainID <= 0 || s.isReservedTokenID(id) {
+	reader, chainID, confirmations, role := s.authoritySnapshot()
+	if reader == nil || chainID <= 0 || s.isReservedTokenID(id) {
 		return errors.New("verified token activation unavailable")
 	}
 	store, ok := s.reads.(authorityActivationStore)
@@ -388,11 +399,12 @@ func (s *SQLiteReadAdminService) EnableVerifiedToken(ctx context.Context, id, ac
 	}
 	verifyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	return store.RevalidateAndEnableToken(verifyCtx, id, actor, s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole)
+	return store.RevalidateAndEnableToken(verifyCtx, id, actor, reader, chainID, confirmations, role)
 }
 
 func (s *SQLiteReadAdminService) EnableVerifiedCampaign(ctx context.Context, id, actor string) error {
-	if s.authorityReader == nil || s.authorityChainID <= 0 {
+	reader, chainID, confirmations, role := s.authoritySnapshot()
+	if reader == nil || chainID <= 0 {
 		return errors.New("verified campaign activation unavailable")
 	}
 	store, ok := s.reads.(authorityActivationStore)
@@ -401,7 +413,7 @@ func (s *SQLiteReadAdminService) EnableVerifiedCampaign(ctx context.Context, id,
 	}
 	verifyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	return store.RevalidateAndEnableCampaign(verifyCtx, id, actor, s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole)
+	return store.RevalidateAndEnableCampaign(verifyCtx, id, actor, reader, chainID, confirmations, role)
 }
 
 // SetReservedTokenIDs prevents runtime-managed records from shadowing immutable

@@ -336,3 +336,17 @@ vuelve a comparar esos campos del token asociado. Esto rechaza modificaciones
 concurrentes que no incrementen `updated_at`, incluidos escritores SQL heredados.
 Se agregaron regresiones con cambios directos a SQLite durante la llamada RPC.
 La suite Go sigue requiriendo ejecución con Go 1.24 o superior antes de integrar.
+
+### Iteration 24: atomic operator authority-policy snapshots
+
+The SQLite-backed administrative service now protects the trusted authority
+configuration (RPC reader, chain ID, confirmation depth, and configured role)
+with a read/write mutex. Each verified token/campaign activation captures a
+single policy snapshot before making RPC calls; an operator reconfiguration
+cannot cause a request to mix the RPC of one policy with the chain ID or role
+of another. A concurrent regression test exercises policy replacement and
+snapshot reads. The test must still be run with Go >= 1.24, including `-race`.
+
+This does **not** certify PhaseX.7: full Go test execution, runtime parity and
+end-to-end deployment acceptance remain outstanding. Do not apply the
+cumulative patch to production solely on the basis of this change.
