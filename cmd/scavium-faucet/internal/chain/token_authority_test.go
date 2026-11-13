@@ -100,3 +100,65 @@ func TestVerifyERC20OwnerRejectsCanceledContext(t *testing.T) {
 		t.Fatalf("got %v, want context canceled", err)
 	}
 }
+
+type roleAuthorityMock struct {
+	authorityMock
+	interfaceResponse []byte
+	roleResponse      []byte
+	calls             [][]byte
+}
+
+func (m *roleAuthorityMock) CallContract(ctx context.Context, msg ethereum.CallMsg, at *big.Int) ([]byte, error) {
+	if len(msg.Data) >= 4 && bytes.Equal(msg.Data[:4], crypto.Keccak256([]byte("supportsInterface(bytes4)"))[:4]) {
+		m.calls = append(m.calls, append([]byte(nil), msg.Data...))
+		return m.interfaceResponse, nil
+	}
+	if len(msg.Data) >= 4 && bytes.Equal(msg.Data[:4], crypto.Keccak256([]byte("hasRole(bytes32,address)"))[:4]) {
+		m.calls = append(m.calls, append([]byte(nil), msg.Data...))
+		return m.roleResponse, nil
+	}
+	return m.authorityMock.CallContract(ctx, msg, at)
+}
+
+func roleBool(v byte) []byte { out := make([]byte, 32); out[31] = v; return out }
+
+func TestVerifyERC20Role(t *testing.T) {
+	signer := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
+	role := crypto.Keccak256Hash([]byte("TOKEN_REGISTRAR_ROLE"))
+	newMock := func() *roleAuthorityMock {
+		return &roleAuthorityMock{authorityMock: authorityMock{chain: 31337, latest: 100, code: []byte{0x60, 0x00}}, interfaceResponse: roleBool(1), roleResponse: roleBool(1)}
+	}
+	m := newMock()
+	ev, err := VerifyERC20Role(context.Background(), m, 31337, contract, signer, 12, role)
+	if err != nil || ev.Block != 88 || ev.Mechanism != "access_control:"+role.Hex() || ev.Owner != signer || len(m.calls) != 2 {
+		t.Fatalf("positive role verification: %+v, %v, calls=%d", ev, err, len(m.calls))
+	}
+	if !bytes.Equal(m.calls[1][4:36], role[:]) || !bytes.Equal(m.calls[1][48:68], signer.Bytes()) {
+		t.Fatal("role call not bound to trusted role and wallet signer")
+	}
+	for _, tc := range []struct {
+		name  string
+		setup func(*roleAuthorityMock)
+		role  common.Hash
+	}{
+		{"default admin forbidden", nil, common.Hash{}},
+		{"missing interface", func(m *roleAuthorityMock) { m.interfaceResponse = roleBool(0) }, role},
+		{"missing role", func(m *roleAuthorityMock) { m.roleResponse = roleBool(0) }, role},
+		{"malformed interface", func(m *roleAuthorityMock) { m.interfaceResponse = []byte{1} }, role},
+		{"noncanonical bool", func(m *roleAuthorityMock) { m.roleResponse = roleBool(2) }, role},
+		{"proxy", func(m *roleAuthorityMock) { m.storage = []byte{1} }, role},
+		{"metadata", func(m *roleAuthorityMock) { m.badMetadata = true }, role},
+		{"wrong chain", func(m *roleAuthorityMock) { m.chain = 1 }, role},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := newMock()
+			if tc.setup != nil {
+				tc.setup(mock)
+			}
+			if _, err := VerifyERC20Role(context.Background(), mock, 31337, contract, signer, 12, tc.role); err == nil {
+				t.Fatal("unsafe role authorization accepted")
+			}
+		})
+	}
+}

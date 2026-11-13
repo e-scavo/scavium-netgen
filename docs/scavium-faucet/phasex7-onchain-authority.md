@@ -90,3 +90,25 @@ defense-in-depth improvement, **not** a completed continuous authorization
 mechanism. Automatic token/campaign activation remains blocked until safe
 revalidation is implemented. Role-based authorization and full integration tests
 remain open.
+
+## Consolidated impl21 iteration 2 — isolated AccessControl verification
+
+The chain package now includes `VerifyERC20Role` as an **isolated, fail-closed
+primitive** for operator-selected, nonzero `bytes32` roles. It checks the
+ERC-165 AccessControl interface (`0x7965db0b`), calls
+`hasRole(bytes32,address)` at the same confirmation-delayed block as the
+chain, bytecode, proxy and canonical ERC20 metadata checks, and requires a
+canonical true ABI result. The default-admin zero role is deliberately
+rejected. Unit tests cover positive verification, role/signer ABI binding,
+negative roles, invalid booleans, absent interface, proxy, metadata and chain
+mismatch.
+
+**Not enabled:** no user-supplied role can select this mechanism; no
+operator-configured role allowlist or Wallet integration has been wired yet.
+Therefore `VerifyERC20Role` is not called by the automatic approval path and
+cannot confer privileges. The existing `owner()` opt-in and manual fallback
+remain unchanged. Continuous authority revalidation, safe activation,
+operator role policy, SQLite/in-memory parity, full integration tests and
+production approval remain outstanding. This incremental ZIP is cumulative
+against the original impl21 archive, including authentication-before-RPC and
+bounded-RPC corrections.

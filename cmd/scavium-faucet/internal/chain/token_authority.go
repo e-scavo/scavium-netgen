@@ -46,64 +46,9 @@ func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, c
 	if rpc == nil || chainID <= 0 || contract == (common.Address{}) || signer == (common.Address{}) {
 		return AuthorityEvidence{}, errors.New("invalid authority verification inputs")
 	}
-	actual, err := rpc.ChainID(ctx)
+	base, at, err := verifyERC20AuthorityBase(ctx, rpc, chainID, contract, signer, confirmations)
 	if err != nil {
-		return AuthorityEvidence{}, fmt.Errorf("chain id: %w", err)
-	}
-	if actual == nil || !actual.IsInt64() || actual.Int64() != chainID {
-		return AuthorityEvidence{}, errors.New("authority RPC chain mismatch")
-	}
-	latest, err := rpc.BlockNumber(ctx)
-	if err != nil {
-		return AuthorityEvidence{}, fmt.Errorf("block number: %w", err)
-	}
-	if latest < confirmations {
-		return AuthorityEvidence{}, errors.New("insufficient confirmed blocks")
-	}
-	block := latest - confirmations
-	at := new(big.Int).SetUint64(block)
-	code, err := rpc.CodeAt(ctx, contract, at)
-	if err != nil {
-		return AuthorityEvidence{}, fmt.Errorf("contract code: %w", err)
-	}
-	if len(code) == 0 {
-		return AuthorityEvidence{}, errors.New("no contract bytecode")
-	}
-	// Standard EIP-1967 implementation and beacon slots. A populated slot means
-	// that the contract requires a separate, explicitly reviewed proxy policy.
-	for _, slot := range []string{"eip1967.proxy.implementation", "eip1967.proxy.beacon"} {
-		hash := crypto.Keccak256Hash([]byte(slot))
-		key := new(big.Int).Sub(hash.Big(), big.NewInt(1))
-		raw, e := rpc.StorageAt(ctx, contract, common.BigToHash(key), at)
-		if e != nil {
-			return AuthorityEvidence{}, fmt.Errorf("proxy inspection: %w", e)
-		}
-		if new(big.Int).SetBytes(raw).Sign() != 0 {
-			return AuthorityEvidence{}, errors.New("proxy authority requires manual review")
-		}
-	}
-	// EIP-1167 minimal proxies delegate execution to another contract.
-	if len(code) >= 45 {
-		prefix := common.FromHex("0x363d3d373d3d3d363d73")
-		for i := 0; i+45 <= len(code); i++ {
-			if string(code[i:i+len(prefix)]) == string(prefix) {
-				return AuthorityEvidence{}, errors.New("minimal proxy requires manual review")
-			}
-		}
-	}
-	// A successful owner() call is not sufficient to prove this is an ERC20.
-	// Require canonical, bounded ERC20 metadata at the same confirmed block.
-	name, err := readERC20String(ctx, rpc, contract, at, "name()")
-	if err != nil {
-		return AuthorityEvidence{}, fmt.Errorf("token name: %w", err)
-	}
-	symbol, err := readERC20String(ctx, rpc, contract, at, "symbol()")
-	if err != nil {
-		return AuthorityEvidence{}, fmt.Errorf("token symbol: %w", err)
-	}
-	decimals, err := readERC20Decimals(ctx, rpc, contract, at)
-	if err != nil {
-		return AuthorityEvidence{}, fmt.Errorf("token decimals: %w", err)
+		return AuthorityEvidence{}, err
 	}
 	selector := crypto.Keccak256([]byte("owner()"))[:4]
 	output, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: selector}, at)
@@ -127,7 +72,135 @@ func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, c
 	if err := ctx.Err(); err != nil {
 		return AuthorityEvidence{}, err
 	}
-	return AuthorityEvidence{ChainID: chainID, Block: block, Contract: contract, Signer: signer, Owner: owner, Mechanism: "owner()", Name: name, Symbol: symbol, Decimals: decimals, VerifiedAt: time.Now().UTC()}, nil
+	base.Owner = owner
+	base.Mechanism = "owner()"
+	base.VerifiedAt = time.Now().UTC()
+	return base, nil
+}
+
+// verifyERC20AuthorityBase performs the shared network, code, proxy and
+// canonical metadata checks at a single confirmation-delayed block.
+func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID int64, contract, signer common.Address, confirmations uint64) (AuthorityEvidence, *big.Int, error) {
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, nil, err
+	}
+	if rpc == nil || chainID <= 0 || contract == (common.Address{}) || signer == (common.Address{}) {
+		return AuthorityEvidence{}, nil, errors.New("invalid authority verification inputs")
+	}
+	actual, err := rpc.ChainID(ctx)
+	if err != nil {
+		return AuthorityEvidence{}, nil, fmt.Errorf("chain id: %w", err)
+	}
+	if actual == nil || !actual.IsInt64() || actual.Int64() != chainID {
+		return AuthorityEvidence{}, nil, errors.New("authority RPC chain mismatch")
+	}
+	latest, err := rpc.BlockNumber(ctx)
+	if err != nil {
+		return AuthorityEvidence{}, nil, fmt.Errorf("block number: %w", err)
+	}
+	if latest < confirmations {
+		return AuthorityEvidence{}, nil, errors.New("insufficient confirmed blocks")
+	}
+	block := latest - confirmations
+	at := new(big.Int).SetUint64(block)
+	code, err := rpc.CodeAt(ctx, contract, at)
+	if err != nil {
+		return AuthorityEvidence{}, nil, fmt.Errorf("contract code: %w", err)
+	}
+	if len(code) == 0 {
+		return AuthorityEvidence{}, nil, errors.New("no contract bytecode")
+	}
+	// Standard EIP-1967 implementation and beacon slots. A populated slot means
+	// that the contract requires a separate, explicitly reviewed proxy policy.
+	for _, slot := range []string{"eip1967.proxy.implementation", "eip1967.proxy.beacon"} {
+		hash := crypto.Keccak256Hash([]byte(slot))
+		key := new(big.Int).Sub(hash.Big(), big.NewInt(1))
+		raw, e := rpc.StorageAt(ctx, contract, common.BigToHash(key), at)
+		if e != nil {
+			return AuthorityEvidence{}, nil, fmt.Errorf("proxy inspection: %w", e)
+		}
+		if new(big.Int).SetBytes(raw).Sign() != 0 {
+			return AuthorityEvidence{}, nil, errors.New("proxy authority requires manual review")
+		}
+	}
+	// EIP-1167 minimal proxies delegate execution to another contract.
+	if len(code) >= 45 {
+		prefix := common.FromHex("0x363d3d373d3d3d363d73")
+		for i := 0; i+45 <= len(code); i++ {
+			if string(code[i:i+len(prefix)]) == string(prefix) {
+				return AuthorityEvidence{}, nil, errors.New("minimal proxy requires manual review")
+			}
+		}
+	}
+	// A successful owner() call is not sufficient to prove this is an ERC20.
+	// Require canonical, bounded ERC20 metadata at the same confirmed block.
+	name, err := readERC20String(ctx, rpc, contract, at, "name()")
+	if err != nil {
+		return AuthorityEvidence{}, nil, fmt.Errorf("token name: %w", err)
+	}
+	symbol, err := readERC20String(ctx, rpc, contract, at, "symbol()")
+	if err != nil {
+		return AuthorityEvidence{}, nil, fmt.Errorf("token symbol: %w", err)
+	}
+	decimals, err := readERC20Decimals(ctx, rpc, contract, at)
+	if err != nil {
+		return AuthorityEvidence{}, nil, fmt.Errorf("token decimals: %w", err)
+	}
+	return AuthorityEvidence{ChainID: chainID, Block: block, Contract: contract, Signer: signer, Name: name, Symbol: symbol, Decimals: decimals}, at, nil
+}
+
+// VerifyERC20Role verifies an operator-allowlisted, non-default AccessControl
+// role. The role MUST come from trusted operator configuration, never a Wallet
+// request. This primitive does not enable automatic registration by itself.
+func VerifyERC20Role(ctx context.Context, rpc AuthorityReader, chainID int64, contract, signer common.Address, confirmations uint64, role common.Hash) (AuthorityEvidence, error) {
+	if role == (common.Hash{}) {
+		return AuthorityEvidence{}, errors.New("default admin role cannot authorize token registration")
+	}
+	base, at, err := verifyERC20AuthorityBase(ctx, rpc, chainID, contract, signer, confirmations)
+	if err != nil {
+		return AuthorityEvidence{}, err
+	}
+	// AccessControl ERC165 interface id = 0x7965db0b. Verify the claimed
+	// interface before trusting hasRole(), and require canonical ABI bools.
+	supports := append(crypto.Keccak256([]byte("supportsInterface(bytes4)"))[:4:4], make([]byte, 32)...)
+	copy(supports[4:8], []byte{0x79, 0x65, 0xdb, 0x0b})
+	response, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: supports}, at)
+	if err != nil {
+		return AuthorityEvidence{}, fmt.Errorf("access control interface: %w", err)
+	}
+	if !canonicalTrue(response) {
+		return AuthorityEvidence{}, errors.New("AccessControl interface not positively verified")
+	}
+	data := make([]byte, 4+32+32)
+	copy(data, crypto.Keccak256([]byte("hasRole(bytes32,address)"))[:4])
+	copy(data[4:36], role[:])
+	copy(data[4+32+12:], signer.Bytes())
+	response, err = rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: data}, at)
+	if err != nil {
+		return AuthorityEvidence{}, fmt.Errorf("hasRole: %w", err)
+	}
+	if !canonicalTrue(response) {
+		return AuthorityEvidence{}, errors.New("signer lacks allowlisted AccessControl role")
+	}
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	base.Owner = signer
+	base.Mechanism = "access_control:" + role.Hex()
+	base.VerifiedAt = time.Now().UTC()
+	return base, nil
+}
+
+func canonicalTrue(response []byte) bool {
+	if len(response) != 32 || response[31] != 1 {
+		return false
+	}
+	for _, b := range response[:31] {
+		if b != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // readERC20String accepts canonical ABI dynamic strings only; legacy bytes32
