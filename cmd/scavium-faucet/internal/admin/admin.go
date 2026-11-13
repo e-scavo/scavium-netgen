@@ -376,7 +376,9 @@ type authorityActivationStore interface {
 }
 
 // ConfigureAuthorityActivation installs operator-controlled authority policy.
-// A nil RPC leaves activation disabled (fail closed).
+// A nil RPC leaves activation disabled (fail closed). The exclusive lock also
+// waits for in-flight verified activations to finish, so a policy revocation
+// cannot overtake an activation that started under the previous policy.
 func (s *SQLiteReadAdminService) ConfigureAuthorityActivation(reader chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash) {
 	s.authorityMu.Lock()
 	defer s.authorityMu.Unlock()
@@ -390,7 +392,11 @@ func (s *SQLiteReadAdminService) authoritySnapshot() (chain.AuthorityReader, int
 }
 
 func (s *SQLiteReadAdminService) EnableVerifiedToken(ctx context.Context, id, actor string) error {
-	reader, chainID, confirmations, role := s.authoritySnapshot()
+	// Hold the policy read lock through the durable commit. Merely copying a
+	// snapshot permits a concurrent policy revocation before activation.
+	s.authorityMu.RLock()
+	defer s.authorityMu.RUnlock()
+	reader, chainID, confirmations, role := s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole
 	if reader == nil || chainID <= 0 || s.isReservedTokenID(id) {
 		return errors.New("verified token activation unavailable")
 	}
@@ -404,7 +410,10 @@ func (s *SQLiteReadAdminService) EnableVerifiedToken(ctx context.Context, id, ac
 }
 
 func (s *SQLiteReadAdminService) EnableVerifiedCampaign(ctx context.Context, id, actor string) error {
-	reader, chainID, confirmations, role := s.authoritySnapshot()
+	// Serialize policy replacement with the full verification and commit.
+	s.authorityMu.RLock()
+	defer s.authorityMu.RUnlock()
+	reader, chainID, confirmations, role := s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole
 	if reader == nil || chainID <= 0 {
 		return errors.New("verified campaign activation unavailable")
 	}

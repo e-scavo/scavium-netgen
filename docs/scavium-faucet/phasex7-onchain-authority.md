@@ -403,3 +403,17 @@ de auditoría ya no permite confirmar una autorización caducada; se revierte la
 activación junto con su auditoría. Se agregó una prueba de regresión del validador
 para evidencia fresca, caducada, futura y contexto cancelado. La prueba integral
 Go 1.24 y la validación `-race` siguen pendientes; no habilitar producción aún.
+
+### Iteration 29 — operator policy replacement and in-flight activation
+
+Verified token and campaign activations now retain the authority-policy read lock
+through the entire trusted-RPC verification and SQLite activation transaction.
+`ConfigureAuthorityActivation` takes the corresponding exclusive lock, so a
+policy change or revocation cannot complete while an activation is still using
+the preceding configuration. This strengthens the earlier per-request snapshot
+(which only prevented torn configuration reads). The maximum activation timeout
+remains 10 seconds; policy refresh can wait for an in-flight activation. A
+regression test covers both activation paths with a blocking persistent store.
+
+This is a concurrency hardening measure, not evidence of passing the full suite:
+Go 1.24+ compilation, integration and race tests must still run before rollout.

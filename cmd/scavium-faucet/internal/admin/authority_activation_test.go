@@ -111,3 +111,61 @@ func TestVerifiedCampaignRejectsReservedTokenBeforeStoreActivation(t *testing.T)
 		t.Fatal("persistent activation invoked for reserved token")
 	}
 }
+
+// An operator policy revocation must not complete while a verified activation
+// is still using the old policy. This tests both activation paths without RPC.
+type blockingAuthorityActivationStore struct {
+	ReadStore
+	started chan struct{}
+	release chan struct{}
+}
+
+func (s *blockingAuthorityActivationStore) GetCampaign(context.Context, string) (domain.Campaign, error) {
+	return domain.Campaign{ID: "campaign", TokenID: "dynamic"}, nil
+}
+func (s *blockingAuthorityActivationStore) RevalidateAndEnableToken(context.Context, string, string, chain.AuthorityReader, int64, uint64, common.Hash) error {
+	close(s.started)
+	<-s.release
+	return nil
+}
+func (s *blockingAuthorityActivationStore) RevalidateAndEnableCampaign(context.Context, string, string, chain.AuthorityReader, int64, uint64, common.Hash) error {
+	close(s.started)
+	<-s.release
+	return nil
+}
+
+func TestAuthorityPolicyReplacementWaitsForActivation(t *testing.T) {
+	for _, campaign := range []bool{false, true} {
+		t.Run(map[bool]string{false: "token", true: "campaign"}[campaign], func(t *testing.T) {
+			store := &blockingAuthorityActivationStore{started: make(chan struct{}), release: make(chan struct{})}
+			svc := NewSQLiteReadAdminService(store)
+			svc.ConfigureAuthorityActivation(unusedAuthorityReader{}, 31337, 2, common.Hash{})
+			activationDone := make(chan error, 1)
+			go func() {
+				if campaign {
+					activationDone <- svc.EnableVerifiedCampaign(context.Background(), "campaign", "operator")
+				} else {
+					activationDone <- svc.EnableVerifiedToken(context.Background(), "dynamic", "operator")
+				}
+			}()
+			<-store.started
+			// The exclusive policy lock must not be obtainable while the
+			// activation is in progress. TryLock avoids timing-based assertions.
+			if svc.authorityMu.TryLock() {
+				svc.authorityMu.Unlock()
+				close(store.release)
+				<-activationDone
+				t.Fatal("policy can be replaced before verified activation completes")
+			}
+			close(store.release)
+			if err := <-activationDone; err != nil {
+				t.Fatal(err)
+			}
+			if !svc.authorityMu.TryLock() {
+				t.Fatal("activation retained authority policy lock")
+			}
+			svc.authorityMu.Unlock()
+			svc.ConfigureAuthorityActivation(nil, 0, 0, common.Hash{})
+		})
+	}
+}
