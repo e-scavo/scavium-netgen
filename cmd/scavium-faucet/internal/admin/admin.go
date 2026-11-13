@@ -1409,6 +1409,17 @@ func (s *SQLiteReadAdminService) DisableCampaign(ctx context.Context, id, actor 
 		}
 		return getErr
 	}
+	// SQLite implements the disable and its audit in one transaction. A
+	// best-effort compensating update is not sufficient when audit fails.
+	if atomicStore, ok := s.reads.(interface {
+		DisableCampaignWithAudit(context.Context, string, string) error
+	}); ok {
+		err := atomicStore.DisableCampaignWithAudit(ctx, id, actor)
+		if errors.Is(err, domain.ErrNotFound) {
+			return ErrNotFound
+		}
+		return err
+	}
 	updater, hasUpdater := store.(campaignUpdateStore)
 	if hasUpdater {
 		disabled := copyCampaign(previous)

@@ -446,3 +446,13 @@ El servicio administrativo SQLite utiliza `DisableTokenWithAudit` para confirmar
 ### Iteración 33 — deshabilitación transaccional en cascada
 
 Al deshabilitar un token persistente habilitado, SQLite deshabilita en la misma transacción todas las campañas activas asociadas y escribe una auditoría `token_disable` con el número de campañas afectadas. Si falla la auditoría, se revierten token y campañas. Una segunda deshabilitación no produce una auditoría de éxito duplicada. Las campañas no se reactivan automáticamente al volver a habilitar el token; requieren su propia revalidación. Las pruebas de rollback, cascada e idempotencia fueron agregadas pero **no ejecutadas** en este entorno (Go 1.23.2 frente a mínimo 1.24).
+
+### Iteration 34: atomic administrative campaign disable
+
+The persistent administrative service now calls `DisableCampaignWithAudit` when
+supported by SQLite. The enabled-to-disabled transition and its `campaign_disable`
+audit entry share one transaction; an audit failure rolls back the state change.
+Repeated disables do not manufacture successful audit events. Legacy non-SQLite
+stores retain their existing fallback behavior. A SQLite trigger-based regression
+test covers rollback, success, and duplicate rejection. Execution of the Go
+suite remains required before production rollout.

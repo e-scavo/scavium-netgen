@@ -622,3 +622,48 @@ func TestVerifiedTokenDisableAuditAtomic(t *testing.T) {
 		t.Fatalf("duplicate disable changed audit count=%d err=%v", count, err)
 	}
 }
+
+func TestDisableCampaignWithAuditAtomicRollback(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", activationRPC{owner: owner, chainID: 31337}, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	campaign := domain.Campaign{ID: "disable-campaign-atomic", Name: "Disable", TokenID: id, Scope: domain.CampaignScopePublic, Enabled: false, CreatedAt: now, UpdatedAt: now}
+	if _, err := s.CreateCampaign(ctx, campaign); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RevalidateAndEnableCampaign(ctx, campaign.ID, "operator", activationRPC{owner: owner, chainID: 31337}, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `CREATE TRIGGER reject_campaign_disable_audit BEFORE INSERT ON admin_audit_logs WHEN NEW.action = 'campaign_disable' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DisableCampaignWithAudit(ctx, campaign.ID, "operator"); err == nil {
+		t.Fatal("audit failure did not reject campaign disable")
+	}
+	got, err := s.GetCampaign(ctx, campaign.ID)
+	if err != nil || !got.Enabled {
+		t.Fatalf("campaign changed despite rollback: %+v %v", got, err)
+	}
+	if _, err := s.db.ExecContext(ctx, `DROP TRIGGER reject_campaign_disable_audit`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DisableCampaignWithAudit(ctx, campaign.ID, "operator"); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.GetCampaign(ctx, campaign.ID)
+	if err != nil || got.Enabled {
+		t.Fatalf("campaign still enabled: %+v %v", got, err)
+	}
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action = 'campaign_disable' AND target = ?`, campaign.ID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("audit count=%d err=%v", count, err)
+	}
+	if err := s.DisableCampaignWithAudit(ctx, campaign.ID, "operator"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("duplicate disable: %v", err)
+	}
+}

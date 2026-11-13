@@ -209,3 +209,36 @@ func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) err
 	}
 	return tx.Commit()
 }
+
+// DisableCampaignWithAudit prevents a failed audit from leaving an unaudited
+// campaign state change. Repeated disables do not produce success audit rows.
+func (s *Store) DisableCampaignWithAudit(ctx context.Context, id, actor string) error {
+	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
+	if id == "" || actor == "" {
+		return errors.New("missing campaign disable inputs")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND enabled = 1`, formatTime(time.Now().UTC()), id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrNotFound
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_disable", actor, id, "", formatTime(time.Now().UTC()))
+	if err != nil {
+		return fmt.Errorf("campaign disable audit: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
