@@ -97,3 +97,13 @@ This pass reviewed the **actual SQL write predicates**, rather than merely count
 **Verification:** Go files formatted using `gofmt` (Go 1.23.2). Full Go compilation and runtime tests were not performed in this audit-only stage; repository requires Go 1.24. The code-level change requires normal project CI before deployment.
 
 **Remaining implementation review:** (1) X.4 challenge and registration state transitions; (2) X.5 owner mutation authorization race/TOCTOU and budget invariants; (3) X.3 catalog collision/fallback branches; (4) X.6 schema and error parity; (5) cross-cutting migration/security predicates and final requirement closure matrix.
+
+## Iteration 6 — X.5 owner authorization race and X.4 registration inspection
+
+**Confirmed and corrected (in-memory):** `CreateOwnerCampaign`, `UpdateOwnerCampaign`, and `DisableOwnerCampaign` previously checked token/campaign ownership under an `RLock`, released it, and then invoked generic campaign mutation under a separate lock. Between those operations, the relevant owner or token state could change. The three in-memory owner operations now validate the request and perform the ownership check, write, and audit append under the same service mutex. This change does not change public routes or the admin API.
+
+**Remaining implementation defect (SQLite owner mutations):** `SQLiteReadAdminService.CreateOwnerCampaign`, `UpdateOwnerCampaign`, and `DisableOwnerCampaign` still perform ownership checks using separate reads before invoking generic mutations. The SQLite `UpdateCampaign` and `DisableCampaign` SQL statements do not include an owner-match predicate. This is a potential time-of-check/time-of-use authorization gap when an admin concurrently changes ownership. It requires owner-scoped conditional SQL writes, with transactional audit handling, rather than another non-atomic read. **Do not certify X.5 as complete until corrected.**
+
+**X.4 source inspection:** `Store.ConsumeWalletChallenge` uses a transaction and a conditional `UPDATE ... WHERE consumed_at IS NULL AND expires_at > ?`, checking exactly one affected row. `ReviewTokenRegistrationAtomic` requires a pending registration, creates the approved token and audit record within the same transaction, and rejects a previously reviewed registration. These inspected SQLite branches provide replay/duplicate-decision protections; other registration entry points and in-memory parity remain open.
+
+**Status:** static implementation audit remains OPEN. This iteration changes one Go source file and the cumulative audit. It is not a runtime/functional test; compilation with the required Go 1.24 toolchain has not been executed here.

@@ -2101,35 +2101,68 @@ func (s *InMemoryAdminService) ListOwnerCampaigns(_ context.Context, owner commo
 	}
 	return campaigns[offset:end], nil
 }
-func (s *InMemoryAdminService) CreateOwnerCampaign(ctx context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
-	s.mu.RLock()
-	allowed := s.ownerCanManageTokenLocked(owner, req.TokenID)
-	s.mu.RUnlock()
-	if !allowed {
+func (s *InMemoryAdminService) CreateOwnerCampaign(_ context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
+	req.OwnerAddress = owner.Hex()
+	campaign, err := campaignFromRequest(req, s.now().UTC())
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.ownerCanManageTokenLocked(owner, req.TokenID) {
 		return domain.Campaign{}, ErrNotFound
 	}
-	req.OwnerAddress = owner.Hex()
-	return s.CreateCampaign(ctx, req, actor)
+	if _, exists := s.campaigns[campaign.ID]; exists {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
+	s.campaigns[campaign.ID] = copyCampaign(campaign)
+	s.auditLog.Append(AuditEntry{Action: "campaign_create", Actor: actor, Target: campaign.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)})
+	return copyCampaign(campaign), nil
 }
-func (s *InMemoryAdminService) UpdateOwnerCampaign(ctx context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
-	s.mu.RLock()
-	campaign, ok := s.campaigns[id]
-	allowed := s.ownerCanManageTokenLocked(owner, req.TokenID)
-	s.mu.RUnlock()
-	if !ok || campaign.OwnerAddress != owner || !allowed {
-		return domain.Campaign{}, ErrNotFound
+func (s *InMemoryAdminService) UpdateOwnerCampaign(_ context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
+	if strings.TrimSpace(req.ID) == "" {
+		req.ID = id
+	}
+	if strings.TrimSpace(req.ID) != id {
+		return domain.Campaign{}, ErrInvalidCampaign
 	}
 	req.OwnerAddress = owner.Hex()
-	return s.UpdateCampaign(ctx, id, req, actor)
+	campaign, err := campaignFromRequest(req, s.now().UTC())
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous, ok := s.campaigns[id]
+	if !ok || previous.OwnerAddress != owner || !s.ownerCanManageTokenLocked(owner, req.TokenID) {
+		return domain.Campaign{}, ErrNotFound
+	}
+	campaign.CreatedAt = previous.CreatedAt
+	campaign.UpdatedAt = s.now().UTC()
+	s.campaigns[id] = copyCampaign(campaign)
+	s.auditLog.Append(AuditEntry{Action: "campaign_update", Actor: actor, Target: id, CreatedAt: campaign.UpdatedAt.Format(time.RFC3339)})
+	return copyCampaign(campaign), nil
 }
-func (s *InMemoryAdminService) DisableOwnerCampaign(ctx context.Context, owner common.Address, id, actor string) error {
-	s.mu.RLock()
+func (s *InMemoryAdminService) DisableOwnerCampaign(_ context.Context, owner common.Address, id, actor string) error {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return ErrInvalidCampaign
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	campaign, ok := s.campaigns[id]
-	s.mu.RUnlock()
 	if !ok || campaign.OwnerAddress != owner {
 		return ErrNotFound
 	}
-	return s.DisableCampaign(ctx, id, actor)
+	campaign.Enabled = false
+	campaign.UpdatedAt = s.now().UTC()
+	s.campaigns[id] = campaign
+	s.auditLog.Append(AuditEntry{Action: "campaign_disable", Actor: actor, Target: id, CreatedAt: campaign.UpdatedAt.Format(time.RFC3339)})
+	return nil
 }
 
 func (s *SQLiteReadAdminService) ListOwnerCampaigns(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
