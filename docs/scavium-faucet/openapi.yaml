@@ -217,6 +217,33 @@ paths:
         '200': { description: Campaign updated }
         '400': { description: Invalid campaign }
         '404': { description: Campaign not found }
+  /api/v1/admin/campaigns/{id}/enable-verified:
+    post:
+      security: [ { bearerAuth: [] } ]
+      summary: Revalidate on-chain ERC20 authority and atomically enable a verified campaign
+      description: |
+        Operator-only activation. Requires a previously verified, eligible ERC20
+        record and fresh authority verification against the configured trusted RPC.
+        An activation failure leaves the record disabled.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Verified record enabled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [enabled] }
+                  id: { type: string }
+        '401': { description: Missing or invalid administrator bearer token }
+        '405': { description: Method not allowed }
+        '409': { description: Authority revalidation or activation failed }
+        '503': { description: Authority activation service unavailable }
   /api/v1/admin/campaigns/{id}/disable:
     post:
       security: [ { bearerAuth: [] } ]
@@ -373,6 +400,33 @@ paths:
             schema: { type: object }
       responses:
         '200': { description: Token updated }
+  /api/v1/admin/tokens/{id}/enable-verified:
+    post:
+      security: [ { bearerAuth: [] } ]
+      summary: Revalidate on-chain ERC20 authority and atomically enable a verified token
+      description: |
+        Operator-only activation. Requires a previously verified, eligible ERC20
+        record and fresh authority verification against the configured trusted RPC.
+        An activation failure leaves the record disabled.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Verified record enabled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [enabled] }
+                  id: { type: string }
+        '401': { description: Missing or invalid administrator bearer token }
+        '405': { description: Method not allowed }
+        '409': { description: Authority revalidation or activation failed }
+        '503': { description: Authority activation service unavailable }
   /api/v1/admin/tokens/{id}/disable:
     post:
       security: [ { bearerAuth: [] } ]

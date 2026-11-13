@@ -278,9 +278,9 @@ verification: wallet signatures prove address control, and manual admin review
 remains mandatory until a separately specified ownership attestation is
 implemented and verified against chain state.
 
-## PhaseX.7 — ERC20 on-chain authority (PARTIALLY IMPLEMENTED; NOT CLOSED)
+## PhaseX.7 — ERC20 on-chain authority (impl26 code baseline; operational acceptance separate)
 
-Approved extension: automatic registration **only** on positive trusted-chain authority verification; unverifiable contracts remain pending manual admin review. Start with `owner()` and explicit gated role policies; proxies, EIP-1271 and deployer evidence are manual-only until separately specified. See [PhaseX.7 policy and acceptance matrix](phasex7-onchain-authority.md). Default auto-approval off. Existing Wallet proof alone is insufficient.
+Approved extension: automatic registration **only** on positive trusted-chain authority verification; unverifiable contracts remain pending manual admin review. The impl26 source includes owner()/operator-gated role verification, SQLite verified activation and atomic disable/audit. Unsupported proxy, EIP-1271 and deployer evidence remain manual-only. See [PhaseX.7 policy and acceptance matrix](phasex7-onchain-authority.md). Default auto-approval off. Existing Wallet proof alone is insufficient. Historical implementation checkpoints below describe earlier versions and are not the current code-level status.
 
 ### PhaseX.7 implementation checkpoint after impl15
 
