@@ -1375,6 +1375,26 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 			WriteJSON(w, http.StatusOK, campaign)
 			return
 		}
+		if len(parts) == 2 && parts[0] != "" && parts[1] == "enable-verified" {
+			if r.Method != http.MethodPost {
+				w.Header().Set("Allow", http.MethodPost)
+				WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+				return
+			}
+			activation, ok := svc.(admin.AuthorityActivationService)
+			if !ok {
+				WriteError(w, r, http.StatusServiceUnavailable, "authority_activation_unavailable", "authority activation unavailable", nil)
+				return
+			}
+			actor := actorFromRequest(r, trustedProxy)
+			if err := activation.EnableVerifiedCampaign(r.Context(), parts[0], actor); err != nil {
+				WriteError(w, r, http.StatusConflict, "authority_revalidation_failed", "authority revalidation or activation failed", nil)
+				return
+			}
+			logAdminAudit(logger, r, "campaign_enable_authority_revalidated", actor, parts[0], map[string]any{"result": "success"})
+			WriteJSON(w, http.StatusOK, map[string]string{"status": "enabled", "id": parts[0]})
+			return
+		}
 		if len(parts) != 2 || parts[0] == "" || parts[1] != "disable" {
 			handleNotFound(w, r)
 			return
@@ -1677,6 +1697,26 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 			}
 			logAdminAudit(logger, r, "token_update", actor, token.ID, map[string]any{"result": "success"})
 			WriteJSON(w, http.StatusOK, token)
+			return
+		}
+		if len(parts) == 2 && parts[1] == "enable-verified" {
+			if r.Method != http.MethodPost {
+				w.Header().Set("Allow", http.MethodPost)
+				WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+				return
+			}
+			activation, ok := svc.(admin.AuthorityActivationService)
+			if !ok {
+				WriteError(w, r, http.StatusServiceUnavailable, "authority_activation_unavailable", "authority activation unavailable", nil)
+				return
+			}
+			actor := actorFromRequest(r, trustedProxy)
+			if err := activation.EnableVerifiedToken(r.Context(), parts[0], actor); err != nil {
+				WriteError(w, r, http.StatusConflict, "authority_revalidation_failed", "authority revalidation or activation failed", nil)
+				return
+			}
+			logAdminAudit(logger, r, "token_enable_authority_revalidated", actor, parts[0], map[string]any{"result": "success"})
+			WriteJSON(w, http.StatusOK, map[string]string{"status": "enabled", "id": parts[0]})
 			return
 		}
 		if len(parts) == 2 && parts[1] == "disable" && r.Method == http.MethodPost {

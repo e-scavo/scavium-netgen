@@ -106,6 +106,9 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 	}
 	readService.SetCaptchaVerifier(captchaVerifier)
 	adminService := admin.NewSQLiteReadAdminService(store)
+	if reader, ok := senderBundle.chainClient.(chain.AuthorityReader); ok {
+		adminService.ConfigureAuthorityActivation(reader, cfg.ChainID, cfg.MinConfirmations, cfg.TokenAuthorityRole)
+	}
 	adminService.SetReservedTokenIDs(configTokenIDs(cfg))
 	adminService.SetModeController(readService)
 	readinessChecks := runtimeChecks(cfg, store, senderBundle.chainClient, senderBundle.signer)

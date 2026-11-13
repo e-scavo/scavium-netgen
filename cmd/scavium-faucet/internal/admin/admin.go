@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -320,10 +321,14 @@ type InMemoryAdminService struct {
 // interfaces when available, while retaining an in-memory fallback for tests
 // and configurations that only provide a partial admin store.
 type SQLiteReadAdminService struct {
-	reads            ReadStore
-	fallback         *InMemoryAdminService
-	reservedTokenIDs map[string]struct{}
-	now              func() time.Time
+	authorityReader        chain.AuthorityReader
+	authorityChainID       int64
+	authorityConfirmations uint64
+	authorityRole          common.Hash
+	reads                  ReadStore
+	fallback               *InMemoryAdminService
+	reservedTokenIDs       map[string]struct{}
+	now                    func() time.Time
 }
 
 // NewInMemoryAdminService creates an in-memory admin service in "active" mode.
@@ -353,6 +358,50 @@ func NewSQLiteReadAdminService(reads ReadStore) *SQLiteReadAdminService {
 		reservedTokenIDs: make(map[string]struct{}),
 		now:              time.Now,
 	}
+}
+
+// AuthorityActivationService is intentionally separate from the legacy admin
+// interface: only persisted stores with trusted RPC configuration can activate.
+type AuthorityActivationService interface {
+	EnableVerifiedToken(context.Context, string, string) error
+	EnableVerifiedCampaign(context.Context, string, string) error
+}
+
+type authorityActivationStore interface {
+	RevalidateAndEnableToken(context.Context, string, string, chain.AuthorityReader, int64, uint64, common.Hash) error
+	RevalidateAndEnableCampaign(context.Context, string, string, chain.AuthorityReader, int64, uint64, common.Hash) error
+}
+
+// ConfigureAuthorityActivation installs operator-controlled authority policy.
+// A nil RPC leaves activation disabled (fail closed).
+func (s *SQLiteReadAdminService) ConfigureAuthorityActivation(reader chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash) {
+	s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole = reader, chainID, confirmations, role
+}
+
+func (s *SQLiteReadAdminService) EnableVerifiedToken(ctx context.Context, id, actor string) error {
+	if s.authorityReader == nil || s.authorityChainID <= 0 || s.isReservedTokenID(id) {
+		return errors.New("verified token activation unavailable")
+	}
+	store, ok := s.reads.(authorityActivationStore)
+	if !ok {
+		return errors.New("durable authority activation unavailable")
+	}
+	verifyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return store.RevalidateAndEnableToken(verifyCtx, id, actor, s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole)
+}
+
+func (s *SQLiteReadAdminService) EnableVerifiedCampaign(ctx context.Context, id, actor string) error {
+	if s.authorityReader == nil || s.authorityChainID <= 0 {
+		return errors.New("verified campaign activation unavailable")
+	}
+	store, ok := s.reads.(authorityActivationStore)
+	if !ok {
+		return errors.New("durable authority activation unavailable")
+	}
+	verifyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return store.RevalidateAndEnableCampaign(verifyCtx, id, actor, s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole)
 }
 
 // SetReservedTokenIDs prevents runtime-managed records from shadowing immutable

@@ -237,3 +237,18 @@ substitute for authenticated HTTP/admin wiring or integration tests.
 ### Iteración 15 — Control optimista de revisiones durante la activación
 
 Los métodos SQLite `RevalidateAndEnableToken` y `RevalidateAndEnableCampaign` ahora condicionan el `UPDATE` transaccional a `updated_at` de los registros leídos antes del RPC. Para campañas también se exige la misma revisión del token asociado. Esto evita que una actualización administrativa concurrente (presupuesto, fechas, nombre, configuración operativa o metadatos) se active sobre una verificación realizada para una revisión anterior. Si la revisión cambia, la transacción no habilita el recurso ni emite auditoría de éxito. Se agregaron regresiones con modificaciones durante las llamadas RPC. **Limitación:** el control presupone que todas las escrituras relevantes actualizan `updated_at`; escrituras SQL externas que omitan ese campo no quedan cubiertas. La integración HTTP administrativa y la suite Go 1.24 siguen pendientes.
+
+### Iteration 16 — Administrative activation wiring
+
+Authenticated admin routes `POST /api/v1/admin/tokens/{id}/enable-verified`
+and `POST /api/v1/admin/campaigns/{id}/enable-verified` now invoke the
+SQLite revalidation/activation transaction via the admin service. The RPC,
+chain ID, confirmation depth, and optional role are supplied only by operator
+configuration and the runtime chain client, never by the request. No RPC or
+non-durable store means fail-closed; the token endpoint also excludes reserved
+configuration-backed IDs. Both routes require the existing admin middleware.
+The successful transaction already writes durable audit; HTTP logging is
+supplementary. The activation RPC is bounded by a 10-second deadline.
+
+**Remaining:** Go 1.24 compilation and full tests, admin endpoint integration
+regressions, in-memory/SQLite parity, and comprehensive lifecycle review.
