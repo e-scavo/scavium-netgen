@@ -110,9 +110,9 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 	if len(code) == 0 {
 		return AuthorityEvidence{}, nil, errors.New("no contract bytecode")
 	}
-	// Standard EIP-1967 implementation and beacon slots. A populated slot means
+	// Standard EIP-1967 implementation, beacon and admin slots. A populated slot means
 	// that the contract requires a separate, explicitly reviewed proxy policy.
-	for _, slot := range []string{"eip1967.proxy.implementation", "eip1967.proxy.beacon"} {
+	for _, slot := range []string{"eip1967.proxy.implementation", "eip1967.proxy.beacon", "eip1967.proxy.admin"} {
 		hash := crypto.Keccak256Hash([]byte(slot))
 		key := new(big.Int).Sub(hash.Big(), big.NewInt(1))
 		raw, e := rpc.StorageAt(ctx, contract, common.BigToHash(key), at)

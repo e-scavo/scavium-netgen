@@ -14,13 +14,14 @@ import (
 )
 
 type authorityMock struct {
-	chain       int64
-	latest      uint64
-	code        []byte
-	owner       common.Address
-	storage     []byte
-	callErr     error
-	badMetadata bool
+	chain        int64
+	latest       uint64
+	code         []byte
+	owner        common.Address
+	storage      []byte
+	storageSlots map[common.Hash][]byte
+	callErr      error
+	badMetadata  bool
 }
 
 func (m authorityMock) ChainID(context.Context) (*big.Int, error)   { return big.NewInt(m.chain), nil }
@@ -28,7 +29,10 @@ func (m authorityMock) BlockNumber(context.Context) (uint64, error) { return m.l
 func (m authorityMock) CodeAt(context.Context, common.Address, *big.Int) ([]byte, error) {
 	return m.code, nil
 }
-func (m authorityMock) StorageAt(context.Context, common.Address, common.Hash, *big.Int) ([]byte, error) {
+func (m authorityMock) StorageAt(_ context.Context, _ common.Address, slot common.Hash, _ *big.Int) ([]byte, error) {
+	if m.storageSlots != nil {
+		return m.storageSlots[slot], nil
+	}
 	return m.storage, nil
 }
 func (m authorityMock) CallContract(_ context.Context, msg ethereum.CallMsg, _ *big.Int) ([]byte, error) {
@@ -160,5 +164,17 @@ func TestVerifyERC20Role(t *testing.T) {
 				t.Fatal("unsafe role authorization accepted")
 			}
 		})
+	}
+}
+
+// A proxy with an admin slot must never be approved as a plain Ownable ERC20,
+// even when owner() and metadata happen to return plausible values.
+func TestVerifyERC20OwnerRejectsEIP1967AdminSlot(t *testing.T) {
+	signer := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
+	slot := common.BigToHash(new(big.Int).Sub(crypto.Keccak256Hash([]byte("eip1967.proxy.admin")).Big(), big.NewInt(1)))
+	mock := authorityMock{chain: 31337, latest: 100, code: []byte{0x60, 0x00}, owner: signer, storageSlots: map[common.Hash][]byte{slot: {1}}}
+	if _, err := VerifyERC20Owner(context.Background(), mock, 31337, contract, signer, 12); err == nil {
+		t.Fatal("proxy admin slot must force manual review")
 	}
 }

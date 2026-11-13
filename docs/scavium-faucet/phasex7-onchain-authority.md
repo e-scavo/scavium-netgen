@@ -112,3 +112,7 @@ operator role policy, SQLite/in-memory parity, full integration tests and
 production approval remain outstanding. This incremental ZIP is cumulative
 against the original impl21 archive, including authentication-before-RPC and
 bounded-RPC corrections.
+
+### Iteración acumulativa 3 — inspección de proxy
+
+El verificador fail-closed ahora revisa también `eip1967.proxy.admin` junto con los slots de implementación y beacon. Un valor no nulo obliga a revisión manual aunque `owner()` y los metadatos ERC20 respondan positivamente. Incluye regresión específica. No habilita activación ni revalidación continua; esos trabajos permanecen abiertos.
