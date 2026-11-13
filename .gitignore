@@ -42,3 +42,7 @@ accounts/*.key
 
 # ZIP
 *.zip
+
+
+# Temporary files
+/impl/

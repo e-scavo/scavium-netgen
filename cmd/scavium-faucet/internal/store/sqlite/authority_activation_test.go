@@ -243,3 +243,84 @@ func TestRevalidateAndEnableTokenRejectsConcurrentRevision(t *testing.T) {
 		t.Fatalf("token activated: %+v %v", tok, err)
 	}
 }
+
+// A failed durable audit must roll back the state transition. An HTTP success
+// must never be possible without its corresponding SQLite audit evidence.
+func TestVerifiedTokenActivationRollsBackWhenAuditFails(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	if _, err := s.db.ExecContext(ctx, `CREATE TRIGGER reject_verified_token_audit BEFORE INSERT ON admin_audit_logs WHEN NEW.action = 'token_enable_authority_revalidated' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END`); err != nil {
+		t.Fatal(err)
+	}
+	err := s.RevalidateAndEnableToken(ctx, id, "operator", activationRPC{owner: owner, chainID: 31337}, 31337, 2, common.Hash{})
+	if err == nil {
+		t.Fatal("activation succeeded without durable audit")
+	}
+	token, err := s.GetFaucetToken(ctx, id)
+	if err != nil || token.Enabled {
+		t.Fatalf("token enabled despite audit failure: %+v %v", token, err)
+	}
+}
+
+func TestVerifiedCampaignActivationRollsBackWhenAuditFails(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	rpc := activationRPC{owner: owner, chainID: 31337}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	campaign := domain.Campaign{ID: "audit-rollback-campaign", Name: "Audit rollback", TokenID: id, Scope: domain.CampaignScopePublic, Enabled: false, CreatedAt: now, UpdatedAt: now}
+	if _, err := s.CreateCampaign(ctx, campaign); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `CREATE TRIGGER reject_verified_campaign_audit BEFORE INSERT ON admin_audit_logs WHEN NEW.action = 'campaign_enable_authority_revalidated' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RevalidateAndEnableCampaign(ctx, campaign.ID, "operator", rpc, 31337, 2, common.Hash{}); err == nil {
+		t.Fatal("campaign enabled without durable audit")
+	}
+	got, err := s.GetCampaign(ctx, campaign.ID)
+	if err != nil || got.Enabled {
+		t.Fatalf("campaign enabled despite audit failure: %+v %v", got, err)
+	}
+}
+
+// Moving an already verified campaign to another token must not bypass the
+// authority guard by checking only the *new* token ID in UpdateCampaign.
+func TestVerifiedCampaignCannotSwapTokenWhileEnabled(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	now := time.Now().UTC()
+	campaign := domain.Campaign{ID: "swap-guard-campaign", Name: "Original", TokenID: id, Scope: domain.CampaignScopePublic, Enabled: false, CreatedAt: now, UpdatedAt: now}
+	if _, err := s.CreateCampaign(ctx, campaign); err != nil {
+		t.Fatal(err)
+	}
+	rpc := activationRPC{owner: owner, chainID: 31337}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RevalidateAndEnableCampaign(ctx, campaign.ID, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	other := domain.FaucetTokenCatalogEntry{ID: "unverified-token", Symbol: "OTHER", Name: "Other", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x4444444444444444444444444444444444444444"), Decimals: 18, AmountWei: big.NewInt(1), Enabled: true, OwnerAddress: owner, CreatedAt: now, UpdatedAt: now}
+	if _, err := s.CreateFaucetToken(ctx, other); err != nil {
+		t.Fatal(err)
+	}
+	campaign.TokenID = "unverified-token"
+	campaign.Enabled = true
+	campaign.UpdatedAt = now.Add(time.Second)
+	if _, err := s.UpdateCampaign(ctx, campaign); err == nil {
+		t.Fatal("verified campaign switched to unverified token without authority revalidation")
+	}
+	got, err := s.GetCampaign(ctx, campaign.ID)
+	if err != nil || got.TokenID != id || !got.Enabled {
+		t.Fatalf("campaign unexpectedly changed: %+v %v", got, err)
+	}
+}

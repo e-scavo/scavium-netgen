@@ -268,3 +268,17 @@ module requires Go 1.24.0.
 **Deployment decision:** do not apply this cumulative incremental to a
 production faucet until Go 1.24 tests and an end-to-end activation lifecycle
 have passed. Continue reviewing parity between in-memory and persistent modes.
+
+### Iteration 18 — transactional audit and campaign token-swap guard
+
+- Added rollback regression coverage for token and campaign activation when the
+  durable `admin_audit_logs` insert fails. Activation and its audit must commit
+  or roll back together.
+- Fixed `UpdateCampaign` to inspect **both** the current persisted token and the
+  requested replacement token before allowing an enabled campaign update.
+  Previously the guard inspected only the replacement token, allowing a
+  verified campaign to be redirected to an unverified catalog token through
+  the legacy update path without fresh on-chain authority verification.
+- Added a regression using a real second catalog token to cover this bypass.
+- These regressions require execution with Go 1.24 or later; the available
+  runtime is Go 1.23.2, so this iteration is **not test-certified**.

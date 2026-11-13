@@ -1905,7 +1905,7 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE campaigns
 		SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, owner_address = ?, created_at = ?, updated_at = ?
-		WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))
+		WHERE id = ? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))))
 	`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
