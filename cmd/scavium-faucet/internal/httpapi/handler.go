@@ -1699,7 +1699,7 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 			WriteJSON(w, http.StatusOK, token)
 			return
 		}
-		if len(parts) == 2 && parts[1] == "enable-verified" {
+		if len(parts) == 2 && parts[0] != "" && parts[1] == "enable-verified" {
 			if r.Method != http.MethodPost {
 				w.Header().Set("Allow", http.MethodPost)
 				WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)

@@ -252,3 +252,19 @@ supplementary. The activation RPC is bounded by a 10-second deadline.
 
 **Remaining:** Go 1.24 compilation and full tests, admin endpoint integration
 regressions, in-memory/SQLite parity, and comprehensive lifecycle review.
+
+### Iteration 17 — HTTP authorization and fail-closed regressions
+
+Added handler-level regression tests for both `enable-verified` routes. The
+suite checks missing and invalid bearer credentials (401), wrong HTTP method
+(405), authorized dispatch to the matching activation service, absence of
+activation support (503), and trusted RPC / authority failure surfaced as a
+conflict (409). Empty token IDs no longer match the verified-activation route.
+These tests exercise the HTTP authentication/dispatch boundary with a service
+stub; they do **not** prove SQLite/RPC integration or production readiness.
+They are not yet executed because the available compiler is Go 1.23.2 and the
+module requires Go 1.24.0.
+
+**Deployment decision:** do not apply this cumulative incremental to a
+production faucet until Go 1.24 tests and an end-to-end activation lifecycle
+have passed. Continue reviewing parity between in-memory and persistent modes.
