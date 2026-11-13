@@ -1939,3 +1939,33 @@ func TestSetCampaignEnabledReferencesCampaignToken(t *testing.T) {
 		t.Fatal("campaign should be enabled")
 	}
 }
+
+func TestAutoApprovedTokenCampaignCannotBeEnabledByCreateOrUpdate(t *testing.T) {
+	store := openTempStore(t)
+	defer store.Close()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	_, err := store.db.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, "registration-guard", "auto-token", "AUTO", "Auto Token", "erc20", "0x0000000000000000000000000000000000000001", 18, "1", "0", "0x0000000000000000000000000000000000000002", "approved", "verified_owner_onchain", "challenge", "", "", formatTime(now), formatTime(now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	campaign := domain.Campaign{ID: "auto-campaign", Name: "Auto campaign", TokenID: "auto-token", Scope: domain.CampaignScopePublic, Enabled: true, CreatedAt: now, UpdatedAt: now}
+	if _, err := store.CreateCampaign(ctx, campaign); err == nil {
+		t.Fatal("CreateCampaign enabled an auto-approved token without revalidation")
+	}
+	campaign.Enabled = false
+	if _, err := store.CreateCampaign(ctx, campaign); err != nil {
+		t.Fatalf("create disabled campaign: %v", err)
+	}
+	campaign.Enabled = true
+	if _, err := store.UpdateCampaign(ctx, campaign); err == nil {
+		t.Fatal("UpdateCampaign enabled an auto-approved token without revalidation")
+	}
+	if err := store.SetCampaignEnabled(ctx, campaign.ID, true); err == nil {
+		t.Fatal("SetCampaignEnabled bypassed authority guard")
+	}
+	got, err := store.GetCampaign(ctx, campaign.ID)
+	if err != nil || got.Enabled {
+		t.Fatalf("campaign must remain disabled: %+v, %v", got, err)
+	}
+}

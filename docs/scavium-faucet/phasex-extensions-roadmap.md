@@ -314,3 +314,13 @@ with `verified_owner_onchain`, both through `SetFaucetTokenEnabled` and full
 existing behavior. This is a temporary safety gate, **not** ownership
 revalidation. PhaseX.7 remains OPEN until fresh authority verification is
 implemented before privileged operations, roles policy and integration tests.
+
+### Impl20 security audit: campaign creation/update activation guard
+
+`CreateCampaign` and `UpdateCampaign` now enforce the same SQLite-level fail-closed
+activation restriction as `SetCampaignEnabled`: an automatically approved ERC20
+(`verified_owner_onchain`) cannot be enabled through any of these entrypoints
+without a separately implemented fresh authority revalidation workflow. Disabled
+campaign creation/editing remains supported. Regression coverage exercises all
+three entrypoints. PhaseX.7 remains **OPEN**: this is a containment control, not
+an implementation of revalidation, role policies, or full integration coverage.
