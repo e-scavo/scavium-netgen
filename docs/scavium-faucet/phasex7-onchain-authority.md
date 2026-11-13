@@ -177,3 +177,14 @@ El registro persistente usa esta política única y mantiene revisión manual an
 cualquier ausencia de evidencia positiva. Se añadieron pruebas de precedencia,
 rol ausente, rol no autorizado y cancelación. **No se ha habilitado la activación**
 de tokens/campañas ni se considera resuelta la revalidación privilegiada.
+
+### Iteration 9 — immutable identity for automatically verified registrations
+
+SQLite now rejects changes to the contract address, owner address, ERC20 type,
+name, symbol, or decimals for tokens whose registration was automatically
+approved via `owner()` or an operator-configured `AccessControl` role. This
+applies even when the token is disabled. A second SQL predicate guards against
+concurrent identity changes between validation and update. Operational fields
+remain editable while disabled; activation still requires a future fresh
+on-chain authority verification flow. The new regression test exercises both
+rejection and permitted operational updates. This does not close PhaseX.7.

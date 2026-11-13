@@ -2021,3 +2021,39 @@ func TestValidAuthorityRoleMechanism(t *testing.T) {
 		t.Fatal("rejected canonical non-default role mechanism")
 	}
 }
+
+func TestAutoApprovedTokenIdentityCannotChangeWhileDisabled(t *testing.T) {
+	store := openTempStore(t)
+	defer store.Close()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	_, err := store.db.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, "identity-reg", "identity-token", "ID", "Identity", "erc20", "0x0000000000000000000000000000000000000001", 18, "1", "0", "0x0000000000000000000000000000000000000002", "approved", "verified_role_onchain", "challenge", "", "", formatTime(now), formatTime(now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.db.ExecContext(ctx, `INSERT INTO faucet_tokens (id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`, "identity-token", "ID", "Identity", "erc20", "0x0000000000000000000000000000000000000001", 18, "1", "0", "0x0000000000000000000000000000000000000002", "wallet_registration", "", formatTime(now), formatTime(now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, err := store.GetFaucetToken(ctx, "identity-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := original
+	changed.Symbol = "EVIL"
+	if _, err := store.UpdateFaucetToken(ctx, changed); !errors.Is(err, ErrVerifiedTokenIdentityImmutable) {
+		t.Fatalf("identity mutation accepted: %v", err)
+	}
+	after, err := store.GetFaucetToken(ctx, "identity-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Symbol != original.Symbol {
+		t.Fatal("rejected identity change persisted")
+	}
+	changed = original
+	changed.Metadata = "safe operational note"
+	if _, err := store.UpdateFaucetToken(ctx, changed); err != nil {
+		t.Fatalf("non-identity metadata update rejected: %v", err)
+	}
+}

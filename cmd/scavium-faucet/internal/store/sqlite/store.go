@@ -40,6 +40,9 @@ var ErrNotFound = domain.ErrNotFound
 // wallet tokens until a fresh on-chain authority gate is implemented.
 var ErrAuthorityRevalidationRequired = errors.New("on-chain authority revalidation required before token activation")
 
+// ErrVerifiedTokenIdentityImmutable protects the authority binding recorded at approval.
+var ErrVerifiedTokenIdentityImmutable = errors.New("on-chain verified token identity cannot be changed")
+
 // Store persists faucet state in SQLite and implements the domain store contracts.
 type Store struct {
 	db *sql.DB
@@ -2375,15 +2378,39 @@ func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 			return domain.FaucetTokenCatalogEntry{}, ErrAuthorityRevalidationRequired
 		}
 	}
+	// A verified approval binds a specific contract, owner and ERC20 identity.
+	// Preserve that binding even while disabled; otherwise a later activation
+	// gate could accidentally authorize a different asset. The SQL predicate
+	// below repeats this check atomically against concurrent modifications.
+	var immutableMismatch bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM faucet_tokens t
+		WHERE t.id = ? AND EXISTS (SELECT 1 FROM token_registrations r
+		WHERE r.token_id = t.id AND r.status = 'approved'
+		AND r.reason IN ('verified_owner_onchain', 'verified_role_onchain'))
+		AND (t.token_type <> ? OR t.token_address <> ? OR t.owner_address <> ?
+		OR t.symbol <> ? OR t.name <> ? OR t.decimals <> ?))`,
+		strings.TrimSpace(token.ID), string(token.Type), tokenAddressHex(token.Address),
+		tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol),
+		strings.TrimSpace(token.Name), token.Decimals).Scan(&immutableMismatch)
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	if immutableMismatch {
+		return domain.FaucetTokenCatalogEntry{}, ErrVerifiedTokenIdentityImmutable
+	}
 	if token.UpdatedAt.IsZero() {
 		token.UpdatedAt = time.Now().UTC()
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = ?, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled))
+	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = ?, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) OR (token_type = ? AND token_address = ? AND owner_address = ? AND symbol = ? AND name = ? AND decimals = ?))`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), token.Decimals)
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {
+		if _, lookupErr := s.GetFaucetToken(ctx, token.ID); lookupErr == nil {
+			return domain.FaucetTokenCatalogEntry{}, ErrVerifiedTokenIdentityImmutable
+		}
 		return domain.FaucetTokenCatalogEntry{}, ErrNotFound
 	}
 	return s.GetFaucetToken(ctx, token.ID)
