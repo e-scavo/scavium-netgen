@@ -286,3 +286,16 @@ have passed. Continue reviewing parity between in-memory and persistent modes.
 ### Iteración 19 — prueba HTTP/SQLite/RPC de extremo a extremo
 
 Se incorporó `internal/httpapi/authority_activation_integration_test.go` con un almacén SQLite real, un RPC simulado y el handler HTTP autenticado. El caso comprueba rechazo ante caída del RPC sin habilitación, rechazo de campaña antes de habilitar su token, activación satisfactoria de ambos recursos y rechazo de activaciones duplicadas. La prueba utiliza el servicio administrativo persistente real, no un stub del servicio de activación. **La prueba está incorporada pero aún no ejecutada:** el entorno de generación tiene Go 1.23.2 y `go.mod` exige Go 1.24. No debe interpretarse como certificación de integración hasta que compile y pase con Go 1.24 o superior.
+
+### Iteración 20 — regresiones de autorización HTTP + SQLite
+
+Se amplió el test de integración HTTP/SQLite/RPC para probar que una activación
+rechazada por ChainID incorrecto o transferencia de titularidad no genera una
+auditoría de éxito, y que una campaña debe revalidar su propia autoridad incluso
+cuando su token ya fue habilitado. Se comprueba una sola auditoría persistente
+por activación exitosa y ninguna auditoría adicional por intentos duplicados.
+El RPC simulado ahora rechaza selectores inesperados en vez de responder un
+`uint256` cero genérico, evitando falsos positivos en las pruebas.
+
+**Pendiente:** ejecutar el test con Go >= 1.24 y completar la paridad del modo
+in-memory; no desplegar este acumulativo en producción hasta esa validación.

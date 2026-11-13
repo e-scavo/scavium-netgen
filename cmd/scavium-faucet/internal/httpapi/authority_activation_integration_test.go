@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"errors"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -10,23 +11,28 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 type httpAuthorityRPC struct {
-	owner common.Address
-	fail  bool
+	owner   common.Address
+	chainID int64
+	fail    bool
 }
 
 func (r httpAuthorityRPC) ChainID(context.Context) (*big.Int, error) {
 	if r.fail {
 		return nil, context.DeadlineExceeded
+	}
+	if r.chainID != 0 {
+		return big.NewInt(r.chainID), nil
 	}
 	return big.NewInt(31337), nil
 }
@@ -38,6 +44,9 @@ func (r httpAuthorityRPC) StorageAt(context.Context, common.Address, common.Hash
 	return make([]byte, 32), nil
 }
 func (r httpAuthorityRPC) CallContract(_ context.Context, msg ethereum.CallMsg, _ *big.Int) ([]byte, error) {
+	if len(msg.Data) < 4 {
+		return nil, errors.New("missing method selector")
+	}
 	selector := msg.Data[:4]
 	for _, v := range []struct{ signature, value string }{{"name()", "Example"}, {"symbol()", "EXM"}} {
 		if bytes.Equal(selector, crypto.Keccak256([]byte(v.signature))[:4]) {
@@ -51,11 +60,16 @@ func (r httpAuthorityRPC) CallContract(_ context.Context, msg ethereum.CallMsg, 
 	out := make([]byte, 32)
 	if bytes.Equal(selector, crypto.Keccak256([]byte("decimals()"))[:4]) {
 		out[31] = 18
+		return out, nil
 	}
 	if bytes.Equal(selector, crypto.Keccak256([]byte("owner()"))[:4]) {
 		copy(out[12:], r.owner.Bytes())
+		return out, nil
 	}
-	return out, nil
+	if bytes.Equal(selector, crypto.Keccak256([]byte("totalSupply()"))[:4]) || bytes.Equal(selector, crypto.Keccak256([]byte("balanceOf(address)"))[:4]) {
+		return out, nil
+	}
+	return nil, errors.New("unexpected RPC method")
 }
 
 func TestVerifiedActivationHTTPWithSQLiteAndRPC(t *testing.T) {
@@ -97,9 +111,43 @@ func TestVerifiedActivationHTTPWithSQLiteAndRPC(t *testing.T) {
 	if err != nil || token.Enabled {
 		t.Fatalf("failed RPC enabled token: %+v %v", token, err)
 	}
+	// Both endpoints must fail closed on a chain mismatch, without writing
+	// success audit rows or changing persisted enabled flags.
+	service.ConfigureAuthorityActivation(httpAuthorityRPC{owner: owner, chainID: 1}, 31337, 2, common.Hash{})
+	request(tokenPath, http.StatusConflict)
+	service.ConfigureAuthorityActivation(httpAuthorityRPC{owner: common.HexToAddress("0x3333333333333333333333333333333333333333")}, 31337, 2, common.Hash{})
+	request(tokenPath, http.StatusConflict)
+	auditCount := func(action string) int {
+		t.Helper()
+		entries, err := store.ListAdminAudit(ctx, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, entry := range entries {
+			if entry.Action == action {
+				n++
+			}
+		}
+		return n
+	}
+	if n := auditCount("token_enable_authority_revalidated"); n != 0 {
+		t.Fatalf("rejected activation wrote %d success audits", n)
+	}
 	service.ConfigureAuthorityActivation(httpAuthorityRPC{owner: owner}, 31337, 2, common.Hash{})
 	request(campaignPath, http.StatusConflict)
 	request(tokenPath, http.StatusOK)
+	// The campaign activation must not reuse the successful token check.
+	service.ConfigureAuthorityActivation(httpAuthorityRPC{owner: owner, chainID: 1}, 31337, 2, common.Hash{})
+	request(campaignPath, http.StatusConflict)
+	// A campaign requires its own fresh authority check even after the
+	// catalog token has been enabled successfully.
+	service.ConfigureAuthorityActivation(httpAuthorityRPC{owner: common.HexToAddress("0x3333333333333333333333333333333333333333")}, 31337, 2, common.Hash{})
+	request(campaignPath, http.StatusConflict)
+	if n := auditCount("campaign_enable_authority_revalidated"); n != 0 {
+		t.Fatalf("rejected campaign wrote %d success audits", n)
+	}
+	service.ConfigureAuthorityActivation(httpAuthorityRPC{owner: owner}, 31337, 2, common.Hash{})
 	request(campaignPath, http.StatusOK)
 	token, err = store.GetFaucetToken(ctx, reg.TokenID)
 	if err != nil || !token.Enabled {
@@ -111,4 +159,10 @@ func TestVerifiedActivationHTTPWithSQLiteAndRPC(t *testing.T) {
 	}
 	request(tokenPath, http.StatusConflict)
 	request(campaignPath, http.StatusConflict)
+	if n := auditCount("token_enable_authority_revalidated"); n != 1 {
+		t.Fatalf("token success audit count=%d", n)
+	}
+	if n := auditCount("campaign_enable_authority_revalidated"); n != 1 {
+		t.Fatalf("campaign success audit count=%d", n)
+	}
 }
