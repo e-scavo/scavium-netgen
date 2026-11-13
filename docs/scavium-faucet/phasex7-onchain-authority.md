@@ -167,3 +167,13 @@ manual review. These read-only checks prevent metadata-only mock contracts
 from passing the basic ERC20 interface gate, but **do not** prove transfer
 semantics or guarantee that the token is economically safe. Privileged-operation
 revalidation and activation remain disabled/pending.
+
+### Iteración 8 — política única de verificación (sin activación)
+
+Se centralizó la elección de mecanismo en `chain.VerifyERC20Authority`:
+`owner()` tiene precedencia; solamente si falla se intenta el rol `AccessControl`
+configurado por el operador. La cancelación impide intentar mecanismos alternativos.
+El registro persistente usa esta política única y mantiene revisión manual ante
+cualquier ausencia de evidencia positiva. Se añadieron pruebas de precedencia,
+rol ausente, rol no autorizado y cancelación. **No se ha habilitado la activación**
+de tokens/campañas ni se considera resuelta la revalidación privilegiada.

@@ -36,6 +36,28 @@ type AuthorityEvidence struct {
 	VerifiedAt time.Time
 }
 
+// VerifyERC20Authority applies the operator's authority policy consistently.
+// An Ownable match takes precedence; an explicitly configured AccessControl
+// role is a fallback. The role is never supplied by the registering wallet.
+// Both mechanisms fail closed and use the same trusted RPC and confirmations.
+func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int64, contract, signer common.Address, confirmations uint64, operatorRole common.Hash) (AuthorityEvidence, error) {
+	evidence, ownerErr := VerifyERC20Owner(ctx, rpc, chainID, contract, signer, confirmations)
+	if ownerErr == nil {
+		return evidence, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	if operatorRole == (common.Hash{}) {
+		return AuthorityEvidence{}, ownerErr
+	}
+	evidence, roleErr := VerifyERC20Role(ctx, rpc, chainID, contract, signer, confirmations, operatorRole)
+	if roleErr != nil {
+		return AuthorityEvidence{}, fmt.Errorf("owner authority: %v; configured role authority: %w", ownerErr, roleErr)
+	}
+	return evidence, nil
+}
+
 // VerifyERC20Owner returns evidence only for a positive, unambiguous owner()
 // match on a non-proxy contract at a confirmation-delayed block. Errors mean
 // manual review, not permission to auto-approve.

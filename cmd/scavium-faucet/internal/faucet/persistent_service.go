@@ -1184,12 +1184,7 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 		if reader != nil {
 			// A failure is not an authorization: retain the manual review path.
 			verifyCtx, cancel := context.WithTimeout(ctx, tokenAuthorityRPCTimeout)
-			verified, verifyErr := chain.VerifyERC20Owner(verifyCtx, reader, s.cfg.ChainID, reg.Address, reg.OwnerAddress, s.cfg.MinConfirmations)
-			// A configured role is an additional, explicitly operator-authorized
-			// mechanism. A role failure never bypasses manual review.
-			if verifyErr != nil && s.cfg.TokenAuthorityRole != (common.Hash{}) && verifyCtx.Err() == nil {
-				verified, verifyErr = chain.VerifyERC20Role(verifyCtx, reader, s.cfg.ChainID, reg.Address, reg.OwnerAddress, s.cfg.MinConfirmations, s.cfg.TokenAuthorityRole)
-			}
+			verified, verifyErr := chain.VerifyERC20Authority(verifyCtx, reader, s.cfg.ChainID, reg.Address, reg.OwnerAddress, s.cfg.MinConfirmations, s.cfg.TokenAuthorityRole)
 			cancel()
 			if verifyErr == nil && ctx.Err() == nil &&
 				verified.Name == reg.Name && verified.Symbol == reg.Symbol && int(verified.Decimals) == reg.Decimals {

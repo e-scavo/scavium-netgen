@@ -205,3 +205,35 @@ func TestVerifyERC20OwnerRejectsEIP1967AdminSlot(t *testing.T) {
 		t.Fatal("proxy admin slot must force manual review")
 	}
 }
+
+// The shared authority policy must never silently accept an unauthorized role.
+func TestVerifyERC20AuthorityPolicy(t *testing.T) {
+	ctx := context.Background()
+	signer := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
+	other := common.HexToAddress("0x3333333333333333333333333333333333333333")
+	role := crypto.Keccak256Hash([]byte("TOKEN_REGISTRAR_ROLE"))
+	own := authorityMock{chain: 31337, latest: 100, code: []byte{0x60}, owner: signer}
+	ev, err := VerifyERC20Authority(ctx, own, 31337, contract, signer, 12, common.Hash{})
+	if err != nil || ev.Mechanism != "owner()" {
+		t.Fatalf("owner policy: %+v %v", ev, err)
+	}
+	noOwner := authorityMock{chain: 31337, latest: 100, code: []byte{0x60}, owner: other}
+	if _, err := VerifyERC20Authority(ctx, noOwner, 31337, contract, signer, 12, common.Hash{}); err == nil {
+		t.Fatal("wrong owner without operator role must fail")
+	}
+	m := &roleAuthorityMock{authorityMock: noOwner, interfaceResponse: roleBool(1), roleResponse: roleBool(1)}
+	ev, err = VerifyERC20Authority(ctx, m, 31337, contract, signer, 12, role)
+	if err != nil || ev.Mechanism != "access_control:"+role.Hex() {
+		t.Fatalf("role policy: %+v %v", ev, err)
+	}
+	m.roleResponse = roleBool(0)
+	if _, err := VerifyERC20Authority(ctx, m, 31337, contract, signer, 12, role); err == nil {
+		t.Fatal("unauthorized role must fail")
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := VerifyERC20Authority(canceled, m, 31337, contract, signer, 12, role); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancellation must fail closed: %v", err)
+	}
+}
