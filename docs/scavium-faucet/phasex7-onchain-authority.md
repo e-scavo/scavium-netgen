@@ -192,3 +192,7 @@ rejection and permitted operational updates. This does not close PhaseX.7.
 ### Iteración 10 — Semántica de errores en activación protegida
 
 Los bloqueos SQLite de `UpdateCampaign` y `SetCampaignEnabled` ahora devuelven `ErrAuthorityRevalidationRequired` cuando existe una aprobación on-chain protegida, en lugar de confundirla con un recurso inexistente. Las comprobaciones de fallo de actualización de token distinguen asimismo revalidación, identidad inmutable y ausencia de registro. Los predicados SQL siguen siendo la barrera atómica; las lecturas posteriores solo clasifican el error. Se ampliaron las aserciones de regresión para ambos mecanismos. **No se habilita aún la activación tras revalidación**: permanece pendiente el circuito de evidencia fresca y commit transaccional.
+
+### Iteración acumulativa 11 — respuestas de storage fail-closed
+
+La inspección de slots EIP-1967 ahora exige una palabra EVM de **32 bytes exactos** en cada respuesta `eth_getStorageAt`. Una respuesta RPC vacía, truncada o sobredimensionada se considera evidencia insuficiente y deriva a revisión manual, en vez de interpretarse como un slot cero. Se incorpora regresión de respuesta truncada. Esto **no** implementa todavía la revalidación transaccional necesaria para activar tokens y campañas.

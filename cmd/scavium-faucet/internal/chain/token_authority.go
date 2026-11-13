@@ -141,6 +141,12 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 		if e != nil {
 			return AuthorityEvidence{}, nil, fmt.Errorf("proxy inspection: %w", e)
 		}
+		// eth_getStorageAt must return exactly one 32-byte EVM storage word.
+		// An empty, truncated or oversized RPC response is not evidence of an
+		// empty proxy slot; treating it as zero would silently bypass this guard.
+		if len(raw) != 32 {
+			return AuthorityEvidence{}, nil, errors.New("invalid proxy storage ABI response")
+		}
 		if new(big.Int).SetBytes(raw).Sign() != 0 {
 			return AuthorityEvidence{}, nil, errors.New("proxy authority requires manual review")
 		}

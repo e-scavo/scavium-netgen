@@ -14,16 +14,17 @@ import (
 )
 
 type authorityMock struct {
-	chain        int64
-	latest       uint64
-	code         []byte
-	owner        common.Address
-	storage      []byte
-	storageSlots map[common.Hash][]byte
-	callErr      error
-	badMetadata  bool
-	badSupply    bool
-	badBalance   bool
+	chain            int64
+	latest           uint64
+	code             []byte
+	owner            common.Address
+	storage          []byte
+	storageSlots     map[common.Hash][]byte
+	malformedStorage bool
+	callErr          error
+	badMetadata      bool
+	badSupply        bool
+	badBalance       bool
 }
 
 func (m authorityMock) ChainID(context.Context) (*big.Int, error)   { return big.NewInt(m.chain), nil }
@@ -32,10 +33,15 @@ func (m authorityMock) CodeAt(context.Context, common.Address, *big.Int) ([]byte
 	return m.code, nil
 }
 func (m authorityMock) StorageAt(_ context.Context, _ common.Address, slot common.Hash, _ *big.Int) ([]byte, error) {
-	if m.storageSlots != nil {
-		return m.storageSlots[slot], nil
+	if m.malformedStorage {
+		return []byte{0}, nil
 	}
-	return m.storage, nil
+	if m.storageSlots != nil {
+		if value, ok := m.storageSlots[slot]; ok {
+			return common.LeftPadBytes(value, 32), nil
+		}
+	}
+	return common.LeftPadBytes(m.storage, 32), nil
 }
 func (m authorityMock) CallContract(_ context.Context, msg ethereum.CallMsg, _ *big.Int) ([]byte, error) {
 	if m.callErr != nil {
@@ -95,6 +101,7 @@ func TestVerifyERC20Owner(t *testing.T) {
 		{"no code", authorityMock{chain: 31337, latest: 100, owner: signer}, 31337, 0},
 		{"different owner", authorityMock{chain: 31337, latest: 100, code: base.code, owner: contract}, 31337, 0},
 		{"proxy", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, storage: []byte{1}}, 31337, 0},
+		{"malformed proxy storage", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, malformedStorage: true}, 31337, 0},
 		{"bad metadata", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, badMetadata: true}, 31337, 0},
 		{"missing totalSupply", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, badSupply: true}, 31337, 0},
 		{"missing balanceOf", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, badBalance: true}, 31337, 0},
