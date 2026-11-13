@@ -51,3 +51,20 @@ universal proof of a token issuer's authority. It must not be used for automatic
 approval until the remaining X.7 steps, runtime wiring, atomic approval,
 authority revalidation and complete acceptance tests are implemented.
 The default remains manual review; no automatic approval feature is enabled.
+
+## Impl14 audit — ERC20 metadata guard
+
+The isolated `VerifyERC20Owner` primitive now requires canonical, bounded ABI
+responses for `name()`, `symbol()` and `decimals()` at the same confirmation-
+delayed block as `owner()`. Invalid, unavailable, noncanonical, or unsupported
+metadata fails closed to manual review. This intentionally excludes legacy
+bytes32 metadata and tokens with decimals above 36 from this verification path;
+manual review remains available. Metadata is recorded in the returned evidence.
+
+**Not implemented by this patch:** trusted RPC/config runtime wiring, explicit
+role policies, automatic transactional approval, durable evidence, HTTP/API
+exposure, privileged-operation revalidation and end-to-end deployment tests.
+No automatic approval is enabled; PhaseX.7 remains incomplete. An ERC20 metadata
+response and matching `owner()` are necessary but not sufficient authorization
+for production auto-approval. The existing primitive is not a proof of full
+ERC20 behavior or all proxy patterns.
