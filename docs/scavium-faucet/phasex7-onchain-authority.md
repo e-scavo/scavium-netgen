@@ -442,3 +442,7 @@ execution with the project's Go 1.24 toolchain; the phase is not certified.
 ### Iteración 32 — deshabilitación y auditoría atómicas
 
 El servicio administrativo SQLite utiliza `DisableTokenWithAudit` para confirmar en una sola transacción el estado deshabilitado y la auditoría `token_disable`. Si falla la auditoría, la transacción revierte el cambio sin intentar rehabilitar un token verificado mediante el método administrativo ordinario (que exige revalidación on-chain). Se agregó una prueba con trigger SQLite de error para comprobar rollback y éxito posterior. La ejecución de la suite Go sigue pendiente.
+
+### Iteración 33 — deshabilitación transaccional en cascada
+
+Al deshabilitar un token persistente habilitado, SQLite deshabilita en la misma transacción todas las campañas activas asociadas y escribe una auditoría `token_disable` con el número de campañas afectadas. Si falla la auditoría, se revierten token y campañas. Una segunda deshabilitación no produce una auditoría de éxito duplicada. Las campañas no se reactivan automáticamente al volver a habilitar el token; requieren su propia revalidación. Las pruebas de rollback, cascada e idempotencia fueron agregadas pero **no ejecutadas** en este entorno (Go 1.23.2 frente a mínimo 1.24).

@@ -181,6 +181,59 @@ func TestRevalidateAndEnableTokenRejectsConcurrentIdentityChange(t *testing.T) {
 	}
 }
 
+// Disabling a verified token must revoke its active campaigns in the same
+// transaction. A failed audit must restore both resources, not only the token.
+func TestDisableTokenCascadesCampaignsAtomically(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	now := time.Now().UTC()
+	campaign := domain.Campaign{ID: "disable-cascade-campaign", Name: "Cascade", TokenID: id, Scope: domain.CampaignScopePublic, Enabled: false, CreatedAt: now, UpdatedAt: now}
+	if _, err := s.CreateCampaign(ctx, campaign); err != nil {
+		t.Fatal(err)
+	}
+	rpc := activationRPC{owner: owner, chainID: 31337}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RevalidateAndEnableCampaign(ctx, campaign.ID, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `CREATE TRIGGER fail_cascade_audit BEFORE INSERT ON admin_audit_logs WHEN NEW.action = 'token_disable' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DisableTokenWithAudit(ctx, id, "operator"); err == nil {
+		t.Fatal("audit failure should abort disable")
+	}
+	token, err := s.GetFaucetToken(ctx, id)
+	if err != nil || !token.Enabled {
+		t.Fatalf("token changed after rollback: %+v %v", token, err)
+	}
+	got, err := s.GetCampaign(ctx, campaign.ID)
+	if err != nil || !got.Enabled {
+		t.Fatalf("campaign changed after rollback: %+v %v", got, err)
+	}
+	if _, err := s.db.ExecContext(ctx, `DROP TRIGGER fail_cascade_audit`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DisableTokenWithAudit(ctx, id, "operator"); err != nil {
+		t.Fatal(err)
+	}
+	token, err = s.GetFaucetToken(ctx, id)
+	if err != nil || token.Enabled {
+		t.Fatalf("token still enabled: %+v %v", token, err)
+	}
+	got, err = s.GetCampaign(ctx, campaign.ID)
+	if err != nil || got.Enabled {
+		t.Fatalf("dependent campaign still enabled: %+v %v", got, err)
+	}
+	var detail string
+	if err := s.db.QueryRowContext(ctx, `SELECT detail FROM admin_audit_logs WHERE action = 'token_disable' AND target = ?`, id).Scan(&detail); err != nil || detail != "dependent_campaigns_disabled=1" {
+		t.Fatalf("audit detail=%q err=%v", detail, err)
+	}
+}
+
 // A successful RPC response must not authorize a different campaign revision.
 func TestRevalidateAndEnableCampaignRejectsConcurrentRevision(t *testing.T) {
 	s := openTempStore(t)
@@ -561,5 +614,11 @@ func TestVerifiedTokenDisableAuditAtomic(t *testing.T) {
 	var count int
 	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action = 'token_disable' AND target = ?`, id).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("audit count=%d err=%v", count, err)
+	}
+	if err := s.DisableTokenWithAudit(ctx, id, "operator"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("duplicate disable should not be audited: %v", err)
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action = 'token_disable' AND target = ?`, id).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("duplicate disable changed audit count=%d err=%v", count, err)
 	}
 }

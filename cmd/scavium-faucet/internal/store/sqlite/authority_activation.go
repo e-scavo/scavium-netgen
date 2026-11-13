@@ -177,7 +177,9 @@ func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) err
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 0, updated_at = ? WHERE id = ?`, formatTime(time.Now().UTC()), id)
+	// Only an actual enabled -> disabled transition is auditable. A repeated
+	// request must not manufacture another successful disable event.
+	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 0, updated_at = ? WHERE id = ? AND enabled = 1`, formatTime(time.Now().UTC()), id)
 	if err != nil {
 		return err
 	}
@@ -188,9 +190,22 @@ func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) err
 	if n != 1 {
 		return ErrNotFound
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_disable", actor, id, "", formatTime(time.Now().UTC()))
+	// An enabled campaign must never outlive the enabled token on which it
+	// depends. Keep the cascade and its audit in the same transaction.
+	campaigns, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE token_id = ? AND enabled = 1`, formatTime(time.Now().UTC()), id)
+	if err != nil {
+		return fmt.Errorf("disable dependent campaigns: %w", err)
+	}
+	disabledCampaigns, err := campaigns.RowsAffected()
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_disable", actor, id, fmt.Sprintf("dependent_campaigns_disabled=%d", disabledCampaigns), formatTime(time.Now().UTC()))
 	if err != nil {
 		return fmt.Errorf("token disable audit: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
