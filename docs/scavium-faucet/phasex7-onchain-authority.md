@@ -325,3 +325,14 @@ during the mocked RPC call while intentionally preserving the revision.
 
 This is a targeted concurrency fix, **not** evidence of complete PhaseX.7
 acceptance. Go 1.24 compilation and end-to-end execution remain required.
+
+### Iteración 23 — CAS de estado completo para activaciones
+
+Las activaciones verificadas comparan dentro del `UPDATE` transaccional no solo
+`updated_at` e identidad ERC20, sino también los campos operativos observados
+antes del RPC (importe, presupuesto diario, origen y metadatos del token; nombre,
+segmento, presupuesto, propietario y fechas de campaña). La activación de campaña
+vuelve a comparar esos campos del token asociado. Esto rechaza modificaciones
+concurrentes que no incrementen `updated_at`, incluidos escritores SQL heredados.
+Se agregaron regresiones con cambios directos a SQLite durante la llamada RPC.
+La suite Go sigue requiriendo ejecución con Go 1.24 o superior antes de integrar.

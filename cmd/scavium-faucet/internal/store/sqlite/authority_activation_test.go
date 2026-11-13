@@ -396,3 +396,62 @@ func TestRevalidateAndEnableCampaignRejectsExpiryChangedDuringRPC(t *testing.T) 
 		t.Fatalf("audit count=%d err=%v", count, err)
 	}
 }
+
+// The revision timestamp is not sufficient by itself: a legacy writer or a
+// direct SQL update can change operational fields without bumping updated_at.
+func TestVerifiedTokenActivationRejectsUnversionedOperationalWrite(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	changed := false
+	rpc := activationRPC{owner: owner, chainID: 31337, onCall: func() {
+		if changed {
+			return
+		}
+		changed = true
+		if _, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET amount_wei = '999' WHERE id = ?`, id); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", rpc, 31337, 2, common.Hash{}); err == nil {
+		t.Fatal("unversioned token edit accepted")
+	}
+	tok, err := s.GetFaucetToken(ctx, id)
+	if err != nil || tok.Enabled {
+		t.Fatalf("token activated after edit: %+v %v", tok, err)
+	}
+}
+
+func TestVerifiedCampaignActivationRejectsUnversionedOperationalWrite(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	now := time.Now().UTC()
+	campaign := domain.Campaign{ID: "unversioned-campaign", Name: "Before", TokenID: id, Scope: domain.CampaignScopePublic, Enabled: false, CreatedAt: now, UpdatedAt: now}
+	if _, err := s.CreateCampaign(ctx, campaign); err != nil {
+		t.Fatal(err)
+	}
+	normal := activationRPC{owner: owner, chainID: 31337}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", normal, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	changed := false
+	rpc := activationRPC{owner: owner, chainID: 31337, onCall: func() {
+		if changed {
+			return
+		}
+		changed = true
+		if _, err := s.db.ExecContext(ctx, `UPDATE campaigns SET name = 'After' WHERE id = ?`, campaign.ID); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	if err := s.RevalidateAndEnableCampaign(ctx, campaign.ID, "operator", rpc, 31337, 2, common.Hash{}); err == nil {
+		t.Fatal("unversioned campaign edit accepted")
+	}
+	got, err := s.GetCampaign(ctx, campaign.ID)
+	if err != nil || got.Enabled {
+		t.Fatalf("campaign activated after edit: %+v %v", got, err)
+	}
+}
