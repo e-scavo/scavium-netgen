@@ -379,3 +379,17 @@ no debe conceder aprobaciones on-chain sin evidencia y auditoría durables.
   preparación (Go 1.23.2; el módulo requiere Go 1.24.0). Antes de integrar:
   `go test -count=1 ./...` y `go test -race ./cmd/scavium-faucet/internal/...`
   con Go 1.24 o superior.
+
+### Iteración acumulativa 27 — activación de campañas y IDs reservados
+
+La activación administrativa `enable-verified` de campañas ahora consulta la
+campaña persistente antes de iniciar la revalidación RPC y rechaza aquellas
+cuyo `token_id` colisiona con un identificador reservado por configuración.
+La activación verificada de tokens ya rechazaba IDs reservados; esta corrección
+extiende esa protección al acceso indirecto mediante campañas. La consulta
+requiere un almacén persistente con `GetCampaign` y falla de forma cerrada si
+no está disponible. Se agregó una prueba de regresión que verifica que no se
+invoca la activación persistente para una campaña asociada a un ID reservado.
+
+**Validación pendiente:** ejecutar `go test -count=1 ./...` y `go test -race ./...`
+con Go >= 1.24. La verificación estática y el formato no sustituyen esos tests.

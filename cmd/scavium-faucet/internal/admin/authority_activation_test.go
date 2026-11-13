@@ -5,6 +5,9 @@ import (
 	"sync"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum/common"
 )
 
@@ -72,4 +75,39 @@ func TestSQLiteReservedTokenIDsConcurrentRefresh(t *testing.T) {
 		}
 	}()
 	wg.Wait()
+}
+
+// The reserved-ID check must apply to campaign activation as well as tokens.
+// A config-backed token must never be shadowed by a dynamic catalog row.
+type reservedCampaignActivationStore struct {
+	ReadStore
+	campaign domain.Campaign
+	invoked  bool
+}
+
+func (s *reservedCampaignActivationStore) GetCampaign(context.Context, string) (domain.Campaign, error) {
+	return s.campaign, nil
+}
+func (s *reservedCampaignActivationStore) RevalidateAndEnableToken(context.Context, string, string, chain.AuthorityReader, int64, uint64, common.Hash) error {
+	s.invoked = true
+	return nil
+}
+func (s *reservedCampaignActivationStore) RevalidateAndEnableCampaign(context.Context, string, string, chain.AuthorityReader, int64, uint64, common.Hash) error {
+	s.invoked = true
+	return nil
+}
+
+type unusedAuthorityReader struct{ chain.AuthorityReader }
+
+func TestVerifiedCampaignRejectsReservedTokenBeforeStoreActivation(t *testing.T) {
+	store := &reservedCampaignActivationStore{campaign: domain.Campaign{ID: "campaign", TokenID: "native"}}
+	svc := NewSQLiteReadAdminService(store)
+	svc.SetReservedTokenIDs([]string{"native"})
+	svc.ConfigureAuthorityActivation(unusedAuthorityReader{}, 31337, 2, common.Hash{})
+	if err := svc.EnableVerifiedCampaign(context.Background(), "campaign", "operator"); err == nil {
+		t.Fatal("reserved token campaign activated")
+	}
+	if store.invoked {
+		t.Fatal("persistent activation invoked for reserved token")
+	}
 }

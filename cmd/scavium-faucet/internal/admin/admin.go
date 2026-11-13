@@ -408,6 +408,22 @@ func (s *SQLiteReadAdminService) EnableVerifiedCampaign(ctx context.Context, id,
 	if reader == nil || chainID <= 0 {
 		return errors.New("verified campaign activation unavailable")
 	}
+	// A campaign may refer to a dynamic catalog row whose ID collides with an
+	// immutable, config-backed token. Reject that ambiguity before touching RPC
+	// or persistent state, just as verified token activation already does.
+	campaigns, ok := s.reads.(interface {
+		GetCampaign(context.Context, string) (domain.Campaign, error)
+	})
+	if !ok {
+		return errors.New("durable campaign lookup unavailable")
+	}
+	campaign, err := campaigns.GetCampaign(ctx, id)
+	if err != nil {
+		return err
+	}
+	if s.isReservedTokenID(campaign.TokenID) {
+		return errors.New("verified campaign activation unavailable for reserved token")
+	}
 	store, ok := s.reads.(authorityActivationStore)
 	if !ok {
 		return errors.New("durable authority activation unavailable")
