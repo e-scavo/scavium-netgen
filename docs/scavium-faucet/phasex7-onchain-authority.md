@@ -1,6 +1,6 @@
 # PhaseX.7 — ERC20 on-chain authority verification and automatic registration
 
-**Status: SPECIFIED / NOT IMPLEMENTED.** This document is the approved implementation contract, not evidence that automatic approval exists. PhaseX remains permanently open and independent of Phase 31+.
+**Status: PARTIALLY IMPLEMENTED / NOT ENABLED.** This document is the approved implementation contract, not evidence that automatic approval exists. PhaseX remains permanently open and independent of Phase 31+.
 
 ## Security invariant
 
@@ -37,3 +37,17 @@ Deployment: document RPC endpoint, chain ID, request timeout, confirmation depth
 - `.agent/stepX.7.5.md`: comprehensive security/integration/deployment validation.
 
 **No automatic registration is considered delivered until all six steps and production-safe validations pass.**
+
+## Implementation progress after impl13 audit
+
+The `internal/chain/VerifyERC20Owner` verifier is now implemented as an isolated,
+fail-closed primitive with unit tests for owner match, wrong chain, absent code,
+proxy storage, RPC failure and confirmation depth. It accepts only an injected
+RPC reader; the caller must supply the operator-configured trusted endpoint.
+This primitive **does not** establish ERC20 interface/metadata compatibility,
+fully detect every proxy type, authenticate smart-contract wallets, or itself
+approve registrations. In particular, the presence of `owner()` is not a
+universal proof of a token issuer's authority. It must not be used for automatic
+approval until the remaining X.7 steps, runtime wiring, atomic approval,
+authority revalidation and complete acceptance tests are implemented.
+The default remains manual review; no automatic approval feature is enabled.
