@@ -107,3 +107,13 @@ This pass reviewed the **actual SQL write predicates**, rather than merely count
 **X.4 source inspection:** `Store.ConsumeWalletChallenge` uses a transaction and a conditional `UPDATE ... WHERE consumed_at IS NULL AND expires_at > ?`, checking exactly one affected row. `ReviewTokenRegistrationAtomic` requires a pending registration, creates the approved token and audit record within the same transaction, and rejects a previously reviewed registration. These inspected SQLite branches provide replay/duplicate-decision protections; other registration entry points and in-memory parity remain open.
 
 **Status:** static implementation audit remains OPEN. This iteration changes one Go source file and the cumulative audit. It is not a runtime/functional test; compilation with the required Go 1.24 toolchain has not been executed here.
+
+## Iteration 7 — SQLite owner campaign mutations (static correction)
+
+**Confirmed gap:** owner-scoped campaign update/disable performed an ownership read and then called an unrestricted administrative write, allowing an ownership change between authorization and mutation.
+
+**Corrections:** `Store.UpdateOwnerCampaignWithAudit` uses a conditional SQL `UPDATE` requiring the campaign's current owner and the destination token's enabled ownership to match the caller, while preserving the existing verified-token activation restriction. It inserts the audit row in the same SQLite transaction. `Store.DisableOwnerCampaignWithAudit` similarly enforces the campaign owner inside the `UPDATE` and atomically records audit. `SQLiteReadAdminService` dispatches to these operations when the SQLite store exposes them; reserved-token checks are preserved for owner update. No database schema change is required.
+
+**Not yet corrected:** owner **creation** still verifies token ownership before the generic campaign insert. That is a separate authorization TOCTOU gap; do not certify PhaseX.5 complete until creation is guarded in the SQL insert itself. The generic admin campaign create/update audit operations also retain compensating rather than transactional audit in some branches, which requires a separate scope/requirements assessment. This pass is static inspection only; no functional tests or Go 1.24 build executed.
+
+**Other remaining implementation reviews:** PhaseX.4 remaining registration paths and memory parity; PhaseX.3 catalog precedence and fallback; PhaseX.6 schema/error parity; PhaseX.1–X.2 cross-cutting controls; PhaseX.7 remaining privileged paths and final requirement traceability.

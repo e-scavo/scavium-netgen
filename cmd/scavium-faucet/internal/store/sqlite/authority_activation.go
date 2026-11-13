@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -241,4 +242,84 @@ func (s *Store) DisableCampaignWithAudit(ctx context.Context, id, actor string) 
 		return err
 	}
 	return tx.Commit()
+}
+
+// DisableOwnerCampaignWithAudit enforces campaign ownership at the write,
+// preventing a stale owner read from disabling a transferred campaign.
+// The mutation and its audit record commit atomically.
+func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.Address, id, actor string) error {
+	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
+	if id == "" || actor == "" || owner == (common.Address{}) {
+		return ErrNotFound
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1`, formatTime(time.Now().UTC()), id, owner.Hex())
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrNotFound
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_disable", actor, id, "owner_authorized", formatTime(time.Now().UTC()))
+	if err != nil {
+		return fmt.Errorf("owner campaign disable audit: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// UpdateOwnerCampaignWithAudit binds both campaign ownership and enabled token
+// ownership to the SQL write, avoiding authorization TOCTOU races.
+func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.Address, campaign domain.Campaign, actor string) (domain.Campaign, error) {
+	if owner == (common.Address{}) || strings.TrimSpace(campaign.ID) == "" || strings.TrimSpace(campaign.TokenID) == "" || strings.TrimSpace(actor) == "" || strings.TrimSpace(campaign.Name) == "" || !domain.IsValidCampaignScope(campaign.Scope) {
+		return domain.Campaign{}, ErrNotFound
+	}
+	budget := ""
+	if campaign.BudgetWei != nil {
+		if campaign.BudgetWei.Sign() < 0 {
+			return domain.Campaign{}, errors.New("invalid campaign budget")
+		}
+		budget = campaign.BudgetWei.String()
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, updated_at = ?
+		WHERE id = ? AND lower(owner_address) = lower(?)
+		AND EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND lower(owner_address) = lower(?))
+		AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))))`,
+		campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), formatTime(time.Now().UTC()), campaign.ID, owner.Hex(), campaign.TokenID, owner.Hex(), boolInt(campaign.Enabled), campaign.TokenID)
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	if n != 1 {
+		return domain.Campaign{}, ErrNotFound
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_update", actor, campaign.ID, "owner_authorized", formatTime(time.Now().UTC()))
+	if err != nil {
+		return domain.Campaign{}, fmt.Errorf("owner campaign update audit: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Campaign{}, err
+	}
+	return s.GetCampaign(ctx, campaign.ID)
 }
