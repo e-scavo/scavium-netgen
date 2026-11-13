@@ -6,7 +6,7 @@ PhaseX exists so production corrections, dynamic-administration work, and wallet
 
 ## Current PhaseX status
 
-Status: **implemented baseline / active permanent track**.
+Status: **code baseline present / static implementation audit in progress / active permanent track**. This is not a declaration that every PhaseX acceptance criterion has been exhaustively audited.
 
 This document started as the PhaseX roadmap and now records the first PhaseX runtime baseline. PhaseX remains permanently active for future extensions/corrections, but the initial admin frontend, dynamic token catalog, wallet token registration, owner campaign APIs, and hardening layer are implemented in this bundle.
 

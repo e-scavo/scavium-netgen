@@ -841,6 +841,15 @@ All endpoints require admin bearer auth:
 
 Config-backed tokens remain supported and take precedence over dynamic tokens with the same `id`.
 
+### PhaseX.7 verified activation (operator-only)
+
+The following **admin bearer-authenticated** routes are implemented in `internal/httpapi/handler.go` and require a persistent SQLite-backed authority activation service:
+
+- `POST /api/v1/admin/tokens/{id}/enable-verified`: revalidates the registered ERC20 authority and metadata against the operator-configured trusted RPC at a confirmed block, then enables the matching disabled token with an atomic durable audit record.
+- `POST /api/v1/admin/campaigns/{id}/enable-verified`: independently revalidates authority for the campaign's token, requires that token to be enabled, and enables the campaign with atomic durable audit.
+
+Both accept **POST without a JSON body**. No caller-controlled RPC endpoint, authority role, or on-chain evidence is accepted. Expected statuses: `200` on successful activation, `401` on absent/invalid admin bearer auth, `405` on unsupported methods, `503` when the authority activation service is unavailable, and `409` when revalidation or activation fails (including duplicates, RPC errors, authority changes and stale/invalid state). These are not wallet self-service endpoints. The legacy generic enable/update paths remain guarded for automatically verified tokens and campaigns.
+
 ### Wallet token registration and owner campaigns
 
 - `POST /api/v1/wallet/tokens/register` submits a pending token registration. It requires `owner_address`, token metadata, `wallet_challenge_id`, and `wallet_signature` from the existing Phase 30 challenge flow. Existing config-backed or dynamic token IDs are rejected before challenge consumption.

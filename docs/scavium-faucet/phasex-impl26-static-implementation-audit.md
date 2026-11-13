@@ -1,39 +1,58 @@
-# PhaseX impl26 — static implementation audit and reconciliation
+# PhaseX impl26 — cumulative static implementation audit (iteration 2)
 
-**Source of truth:** `scavium-netgen-phaseX.impl26.zip`. **Scope:** implementation/code/documentation only. **Not an operational, RPC, Wallet or runtime test report.** PhaseX is a permanent extensions track; the finite scope here is the documented X.1–X.7 baseline.
+**Baseline:** `scavium-netgen-phaseX.impl26.zip` plus the preceding 3-file documentation incremental. **Audit scope:** code implementation, runtime wiring, API contracts, persistence, and documentation; **not** execution tests, live RPC, VPS or Wallet integration. PhaseX is permanent; this review concerns the defined X.1–X.7 baseline only.
 
-## Code-backed observations
+## Requirement-to-implementation trace (source inspection)
 
-| Scope | Directly located implementation | Disposition |
-| --- | --- | --- |
-| X.1 roadmap | `docs/scavium-faucet/phasex-extensions-roadmap.md` | Present |
-| X.2 admin frontend | `cmd/scavium-faucet/internal/frontend/admin/{index.html,admin.js}`, `internal/httpapi/handler.go` | Present; frontend does not currently expose `enable-verified` actions; not an explicit X.7 UI requirement |
-| X.3 dynamic catalog | `migrations/010_phasex_dynamic_tokens.sql`, `internal/admin/admin.go`, `internal/store/sqlite/store.go` | Present |
-| X.4 wallet registration | `internal/faucet/{wallet.go,persistent_service.go}`, `internal/httpapi/handler.go` | Present |
-| X.5 owner campaigns | `internal/admin/admin.go`, `internal/httpapi/handler.go`, SQLite store | Present |
-| X.6 hardening | HTTP middleware, SQLite transactional audit code, tests, docs | Present; not a proof that every negative branch is covered |
-| X.7 authority | `internal/chain/token_authority.go`, `internal/app/app.go`, `internal/store/sqlite/authority_activation.go`, `internal/admin/admin.go`, HTTP `enable-verified` dispatch | Present and wired in source |
+The following entries mean **implementation located and linked in source**, not an assertion that every branch is defect-free. Paths under `cmd/scavium-faucet/` are relative to repository root.
 
-### Confirmed documentation defect corrected in this incremental bundle
+| Requirement / invariant | Code / document evidence | Static disposition |
+|---|---|---|
+| X.1 roadmap and durable extension scope | `docs/scavium-faucet/phasex-extensions-roadmap.md`; maintained PhaseX docs | Present |
+| X.2 private admin UI | `internal/frontend/admin/index.html`, `admin.js`; `internal/frontend/frontend.go` | Present; no PhaseX.7 verified-activation button specified |
+| X.2 bearer auth and no embedded credentials | `internal/httpapi/handler.go` admin middleware; `admin.js` uses tab-scoped `sessionStorage` | Present; note sessionStorage is not secret-free storage |
+| X.2 dashboard/runtime and policy | `handler.go` admin runtime/dashboard/policy handlers; `admin.js` | Present |
+| X.2 campaigns, invitations, allowlist, queue | `handler.go` admin route registration and dispatch; `admin.js` | Present |
+| X.3 dynamic catalog schema | `migrations/010_phasex_dynamic_tokens.sql` | Present |
+| X.3 dynamic token admin CRUD/disable | `internal/admin/admin.go`; `internal/httpapi/handler.go`; `internal/store/sqlite/store.go` | Present |
+| X.3 effective catalog and config precedence | `internal/faucet/persistent_service.go`; `internal/config/config.go`; `docs/scavium-faucet/phasex-extensions-roadmap.md` | Present; full collision-branch proof still outstanding |
+| X.3 fallback parity | `internal/admin/admin.go`; `internal/admin/phasex_registration_parity_test.go` | Implementations/tests located; full equivalence not certified |
+| X.4 wallet challenge/proof | `internal/faucet/wallet.go`; `internal/httpapi/handler.go` | Present |
+| X.4 wallet registration and admin review | `internal/faucet/persistent_service.go`; `internal/admin/admin.go`; `handler.go` | Present |
+| X.4 durable registration/catalog/audit | `migrations/010_phasex_dynamic_tokens.sql`; `internal/store/sqlite/store.go` | Present; detailed negative-path audit ongoing |
+| X.5 owner campaign list/create/update/disable | `internal/httpapi/handler.go`; `internal/admin/admin.go` | Present |
+| X.5 campaign authorization/budget | `internal/admin/admin.go`; `internal/store/sqlite/store.go` | Present; all concurrent mutation branches not yet exhaustively traced |
+| X.6 OpenAPI contract | `docs/scavium-faucet/openapi.yaml` | Two missing verified activation paths corrected in iteration 1 |
+| X.6 API and config reference parity | `docs/scavium-faucet/api.md`, `configuration.md` | Verified activation operations and authority flags documented in iteration 2 |
+| X.7 trusted-chain owner/role verification | `internal/chain/token_authority.go`; `internal/chain/token_authority_test.go` | Present |
+| X.7 operator-only role and opt-in defaults | `internal/config/config.go` (`EnvTokenAutoApprove`, `EnvTokenAuthorityRole`); `internal/app/app.go` | Present; defaults off; role must be nonzero |
+| X.7 verified registration fail-closed | `internal/faucet/persistent_service.go`; SQLite verified-registration code | Present; verified token intentionally starts disabled |
+| X.7 token/campaign fresh activation | `internal/store/sqlite/authority_activation.go`; `internal/admin/admin.go`; `internal/httpapi/handler.go` | Present and wired; not wallet-facing |
+| X.7 transactional audit and disable cascade | `internal/store/sqlite/authority_activation.go` | Present; atomic token disable and dependent campaign disable |
+| X.7 HTTP/SQLite/RPC integration regression source | `internal/httpapi/authority_activation_integration_test.go`; `internal/store/sqlite/authority_activation_test.go` | Tests present; not executed as part of this static audit |
 
-The actual HTTP dispatcher implements both `POST /api/v1/admin/tokens/{id}/enable-verified` and `POST /api/v1/admin/campaigns/{id}/enable-verified` in `internal/httpapi/handler.go`. They were **absent** from `docs/scavium-faucet/openapi.yaml`, contrary to PhaseX.6's OpenAPI parity invariant. Both operations are now documented with bearer authentication and the response statuses actually returned by the handler. The roadmap's outdated X.7 heading was also reconciled with the impl26 source; historical checkpoints are retained and labeled historical.
+## Iterations and corrections accumulated
 
-### Copilot reports: evidence adjudication
+**Iteration 1:** OpenAPI now includes `POST /api/v1/admin/tokens/{id}/enable-verified` and `POST /api/v1/admin/campaigns/{id}/enable-verified`; outdated roadmap X.7 heading corrected.
 
-- `phasex-impl25-copilot-audit.md` calls the absence of `config_change_logs` a critical missing implementation. The documented PhaseX requirements require durable audit of **runtime token, registration, campaign and critical state mutations**, but do **not** require an audit table for changes to externally managed process environment files or a live environment reload endpoint. This is **not a demonstrated missing PhaseX requirement**. Adding such an endpoint without a specification would enlarge scope and introduce risk.
-- The same report references `migrations/010_phasex.sql`; the actual file is `migrations/010_phasex_dynamic_tokens.sql`. Its date and external-chain suggestions are unreliable. Do not treat its numerical PASS count as a source of truth.
-- `phasex-impl25-copilot-independent-findings.md` describes code-level closure, but that conclusion cannot replace a line-by-line acceptance matrix; the two reports may have been exposed to the earlier ChatGPT audit, so their agreement is not independent evidence.
+**Iteration 2:** API reference now documents both authenticated verified-activation operations, expected status codes and trusted-operator inputs. Configuration reference now documents `SCAVIUM_FAUCET_TOKEN_AUTO_APPROVE` (default `false`) and `SCAVIUM_FAUCET_TOKEN_AUTHORITY_ROLE` (optional, nonzero). Roadmap header no longer conflates implemented baseline with complete static acceptance. These were **documentation parity gaps**, not newly discovered missing Go handlers.
 
-### Production configuration compatibility (operator-provided facts)
+## Copilot adjudication
 
-The active and candidate files have matching sets of 40 variable names. `SCAVIUM_FAUCET_TOKEN_AUTO_APPROVE` and `SCAVIUM_FAUCET_TOKEN_AUTHORITY_ROLE` are not among them; `internal/config/config.go` parses both as optional. Absent auto-approval defaults to `false` in source (`FromEnv` starts with `Defaults()`); this is **source behavior**, not independent attestation of the effective deployed binary. No production environment change is proposed.
+- The first Copilot report's `config_change_logs` critical defect is **not established by PhaseX requirements**: the invariants require transactional audit of runtime mutations, not process environment edits managed externally. Do not add a configuration mutation API or audit table without a separately approved requirement.
+- Its suggestions about Sepolia/Goerli are not acceptance criteria for SCAVIUM Chain ID `1987374788`. Its January 2025 date is incorrect for this baseline.
+- The second Copilot report's broad PASS conclusion is useful as a pointer to inspect but is **not independent proof**; it may have read the earlier ChatGPT report. Evidence must come from code.
 
-## Implementation closure boundary
+## Remaining static implementation audit work — not functional testing
 
-This review identifies and corrects a concrete OpenAPI parity omission and reconciles a stale roadmap status. It does **not** establish that every path of X.1–X.7 is free of implementation defects: the full static requirement-to-code matrix and exhaustive branch review have not been independently completed. Do not label this bundle a 100% implementation certificate. Runtime tests and Wallet integration are deliberately out of scope, not reasons to call code incomplete.
+1. **Exhaustive requirement-to-branch trace** for X.3–X.5: registration duplicates/concurrency, ownership transfer, admin overrides, campaign budget changes, claim idempotency and all SQLite/in-memory fallback differences. Components exist; exhaustive static correctness has not been established.
+2. **X.7 trust-boundary review:** every privileged token/campaign mutation path, including generic admin update/disable, owner campaign changes and verified activation, must be checked for authority bypass and stale evidence. The verified paths are wired; this is a branch-completeness task.
+3. **Contract parity sweep:** systematically compare all public, admin and wallet HTTP dispatch branches against OpenAPI and docs, beyond the two routes already corrected.
+4. **Static security and migration review:** validate SQL predicate coverage, transaction/audit rollback, proxy detection assumptions, rate-limit gates and migration idempotency from source.
+5. **Final source-based closure matrix:** close or correct each discovered implementation defect; do not equate a present handler with complete acceptance.
 
-## Modified files
+No live tests, Wallet changes or production configuration edits are requested for this stage. In particular, **do not apply any candidate `.env`** merely because its keys match production. The 40-name comparison shows only name parity, not full compatibility. The optional PhaseX.7 flags are absent from both files and default safely in source; the effective deployed binary has not been independently inspected.
 
-- `docs/scavium-faucet/openapi.yaml` — two missing protected routes.
-- `docs/scavium-faucet/phasex-extensions-roadmap.md` — current X.7 status versus historical checkpoints.
-- This audit document.
+## Current decision
+
+**NOT CLOSED.** This iteration expands static traceability and corrects two additional documentation gaps. It does not claim a completed exhaustive code audit or an implementation-level 100% certificate. This cumulative bundle can remain unapplied while further internal source review proceeds; no VPS deployment is needed for documentation-only changes.
