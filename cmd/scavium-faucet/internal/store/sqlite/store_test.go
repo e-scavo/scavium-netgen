@@ -1876,6 +1876,15 @@ func TestVerifiedTokenRegistrationAtomicAndDisabled(t *testing.T) {
 	if err := store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_audit_logs WHERE action = 'token_registration_auto_approved' AND target = ?`, reg.ID).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("audit count=%d err=%v", count, err)
 	}
+	var auditDetail string
+	if err := store.db.QueryRowContext(ctx, `SELECT detail FROM admin_audit_logs WHERE action = 'token_registration_auto_approved' AND target = ?`, reg.ID).Scan(&auditDetail); err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{`name="Example"`, `symbol="EXM"`, "decimals=18", "chain=31337", "block=50"} {
+		if !strings.Contains(auditDetail, expected) {
+			t.Fatalf("missing authority evidence %q in audit: %s", expected, auditDetail)
+		}
+	}
 	if _, err := store.CreateVerifiedTokenRegistration(ctx, reg, ev); err == nil {
 		t.Fatal("duplicate accepted")
 	}

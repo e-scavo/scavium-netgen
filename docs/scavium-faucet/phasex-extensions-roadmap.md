@@ -278,7 +278,7 @@ verification: wallet signatures prove address control, and manual admin review
 remains mandatory until a separately specified ownership attestation is
 implemented and verified against chain state.
 
-## PhaseX.7 — ERC20 on-chain authority (PLANNED, NOT IMPLEMENTED)
+## PhaseX.7 — ERC20 on-chain authority (PARTIALLY IMPLEMENTED; NOT CLOSED)
 
 Approved extension: automatic registration **only** on positive trusted-chain authority verification; unverifiable contracts remain pending manual admin review. Start with `owner()` and explicit gated role policies; proxies, EIP-1271 and deployer evidence are manual-only until separately specified. See [PhaseX.7 policy](phasex7-onchain-authority.md) and `.agent/stepX.7.0.md` through `.agent/stepX.7.5.md`. Default auto-approval off. Existing Wallet proof alone is insufficient.
 
@@ -291,3 +291,7 @@ does not authorize claims or campaigns. Manual fallback is retained for failed
 verification. Remaining closure criteria: privileged-action revalidation,
 AccessControl role policy, proxy/EIP-1271 extension policy, durable evidence
 schema and expiry, full parity and security integration tests. PhaseX.7 is **OPEN**.
+
+### PhaseX.7 implementation checkpoint after impl16 audit
+
+The opt-in persistent SQLite registration path verifies ERC20 `owner()` and metadata against the configured RPC, and records an atomic approved registration, disabled catalog token and audit. The audit now includes verified ERC20 name, symbol and decimals as well as chain, block and authority. This does **not** complete PhaseX.7: authority must be revalidated before privileged token enablement and owner-scoped operations; explicit AccessControl role policies, evidence lifecycle, fallback parity and end-to-end security tests remain open. Do not enable automated token operations based solely on the initial approval.

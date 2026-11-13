@@ -2496,7 +2496,7 @@ func (s *Store) CreateVerifiedTokenRegistration(ctx context.Context, reg domain.
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
-	detail := fmt.Sprintf("token=%s chain=%d block=%d contract=%s owner=%s mechanism=%s verified_at=%s", reg.TokenID, evidence.ChainID, evidence.Block, evidence.Contract.Hex(), evidence.Owner.Hex(), evidence.Mechanism, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
+	detail := fmt.Sprintf("token=%s chain=%d block=%d contract=%s owner=%s mechanism=%s name=%q symbol=%q decimals=%d verified_at=%s", reg.TokenID, evidence.ChainID, evidence.Block, evidence.Contract.Hex(), evidence.Owner.Hex(), evidence.Mechanism, evidence.Name, evidence.Symbol, evidence.Decimals, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_registration_auto_approved", reg.OwnerAddress.Hex(), reg.ID, detail, reg.UpdatedAt.Format(time.RFC3339))
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
