@@ -266,3 +266,14 @@ remain operator-managed. Wallet address control alone is not on-chain proof of
 contract creator/deployer status; automated creator verification remains a
 separate, unimplemented authorization enhancement requiring a defined on-chain
 ownership/deployer policy. The existing admin-review workflow remains mandatory.
+
+### Impl11 audit: pending-registration uniqueness
+
+SQLite and in-memory registration stores now reject a second **pending** request
+for the same `token_id`. SQLite performs the existence check as part of the
+INSERT statement, including the audited transaction, so a rejected duplicate
+cannot create a misleading submission audit record. Existing historical
+approved/rejected registrations remain intact. This is not on-chain creator
+verification: wallet signatures prove address control, and manual admin review
+remains mandatory until a separately specified ownership attestation is
+implemented and verified against chain state.

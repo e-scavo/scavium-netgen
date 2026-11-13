@@ -2421,9 +2421,12 @@ func (s *Store) CreateTokenRegistration(ctx context.Context, registration domain
 	if registration.UpdatedAt.IsZero() {
 		registration.UpdatedAt = registration.CreatedAt
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, registration.ID, registration.TokenID, registration.Symbol, registration.Name, string(registration.Type), tokenAddressHex(registration.Address), registration.Decimals, bigString(registration.AmountWei), bigString(registration.DailyBudgetWei), registration.OwnerAddress.Hex(), string(registration.Status), registration.Reason, registration.WalletChallengeID, registration.RemoteIP, registration.Fingerprint, formatTime(registration.CreatedAt), formatTime(registration.UpdatedAt))
+	res, err := s.db.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'pending')`, registration.ID, registration.TokenID, registration.Symbol, registration.Name, string(registration.Type), tokenAddressHex(registration.Address), registration.Decimals, bigString(registration.AmountWei), bigString(registration.DailyBudgetWei), registration.OwnerAddress.Hex(), string(registration.Status), registration.Reason, registration.WalletChallengeID, registration.RemoteIP, registration.Fingerprint, formatTime(registration.CreatedAt), formatTime(registration.UpdatedAt), registration.TokenID)
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return domain.FaucetTokenRegistration{}, fmt.Errorf("pending token registration already exists for %q", registration.TokenID)
 	}
 	return s.GetTokenRegistration(ctx, registration.ID)
 }
@@ -2442,9 +2445,12 @@ func (s *Store) CreateTokenRegistrationWithAudit(ctx context.Context, registrati
 		return domain.FaucetTokenRegistration{}, err
 	}
 	defer tx.Rollback()
-	_, err = tx.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, registration.ID, registration.TokenID, registration.Symbol, registration.Name, string(registration.Type), tokenAddressHex(registration.Address), registration.Decimals, bigString(registration.AmountWei), bigString(registration.DailyBudgetWei), registration.OwnerAddress.Hex(), string(registration.Status), registration.Reason, registration.WalletChallengeID, registration.RemoteIP, registration.Fingerprint, formatTime(registration.CreatedAt), formatTime(registration.UpdatedAt))
+	res, err := tx.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'pending')`, registration.ID, registration.TokenID, registration.Symbol, registration.Name, string(registration.Type), tokenAddressHex(registration.Address), registration.Decimals, bigString(registration.AmountWei), bigString(registration.DailyBudgetWei), registration.OwnerAddress.Hex(), string(registration.Status), registration.Reason, registration.WalletChallengeID, registration.RemoteIP, registration.Fingerprint, formatTime(registration.CreatedAt), formatTime(registration.UpdatedAt), registration.TokenID)
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return domain.FaucetTokenRegistration{}, fmt.Errorf("pending token registration already exists for %q", registration.TokenID)
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, strings.TrimSpace(audit.Action), strings.TrimSpace(audit.Actor), strings.TrimSpace(audit.Target), strings.TrimSpace(audit.Detail), strings.TrimSpace(audit.CreatedAt))
 	if err != nil {

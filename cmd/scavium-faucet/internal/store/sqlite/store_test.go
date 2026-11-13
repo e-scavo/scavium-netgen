@@ -1808,3 +1808,34 @@ func TestCreateTokenRegistrationWithAuditRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPendingTokenRegistrationDuplicateParity(t *testing.T) {
+	store := openTempStore(t)
+	defer store.Close()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	owner := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	reg := domain.FaucetTokenRegistration{ID: "reg-one", TokenID: "same-pending", Symbol: "TST", Name: "Test", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x2222222222222222222222222222222222222222"), Decimals: 18, AmountWei: big.NewInt(1), OwnerAddress: owner, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
+	audit := domain.AdminAuditEntry{Action: "token_registration_submit", Actor: owner.Hex(), Target: reg.ID, Detail: reg.TokenID, CreatedAt: now.Format(time.RFC3339)}
+	if _, err := store.CreateTokenRegistrationWithAudit(ctx, reg, audit); err != nil {
+		t.Fatal(err)
+	}
+	reg.ID = "reg-two"
+	audit.Target = reg.ID
+	if _, err := store.CreateTokenRegistrationWithAudit(ctx, reg, audit); err == nil {
+		t.Fatal("expected duplicate pending rejection")
+	}
+	if _, err := store.GetTokenRegistration(ctx, reg.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("duplicate persisted: %v", err)
+	}
+	if _, err := store.CreateTokenRegistration(ctx, reg); err == nil {
+		t.Fatal("non-audit creation must reject duplicate pending")
+	}
+	var audits int
+	if err := store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_audit_logs WHERE action = 'token_registration_submit' AND target = ?`, reg.ID).Scan(&audits); err != nil {
+		t.Fatal(err)
+	}
+	if audits != 0 {
+		t.Fatalf("duplicate created %d audit entries", audits)
+	}
+}
