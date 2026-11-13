@@ -1673,32 +1673,8 @@ func handleAdminTokens(svc admin.AdminService, logger *observability.Logger, tru
 
 func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logger, trustedProxy, prefix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		tokenSvc, ok := svc.(admin.TokenAdminService)
-		if !ok {
-			WriteError(w, r, http.StatusServiceUnavailable, "tokens_unavailable", "tokens unavailable", nil)
-			return
-		}
 		tail := strings.Trim(strings.TrimPrefix(r.URL.Path, prefix), "/")
 		parts := strings.Split(tail, "/")
-		if len(parts) == 1 && parts[0] != "" && r.Method == http.MethodPut {
-			if !requireJSONContentType(w, r) {
-				return
-			}
-			var body admin.TokenRequest
-			if err := decodeJSONBody(w, r, &body); err != nil {
-				WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
-				return
-			}
-			actor := actorFromRequest(r, trustedProxy)
-			token, err := tokenSvc.UpdateToken(r.Context(), parts[0], body, actor)
-			if err != nil {
-				WriteError(w, r, http.StatusBadRequest, "token_update_failed", "token update failed", nil)
-				return
-			}
-			logAdminAudit(logger, r, "token_update", actor, token.ID, map[string]any{"result": "success"})
-			WriteJSON(w, http.StatusOK, token)
-			return
-		}
 		if len(parts) == 2 && parts[0] != "" && parts[1] == "enable-verified" {
 			if r.Method != http.MethodPost {
 				w.Header().Set("Allow", http.MethodPost)
@@ -1717,6 +1693,30 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 			}
 			logAdminAudit(logger, r, "token_enable_authority_revalidated", actor, parts[0], map[string]any{"result": "success"})
 			WriteJSON(w, http.StatusOK, map[string]string{"status": "enabled", "id": parts[0]})
+			return
+		}
+		tokenSvc, ok := svc.(admin.TokenAdminService)
+		if !ok {
+			WriteError(w, r, http.StatusServiceUnavailable, "tokens_unavailable", "tokens unavailable", nil)
+			return
+		}
+		if len(parts) == 1 && parts[0] != "" && r.Method == http.MethodPut {
+			if !requireJSONContentType(w, r) {
+				return
+			}
+			var body admin.TokenRequest
+			if err := decodeJSONBody(w, r, &body); err != nil {
+				WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
+				return
+			}
+			actor := actorFromRequest(r, trustedProxy)
+			token, err := tokenSvc.UpdateToken(r.Context(), parts[0], body, actor)
+			if err != nil {
+				WriteError(w, r, http.StatusBadRequest, "token_update_failed", "token update failed", nil)
+				return
+			}
+			logAdminAudit(logger, r, "token_update", actor, token.ID, map[string]any{"result": "success"})
+			WriteJSON(w, http.StatusOK, token)
 			return
 		}
 		if len(parts) == 2 && parts[1] == "disable" && r.Method == http.MethodPost {

@@ -81,6 +81,34 @@ func TestVerifiedActivationHTTPAuthorizationAndRouting(t *testing.T) {
 	}
 }
 
+// Verified activation is intentionally independent of the token catalog API.
+// A service implementing only AuthorityActivationService must still reach this
+// route, while ordinary token catalog endpoints remain unavailable.
+func TestVerifiedActivationWithoutTokenCatalog(t *testing.T) {
+	svc := &activationAdminStub{AdminService: admin.NewInMemoryAdminService()}
+	deps := testAdminDeps()
+	deps.AdminService = svc
+	handler := NewHandler(deps)
+	for _, tc := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodPost, "/api/v1/admin/tokens/token-1/enable-verified", http.StatusOK},
+		{http.MethodGet, "/api/v1/admin/tokens/token-1/enable-verified", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/api/v1/admin/tokens", http.StatusServiceUnavailable},
+		{http.MethodPut, "/api/v1/admin/tokens/token-1", http.StatusServiceUnavailable},
+	} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, adminRequest(tc.method, tc.path, nil))
+		if rec.Code != tc.want {
+			t.Errorf("%s %s: status=%d, want=%d: %s", tc.method, tc.path, rec.Code, tc.want, rec.Body.String())
+		}
+	}
+	if svc.tokenCalls != 1 {
+		t.Errorf("verified token activation calls=%d, want 1", svc.tokenCalls)
+	}
+}
+
 func TestVerifiedActivationHTTPFailClosed(t *testing.T) {
 	for _, path := range []string{
 		"/api/v1/admin/tokens/token-1/enable-verified",

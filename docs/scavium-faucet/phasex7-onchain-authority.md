@@ -494,3 +494,21 @@ No se debe usar `go test ./... count=1`: `count=1` se interpreta como
 un paquete; el flag correcto lleva guion y se ubica antes de `./...`.
 Corregir y repetir cualquier fallo de compilación, tests o carrera antes de
 habilitar producción. La certificación funcional sigue pendiente.
+
+## impl23 — HTTP verified-activation dispatch correction
+
+The token dispatcher resolves `POST /api/v1/admin/tokens/{id}/enable-verified`
+before requiring `TokenAdminService`. This endpoint requires the independent
+`AuthorityActivationService` interface, not token catalog management. Missing
+authority support still returns 503; a failed authority revalidation still
+returns 409; unsupported methods return 405. Ordinary token list/create/update
+and disable operations continue to require `TokenAdminService`. A dedicated
+HTTP regression test covers a service with activation capability but no token
+catalog capability.
+
+**Acceptance status:** the provided impl23 test output reports successful
+Go and race tests outside `internal/httpapi`, with failures in this dispatcher.
+The new correction has not been compiled or tested in this review environment
+(Go 1.23.2; module requires Go 1.24). Run both suites on Go 1.24+ before
+claiming PhaseX.7 closure; integration against an actual trusted RPC endpoint
+and final operational acceptance remain unverified.
