@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/migrations"
 
@@ -2460,6 +2461,50 @@ func (s *Store) CreateTokenRegistrationWithAudit(ctx context.Context, registrati
 		return domain.FaucetTokenRegistration{}, err
 	}
 	return s.GetTokenRegistration(ctx, registration.ID)
+}
+
+// CreateVerifiedTokenRegistration atomically records a positively verified ERC20,
+// creates its catalog entry and commits the on-chain evidence to the audit log.
+// This path is opt-in and never runs for unverified or mismatched metadata.
+func (s *Store) CreateVerifiedTokenRegistration(ctx context.Context, reg domain.FaucetTokenRegistration, evidence chain.AuthorityEvidence) (domain.FaucetTokenRegistration, error) {
+	if reg.Type != domain.TokenTypeERC20 || reg.Status != domain.TokenRegistrationPending ||
+		reg.OwnerAddress != evidence.Signer || reg.OwnerAddress != evidence.Owner ||
+		reg.Address != evidence.Contract || reg.Symbol != evidence.Symbol || reg.Name != evidence.Name ||
+		reg.Decimals != int(evidence.Decimals) || evidence.Mechanism != "owner()" || evidence.ChainID <= 0 ||
+		reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || evidence.VerifiedAt.IsZero() {
+		return domain.FaucetTokenRegistration{}, errors.New("invalid verified token registration")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	defer tx.Rollback()
+	reg.Status = domain.TokenRegistrationApproved
+	reg.Reason = "verified_owner_onchain"
+	reg.UpdatedAt = time.Now().UTC()
+	if reg.CreatedAt.IsZero() {
+		reg.CreatedAt = reg.UpdatedAt
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'pending')`, reg.ID, reg.TokenID, reg.Symbol, reg.Name, string(reg.Type), tokenAddressHex(reg.Address), reg.Decimals, bigString(reg.AmountWei), bigString(reg.DailyBudgetWei), reg.OwnerAddress.Hex(), string(reg.Status), reg.Reason, reg.WalletChallengeID, reg.RemoteIP, reg.Fingerprint, formatTime(reg.CreatedAt), formatTime(reg.UpdatedAt), reg.TokenID)
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if n, e := res.RowsAffected(); e != nil || n != 1 {
+		return domain.FaucetTokenRegistration{}, errors.New("pending token registration already exists")
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO faucet_tokens (id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'wallet_registration', '', ?, ?)`, reg.TokenID, reg.Symbol, reg.Name, string(reg.Type), tokenAddressHex(reg.Address), reg.Decimals, bigString(reg.AmountWei), bigString(reg.DailyBudgetWei), reg.OwnerAddress.Hex(), formatTime(reg.UpdatedAt), formatTime(reg.UpdatedAt))
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	detail := fmt.Sprintf("token=%s chain=%d block=%d contract=%s owner=%s mechanism=%s verified_at=%s", reg.TokenID, evidence.ChainID, evidence.Block, evidence.Contract.Hex(), evidence.Owner.Hex(), evidence.Mechanism, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_registration_auto_approved", reg.OwnerAddress.Hex(), reg.ID, detail, reg.UpdatedAt.Format(time.RFC3339))
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	return reg, nil
 }
 
 func (s *Store) GetTokenRegistration(ctx context.Context, id string) (domain.FaucetTokenRegistration, error) {

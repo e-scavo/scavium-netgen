@@ -157,3 +157,30 @@ not describe the current process as automatic creator verification.
 ## PhaseX.7 planned automatic verification
 
 Wallet proof currently proves signer address control only; automatic ERC20 owner verification is **not implemented**. PhaseX.7 will optionally allow approval only after trusted on-chain authority checks; all inconclusive cases remain subject to manual review. See [PhaseX.7 policy](phasex7-onchain-authority.md).
+
+## PhaseX.7 integration increment (impl15 follow-up)
+
+The operator-only environment flag `SCAVIUM_FAUCET_TOKEN_AUTO_APPROVE` defaults to
+`false` and must be explicitly set to `true` to attempt automatic owner()
+verification. Only the application-selected RPC client is used; the requester
+cannot supply a node URL. The verifier checks the configured chain ID, confirmed
+bytecode, basic proxy exclusions, canonical ERC20 metadata, and owner() equality
+with the wallet-proof signer. Metadata must match the submitted registration.
+RPC failures, unsupported contracts, proxies, ambiguous evidence, or metadata
+mismatches retain the ordinary pending/manual-review path.
+
+When SQLite supports the verified registration transaction, the registration,
+ERC20 catalog entry, and an audit record including chain, block, contract,
+owner, mechanism, and verification time commit atomically. A failed transaction
+rolls back all three. The new catalog entry is deliberately **disabled** even
+when the registration is approved: automatic claim/campaign authorization is
+NOT granted by this increment. This is a safety hold pending on-chain authority
+revalidation at every privileged mutation and before enabling a token.
+
+**Not complete / not production-ready as an unattended token onboarding
+workflow:** on-chain AccessControl roles, proxy/EIP-1271 support, privileged
+mutation revalidation, durable machine-readable evidence, explicit expiry and
+reorg policy, end-to-end concurrency and integration tests, and parity with
+in-memory administration remain open. The operator must not enable automatic
+token activation until these controls are implemented and tested. Tests for the
+new code must be executed in a Go 1.24+ environment.

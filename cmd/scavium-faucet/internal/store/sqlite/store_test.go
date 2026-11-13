@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 
@@ -1837,5 +1838,45 @@ func TestPendingTokenRegistrationDuplicateParity(t *testing.T) {
 	}
 	if audits != 0 {
 		t.Fatalf("duplicate created %d audit entries", audits)
+	}
+}
+
+func TestVerifiedTokenRegistrationAtomicAndDisabled(t *testing.T) {
+	store := openTempStore(t)
+	defer store.Close()
+	ctx := context.Background()
+	owner := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
+	now := time.Now().UTC()
+	reg := domain.FaucetTokenRegistration{ID: "verified-1", TokenID: "verified-erc20", Symbol: "EXM", Name: "Example", Type: domain.TokenTypeERC20, Address: contract, Decimals: 18, AmountWei: big.NewInt(100), OwnerAddress: owner, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
+	ev := chain.AuthorityEvidence{ChainID: 31337, Block: 50, Contract: contract, Signer: owner, Owner: owner, Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now}
+	bad := ev
+	bad.Owner = contract
+	if _, err := store.CreateVerifiedTokenRegistration(ctx, reg, bad); err == nil {
+		t.Fatal("mismatched authority accepted")
+	}
+	if _, err := store.GetTokenRegistration(ctx, reg.ID); err == nil {
+		t.Fatal("failed verification persisted")
+	}
+	got, err := store.CreateVerifiedTokenRegistration(ctx, reg, ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != domain.TokenRegistrationApproved {
+		t.Fatalf("status = %s", got.Status)
+	}
+	token, err := store.GetFaucetToken(ctx, reg.TokenID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if token.Enabled {
+		t.Fatal("verified registration must remain disabled until authority revalidation is enforced")
+	}
+	var count int
+	if err := store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_audit_logs WHERE action = 'token_registration_auto_approved' AND target = ?`, reg.ID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("audit count=%d err=%v", count, err)
+	}
+	if _, err := store.CreateVerifiedTokenRegistration(ctx, reg, ev); err == nil {
+		t.Fatal("duplicate accepted")
 	}
 }

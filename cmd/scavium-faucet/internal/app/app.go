@@ -87,6 +87,11 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 	}
 
 	readService := faucet.NewPersistentReadService(cfg, store, store, store)
+	if cfg.TokenAutoApprove {
+		if reader, ok := senderBundle.chainClient.(chain.AuthorityReader); ok {
+			readService.SetTokenAuthorityReader(reader)
+		}
+	}
 	readService.SetAbuseSignalRecorder(store)
 	readService.SetCampaignStore(store)
 	readService.SetRiskEngine(abuse.NewProgressiveEnforcer(cfg, store))

@@ -22,6 +22,7 @@ const (
 	EnvPublicBaseURL                        = "SCAVIUM_FAUCET_PUBLIC_BASE_URL"
 	EnvRPCURL                               = "SCAVIUM_FAUCET_RPC_URL"
 	EnvRPCSecondaryURLs                     = "SCAVIUM_FAUCET_RPC_SECONDARY_URLS"
+	EnvTokenAutoApprove                     = "SCAVIUM_FAUCET_TOKEN_AUTO_APPROVE"
 	EnvChainID                              = "SCAVIUM_FAUCET_CHAIN_ID"
 	EnvNetworkName                          = "SCAVIUM_FAUCET_NETWORK_NAME"
 	EnvSymbol                               = "SCAVIUM_FAUCET_SYMBOL"
@@ -104,6 +105,7 @@ type Config struct {
 	RPCURL                               string
 	RPCSecondaryURLs                     []string
 	ChainID                              int64
+	TokenAutoApprove                     bool
 	NetworkName                          string
 	Symbol                               string
 	Tokens                               []TokenConfig
@@ -180,6 +182,13 @@ func FromEnv(lookup func(string) string) (Config, error) {
 	cfg.Symbol = envOrDefault(lookup, EnvSymbol, cfg.Symbol)
 	cfg.ExplorerTxURL = envOrDefault(lookup, EnvExplorerTxURL, cfg.ExplorerTxURL)
 
+	if raw := strings.TrimSpace(lookup(EnvTokenAutoApprove)); raw != "" {
+		value, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s: %w", EnvTokenAutoApprove, err)
+		}
+		cfg.TokenAutoApprove = value
+	}
 	if raw := strings.TrimSpace(lookup(EnvChainID)); raw != "" {
 		chainID, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {

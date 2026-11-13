@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 
@@ -72,6 +73,7 @@ func dynamicTokenToConfig(token domain.FaucetTokenCatalogEntry) config.TokenConf
 // PersistentReadService implements ReadService using durable stores.
 type PersistentReadService struct {
 	modeMu          sync.RWMutex
+	authorityReader chain.AuthorityReader
 	cfg             config.Config
 	claims          domain.ClaimStore
 	queue           domain.QueueStore
@@ -82,6 +84,14 @@ type PersistentReadService struct {
 	campaigns       domain.CampaignStore
 	now             func() time.Time
 	generateClaimID func() (string, error)
+}
+
+// SetTokenAuthorityReader installs an operator-selected RPC reader. The registration
+// flow never accepts an RPC endpoint supplied by the requester.
+func (s *PersistentReadService) SetTokenAuthorityReader(reader chain.AuthorityReader) {
+	s.modeMu.Lock()
+	defer s.modeMu.Unlock()
+	s.authorityReader = reader
 }
 
 // NewPersistentReadService creates a SQLite-ready faucet read service.
@@ -1157,8 +1167,29 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 			return domain.FaucetTokenRegistration{}, err
 		}
 	}
+	var evidence *chain.AuthorityEvidence
+	if s.cfg.TokenAutoApprove {
+		s.modeMu.RLock()
+		reader := s.authorityReader
+		s.modeMu.RUnlock()
+		if reader != nil {
+			// A failure is not an authorization: retain the manual review path.
+			if verified, verifyErr := chain.VerifyERC20Owner(ctx, reader, s.cfg.ChainID, reg.Address, reg.OwnerAddress, s.cfg.MinConfirmations); verifyErr == nil &&
+				verified.Name == reg.Name && verified.Symbol == reg.Symbol && int(verified.Decimals) == reg.Decimals {
+				evidence = &verified
+			}
+		}
+	}
 	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
 		return domain.FaucetTokenRegistration{}, err
+	}
+	if evidence != nil {
+		if atomicStore, ok := s.claims.(interface {
+			CreateVerifiedTokenRegistration(context.Context, domain.FaucetTokenRegistration, chain.AuthorityEvidence) (domain.FaucetTokenRegistration, error)
+		}); ok {
+			return atomicStore.CreateVerifiedTokenRegistration(ctx, reg, *evidence)
+		}
+		// No atomic approval capability: never approve with a partial write.
 	}
 	// Prefer a single durable transaction over compensating deletes. A rollback
 	// after an audit failure is not safe under concurrent readers or writers.

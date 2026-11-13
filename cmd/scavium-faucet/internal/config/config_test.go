@@ -377,3 +377,27 @@ func TestConfigRejectsWildcardWalletAllowedOrigin(t *testing.T) {
 		t.Fatal("validate err = nil, want wildcard rejection")
 	}
 }
+
+func TestTokenAutoApproveExplicitOptIn(t *testing.T) {
+	cfg, err := FromEnv(func(string) string { return "" })
+	if err != nil || cfg.TokenAutoApprove {
+		t.Fatalf("auto approval default: %v, %v", cfg.TokenAutoApprove, err)
+	}
+	cfg, err = FromEnv(func(key string) string {
+		if key == EnvTokenAutoApprove {
+			return "true"
+		}
+		return ""
+	})
+	if err != nil || !cfg.TokenAutoApprove {
+		t.Fatalf("auto approval opt-in: %v, %v", cfg.TokenAutoApprove, err)
+	}
+	if _, err = FromEnv(func(key string) string {
+		if key == EnvTokenAutoApprove {
+			return "maybe"
+		}
+		return ""
+	}); err == nil {
+		t.Fatal("invalid opt-in accepted")
+	}
+}
