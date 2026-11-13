@@ -393,3 +393,13 @@ invoca la activación persistente para una campaña asociada a un ID reservado.
 
 **Validación pendiente:** ejecutar `go test -count=1 ./...` y `go test -race ./...`
 con Go >= 1.24. La verificación estática y el formato no sustituyen esos tests.
+
+### Iteración 28 — revalidación final antes del commit
+
+Las activaciones verificadas de tokens y campañas vuelven a comprobar el contexto
+(cancelación/timeout) y la vigencia de la evidencia **después de escribir la auditoría
+pero antes de confirmar la transacción**. Un bloqueo prolongado durante la escritura
+de auditoría ya no permite confirmar una autorización caducada; se revierte la
+activación junto con su auditoría. Se agregó una prueba de regresión del validador
+para evidencia fresca, caducada, futura y contexto cancelado. La prueba integral
+Go 1.24 y la validación `-race` siguen pendientes; no habilitar producción aún.

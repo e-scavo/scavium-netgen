@@ -50,8 +50,8 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if time.Since(evidence.VerifiedAt) > 30*time.Second {
-		return errors.New("authority evidence expired before commit")
+	if err := validateActivationEvidence(ctx, evidence); err != nil {
+		return err
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 1, updated_at = ? WHERE id = ? AND enabled = 0 AND updated_at = ? AND amount_wei = ? AND daily_budget_wei = ? AND source = ? AND metadata = ? AND token_type = 'erc20' AND lower(token_address) = lower(?) AND lower(owner_address) = lower(?) AND symbol = ? AND name = ? AND decimals = ? AND EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(owner_address) = lower(?) AND lower(token_address) = lower(?))`, formatTime(time.Now().UTC()), id, formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.OwnerAddress.Hex(), token.Address.Hex())
 	if err != nil {
@@ -68,6 +68,10 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_enable_authority_revalidated", actor, id, detail, formatTime(time.Now().UTC()))
 	if err != nil {
 		return fmt.Errorf("activation audit: %w", err)
+	}
+	// The audit insert may block; never commit a now-cancelled or stale grant.
+	if err := validateActivationEvidence(ctx, evidence); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -120,8 +124,8 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if time.Since(evidence.VerifiedAt) > 30*time.Second {
-		return errors.New("authority evidence expired before commit")
+	if err := validateActivationEvidence(ctx, evidence); err != nil {
+		return err
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 1, updated_at = ? WHERE id = ? AND token_id = ? AND enabled = 0 AND updated_at = ? AND name = ? AND scope = ? AND budget_wei = ? AND owner_address = ? AND starts_at IS ? AND ends_at IS ? AND (ends_at IS NULL OR julianday(ends_at) > julianday(?)) AND (starts_at IS NULL OR ends_at IS NULL OR julianday(starts_at) < julianday(ends_at)) AND EXISTS (SELECT 1 FROM faucet_tokens t JOIN token_registrations r ON r.token_id = t.id WHERE t.id = campaigns.token_id AND t.enabled = 1 AND t.updated_at = ? AND t.amount_wei = ? AND t.daily_budget_wei = ? AND t.source = ? AND t.metadata = ? AND t.token_type = 'erc20' AND lower(t.token_address) = lower(?) AND lower(t.owner_address) = lower(?) AND t.symbol = ? AND t.name = ? AND t.decimals = ? AND r.status = 'approved' AND r.reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(r.token_address) = lower(?) AND lower(r.owner_address) = lower(?))`, formatTime(time.Now().UTC()), campaignID, campaign.TokenID, formatTime(campaign.UpdatedAt), campaign.Name, string(campaign.Scope), bigString(campaign.BudgetWei), tokenAddressHex(campaign.OwnerAddress), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), formatTime(time.Now().UTC()), formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.Address.Hex(), token.OwnerAddress.Hex())
 	if err != nil {
@@ -139,5 +143,23 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 	if err != nil {
 		return fmt.Errorf("campaign activation audit: %w", err)
 	}
+	// The audit insert may block; never commit a now-cancelled or stale grant.
+	if err := validateActivationEvidence(ctx, evidence); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+// validateActivationEvidence is deliberately called inside the transaction both
+// before the state change and after writing the audit. A slow SQLite writer or
+// audit trigger must not turn expired on-chain evidence into an enabled grant.
+func validateActivationEvidence(ctx context.Context, evidence chain.AuthorityEvidence) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	age := time.Since(evidence.VerifiedAt)
+	if evidence.VerifiedAt.IsZero() || age < -5*time.Second || age > 30*time.Second {
+		return errors.New("authority evidence expired before commit")
+	}
+	return nil
 }

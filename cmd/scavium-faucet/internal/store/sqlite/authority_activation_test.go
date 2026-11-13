@@ -493,3 +493,20 @@ func TestVerifiedRegistrationCancelledBeforeWrite(t *testing.T) {
 		}
 	}
 }
+
+func TestActivationEvidenceRecheckedBeforeCommit(t *testing.T) {
+	fresh := chain.AuthorityEvidence{VerifiedAt: time.Now().UTC()}
+	if err := validateActivationEvidence(context.Background(), fresh); err != nil {
+		t.Fatalf("fresh evidence rejected: %v", err)
+	}
+	for _, at := range []time.Time{time.Time{}, time.Now().Add(-31 * time.Second), time.Now().Add(6 * time.Second)} {
+		if err := validateActivationEvidence(context.Background(), chain.AuthorityEvidence{VerifiedAt: at}); err == nil {
+			t.Fatalf("invalid evidence accepted: %v", at)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if !errors.Is(validateActivationEvidence(ctx, fresh), context.Canceled) {
+		t.Fatal("cancelled activation was not rejected")
+	}
+}
