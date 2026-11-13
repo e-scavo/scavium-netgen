@@ -244,3 +244,41 @@ func TestVerifyERC20AuthorityPolicy(t *testing.T) {
 		t.Fatalf("cancellation must fail closed: %v", err)
 	}
 }
+
+// The Ownable-to-AccessControl fallback must never obtain a second block tip
+// or use evidence from two different confirmation-delayed snapshots.
+type changingTipAuthorityMock struct {
+	*roleAuthorityMock
+	blockReads     int
+	observedBlocks []uint64
+}
+
+func (m *changingTipAuthorityMock) BlockNumber(context.Context) (uint64, error) {
+	m.blockReads++
+	return 100 + uint64(m.blockReads-1), nil
+}
+func (m *changingTipAuthorityMock) CallContract(ctx context.Context, msg ethereum.CallMsg, at *big.Int) ([]byte, error) {
+	m.observedBlocks = append(m.observedBlocks, at.Uint64())
+	return m.roleAuthorityMock.CallContract(ctx, msg, at)
+}
+func TestVerifyERC20AuthorityFallbackUsesOneConfirmedSnapshot(t *testing.T) {
+	signer := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
+	role := crypto.Keccak256Hash([]byte("TOKEN_REGISTRAR_ROLE"))
+	mock := &changingTipAuthorityMock{roleAuthorityMock: &roleAuthorityMock{
+		authorityMock:     authorityMock{chain: 31337, latest: 100, code: []byte{0x60}, owner: contract},
+		interfaceResponse: roleBool(1), roleResponse: roleBool(1),
+	}}
+	evidence, err := VerifyERC20Authority(context.Background(), mock, 31337, contract, signer, 12, role)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mock.blockReads != 1 || evidence.Block != 88 {
+		t.Fatalf("mixed authority snapshots: block reads=%d evidence=%d", mock.blockReads, evidence.Block)
+	}
+	for _, block := range mock.observedBlocks {
+		if block != 88 {
+			t.Fatalf("call at block %d instead of 88", block)
+		}
+	}
+}

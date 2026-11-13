@@ -41,9 +41,18 @@ type AuthorityEvidence struct {
 // role is a fallback. The role is never supplied by the registering wallet.
 // Both mechanisms fail closed and use the same trusted RPC and confirmations.
 func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int64, contract, signer common.Address, confirmations uint64, operatorRole common.Hash) (AuthorityEvidence, error) {
-	evidence, ownerErr := VerifyERC20Owner(ctx, rpc, chainID, contract, signer, confirmations)
+	// Resolve the trusted chain and confirmed block exactly once. A fallback
+	// must not silently switch snapshots if the chain advances between calls.
+	base, at, err := verifyERC20AuthorityBase(ctx, rpc, chainID, contract, signer, confirmations)
+	if err != nil {
+		return AuthorityEvidence{}, err
+	}
+	owner, ownerErr := verifyOwnerAt(ctx, rpc, contract, signer, at)
 	if ownerErr == nil {
-		return evidence, nil
+		base.Owner = owner
+		base.Mechanism = "owner()"
+		base.VerifiedAt = time.Now().UTC()
+		return base, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return AuthorityEvidence{}, err
@@ -51,11 +60,13 @@ func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int6
 	if operatorRole == (common.Hash{}) {
 		return AuthorityEvidence{}, ownerErr
 	}
-	evidence, roleErr := VerifyERC20Role(ctx, rpc, chainID, contract, signer, confirmations, operatorRole)
-	if roleErr != nil {
-		return AuthorityEvidence{}, fmt.Errorf("owner authority: %v; configured role authority: %w", ownerErr, roleErr)
+	if err := verifyRoleAt(ctx, rpc, contract, signer, at, operatorRole); err != nil {
+		return AuthorityEvidence{}, fmt.Errorf("owner authority: %v; configured role authority: %w", ownerErr, err)
 	}
-	return evidence, nil
+	base.Owner = signer
+	base.Mechanism = "access_control:" + operatorRole.Hex()
+	base.VerifiedAt = time.Now().UTC()
+	return base, nil
 }
 
 // VerifyERC20Owner returns evidence only for a positive, unambiguous owner()
@@ -72,32 +83,38 @@ func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, c
 	if err != nil {
 		return AuthorityEvidence{}, err
 	}
-	selector := crypto.Keccak256([]byte("owner()"))[:4]
-	output, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: selector}, at)
+	owner, err := verifyOwnerAt(ctx, rpc, contract, signer, at)
 	if err != nil {
-		return AuthorityEvidence{}, fmt.Errorf("owner call: %w", err)
-	}
-	if len(output) != 32 {
-		return AuthorityEvidence{}, errors.New("invalid owner ABI response")
-	}
-	for _, b := range output[:12] {
-		if b != 0 {
-			return AuthorityEvidence{}, errors.New("noncanonical owner ABI response")
-		}
-	}
-	owner := common.BytesToAddress(output[12:])
-	if owner == (common.Address{}) || owner != signer {
-		return AuthorityEvidence{}, errors.New("signer is not verified contract owner")
-	}
-	// Some RPC implementations may return a response after context cancellation.
-	// Never turn such a response into authorization evidence.
-	if err := ctx.Err(); err != nil {
 		return AuthorityEvidence{}, err
 	}
 	base.Owner = owner
 	base.Mechanism = "owner()"
 	base.VerifiedAt = time.Now().UTC()
 	return base, nil
+}
+
+func verifyOwnerAt(ctx context.Context, rpc AuthorityReader, contract, signer common.Address, at *big.Int) (common.Address, error) {
+	selector := crypto.Keccak256([]byte("owner()"))[:4]
+	output, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: selector}, at)
+	if err != nil {
+		return common.Address{}, fmt.Errorf("owner call: %w", err)
+	}
+	if len(output) != 32 {
+		return common.Address{}, errors.New("invalid owner ABI response")
+	}
+	for _, b := range output[:12] {
+		if b != 0 {
+			return common.Address{}, errors.New("noncanonical owner ABI response")
+		}
+	}
+	owner := common.BytesToAddress(output[12:])
+	if owner == (common.Address{}) || owner != signer {
+		return common.Address{}, errors.New("signer is not verified contract owner")
+	}
+	if err := ctx.Err(); err != nil {
+		return common.Address{}, err
+	}
+	return owner, nil
 }
 
 // verifyERC20AuthorityBase performs the shared network, code, proxy and
@@ -207,6 +224,19 @@ func VerifyERC20Role(ctx context.Context, rpc AuthorityReader, chainID int64, co
 	if err != nil {
 		return AuthorityEvidence{}, err
 	}
+	if err := verifyRoleAt(ctx, rpc, contract, signer, at, role); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	base.Owner = signer
+	base.Mechanism = "access_control:" + role.Hex()
+	base.VerifiedAt = time.Now().UTC()
+	return base, nil
+}
+
+func verifyRoleAt(ctx context.Context, rpc AuthorityReader, contract, signer common.Address, at *big.Int, role common.Hash) error {
+	if role == (common.Hash{}) {
+		return errors.New("default admin role cannot authorize token registration")
+	}
 	// ERC-165 requires positive support for ERC-165 itself and a negative
 	// answer for the reserved invalid interface ID. Checking only the
 	// AccessControl ID would accept contracts that blindly return true.
@@ -223,10 +253,10 @@ func VerifyERC20Role(ctx context.Context, rpc AuthorityReader, chainID int64, co
 		copy(supports[4:8], check.id[:])
 		response, callErr := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: supports}, at)
 		if callErr != nil {
-			return AuthorityEvidence{}, fmt.Errorf("ERC165 interface check: %w", callErr)
+			return fmt.Errorf("ERC165 interface check: %w", callErr)
 		}
 		if !canonicalBool(response, check.want) {
-			return AuthorityEvidence{}, errors.New("ERC165/AccessControl interface not positively verified")
+			return errors.New("ERC165/AccessControl interface not positively verified")
 		}
 	}
 	data := make([]byte, 4+32+32)
@@ -235,18 +265,15 @@ func VerifyERC20Role(ctx context.Context, rpc AuthorityReader, chainID int64, co
 	copy(data[4+32+12:], signer.Bytes())
 	response, err = rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: data}, at)
 	if err != nil {
-		return AuthorityEvidence{}, fmt.Errorf("hasRole: %w", err)
+		return fmt.Errorf("hasRole: %w", err)
 	}
 	if !canonicalTrue(response) {
-		return AuthorityEvidence{}, errors.New("signer lacks allowlisted AccessControl role")
+		return errors.New("signer lacks allowlisted AccessControl role")
 	}
 	if err := ctx.Err(); err != nil {
-		return AuthorityEvidence{}, err
+		return err
 	}
-	base.Owner = signer
-	base.Mechanism = "access_control:" + role.Hex()
-	base.VerifiedAt = time.Now().UTC()
-	return base, nil
+	return nil
 }
 
 func canonicalTrue(response []byte) bool { return canonicalBool(response, true) }

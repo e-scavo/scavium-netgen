@@ -196,3 +196,14 @@ Los bloqueos SQLite de `UpdateCampaign` y `SetCampaignEnabled` ahora devuelven `
 ### Iteración acumulativa 11 — respuestas de storage fail-closed
 
 La inspección de slots EIP-1967 ahora exige una palabra EVM de **32 bytes exactos** en cada respuesta `eth_getStorageAt`. Una respuesta RPC vacía, truncada o sobredimensionada se considera evidencia insuficiente y deriva a revisión manual, en vez de interpretarse como un slot cero. Se incorpora regresión de respuesta truncada. Esto **no** implementa todavía la revalidación transaccional necesaria para activar tokens y campañas.
+
+### Iteración 12 — snapshot único para política Ownable/AccessControl
+
+`VerifyERC20Authority` obtiene ChainID, altura confirmada, código, slots proxy y
+metadatos ERC20 una sola vez. La verificación `owner()` y el fallback al rol
+configurado se ejecutan contra el **mismo bloque confirmado**, sin repetir
+`BlockNumber()` ni cambiar el punto de observación entre mecanismos. Las APIs
+individuales `VerifyERC20Owner` y `VerifyERC20Role` conservan su comportamiento.
+Se agregó una regresión con un RPC simulado cuya altura cambia en cada lectura.
+La revalidación transaccional para habilitación de tokens y campañas sigue
+pendiente; esta mejora no debe interpretarse como habilitación de ese flujo.
