@@ -136,6 +136,125 @@ paths:
       summary: Build metadata
       responses:
         '200': { description: Version metadata }
+  /api/v1/admin/dashboard:
+    get:
+      security: [ { bearerAuth: [] } ]
+      summary: Read operator dashboard
+      responses:
+        '200': { description: Dashboard snapshot }
+  /api/v1/admin/queue:
+    get:
+      security: [ { bearerAuth: [] } ]
+      summary: Read operator queue
+      responses:
+        '200': { description: Queue snapshot }
+  /api/v1/admin/queue/retry:
+    post:
+      security: [ { bearerAuth: [] } ]
+      summary: Retry queued claim by id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+      responses:
+        '200': { description: Retry accepted }
+  /api/v1/admin/queue/cancel:
+    post:
+      security: [ { bearerAuth: [] } ]
+      summary: Cancel queued claim by id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+      responses:
+        '200': { description: Cancellation accepted }
+  /api/v1/admin/claims:
+    get:
+      security: [ { bearerAuth: [] } ]
+      summary: List operator-visible claims
+      responses:
+        '200': { description: Claims list }
+  /api/v1/admin/claim/{id}:
+    get:
+      security: [ { bearerAuth: [] } ]
+      summary: Read claim by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Claim detail }
+        '404': { description: Claim not found }
+  /api/v1/admin/claim/{id}/retry:
+    post:
+      security: [ { bearerAuth: [] } ]
+      summary: Retry claim by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Retry accepted }
+  /api/v1/admin/claim/{id}/cancel:
+    post:
+      security: [ { bearerAuth: [] } ]
+      summary: Cancel claim by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Cancellation accepted }
+  /api/v1/admin/faucet/mode:
+    post:
+      security: [ { bearerAuth: [] } ]
+      summary: Set faucet operating mode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { type: string, enum: [active, paused, maintenance] }
+      responses:
+        '200': { description: Mode updated }
+  /api/v1/admin/blocklist:
+    get:
+      security: [ { bearerAuth: [] } ]
+      summary: List blocked entries
+      responses:
+        '200': { description: Blocklist entries }
+    post:
+      security: [ { bearerAuth: [] } ]
+      summary: Add blocklist entry
+      responses:
+        '201': { description: Entry blocked }
+    delete:
+      security: [ { bearerAuth: [] } ]
+      summary: Remove blocklist entry by query parameters
+      responses:
+        '200': { description: Entry unblocked }
+  /api/v1/admin/audit:
+    get:
+      security: [ { bearerAuth: [] } ]
+      summary: List administrative audit entries
+      responses:
+        '200': { description: Audit entries }
   /api/v1/admin/metrics:
     get:
       security: [ { bearerAuth: [] } ]

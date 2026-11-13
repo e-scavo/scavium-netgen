@@ -37,6 +37,8 @@ The following entries mean **implementation located and linked in source**, not 
 
 **Iteration 2:** API reference now documents both authenticated verified-activation operations, expected status codes and trusted-operator inputs. Configuration reference now documents `SCAVIUM_FAUCET_TOKEN_AUTO_APPROVE` (default `false`) and `SCAVIUM_FAUCET_TOKEN_AUTHORITY_ROLE` (optional, nonzero). Roadmap header no longer conflates implemented baseline with complete static acceptance. These were **documentation parity gaps**, not newly discovered missing Go handlers.
 
+**Iteration 3 (HTTP contract sweep):** Compared `internal/httpapi/handler.go` route registration and administrative dispatch branches with OpenAPI. Eleven previously undocumented administrative route patterns were added: dashboard, queue, queue retry/cancel, claims, claim detail/retry/cancel, faucet mode, blocklist, and audit. The OpenAPI additions describe observed handler methods and do not alter Go behavior. Further detailed schema/error parity remains open.
+
 ## Copilot adjudication
 
 - The first Copilot report's `config_change_logs` critical defect is **not established by PhaseX requirements**: the invariants require transactional audit of runtime mutations, not process environment edits managed externally. Do not add a configuration mutation API or audit table without a separately approved requirement.
@@ -55,4 +57,4 @@ No live tests, Wallet changes or production configuration edits are requested fo
 
 ## Current decision
 
-**NOT CLOSED.** This iteration expands static traceability and corrects two additional documentation gaps. It does not claim a completed exhaustive code audit or an implementation-level 100% certificate. This cumulative bundle can remain unapplied while further internal source review proceeds; no VPS deployment is needed for documentation-only changes.
+**NOT CLOSED.** This cumulative iteration expands static traceability and corrects additional administrative OpenAPI route omissions. It does not claim a completed exhaustive code audit or an implementation-level 100% certificate. This cumulative bundle can remain unapplied while further internal source review proceeds; no VPS deployment is needed for documentation-only changes.
