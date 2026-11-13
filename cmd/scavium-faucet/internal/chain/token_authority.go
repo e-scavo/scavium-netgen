@@ -160,16 +160,27 @@ func VerifyERC20Role(ctx context.Context, rpc AuthorityReader, chainID int64, co
 	if err != nil {
 		return AuthorityEvidence{}, err
 	}
-	// AccessControl ERC165 interface id = 0x7965db0b. Verify the claimed
-	// interface before trusting hasRole(), and require canonical ABI bools.
-	supports := append(crypto.Keccak256([]byte("supportsInterface(bytes4)"))[:4:4], make([]byte, 32)...)
-	copy(supports[4:8], []byte{0x79, 0x65, 0xdb, 0x0b})
-	response, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: supports}, at)
-	if err != nil {
-		return AuthorityEvidence{}, fmt.Errorf("access control interface: %w", err)
-	}
-	if !canonicalTrue(response) {
-		return AuthorityEvidence{}, errors.New("AccessControl interface not positively verified")
+	// ERC-165 requires positive support for ERC-165 itself and a negative
+	// answer for the reserved invalid interface ID. Checking only the
+	// AccessControl ID would accept contracts that blindly return true.
+	for _, check := range []struct {
+		id   [4]byte
+		want bool
+	}{
+		{[4]byte{0x01, 0xff, 0xc9, 0xa7}, true},
+		{[4]byte{0xff, 0xff, 0xff, 0xff}, false},
+		{[4]byte{0x79, 0x65, 0xdb, 0x0b}, true},
+	} {
+		supports := make([]byte, 4+32)
+		copy(supports[:4], crypto.Keccak256([]byte("supportsInterface(bytes4)"))[:4])
+		copy(supports[4:8], check.id[:])
+		response, callErr := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: supports}, at)
+		if callErr != nil {
+			return AuthorityEvidence{}, fmt.Errorf("ERC165 interface check: %w", callErr)
+		}
+		if !canonicalBool(response, check.want) {
+			return AuthorityEvidence{}, errors.New("ERC165/AccessControl interface not positively verified")
+		}
 	}
 	data := make([]byte, 4+32+32)
 	copy(data, crypto.Keccak256([]byte("hasRole(bytes32,address)"))[:4])
@@ -191,8 +202,14 @@ func VerifyERC20Role(ctx context.Context, rpc AuthorityReader, chainID int64, co
 	return base, nil
 }
 
-func canonicalTrue(response []byte) bool {
-	if len(response) != 32 || response[31] != 1 {
+func canonicalTrue(response []byte) bool { return canonicalBool(response, true) }
+
+func canonicalBool(response []byte, want bool) bool {
+	expected := byte(0)
+	if want {
+		expected = 1
+	}
+	if len(response) != 32 || response[31] != expected {
 		return false
 	}
 	for _, b := range response[:31] {

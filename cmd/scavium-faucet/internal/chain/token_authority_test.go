@@ -107,14 +107,21 @@ func TestVerifyERC20OwnerRejectsCanceledContext(t *testing.T) {
 
 type roleAuthorityMock struct {
 	authorityMock
-	interfaceResponse []byte
-	roleResponse      []byte
-	calls             [][]byte
+	interfaceResponse        []byte
+	invalidInterfaceResponse []byte
+	roleResponse             []byte
+	calls                    [][]byte
 }
 
 func (m *roleAuthorityMock) CallContract(ctx context.Context, msg ethereum.CallMsg, at *big.Int) ([]byte, error) {
 	if len(msg.Data) >= 4 && bytes.Equal(msg.Data[:4], crypto.Keccak256([]byte("supportsInterface(bytes4)"))[:4]) {
 		m.calls = append(m.calls, append([]byte(nil), msg.Data...))
+		if bytes.Equal(msg.Data[4:8], []byte{0xff, 0xff, 0xff, 0xff}) {
+			if m.invalidInterfaceResponse != nil {
+				return m.invalidInterfaceResponse, nil
+			}
+			return roleBool(0), nil
+		}
 		return m.interfaceResponse, nil
 	}
 	if len(msg.Data) >= 4 && bytes.Equal(msg.Data[:4], crypto.Keccak256([]byte("hasRole(bytes32,address)"))[:4]) {
@@ -135,10 +142,10 @@ func TestVerifyERC20Role(t *testing.T) {
 	}
 	m := newMock()
 	ev, err := VerifyERC20Role(context.Background(), m, 31337, contract, signer, 12, role)
-	if err != nil || ev.Block != 88 || ev.Mechanism != "access_control:"+role.Hex() || ev.Owner != signer || len(m.calls) != 2 {
+	if err != nil || ev.Block != 88 || ev.Mechanism != "access_control:"+role.Hex() || ev.Owner != signer || len(m.calls) != 4 {
 		t.Fatalf("positive role verification: %+v, %v, calls=%d", ev, err, len(m.calls))
 	}
-	if !bytes.Equal(m.calls[1][4:36], role[:]) || !bytes.Equal(m.calls[1][48:68], signer.Bytes()) {
+	if !bytes.Equal(m.calls[3][4:36], role[:]) || !bytes.Equal(m.calls[3][48:68], signer.Bytes()) {
 		t.Fatal("role call not bound to trusted role and wallet signer")
 	}
 	for _, tc := range []struct {
@@ -148,6 +155,8 @@ func TestVerifyERC20Role(t *testing.T) {
 	}{
 		{"default admin forbidden", nil, common.Hash{}},
 		{"missing interface", func(m *roleAuthorityMock) { m.interfaceResponse = roleBool(0) }, role},
+		{"invalid ERC165 interface accepted", func(m *roleAuthorityMock) { m.invalidInterfaceResponse = roleBool(1) }, role},
+		{"invalid ERC165 response", func(m *roleAuthorityMock) { m.invalidInterfaceResponse = []byte{1} }, role},
 		{"missing role", func(m *roleAuthorityMock) { m.roleResponse = roleBool(0) }, role},
 		{"malformed interface", func(m *roleAuthorityMock) { m.interfaceResponse = []byte{1} }, role},
 		{"noncanonical bool", func(m *roleAuthorityMock) { m.roleResponse = roleBool(2) }, role},

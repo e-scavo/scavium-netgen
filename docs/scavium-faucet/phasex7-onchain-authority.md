@@ -146,3 +146,14 @@ fresh authority revalidation. The separate reason improves auditability and
 prevents future policy decisions from accidentally treating role grants as owner
 grants. A regression test exercises all activation paths for role approvals.
 This does not implement privileged-operation revalidation or enable activation.
+
+## Consolidated iteration 6 — ERC-165 fail-closed validation
+
+Role verification now checks the ERC-165 interface itself (`0x01ffc9a7`),
+requires the reserved invalid interface (`0xffffffff`) to return canonical
+`false`, and requires the AccessControl interface (`0x7965db0b`) to return
+canonical `true`, before calling `hasRole`. This rejects contracts that
+indiscriminately answer `true` to interface queries. It is an additional
+verification guard, **not** privileged-operation revalidation. Tokens approved
+by either automatic mechanism remain disabled until a separately implemented
+and tested revalidation/activation path exists.
