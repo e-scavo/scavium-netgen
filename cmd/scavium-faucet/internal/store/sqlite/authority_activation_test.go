@@ -355,3 +355,44 @@ func TestRevalidateAndEnableCampaignRejectsExpiredSchedule(t *testing.T) {
 		t.Fatalf("unexpected audit count=%d err=%v", count, err)
 	}
 }
+
+// The activation transaction must independently enforce the schedule. A
+// concurrent/legacy writer can change the expiry without bumping updated_at;
+// the pre-RPC schedule check alone is not a sufficient commit-time guard.
+func TestRevalidateAndEnableCampaignRejectsExpiryChangedDuringRPC(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	baseRPC := activationRPC{owner: owner, chainID: 31337}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", baseRPC, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	future := now.Add(time.Hour)
+	campaign := domain.Campaign{ID: "expiring-during-rpc", Name: "Expiring", TokenID: id, Scope: domain.CampaignScopePublic, Enabled: false, EndsAt: &future, CreatedAt: now, UpdatedAt: now}
+	if _, err := s.CreateCampaign(ctx, campaign); err != nil {
+		t.Fatal(err)
+	}
+	changed := false
+	rpc := activationRPC{owner: owner, chainID: 31337, onCall: func() {
+		if changed {
+			return
+		}
+		changed = true
+		if _, err := s.db.ExecContext(ctx, `UPDATE campaigns SET ends_at = ? WHERE id = ?`, formatTime(time.Now().Add(-time.Minute)), campaign.ID); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	if err := s.RevalidateAndEnableCampaign(ctx, campaign.ID, "operator", rpc, 31337, 2, common.Hash{}); err == nil {
+		t.Fatal("expired campaign activated after schedule changed during RPC")
+	}
+	got, err := s.GetCampaign(ctx, campaign.ID)
+	if err != nil || got.Enabled {
+		t.Fatalf("campaign enabled: %+v %v", got, err)
+	}
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action = 'campaign_enable_authority_revalidated' AND target = ?`, campaign.ID).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("audit count=%d err=%v", count, err)
+	}
+}

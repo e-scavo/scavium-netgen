@@ -312,3 +312,16 @@ in-memory; no desplegar este acumulativo en producción hasta esa validación.
   cannot create a successful activation audit entry.
 - These changes do **not** certify the whole phase. Go 1.24 test execution and
   full in-memory/SQLite parity remain pending.
+
+### Iteration 22 — campaign schedule commit-time guard
+
+Verified campaign activation now rechecks schedule validity in the same SQLite
+`UPDATE` that enables the campaign. The guard rejects expired campaigns and
+invalid start/end ordering even if a concurrent or legacy writer changes the
+schedule during the RPC verification without updating `updated_at`. The
+activation audit remains in the same transaction, and a failed update rolls
+back without an activation-success audit. A regression test mutates `ends_at`
+during the mocked RPC call while intentionally preserving the revision.
+
+This is a targeted concurrency fix, **not** evidence of complete PhaseX.7
+acceptance. Go 1.24 compilation and end-to-end execution remain required.
