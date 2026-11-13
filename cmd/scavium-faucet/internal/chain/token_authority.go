@@ -263,7 +263,7 @@ func verifyRoleAt(ctx context.Context, rpc AuthorityReader, contract, signer com
 	copy(data, crypto.Keccak256([]byte("hasRole(bytes32,address)"))[:4])
 	copy(data[4:36], role[:])
 	copy(data[4+32+12:], signer.Bytes())
-	response, err = rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: data}, at)
+	response, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: data}, at)
 	if err != nil {
 		return fmt.Errorf("hasRole: %w", err)
 	}

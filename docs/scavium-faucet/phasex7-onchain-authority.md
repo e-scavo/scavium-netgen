@@ -456,3 +456,41 @@ Repeated disables do not manufacture successful audit events. Legacy non-SQLite
 stores retain their existing fallback behavior. A SQLite trigger-based regression
 test covers rollback, success, and duplicate rejection. Execution of the Go
 suite remains required before production rollout.
+
+### Iteración 35 — protección de campañas ante escrituras directas
+
+Las escrituras directas `SetFaucetTokenEnabled(false)` y `UpdateFaucetToken` que
+intentan deshabilitar un token con campañas habilitadas ahora fallan cerradas
+mediante una condición SQL atómica. La operación administrativa
+`DisableTokenWithAudit` sigue siendo el camino permitido: deshabilita token y
+campañas dependientes con auditoría en una sola transacción. Se agregó una
+regresión que cubre ambas rutas directas y la cascada transaccional.
+
+**Validación pendiente:** ejecutar las pruebas Go 1.24+ (incluyendo `-race`)
+y revisar la totalidad de los caminos de escritura de catálogo y campañas.
+
+### Auditoría de integración sobre impl22 (13-11-2026)
+
+Se corrigió un error de compilación en `internal/chain/token_authority.go`:
+`verifyRoleAt` invocaba `CallContract` usando `response, err =` sin que
+ambas variables estuvieran declaradas en el ámbito. Se cambió a declaración
+local `response, err :=` para la consulta `hasRole`.
+
+Validación efectuada sobre el ZIP completo `scavium-netgen-phaseX.impl22.zip`:
+la extracción e integridad ZIP son correctas; todos los archivos Go del
+faucet pasan el análisis sintáctico/formato de `gofmt -e` sin diferencias.
+**No equivale a compilar ni aprobar las pruebas**: el entorno de revisión
+cuenta con Go 1.23.2 y no tiene en caché las dependencias de Go 1.24.
+
+Antes de considerar PhaseX.7 completa se requiere, en un entorno Go 1.24+
+con dependencias disponibles, ejecutar desde la raíz del repositorio:
+
+```bash
+go test -count=1 ./...
+go test -race -count=1 ./cmd/scavium-faucet/...
+```
+
+No se debe usar `go test ./... count=1`: `count=1` se interpreta como
+un paquete; el flag correcto lleva guion y se ubica antes de `./...`.
+Corregir y repetir cualquier fallo de compilación, tests o carrera antes de
+habilitar producción. La certificación funcional sigue pendiente.
