@@ -1167,6 +1167,11 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 			return domain.FaucetTokenRegistration{}, err
 		}
 	}
+	// Authenticate the wallet before any expensive chain RPC calls. An unauthenticated
+	// requester must not be able to use the registration endpoint as an RPC amplifier.
+	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	var evidence *chain.AuthorityEvidence
 	if s.cfg.TokenAutoApprove {
 		s.modeMu.RLock()
@@ -1179,9 +1184,6 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 				evidence = &verified
 			}
 		}
-	}
-	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
-		return domain.FaucetTokenRegistration{}, err
 	}
 	if evidence != nil {
 		if atomicStore, ok := s.claims.(interface {

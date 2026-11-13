@@ -68,3 +68,13 @@ No automatic approval is enabled; PhaseX.7 remains incomplete. An ERC20 metadata
 response and matching `owner()` are necessary but not sufficient authorization
 for production auto-approval. The existing primitive is not a proof of full
 ERC20 behavior or all proxy patterns.
+
+## Impl21 audit: authentication before RPC
+
+The persistent Wallet registration path now validates and consumes its one-use
+wallet proof **before** initiating expensive trusted-RPC authority verification.
+Malformed/unauthenticated requests cannot use registration as an RPC amplifier.
+The positive owner() path still requires operator opt-in and stores newly
+approved tokens disabled. This change does **not** complete authority
+revalidation, AccessControl role policy, in-memory parity, or full end-to-end
+PhaseX.7 acceptance.

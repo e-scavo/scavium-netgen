@@ -13,6 +13,7 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 
+	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 )
 
@@ -1493,5 +1494,41 @@ func TestInMemoryReadServiceRejectsNativeWalletRegistrationBeforeProof(t *testin
 	var claimErr *ClaimError
 	if !errors.As(err, &claimErr) || claimErr.Reason != "invalid_token_registration" {
 		t.Fatalf("error = %v, want invalid_token_registration before wallet proof", err)
+	}
+}
+
+// PhaseX.7: unauthenticated submissions must never reach the trusted RPC.
+type failIfCalledAuthorityReader struct{}
+
+func (failIfCalledAuthorityReader) ChainID(context.Context) (*big.Int, error) {
+	panic("unauthenticated RPC ChainID")
+}
+func (failIfCalledAuthorityReader) BlockNumber(context.Context) (uint64, error) {
+	panic("unauthenticated RPC BlockNumber")
+}
+func (failIfCalledAuthorityReader) CodeAt(context.Context, common.Address, *big.Int) ([]byte, error) {
+	panic("unauthenticated RPC CodeAt")
+}
+func (failIfCalledAuthorityReader) StorageAt(context.Context, common.Address, common.Hash, *big.Int) ([]byte, error) {
+	panic("unauthenticated RPC StorageAt")
+}
+func (failIfCalledAuthorityReader) CallContract(context.Context, ethereum.CallMsg, *big.Int) ([]byte, error) {
+	panic("unauthenticated RPC CallContract")
+}
+
+func TestPersistentTokenRegistrationAuthenticatesBeforeAuthorityRPC(t *testing.T) {
+	store := openPersistentTestStore(t, "")
+	defer store.Close()
+	cfg := persistentTestConfig()
+	cfg.TokenAutoApprove = true
+	service := newPersistentTestService(t, store, cfg, persistentTestNow())
+	service.SetTokenAuthorityReader(failIfCalledAuthorityReader{})
+	_, err := service.SubmitTokenRegistration(context.Background(), TokenRegistrationRequest{
+		OwnerAddress: persistentTestAddress(), TokenID: "rpc-before-proof", Symbol: "RPC", Name: "RPC token", Type: domain.TokenTypeERC20,
+		Address: common.HexToAddress("0x4444444444444444444444444444444444444444"), Decimals: 18,
+		AmountWei: big.NewInt(100), WalletChallengeID: "missing", WalletSignature: "0xdeadbeef",
+	})
+	if err == nil {
+		t.Fatal("expected invalid wallet proof")
 	}
 }
