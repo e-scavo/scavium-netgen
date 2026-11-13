@@ -36,6 +36,10 @@ var _ domain.CampaignStore = (*Store)(nil)
 // ErrNotFound reports that the requested record does not exist.
 var ErrNotFound = domain.ErrNotFound
 
+// ErrAuthorityRevalidationRequired prevents activation of automatically approved
+// wallet tokens until a fresh on-chain authority gate is implemented.
+var ErrAuthorityRevalidationRequired = errors.New("on-chain authority revalidation required before token activation")
+
 // Store persists faucet state in SQLite and implements the domain store contracts.
 type Store struct {
 	db *sql.DB
@@ -1950,7 +1954,7 @@ func (s *Store) DisableCampaign(ctx context.Context, id string) error {
 // admin service as a best-effort rollback primitive if durable audit writing
 // fails after a disable operation.
 func (s *Store) SetCampaignEnabled(ctx context.Context, id string, enabled bool) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ?`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id))
+	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason = 'verified_owner_onchain'))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled))
 	if err != nil {
 		return err
 	}
@@ -2347,12 +2351,30 @@ func (s *Store) CreateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 	return s.GetFaucetToken(ctx, token.ID)
 }
 
+// autoApprovedTokenActivationBlocked checks the durable registration decision,
+// not mutable token metadata. A wallet token must not become enabled based only
+// on authority evidence collected during its initial registration.
+func (s *Store) autoApprovedTokenActivationBlocked(ctx context.Context, id string) (bool, error) {
+	var blocked bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason = 'verified_owner_onchain')`, strings.TrimSpace(id)).Scan(&blocked)
+	return blocked, err
+}
+
 // UpdateFaucetToken replaces mutable metadata for a runtime-managed token.
 func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenCatalogEntry) (domain.FaucetTokenCatalogEntry, error) {
+	if token.Enabled {
+		blocked, err := s.autoApprovedTokenActivationBlocked(ctx, token.ID)
+		if err != nil {
+			return domain.FaucetTokenCatalogEntry{}, err
+		}
+		if blocked {
+			return domain.FaucetTokenCatalogEntry{}, ErrAuthorityRevalidationRequired
+		}
+	}
 	if token.UpdatedAt.IsZero() {
 		token.UpdatedAt = time.Now().UTC()
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = ?, metadata = ?, updated_at = ? WHERE id = ?`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID))
+	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = ?, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason = 'verified_owner_onchain'))`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled))
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
@@ -2399,7 +2421,16 @@ func (s *Store) ListFaucetTokens(ctx context.Context, includeDisabled bool, limi
 }
 
 func (s *Store) SetFaucetTokenEnabled(ctx context.Context, id string, enabled bool) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = ?, updated_at = ? WHERE id = ?`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id))
+	if enabled {
+		blocked, err := s.autoApprovedTokenActivationBlocked(ctx, id)
+		if err != nil {
+			return err
+		}
+		if blocked {
+			return ErrAuthorityRevalidationRequired
+		}
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason = 'verified_owner_onchain'))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled))
 	if err != nil {
 		return err
 	}

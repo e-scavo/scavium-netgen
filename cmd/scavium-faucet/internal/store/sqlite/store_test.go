@@ -1890,6 +1890,17 @@ func TestVerifiedTokenRegistrationAtomicAndDisabled(t *testing.T) {
 	if token.Enabled {
 		t.Fatal("verified registration must remain disabled until authority revalidation is enforced")
 	}
+	if err := store.SetFaucetTokenEnabled(ctx, reg.TokenID, true); !errors.Is(err, ErrAuthorityRevalidationRequired) {
+		t.Fatalf("auto-approved token activated without revalidation: %v", err)
+	}
+	token.Enabled = true
+	if _, err := store.UpdateFaucetToken(ctx, token); !errors.Is(err, ErrAuthorityRevalidationRequired) {
+		t.Fatalf("auto-approved token enabled through update: %v", err)
+	}
+	token.Enabled = false
+	if _, err := store.UpdateFaucetToken(ctx, token); err != nil {
+		t.Fatalf("disabled token update should remain possible: %v", err)
+	}
 	var count int
 	if err := store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_audit_logs WHERE action = 'token_registration_auto_approved' AND target = ?`, reg.ID).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("audit count=%d err=%v", count, err)

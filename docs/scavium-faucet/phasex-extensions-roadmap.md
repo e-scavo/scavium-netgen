@@ -305,3 +305,12 @@ defense-in-depth check and **does not** prove ownership has remained unchanged
 between the RPC observation and commit. Revalidation before privileged token
 activation/campaign operations, explicit role policies and full integration
 tests remain outstanding. PhaseX.7 is **not closed**.
+
+### PhaseX.7 impl18 audit: fail-closed token activation
+
+SQLite now refuses to enable tokens whose durable registration was auto-approved
+with `verified_owner_onchain`, both through `SetFaucetTokenEnabled` and full
+`UpdateFaucetToken`. Disabled updates and operator-managed tokens retain their
+existing behavior. This is a temporary safety gate, **not** ownership
+revalidation. PhaseX.7 remains OPEN until fresh authority verification is
+implemented before privileged operations, roles policy and integration tests.
