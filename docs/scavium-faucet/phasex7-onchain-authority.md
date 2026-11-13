@@ -222,3 +222,14 @@ HTTP endpoints. An authenticated, authorized admin service must supply the
 trusted RPC, chain ID, confirmation policy and role; no request may supply RPC
 or role values. No activation is enabled through existing admin routes yet.
 Tests against Go 1.24 and RPC mocks remain required before production use.
+
+### Iteration 14 — activation path regression coverage
+
+Added store-level tests exercising the real SQLite activation transactions with a
+mocked trusted chain reader: successful token activation and audit, wrong chain,
+RPC outage, ownership transfer, duplicate activation, campaign activation gated
+on an enabled token, and a concurrent identity mutation during on-chain reads.
+The tests explicitly assert fail-closed behavior and absence of activation audit
+for rejected identity changes. These tests have been added but **not executed**
+in the available Go 1.23 environment; the module requires Go 1.24. They do not
+substitute for authenticated HTTP/admin wiring or integration tests.

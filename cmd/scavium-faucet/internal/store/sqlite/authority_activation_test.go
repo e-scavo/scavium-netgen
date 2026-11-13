@@ -1,11 +1,78 @@
 package sqlite
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"math/big"
 	"testing"
+	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
+
+type activationRPC struct {
+	owner   common.Address
+	chainID int64
+	fail    bool
+	onCall  func()
+}
+
+func (m activationRPC) ChainID(context.Context) (*big.Int, error) {
+	if m.fail {
+		return nil, errors.New("RPC unavailable")
+	}
+	return big.NewInt(m.chainID), nil
+}
+func (m activationRPC) BlockNumber(context.Context) (uint64, error) { return 100, nil }
+func (m activationRPC) CodeAt(context.Context, common.Address, *big.Int) ([]byte, error) {
+	return []byte{0x60, 0x00}, nil
+}
+func (m activationRPC) StorageAt(context.Context, common.Address, common.Hash, *big.Int) ([]byte, error) {
+	return make([]byte, 32), nil
+}
+func (m activationRPC) CallContract(_ context.Context, msg ethereum.CallMsg, _ *big.Int) ([]byte, error) {
+	if m.onCall != nil {
+		m.onCall()
+	}
+	method := msg.Data[:4]
+	for _, item := range []struct{ sig, value string }{{"name()", "Example"}, {"symbol()", "EXM"}} {
+		if bytes.Equal(method, crypto.Keccak256([]byte(item.sig))[:4]) {
+			out := make([]byte, 96)
+			out[31] = 32
+			out[63] = byte(len(item.value))
+			copy(out[64:], item.value)
+			return out, nil
+		}
+	}
+	out := make([]byte, 32)
+	if bytes.Equal(method, crypto.Keccak256([]byte("decimals()"))[:4]) {
+		out[31] = 18
+	}
+	if bytes.Equal(method, crypto.Keccak256([]byte("owner()"))[:4]) {
+		copy(out[12:], m.owner.Bytes())
+	}
+	return out, nil
+}
+
+func setupActivationToken(t *testing.T, s *Store) (string, common.Address, common.Address) {
+	t.Helper()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
+	owner := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	reg := domain.FaucetTokenRegistration{ID: "activation-reg", TokenID: "activation-token", Symbol: "EXM", Name: "Example", Type: domain.TokenTypeERC20, Address: contract, Decimals: 18, AmountWei: big.NewInt(100), OwnerAddress: owner, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
+	evidence := chain.AuthorityEvidence{ChainID: 31337, Block: 90, Contract: contract, Signer: owner, Owner: owner, Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now}
+	if _, err := s.CreateVerifiedTokenRegistration(ctx, reg, evidence); err != nil {
+		t.Fatal(err)
+	}
+	return reg.TokenID, contract, owner
+}
 
 func TestVerifiedActivationRejectsMissingTrustedReader(t *testing.T) {
 	s := openTempStore(t)
@@ -15,5 +82,101 @@ func TestVerifiedActivationRejectsMissingTrustedReader(t *testing.T) {
 	}
 	if err := s.RevalidateAndEnableCampaign(context.Background(), "unknown", "operator", nil, 1, 2, common.Hash{}); err == nil {
 		t.Fatal("missing trusted reader accepted for campaign")
+	}
+}
+
+func TestRevalidateAndEnableTokenSuccessAndFailure(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	for _, tc := range []struct {
+		name  string
+		rpc   activationRPC
+		chain int64
+	}{{"RPC outage", activationRPC{owner: owner, chainID: 31337, fail: true}, 31337}, {"wrong chain", activationRPC{owner: owner, chainID: 31337}, 1}, {"ownership transfer", activationRPC{owner: common.HexToAddress("0x3333333333333333333333333333333333333333"), chainID: 31337}, 31337}} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := s.RevalidateAndEnableToken(ctx, id, "operator", tc.rpc, tc.chain, 2, common.Hash{}); err == nil {
+				t.Fatal("unexpected activation")
+			}
+			tok, err := s.GetFaucetToken(ctx, id)
+			if err != nil || tok.Enabled {
+				t.Fatalf("token changed: %+v %v", tok, err)
+			}
+		})
+	}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", activationRPC{owner: owner, chainID: 31337}, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	token, err := s.GetFaucetToken(ctx, id)
+	if err != nil || !token.Enabled {
+		t.Fatalf("token not enabled: %+v %v", token, err)
+	}
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action = 'token_enable_authority_revalidated' AND target = ?`, id).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("audit count=%d err=%v", count, err)
+	}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", activationRPC{owner: owner, chainID: 31337}, 31337, 2, common.Hash{}); err == nil {
+		t.Fatal("duplicate activation accepted")
+	}
+}
+
+func TestRevalidateAndEnableCampaignRequiresEnabledToken(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	now := time.Now().UTC()
+	campaign := domain.Campaign{ID: "activation-campaign", Name: "Activation", TokenID: id, Scope: domain.CampaignScopePublic, Enabled: false, CreatedAt: now, UpdatedAt: now}
+	if _, err := s.CreateCampaign(ctx, campaign); err != nil {
+		t.Fatal(err)
+	}
+	rpc := activationRPC{owner: owner, chainID: 31337}
+	if err := s.RevalidateAndEnableCampaign(ctx, campaign.ID, "operator", rpc, 31337, 2, common.Hash{}); err == nil {
+		t.Fatal("campaign enabled while token disabled")
+	}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RevalidateAndEnableCampaign(ctx, campaign.ID, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetCampaign(ctx, campaign.ID)
+	if err != nil || !got.Enabled {
+		t.Fatalf("campaign not enabled: %+v %v", got, err)
+	}
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action = 'campaign_enable_authority_revalidated' AND target = ?`, campaign.ID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("audit count=%d err=%v", count, err)
+	}
+}
+
+func TestRevalidateAndEnableTokenRejectsConcurrentIdentityChange(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	changed := false
+	rpc := activationRPC{owner: owner, chainID: 31337, onCall: func() {
+		if changed {
+			return
+		}
+		changed = true
+		// Simulate a concurrent database write while RPC is in flight. The
+		// activation UPDATE must compare the identity it actually verified.
+		if _, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = 'OTHER' WHERE id = ?`, id); err != nil {
+			t.Fatalf("concurrent write: %v", err)
+		}
+	}}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", rpc, 31337, 2, common.Hash{}); err == nil {
+		t.Fatal("changed token activated")
+	}
+	tok, err := s.GetFaucetToken(ctx, id)
+	if err != nil || tok.Enabled {
+		t.Fatalf("unexpected activation: %+v %v", tok, err)
+	}
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action = 'token_enable_authority_revalidated' AND target = ?`, id).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("unexpected audit count=%d err=%v", count, err)
 	}
 }
