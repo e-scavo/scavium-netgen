@@ -1858,6 +1858,24 @@ func TestVerifiedTokenRegistrationAtomicAndDisabled(t *testing.T) {
 	if _, err := store.GetTokenRegistration(ctx, reg.ID); err == nil {
 		t.Fatal("failed verification persisted")
 	}
+	stale := ev
+	stale.VerifiedAt = now.Add(-3 * time.Minute)
+	if _, err := store.CreateVerifiedTokenRegistration(ctx, reg, stale); err == nil {
+		t.Fatal("stale authority evidence accepted")
+	}
+	future := ev
+	future.VerifiedAt = now.Add(2 * time.Minute)
+	if _, err := store.CreateVerifiedTokenRegistration(ctx, reg, future); err == nil {
+		t.Fatal("future authority evidence accepted")
+	}
+	negativeBudget := reg
+	negativeBudget.DailyBudgetWei = big.NewInt(-1)
+	if _, err := store.CreateVerifiedTokenRegistration(ctx, negativeBudget, ev); err == nil {
+		t.Fatal("negative budget accepted by verified registration store")
+	}
+	if _, err := store.GetTokenRegistration(ctx, reg.ID); err == nil {
+		t.Fatal("invalid verified registrations must not persist")
+	}
 	got, err := store.CreateVerifiedTokenRegistration(ctx, reg, ev)
 	if err != nil {
 		t.Fatal(err)

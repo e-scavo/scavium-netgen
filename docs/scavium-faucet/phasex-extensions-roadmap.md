@@ -295,3 +295,13 @@ schema and expiry, full parity and security integration tests. PhaseX.7 is **OPE
 ### PhaseX.7 implementation checkpoint after impl16 audit
 
 The opt-in persistent SQLite registration path verifies ERC20 `owner()` and metadata against the configured RPC, and records an atomic approved registration, disabled catalog token and audit. The audit now includes verified ERC20 name, symbol and decimals as well as chain, block and authority. This does **not** complete PhaseX.7: authority must be revalidated before privileged token enablement and owner-scoped operations; explicit AccessControl role policies, evidence lifecycle, fallback parity and end-to-end security tests remain open. Do not enable automated token operations based solely on the initial approval.
+
+### Impl17 audit: bounded authority evidence at SQLite commit
+
+The verified-registration SQLite transaction now rejects authority evidence older
+than two minutes or more than thirty seconds in the future, as well as negative
+daily budgets, before inserting a registration, token or audit. This is a
+defense-in-depth check and **does not** prove ownership has remained unchanged
+between the RPC observation and commit. Revalidation before privileged token
+activation/campaign operations, explicit role policies and full integration
+tests remain outstanding. PhaseX.7 is **not closed**.

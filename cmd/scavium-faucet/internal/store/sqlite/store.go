@@ -2471,8 +2471,16 @@ func (s *Store) CreateVerifiedTokenRegistration(ctx context.Context, reg domain.
 		reg.OwnerAddress != evidence.Signer || reg.OwnerAddress != evidence.Owner ||
 		reg.Address != evidence.Contract || reg.Symbol != evidence.Symbol || reg.Name != evidence.Name ||
 		reg.Decimals != int(evidence.Decimals) || evidence.Mechanism != "owner()" || evidence.ChainID <= 0 ||
-		reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || evidence.VerifiedAt.IsZero() {
+		reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || evidence.VerifiedAt.IsZero() ||
+		(reg.DailyBudgetWei != nil && reg.DailyBudgetWei.Sign() < 0) ||
+		reg.Decimals < 0 || reg.Decimals > 36 {
 		return domain.FaucetTokenRegistration{}, errors.New("invalid verified token registration")
+	}
+	// Evidence is a short-lived authorization observation, not a permanent grant.
+	// Reject stale or future-dated evidence even when a caller bypasses the HTTP path.
+	age := time.Since(evidence.VerifiedAt)
+	if age < -30*time.Second || age > 2*time.Minute {
+		return domain.FaucetTokenRegistration{}, errors.New("stale verified token authority evidence")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
