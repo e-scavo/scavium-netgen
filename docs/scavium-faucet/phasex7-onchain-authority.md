@@ -282,3 +282,7 @@ have passed. Continue reviewing parity between in-memory and persistent modes.
 - Added a regression using a real second catalog token to cover this bypass.
 - These regressions require execution with Go 1.24 or later; the available
   runtime is Go 1.23.2, so this iteration is **not test-certified**.
+
+### Iteración 19 — prueba HTTP/SQLite/RPC de extremo a extremo
+
+Se incorporó `internal/httpapi/authority_activation_integration_test.go` con un almacén SQLite real, un RPC simulado y el handler HTTP autenticado. El caso comprueba rechazo ante caída del RPC sin habilitación, rechazo de campaña antes de habilitar su token, activación satisfactoria de ambos recursos y rechazo de activaciones duplicadas. La prueba utiliza el servicio administrativo persistente real, no un stub del servicio de activación. **La prueba está incorporada pero aún no ejecutada:** el entorno de generación tiene Go 1.23.2 y `go.mod` exige Go 1.24. No debe interpretarse como certificación de integración hasta que compile y pase con Go 1.24 o superior.
