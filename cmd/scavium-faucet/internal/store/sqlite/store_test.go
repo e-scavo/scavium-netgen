@@ -1958,11 +1958,11 @@ func TestAutoApprovedTokenCampaignCannotBeEnabledByCreateOrUpdate(t *testing.T) 
 		t.Fatalf("create disabled campaign: %v", err)
 	}
 	campaign.Enabled = true
-	if _, err := store.UpdateCampaign(ctx, campaign); err == nil {
-		t.Fatal("UpdateCampaign enabled an auto-approved token without revalidation")
+	if _, err := store.UpdateCampaign(ctx, campaign); !errors.Is(err, ErrAuthorityRevalidationRequired) {
+		t.Fatalf("UpdateCampaign error = %v, want revalidation required", err)
 	}
-	if err := store.SetCampaignEnabled(ctx, campaign.ID, true); err == nil {
-		t.Fatal("SetCampaignEnabled bypassed authority guard")
+	if err := store.SetCampaignEnabled(ctx, campaign.ID, true); !errors.Is(err, ErrAuthorityRevalidationRequired) {
+		t.Fatalf("SetCampaignEnabled error = %v, want revalidation required", err)
 	}
 	got, err := store.GetCampaign(ctx, campaign.ID)
 	if err != nil || got.Enabled {
@@ -2003,11 +2003,11 @@ func TestRoleApprovedTokenCannotBeActivatedWithoutRevalidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	campaign.Enabled = true
-	if _, err := store.UpdateCampaign(ctx, campaign); err == nil {
-		t.Fatal("role campaign enabled by update")
+	if _, err := store.UpdateCampaign(ctx, campaign); !errors.Is(err, ErrAuthorityRevalidationRequired) {
+		t.Fatalf("role campaign update error = %v, want revalidation required", err)
 	}
-	if err := store.SetCampaignEnabled(ctx, campaign.ID, true); err == nil {
-		t.Fatal("role campaign enabled directly")
+	if err := store.SetCampaignEnabled(ctx, campaign.ID, true); !errors.Is(err, ErrAuthorityRevalidationRequired) {
+		t.Fatalf("role campaign enable error = %v, want revalidation required", err)
 	}
 }
 

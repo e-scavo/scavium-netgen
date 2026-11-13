@@ -188,3 +188,7 @@ concurrent identity changes between validation and update. Operational fields
 remain editable while disabled; activation still requires a future fresh
 on-chain authority verification flow. The new regression test exercises both
 rejection and permitted operational updates. This does not close PhaseX.7.
+
+### Iteración 10 — Semántica de errores en activación protegida
+
+Los bloqueos SQLite de `UpdateCampaign` y `SetCampaignEnabled` ahora devuelven `ErrAuthorityRevalidationRequired` cuando existe una aprobación on-chain protegida, en lugar de confundirla con un recurso inexistente. Las comprobaciones de fallo de actualización de token distinguen asimismo revalidación, identidad inmutable y ausencia de registro. Los predicados SQL siguen siendo la barrera atómica; las lecturas posteriores solo clasifican el error. Se ampliaron las aserciones de regresión para ambos mecanismos. **No se habilita aún la activación tras revalidación**: permanece pendiente el circuito de evidencia fresca y commit transaccional.

@@ -1912,6 +1912,15 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {
+		if campaign.Enabled {
+			blocked, checkErr := s.autoApprovedTokenActivationBlocked(ctx, campaign.TokenID)
+			if checkErr != nil {
+				return domain.Campaign{}, checkErr
+			}
+			if blocked {
+				return domain.Campaign{}, ErrAuthorityRevalidationRequired
+			}
+		}
 		return domain.Campaign{}, ErrNotFound
 	}
 	return campaign, nil
@@ -1967,6 +1976,20 @@ func (s *Store) SetCampaignEnabled(ctx context.Context, id string, enabled bool)
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {
+		if enabled {
+			campaign, lookupErr := s.GetCampaign(ctx, id)
+			if lookupErr == nil {
+				blocked, checkErr := s.autoApprovedTokenActivationBlocked(ctx, campaign.TokenID)
+				if checkErr != nil {
+					return checkErr
+				}
+				if blocked {
+					return ErrAuthorityRevalidationRequired
+				}
+			} else if !errors.Is(lookupErr, ErrNotFound) {
+				return lookupErr
+			}
+		}
 		return ErrNotFound
 	}
 	return nil
@@ -2409,7 +2432,18 @@ func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 	n, _ := res.RowsAffected()
 	if n == 0 {
 		if _, lookupErr := s.GetFaucetToken(ctx, token.ID); lookupErr == nil {
+			if token.Enabled {
+				blocked, checkErr := s.autoApprovedTokenActivationBlocked(ctx, token.ID)
+				if checkErr != nil {
+					return domain.FaucetTokenCatalogEntry{}, checkErr
+				}
+				if blocked {
+					return domain.FaucetTokenCatalogEntry{}, ErrAuthorityRevalidationRequired
+				}
+			}
 			return domain.FaucetTokenCatalogEntry{}, ErrVerifiedTokenIdentityImmutable
+		} else if !errors.Is(lookupErr, ErrNotFound) {
+			return domain.FaucetTokenCatalogEntry{}, lookupErr
 		}
 		return domain.FaucetTokenCatalogEntry{}, ErrNotFound
 	}
@@ -2467,6 +2501,19 @@ func (s *Store) SetFaucetTokenEnabled(ctx context.Context, id string, enabled bo
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {
+		if enabled {
+			blocked, checkErr := s.autoApprovedTokenActivationBlocked(ctx, id)
+			if checkErr != nil {
+				return checkErr
+			}
+			if blocked {
+				if _, lookupErr := s.GetFaucetToken(ctx, id); lookupErr == nil {
+					return ErrAuthorityRevalidationRequired
+				} else if !errors.Is(lookupErr, ErrNotFound) {
+					return lookupErr
+				}
+			}
+		}
 		return ErrNotFound
 	}
 	return nil
