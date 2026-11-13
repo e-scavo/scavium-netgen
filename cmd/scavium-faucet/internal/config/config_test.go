@@ -401,3 +401,26 @@ func TestTokenAutoApproveExplicitOptIn(t *testing.T) {
 		t.Fatal("invalid opt-in accepted")
 	}
 }
+
+func TestTokenAuthorityRoleExplicitOperatorPolicy(t *testing.T) {
+	role := "0x" + strings.Repeat("a", 64)
+	cfg, err := FromEnv(func(key string) string {
+		if key == EnvTokenAuthorityRole {
+			return role
+		}
+		return ""
+	})
+	if err != nil || cfg.TokenAuthorityRole.Hex() != role {
+		t.Fatalf("configured role: %v, %v", cfg.TokenAuthorityRole, err)
+	}
+	for _, invalid := range []string{"0x" + strings.Repeat("0", 64), "0x1234", "0x" + strings.Repeat("g", 64), strings.Repeat("a", 64)} {
+		if _, err := FromEnv(func(key string) string {
+			if key == EnvTokenAuthorityRole {
+				return invalid
+			}
+			return ""
+		}); err == nil {
+			t.Fatalf("accepted invalid authority role %q", invalid)
+		}
+	}
+}

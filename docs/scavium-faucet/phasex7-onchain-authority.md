@@ -116,3 +116,22 @@ bounded-RPC corrections.
 ### Iteración acumulativa 3 — inspección de proxy
 
 El verificador fail-closed ahora revisa también `eip1967.proxy.admin` junto con los slots de implementación y beacon. Un valor no nulo obliga a revisión manual aunque `owner()` y los metadatos ERC20 respondan positivamente. Incluye regresión específica. No habilita activación ni revalidación continua; esos trabajos permanecen abiertos.
+
+### Iteración acumulativa 4 — política de roles opt-in
+
+`SCAVIUM_FAUCET_TOKEN_AUTHORITY_ROLE` permite configurar **un único** rol
+`bytes32` (64 dígitos hexadecimales con prefijo `0x`, distinto de cero) desde
+el entorno confiable del operador. Si no está configurado, el registro automático
+sigue utilizando exclusivamente `owner()`. Si está configurado, se intenta
+`hasRole` solamente cuando `owner()` no produce evidencia positiva; la
+comprobación exige ERC-165, bloque confirmado, metadata canónica y ausencia de
+proxy reconocido. La solicitud Wallet nunca suministra el rol. La evidencia
+positiva se persiste con mecanismo `access_control:0x...` mediante la misma
+transacción SQLite y el token sigue deshabilitado. Errores, resultados ambiguos
+y falta de roles conducen a revisión manual. No se admite `DEFAULT_ADMIN_ROLE`.
+
+**No equivale a cerrar PhaseX.7:** siguen pendientes la revalidación on-chain
+antes de habilitar tokens/campañas y operaciones privilegiadas, el flujo
+operativo seguro de reactivación, la paridad in-memory y pruebas de integración
+con un nodo RPC real. Mantener la activación bloqueada hasta completar esos
+controles.

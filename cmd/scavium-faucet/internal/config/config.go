@@ -23,6 +23,7 @@ const (
 	EnvRPCURL                               = "SCAVIUM_FAUCET_RPC_URL"
 	EnvRPCSecondaryURLs                     = "SCAVIUM_FAUCET_RPC_SECONDARY_URLS"
 	EnvTokenAutoApprove                     = "SCAVIUM_FAUCET_TOKEN_AUTO_APPROVE"
+	EnvTokenAuthorityRole                   = "SCAVIUM_FAUCET_TOKEN_AUTHORITY_ROLE"
 	EnvChainID                              = "SCAVIUM_FAUCET_CHAIN_ID"
 	EnvNetworkName                          = "SCAVIUM_FAUCET_NETWORK_NAME"
 	EnvSymbol                               = "SCAVIUM_FAUCET_SYMBOL"
@@ -106,6 +107,7 @@ type Config struct {
 	RPCSecondaryURLs                     []string
 	ChainID                              int64
 	TokenAutoApprove                     bool
+	TokenAuthorityRole                   common.Hash
 	NetworkName                          string
 	Symbol                               string
 	Tokens                               []TokenConfig
@@ -188,6 +190,15 @@ func FromEnv(lookup func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("%s: %w", EnvTokenAutoApprove, err)
 		}
 		cfg.TokenAutoApprove = value
+	}
+	if raw := strings.TrimSpace(lookup(EnvTokenAuthorityRole)); raw != "" {
+		if len(raw) != 66 || !strings.HasPrefix(raw, "0x") || !isAuthorityRoleHex(raw) {
+			return Config{}, fmt.Errorf("%s: expected nonzero 0x-prefixed 32-byte role hash", EnvTokenAuthorityRole)
+		}
+		cfg.TokenAuthorityRole = common.HexToHash(raw)
+		if cfg.TokenAuthorityRole == (common.Hash{}) {
+			return Config{}, fmt.Errorf("%s: DEFAULT_ADMIN_ROLE is not allowed", EnvTokenAuthorityRole)
+		}
 	}
 	if raw := strings.TrimSpace(lookup(EnvChainID)); raw != "" {
 		chainID, err := strconv.ParseInt(raw, 10, 64)
@@ -764,4 +775,17 @@ func splitCommaList(raw string) []string {
 		}
 	}
 	return values
+}
+
+// isAuthorityRoleHex enforces an exact 32-byte hex role without silent padding.
+func isAuthorityRoleHex(raw string) bool {
+	if len(raw) != 66 || !strings.HasPrefix(raw, "0x") {
+		return false
+	}
+	for _, ch := range raw[2:] {
+		if !((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F')) {
+			return false
+		}
+	}
+	return true
 }

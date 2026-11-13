@@ -1969,3 +1969,14 @@ func TestAutoApprovedTokenCampaignCannotBeEnabledByCreateOrUpdate(t *testing.T) 
 		t.Fatalf("campaign must remain disabled: %+v, %v", got, err)
 	}
 }
+
+func TestValidAuthorityRoleMechanism(t *testing.T) {
+	for _, mechanism := range []string{"", "owner()", "access_control:0x" + strings.Repeat("0", 64), "access_control:0x1234", "access_control:0x" + strings.Repeat("g", 64)} {
+		if validAuthorityRoleMechanism(mechanism) {
+			t.Fatalf("accepted invalid role mechanism %q", mechanism)
+		}
+	}
+	if !validAuthorityRoleMechanism("access_control:0x" + strings.Repeat("a", 64)) {
+		t.Fatal("rejected canonical non-default role mechanism")
+	}
+}

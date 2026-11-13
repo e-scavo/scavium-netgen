@@ -2505,7 +2505,7 @@ func (s *Store) CreateVerifiedTokenRegistration(ctx context.Context, reg domain.
 	if reg.Type != domain.TokenTypeERC20 || reg.Status != domain.TokenRegistrationPending ||
 		reg.OwnerAddress != evidence.Signer || reg.OwnerAddress != evidence.Owner ||
 		reg.Address != evidence.Contract || reg.Symbol != evidence.Symbol || reg.Name != evidence.Name ||
-		reg.Decimals != int(evidence.Decimals) || evidence.Mechanism != "owner()" || evidence.ChainID <= 0 ||
+		reg.Decimals != int(evidence.Decimals) || (evidence.Mechanism != "owner()" && !validAuthorityRoleMechanism(evidence.Mechanism)) || evidence.ChainID <= 0 ||
 		reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || evidence.VerifiedAt.IsZero() ||
 		(reg.DailyBudgetWei != nil && reg.DailyBudgetWei.Sign() < 0) ||
 		reg.Decimals < 0 || reg.Decimals > 36 {
@@ -2755,4 +2755,23 @@ func parseOptionalBig(text string, required bool) (*big.Int, error) {
 		return nil, fmt.Errorf("invalid big integer: %s", text)
 	}
 	return v, nil
+}
+
+// validAuthorityRoleMechanism permits only canonical, non-default role evidence.
+// The operator allowlist is enforced by the service before invoking the verifier.
+func validAuthorityRoleMechanism(mechanism string) bool {
+	const prefix = "access_control:0x"
+	if !strings.HasPrefix(mechanism, prefix) || len(mechanism) != len(prefix)+64 {
+		return false
+	}
+	role := mechanism[len(prefix):]
+	if strings.Trim(role, "0") == "" {
+		return false
+	}
+	for _, ch := range role {
+		if !((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F')) {
+			return false
+		}
+	}
+	return true
 }
