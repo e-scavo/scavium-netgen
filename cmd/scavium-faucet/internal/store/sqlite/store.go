@@ -1866,7 +1866,7 @@ func (s *Store) CreateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	res, err := s.db.ExecContext(ctx, `
 		INSERT INTO campaigns (id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at)
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-		WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason = 'verified_owner_onchain'))
+		WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))
 	`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
@@ -1902,7 +1902,7 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE campaigns
 		SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, owner_address = ?, created_at = ?, updated_at = ?
-		WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason = 'verified_owner_onchain'))
+		WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))
 	`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
@@ -1958,7 +1958,7 @@ func (s *Store) DisableCampaign(ctx context.Context, id string) error {
 // admin service as a best-effort rollback primitive if durable audit writing
 // fails after a disable operation.
 func (s *Store) SetCampaignEnabled(ctx context.Context, id string, enabled bool) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason = 'verified_owner_onchain'))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled))
+	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled))
 	if err != nil {
 		return err
 	}
@@ -2360,7 +2360,7 @@ func (s *Store) CreateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 // on authority evidence collected during its initial registration.
 func (s *Store) autoApprovedTokenActivationBlocked(ctx context.Context, id string) (bool, error) {
 	var blocked bool
-	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason = 'verified_owner_onchain')`, strings.TrimSpace(id)).Scan(&blocked)
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))`, strings.TrimSpace(id)).Scan(&blocked)
 	return blocked, err
 }
 
@@ -2378,7 +2378,7 @@ func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 	if token.UpdatedAt.IsZero() {
 		token.UpdatedAt = time.Now().UTC()
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = ?, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason = 'verified_owner_onchain'))`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled))
+	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = ?, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled))
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
@@ -2434,7 +2434,7 @@ func (s *Store) SetFaucetTokenEnabled(ctx context.Context, id string, enabled bo
 			return ErrAuthorityRevalidationRequired
 		}
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason = 'verified_owner_onchain'))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled))
+	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled))
 	if err != nil {
 		return err
 	}
@@ -2523,7 +2523,11 @@ func (s *Store) CreateVerifiedTokenRegistration(ctx context.Context, reg domain.
 	}
 	defer tx.Rollback()
 	reg.Status = domain.TokenRegistrationApproved
-	reg.Reason = "verified_owner_onchain"
+	if evidence.Mechanism == "owner()" {
+		reg.Reason = "verified_owner_onchain"
+	} else {
+		reg.Reason = "verified_role_onchain"
+	}
 	reg.UpdatedAt = time.Now().UTC()
 	if reg.CreatedAt.IsZero() {
 		reg.CreatedAt = reg.UpdatedAt

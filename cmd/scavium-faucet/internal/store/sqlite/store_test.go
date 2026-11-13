@@ -1970,6 +1970,47 @@ func TestAutoApprovedTokenCampaignCannotBeEnabledByCreateOrUpdate(t *testing.T) 
 	}
 }
 
+func TestRoleApprovedTokenCannotBeActivatedWithoutRevalidation(t *testing.T) {
+	store := openTempStore(t)
+	defer store.Close()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	_, err := store.db.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, "role-reg", "role-token", "ROLE", "Role Token", "erc20", "0x0000000000000000000000000000000000000001", 18, "1", "0", "0x0000000000000000000000000000000000000002", "approved", "verified_role_onchain", "challenge", "", "", formatTime(now), formatTime(now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.db.ExecContext(ctx, `INSERT INTO faucet_tokens (id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`, "role-token", "ROLE", "Role Token", "erc20", "0x0000000000000000000000000000000000000001", 18, "1", "0", "0x0000000000000000000000000000000000000002", "wallet_registration", "", formatTime(now), formatTime(now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetFaucetTokenEnabled(ctx, "role-token", true); !errors.Is(err, ErrAuthorityRevalidationRequired) {
+		t.Fatalf("role token activation not blocked: %v", err)
+	}
+	token, err := store.GetFaucetToken(ctx, "role-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token.Enabled = true
+	if _, err := store.UpdateFaucetToken(ctx, token); !errors.Is(err, ErrAuthorityRevalidationRequired) {
+		t.Fatalf("role token update not blocked: %v", err)
+	}
+	campaign := domain.Campaign{ID: "role-campaign", Name: "Role campaign", TokenID: "role-token", Scope: domain.CampaignScopePublic, Enabled: true, CreatedAt: now, UpdatedAt: now}
+	if _, err := store.CreateCampaign(ctx, campaign); err == nil {
+		t.Fatal("enabled role campaign created")
+	}
+	campaign.Enabled = false
+	if _, err := store.CreateCampaign(ctx, campaign); err != nil {
+		t.Fatal(err)
+	}
+	campaign.Enabled = true
+	if _, err := store.UpdateCampaign(ctx, campaign); err == nil {
+		t.Fatal("role campaign enabled by update")
+	}
+	if err := store.SetCampaignEnabled(ctx, campaign.ID, true); err == nil {
+		t.Fatal("role campaign enabled directly")
+	}
+}
+
 func TestValidAuthorityRoleMechanism(t *testing.T) {
 	for _, mechanism := range []string{"", "owner()", "access_control:0x" + strings.Repeat("0", 64), "access_control:0x1234", "access_control:0x" + strings.Repeat("g", 64)} {
 		if validAuthorityRoleMechanism(mechanism) {

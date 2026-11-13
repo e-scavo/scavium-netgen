@@ -135,3 +135,14 @@ antes de habilitar tokens/campañas y operaciones privilegiadas, el flujo
 operativo seguro de reactivación, la paridad in-memory y pruebas de integración
 con un nodo RPC real. Mantener la activación bloqueada hasta completar esos
 controles.
+
+## Consolidated impl21 iteration 5 — role approvals remain activation-locked
+
+SQLite now records `verified_role_onchain` separately from `verified_owner_onchain`
+for positive operator-configured AccessControl evidence. All existing SQL
+activation guards apply to **both** reasons: token enable/update and campaign
+create/update/enable cannot activate either automatically approved class without
+fresh authority revalidation. The separate reason improves auditability and
+prevents future policy decisions from accidentally treating role grants as owner
+grants. A regression test exercises all activation paths for role approvals.
+This does not implement privileged-operation revalidation or enable activation.
