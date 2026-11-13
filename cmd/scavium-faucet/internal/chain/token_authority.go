@@ -146,6 +146,25 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 	if err != nil {
 		return AuthorityEvidence{}, nil, fmt.Errorf("token decimals: %w", err)
 	}
+	// ERC20 metadata alone is not evidence that a contract implements ERC20.
+	// Require the standard read-only supply and balance methods to return a
+	// canonical uint256 at the same confirmed block. This is a conservative
+	// interface check, not a proof of transfer semantics.
+	for _, call := range []struct {
+		method string
+		data   []byte
+	}{
+		{"totalSupply()", crypto.Keccak256([]byte("totalSupply()"))[:4]},
+		{"balanceOf(address)", append(append([]byte(nil), crypto.Keccak256([]byte("balanceOf(address)"))[:4]...), common.LeftPadBytes(signer.Bytes(), 32)...)},
+	} {
+		output, callErr := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: call.data}, at)
+		if callErr != nil {
+			return AuthorityEvidence{}, nil, fmt.Errorf("ERC20 %s: %w", call.method, callErr)
+		}
+		if len(output) != 32 {
+			return AuthorityEvidence{}, nil, fmt.Errorf("ERC20 %s: invalid uint256 ABI response", call.method)
+		}
+	}
 	return AuthorityEvidence{ChainID: chainID, Block: block, Contract: contract, Signer: signer, Name: name, Symbol: symbol, Decimals: decimals}, at, nil
 }
 

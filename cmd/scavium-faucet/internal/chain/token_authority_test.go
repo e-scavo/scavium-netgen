@@ -22,6 +22,8 @@ type authorityMock struct {
 	storageSlots map[common.Hash][]byte
 	callErr      error
 	badMetadata  bool
+	badSupply    bool
+	badBalance   bool
 }
 
 func (m authorityMock) ChainID(context.Context) (*big.Int, error)   { return big.NewInt(m.chain), nil }
@@ -53,6 +55,18 @@ func (m authorityMock) CallContract(_ context.Context, msg ethereum.CallMsg, _ *
 		copy(out[64:], value)
 		return out, nil
 	}
+	if bytes.Equal(msg.Data, crypto.Keccak256([]byte("totalSupply()"))[:4]) {
+		if m.badSupply {
+			return []byte{1}, nil
+		}
+		return make([]byte, 32), nil
+	}
+	if len(msg.Data) == 36 && bytes.Equal(msg.Data[:4], crypto.Keccak256([]byte("balanceOf(address)"))[:4]) {
+		if m.badBalance {
+			return []byte{1}, nil
+		}
+		return make([]byte, 32), nil
+	}
 	if bytes.Equal(msg.Data, crypto.Keccak256([]byte("decimals()"))[:4]) {
 		out := make([]byte, 32)
 		out[31] = 18
@@ -82,6 +96,8 @@ func TestVerifyERC20Owner(t *testing.T) {
 		{"different owner", authorityMock{chain: 31337, latest: 100, code: base.code, owner: contract}, 31337, 0},
 		{"proxy", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, storage: []byte{1}}, 31337, 0},
 		{"bad metadata", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, badMetadata: true}, 31337, 0},
+		{"missing totalSupply", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, badSupply: true}, 31337, 0},
+		{"missing balanceOf", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, badBalance: true}, 31337, 0},
 		{"rpc failure", authorityMock{chain: 31337, latest: 100, code: base.code, owner: signer, callErr: errors.New("unavailable")}, 31337, 0},
 	}
 	for _, tc := range cases {
@@ -162,6 +178,8 @@ func TestVerifyERC20Role(t *testing.T) {
 		{"noncanonical bool", func(m *roleAuthorityMock) { m.roleResponse = roleBool(2) }, role},
 		{"proxy", func(m *roleAuthorityMock) { m.storage = []byte{1} }, role},
 		{"metadata", func(m *roleAuthorityMock) { m.badMetadata = true }, role},
+		{"missing supply", func(m *roleAuthorityMock) { m.badSupply = true }, role},
+		{"missing balance", func(m *roleAuthorityMock) { m.badBalance = true }, role},
 		{"wrong chain", func(m *roleAuthorityMock) { m.chain = 1 }, role},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

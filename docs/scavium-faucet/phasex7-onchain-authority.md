@@ -157,3 +157,13 @@ indiscriminately answer `true` to interface queries. It is an additional
 verification guard, **not** privileged-operation revalidation. Tokens approved
 by either automatic mechanism remain disabled until a separately implemented
 and tested revalidation/activation path exists.
+
+## Consolidated iteration 7 — ERC20 interface sanity checks
+
+Both owner and role verification now require canonical 32-byte `uint256`
+responses from `totalSupply()` and `balanceOf(address)` at the same confirmed
+block as metadata and authority. Malformed or reverting calls fail closed to
+manual review. These read-only checks prevent metadata-only mock contracts
+from passing the basic ERC20 interface gate, but **do not** prove transfer
+semantics or guarantee that the token is economically safe. Privileged-operation
+revalidation and activation remain disabled/pending.
