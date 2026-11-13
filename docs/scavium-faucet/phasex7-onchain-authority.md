@@ -1,0 +1,39 @@
+# PhaseX.7 — ERC20 on-chain authority verification and automatic registration
+
+**Status: SPECIFIED / NOT IMPLEMENTED.** This document is the approved implementation contract, not evidence that automatic approval exists. PhaseX remains permanently open and independent of Phase 31+.
+
+## Security invariant
+
+Wallet challenge/proof proves control of the signing address, **not** contract ownership. Auto-approval is permitted only after fresh, positive, unambiguous on-chain authority verification against an operator-configured trusted SCAVIUM RPC endpoint. Missing/reverted/ambiguous responses, RPC failure, wrong chain, unsupported proxy/contract, stale chain state or unverifiable authority => `pending` manual admin review, never auto-approval. An explicit contract mismatch, invalid signature, malformed address, native asset, reserved token ID or other invalid request => controlled rejection. No requester-supplied RPC URLs.
+
+## Authority policy and rollout
+
+1. **Initial allowlisted path:** EVM contract exists at requested chain/address and has code; read and validate ERC20 metadata (`name`, `symbol`, `decimals`, where exposed), and call `owner()` using `eth_call`. Require an ABI-valid, nonzero address equal to the wallet-proof signer; verify network/chain ID and token contract address. For a recognized EIP-173 `owner()` interface, treat positive current owner as authorized only when the contract is not an unsupported proxy. Unknown proxies fail closed to manual review. Check metadata against the chain; reject inconsistent contract claims or route ambiguous metadata to manual review.
+2. **Explicit opt-in policy, separately gated:** role-based `hasRole(role, signer)` may authorize registration only for a configured, documented role (not arbitrary caller-provided role). Do not equate `DEFAULT_ADMIN_ROLE` with token ownership by default; establish an allowlist of supported role policies. Include contract/interface verification.
+3. **Future mechanisms, disabled by default:** EIP-1271 contract-wallet signatures (must bind proof to chain, contract and operation); EIP-1967/ProxyAdmin authority (upgrade rights are not token-owner rights); deployer transaction evidence (deployer is not necessarily current owner); custom governance/multisig authorities. None may silently auto-approve without an explicit vetted rule.
+
+## Workflow
+
+- Submit registration using the existing Phase 30 one-use challenge and existing PhaseX Wallet endpoint; preserve legacy/native claim behavior and admin review APIs.
+- Validate request and unique pending token ID before consuming challenge; do not let unverified claims become enabled tokens. For supported verified ownership, atomically create approved registration + enabled dynamic token + durable audit with recorded evidence. For inconclusive authority, atomically persist pending registration + durable submission audit; admin may review.
+- Audit: signer, chain ID, contract, authority mechanism, evidence result, RPC block number/hash (where available), verification time, policy version, reason and decision. Do not store secrets. Never claim finalized ownership based solely on an unfinalized/reorg-prone observation; use configured confirmation/finality policy.
+- Prevent TOCTOU: revalidate authority immediately before privileged approval or owner campaign mutations, using fresh chain state. Ownership transfers revoke future privileges; allow emergency admin suspension. No unbounded authority cache. Handle RPC outage by failing closed for privileged operations, without invalidating existing public claims.
+- Maintain transactional SQLite invariants (registration/token/audit all-or-nothing, duplicate concurrency/idempotency) and safe in-memory parity (non-durable fallback cannot claim durable guarantees). Preserve operator override and manual review.
+- Auto-approval is a separate configurable feature flag, default **off** until verified integration tests and operator deployment approval. Preserve current manual-review behavior when disabled.
+
+## Acceptance and rollout
+
+Tests: positive owner; different signer; zero/invalid owner; missing code; wrong chain; malformed/reverting `owner()`; ERC20 metadata mismatch; unsupported proxy; role policy disabled/enabled; EIP-1271 unsupported; RPC timeout/outage; reorg/stale evidence; transfer of ownership between submission and campaign; replay/expired challenge; concurrent duplicate registration; audit failure rollback; SQLite vs in-memory; HTTP auth/content-type/method/error envelopes; admin review fallback; no changes to existing claims. Use a deterministic mock JSON-RPC or local EVM test chain, not public RPC in CI. Validate gofmt, go test -count=1 ./..., bash -n, OpenAPI/docs/runbook/deployment and production smoke in controlled environment.
+
+Deployment: document RPC endpoint, chain ID, request timeout, confirmation depth, feature flag, rate limiting and observability. Never overwrite production `.env` automatically. Enable in staged order: read-only verification/metrics -> manual decision with evidence -> opt-in auto-approval for supported `owner()` only -> explicit role policy. Roll back by disabling auto-approval without deleting approved tokens or breaking legacy claims; revoke/suspend unsafe grants via audited admin action.
+
+## Execution steps
+
+- `.agent/stepX.7.0.md`: architecture/policy and cross-doc baseline.
+- `.agent/stepX.7.1.md`: trusted RPC + ERC20/owner verifier.
+- `.agent/stepX.7.2.md`: explicitly allowed roles and unsupported mechanism fallback.
+- `.agent/stepX.7.3.md`: wallet-proof integration and transactional approval.
+- `.agent/stepX.7.4.md`: admin evidence/review, revalidation and audit.
+- `.agent/stepX.7.5.md`: comprehensive security/integration/deployment validation.
+
+**No automatic registration is considered delivered until all six steps and production-safe validations pass.**

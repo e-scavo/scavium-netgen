@@ -125,3 +125,7 @@ cat cmd/scavium-faucet/.agent/stepX.6.0.md
 ```
 
 PhaseX.1 is documentation/roadmap only. PhaseX.2 through PhaseX.5 are implementation steps. PhaseX.6 is mandatory hardening/closure before declaring PhaseX runtime features production-ready.
+
+## PhaseX.7 — on-chain ERC20 authority extension (not yet implemented)
+
+Run steps sequentially: `stepX.7.0.md`, `stepX.7.1.md`, `stepX.7.2.md`, `stepX.7.3.md`, `stepX.7.4.md`, `stepX.7.5.md` in `cmd/scavium-faucet/.agent/`. Auto-approval stays disabled until implementation and verification.

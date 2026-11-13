@@ -575,3 +575,7 @@ The current production faucet has already implemented the first operational obse
 - Wallet users can submit token registration requests using the existing replay-safe wallet proof flow.
 - Approved token owners can list/create/update/disable their own token-scoped campaigns after signing a fresh wallet challenge; the backend rejects cross-owner campaign mutations.
 - Operators can use `/admin/` and bearer-authenticated admin APIs to review registrations, manage dynamic tokens, and manage campaigns.
+
+### PhaseX.7 (planned; not a current public feature)
+
+Automatic ERC20 registration based on trusted on-chain authority verification is planned, not currently available. Wallet-submitted registrations continue to require admin review until explicitly enabled after validation.

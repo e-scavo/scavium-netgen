@@ -153,3 +153,7 @@ requests are rejected before the challenge is consumed. Wallet proof establishes
 control of the signing address, **not** on-chain ERC20 deployer/contract ownership.
 An administrative review remains required for ERC20 registration approval; do
 not describe the current process as automatic creator verification.
+
+## PhaseX.7 planned automatic verification
+
+Wallet proof currently proves signer address control only; automatic ERC20 owner verification is **not implemented**. PhaseX.7 will optionally allow approval only after trusted on-chain authority checks; all inconclusive cases remain subject to manual review. See [PhaseX.7 policy](phasex7-onchain-authority.md).
