@@ -85,3 +85,15 @@ This pass reviewed the **actual SQL write predicates**, rather than merely count
 5. **X.1–X.2 plus cross-cutting:** remaining security controls, configuration precedence, migration assumptions, documentation acceptance matrix and all uninspected branches.
 
 **Release decision unchanged:** Do not apply the cumulative documentation-only bundle yet; do not change production or begin Wallet integration on the basis of this source review. The implementation-completeness audit remains open.
+
+## Iteration 5 — X.5 owner campaign pagination defect and correction
+
+**Confirmed source defect:** `InMemoryAdminService.ListOwnerCampaigns` and `SQLiteReadAdminService.ListOwnerCampaigns` previously called the global `ListCampaigns(ctx, limit, offset)` **before** filtering `OwnerAddress`. An owner could receive fewer than `limit` campaigns (or none) despite having additional campaigns beyond the global page. This is an implementation defect, not a live-test issue.
+
+**Correction:** In-memory implementation now filters owned campaigns before deterministic sorting and pagination. SQLite implementation now delegates to `Store.ListCampaignsByOwner`, which uses a parameterized `WHERE owner_address = ?` SQL predicate before `LIMIT/OFFSET`. Both retain the existing page-size and offset bounds. This does not change HTTP routes or production configuration.
+
+**Scope caution:** Owner campaign mutation methods still perform a separate read/authorization check before generic write calls; whether those reads and writes require stronger atomic owner predicates remains an open source-review item. This iteration does not certify the complete X.5 lifecycle or the full PhaseX baseline.
+
+**Verification:** Go files formatted using `gofmt` (Go 1.23.2). Full Go compilation and runtime tests were not performed in this audit-only stage; repository requires Go 1.24. The code-level change requires normal project CI before deployment.
+
+**Remaining implementation review:** (1) X.4 challenge and registration state transitions; (2) X.5 owner mutation authorization race/TOCTOU and budget invariants; (3) X.3 catalog collision/fallback branches; (4) X.6 schema and error parity; (5) cross-cutting migration/security predicates and final requirement closure matrix.

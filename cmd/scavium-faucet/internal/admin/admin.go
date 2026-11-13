@@ -2071,18 +2071,35 @@ func requireOwnerCampaignToken(req CampaignRequest, owner common.Address, allowe
 	return nil
 }
 
-func (s *InMemoryAdminService) ListOwnerCampaigns(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
-	campaigns, err := s.ListCampaigns(ctx, limit, offset)
-	if err != nil {
-		return nil, err
+func (s *InMemoryAdminService) ListOwnerCampaigns(_ context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
 	}
-	out := []domain.Campaign{}
-	for _, c := range campaigns {
+	if offset < 0 {
+		offset = 0
+	}
+	s.mu.RLock()
+	campaigns := make([]domain.Campaign, 0)
+	for _, c := range s.campaigns {
 		if c.OwnerAddress == owner {
-			out = append(out, c)
+			campaigns = append(campaigns, copyCampaign(c))
 		}
 	}
-	return out, nil
+	s.mu.RUnlock()
+	sort.SliceStable(campaigns, func(i, j int) bool {
+		if campaigns[i].CreatedAt.Equal(campaigns[j].CreatedAt) {
+			return campaigns[i].ID < campaigns[j].ID
+		}
+		return campaigns[i].CreatedAt.After(campaigns[j].CreatedAt)
+	})
+	if offset >= len(campaigns) {
+		return []domain.Campaign{}, nil
+	}
+	end := offset + limit
+	if end > len(campaigns) {
+		end = len(campaigns)
+	}
+	return campaigns[offset:end], nil
 }
 func (s *InMemoryAdminService) CreateOwnerCampaign(ctx context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
 	s.mu.RLock()
@@ -2116,17 +2133,12 @@ func (s *InMemoryAdminService) DisableOwnerCampaign(ctx context.Context, owner c
 }
 
 func (s *SQLiteReadAdminService) ListOwnerCampaigns(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
-	campaigns, err := s.ListCampaigns(ctx, limit, offset)
-	if err != nil {
-		return nil, err
+	if ownerStore, ok := s.reads.(interface {
+		ListCampaignsByOwner(context.Context, common.Address, int, int) ([]domain.Campaign, error)
+	}); ok {
+		return ownerStore.ListCampaignsByOwner(ctx, owner, limit, offset)
 	}
-	out := []domain.Campaign{}
-	for _, c := range campaigns {
-		if c.OwnerAddress == owner {
-			out = append(out, c)
-		}
-	}
-	return out, nil
+	return s.fallback.ListOwnerCampaigns(ctx, owner, limit, offset)
 }
 func (s *SQLiteReadAdminService) ownerCanManageToken(ctx context.Context, owner common.Address, tokenID string) bool {
 	if s.isReservedTokenID(tokenID) {

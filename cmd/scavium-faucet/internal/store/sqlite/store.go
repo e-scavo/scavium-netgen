@@ -1954,6 +1954,30 @@ func (s *Store) ListCampaigns(ctx context.Context, limit, offset int) ([]domain.
 	return out, rows.Err()
 }
 
+// ListCampaignsByOwner filters by owner before applying pagination.
+func (s *Store) ListCampaignsByOwner(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE owner_address = ? ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?`, owner.Hex(), limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]domain.Campaign, 0)
+	for rows.Next() {
+		c, err := scanCampaign(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) DisableCampaign(ctx context.Context, id string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ?`, formatTime(time.Now().UTC()), strings.TrimSpace(id))
 	if err != nil {
