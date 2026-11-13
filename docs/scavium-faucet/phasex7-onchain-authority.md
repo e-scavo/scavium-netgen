@@ -426,3 +426,15 @@ explícitamente `confirmations == 0`. No se admite el bloque `latest` como evide
 confirmada, aun si una configuración administrativa inválida llegase al servicio.
 Se incorporaron pruebas negativas para el verificador y para activaciones SQLite.
 La suite Go sigue requiriendo ejecución con Go 1.24 o superior antes de integrar.
+
+### Iteration 31 — reserved-ID policy pinning during verified activation
+
+The administrative token and campaign activation paths now hold the reserved-ID
+policy read lock until the underlying authority verification and SQLite commit
+return. Previously the reserved-ID check released its lock before the RPC call;
+a concurrent runtime configuration refresh could reserve the token ID during
+verification, allowing activation under a stale reservation policy. Runtime
+reserved-ID updates now publish the matching in-memory fallback set while
+holding the SQLite administrative policy lock. Regression coverage checks that
+both activation paths hold the lock until completion. These tests still require
+execution with the project's Go 1.24 toolchain; the phase is not certified.

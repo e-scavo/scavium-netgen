@@ -397,7 +397,13 @@ func (s *SQLiteReadAdminService) EnableVerifiedToken(ctx context.Context, id, ac
 	s.authorityMu.RLock()
 	defer s.authorityMu.RUnlock()
 	reader, chainID, confirmations, role := s.authorityReader, s.authorityChainID, s.authorityConfirmations, s.authorityRole
-	if reader == nil || chainID <= 0 || confirmations == 0 || s.isReservedTokenID(id) {
+	// Pin the reserved-ID policy until activation commits, just as the
+	// authority policy is pinned. A runtime refresh cannot introduce a
+	// collision after the initial check but before the durable grant.
+	s.reservedMu.RLock()
+	defer s.reservedMu.RUnlock()
+	_, reserved := s.reservedTokenIDs[strings.TrimSpace(id)]
+	if reader == nil || chainID <= 0 || confirmations == 0 || reserved {
 		return errors.New("verified token activation unavailable")
 	}
 	store, ok := s.reads.(authorityActivationStore)
@@ -430,7 +436,11 @@ func (s *SQLiteReadAdminService) EnableVerifiedCampaign(ctx context.Context, id,
 	if err != nil {
 		return err
 	}
-	if s.isReservedTokenID(campaign.TokenID) {
+	// Keep the reserved-ID policy stable through the campaign lookup, RPC
+	// verification and commit; a concurrent config refresh must wait.
+	s.reservedMu.RLock()
+	defer s.reservedMu.RUnlock()
+	if _, reserved := s.reservedTokenIDs[strings.TrimSpace(campaign.TokenID)]; reserved {
 		return errors.New("verified campaign activation unavailable for reserved token")
 	}
 	store, ok := s.reads.(authorityActivationStore)
@@ -458,8 +468,10 @@ func (s *SQLiteReadAdminService) SetReservedTokenIDs(ids []string) {
 	idsCopy := append([]string(nil), ids...)
 	s.reservedMu.Lock()
 	s.reservedTokenIDs = tokenIDSet(idsCopy)
-	s.reservedMu.Unlock()
+	// Publish the matching fallback policy before releasing the lock, so
+	// activation cannot observe a partially applied configuration.
 	s.fallback.SetReservedTokenIDs(idsCopy)
+	s.reservedMu.Unlock()
 }
 
 func tokenIDSet(ids []string) map[string]struct{} {

@@ -169,3 +169,43 @@ func TestAuthorityPolicyReplacementWaitsForActivation(t *testing.T) {
 		})
 	}
 }
+
+// A reserved-token configuration refresh must not complete while either
+// verified activation path is still running against the previous policy.
+func TestReservedPolicyRefreshWaitsForVerifiedActivation(t *testing.T) {
+	for _, campaign := range []bool{false, true} {
+		t.Run(map[bool]string{false: "token", true: "campaign"}[campaign], func(t *testing.T) {
+			store := &blockingAuthorityActivationStore{started: make(chan struct{}), release: make(chan struct{})}
+			svc := NewSQLiteReadAdminService(store)
+			svc.ConfigureAuthorityActivation(unusedAuthorityReader{}, 31337, 2, common.Hash{})
+			svc.SetReservedTokenIDs([]string{"native"})
+			done := make(chan error, 1)
+			go func() {
+				if campaign {
+					done <- svc.EnableVerifiedCampaign(context.Background(), "campaign", "operator")
+				} else {
+					done <- svc.EnableVerifiedToken(context.Background(), "dynamic", "operator")
+				}
+			}()
+			<-store.started
+			if svc.reservedMu.TryLock() {
+				svc.reservedMu.Unlock()
+				close(store.release)
+				<-done
+				t.Fatal("reserved-token policy can change during verified activation")
+			}
+			close(store.release)
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+			if !svc.reservedMu.TryLock() {
+				t.Fatal("activation retained reserved-token policy lock")
+			}
+			svc.reservedMu.Unlock()
+			svc.SetReservedTokenIDs([]string{"native", "dynamic"})
+			if err := svc.EnableVerifiedToken(context.Background(), "dynamic", "operator"); err == nil {
+				t.Fatal("new reserved-token policy was not enforced")
+			}
+		})
+	}
+}
