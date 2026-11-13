@@ -299,3 +299,16 @@ El RPC simulado ahora rechaza selectores inesperados en vez de responder un
 
 **Pendiente:** ejecutar el test con Go >= 1.24 y completar la paridad del modo
 in-memory; no desplegar este acumulativo en producción hasta esa validación.
+
+### Iteration 21: verified activation evidence and campaign lifecycle
+
+- Verified token/campaign activation now rechecks request cancellation and the
+  30-second evidence freshness window after obtaining the SQLite transaction,
+  rather than trusting only the check before database contention.
+- Verified campaign activation rejects an already expired or internally invalid
+  schedule before performing RPC calls. Existing campaigns with a future start
+  remain eligible for preactivation (claim enforcement still checks start time).
+- Added a regression asserting an expired campaign cannot be activated and
+  cannot create a successful activation audit entry.
+- These changes do **not** certify the whole phase. Go 1.24 test execution and
+  full in-memory/SQLite parity remain pending.
