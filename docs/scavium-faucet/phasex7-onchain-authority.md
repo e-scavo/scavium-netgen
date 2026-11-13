@@ -207,3 +207,18 @@ individuales `VerifyERC20Owner` y `VerifyERC20Role` conservan su comportamiento.
 Se agregó una regresión con un RPC simulado cuya altura cambia en cada lectura.
 La revalidación transaccional para habilitación de tokens y campañas sigue
 pendiente; esta mejora no debe interpretarse como habilitación de ese flujo.
+
+### Iteration 13 — verified activation primitives (not yet HTTP-wired)
+
+The SQLite store now provides `RevalidateAndEnableToken` and
+`RevalidateAndEnableCampaign`. Both use an operator-owned `chain.AuthorityReader`,
+verify authority at a confirmed block, check on-chain token identity, and
+commit activation plus audit in one SQLite transaction. Conditional updates
+reject concurrent identity changes. Campaign activation also requires the token
+already enabled. The existing generic enable/update methods remain fail-closed.
+
+**Integration boundary:** these methods are store-level primitives, not public
+HTTP endpoints. An authenticated, authorized admin service must supply the
+trusted RPC, chain ID, confirmation policy and role; no request may supply RPC
+or role values. No activation is enabled through existing admin routes yet.
+Tests against Go 1.24 and RPC mocks remain required before production use.

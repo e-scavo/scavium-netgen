@@ -1,0 +1,115 @@
+package sqlite
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+// RevalidateAndEnableToken verifies authority against the operator's trusted RPC
+// and atomically enables the exact token identity that was verified, with audit.
+// The caller must separately enforce administrator authentication and authorization.
+func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, rpc chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash) error {
+	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
+	if id == "" || actor == "" || rpc == nil {
+		return errors.New("missing activation inputs")
+	}
+	token, err := s.GetFaucetToken(ctx, id)
+	if err != nil {
+		return err
+	}
+	if token.Address == (common.Address{}) || token.OwnerAddress == (common.Address{}) {
+		return errors.New("token has no on-chain identity")
+	}
+	evidence, err := chain.VerifyERC20Authority(ctx, rpc, chainID, token.Address, token.OwnerAddress, confirmations, role)
+	if err != nil {
+		return fmt.Errorf("token authority revalidation failed: %w", err)
+	}
+	if evidence.Name != token.Name || evidence.Symbol != token.Symbol || int(evidence.Decimals) != token.Decimals {
+		return errors.New("on-chain token identity changed")
+	}
+	if time.Since(evidence.VerifiedAt) > 30*time.Second || time.Until(evidence.VerifiedAt) > 5*time.Second {
+		return errors.New("authority evidence expired")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 1, updated_at = ? WHERE id = ? AND enabled = 0 AND token_type = 'erc20' AND lower(token_address) = lower(?) AND lower(owner_address) = lower(?) AND symbol = ? AND name = ? AND decimals = ? AND EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(owner_address) = lower(?) AND lower(token_address) = lower(?))`, formatTime(time.Now().UTC()), id, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.OwnerAddress.Hex(), token.Address.Hex())
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return errors.New("token changed or is not eligible for verified activation")
+	}
+	detail := fmt.Sprintf("chain=%d block=%d contract=%s signer=%s mechanism=%s name=%q symbol=%q decimals=%d verified_at=%s", evidence.ChainID, evidence.Block, evidence.Contract.Hex(), evidence.Signer.Hex(), evidence.Mechanism, evidence.Name, evidence.Symbol, evidence.Decimals, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_enable_authority_revalidated", actor, id, detail, formatTime(time.Now().UTC()))
+	if err != nil {
+		return fmt.Errorf("activation audit: %w", err)
+	}
+	return tx.Commit()
+}
+
+// RevalidateAndEnableCampaign independently checks authority before activating
+// a campaign. An enabled catalog token is required; activation and audit commit
+// together, and identity changes during RPC verification invalidate the write.
+func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, actor string, rpc chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash) error {
+	campaignID, actor = strings.TrimSpace(campaignID), strings.TrimSpace(actor)
+	if campaignID == "" || actor == "" || rpc == nil {
+		return errors.New("missing campaign activation inputs")
+	}
+	campaign, err := s.GetCampaign(ctx, campaignID)
+	if err != nil {
+		return err
+	}
+	token, err := s.GetFaucetToken(ctx, campaign.TokenID)
+	if err != nil {
+		return err
+	}
+	if !token.Enabled || token.Address == (common.Address{}) || token.OwnerAddress == (common.Address{}) {
+		return errors.New("token is not eligible for campaign activation")
+	}
+	evidence, err := chain.VerifyERC20Authority(ctx, rpc, chainID, token.Address, token.OwnerAddress, confirmations, role)
+	if err != nil {
+		return fmt.Errorf("campaign authority revalidation failed: %w", err)
+	}
+	if evidence.Name != token.Name || evidence.Symbol != token.Symbol || int(evidence.Decimals) != token.Decimals {
+		return errors.New("on-chain token identity changed")
+	}
+	if time.Since(evidence.VerifiedAt) > 30*time.Second || time.Until(evidence.VerifiedAt) > 5*time.Second {
+		return errors.New("authority evidence expired")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 1, updated_at = ? WHERE id = ? AND token_id = ? AND enabled = 0 AND EXISTS (SELECT 1 FROM faucet_tokens t JOIN token_registrations r ON r.token_id = t.id WHERE t.id = campaigns.token_id AND t.enabled = 1 AND t.token_type = 'erc20' AND lower(t.token_address) = lower(?) AND lower(t.owner_address) = lower(?) AND t.symbol = ? AND t.name = ? AND t.decimals = ? AND r.status = 'approved' AND r.reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(r.token_address) = lower(?) AND lower(r.owner_address) = lower(?))`, formatTime(time.Now().UTC()), campaignID, campaign.TokenID, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.Address.Hex(), token.OwnerAddress.Hex())
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return errors.New("campaign changed or is not eligible for verified activation")
+	}
+	detail := fmt.Sprintf("token=%s chain=%d block=%d contract=%s signer=%s mechanism=%s verified_at=%s", token.ID, evidence.ChainID, evidence.Block, evidence.Contract.Hex(), evidence.Signer.Hex(), evidence.Mechanism, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_enable_authority_revalidated", actor, campaignID, detail, formatTime(time.Now().UTC()))
+	if err != nil {
+		return fmt.Errorf("campaign activation audit: %w", err)
+	}
+	return tx.Commit()
+}
