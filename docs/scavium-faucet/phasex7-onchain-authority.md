@@ -1,6 +1,8 @@
 # PhaseX.7 — ERC20 on-chain authority verification and automatic registration
 
-**Status: PARTIALLY IMPLEMENTED / NOT ENABLED.** This document is the approved implementation contract, not evidence that automatic approval exists. PhaseX remains permanently open and independent of Phase 31+.
+> **Current state (impl24):** SQLite opt-in owner/role verification, verified administrative activation, and transactional disable/audit are implemented. The developer-provided normal and race test runs pass. Live trusted-RPC compatibility and deployment smoke are not yet certified. Earlier checkpoints below are historical, not the current implementation state.
+
+**Status: IMPLEMENTED BEHIND OPERATOR OPT-IN / PRODUCTION ROLLOUT NOT CERTIFIED.** This document defines the security contract and tracks historical checkpoints. PhaseX remains permanently open and independent of Phase 31+.
 
 ## Security invariant
 
@@ -512,3 +514,17 @@ The new correction has not been compiled or tested in this review environment
 (Go 1.23.2; module requires Go 1.24). Run both suites on Go 1.24+ before
 claiming PhaseX.7 closure; integration against an actual trusted RPC endpoint
 and final operational acceptance remain unverified.
+
+
+## impl24 acceptance reconciliation
+
+| Gate | Evidence / disposition |
+| --- | --- |
+| Repository tests | PASS in developer-provided `go test -count=1 ./...` output for impl24 |
+| Faucet race tests | PASS in developer-provided `go test -race -count=1 ./cmd/scavium-faucet/...` output for impl24 |
+| Independent local reproduction | Script `scripts/verify-scavium-faucet-phasex7.sh` added; cannot execute here (Go 1.23.2, dependencies unavailable) |
+| Real SCAVIUM trusted RPC smoke | NOT VERIFIED: positive owner/role, wrong chain, stale evidence, timeout and transfer scenarios |
+| Production-like deployment / rollback | NOT VERIFIED: operator sign-off, opt-in and flag-off rollback exercise |
+| EIP-1271, unknown proxies, deployer-based rights | Explicitly unsupported; manual review only |
+
+**Release gate:** leave `SCAVIUM_FAUCET_TOKEN_AUTO_APPROVE=false` until the remaining real-RPC and operational gates are evidenced. Run `bash scripts/verify-scavium-faucet-phasex7.sh` on Go 1.24+ and retain its output.

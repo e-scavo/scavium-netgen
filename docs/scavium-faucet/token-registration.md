@@ -154,9 +154,9 @@ control of the signing address, **not** on-chain ERC20 deployer/contract ownersh
 An administrative review remains required for ERC20 registration approval; do
 not describe the current process as automatic creator verification.
 
-## PhaseX.7 planned automatic verification
+## PhaseX.7 automatic authority verification (opt-in; rollout not certified)
 
-Wallet proof currently proves signer address control only; automatic ERC20 owner verification is **not implemented**. PhaseX.7 will optionally allow approval only after trusted on-chain authority checks; all inconclusive cases remain subject to manual review. See [PhaseX.7 policy](phasex7-onchain-authority.md).
+Wallet proof establishes signer control only. SQLite can additionally check ERC20 `owner()` or an operator-configured non-default AccessControl role against the trusted RPC when `SCAVIUM_FAUCET_TOKEN_AUTO_APPROVE=true`. Positive evidence creates an **approved but disabled** catalog token with durable audit. Inconclusive checks remain pending manual review. Enabling verified tokens or their campaigns requires fresh on-chain revalidation through protected administrative `enable-verified` endpoints. The flag defaults to false; passing unit/race tests does not replace live RPC and deployment acceptance. See [PhaseX.7 policy](phasex7-onchain-authority.md).
 
 ## PhaseX.7 integration increment (impl15 follow-up)
 

@@ -280,7 +280,7 @@ implemented and verified against chain state.
 
 ## PhaseX.7 — ERC20 on-chain authority (PARTIALLY IMPLEMENTED; NOT CLOSED)
 
-Approved extension: automatic registration **only** on positive trusted-chain authority verification; unverifiable contracts remain pending manual admin review. Start with `owner()` and explicit gated role policies; proxies, EIP-1271 and deployer evidence are manual-only until separately specified. See [PhaseX.7 policy](phasex7-onchain-authority.md) and `.agent/stepX.7.0.md` through `.agent/stepX.7.5.md`. Default auto-approval off. Existing Wallet proof alone is insufficient.
+Approved extension: automatic registration **only** on positive trusted-chain authority verification; unverifiable contracts remain pending manual admin review. Start with `owner()` and explicit gated role policies; proxies, EIP-1271 and deployer evidence are manual-only until separately specified. See [PhaseX.7 policy and acceptance matrix](phasex7-onchain-authority.md). Default auto-approval off. Existing Wallet proof alone is insufficient.
 
 ### PhaseX.7 implementation checkpoint after impl15
 

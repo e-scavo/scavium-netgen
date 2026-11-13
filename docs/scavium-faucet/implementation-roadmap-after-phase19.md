@@ -268,6 +268,6 @@ Every Copilot step must:
 
 Phase 24 closes the post-Phase-14 roadmap. The production baseline now includes security hardening, token support, durable admin state, operator observability, conservative blockchain resilience, and operational backup/restore/refill/rotation runbooks. Future work belongs to the broader feature backlog and must continue to preserve public contracts, production safety, and partial-ZIP delivery discipline.
 
-### PhaseX.7 — ERC20 on-chain authority verification (PLANNED)
+### PhaseX.7 — ERC20 on-chain authority verification (IMPLEMENTED; ROLLOUT NOT CERTIFIED)
 
-PhaseX.7 adds a gated, production-safe automatic registration path only for on-chain-verified token authority, with manual fallback for unsupported/unverifiable contracts. It does **not** replace PhaseX.4 manual review until implementation, tests and rollout are complete. See [PhaseX.7 policy](phasex7-onchain-authority.md). Phase 31+ sequencing is unaffected.
+PhaseX.7 adds a gated, production-safe automatic registration path only for on-chain-verified token authority, with manual fallback for unsupported/unverifiable contracts. The opt-in SQLite implementation retains PhaseX.4 manual review as fallback and keeps verified catalog tokens disabled until privileged revalidation. Production rollout requires trusted-RPC smoke and operator approval. See [PhaseX.7 policy](phasex7-onchain-authority.md). Phase 31+ sequencing is unaffected.
