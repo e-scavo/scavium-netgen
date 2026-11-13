@@ -163,3 +163,34 @@ func validateActivationEvidence(ctx context.Context, evidence chain.AuthorityEvi
 	}
 	return nil
 }
+
+// DisableTokenWithAudit commits the administrative disable and its audit as one
+// SQLite transaction. Unlike best-effort rollback, this also works for tokens
+// whose re-enablement requires a fresh on-chain authority proof.
+func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) error {
+	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
+	if id == "" || actor == "" {
+		return errors.New("missing token disable inputs")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 0, updated_at = ? WHERE id = ?`, formatTime(time.Now().UTC()), id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrNotFound
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_disable", actor, id, "", formatTime(time.Now().UTC()))
+	if err != nil {
+		return fmt.Errorf("token disable audit: %w", err)
+	}
+	return tx.Commit()
+}

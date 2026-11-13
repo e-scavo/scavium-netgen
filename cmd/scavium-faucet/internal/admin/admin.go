@@ -1931,6 +1931,18 @@ func (s *SQLiteReadAdminService) DisableToken(ctx context.Context, id, actor str
 		}
 		return err
 	}
+	// Persistent stores can disable and audit atomically; do not attempt to
+	// restore a verified token through the ordinary (revalidation-blocked)
+	// update path if the audit write fails.
+	if atomicStore, ok := s.reads.(interface {
+		DisableTokenWithAudit(context.Context, string, string) error
+	}); ok {
+		err := atomicStore.DisableTokenWithAudit(ctx, id, actor)
+		if errors.Is(err, domain.ErrNotFound) {
+			return ErrNotFound
+		}
+		return err
+	}
 	if err := store.SetFaucetTokenEnabled(ctx, id, false); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ErrNotFound

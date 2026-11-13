@@ -528,3 +528,38 @@ func TestVerifiedActivationRejectsZeroConfirmations(t *testing.T) {
 		t.Fatal("zero-confirmation campaign activation accepted")
 	}
 }
+
+func TestVerifiedTokenDisableAuditAtomic(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	id, _, owner := setupActivationToken(t, s)
+	rpc := activationRPC{owner: owner, chainID: 31337}
+	if err := s.RevalidateAndEnableToken(ctx, id, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `CREATE TRIGGER reject_disable_audit BEFORE INSERT ON admin_audit_logs WHEN NEW.action = 'token_disable' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DisableTokenWithAudit(ctx, id, "operator"); err == nil {
+		t.Fatal("audit failure accepted")
+	}
+	token, err := s.GetFaucetToken(ctx, id)
+	if err != nil || !token.Enabled {
+		t.Fatalf("disable was not rolled back: %+v %v", token, err)
+	}
+	if _, err := s.db.ExecContext(ctx, `DROP TRIGGER reject_disable_audit`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DisableTokenWithAudit(ctx, id, "operator"); err != nil {
+		t.Fatal(err)
+	}
+	token, err = s.GetFaucetToken(ctx, id)
+	if err != nil || token.Enabled {
+		t.Fatalf("token remains enabled: %+v %v", token, err)
+	}
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action = 'token_disable' AND target = ?`, id).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("audit count=%d err=%v", count, err)
+	}
+}

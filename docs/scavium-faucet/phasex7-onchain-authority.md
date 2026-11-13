@@ -438,3 +438,7 @@ reserved-ID updates now publish the matching in-memory fallback set while
 holding the SQLite administrative policy lock. Regression coverage checks that
 both activation paths hold the lock until completion. These tests still require
 execution with the project's Go 1.24 toolchain; the phase is not certified.
+
+### Iteración 32 — deshabilitación y auditoría atómicas
+
+El servicio administrativo SQLite utiliza `DisableTokenWithAudit` para confirmar en una sola transacción el estado deshabilitado y la auditoría `token_disable`. Si falla la auditoría, la transacción revierte el cambio sin intentar rehabilitar un token verificado mediante el método administrativo ordinario (que exige revalidación on-chain). Se agregó una prueba con trigger SQLite de error para comprobar rollback y éxito posterior. La ejecución de la suite Go sigue pendiente.
