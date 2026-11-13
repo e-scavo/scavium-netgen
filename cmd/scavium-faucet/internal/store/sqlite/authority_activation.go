@@ -42,7 +42,7 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 1, updated_at = ? WHERE id = ? AND enabled = 0 AND token_type = 'erc20' AND lower(token_address) = lower(?) AND lower(owner_address) = lower(?) AND symbol = ? AND name = ? AND decimals = ? AND EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(owner_address) = lower(?) AND lower(token_address) = lower(?))`, formatTime(time.Now().UTC()), id, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.OwnerAddress.Hex(), token.Address.Hex())
+	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 1, updated_at = ? WHERE id = ? AND enabled = 0 AND updated_at = ? AND token_type = 'erc20' AND lower(token_address) = lower(?) AND lower(owner_address) = lower(?) AND symbol = ? AND name = ? AND decimals = ? AND EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(owner_address) = lower(?) AND lower(token_address) = lower(?))`, formatTime(time.Now().UTC()), id, formatTime(token.UpdatedAt), token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.OwnerAddress.Hex(), token.Address.Hex())
 	if err != nil {
 		return err
 	}
@@ -95,7 +95,7 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 1, updated_at = ? WHERE id = ? AND token_id = ? AND enabled = 0 AND EXISTS (SELECT 1 FROM faucet_tokens t JOIN token_registrations r ON r.token_id = t.id WHERE t.id = campaigns.token_id AND t.enabled = 1 AND t.token_type = 'erc20' AND lower(t.token_address) = lower(?) AND lower(t.owner_address) = lower(?) AND t.symbol = ? AND t.name = ? AND t.decimals = ? AND r.status = 'approved' AND r.reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(r.token_address) = lower(?) AND lower(r.owner_address) = lower(?))`, formatTime(time.Now().UTC()), campaignID, campaign.TokenID, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.Address.Hex(), token.OwnerAddress.Hex())
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 1, updated_at = ? WHERE id = ? AND token_id = ? AND enabled = 0 AND updated_at = ? AND EXISTS (SELECT 1 FROM faucet_tokens t JOIN token_registrations r ON r.token_id = t.id WHERE t.id = campaigns.token_id AND t.enabled = 1 AND t.updated_at = ? AND t.token_type = 'erc20' AND lower(t.token_address) = lower(?) AND lower(t.owner_address) = lower(?) AND t.symbol = ? AND t.name = ? AND t.decimals = ? AND r.status = 'approved' AND r.reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(r.token_address) = lower(?) AND lower(r.owner_address) = lower(?))`, formatTime(time.Now().UTC()), campaignID, campaign.TokenID, formatTime(campaign.UpdatedAt), formatTime(token.UpdatedAt), token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.Address.Hex(), token.OwnerAddress.Hex())
 	if err != nil {
 		return err
 	}

@@ -233,3 +233,7 @@ The tests explicitly assert fail-closed behavior and absence of activation audit
 for rejected identity changes. These tests have been added but **not executed**
 in the available Go 1.23 environment; the module requires Go 1.24. They do not
 substitute for authenticated HTTP/admin wiring or integration tests.
+
+### Iteración 15 — Control optimista de revisiones durante la activación
+
+Los métodos SQLite `RevalidateAndEnableToken` y `RevalidateAndEnableCampaign` ahora condicionan el `UPDATE` transaccional a `updated_at` de los registros leídos antes del RPC. Para campañas también se exige la misma revisión del token asociado. Esto evita que una actualización administrativa concurrente (presupuesto, fechas, nombre, configuración operativa o metadatos) se active sobre una verificación realizada para una revisión anterior. Si la revisión cambia, la transacción no habilita el recurso ni emite auditoría de éxito. Se agregaron regresiones con modificaciones durante las llamadas RPC. **Limitación:** el control presupone que todas las escrituras relevantes actualizan `updated_at`; escrituras SQL externas que omitan ese campo no quedan cubiertas. La integración HTTP administrativa y la suite Go 1.24 siguen pendientes.
