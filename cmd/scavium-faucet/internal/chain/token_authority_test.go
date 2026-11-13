@@ -88,3 +88,15 @@ func TestVerifyERC20Owner(t *testing.T) {
 		})
 	}
 }
+
+// Even an RPC implementation that ignores cancellation cannot authorize a token.
+func TestVerifyERC20OwnerRejectsCanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	signer := common.HexToAddress("0x1111111111111111111111111111111111111111")
+	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
+	_, err := VerifyERC20Owner(ctx, authorityMock{chain: 31337, latest: 100, code: []byte{0x60}, owner: signer}, 31337, contract, signer, 1)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context canceled", err)
+	}
+}

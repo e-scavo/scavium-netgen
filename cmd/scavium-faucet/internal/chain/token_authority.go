@@ -40,6 +40,9 @@ type AuthorityEvidence struct {
 // match on a non-proxy contract at a confirmation-delayed block. Errors mean
 // manual review, not permission to auto-approve.
 func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, contract, signer common.Address, confirmations uint64) (AuthorityEvidence, error) {
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, err
+	}
 	if rpc == nil || chainID <= 0 || contract == (common.Address{}) || signer == (common.Address{}) {
 		return AuthorityEvidence{}, errors.New("invalid authority verification inputs")
 	}
@@ -118,6 +121,11 @@ func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, c
 	owner := common.BytesToAddress(output[12:])
 	if owner == (common.Address{}) || owner != signer {
 		return AuthorityEvidence{}, errors.New("signer is not verified contract owner")
+	}
+	// Some RPC implementations may return a response after context cancellation.
+	// Never turn such a response into authorization evidence.
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, err
 	}
 	return AuthorityEvidence{ChainID: chainID, Block: block, Contract: contract, Signer: signer, Owner: owner, Mechanism: "owner()", Name: name, Symbol: symbol, Decimals: decimals, VerifiedAt: time.Now().UTC()}, nil
 }

@@ -20,6 +20,10 @@ import (
 
 var _ ReadService = (*PersistentReadService)(nil)
 
+// Bound each on-chain registration check independently of the request deadline.
+// A trusted but stalled RPC must not hold registration handlers indefinitely.
+const tokenAuthorityRPCTimeout = 5 * time.Second
+
 type idempotentClaimStore interface {
 	CreateClaimWithIdempotency(ctx context.Context, claim domain.Claim, idempotencyKey string) (domain.Claim, error)
 	GetClaimByIdempotencyKey(ctx context.Context, idempotencyKey string) (domain.Claim, error)
@@ -1179,7 +1183,10 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 		s.modeMu.RUnlock()
 		if reader != nil {
 			// A failure is not an authorization: retain the manual review path.
-			if verified, verifyErr := chain.VerifyERC20Owner(ctx, reader, s.cfg.ChainID, reg.Address, reg.OwnerAddress, s.cfg.MinConfirmations); verifyErr == nil &&
+			verifyCtx, cancel := context.WithTimeout(ctx, tokenAuthorityRPCTimeout)
+			verified, verifyErr := chain.VerifyERC20Owner(verifyCtx, reader, s.cfg.ChainID, reg.Address, reg.OwnerAddress, s.cfg.MinConfirmations)
+			cancel()
+			if verifyErr == nil && ctx.Err() == nil &&
 				verified.Name == reg.Name && verified.Symbol == reg.Symbol && int(verified.Decimals) == reg.Decimals {
 				evidence = &verified
 			}

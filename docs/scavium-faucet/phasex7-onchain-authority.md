@@ -78,3 +78,15 @@ The positive owner() path still requires operator opt-in and stores newly
 approved tokens disabled. This change does **not** complete authority
 revalidation, AccessControl role policy, in-memory parity, or full end-to-end
 PhaseX.7 acceptance.
+
+## Consolidated impl21 worktree: bounded authority RPC
+
+The accumulated implementation applies the previous authentication-before-RPC
+partial on top of impl21. On-chain authority checks now use a separate five-second
+context deadline; canceled requests and RPC responses arriving after cancellation
+are never accepted as positive evidence. RPC failure or timeout retains the
+existing manual-review behavior when the caller remains connected. This is a
+defense-in-depth improvement, **not** a completed continuous authorization
+mechanism. Automatic token/campaign activation remains blocked until safe
+revalidation is implemented. Role-based authorization and full integration tests
+remain open.
