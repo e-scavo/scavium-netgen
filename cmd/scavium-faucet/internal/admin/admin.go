@@ -323,6 +323,7 @@ type InMemoryAdminService struct {
 type SQLiteReadAdminService struct {
 	// Protect the operator policy as one coherent snapshot across concurrent requests.
 	authorityMu            sync.RWMutex
+	reservedMu             sync.RWMutex
 	authorityReader        chain.AuthorityReader
 	authorityChainID       int64
 	authorityConfirmations uint64
@@ -429,8 +430,11 @@ func (s *InMemoryAdminService) SetReservedTokenIDs(ids []string) {
 // SetReservedTokenIDs prevents SQLite-backed dynamic tokens from shadowing
 // immutable config-backed tokens and keeps the in-memory fallback aligned.
 func (s *SQLiteReadAdminService) SetReservedTokenIDs(ids []string) {
-	s.reservedTokenIDs = tokenIDSet(ids)
-	s.fallback.SetReservedTokenIDs(ids)
+	idsCopy := append([]string(nil), ids...)
+	s.reservedMu.Lock()
+	s.reservedTokenIDs = tokenIDSet(idsCopy)
+	s.reservedMu.Unlock()
+	s.fallback.SetReservedTokenIDs(idsCopy)
 }
 
 func tokenIDSet(ids []string) map[string]struct{} {
@@ -450,6 +454,8 @@ func (s *InMemoryAdminService) isReservedTokenIDLocked(id string) bool {
 }
 
 func (s *SQLiteReadAdminService) isReservedTokenID(id string) bool {
+	s.reservedMu.RLock()
+	defer s.reservedMu.RUnlock()
 	_, ok := s.reservedTokenIDs[strings.TrimSpace(id)]
 	return ok
 }

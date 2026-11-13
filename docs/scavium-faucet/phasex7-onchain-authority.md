@@ -350,3 +350,15 @@ snapshot reads. The test must still be run with Go >= 1.24, including `-race`.
 This does **not** certify PhaseX.7: full Go test execution, runtime parity and
 end-to-end deployment acceptance remain outstanding. Do not apply the
 cumulative patch to production solely on the basis of this change.
+
+### Iteración 25 — sincronización de IDs reservados
+
+La configuración dinámica de IDs reservados en el servicio administrativo SQLite
+ahora se publica bajo un `RWMutex` independiente de la política RPC. Las lecturas
+de la lista de IDs inmutables durante las operaciones administrativas usan el
+mismo bloqueo. Se agregó una regresión de actualización y lectura concurrentes
+para facilitar la verificación con `go test -race`. La activación verificada
+continúa limitada al almacenamiento persistente; la implementación in-memory
+no debe conceder aprobaciones on-chain sin evidencia y auditoría durables.
+
+**Validación pendiente:** ejecutar la suite con Go 1.24 o superior y `-race`.

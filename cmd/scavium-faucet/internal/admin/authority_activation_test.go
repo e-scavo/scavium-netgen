@@ -47,3 +47,29 @@ func TestAuthorityActivationPolicySnapshotConcurrent(t *testing.T) {
 	}()
 	wg.Wait()
 }
+
+// A runtime policy refresh must never race with the reserved-ID guard used
+// by privileged token activation and registration paths.
+func TestSQLiteReservedTokenIDsConcurrentRefresh(t *testing.T) {
+	svc := NewSQLiteReadAdminService(nil)
+	svc.SetReservedTokenIDs([]string{"native"})
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 1000; i++ {
+			svc.SetReservedTokenIDs([]string{"native", "other"})
+			svc.SetReservedTokenIDs([]string{"native"})
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 1000; i++ {
+			if !svc.isReservedTokenID("native") {
+				t.Error("immutable token ID became unreserved during refresh")
+				return
+			}
+		}
+	}()
+	wg.Wait()
+}
