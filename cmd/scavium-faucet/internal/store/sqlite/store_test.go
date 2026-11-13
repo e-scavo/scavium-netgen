@@ -1918,3 +1918,24 @@ func TestVerifiedTokenRegistrationAtomicAndDisabled(t *testing.T) {
 		t.Fatal("duplicate accepted")
 	}
 }
+
+func TestSetCampaignEnabledReferencesCampaignToken(t *testing.T) {
+	store := openTempStore(t)
+	defer store.Close()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	_, err := store.CreateCampaign(ctx, domain.Campaign{ID: "campaign-enable-regression", Name: "Enable regression", TokenID: "native", Scope: domain.CampaignScopePublic, Enabled: false, CreatedAt: now, UpdatedAt: now})
+	if err != nil {
+		t.Fatalf("create campaign: %v", err)
+	}
+	if err := store.SetCampaignEnabled(ctx, "campaign-enable-regression", true); err != nil {
+		t.Fatalf("enable campaign: %v", err)
+	}
+	got, err := store.GetCampaign(ctx, "campaign-enable-regression")
+	if err != nil {
+		t.Fatalf("get campaign: %v", err)
+	}
+	if !got.Enabled {
+		t.Fatal("campaign should be enabled")
+	}
+}

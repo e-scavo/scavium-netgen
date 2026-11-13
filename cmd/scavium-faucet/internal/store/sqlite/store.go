@@ -1954,7 +1954,7 @@ func (s *Store) DisableCampaign(ctx context.Context, id string) error {
 // admin service as a best-effort rollback primitive if durable audit writing
 // fails after a disable operation.
 func (s *Store) SetCampaignEnabled(ctx context.Context, id string, enabled bool) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason = 'verified_owner_onchain'))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled))
+	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason = 'verified_owner_onchain'))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled))
 	if err != nil {
 		return err
 	}
