@@ -23,8 +23,9 @@ func (s *legacyClaimWriter) CreateClaim(_ context.Context, claim domain.Claim) (
 
 func TestCampaignBudgetFailsClosedWithoutAtomicWriter(t *testing.T) {
 	writer := &legacyClaimWriter{}
-	service := NewPersistentReadServiceWithClock(persistentTestConfig(), writer, nil, nil, persistentTestNow)
-	claim := domain.Claim{TokenID: "SCV", CampaignID: "campaign", AmountWei: big.NewInt(10)}
+	cfg := persistentTestConfig()
+	service := NewPersistentReadServiceWithClock(cfg, writer, nil, nil, persistentTestNow)
+	claim := domain.Claim{TokenID: cfg.DefaultToken().ID, CampaignID: "campaign", AmountWei: big.NewInt(10)}
 	_, err := service.createClaim(context.Background(), claim, "", big.NewInt(50))
 	if err == nil || !strings.Contains(err.Error(), "atomic campaign budget") {
 		t.Fatalf("expected unsupported atomic campaign budget, got %v", err)

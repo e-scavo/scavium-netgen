@@ -1332,11 +1332,10 @@ func TestPersistentReadServiceRejectsCreatedInviteClaimWhenConsumeFails(t *testi
 	if err != nil {
 		t.Fatalf("list claims: %v", err)
 	}
-	if len(claims) != 1 {
-		t.Fatalf("claims len = %d, want 1", len(claims))
-	}
-	if claims[0].Status != domain.ClaimStatusRejected || claims[0].Reason != "invalid_campaign" {
-		t.Fatalf("claim status/reason = %q/%q, want rejected/invalid_campaign", claims[0].Status, claims[0].Reason)
+	// The atomic invitation/claim writer must roll back the entire write.
+	// No rejected claim is persisted when the invitation is invalid.
+	if len(claims) != 0 {
+		t.Fatalf("claims len = %d, want 0 (atomic rollback)", len(claims))
 	}
 }
 

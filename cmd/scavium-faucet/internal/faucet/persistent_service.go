@@ -1311,6 +1311,14 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 			return domain.FaucetTokenRegistration{}, err
 		}
 	}
+	// Reject unsupported stores before consuming a one-time wallet challenge.
+	// A registration requires an atomic registration + audit writer; the legacy
+	// tokenRegistrationStore alone is insufficient to guarantee durability.
+	if _, ok := s.claims.(interface {
+		CreateTokenRegistrationWithAudit(context.Context, domain.FaucetTokenRegistration, domain.AdminAuditEntry) (domain.FaucetTokenRegistration, error)
+	}); !ok {
+		return domain.FaucetTokenRegistration{}, errors.New("atomic token registration with audit unavailable")
+	}
 	// Authenticate the wallet before any expensive chain RPC calls. An unauthenticated
 	// requester must not be able to use the registration endpoint as an RPC amplifier.
 	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {

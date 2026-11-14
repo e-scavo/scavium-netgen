@@ -300,3 +300,11 @@ Both SQLite claim-creation transaction paths now re-read token-specific and glob
 The user executed `go test -count=1 ./...` against the full impl26 + iter32 repository and reported two Go compiler errors in `internal/faucet/persistent_service.go`. Fixed `dailyBudgetStatus` by reusing the existing `err` variable instead of redeclaring it in the same scope. Fixed `SubmitTokenRegistration` by removing an unused type-assertion binding (`store`) and its unused guard; the function already uses the atomic registration-with-audit capability directly and fails closed when unavailable. No changes to registration authorization, transactional semantics, or budget calculation were intended.
 
 **Verification:** `gofmt` applied. Full `go test -count=1 ./...` could not be executed in the packaging environment because Go 1.23.2 is installed and the module requires Go 1.24.0; automatic toolchain download failed due to unavailable network/DNS. Re-run the full suite in the user's Go 1.24+ environment. This is an incremental build-fix delivery, not final PhaseX closure.
+
+
+## Iteration 34 — reported Go 1.24 test failures
+
+- The campaign-budget capability test now uses the configured static default token ID instead of an unconfigured `SCV` ID. This ensures it exercises the campaign atomic-writer guard, not the earlier dynamic-token catalog guard.
+- The invitation failure regression now asserts **zero** persisted claims: the atomic invitation/claim transaction must roll back entirely on an invalid invitation. The prior assertion for a persisted rejected claim represented the obsolete non-atomic flow.
+- `SubmitTokenRegistration` now explicitly checks for the **atomic registration-with-audit** capability before consuming a wallet challenge. The removed legacy `tokenRegistrationStore` binding was not needed for persistence, but a pre-proof capability guard is necessary to avoid consuming one-time proof on unsupported stores. The actual registration write remains atomic.
+- User-provided Go 1.24 test run: all packages compiled, with exactly two failing tests in faucet. These source fixes are not yet independently executed in the packaging environment (Go 1.23.2; Go 1.24 toolchain unavailable).
