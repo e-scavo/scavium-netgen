@@ -1082,3 +1082,4 @@ La inspección de solo lectura de reservas `sending` ahora falla cerrada ante `s
 - **204:** Added regression for repeated polling while a legitimate sending reservation exists: a second queued claim must remain queued without error.
 - **205:** Added a reproducible idle-poll benchmark with 0, 32, and 256 resolved signed journal rows. Benchmark results are **not available** in this environment (Go 1.23.2; module requires >=1.24).
 - **Acceptance:** go test, race, build, and EVM integration remain unverified here. Do not deploy based on ZIP integrity alone. X.5 safe sending recovery, RPC reconciliation, finality, nonce ownership, fencing, and multi-process coordination remain open.
+205
