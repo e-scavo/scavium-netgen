@@ -1336,10 +1336,30 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	}); !ok {
 		return domain.FaucetTokenRegistration{}, errors.New("atomic token registration with audit unavailable")
 	}
-	// Authenticate the wallet before any expensive chain RPC calls. An unauthenticated
-	// requester must not be able to use the registration endpoint as an RPC amplifier.
-	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
+	// Validate ownership without consuming the challenge. Its consumption must
+	// commit atomically with the registration and audit, including auto-approval.
+	challengeStore, ok := s.claims.(walletChallengeStore)
+	if !ok {
+		return domain.FaucetTokenRegistration{}, errors.New("wallet challenge store unavailable")
+	}
+	challenge, err := challengeStore.GetWalletChallenge(ctx, reg.WalletChallengeID, reg.OwnerAddress, now)
+	if err != nil {
+		if errors.Is(err, ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrNotFound) {
+			return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_wallet_challenge")
+		}
 		return domain.FaucetTokenRegistration{}, err
+	}
+	if err := verifyWalletSignature(reg.OwnerAddress, challenge.Message, req.WalletSignature); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	// Fail closed before invoking an RPC if the store cannot atomically commit
+	// challenge consumption with either registration outcome.
+	atomicRegistration, ok := s.claims.(interface {
+		CreateTokenRegistrationWithChallenge(context.Context, domain.FaucetTokenRegistration, domain.AdminAuditEntry, time.Time) (domain.FaucetTokenRegistration, error)
+		CreateVerifiedTokenRegistrationWithChallenge(context.Context, domain.FaucetTokenRegistration, chain.AuthorityEvidence, time.Time) (domain.FaucetTokenRegistration, error)
+	})
+	if !ok {
+		return domain.FaucetTokenRegistration{}, errors.New("atomic wallet registration challenge writer unavailable")
 	}
 	var evidence *chain.AuthorityEvidence
 	if s.cfg.TokenAutoApprove {
@@ -1358,25 +1378,10 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 		}
 	}
 	if evidence != nil {
-		if atomicStore, ok := s.claims.(interface {
-			CreateVerifiedTokenRegistration(context.Context, domain.FaucetTokenRegistration, chain.AuthorityEvidence) (domain.FaucetTokenRegistration, error)
-		}); ok {
-			return atomicStore.CreateVerifiedTokenRegistration(ctx, reg, *evidence)
-		}
-		// No atomic approval capability: never approve with a partial write.
+		return atomicRegistration.CreateVerifiedTokenRegistrationWithChallenge(ctx, reg, *evidence, s.now())
 	}
-	// Prefer a single durable transaction over compensating deletes. A rollback
-	// after an audit failure is not safe under concurrent readers or writers.
-	if atomicStore, ok := s.claims.(interface {
-		CreateTokenRegistrationWithAudit(context.Context, domain.FaucetTokenRegistration, domain.AdminAuditEntry) (domain.FaucetTokenRegistration, error)
-	}); ok {
-		return atomicStore.CreateTokenRegistrationWithAudit(ctx, reg, domain.AdminAuditEntry{
-			Action: "token_registration_submit", Actor: req.OwnerAddress.Hex(),
-			Target: reg.ID, Detail: reg.TokenID, CreatedAt: now.Format(time.RFC3339),
-		})
-	}
-	// A successful registration must be durable together with its audit.
-	// Never fall back to a non-transactional insert and best-effort delete:
-	// concurrent reviewers could observe or act on the uncommitted intent.
-	return domain.FaucetTokenRegistration{}, errors.New("atomic token registration with audit unavailable")
+	return atomicRegistration.CreateTokenRegistrationWithChallenge(ctx, reg, domain.AdminAuditEntry{
+		Action: "token_registration_submit", Actor: req.OwnerAddress.Hex(),
+		Target: reg.ID, Detail: reg.TokenID, CreatedAt: now.Format(time.RFC3339),
+	}, s.now())
 }

@@ -3020,9 +3020,41 @@ func (s *Store) CreateTokenRegistration(ctx context.Context, registration domain
 	return s.GetTokenRegistration(ctx, registration.ID)
 }
 
+// consumeRegistrationChallengeTx consumes a previously signature-verified challenge
+// inside the same transaction as its registration. The conditional UPDATE prevents
+// replay, including when two requests race to register the same challenge.
+func consumeRegistrationChallengeTx(ctx context.Context, tx *sql.Tx, reg domain.FaucetTokenRegistration, now time.Time) error {
+	if strings.TrimSpace(reg.WalletChallengeID) == "" || reg.OwnerAddress == (common.Address{}) {
+		return domain.ErrWalletChallengeInvalid
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL AND expires_at > ?`, formatTime(now.UTC()), strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex(), formatTime(now.UTC()))
+	if err != nil {
+		return err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows != 1 {
+		return domain.ErrWalletChallengeInvalid
+	}
+	return nil
+}
+
+// CreateTokenRegistrationWithChallenge atomically consumes the verified wallet
+// challenge and persists the registration and its audit. Failed writes roll back
+// the challenge consumption.
+func (s *Store) CreateTokenRegistrationWithChallenge(ctx context.Context, reg domain.FaucetTokenRegistration, audit domain.AdminAuditEntry, now time.Time) (domain.FaucetTokenRegistration, error) {
+	return s.createTokenRegistrationWithAudit(ctx, reg, audit, &now)
+}
+
 // CreateTokenRegistrationWithAudit commits the registration and its audit as one unit.
 // A failed audit insert must never leave an unreviewed, unaudited registration.
 func (s *Store) CreateTokenRegistrationWithAudit(ctx context.Context, registration domain.FaucetTokenRegistration, audit domain.AdminAuditEntry) (domain.FaucetTokenRegistration, error) {
+	return s.createTokenRegistrationWithAudit(ctx, registration, audit, nil)
+}
+
+func (s *Store) createTokenRegistrationWithAudit(ctx context.Context, registration domain.FaucetTokenRegistration, audit domain.AdminAuditEntry, challengeNow *time.Time) (domain.FaucetTokenRegistration, error) {
 	if registration.CreatedAt.IsZero() {
 		registration.CreatedAt = time.Now().UTC()
 	}
@@ -3034,6 +3066,11 @@ func (s *Store) CreateTokenRegistrationWithAudit(ctx context.Context, registrati
 		return domain.FaucetTokenRegistration{}, err
 	}
 	defer tx.Rollback()
+	if challengeNow != nil {
+		if err := consumeRegistrationChallengeTx(ctx, tx, registration, *challengeNow); err != nil {
+			return domain.FaucetTokenRegistration{}, err
+		}
+	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'pending')`, registration.ID, registration.TokenID, registration.Symbol, registration.Name, string(registration.Type), tokenAddressHex(registration.Address), registration.Decimals, bigString(registration.AmountWei), bigString(registration.DailyBudgetWei), registration.OwnerAddress.Hex(), string(registration.Status), registration.Reason, registration.WalletChallengeID, registration.RemoteIP, registration.Fingerprint, formatTime(registration.CreatedAt), formatTime(registration.UpdatedAt), registration.TokenID)
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
@@ -3054,7 +3091,15 @@ func (s *Store) CreateTokenRegistrationWithAudit(ctx context.Context, registrati
 // CreateVerifiedTokenRegistration atomically records a positively verified ERC20,
 // creates its catalog entry and commits the on-chain evidence to the audit log.
 // This path is opt-in and never runs for unverified or mismatched metadata.
+func (s *Store) CreateVerifiedTokenRegistrationWithChallenge(ctx context.Context, reg domain.FaucetTokenRegistration, evidence chain.AuthorityEvidence, now time.Time) (domain.FaucetTokenRegistration, error) {
+	return s.createVerifiedTokenRegistration(ctx, reg, evidence, &now)
+}
+
 func (s *Store) CreateVerifiedTokenRegistration(ctx context.Context, reg domain.FaucetTokenRegistration, evidence chain.AuthorityEvidence) (domain.FaucetTokenRegistration, error) {
+	return s.createVerifiedTokenRegistration(ctx, reg, evidence, nil)
+}
+
+func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.FaucetTokenRegistration, evidence chain.AuthorityEvidence, challengeNow *time.Time) (domain.FaucetTokenRegistration, error) {
 	if reg.Type != domain.TokenTypeERC20 || reg.Status != domain.TokenRegistrationPending ||
 		reg.OwnerAddress != evidence.Signer || reg.OwnerAddress != evidence.Owner ||
 		reg.Address != evidence.Contract || reg.Symbol != evidence.Symbol || reg.Name != evidence.Name ||
@@ -3075,6 +3120,11 @@ func (s *Store) CreateVerifiedTokenRegistration(ctx context.Context, reg domain.
 		return domain.FaucetTokenRegistration{}, err
 	}
 	defer tx.Rollback()
+	if challengeNow != nil {
+		if err := consumeRegistrationChallengeTx(ctx, tx, reg, *challengeNow); err != nil {
+			return domain.FaucetTokenRegistration{}, err
+		}
+	}
 	// A transaction can wait for SQLite's writer lock. Do not persist a
 	// registration based on evidence that expired while waiting.
 	if err := ctx.Err(); err != nil {

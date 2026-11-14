@@ -382,3 +382,11 @@ Validation: Go source formatted with `gofmt`; Go test/build/race were not execut
 La ruta de registro de tokens aceptaba `decimals > 36` en ambos servicios, aunque la activación verificada SQLite rechazaba esa precisión. Se normaliza la validación de entrada a `0..36` para ambos backends antes de comprobar o consumir un challenge Wallet. Se agrega regresión para -1, 37 y 255 en memoria y persistente. No cambia el contrato de claim ni habilita aprobación on-chain.
 
 **Límite:** esta iteración no resuelve la atomicidad challenge+registro ni challenge+claim. Se requieren pruebas Go 1.24 en el entorno del usuario antes de aplicar a producción.
+
+### impl26 iter46 — atomic Wallet registration challenge (pending Go 1.24 verification)
+
+- The persistent Wallet token registration path now verifies the signature without consuming its one-time challenge before authority RPCs or database writes.
+- SQLite introduces `CreateTokenRegistrationWithChallenge` and `CreateVerifiedTokenRegistrationWithChallenge`. Both conditionally consume the verified challenge in the **same transaction** as the pending registration/audit or verified registration/token/audit. Failed inserts and failed audit writes roll back challenge consumption; concurrent replay fails the conditional update.
+- The service requires both transactional writer capabilities and fails closed for alternative stores that do not provide them. Legacy store APIs remain available for existing callers but are **not** used for Wallet registration submissions.
+- Regression `registration_challenge_atomic_iter46_test.go` exercises rollback, success, and replay on the manual-review path. The auto-approved path and claim challenge+claim atomicity still require targeted coverage and implementation respectively.
+- Validation status: `gofmt` and ZIP integrity only; Go 1.24 tests/build/race were **not executed** in the packaging environment. This increment is not production-approved.
