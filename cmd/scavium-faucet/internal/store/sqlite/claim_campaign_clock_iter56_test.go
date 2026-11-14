@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A Wallet claim must use the same supplied instant for challenge expiry and

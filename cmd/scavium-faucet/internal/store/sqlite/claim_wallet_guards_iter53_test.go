@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestWalletClaimWriterRejectsMissingChallengeIter53(t *testing.T) {
