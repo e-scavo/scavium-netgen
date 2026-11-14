@@ -810,6 +810,8 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 		if store, ok := s.claims.(idempotentClaimStore); ok {
 			return store.CreateClaimWithIdempotency(ctx, claim, idempotencyKey)
 		}
+		// Never silently discard an idempotency key: a retry could pay twice.
+		return domain.Claim{}, fmt.Errorf("atomic claim idempotency unavailable")
 	}
 	return s.claims.CreateClaim(ctx, claim)
 }

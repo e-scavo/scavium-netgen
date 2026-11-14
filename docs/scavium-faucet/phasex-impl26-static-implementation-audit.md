@@ -358,3 +358,10 @@ El usuario confirmó `go test -count=1 ./...` sin fallos tras aplicar iteración
 - Se postergo `verifyOptionalWalletProof` hasta despues de las validaciones previas y la generacion del ID, antes de la creacion del claim. Se agrega regresion para la precedencia del token invalido frente a una prueba Wallet inexistente.
 - **Limitacion explicita:** el consumo del challenge y la insercion del claim persistente siguen sin estar necesariamente en una unica transaccion; un error posterior a la prueba aun puede consumirla. Resolver esta atomicidad y sus carreras requiere revisar interfaces de store y contratos de transaccion (X.4/X.5), no se declara cerrado.
 - Sin cambios de API, esquema o despliegue. `gofmt` realizado; suite Go 1.24 y race pendientes de ejecucion en el entorno del usuario.
+
+### Iteracion 42 (acumulativa 36-42): no descartar claves de idempotencia en stores heredados
+
+- `PersistentReadService.createClaim` ya no degrada silenciosamente a `ClaimStore.CreateClaim` cuando recibe una clave de idempotencia y el store no implementa `idempotentClaimStore`. Devuelve un error fail-closed sin insertar el claim, evitando que un retry genere otro pago.
+- Regresion: store heredado sin interfaz atomica, rechazo sin escrituras cuando hay clave y conservacion de la escritura sin clave.
+- Sigue pendiente la transaccion conjunta challenge Wallet + claim, ademas de las auditorias X.3-X.7 y validacion de aceptacion.
+- Validacion en este entorno limitada a formato/estructura: Go 1.23.2 disponible, modulo requiere Go 1.24.
