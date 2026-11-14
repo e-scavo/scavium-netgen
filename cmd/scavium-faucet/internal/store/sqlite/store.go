@@ -541,7 +541,41 @@ func effectivePolicyBudgetInTx(ctx context.Context, conn *sql.Conn, tokenID stri
 	return fallback, nil
 }
 
+// effectiveCatalogBudgetInTx returns the current enabled dynamic token budget.
+// NULL means the token inherits its configured/global fallback.
+func effectiveCatalogBudgetInTx(ctx context.Context, conn *sql.Conn, tokenID string, fallback *big.Int) (*big.Int, error) {
+	if strings.TrimSpace(tokenID) == "" {
+		return fallback, nil
+	}
+	var budget sql.NullString
+	err := conn.QueryRowContext(ctx, `SELECT daily_budget_wei FROM faucet_tokens WHERE id = ? AND enabled = 1`, strings.TrimSpace(tokenID)).Scan(&budget)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("dynamic token disabled or missing during claim creation")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !budget.Valid || strings.TrimSpace(budget.String) == "" {
+		return fallback, nil
+	}
+	value, ok := new(big.Int).SetString(strings.TrimSpace(budget.String), 10)
+	if !ok || value.Sign() < 0 {
+		return nil, fmt.Errorf("invalid dynamic token daily budget")
+	}
+	return value, nil
+}
+
 func (s *Store) CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus) (domain.Claim, *big.Int, string, error) {
+	return s.createClaimWithBudgets(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, false, false)
+}
+
+// CreateClaimWithCatalogBudget re-reads dynamic token budgets under the claim write lock.
+// Static token IDs retain their configuration precedence.
+func (s *Store) CreateClaimWithCatalogBudget(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool) (domain.Claim, *big.Int, string, error) {
+	return s.createClaimWithBudgets(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, true, staticToken)
+}
+
+func (s *Store) createClaimWithBudgets(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog bool, staticToken bool) (domain.Claim, *big.Int, string, error) {
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return domain.Claim{}, nil, "", err
@@ -642,6 +676,13 @@ func (s *Store) CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim 
 		}
 	}
 
+	// Resolve the current catalog budget before runtime policy overrides.
+	if resolveCatalog && !staticToken {
+		dailyBudgetWei, err = effectiveCatalogBudgetInTx(ctx, conn, tokenID, dailyBudgetWei)
+		if err != nil {
+			return domain.Claim{}, nil, "", err
+		}
+	}
 	// Resolve the effective runtime override under the claim's write lock.
 	dailyBudgetWei, err = effectivePolicyBudgetInTx(ctx, conn, tokenID, dailyBudgetWei)
 	if err != nil {
@@ -751,6 +792,14 @@ func (s *Store) CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim 
 }
 
 func (s *Store) createClaimWithBudget(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus) (domain.Claim, *big.Int, bool, error) {
+	return s.createClaimWithBudgetResolved(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, budgetWei, statuses, false, false)
+}
+
+func (s *Store) CreateClaimWithDailyCatalogBudget(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool) (domain.Claim, *big.Int, bool, error) {
+	return s.createClaimWithBudgetResolved(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, budgetWei, statuses, true, staticToken)
+}
+
+func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog bool, staticToken bool) (domain.Claim, *big.Int, bool, error) {
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return domain.Claim{}, nil, false, err
@@ -794,6 +843,12 @@ func (s *Store) createClaimWithBudget(ctx context.Context, claim domain.Claim, i
 		return domain.Claim{}, nil, false, fmt.Errorf("invalid negative claim amount")
 	}
 
+	if resolveCatalog && !staticToken {
+		budgetWei, err = effectiveCatalogBudgetInTx(ctx, conn, tokenID, budgetWei)
+		if err != nil {
+			return domain.Claim{}, nil, false, err
+		}
+	}
 	budgetWei, err = effectivePolicyBudgetInTx(ctx, conn, tokenID, budgetWei)
 	if err != nil {
 		return domain.Claim{}, nil, false, err

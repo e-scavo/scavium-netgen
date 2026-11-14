@@ -53,6 +53,14 @@ type combinedBudgetedClaimStore interface {
 	CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus) (domain.Claim, *big.Int, string, error)
 }
 
+type catalogBudgetedClaimStore interface {
+	CreateClaimWithCatalogBudget(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool) (domain.Claim, *big.Int, string, error)
+}
+
+type dailyCatalogBudgetedClaimStore interface {
+	CreateClaimWithDailyCatalogBudget(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool) (domain.Claim, *big.Int, bool, error)
+}
+
 type tokenScopedClaimStore interface {
 	LastClaimByAddressAndToken(ctx context.Context, address common.Address, tokenID string) (domain.Claim, error)
 }
@@ -699,9 +707,25 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 	if err != nil {
 		return domain.Claim{}, err
 	}
-	if store, ok := s.claims.(combinedBudgetedClaimStore); ok && ((dailyBudget != nil && dailyBudget.Sign() > 0) || (campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0) || strings.TrimSpace(claim.InvitationCode) != "" || strings.TrimSpace(claim.CampaignID) != "") {
+	// Dynamic tokens must be checked under the claim write lock even when
+	// their preflight budget is unset (it can change before insertion).
+	_, staticToken := s.cfg.TokenByID(claim.TokenID)
+	dynamicToken := strings.TrimSpace(claim.TokenID) != "" && !staticToken
+	transactionDailyBudget := copyBigInt(dailyBudget)
+	if dynamicToken {
+		transactionDailyBudget = copyBigInt(s.cfg.DailyBudgetWei)
+	}
+	if store, ok := s.claims.(combinedBudgetedClaimStore); ok && (dynamicToken || (dailyBudget != nil && dailyBudget.Sign() > 0) || (campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0) || strings.TrimSpace(claim.InvitationCode) != "" || strings.TrimSpace(claim.CampaignID) != "") {
 		dayStart, dayEnd := utcDayWindow(s.now())
-		created, used, exceededReason, err := store.CreateClaimWithIdempotencyAndBudgets(ctx, claim, idempotencyKey, claim.TokenID, dayStart, dayEnd, copyBigInt(dailyBudget), strings.TrimSpace(claim.CampaignID), copyBigInt(campaignBudgetWei), dailyBudgetStatuses())
+		var created domain.Claim
+		var used *big.Int
+		var exceededReason string
+		var err error
+		if catalogStore, ok := s.claims.(catalogBudgetedClaimStore); ok {
+			created, used, exceededReason, err = catalogStore.CreateClaimWithCatalogBudget(ctx, claim, idempotencyKey, claim.TokenID, dayStart, dayEnd, copyBigInt(transactionDailyBudget), strings.TrimSpace(claim.CampaignID), copyBigInt(campaignBudgetWei), dailyBudgetStatuses(), staticToken)
+		} else {
+			created, used, exceededReason, err = store.CreateClaimWithIdempotencyAndBudgets(ctx, claim, idempotencyKey, claim.TokenID, dayStart, dayEnd, copyBigInt(transactionDailyBudget), strings.TrimSpace(claim.CampaignID), copyBigInt(campaignBudgetWei), dailyBudgetStatuses())
+		}
 		if err != nil {
 			return domain.Claim{}, err
 		}
@@ -719,6 +743,10 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 		}
 	}
 
+	if dynamicToken {
+		return domain.Claim{}, fmt.Errorf("atomic dynamic token validation unavailable")
+	}
+
 	// Invitation use and claim insertion must be atomic, even with no budget.
 	if strings.TrimSpace(claim.InvitationCode) != "" || strings.TrimSpace(claim.CampaignID) != "" {
 		return domain.Claim{}, fmt.Errorf("atomic campaign eligibility unavailable")
@@ -734,7 +762,19 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 	if budget := dailyBudget; budget != nil && budget.Sign() > 0 {
 		dayStart, dayEnd := utcDayWindow(s.now())
 		if store, ok := s.claims.(tokenBudgetedClaimStore); ok {
-			created, used, exceeded, err := store.CreateClaimWithIdempotencyAndDailyBudgetForToken(ctx, claim, idempotencyKey, claim.TokenID, dayStart, dayEnd, copyBigInt(budget), dailyBudgetStatuses())
+			staticToken := false
+			if _, ok := s.cfg.TokenByID(claim.TokenID); ok {
+				staticToken = true
+			}
+			var created domain.Claim
+			var used *big.Int
+			var exceeded bool
+			var err error
+			if catalogStore, ok := s.claims.(dailyCatalogBudgetedClaimStore); ok {
+				created, used, exceeded, err = catalogStore.CreateClaimWithDailyCatalogBudget(ctx, claim, idempotencyKey, claim.TokenID, dayStart, dayEnd, copyBigInt(budget), dailyBudgetStatuses(), staticToken)
+			} else {
+				created, used, exceeded, err = store.CreateClaimWithIdempotencyAndDailyBudgetForToken(ctx, claim, idempotencyKey, claim.TokenID, dayStart, dayEnd, copyBigInt(budget), dailyBudgetStatuses())
+			}
 			if err != nil {
 				return domain.Claim{}, err
 			}

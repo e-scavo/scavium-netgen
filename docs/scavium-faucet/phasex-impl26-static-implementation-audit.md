@@ -272,3 +272,11 @@ Se detectó que la creación del claim y `ConsumeInvitationCode` eran dos operac
 ### Iteration 30 — runtime daily-budget policy consistency
 
 Both SQLite claim-creation transaction paths now re-read token-specific and global runtime daily-budget overrides under the `BEGIN IMMEDIATE` write lock. This prevents a policy override changed after preflight from being silently ignored at insertion time. Token override takes precedence over global override; without an override, the caller-provided budget is retained. Compilation and regression tests remain pending. The persisted token catalog budget and static-token precedence still require separate concurrency validation.
+
+### Iteration 31 — dynamic token budget and activation consistency
+
+- The SQLite claim transaction now re-reads enabled dynamic token catalog budgets while holding the `BEGIN IMMEDIATE` write lock, before applying runtime policy overrides. This addresses administrative budget updates between request preflight and insertion.
+- Static configured token IDs explicitly retain precedence over colliding catalog IDs; the global configured budget is the fallback when a dynamic catalog budget is unset, rather than a stale preflight snapshot.
+- Disabled or deleted dynamic tokens fail closed at claim insertion. Dynamic tokens are routed through the combined transactional writer even without a positive preflight budget or campaign. Stores without the combined atomic capability fail closed for dynamic tokens.
+- Added `dynamic_budget_concurrency_test.go` with regression cases for changed budget, static precedence and disabled token. Tests have **not** been run: Go 1.23.2 is installed and the module requires Go 1.24. No production deployment.
+- Remaining: review generic legacy claim paths, full HTTP/OpenAPI parity, Wallet registration/authorization closure, and cross-store equivalence. Do not certify full PhaseX completion from this static patch alone.

@@ -369,3 +369,5 @@ SQLite runtime token catalog reads now use a single ordered SELECT snapshot rath
 
 
 Iteration 30: SQLite claim transactions re-read runtime daily-budget policy overrides under the write lock. Pending: concurrent catalog-token budget changes, HTTP/OpenAPI parity, Wallet storage paths, Go 1.24 compilation and tests.
+
+**Iteration 31 (static audit):** SQLite claim insertion rechecks enabled dynamic catalog token budget inside the write transaction; static token precedence and runtime policy override order preserved. Disabled dynamic tokens fail closed. Added regressions (not executed). Still pending Go 1.24 compilation, API contract and Wallet authorization audit.
