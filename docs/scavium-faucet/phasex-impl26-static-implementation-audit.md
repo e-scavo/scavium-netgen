@@ -390,3 +390,10 @@ La ruta de registro de tokens aceptaba `decimals > 36` en ambos servicios, aunqu
 - The service requires both transactional writer capabilities and fails closed for alternative stores that do not provide them. Legacy store APIs remain available for existing callers but are **not** used for Wallet registration submissions.
 - Regression `registration_challenge_atomic_iter46_test.go` exercises rollback, success, and replay on the manual-review path. The auto-approved path and claim challenge+claim atomicity still require targeted coverage and implementation respectively.
 - Validation status: `gofmt` and ZIP integrity only; Go 1.24 tests/build/race were **not executed** in the packaging environment. This increment is not production-approved.
+
+### Iteration 47 — verified Wallet registration rollback coverage
+
+- Added `registration_verified_atomic_iter47_test.go` for the **auto-approved ERC20** branch of the iteration-46 transaction, complementing the pending/manual branch coverage.
+- The regression forces audit insertion failure and checks that challenge consumption, registration and token catalog insertion all roll back. It then retries successfully and rejects replay.
+- This is a test/assurance increment, **not** a claim that challenge + claim creation has become atomic; that work remains open in X.4/X.5.
+- Go 1.24 tests and race tests must run on the user's development machine before acceptance.
