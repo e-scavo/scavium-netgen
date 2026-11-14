@@ -319,12 +319,12 @@ func (s *InMemoryReadService) AddressHistory(_ context.Context, address common.A
 	}
 	sortClaimsForHistory(all)
 
-	end := offset + limit
-	if offset > len(all) {
+	if offset >= len(all) {
 		offset = len(all)
 	}
-	if end > len(all) {
-		end = len(all)
+	end := len(all)
+	if limit < len(all)-offset {
+		end = offset + limit
 	}
 	selected := all[offset:end]
 	claims := make([]ClaimResponse, 0, len(selected))

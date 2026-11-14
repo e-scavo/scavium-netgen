@@ -321,3 +321,11 @@ El usuario confirmó `go test -count=1 ./...` sin fallos tras aplicar iteración
 **Changes:** `internal/admin/admin.go` bounds the end index without overflow; `internal/admin/catalog_pagination_bounds_test.go` covers MaxInt offsets and an ordinary page. The SQL pagination contract is unchanged. No API, schema, or deployment change.
 
 **Validation:** gofmt executed; Go tests could not run in this environment because local Go is 1.23.2 while `go.mod` requires 1.24.0, and the toolchain download was unavailable. User must run `go test -count=1 ./...` on Go 1.24+. This is a small X.3 hardening increment only: it does not close cross-page snapshot consistency, X.4–X.7, or PhaseX acceptance.
+
+## Iteration 37 — in-memory pagination boundary audit (cumulative with iteration 36)
+
+**Confirmed defect:** `InMemoryReadService.AddressHistory` calculated `offset+limit` before clamping an untrusted offset. At `math.MaxInt` this integer addition can wrap negative, yielding an invalid slice range and panic even when the address has one claim. `InMemoryAdminService.ListClaims` additionally failed to clamp a negative offset, potentially slicing at a negative index. Other in-memory list endpoints (campaigns, owner campaigns, token registrations) used the same unchecked addition, though their earlier `offset >= len` guard prevents overflow for realistically allocated slices.
+
+**Correction:** clamp the offset before calculating the history page end, use remaining-length comparisons to avoid overflow, clamp negative claim offsets, and apply the same defensive pagination bounds across campaigns, owner campaigns and token registrations. Add focused boundary regressions for all five endpoints (empty and populated pages, negative offsets, near-MaxInt and MaxInt offsets). The previous iteration 36 token pagination hardening is retained. No database migrations, public endpoint signatures, authentication rules or deployment changes.
+
+**Validation limitation:** `gofmt` applied. The available Go binary is 1.23.2 and the module requires 1.24.0; `GOTOOLCHAIN=local go test` cannot run. This cumulative package remains unverified until the user executes the full suite on Go 1.24+. X.3 cross-page snapshot and the broader PhaseX.1–X.7 acceptance remain open. Do not apply to production on the basis of static review alone.

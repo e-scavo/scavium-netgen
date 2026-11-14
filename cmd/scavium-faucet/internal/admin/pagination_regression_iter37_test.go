@@ -1,0 +1,43 @@
+package admin
+
+import (
+	"context"
+	"math"
+	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+)
+
+func TestInMemoryAdminPaginationBoundariesIter37(t *testing.T) {
+	s := NewInMemoryAdminService()
+	s.AddClaim(domain.Claim{ID: "one"})
+	s.campaigns["one"] = domain.Campaign{ID: "one"}
+	s.tokenRegistrations["one"] = domain.FaucetTokenRegistration{ID: "one"}
+	ctx := context.Background()
+	for _, offset := range []int{-1, 0, 1, math.MaxInt - 1, math.MaxInt} {
+		claims, err := s.ListClaims(ctx, math.MaxInt, offset)
+		if err != nil {
+			t.Fatalf("claims offset %d: %v", offset, err)
+		}
+		campaigns, err := s.ListCampaigns(ctx, 500, offset)
+		if err != nil {
+			t.Fatalf("campaigns offset %d: %v", offset, err)
+		}
+		regs, err := s.ListTokenRegistrations(ctx, "", 500, offset)
+		if err != nil {
+			t.Fatalf("registrations offset %d: %v", offset, err)
+		}
+		owners, err := s.ListOwnerCampaigns(ctx, common.Address{}, 500, offset)
+		if err != nil {
+			t.Fatalf("owner campaigns offset %d: %v", offset, err)
+		}
+		expected := 0
+		if offset <= 0 {
+			expected = 1
+		}
+		if len(claims) != expected || len(campaigns) != expected || len(regs) != expected || len(owners) != expected {
+			t.Fatalf("offset %d: got claims=%d campaigns=%d regs=%d owners=%d, want %d", offset, len(claims), len(campaigns), len(regs), len(owners), expected)
+		}
+	}
+}

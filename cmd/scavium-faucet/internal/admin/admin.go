@@ -623,9 +623,12 @@ func (s *InMemoryAdminService) ListClaims(_ context.Context, limit, offset int) 
 	if offset >= len(all) {
 		return nil, nil
 	}
-	end := offset + limit
-	if limit <= 0 || end > len(all) {
-		end = len(all)
+	if offset < 0 {
+		offset = 0
+	}
+	end := len(all)
+	if limit > 0 && limit < len(all)-offset {
+		end = offset + limit
 	}
 	return all[offset:end], nil
 }
@@ -1296,9 +1299,9 @@ func (s *InMemoryAdminService) ListCampaigns(_ context.Context, limit, offset in
 	if offset >= len(campaigns) {
 		return []domain.Campaign{}, nil
 	}
-	end := offset + limit
-	if end > len(campaigns) {
-		end = len(campaigns)
+	end := len(campaigns)
+	if limit < len(campaigns)-offset {
+		end = offset + limit
 	}
 	return campaigns[offset:end], nil
 }
@@ -1954,9 +1957,9 @@ func (s *InMemoryAdminService) ListTokenRegistrations(_ context.Context, status 
 	if offset >= len(out) {
 		return []domain.FaucetTokenRegistration{}, nil
 	}
-	end := offset + limit
-	if end > len(out) {
-		end = len(out)
+	end := len(out)
+	if limit < len(out)-offset {
+		end = offset + limit
 	}
 	return append([]domain.FaucetTokenRegistration(nil), out[offset:end]...), nil
 }
@@ -2246,9 +2249,9 @@ func (s *InMemoryAdminService) ListOwnerCampaigns(_ context.Context, owner commo
 	if offset >= len(campaigns) {
 		return []domain.Campaign{}, nil
 	}
-	end := offset + limit
-	if end > len(campaigns) {
-		end = len(campaigns)
+	end := len(campaigns)
+	if limit < len(campaigns)-offset {
+		end = offset + limit
 	}
 	return campaigns[offset:end], nil
 }
