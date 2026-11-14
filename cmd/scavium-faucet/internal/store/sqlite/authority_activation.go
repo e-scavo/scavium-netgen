@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 
@@ -454,6 +455,61 @@ func (s *Store) AddCampaignAllowlistEntryWithAudit(ctx context.Context, entry do
 		}
 	}
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// AdminBlocklistAddWithAudit changes a blocklist entry and appends its audit
+// record in one transaction, so audit failures cannot leave unaudited changes.
+func (s *Store) AdminBlocklistAddWithAudit(ctx context.Context, keyType abuse.KeyType, value, reason, actor string) error {
+	if !abuse.ValidKeyType(keyType) {
+		return errors.New("invalid blocklist key type")
+	}
+	canonical := abuse.CanonicalizeBlocklistValue(keyType, value)
+	if canonical == "" {
+		return errors.New("empty blocklist value")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	now := formatTime(time.Now().UTC())
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_blocklist (key_type, key_value, reason, blocked_at)
+		VALUES (?, ?, ?, ?) ON CONFLICT(key_type, key_value)
+		DO UPDATE SET reason = excluded.reason, blocked_at = excluded.blocked_at`, string(keyType), canonical, strings.TrimSpace(reason), now)
+	if err != nil {
+		return fmt.Errorf("add admin blocklist entry: %w", err)
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "blocklist_add", actor, "blocklist", string(keyType), now)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// AdminBlocklistRemoveWithAudit preserves the existing no-op removal semantics
+// while committing the removal and its audit record together.
+func (s *Store) AdminBlocklistRemoveWithAudit(ctx context.Context, keyType abuse.KeyType, value, actor string) error {
+	if !abuse.ValidKeyType(keyType) {
+		return errors.New("invalid blocklist key type")
+	}
+	canonical := abuse.CanonicalizeBlocklistValue(keyType, value)
+	if canonical == "" {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `DELETE FROM admin_blocklist WHERE key_type = ? AND key_value = ?`, string(keyType), canonical)
+	if err != nil {
+		return fmt.Errorf("remove admin blocklist entry: %w", err)
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "blocklist_remove", actor, "blocklist", string(keyType), formatTime(time.Now().UTC()))
+	if err != nil {
 		return err
 	}
 	return tx.Commit()

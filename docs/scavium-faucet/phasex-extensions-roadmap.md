@@ -333,3 +333,7 @@ an implementation of revalidation, role policies, or full integration coverage.
 #### Auditoría incremental impl26, iteración 16
 
 SQLite: creación de invitaciones y altas de allowlist ahora usan transacciones de mutación + auditoría; los caminos genéricos alternativos siguen pendientes de evaluación. La aceptación de PhaseX requiere revisión transversal, compilación Go 1.24 y pruebas posteriores. No aplicar el incremental acumulativo todavía.
+
+#### Auditoría acumulativa iteración 17 (pendiente de integración)
+
+Se cierra a nivel de código la atomicidad SQLite de altas/upserts y bajas de blocklist administrativa con sus auditorías. Siguen pendientes la auditoría transaccional de cambios de runtime policy, consistencia de catálogo bajo escrituras concurrentes, paridad de stores alternativos, controles de presupuesto y matriz de aceptación completa. El incremental acumulativo no debe aplicarse aún.

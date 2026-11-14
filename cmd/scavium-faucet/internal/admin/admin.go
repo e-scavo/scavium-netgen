@@ -936,6 +936,11 @@ func (s *SQLiteReadAdminService) BlocklistList(ctx context.Context) ([]abuse.Blo
 func (s *SQLiteReadAdminService) BlocklistAdd(ctx context.Context, kt abuse.KeyType, value, reason, actor string) error {
 	if s.reads != nil {
 		if blocklist, ok := s.reads.(BlocklistStore); ok {
+			if atomicStore, ok := s.reads.(interface {
+				AdminBlocklistAddWithAudit(context.Context, abuse.KeyType, string, string, string) error
+			}); ok {
+				return atomicStore.AdminBlocklistAddWithAudit(ctx, kt, value, reason, actor)
+			}
 			if err := blocklist.AdminBlocklistAdd(ctx, kt, value, reason); err != nil {
 				return err
 			}
@@ -954,6 +959,11 @@ func (s *SQLiteReadAdminService) BlocklistAdd(ctx context.Context, kt abuse.KeyT
 func (s *SQLiteReadAdminService) BlocklistRemove(ctx context.Context, kt abuse.KeyType, value, actor string) error {
 	if s.reads != nil {
 		if blocklist, ok := s.reads.(BlocklistStore); ok {
+			if atomicStore, ok := s.reads.(interface {
+				AdminBlocklistRemoveWithAudit(context.Context, abuse.KeyType, string, string) error
+			}); ok {
+				return atomicStore.AdminBlocklistRemoveWithAudit(ctx, kt, value, actor)
+			}
 			if err := blocklist.AdminBlocklistRemove(ctx, kt, value); err != nil {
 				return err
 			}
