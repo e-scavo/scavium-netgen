@@ -313,3 +313,11 @@ The user executed `go test -count=1 ./...` against the full impl26 + iter32 repo
 ## Corte documental tras iteración 35 — suite reportada PASS
 
 El usuario confirmó `go test -count=1 ./...` sin fallos tras aplicar iteración 35. Se cierran los errores conocidos de compilación/regresión reportados hasta este punto, **no** la aceptación integral de PhaseX. La siguiente iteración de código será 36, siempre dentro de implementación 26. Para reanudación autocontenida, ver `impl26-iter35-master-prompt-consolidated.md` y `impl26-iter35-chat-handoff.md`; el único prompt histórico verificable se conserva literalmente en `impl26-iter35-original-prompt-recovered.md`. Permanecen abiertos X.3, X.4, X.5, X.6, X.7 y matriz X.1–X.2. No se modificó código ni producción en este corte.
+
+## Iteration 36 — X.3 in-memory catalog pagination integer boundary
+
+**Confirmed defect:** `InMemoryAdminService.ListTokens` computed `end := offset + limit` after checking `offset >= len(tokens)`. Although that early return prevents an actual overflow for a normal slice (whose length cannot approach MaxInt while still allowing a positive limit), the addition relies on this implicit invariant. This iteration hardens the bound calculation explicitly by comparing `limit` against `len(tokens)-offset` before adding. It is a defensive boundary hardening, **not an independently demonstrated production panic**.
+
+**Changes:** `internal/admin/admin.go` bounds the end index without overflow; `internal/admin/catalog_pagination_bounds_test.go` covers MaxInt offsets and an ordinary page. The SQL pagination contract is unchanged. No API, schema, or deployment change.
+
+**Validation:** gofmt executed; Go tests could not run in this environment because local Go is 1.23.2 while `go.mod` requires 1.24.0, and the toolchain download was unavailable. User must run `go test -count=1 ./...` on Go 1.24+. This is a small X.3 hardening increment only: it does not close cross-page snapshot consistency, X.4–X.7, or PhaseX acceptance.
