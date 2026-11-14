@@ -419,9 +419,21 @@ func (s *Store) CreateClaim(ctx context.Context, claim domain.Claim) (domain.Cla
 }
 
 func sameIdempotentClaimIdentity(existing, requested domain.Claim) bool {
-	return existing.Address == requested.Address && existing.TokenID == requested.TokenID &&
-		strings.TrimSpace(existing.CampaignID) == strings.TrimSpace(requested.CampaignID) &&
-		strings.TrimSpace(existing.InvitationCode) == strings.TrimSpace(requested.InvitationCode)
+	if existing.Address != requested.Address || existing.TokenID != requested.TokenID ||
+		strings.TrimSpace(existing.CampaignID) != strings.TrimSpace(requested.CampaignID) ||
+		strings.TrimSpace(existing.InvitationCode) != strings.TrimSpace(requested.InvitationCode) {
+		return false
+	}
+	// A key identifies one payout, not merely one recipient. Reusing it with
+	// a different amount or token contract must never return the old claim.
+	if existing.TokenType != requested.TokenType || existing.TokenAddress != requested.TokenAddress ||
+		existing.TokenDecimals != requested.TokenDecimals {
+		return false
+	}
+	if existing.AmountWei == nil || requested.AmountWei == nil {
+		return existing.AmountWei == nil && requested.AmountWei == nil
+	}
+	return existing.AmountWei.Cmp(requested.AmountWei) == 0
 }
 
 func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Claim, idempotencyKey string) (domain.Claim, error) {
@@ -743,6 +755,11 @@ func (s *Store) createClaimWithBudget(ctx context.Context, claim domain.Claim, i
 		if !errors.Is(err, ErrNotFound) {
 			return domain.Claim{}, nil, false, err
 		}
+	}
+
+	// Reject malformed amounts even when no daily budget is configured.
+	if claim.AmountWei != nil && claim.AmountWei.Sign() < 0 {
+		return domain.Claim{}, nil, false, fmt.Errorf("invalid negative claim amount")
 	}
 
 	used, err := claimAmountWeiForToken(ctx, conn, tokenID, dayStart, dayEnd, statuses)

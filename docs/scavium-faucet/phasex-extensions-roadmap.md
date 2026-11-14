@@ -364,3 +364,5 @@ SQLite runtime token catalog reads now use a single ordered SELECT snapshot rath
 
 
 **Iteration 27 (idempotency identity isolation):** Existing idempotency keys now require the same address, token (when specified), campaign and invitation identity before returning an existing claim. SQLite's combined transactional writer also checks identity under the write lock; generic SQLite idempotent creation rejects mismatched reuse. Added regression for cross-address key reuse. Static inspection only; Go 1.24 build and tests pending.
+
+**Iteración 29 (auditoría estática incremental):** los tres caminos SQLite de creación de claims ahora comparan también importe y metadatos de contrato para detectar reutilización incompatible de claves de idempotencia; el camino de presupuesto diario rechaza importes negativos sin presupuesto. Regresiones añadidas, pendientes de Go 1.24 y ejecución. PhaseX sigue abierta.

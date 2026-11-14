@@ -259,3 +259,11 @@ Se detectó que la creación del claim y `ConsumeInvitationCode` eran dos operac
 - The daily-budget writer now rejects mismatched idempotency identity **before committing** the transaction. Both token-scoped and legacy global daily-budget methods share this corrected implementation.
 - Added `TestDailyBudgetIdempotencyRejectsDifferentIdentity` covering cross-address reuse, preservation of the original claim and a valid same-identity retry.
 - Static inspection only. Go 1.24 compilation and test execution are still pending; no production changes. The cumulative package is not yet approved for application.
+
+### Iteration 29 — idempotency payout identity and negative amount
+
+- Static inspection of the three SQLite claim creation paths (`CreateClaimWithIdempotency`, `createClaimWithBudget`, and `CreateClaimWithIdempotencyAndBudgets`) found that their shared identity check did not compare the payout amount or token contract metadata. A reused idempotency key with the same address/token ID/campaign/invitation but a different payout could therefore return the prior claim instead of reporting a conflict.
+- The shared identity comparison now also requires equal `amount_wei`, token type, token contract address and decimals. This applies to the generic writer and both budget writers, including their transaction-protected lookups.
+- The daily-budget-only writer now rejects negative claim amounts even when the caller passes no daily budget. The combined-budget writer already rejected negative amounts.
+- Added `idempotency_identity_regression_test.go` to cover amount mismatch and legitimate retry across all three paths, plus rejection of negative amounts without a configured budget.
+- **Limitations:** the effective policy may change between legitimate retries, so the service must distinguish a changed payout from a retry of the original request. This change deliberately fails closed when the requested payout differs; end-to-end compatibility needs later functional validation. Go 1.24 compilation and tests remain unexecuted (`go.mod` requires >=1.24.0; available toolchain is 1.23.2). No production changes.
