@@ -344,3 +344,10 @@ El usuario confirmó `go test -count=1 ./...` sin fallos tras aplicar iteración
 - La invitacion se conserva en el claim in-memory para que la comparacion sea correcta.
 - Se agregaron pruebas para reintento compatible, conflictos y normalizacion de clave.
 - Validacion local: `gofmt` realizado; pruebas y build no ejecutados porque Go disponible es 1.23.2 y `go.mod` requiere 1.24.0. No implica cierre de X.5.
+
+### Iteracion 40 (acumulativa 36-40): prevalidacion de token antes de consumir challenge in-memory
+
+- `InMemoryReadService.CreateClaim` valida el token y genera el ID antes de verificar y consumir el challenge Wallet de un solo uso. Antes, un token inexistente podia consumir una prueba Wallet valida y luego rechazar el claim.
+- Regresion: token invalido con firma valida, reintento con token valido usando el mismo challenge, y rechazo de replay tras el claim exitoso.
+- No cambia la semantica de idempotencia ni el servicio SQLite. Se mantiene pendiente la auditoria integral de concurrencia, autoridad on-chain y paridad entre stores.
+- Validacion local: `gofmt` y empaquetado; suite Go 1.24 no ejecutada en el entorno disponible (Go 1.23.2).

@@ -356,20 +356,21 @@ func (s *InMemoryReadService) CreateClaim(_ context.Context, request ClaimReques
 			return claimResponse(existing, idempotencyKey), nil
 		}
 	}
-	if err := s.verifyOptionalWalletProofLocked(request); err != nil {
-		return ClaimResponse{}, err
-	}
-
-	id, err := s.generateClaimID()
-	if err != nil {
-		return ClaimResponse{}, fmt.Errorf("generate claim id: %w", err)
-	}
-
-	now := s.now()
+	// Validate all deterministic claim inputs before consuming a one-use wallet
+	// challenge. An invalid token must not burn a valid proof.
 	token, err := validateClaimToken(s.cfg, request.TokenID)
 	if err != nil {
 		return ClaimResponse{}, err
 	}
+	id, err := s.generateClaimID()
+	if err != nil {
+		return ClaimResponse{}, fmt.Errorf("generate claim id: %w", err)
+	}
+	if err := s.verifyOptionalWalletProofLocked(request); err != nil {
+		return ClaimResponse{}, err
+	}
+
+	now := s.now()
 	claim := domain.Claim{
 		ID:             id,
 		Address:        request.Address,
