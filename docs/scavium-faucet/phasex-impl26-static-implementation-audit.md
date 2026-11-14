@@ -441,3 +441,10 @@ Added `internal/store/sqlite/registration_duplicate_rollback_iter49_test.go` to 
 - `PersistentReadService.createClaim` ahora traduce de forma explicita los motivos `invalid_token`, `invalid_amount`, `invalid_invitation_code` e `invalid_campaign` de los escritores transaccionales (tanto Wallet como no Wallet). Antes algunos terminaban en el caso por defecto de presupuesto diario excedido, o se agrupaban incorrectamente como campana invalida.
 - `claim_scope_nonwallet_iter55_test.go` comprueba que el escritor combinado sin Wallet tambien rechaza diferencias entre token/campana de contabilizacion y el claim, no persiste solicitudes rechazadas y permite un reintento valido.
 - Incremental parcial no acumulativo sobre la iteracion 54. `gofmt` y ZIP verificados; Go 1.24 y race pendientes de ejecucion en entorno del usuario.
+
+### Iteracion 56 — reloj transaccional coherente en claims Wallet
+
+- El escritor combinado de claims utiliza un unico instante UTC (`transactionNow`) para validar ventanas de campanas, registrar el uso de invitaciones y completar timestamps faltantes. Para claims Wallet toma el instante suministrado al escritor, el mismo utilizado al consumir el challenge; para claims sin Wallet toma el reloj UTC del servidor.
+- Antes, la validacion de vigencia de campanas usaba `time.Now()` independientemente del instante del challenge Wallet. En los bordes temporales podia aceptarse una campana vencida a la hora de consumo o rechazarse una que ya estaba activa segun ese instante.
+- `claim_campaign_clock_iter56_test.go` cubre campana vencida en el instante de consumo y campana que se activa antes de dicho instante, comprobando preservacion o consumo del challenge segun corresponda.
+- Incremental parcial 56 sobre la base 55, sin incluir cambios anteriores no intervenidos. Go 1.24, tests y race siguen pendientes de validacion externa; no se afirma cierre de PhaseX.

@@ -604,6 +604,13 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	if strings.TrimSpace(campaignID) != strings.TrimSpace(claim.CampaignID) {
 		return domain.Claim{}, nil, "invalid_campaign", nil
 	}
+	// Use one transaction timestamp for campaign eligibility, invitation redemption
+	// and Wallet challenge expiry. A proof-bearing request already supplies its
+	// verified timestamp; proofless writers use the current UTC time.
+	transactionNow := now.UTC()
+	if transactionNow.IsZero() {
+		transactionNow = time.Now().UTC()
+	}
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return domain.Claim{}, nil, "", err
@@ -658,21 +665,20 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		if err != nil {
 			return domain.Claim{}, nil, "", err
 		}
-		now := time.Now().UTC()
 		valid := enabled == 1 && (campaignToken == "" || campaignToken == claim.TokenID)
 		if startsAt.Valid {
 			start, err := parseTime(startsAt.String)
 			if err != nil {
 				return domain.Claim{}, nil, "", err
 			}
-			valid = valid && !now.Before(start)
+			valid = valid && !transactionNow.Before(start)
 		}
 		if endsAt.Valid {
 			end, err := parseTime(endsAt.String)
 			if err != nil {
 				return domain.Claim{}, nil, "", err
 			}
-			valid = valid && now.Before(end)
+			valid = valid && transactionNow.Before(end)
 		}
 		switch scope {
 		case "public":
@@ -763,7 +769,7 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 			WHERE code = ? AND campaign_id = ? AND enabled = 1
 			  AND (max_uses = 0 OR uses < max_uses)
 			  AND EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND enabled = 1 AND scope = 'invite')
-		`, formatTime(time.Now().UTC()), code, strings.TrimSpace(claim.CampaignID), strings.TrimSpace(claim.CampaignID))
+		`, formatTime(transactionNow), code, strings.TrimSpace(claim.CampaignID), strings.TrimSpace(claim.CampaignID))
 		if err != nil {
 			return domain.Claim{}, nil, "", err
 		}
@@ -780,7 +786,7 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		claim.AmountWei = big.NewInt(0)
 	}
 	if claim.CreatedAt.IsZero() {
-		claim.CreatedAt = time.Now().UTC()
+		claim.CreatedAt = transactionNow
 	}
 	if claim.UpdatedAt.IsZero() {
 		claim.UpdatedAt = claim.CreatedAt
