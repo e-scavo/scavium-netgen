@@ -166,3 +166,7 @@ This cumulative pass starts from impl26 + iteration 8 and retains all earlier co
 The SQLite admin token creation path now uses `CreateFaucetTokenWithAudit`, which commits the catalog insert and its administrative audit in a single transaction. The existing generic-store fallback retains its compensating behavior and is **not** certified transactionally equivalent. No runtime/functional tests were executed in this static-implementation iteration.
 
 Remaining implementation review: atomicity of generic token updates and campaign mutations; generic-store fallback contract; X.3 collision precedence; X.5 budget and concurrency invariants; full X.6 route/schema parity; X.1–X.2 cross-cutting paths; X.7 remaining privilege paths.
+
+### Iteración 13 — actualización administrativa de tokens SQLite
+
+Se incorpora `UpdateFaucetTokenWithAudit`: el `UPDATE` condicionado por restricciones de activación e identidad verificada y el `INSERT` de auditoría se ejecutan en una misma transacción SQLite. `SQLiteReadAdminService.UpdateToken` prioriza este camino cuando el almacén lo implementa, sin alterar el fallback para otros almacenes. Así se evita depender de una actualización compensatoria que puede fallar tras un error de auditoría. La lectura previa de metadatos y las comprobaciones diagnósticas siguen siendo independientes; el `UPDATE` conserva los predicados SQL que aplican las restricciones al momento de escribir. Validación realizada: revisión estática y gofmt; compilación Go 1.24 y pruebas funcionales pendientes.

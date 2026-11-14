@@ -1960,6 +1960,15 @@ func (s *SQLiteReadAdminService) UpdateToken(ctx context.Context, id string, req
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
 	token.CreatedAt = prev.CreatedAt
+	if atomicStore, ok := s.reads.(interface {
+		UpdateFaucetTokenWithAudit(context.Context, domain.FaucetTokenCatalogEntry, string) (domain.FaucetTokenCatalogEntry, error)
+	}); ok {
+		updated, err := atomicStore.UpdateFaucetTokenWithAudit(ctx, token, actor)
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.FaucetTokenCatalogEntry{}, ErrNotFound
+		}
+		return updated, err
+	}
 	updated, err := store.UpdateFaucetToken(ctx, token)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {

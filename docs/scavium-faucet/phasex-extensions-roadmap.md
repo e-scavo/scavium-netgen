@@ -324,3 +324,5 @@ without a separately implemented fresh authority revalidation workflow. Disabled
 campaign creation/editing remains supported. Regression coverage exercises all
 three entrypoints. PhaseX.7 remains **OPEN**: this is a containment control, not
 an implementation of revalidation, role policies, or full integration coverage.
+
+**Auditoría incremental 13:** actualización administrativa de tokens SQLite y registro de auditoría consolidados en una transacción. Continúa pendiente el cierre de equivalencia de los almacenes alternativos, contratos HTTP y matriz integral de requisitos antes de aplicar el paquete acumulativo.
