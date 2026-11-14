@@ -2188,10 +2188,29 @@ func (s *SQLiteReadAdminService) ownerCanManageToken(ctx context.Context, owner 
 }
 
 func (s *SQLiteReadAdminService) CreateOwnerCampaign(ctx context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
-	if !s.ownerCanManageToken(ctx, owner, req.TokenID) {
+	if s.isReservedTokenID(req.TokenID) {
 		return domain.Campaign{}, ErrNotFound
 	}
 	req.OwnerAddress = owner.Hex()
+	if atomicStore, ok := s.reads.(interface {
+		CreateOwnerCampaignWithAudit(context.Context, common.Address, domain.Campaign, string) (domain.Campaign, error)
+	}); ok {
+		campaign, err := campaignFromRequest(req, s.now().UTC())
+		if err != nil {
+			return domain.Campaign{}, err
+		}
+		created, err := atomicStore.CreateOwnerCampaignWithAudit(ctx, owner, campaign, actor)
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.Campaign{}, ErrNotFound
+		}
+		if isDuplicateOrConstraintError(err) {
+			return domain.Campaign{}, ErrInvalidCampaign
+		}
+		return created, err
+	}
+	if !s.ownerCanManageToken(ctx, owner, req.TokenID) {
+		return domain.Campaign{}, ErrNotFound
+	}
 	return s.CreateCampaign(ctx, req, actor)
 }
 func (s *SQLiteReadAdminService) UpdateOwnerCampaign(ctx context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {

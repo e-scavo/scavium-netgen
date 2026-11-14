@@ -323,3 +323,61 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	}
 	return s.GetCampaign(ctx, campaign.ID)
 }
+
+// CreateOwnerCampaignWithAudit binds token ownership to the INSERT itself and
+// commits the campaign and its audit record in a single SQLite transaction.
+func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.Address, campaign domain.Campaign, actor string) (domain.Campaign, error) {
+	campaign.ID = strings.TrimSpace(campaign.ID)
+	campaign.Name = strings.TrimSpace(campaign.Name)
+	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
+	actor = strings.TrimSpace(actor)
+	if owner == (common.Address{}) || campaign.ID == "" || campaign.Name == "" || campaign.TokenID == "" || actor == "" || !domain.IsValidCampaignScope(campaign.Scope) {
+		return domain.Campaign{}, domain.ErrNotFound
+	}
+	budget := ""
+	if campaign.BudgetWei != nil {
+		if campaign.BudgetWei.Sign() < 0 {
+			return domain.Campaign{}, errors.New("invalid campaign budget")
+		}
+		budget = campaign.BudgetWei.String()
+	}
+	now := time.Now().UTC()
+	if campaign.CreatedAt.IsZero() {
+		campaign.CreatedAt = now
+	}
+	if campaign.UpdatedAt.IsZero() {
+		campaign.UpdatedAt = campaign.CreatedAt
+	}
+	campaign.OwnerAddress = owner
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `INSERT INTO campaigns (id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+		WHERE EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND lower(owner_address) = lower(?))
+		AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))`,
+		campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), owner.Hex(), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), campaign.TokenID, owner.Hex(), boolInt(campaign.Enabled), campaign.TokenID)
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	if n != 1 {
+		return domain.Campaign{}, domain.ErrNotFound
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_create", actor, campaign.ID, "owner_authorized", formatTime(now))
+	if err != nil {
+		return domain.Campaign{}, fmt.Errorf("owner campaign create audit: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Campaign{}, err
+	}
+	return campaign, nil
+}
