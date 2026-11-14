@@ -515,6 +515,32 @@ func (s *Store) CreateClaimWithIdempotencyAndDailyBudgetForToken(ctx context.Con
 // as "daily_budget_exceeded" or "campaign_budget_exceeded" when a budget blocks
 // insertion; an empty reason means the returned claim was inserted or reused via
 // idempotency.
+// effectivePolicyBudgetInTx reads runtime policy overrides under the same SQLite
+// write lock as claim creation. A preflight budget may become stale when an
+// administrator changes a policy concurrently. The token override takes
+// precedence over the global override; absence retains the caller's fallback.
+func effectivePolicyBudgetInTx(ctx context.Context, conn *sql.Conn, tokenID string, fallback *big.Int) (*big.Int, error) {
+	var tokenValue, globalValue sql.NullString
+	err := conn.QueryRowContext(ctx, `SELECT
+        (SELECT value FROM runtime_policy WHERE key = ?),
+        (SELECT value FROM runtime_policy WHERE key = ?)`,
+		runtimePolicyTokenBudgetPrefix+strings.TrimSpace(tokenID), runtimePolicyDailyBudgetWei).Scan(&tokenValue, &globalValue)
+	if err != nil {
+		return nil, err
+	}
+	for _, value := range []sql.NullString{tokenValue, globalValue} {
+		if !value.Valid {
+			continue
+		}
+		parsed, ok := new(big.Int).SetString(strings.TrimSpace(value.String), 10)
+		if !ok || parsed.Sign() < 0 {
+			return nil, fmt.Errorf("invalid persisted runtime daily budget")
+		}
+		return parsed, nil
+	}
+	return fallback, nil
+}
+
 func (s *Store) CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus) (domain.Claim, *big.Int, string, error) {
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
@@ -614,6 +640,12 @@ func (s *Store) CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim 
 			}
 			campaignBudgetWei = parsed
 		}
+	}
+
+	// Resolve the effective runtime override under the claim's write lock.
+	dailyBudgetWei, err = effectivePolicyBudgetInTx(ctx, conn, tokenID, dailyBudgetWei)
+	if err != nil {
+		return domain.Claim{}, nil, "", err
 	}
 
 	claimAmount := big.NewInt(0)
@@ -760,6 +792,11 @@ func (s *Store) createClaimWithBudget(ctx context.Context, claim domain.Claim, i
 	// Reject malformed amounts even when no daily budget is configured.
 	if claim.AmountWei != nil && claim.AmountWei.Sign() < 0 {
 		return domain.Claim{}, nil, false, fmt.Errorf("invalid negative claim amount")
+	}
+
+	budgetWei, err = effectivePolicyBudgetInTx(ctx, conn, tokenID, budgetWei)
+	if err != nil {
+		return domain.Claim{}, nil, false, err
 	}
 
 	used, err := claimAmountWeiForToken(ctx, conn, tokenID, dayStart, dayEnd, statuses)

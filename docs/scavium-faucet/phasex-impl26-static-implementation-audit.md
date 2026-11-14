@@ -267,3 +267,8 @@ Se detectó que la creación del claim y `ConsumeInvitationCode` eran dos operac
 - The daily-budget-only writer now rejects negative claim amounts even when the caller passes no daily budget. The combined-budget writer already rejected negative amounts.
 - Added `idempotency_identity_regression_test.go` to cover amount mismatch and legitimate retry across all three paths, plus rejection of negative amounts without a configured budget.
 - **Limitations:** the effective policy may change between legitimate retries, so the service must distinguish a changed payout from a retry of the original request. This change deliberately fails closed when the requested payout differs; end-to-end compatibility needs later functional validation. Go 1.24 compilation and tests remain unexecuted (`go.mod` requires >=1.24.0; available toolchain is 1.23.2). No production changes.
+
+
+### Iteration 30 — runtime daily-budget policy consistency
+
+Both SQLite claim-creation transaction paths now re-read token-specific and global runtime daily-budget overrides under the `BEGIN IMMEDIATE` write lock. This prevents a policy override changed after preflight from being silently ignored at insertion time. Token override takes precedence over global override; without an override, the caller-provided budget is retained. Compilation and regression tests remain pending. The persisted token catalog budget and static-token precedence still require separate concurrency validation.
