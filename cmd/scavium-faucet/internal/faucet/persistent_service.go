@@ -703,10 +703,19 @@ func idempotentClaimMatchesRequest(existing domain.Claim, request ClaimRequest, 
 }
 
 func idempotentClaimMatchesClaim(existing, requested domain.Claim) bool {
-	return existing.Address == requested.Address &&
-		existing.TokenID == requested.TokenID &&
-		strings.TrimSpace(existing.CampaignID) == strings.TrimSpace(requested.CampaignID) &&
-		strings.TrimSpace(existing.InvitationCode) == strings.TrimSpace(requested.InvitationCode)
+	if existing.Address != requested.Address || existing.TokenID != requested.TokenID ||
+		strings.TrimSpace(existing.CampaignID) != strings.TrimSpace(requested.CampaignID) ||
+		strings.TrimSpace(existing.InvitationCode) != strings.TrimSpace(requested.InvitationCode) ||
+		existing.TokenType != requested.TokenType || existing.TokenAddress != requested.TokenAddress ||
+		existing.TokenDecimals != requested.TokenDecimals {
+		return false
+	}
+	// Match the SQLite writer's identity check: a key must never authorize a
+	// different payout amount or token contract on a concurrent retry.
+	if existing.AmountWei == nil || requested.AmountWei == nil {
+		return existing.AmountWei == nil && requested.AmountWei == nil
+	}
+	return existing.AmountWei.Cmp(requested.AmountWei) == 0
 }
 
 func (s *PersistentReadService) GetClaim(ctx context.Context, id string) (ClaimResponse, bool, error) {
@@ -721,6 +730,7 @@ func (s *PersistentReadService) GetClaim(ctx context.Context, id string) (ClaimR
 }
 
 func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Claim, idempotencyKey string, campaignBudgetWei *big.Int, challengeID string) (domain.Claim, error) {
+	transactionNow := s.now().UTC()
 	dailyBudget, err := s.dailyBudgetForClaim(ctx, claim)
 	if err != nil {
 		return domain.Claim{}, err
@@ -737,8 +747,8 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 	// when no budget is configured, so no legacy insertion can consume a proof.
 	if challengeID != "" {
 		writer := s.claims.(atomicWalletClaimStore)
-		dayStart, dayEnd := utcDayWindow(s.now())
-		created, used, reason, err := writer.CreateClaimWithWalletChallenge(ctx, claim, idempotencyKey, claim.TokenID, dayStart, dayEnd, copyBigInt(transactionDailyBudget), strings.TrimSpace(claim.CampaignID), copyBigInt(campaignBudgetWei), dailyBudgetStatuses(), staticToken, challengeID, s.now())
+		dayStart, dayEnd := utcDayWindow(transactionNow)
+		created, used, reason, err := writer.CreateClaimWithWalletChallenge(ctx, claim, idempotencyKey, claim.TokenID, dayStart, dayEnd, copyBigInt(transactionDailyBudget), strings.TrimSpace(claim.CampaignID), copyBigInt(campaignBudgetWei), dailyBudgetStatuses(), staticToken, challengeID, transactionNow)
 		if err != nil {
 			if errors.Is(err, domain.ErrWalletChallengeInvalid) {
 				return domain.Claim{}, claimError(ErrClaimRejected, "invalid_wallet_challenge")
@@ -765,7 +775,7 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 		}
 	}
 	if store, ok := s.claims.(combinedBudgetedClaimStore); ok && (dynamicToken || (dailyBudget != nil && dailyBudget.Sign() > 0) || (campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0) || strings.TrimSpace(claim.InvitationCode) != "" || strings.TrimSpace(claim.CampaignID) != "") {
-		dayStart, dayEnd := utcDayWindow(s.now())
+		dayStart, dayEnd := utcDayWindow(transactionNow)
 		var created domain.Claim
 		var used *big.Int
 		var exceededReason string
@@ -815,7 +825,7 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 	}
 
 	if budget := dailyBudget; budget != nil && budget.Sign() > 0 {
-		dayStart, dayEnd := utcDayWindow(s.now())
+		dayStart, dayEnd := utcDayWindow(transactionNow)
 		if store, ok := s.claims.(tokenBudgetedClaimStore); ok {
 			staticToken := false
 			if _, ok := s.cfg.TokenByID(claim.TokenID); ok {

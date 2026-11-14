@@ -1,0 +1,49 @@
+package faucet
+
+import (
+	"math/big"
+	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+)
+
+func TestIdempotentClaimMatchesFullPayoutIdentityIter58(t *testing.T) {
+	base := domain.Claim{
+		Address: common.HexToAddress("0x1111111111111111111111111111111111111111"),
+		TokenID: "SCV", TokenSymbol: "SCV", AmountWei: big.NewInt(100),
+		TokenDecimals: 18, CampaignID: "campaign", InvitationCode: "invite",
+	}
+	if !idempotentClaimMatchesClaim(base, base) {
+		t.Fatal("identical payout rejected")
+	}
+	tests := []struct {
+		name   string
+		change func(*domain.Claim)
+	}{
+		{"amount", func(c *domain.Claim) { c.AmountWei = big.NewInt(101) }},
+		{"nil amount", func(c *domain.Claim) { c.AmountWei = nil }},
+		{"decimals", func(c *domain.Claim) { c.TokenDecimals = 6 }},
+		{"token type", func(c *domain.Claim) { c.TokenType = domain.TokenType("erc20") }},
+		{"token address", func(c *domain.Claim) {
+			c.TokenAddress = common.HexToAddress("0x2222222222222222222222222222222222222222")
+		}},
+		{"campaign", func(c *domain.Claim) { c.CampaignID = "other" }},
+		{"invitation", func(c *domain.Claim) { c.InvitationCode = "other" }},
+		{"owner", func(c *domain.Claim) { c.Address = common.HexToAddress("0x3333333333333333333333333333333333333333") }},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			modified := base
+			tc.change(&modified)
+			if idempotentClaimMatchesClaim(base, modified) {
+				t.Fatal("different payout accepted as idempotent")
+			}
+		})
+	}
+	nilAmount := base
+	nilAmount.AmountWei = nil
+	if !idempotentClaimMatchesClaim(nilAmount, nilAmount) {
+		t.Fatal("identical nil amounts rejected")
+	}
+}
