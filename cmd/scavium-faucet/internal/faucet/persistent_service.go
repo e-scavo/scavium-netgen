@@ -678,8 +678,10 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 	s.recordAbuseSignal(ctx, request, domain.AbuseSignalClaimAccepted, created.ID, "", 0)
 
 	if err := s.queue.Enqueue(ctx, created.ID); err != nil {
-		_, _ = s.claims.UpdateClaimStatus(ctx, created.ID, domain.ClaimStatusRejected, "enqueue_failed")
-		return ClaimResponse{}, fmt.Errorf("enqueue claim: %w", err)
+		// The claim has already committed (including budgets and Wallet proof).
+		// Do not mark it rejected: the worker can recover a received claim
+		// once the durable queue is available again.
+		return ClaimResponse{}, fmt.Errorf("enqueue committed claim %s (recoverable): %w", created.ID, err)
 	}
 
 	queued, err := s.claims.GetClaim(ctx, created.ID)

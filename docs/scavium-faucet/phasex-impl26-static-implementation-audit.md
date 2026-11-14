@@ -467,3 +467,10 @@ The SQLite transactional writer compares token type, token contract address, dec
 - Se incorporan pruebas de transiciones, repeticion y registro inexistente.
 - **Pendiente critico:** la falla de encolado posterior al commit sigue marcando el claim como rechazado; falta un mecanismo de recuperacion durable/outbox. No se declara resuelto ese problema con este guard.
 - Pruebas Go y race de esta iteracion: pendientes de ejecutar en Go 1.24.
+
+### Iteración 60 — recuperación durable de claims recibidos
+
+- El servicio ya no marca como rechazado un claim confirmado en SQLite cuando falla el encolado posterior: preserva `received` y devuelve un error al solicitante. No se revierten el presupuesto ni el challenge, porque el claim existe.
+- El worker intenta recuperar en lotes los claims `received` cuando el store ofrece `RecoverReceivedClaims`, antes de desencolar. SQLite aplica una transición condicional y acotada `received` → `queued`, sin modificar estados de envío o terminales.
+- Regresión SQLite `recover_received_iter60_test.go`: lotes, reintentos y preservación de estados terminales/en proceso. Se ajusta el test previo que esperaba rechazo ante fallo de encolado.
+- **Pendiente de validación:** Go 1.24, `go test`, `-race`, integración de fallos reales de base de datos y recuperación tras reinicio. El fallback de QueueStore sin capacidad de recuperación no garantiza recuperación durable.

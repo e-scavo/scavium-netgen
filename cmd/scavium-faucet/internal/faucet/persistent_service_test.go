@@ -1348,7 +1348,7 @@ func (failingQueueStore) DequeueBatch(context.Context, int) ([]domain.Claim, err
 func (failingQueueStore) Ack(context.Context, string, domain.Transaction) error     { return nil }
 func (failingQueueStore) Fail(context.Context, string, string, int) error           { return nil }
 
-func TestPersistentReadServiceRejectsClaimWhenEnqueueFails(t *testing.T) {
+func TestPersistentReadServicePreservesCommittedClaimWhenEnqueueFails(t *testing.T) {
 	store := openPersistentTestStore(t, "")
 	defer store.Close()
 	cfg := persistentTestConfig()
@@ -1365,8 +1365,8 @@ func TestPersistentReadServiceRejectsClaimWhenEnqueueFails(t *testing.T) {
 	if getErr != nil {
 		t.Fatalf("get persisted claim: %v", getErr)
 	}
-	if stored.Status != domain.ClaimStatusRejected || stored.Reason != "enqueue_failed" {
-		t.Fatalf("stored claim status/reason = %s/%q, want rejected/enqueue_failed", stored.Status, stored.Reason)
+	if stored.Status != domain.ClaimStatusReceived {
+		t.Fatalf("stored claim status = %s, want received for durable recovery", stored.Status)
 	}
 }
 

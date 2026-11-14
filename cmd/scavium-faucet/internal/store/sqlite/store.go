@@ -1616,6 +1616,27 @@ func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 	return fmt.Errorf("claim %s cannot be enqueued from status %s", claimID, status)
 }
 
+// RecoverReceivedClaims repairs the durable gap between a committed claim
+// and a failed or interrupted enqueue. It never changes in-flight or terminal
+// claims. The bounded selection avoids monopolizing a busy SQLite writer.
+func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, error) {
+	if limit <= 0 {
+		return 0, nil
+	}
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE requests SET status = ?, updated_at = ?
+		WHERE id IN (
+			SELECT id FROM requests WHERE status = ? ORDER BY created_at ASC LIMIT ?
+		) AND status = ?
+	`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC()),
+		string(domain.ClaimStatusReceived), limit, string(domain.ClaimStatusReceived))
+	if err != nil {
+		return 0, err
+	}
+	n, err := result.RowsAffected()
+	return int(n), err
+}
+
 // DequeueBatch picks up to n queued claims (skipping those whose next_attempt_at
 // is still in the future), transitions them to 'sending', and returns them.
 func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error) {

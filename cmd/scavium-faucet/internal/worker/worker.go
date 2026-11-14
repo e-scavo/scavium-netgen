@@ -79,6 +79,16 @@ func (w *Worker) Run(ctx context.Context) error {
 
 // processBatch dequeues up to BatchSize claims and processes each one.
 func (w *Worker) processBatch(ctx context.Context) error {
+	// Optional durable recovery: a crash or queue error after claim commit
+	// must not strand a received claim forever. SQLite performs a bounded,
+	// conditional transition and never requeues sending/terminal claims.
+	if recoverer, ok := w.queue.(interface {
+		RecoverReceivedClaims(context.Context, int) (int, error)
+	}); ok {
+		if _, err := recoverer.RecoverReceivedClaims(ctx, w.cfg.BatchSize); err != nil {
+			return err
+		}
+	}
 	claims, err := w.queue.DequeueBatch(ctx, w.cfg.BatchSize)
 	if err != nil {
 		if w.metrics != nil {
