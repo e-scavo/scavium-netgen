@@ -375,3 +375,10 @@ En `PersistentReadService.CreateClaim`, las solicitudes con `Idempotency-Key` se
 Both `InMemoryReadService.SubmitTokenRegistration` and `PersistentReadService.SubmitTokenRegistration` previously called `VerifyWalletProof`, whose deliberately optional semantics return success when both the challenge ID and signature are absent. For token registrations, unlike optional claim proofs, this permitted a submission to reach the registry writer without proof of wallet ownership. Both services now reject an absent, partial, or whitespace-only proof with `wallet_proof_incomplete` before any registry write. `token_registration_required_proof_iter44_test.go` covers both implementations and four missing-proof combinations. This is a service-layer guard, not merely an HTTP validation. The claim proof contract is unchanged.
 
 Validation: Go source formatted with `gofmt`; Go test/build/race were not executed in the packaging environment (Go 1.23.2, module requires 1.24). The last user-confirmed green baseline remains iter40. Atomic consumption of the wallet challenge together with token registration or claim persistence, replay/concurrency behavior, and X.5/X.7 remain open. Do not deploy before user-side test and review.
+
+
+### Iteración 45 — validación uniforme de precisión ERC20 (X.4/X.7)
+
+La ruta de registro de tokens aceptaba `decimals > 36` en ambos servicios, aunque la activación verificada SQLite rechazaba esa precisión. Se normaliza la validación de entrada a `0..36` para ambos backends antes de comprobar o consumir un challenge Wallet. Se agrega regresión para -1, 37 y 255 en memoria y persistente. No cambia el contrato de claim ni habilita aprobación on-chain.
+
+**Límite:** esta iteración no resuelve la atomicidad challenge+registro ni challenge+claim. Se requieren pruebas Go 1.24 en el entorno del usuario antes de aplicar a producción.

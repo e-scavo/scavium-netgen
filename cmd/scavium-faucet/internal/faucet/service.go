@@ -736,7 +736,7 @@ func (s *InMemoryReadService) SubmitTokenRegistration(ctx context.Context, req T
 	}
 	if reg.TokenID == "" || reg.Symbol == "" || reg.Type != domain.TokenTypeERC20 ||
 		reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || reg.OwnerAddress == (common.Address{}) ||
-		reg.Decimals < 0 || (reg.DailyBudgetWei != nil && reg.DailyBudgetWei.Sign() < 0) ||
+		(reg.Decimals < 0 || reg.Decimals > 36) || (reg.DailyBudgetWei != nil && reg.DailyBudgetWei.Sign() < 0) ||
 		(reg.Type == domain.TokenTypeERC20 && reg.Address == (common.Address{})) {
 		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
 	}
