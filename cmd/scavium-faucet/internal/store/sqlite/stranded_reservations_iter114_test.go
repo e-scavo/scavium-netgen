@@ -430,18 +430,18 @@ func TestSendingRecoveryEvidenceSameClaimHashCollision126(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	for _, hash := range []string{"0xAbCd", "0xaBcD"} {
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, hash); err != nil {
+	for i, hash := range []string{"0xAbCd", "0xaBcD"} {
+		_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, hash)
+		if i == 0 && err != nil {
 			t.Fatal(err)
 		}
-	}
-	got, err := s.InspectSendingRecoveryEvidence(ctx)
-	if err == nil || got != nil || !strings.Contains(err.Error(), "duplicate signed transaction hash") {
-		t.Fatalf("same-claim hash duplication accepted: %+v %v", got, err)
+		if i == 1 && err == nil {
+			t.Fatal("primary key allowed a second signed attempt for one claim")
+		}
 	}
 	var count int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=?`, c.ID).Scan(&count); err != nil || count != 2 {
-		t.Fatalf("inspection changed journal: count=%d err=%v", count, err)
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=?`, c.ID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("journal count=%d err=%v", count, err)
 	}
 }
 
@@ -456,7 +456,7 @@ func TestSendingRecoveryEvidenceBlankResolvedClaimID127(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.InspectSendingRecoveryEvidence(ctx)
-	if err == nil || got != nil || !strings.Contains(err.Error(), "invalid signed journal metadata") {
+	if err == nil || got != nil || !strings.Contains(err.Error(), "missing claim") {
 		t.Fatalf("blank resolved claim accepted: %+v %v", got, err)
 	}
 }
@@ -513,6 +513,8 @@ func TestSendingRecoveryEvidenceCorruptHistoricalJournalBlocks130(t *testing.T) 
 		c := testClaim(id)
 		if id == "sending-130" {
 			c.Status = domain.ClaimStatusSending
+		} else {
+			c.Status = domain.ClaimStatusConfirmed
 		}
 		if _, err := s.CreateClaim(ctx, c); err != nil {
 			t.Fatal(err)
@@ -769,7 +771,7 @@ func TestDequeueRejectsMalformedResolvedJournal141(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.DequeueOneForPayout(ctx)
-	if err == nil || len(got) != 0 || !strings.Contains(err.Error(), "corrupt signed journal metadata") {
+	if err == nil || len(got) != 0 || !strings.Contains(err.Error(), "non-RFC3339 signed journal resolution") {
 		t.Fatalf("corrupt resolved journal passed runtime barrier: %+v %v", got, err)
 	}
 	stored, err := s.GetClaim(ctx, clean.ID)
@@ -784,8 +786,8 @@ func TestDequeueRejectsHistoricalJournalTimeAnomalies142143(t *testing.T) {
 	cases := []struct {
 		name, prepared, resolved, want string
 	}{
-		{"invalid_prepared", "not-a-date", "2026-01-02T00:00:00Z", "invalid signed journal timestamp"},
-		{"invalid_resolved", "2026-01-01T00:00:00Z", "not-a-date", "invalid signed journal timestamp"},
+		{"invalid_prepared", "not-a-date", "2026-01-02T00:00:00Z", "non-RFC3339 signed journal preparation"},
+		{"invalid_resolved", "2026-01-01T00:00:00Z", "not-a-date", "non-RFC3339 signed journal resolution"},
 		{"reversed_resolution", "2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z", "resolution before preparation"},
 	}
 	for _, tc := range cases {
@@ -1246,9 +1248,9 @@ func TestDequeueRejectsInvalidQueuedSchedule161(t *testing.T) {
 			if err == nil || len(got) != 0 || !strings.Contains(err.Error(), "next_attempt_at") {
 				t.Fatalf("bad schedule accepted: %+v %v", got, err)
 			}
-			stored, err := s.GetClaim(ctx, c.ID)
-			if err != nil || stored.Status != domain.ClaimStatusQueued {
-				t.Fatalf("bad schedule changed claim: %+v %v", stored, err)
+			var status string
+			if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, c.ID).Scan(&status); err != nil || status != string(domain.ClaimStatusQueued) {
+				t.Fatalf("bad schedule changed status: %q %v", status, err)
 			}
 		})
 	}
@@ -1272,12 +1274,12 @@ func TestDequeueRejectsInvalidReservedClaimChronology162(t *testing.T) {
 				t.Fatal(err)
 			}
 			got, err := s.DequeueOneForPayout(ctx)
-			if err == nil || len(got) != 0 || !strings.Contains(err.Error(), "reserved claim") {
+			if err == nil || len(got) != 0 || !strings.Contains(err.Error(), "queued claim") {
 				t.Fatalf("bad reserved claim accepted: %+v %v", got, err)
 			}
-			stored, err := s.GetClaim(ctx, c.ID)
-			if err != nil || stored.Status != domain.ClaimStatusQueued {
-				t.Fatalf("bad claim committed as sending: %+v %v", stored, err)
+			var status string
+			if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, c.ID).Scan(&status); err != nil || status != string(domain.ClaimStatusQueued) {
+				t.Fatalf("bad claim committed as sending: status=%q err=%v", status, err)
 			}
 		})
 	}
@@ -1361,9 +1363,9 @@ func TestDequeueRejectsMalformedOnlyDelayedClaim165(t *testing.T) {
 	if err == nil || len(got) != 0 {
 		t.Fatalf("malformed delayed claim accepted as empty poll: %+v %v", got, err)
 	}
-	stored, err := s.GetClaim(ctx, "delayed-165")
-	if err != nil || stored.Status != domain.ClaimStatusQueued {
-		t.Fatalf("claim mutated: %+v %v", stored, err)
+	var status string
+	if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, "delayed-165").Scan(&status); err != nil || status != string(domain.ClaimStatusQueued) {
+		t.Fatalf("claim mutated: status=%q err=%v", status, err)
 	}
 }
 

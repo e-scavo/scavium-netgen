@@ -16,6 +16,35 @@ import (
 // method refuses a second reservation while ANY claim is already sending.
 // The worker uses this path to avoid nonce races between independent processes.
 func (s *Store) DequeueOneForPayout(ctx context.Context) ([]domain.Claim, error) {
+	// SQLite WAL cannot promote a read snapshot to a writer after another
+	// connection commits. Retry the whole transaction, never just the UPDATE,
+	// so each attempt rechecks the latest committed journal and sending state.
+	for attempt := 0; ; attempt++ {
+		claims, err := s.dequeueOneForPayoutAttempt(ctx)
+		if err == nil || !isSQLiteBusyReservation(err) || attempt >= 4 {
+			return claims, err
+		}
+		delay := time.Duration(attempt+1) * 25 * time.Millisecond
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			if !timer.Stop() {
+				<-timer.C
+			}
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
+	}
+}
+
+func isSQLiteBusyReservation(err error) bool {
+	// modernc.org/sqlite exposes SQLite's primary result code through Code().
+	// SQLITE_BUSY=5, including extended busy snapshot codes with low byte 5.
+	var coded interface{ Code() int }
+	return errors.As(err, &coded) && coded.Code()&0xff == 5
+}
+
+func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim, error) {
 	reservationNow := time.Now().UTC()
 	now := formatTime(reservationNow)
 	tx, err := s.db.BeginTx(ctx, nil)

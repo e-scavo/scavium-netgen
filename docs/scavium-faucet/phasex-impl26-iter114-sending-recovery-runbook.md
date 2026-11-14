@@ -267,3 +267,9 @@ The reservation path now inspects the signed journal in a single transaction-sna
 - **204:** Added regression for repeated polling while a legitimate sending reservation exists: a second queued claim must remain queued without error.
 - **205:** Added a reproducible idle-poll benchmark with 0, 32, and 256 resolved signed journal rows. Benchmark results are **not available** in this environment (Go 1.23.2; module requires >=1.24).
 - **Acceptance:** go test, race, build, and EVM integration remain unverified here. Do not deploy based on ZIP integrity alone. X.5 safe sending recovery, RPC reconciliation, finality, nonce ownership, fencing, and multi-process coordination remain open.
+
+### Incremental 206 — validation required
+
+- SQLite independent-connection reservation retries only busy transactions from a fresh snapshot; retry count is bounded and respects context cancellation.
+- Test-only corrections distinguish raw persisted state from intentionally malformed timestamps that the normal claim decoder rejects.
+- Apply incremental 206 to implementation 26 and run `go test -count=1 ./... -timeout 300s && go test -race -count=1 ./... -timeout 300s`. A PASS is not claimed until user test output confirms it.

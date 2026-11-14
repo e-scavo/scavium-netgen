@@ -1083,3 +1083,9 @@ La inspección de solo lectura de reservas `sending` ahora falla cerrada ante `s
 - **205:** Added a reproducible idle-poll benchmark with 0, 32, and 256 resolved signed journal rows. Benchmark results are **not available** in this environment (Go 1.23.2; module requires >=1.24).
 - **Acceptance:** go test, race, build, and EVM integration remain unverified here. Do not deploy based on ZIP integrity alone. X.5 safe sending recovery, RPC reconciliation, finality, nonce ownership, fencing, and multi-process coordination remain open.
 205
+### Implementation 26 — incremental 206 (2026-11-14)
+
+- Corrected concurrency handling in `DequeueOneForPayout`: a `SQLITE_BUSY` / `SQLITE_BUSY_SNAPSHOT` now retries the **entire** transaction (up to four retries, context-aware backoff), revalidating queue, active sending and signed journal before any new write. No individual UPDATE retry against an obsolete snapshot.
+- Corrected regression tests to reflect the actual schema and fail-closed semantics: same-claim journal primary key uniqueness, orphan detection preceding malformed metadata, replay protection preceding timestamp checks (historical claim is now confirmed), and updated precise timestamp diagnostics.
+- Corrupt timestamps intentionally prevent `GetClaim` from decoding the full row. The affected tests now verify durable `status` with raw SQL, preserving the intended nonmutation assertion without depending on decoding corrupt data.
+- User-reported `go test` failures are the basis of these fixes; local Go 1.23.2 cannot execute module tests requiring >=1.24. Run both normal and race suites on the user's Go toolchain before accepting incremental 206.
