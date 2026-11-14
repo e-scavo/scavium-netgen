@@ -326,3 +326,6 @@ three entrypoints. PhaseX.7 remains **OPEN**: this is a containment control, not
 an implementation of revalidation, role policies, or full integration coverage.
 
 **Auditoría incremental 13:** actualización administrativa de tokens SQLite y registro de auditoría consolidados en una transacción. Continúa pendiente el cierre de equivalencia de los almacenes alternativos, contratos HTTP y matriz integral de requisitos antes de aplicar el paquete acumulativo.
+
+
+**Auditoría estática iteración 15 (PhaseX.3):** la lectura runtime del catálogo ahora recorre todas las páginas SQLite (antes limitada a 500), preservando la precedencia estática. Pruebas de regresión agregadas pero no ejecutadas; cierre general pendiente.

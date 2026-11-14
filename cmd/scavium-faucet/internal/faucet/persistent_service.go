@@ -156,22 +156,31 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 	if !ok {
 		return base, nil
 	}
-	dynamic, err := store.ListFaucetTokens(ctx, false, 500, 0)
-	if err != nil {
-		return nil, err
-	}
+	// The catalog store paginates at 500 entries. Read every page: the same
+	// list drives both the public catalog and claim-token validation.
+	const pageSize = 500
 	seen := map[string]struct{}{}
 	for _, token := range base {
 		seen[token.ID] = struct{}{}
 	}
-	for _, token := range dynamic {
-		if !token.Enabled {
-			continue
+	for offset := 0; ; offset += pageSize {
+		dynamic, err := store.ListFaucetTokens(ctx, false, pageSize, offset)
+		if err != nil {
+			return nil, err
 		}
-		if _, exists := seen[token.ID]; exists {
-			continue
+		for _, token := range dynamic {
+			if !token.Enabled {
+				continue
+			}
+			if _, exists := seen[token.ID]; exists {
+				continue
+			}
+			seen[token.ID] = struct{}{}
+			base = append(base, dynamicTokenToConfig(token))
 		}
-		base = append(base, dynamicTokenToConfig(token))
+		if len(dynamic) < pageSize {
+			break
+		}
 	}
 	return base, nil
 }
