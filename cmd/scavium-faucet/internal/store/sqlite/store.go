@@ -595,6 +595,15 @@ func (s *Store) createClaimWithBudgets(ctx context.Context, claim domain.Claim, 
 }
 
 func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domain.Claim, idempotencyKey, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog, staticToken bool, challengeID string, now time.Time) (domain.Claim, *big.Int, string, error) {
+	// The budget and campaign scope must be the same as the persisted claim.
+	// Otherwise callers could account for one token/campaign while inserting
+	// a claim for another. Reject before opening the write transaction.
+	if strings.TrimSpace(tokenID) == "" || tokenID != claim.TokenID {
+		return domain.Claim{}, nil, "invalid_token", nil
+	}
+	if strings.TrimSpace(campaignID) != strings.TrimSpace(claim.CampaignID) {
+		return domain.Claim{}, nil, "invalid_campaign", nil
+	}
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return domain.Claim{}, nil, "", err

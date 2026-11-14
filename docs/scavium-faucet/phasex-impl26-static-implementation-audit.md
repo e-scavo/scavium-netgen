@@ -427,3 +427,11 @@ Added `internal/store/sqlite/registration_duplicate_rollback_iter49_test.go` to 
 - Entrega **incremental no acumulativa**: solo `store.go`, `claim_wallet_guards_iter53_test.go` y esta auditoria, tomando como unica base el ZIP iter52 suministrado por el usuario.
 - Validacion pendiente en Go 1.24: `go test -count=1 ./... -timeout 300s`, `go test -race -count=1 ./... -timeout 300s`, `go build ./cmd/scavium-faucet`. El entorno de empaquetado tiene Go 1.23.2; no se afirma ejecucion de tests.
 - Abierto: pruebas de combinaciones de presupuestos/campanas/invitaciones, despacho posterior al commit, idempotencia concurrente, autoridad on-chain y matriz HTTP/OpenAPI.
+
+### Iteracion 54 — scope de contabilizacion de claims
+
+- Se endurece el escritor transaccional de claims para rechazar discrepancias entre `tokenID` de contabilizacion y `claim.TokenID`, asi como entre `campaignID` y `claim.CampaignID`, antes de abrir la transaccion SQLite. Esto evita que un claim se registre en un ambito distinto del utilizado para presupuestos y elegibilidad.
+- Se agrega `claim_scope_guard_iter54_test.go`: casos de token diferente/vacio, campana diferente/omitida, preservacion del challenge Wallet y reintento valido.
+- El incremento 54 es parcial y **no acumulativo**: solo archivos nuevos o modificados respecto de la iteracion 53. No modifica el numero de implementacion (26).
+- Validacion local: `gofmt` y comprobacion de integridad del ZIP. Tests Go 1.24 y `-race` pendientes de ejecutar en el entorno del usuario.
+- Siguen pendientes las pruebas integrales de presupuestos, idempotencia y concurrencia, despacho posterior al commit, autoridad on-chain, matriz HTTP/OpenAPI y aceptacion administrativa.
