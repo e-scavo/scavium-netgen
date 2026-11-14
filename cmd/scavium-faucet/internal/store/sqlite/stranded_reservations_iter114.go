@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 )
@@ -31,6 +32,20 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 		return nil, fmt.Errorf("begin sending inspection: %w", err)
 	}
 	defer tx.Rollback()
+	// A journal detached from an active sending reservation is a separate
+	// recovery hazard. Do not present a clean sending inventory while such
+	// evidence exists elsewhere in the same database.
+	var detachedClaim string
+	err = tx.QueryRowContext(ctx, `SELECT a.claim_id FROM signed_transaction_attempts a
+	 LEFT JOIN requests r ON r.id = a.claim_id
+	 WHERE a.resolved_at IS NULL AND (r.id IS NULL OR r.status <> 'sending')
+	 ORDER BY a.claim_id LIMIT 1`).Scan(&detachedClaim)
+	if err == nil {
+		return nil, fmt.Errorf("unresolved signed journal outside sending reservation for claim %q", detachedClaim)
+	}
+	if err != sql.ErrNoRows {
+		return nil, fmt.Errorf("inspect detached signed journal: %w", err)
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT r.id, r.updated_at,
  (SELECT COUNT(*) FROM signed_transaction_attempts a WHERE a.claim_id=r.id),
  (SELECT COUNT(*) FROM signed_transaction_attempts a WHERE a.claim_id=r.id AND a.resolved_at IS NULL)

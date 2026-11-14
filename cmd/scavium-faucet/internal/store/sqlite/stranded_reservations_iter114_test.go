@@ -60,3 +60,55 @@ func TestSendingRecoveryEvidenceMissingJournalFailsClosed114(t *testing.T) {
 		t.Fatal("missing journal was accepted")
 	}
 }
+
+// A clean sending list must not hide an unresolved transaction journal
+// belonging to a claim that is queued, sent, or missing entirely.
+func TestSendingRecoveryEvidenceDetachedJournalFailsClosed115(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		makeClaim bool
+		status    domain.ClaimStatus
+	}{
+		{name: "queued", makeClaim: true, status: domain.ClaimStatusQueued},
+		{name: "sent", makeClaim: true, status: domain.ClaimStatusSent},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := openTempStore(t)
+			defer s.Close()
+			ctx := context.Background()
+			if tc.makeClaim {
+				c := testClaim("detached-115")
+				c.Status = tc.status
+				if _, err := s.CreateClaim(ctx, c); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES ('detached-115','0x1234',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z')`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			evidence, err := s.InspectSendingRecoveryEvidence(ctx)
+			if err == nil || evidence != nil {
+				t.Fatalf("detached journal accepted: evidence=%+v err=%v", evidence, err)
+			}
+		})
+	}
+}
+
+func TestSendingRecoveryEvidenceResolvedNonSendingHistoryAllowed115(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	c := testClaim("resolved-elsewhere-115")
+	if _, err := s.CreateClaim(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('resolved-elsewhere-115','0x1234',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence, err := s.InspectSendingRecoveryEvidence(ctx)
+	if err != nil || len(evidence) != 0 {
+		t.Fatalf("resolved journal incorrectly blocked inspection: %+v %v", evidence, err)
+	}
+}

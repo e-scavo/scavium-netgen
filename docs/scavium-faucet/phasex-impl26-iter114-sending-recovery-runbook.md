@@ -38,3 +38,11 @@ go build ./cmd/scavium-faucet
 ```
 
 No test PASS is asserted by this document; these commands must be executed in an environment with the required Go toolchain.
+
+## Iter115 cumulative hardening — detached unresolved journal
+
+The read-only inspection now refuses to return a seemingly clean sending inventory if any unresolved signed attempt is attached to a request that is no longer `sending`, or has no matching request. This check and the sending inventory share one SQLite read transaction. It does not mutate requests or signed attempts. A resolved journal associated with a non-sending request does not trigger this check.
+
+This is **diagnostic fail-closed**, not a new global payout gate. Existing worker startup and dequeue barriers remain the runtime protections; a successful diagnostic is not proof of absence of broadcast or cross-process safety. Operator investigation must also cover unresolved signed attempts outside `sending`, including any inconsistent request status. Never clear such records or retry on the basis of this report.
+
+Tests added: `TestSendingRecoveryEvidenceDetachedJournalFailsClosed115` (queued and sent requests with unresolved attempts), and `TestSendingRecoveryEvidenceResolvedNonSendingHistoryAllowed115` (resolved history is not a false alarm). Tests must be executed on Go 1.24+ before applying this cumulative incremental.
