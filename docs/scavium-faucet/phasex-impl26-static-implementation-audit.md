@@ -397,3 +397,7 @@ La ruta de registro de tokens aceptaba `decimals > 36` en ambos servicios, aunqu
 - The regression forces audit insertion failure and checks that challenge consumption, registration and token catalog insertion all roll back. It then retries successfully and rejects replay.
 - This is a test/assurance increment, **not** a claim that challenge + claim creation has become atomic; that work remains open in X.4/X.5.
 - Go 1.24 tests and race tests must run on the user's development machine before acceptance.
+
+### Iteration 48 — SQLite registration challenge concurrency regressions
+
+Added `registration_challenge_concurrency_iter48_test.go` to exercise two concurrent registration submissions sharing one challenge and to check owner mismatch and expiry. These are regression tests for the transactional registration paths introduced in iterations 46–47; no production behavior was changed in iteration 48. The concurrency test requires exactly one successful registration and one persisted row. A losing attempt may report a SQLite locking error rather than the domain replay error under contention; the invariant is single-use, not a particular contention error. The test suite and race detector still require execution in the user's Go 1.24+ environment. Claim challenge + claim transaction remains unresolved.
