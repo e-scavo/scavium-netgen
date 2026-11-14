@@ -570,10 +570,6 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 			}
 		}
 	}
-	if err := s.verifyOptionalWalletProof(ctx, request); err != nil {
-		return ClaimResponse{}, err
-	}
-
 	modeStatus := configuredStatus(s.faucetMode())
 	if modeStatus != domain.FaucetStatusActive {
 		return ClaimResponse{}, claimError(ErrFaucetUnavailable, fmt.Sprintf("faucet mode is %s", modeStatus))
@@ -620,9 +616,16 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		return ClaimResponse{}, err
 	}
 
+	// A one-use wallet proof must not be consumed by a request that fails
+	// deterministic validation, abuse controls, cooldown, or rate limits.
+	// The claim insertion itself can still fail; atomic proof+claim persistence
+	// remains a separate transaction-level requirement.
 	id, err := s.generateClaimID()
 	if err != nil {
 		return ClaimResponse{}, fmt.Errorf("generate claim id: %w", err)
+	}
+	if err := s.verifyOptionalWalletProof(ctx, request); err != nil {
+		return ClaimResponse{}, err
 	}
 	now := s.now()
 	claim := domain.Claim{

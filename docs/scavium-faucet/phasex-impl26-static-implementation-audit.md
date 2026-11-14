@@ -351,3 +351,10 @@ El usuario confirmó `go test -count=1 ./...` sin fallos tras aplicar iteración
 - Regresion: token invalido con firma valida, reintento con token valido usando el mismo challenge, y rechazo de replay tras el claim exitoso.
 - No cambia la semantica de idempotencia ni el servicio SQLite. Se mantiene pendiente la auditoria integral de concurrencia, autoridad on-chain y paridad entre stores.
 - Validacion local: `gofmt` y empaquetado; suite Go 1.24 no ejecutada en el entorno disponible (Go 1.23.2).
+
+### Iteracion 41 (acumulativa 36-41): preflight del claim persistente antes del consumo Wallet
+
+- Se detecto que `PersistentReadService.CreateClaim` consumia un challenge Wallet antes de comprobar el modo del faucet, la existencia del token, el bloqueo, la campana, captcha, riesgo, cooldown y rate limits. Un claim rechazado en cualquiera de esas etapas podia quemar la prueba de un solo uso.
+- Se postergo `verifyOptionalWalletProof` hasta despues de las validaciones previas y la generacion del ID, antes de la creacion del claim. Se agrega regresion para la precedencia del token invalido frente a una prueba Wallet inexistente.
+- **Limitacion explicita:** el consumo del challenge y la insercion del claim persistente siguen sin estar necesariamente en una unica transaccion; un error posterior a la prueba aun puede consumirla. Resolver esta atomicidad y sus carreras requiere revisar interfaces de store y contratos de transaccion (X.4/X.5), no se declara cerrado.
+- Sin cambios de API, esquema o despliegue. `gofmt` realizado; suite Go 1.24 y race pendientes de ejecucion en el entorno del usuario.
