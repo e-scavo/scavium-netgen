@@ -527,9 +527,63 @@ func (s *Store) CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim 
 		}
 	}
 
+	// Revalidate campaign eligibility under the same SQLite write lock used
+	// for budget accounting and claim creation. Preflight may have raced with
+	// an administrator disabling the campaign or changing its scope.
+	campaignID = strings.TrimSpace(campaignID)
+	if campaignID != "" {
+		var scope, campaignToken string
+		var enabled int
+		var startsAt, endsAt sql.NullString
+		err := conn.QueryRowContext(ctx, `SELECT scope, token_id, enabled, starts_at, ends_at FROM campaigns WHERE id = ?`, campaignID).Scan(&scope, &campaignToken, &enabled, &startsAt, &endsAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.Claim{}, nil, "invalid_campaign", nil
+		}
+		if err != nil {
+			return domain.Claim{}, nil, "", err
+		}
+		now := time.Now().UTC()
+		valid := enabled == 1 && (campaignToken == "" || campaignToken == claim.TokenID)
+		if startsAt.Valid {
+			start, err := parseTime(startsAt.String)
+			if err != nil {
+				return domain.Claim{}, nil, "", err
+			}
+			valid = valid && !now.Before(start)
+		}
+		if endsAt.Valid {
+			end, err := parseTime(endsAt.String)
+			if err != nil {
+				return domain.Claim{}, nil, "", err
+			}
+			valid = valid && now.Before(end)
+		}
+		switch scope {
+		case "public":
+			valid = valid && strings.TrimSpace(claim.InvitationCode) == ""
+		case "invite":
+			valid = valid && strings.TrimSpace(claim.InvitationCode) != ""
+		case "allowlist":
+			var allowed int
+			err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaign_allowlist WHERE campaign_id = ? AND lower(address) = lower(?)`, campaignID, claim.Address.Hex()).Scan(&allowed)
+			if err != nil {
+				return domain.Claim{}, nil, "", err
+			}
+			valid = valid && allowed > 0 && strings.TrimSpace(claim.InvitationCode) == ""
+		default:
+			valid = false
+		}
+		if !valid {
+			return domain.Claim{}, nil, "invalid_campaign", nil
+		}
+	}
+
 	claimAmount := big.NewInt(0)
 	if claim.AmountWei != nil {
 		claimAmount = new(big.Int).Set(claim.AmountWei)
+	}
+	if claimAmount.Sign() < 0 {
+		return domain.Claim{}, nil, "invalid_amount", nil
 	}
 
 	var dailyUsed *big.Int

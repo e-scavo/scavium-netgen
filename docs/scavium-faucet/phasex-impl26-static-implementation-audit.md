@@ -228,3 +228,10 @@ Se identificó que `RetryClaim` y `CancelClaim` actualizaban `requests` mediante
 ### Iteración 23 — redención atómica de invitaciones
 
 Se detectó que la creación del claim y `ConsumeInvitationCode` eran dos operaciones independientes: la capacidad `max_uses` se comprobaba previamente y podía agotarse entre ambas; un fallo de consumo dejaba un claim rechazado contabilizado. Se integra el consumo condicionado de invitación dentro de `CreateClaimWithIdempotencyAndBudgets`, bajo la misma transacción `BEGIN IMMEDIATE` que inserta el claim. La ruta usa esta operación aun sin presupuestos, rechaza almacenes alternativos sin soporte atómico y no consume invitaciones en reintentos idempotentes. Falta compilación Go 1.24 y ejecución de pruebas.
+
+
+### Iteration 24: campaign eligibility at claim insertion
+
+- SQLite combined-budget claim insertion now revalidates campaign enabled state, token binding, start/end window, scope and allowlist membership under its `BEGIN IMMEDIATE` write transaction. Invitation redemption remains inside that transaction. This closes the race between campaign preflight and claim creation for SQLite.
+- The claim service now selects this atomic path for **all** campaign claims, even without a positive budget or invitation, and fails closed for unsupported alternative stores. Invalid campaigns are returned as claim rejections.
+- Static review only: Go 1.24 compilation and functional tests remain pending.

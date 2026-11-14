@@ -652,7 +652,7 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 	if err != nil {
 		return domain.Claim{}, err
 	}
-	if store, ok := s.claims.(combinedBudgetedClaimStore); ok && ((dailyBudget != nil && dailyBudget.Sign() > 0) || (campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0) || strings.TrimSpace(claim.InvitationCode) != "") {
+	if store, ok := s.claims.(combinedBudgetedClaimStore); ok && ((dailyBudget != nil && dailyBudget.Sign() > 0) || (campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0) || strings.TrimSpace(claim.InvitationCode) != "" || strings.TrimSpace(claim.CampaignID) != "") {
 		dayStart, dayEnd := utcDayWindow(s.now())
 		created, used, exceededReason, err := store.CreateClaimWithIdempotencyAndBudgets(ctx, claim, idempotencyKey, claim.TokenID, dayStart, dayEnd, copyBigInt(dailyBudget), strings.TrimSpace(claim.CampaignID), copyBigInt(campaignBudgetWei), dailyBudgetStatuses())
 		if err != nil {
@@ -663,7 +663,7 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 			return created, nil
 		case "campaign_budget_exceeded":
 			return domain.Claim{}, claimError(ErrDailyBudgetExceeded, "campaign_budget_exceeded")
-		case "invalid_invitation_code":
+		case "invalid_invitation_code", "invalid_campaign", "invalid_amount":
 			return domain.Claim{}, claimError(ErrClaimRejected, "invalid_campaign")
 		default:
 			return domain.Claim{}, dailyBudgetExceededError(used, copyBigInt(claim.AmountWei), copyBigInt(dailyBudget))
@@ -671,8 +671,8 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 	}
 
 	// Invitation use and claim insertion must be atomic, even with no budget.
-	if strings.TrimSpace(claim.InvitationCode) != "" {
-		return domain.Claim{}, fmt.Errorf("atomic invitation redemption unavailable")
+	if strings.TrimSpace(claim.InvitationCode) != "" || strings.TrimSpace(claim.CampaignID) != "" {
+		return domain.Claim{}, fmt.Errorf("atomic campaign eligibility unavailable")
 	}
 
 	// A campaign budget must never be bypassed by a store that only supports
