@@ -381,3 +381,80 @@ func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	}
 	return campaign, nil
 }
+
+// CreateInvitationCodeWithAudit commits the invitation and audit together.
+func (s *Store) CreateInvitationCodeWithAudit(ctx context.Context, code domain.InvitationCode, actor string) (domain.InvitationCode, error) {
+	code.Code, code.CampaignID, actor = strings.TrimSpace(code.Code), strings.TrimSpace(code.CampaignID), strings.TrimSpace(actor)
+	if code.Code == "" || code.CampaignID == "" || actor == "" || code.MaxUses < 0 || code.Uses < 0 || (code.MaxUses > 0 && code.Uses > code.MaxUses) {
+		return domain.InvitationCode{}, errors.New("invalid invitation inputs")
+	}
+	now := time.Now().UTC()
+	if code.CreatedAt.IsZero() {
+		code.CreatedAt = now
+	}
+	if code.UpdatedAt.IsZero() {
+		code.UpdatedAt = code.CreatedAt
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.InvitationCode{}, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `INSERT INTO invitation_codes (code, campaign_id, max_uses, uses, enabled, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM campaigns WHERE id = ?)`, code.Code, code.CampaignID, code.MaxUses, code.Uses, boolInt(code.Enabled), formatTime(code.CreatedAt), formatTime(code.UpdatedAt), code.CampaignID)
+	if err != nil {
+		return domain.InvitationCode{}, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return domain.InvitationCode{}, err
+	}
+	if n != 1 {
+		return domain.InvitationCode{}, ErrNotFound
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "invitation_create", actor, code.Code, code.CampaignID, formatTime(now))
+	if err != nil {
+		return domain.InvitationCode{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.InvitationCode{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.InvitationCode{}, err
+	}
+	return code, nil
+}
+
+// AddCampaignAllowlistEntryWithAudit records an audit only for a newly inserted entry.
+// Existing entries are idempotent and are never removed as an audit compensation.
+func (s *Store) AddCampaignAllowlistEntryWithAudit(ctx context.Context, entry domain.CampaignAllowlistEntry, actor string) error {
+	entry.CampaignID, entry.Note, actor = strings.TrimSpace(entry.CampaignID), strings.TrimSpace(entry.Note), strings.TrimSpace(actor)
+	if entry.CampaignID == "" || entry.Address == (common.Address{}) || actor == "" {
+		return errors.New("invalid allowlist inputs")
+	}
+	if entry.CreatedAt.IsZero() {
+		entry.CreatedAt = time.Now().UTC()
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO campaign_allowlist (campaign_id, address, note, created_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM campaigns WHERE id = ?)`, entry.CampaignID, entry.Address.Hex(), entry.Note, formatTime(entry.CreatedAt), entry.CampaignID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 1 {
+		_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_allowlist_add", actor, entry.CampaignID, "", formatTime(time.Now().UTC()))
+		if err != nil {
+			return err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

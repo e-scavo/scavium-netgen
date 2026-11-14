@@ -329,3 +329,7 @@ an implementation of revalidation, role policies, or full integration coverage.
 
 
 **Auditoría estática iteración 15 (PhaseX.3):** la lectura runtime del catálogo ahora recorre todas las páginas SQLite (antes limitada a 500), preservando la precedencia estática. Pruebas de regresión agregadas pero no ejecutadas; cierre general pendiente.
+
+#### Auditoría incremental impl26, iteración 16
+
+SQLite: creación de invitaciones y altas de allowlist ahora usan transacciones de mutación + auditoría; los caminos genéricos alternativos siguen pendientes de evaluación. La aceptación de PhaseX requiere revisión transversal, compilación Go 1.24 y pruebas posteriores. No aplicar el incremental acumulativo todavía.

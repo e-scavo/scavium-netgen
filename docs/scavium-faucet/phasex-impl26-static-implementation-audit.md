@@ -184,3 +184,9 @@ Se incorpora `UpdateFaucetTokenWithAudit`: el `UPDATE` condicionado por restricc
 **Corrección:** lectura paginada completa en bloques de 500, con deduplicación por ID y precedencia conservada de la configuración estática. Los errores de páginas posteriores se propagan, sin devolver un catálogo parcial. Se incorpora `internal/faucet/runtime_catalog_pagination_test.go` con casos de 501 tokens y fallo de segunda página. Las pruebas quedan pendientes de ejecución con Go 1.24; no se realizó despliegue ni validación funcional.
 
 **Revisión adicional:** el orden por ID de SQLite corregido en iteración 10 hace determinista la paginación en reposo; las inserciones concurrentes entre páginas siguen siendo una consideración de consistencia de lectura que requiere revisión del contrato de catálogo. Permanecen abiertos los caminos alternativos no transaccionales, presupuestos/concurrencia, paridad HTTP/OpenAPI y cierre transversal PhaseX.1–X.7. **No aplicar aún.**
+
+### Iteración 16 — invitaciones y allowlist transaccionales (PhaseX.5)
+
+Se agregan `CreateInvitationCodeWithAudit` y `AddCampaignAllowlistEntryWithAudit` en el almacén SQLite. La creación de códigos y su auditoría se confirman en la misma transacción; la existencia de campaña se comprueba en el `INSERT`. La inserción de allowlist y su auditoría se confirman conjuntamente, con semántica idempotente: una entrada preexistente no produce un nuevo evento de alta. `SQLiteReadAdminService` prefiere estos caminos cuando están disponibles y mantiene la compatibilidad con almacenes alternativos, que continúan usando compensaciones. No se ejecutaron pruebas funcionales ni compilación Go 1.24.
+
+Pendientes: confirmar política de auditoría para altas idempotentes, presupuesto y concurrencia, caminos alternativos de almacenamiento, paridad HTTP/OpenAPI y matriz transversal X.1–X.7. No aplicar aún.

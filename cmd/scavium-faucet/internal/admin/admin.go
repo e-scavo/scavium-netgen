@@ -1495,6 +1495,15 @@ func (s *SQLiteReadAdminService) CreateInvitationCode(ctx context.Context, req I
 	} else if !errors.Is(err, domain.ErrNotFound) {
 		return domain.InvitationCode{}, err
 	}
+	if atomicStore, ok := s.reads.(interface {
+		CreateInvitationCodeWithAudit(context.Context, domain.InvitationCode, string) (domain.InvitationCode, error)
+	}); ok {
+		created, err := atomicStore.CreateInvitationCodeWithAudit(ctx, code, actor)
+		if isDuplicateOrConstraintError(err) || errors.Is(err, domain.ErrNotFound) {
+			return domain.InvitationCode{}, ErrInvalidCampaign
+		}
+		return created, err
+	}
 	created, err := store.CreateInvitationCode(ctx, code)
 	if err != nil {
 		if isDuplicateOrConstraintError(err) {
@@ -1529,6 +1538,11 @@ func (s *SQLiteReadAdminService) AddAllowlistEntry(ctx context.Context, req Allo
 			return ErrInvalidCampaign
 		}
 		return err
+	}
+	if atomicStore, ok := s.reads.(interface {
+		AddCampaignAllowlistEntryWithAudit(context.Context, domain.CampaignAllowlistEntry, string) error
+	}); ok {
+		return atomicStore.AddCampaignAllowlistEntryWithAudit(ctx, entry, actor)
 	}
 	existed, err := store.IsAddressAllowlisted(ctx, entry.CampaignID, entry.Address)
 	if err != nil {
