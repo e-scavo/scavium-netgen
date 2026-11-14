@@ -293,3 +293,10 @@ Both SQLite claim-creation transaction paths now re-read token-specific and glob
 - Idempotent preflight now resolves an omitted request token to the configured default token ID before comparing it with the persisted claim. Previously an omitted token ID matched any existing token for the same address/campaign/invitation, allowing a reused key to return a claim for a non-default token.
 - Added a regression covering omitted/default token equivalence and explicit-token mismatch. The existing plain-claim transaction hardening and its regression tests are retained in this cumulative patch.
 - This is static source review; no Go 1.24 compile or test execution is certified.
+
+
+## Iteration 33 — compile diagnostics supplied after applying iteration 32
+
+The user executed `go test -count=1 ./...` against the full impl26 + iter32 repository and reported two Go compiler errors in `internal/faucet/persistent_service.go`. Fixed `dailyBudgetStatus` by reusing the existing `err` variable instead of redeclaring it in the same scope. Fixed `SubmitTokenRegistration` by removing an unused type-assertion binding (`store`) and its unused guard; the function already uses the atomic registration-with-audit capability directly and fails closed when unavailable. No changes to registration authorization, transactional semantics, or budget calculation were intended.
+
+**Verification:** `gofmt` applied. Full `go test -count=1 ./...` could not be executed in the packaging environment because Go 1.23.2 is installed and the module requires Go 1.24.0; automatic toolchain download failed due to unavailable network/DNS. Re-run the full suite in the user's Go 1.24+ environment. This is an incremental build-fix delivery, not final PhaseX closure.

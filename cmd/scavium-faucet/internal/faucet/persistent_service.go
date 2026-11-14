@@ -483,7 +483,6 @@ func (s *PersistentReadService) dailyBudgetStatus(ctx context.Context, tokenID s
 	}
 	dayStart, dayEnd := utcDayWindow(s.now())
 	var used *big.Int
-	var err error
 	if tokenID != "" {
 		if store, ok := s.claims.(tokenDailyBudgetStore); ok {
 			used, err = store.DailyClaimAmountWeiForToken(ctx, tokenID, dayStart, dayEnd, dailyBudgetStatuses())
@@ -1285,10 +1284,6 @@ func (s *PersistentReadService) VerifyWalletProof(ctx context.Context, address c
 
 // SubmitTokenRegistration persists a pending wallet-authenticated token registration request.
 func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req TokenRegistrationRequest) (domain.FaucetTokenRegistration, error) {
-	store, ok := s.claims.(tokenRegistrationStore)
-	if !ok {
-		return domain.FaucetTokenRegistration{}, errors.New("token registration store unavailable")
-	}
 	id, err := randomID("tokreg")
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
