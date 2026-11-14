@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
@@ -21,7 +22,7 @@ func (s *noIdempotencyClaimStoreIter42) CreateClaim(_ context.Context, claim dom
 
 func TestPersistentClaimIdempotencyRequiresAtomicStoreIter42(t *testing.T) {
 	store := &noIdempotencyClaimStoreIter42{}
-	service := &PersistentReadService{claims: store}
+	service := NewPersistentReadService(config.Config{}, store, nil, nil)
 	claim := domain.Claim{ID: "iter42", AmountWei: big.NewInt(1)}
 	_, err := service.createClaim(context.Background(), claim, "retry-key", nil, "")
 	if err == nil || !strings.Contains(err.Error(), "atomic claim idempotency unavailable") {

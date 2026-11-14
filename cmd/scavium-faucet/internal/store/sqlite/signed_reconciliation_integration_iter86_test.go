@@ -125,7 +125,8 @@ func TestReconcileRevertedNeverRequeues86(t *testing.T) {
 	if err := s.PrepareSignedTransaction(ctx, "reverted-86", signed.Hash(), payload, signed.Nonce(), from, 31337); err != nil {
 		t.Fatal(err)
 	}
-	rpc := &reconciliationRPC86{chainID: 31337, height: 105, header: &types.Header{Number: big.NewInt(100)}, receipt: &types.Receipt{TxHash: signed.Hash(), BlockHash: rpc.header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusFailed}}
+	header := &types.Header{Number: big.NewInt(100)}
+	rpc := &reconciliationRPC86{chainID: 31337, height: 105, header: header, receipt: &types.Receipt{TxHash: signed.Hash(), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusFailed}}
 	summary, err := s.ReconcileConfirmedSignedTransactions(ctx, rpc, 2)
 	if err != nil || summary.Resolved != 0 || summary.Unresolved != 1 {
 		t.Fatalf("summary %+v %v", summary, err)

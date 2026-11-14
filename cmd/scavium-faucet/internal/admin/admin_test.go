@@ -470,7 +470,7 @@ func TestSQLiteReadAdminServiceReadsPersistedClaimsAndQueue(t *testing.T) {
 	ready := testClaim("ready", domain.ClaimStatusQueued)
 	ready.CreatedAt = now.Add(-6 * time.Minute)
 	ready.UpdatedAt = now.Add(-6 * time.Minute)
-	delayed := testClaim("delayed", domain.ClaimStatusQueued)
+	delayed := testClaim("delayed", domain.ClaimStatusSending)
 	delayed.CreatedAt = now.Add(-5 * time.Minute)
 	delayed.UpdatedAt = now.Add(-5 * time.Minute)
 	sending := testClaim("sending", domain.ClaimStatusSending)
