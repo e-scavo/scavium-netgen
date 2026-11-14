@@ -752,7 +752,13 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 			return domain.Claim{}, claimError(ErrDailyBudgetExceeded, reason)
 		case "idempotency_key_conflict":
 			return domain.Claim{}, claimError(ErrClaimRejected, reason)
-		case "invalid_invitation_code", "invalid_campaign", "invalid_amount":
+		case "invalid_token":
+			return domain.Claim{}, claimError(ErrClaimRejected, "invalid_token")
+		case "invalid_amount":
+			return domain.Claim{}, claimError(ErrClaimRejected, "invalid_amount")
+		case "invalid_invitation_code":
+			return domain.Claim{}, claimError(ErrClaimRejected, "invalid_invitation_code")
+		case "invalid_campaign":
 			return domain.Claim{}, claimError(ErrClaimRejected, "invalid_campaign")
 		default:
 			return domain.Claim{}, dailyBudgetExceededError(used, copyBigInt(claim.AmountWei), copyBigInt(dailyBudget))
@@ -779,7 +785,13 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 			return domain.Claim{}, claimError(ErrDailyBudgetExceeded, "campaign_budget_exceeded")
 		case "idempotency_key_conflict":
 			return domain.Claim{}, claimError(ErrClaimRejected, "idempotency_key_conflict")
-		case "invalid_invitation_code", "invalid_campaign", "invalid_amount":
+		case "invalid_token":
+			return domain.Claim{}, claimError(ErrClaimRejected, "invalid_token")
+		case "invalid_amount":
+			return domain.Claim{}, claimError(ErrClaimRejected, "invalid_amount")
+		case "invalid_invitation_code":
+			return domain.Claim{}, claimError(ErrClaimRejected, "invalid_invitation_code")
+		case "invalid_campaign":
 			return domain.Claim{}, claimError(ErrClaimRejected, "invalid_campaign")
 		default:
 			return domain.Claim{}, dailyBudgetExceededError(used, copyBigInt(claim.AmountWei), copyBigInt(dailyBudget))

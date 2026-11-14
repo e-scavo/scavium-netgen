@@ -435,3 +435,9 @@ Added `internal/store/sqlite/registration_duplicate_rollback_iter49_test.go` to 
 - El incremento 54 es parcial y **no acumulativo**: solo archivos nuevos o modificados respecto de la iteracion 53. No modifica el numero de implementacion (26).
 - Validacion local: `gofmt` y comprobacion de integridad del ZIP. Tests Go 1.24 y `-race` pendientes de ejecutar en el entorno del usuario.
 - Siguen pendientes las pruebas integrales de presupuestos, idempotencia y concurrencia, despacho posterior al commit, autoridad on-chain, matriz HTTP/OpenAPI y aceptacion administrativa.
+
+### Iteracion 55 — errores de validacion y scope sin Wallet
+
+- `PersistentReadService.createClaim` ahora traduce de forma explicita los motivos `invalid_token`, `invalid_amount`, `invalid_invitation_code` e `invalid_campaign` de los escritores transaccionales (tanto Wallet como no Wallet). Antes algunos terminaban en el caso por defecto de presupuesto diario excedido, o se agrupaban incorrectamente como campana invalida.
+- `claim_scope_nonwallet_iter55_test.go` comprueba que el escritor combinado sin Wallet tambien rechaza diferencias entre token/campana de contabilizacion y el claim, no persiste solicitudes rechazadas y permite un reintento valido.
+- Incremental parcial no acumulativo sobre la iteracion 54. `gofmt` y ZIP verificados; Go 1.24 y race pendientes de ejecucion en entorno del usuario.
