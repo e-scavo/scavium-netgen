@@ -1319,32 +1319,25 @@ type tokenRegistrationAuditStore interface {
 	AppendAdminAudit(ctx context.Context, entry domain.AdminAuditEntry) error
 }
 
-// VerifyWalletProof verifies and consumes a one-use challenge for owner-management
-// APIs. Claims and token registrations must NOT call this method: they verify
-// the signature separately and consume the challenge in their write transaction.
+// VerifyWalletProof verifies and consumes a Phase 30 wallet challenge for non-claim wallet APIs.
 func (s *PersistentReadService) VerifyWalletProof(ctx context.Context, address common.Address, challengeID, signature string) error {
-	id, err := s.verifyClaimWalletProof(ctx, ClaimRequest{
-		Address: address, WalletChallengeID: challengeID, WalletSignature: signature,
-	})
+	request := ClaimRequest{Address: address, WalletChallengeID: challengeID, WalletSignature: signature}
+	verifiedID, err := s.verifyClaimWalletProof(ctx, request)
 	if err != nil {
 		return err
 	}
-	// Optional proof is appropriate for claims, but owner-management operations
-	// must never authenticate a request without both challenge and signature.
-	if id == "" {
+	if verifiedID == "" {
 		return claimError(ErrClaimRejected, "wallet_proof_incomplete")
 	}
 	store, ok := s.claims.(walletChallengeStore)
 	if !ok {
 		return errors.New("wallet challenge store unavailable")
 	}
-	if _, err := store.ConsumeWalletChallenge(ctx, id, address, s.now()); err != nil {
-		if errors.Is(err, ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrNotFound) {
-			return claimError(ErrClaimRejected, "invalid_wallet_challenge")
-		}
-		return err
+	_, err = store.ConsumeWalletChallenge(ctx, verifiedID, address, s.now())
+	if errors.Is(err, ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrNotFound) {
+		return claimError(ErrClaimRejected, "invalid_wallet_challenge")
 	}
-	return nil
+	return err
 }
 
 // SubmitTokenRegistration persists a pending wallet-authenticated token registration request.

@@ -26,7 +26,7 @@ func TestCampaignEligibilityFailsClosedWithoutAtomicWriter(t *testing.T) {
 	cfg := persistentTestConfig()
 	service := NewPersistentReadServiceWithClock(cfg, writer, nil, nil, persistentTestNow)
 	claim := domain.Claim{TokenID: cfg.DefaultToken().ID, CampaignID: "campaign", AmountWei: big.NewInt(10)}
-	_, err := service.createClaim(context.Background(), claim, "", big.NewInt(50))
+	_, err := service.createClaim(context.Background(), claim, "", big.NewInt(50), "")
 	if err == nil || !strings.Contains(err.Error(), "atomic campaign eligibility") {
 		t.Fatalf("expected unsupported atomic campaign eligibility, got %v", err)
 	}
@@ -43,7 +43,7 @@ func TestCampaignBudgetFailsClosedWithoutAtomicWriter(t *testing.T) {
 	cfg := persistentTestConfig()
 	service := NewPersistentReadServiceWithClock(cfg, writer, nil, nil, persistentTestNow)
 	claim := domain.Claim{TokenID: cfg.DefaultToken().ID, AmountWei: big.NewInt(10)}
-	_, err := service.createClaim(context.Background(), claim, "", big.NewInt(50))
+	_, err := service.createClaim(context.Background(), claim, "", big.NewInt(50), "")
 	if err == nil || !strings.Contains(err.Error(), "atomic campaign budget") {
 		t.Fatalf("expected unsupported atomic campaign budget, got %v", err)
 	}
@@ -58,7 +58,7 @@ func TestTokenDailyBudgetFailsClosedWithoutAtomicWriter(t *testing.T) {
 	cfg.DailyBudgetWei = big.NewInt(50)
 	service := NewPersistentReadServiceWithClock(cfg, writer, nil, nil, persistentTestNow)
 	claim := domain.Claim{TokenID: cfg.DefaultToken().ID, AmountWei: big.NewInt(10)}
-	_, err := service.createClaim(context.Background(), claim, "", nil)
+	_, err := service.createClaim(context.Background(), claim, "", nil, "")
 	if err == nil || !strings.Contains(err.Error(), "atomic token daily budget") {
 		t.Fatalf("expected unsupported atomic daily budget, got %v", err)
 	}

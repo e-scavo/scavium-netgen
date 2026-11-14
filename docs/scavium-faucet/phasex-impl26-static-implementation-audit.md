@@ -414,9 +414,8 @@ Added `internal/store/sqlite/registration_duplicate_rollback_iter49_test.go` to 
 - Regresión `claim_wallet_atomic_iter50_test.go`: rollback por fallo de inserción, reintento exitoso, replay rechazado y ausencia de claim fantasma.
 - **Limitación:** pruebas y race no ejecutadas aquí (toolchain Go 1.24 no disponible). Verificar integraciones de campañas, políticas dinámicas y stores alternativos en el entorno de desarrollo antes de aceptar.
 
-### Iteracion incremental 51 (implementacion 26)
+## Iteration 52 — build repair against user-supplied complete iter51 ZIP
 
-- Se corrige el error de compilacion `s.verifyOptionalWalletProof undefined` en `PersistentReadService.VerifyWalletProof`: el metodo de verificacion anterior fue reemplazado por `verifyClaimWalletProof` durante la refactorizacion de claims transaccionales.
-- Las APIs de gestion del propietario verifican firma y consumen una sola vez el challenge; rechazan expresamente una prueba vacia. Claims y registros de token mantienen su verificacion separada del consumo transaccional, sin reutilizar el metodo de gestion del propietario.
-- Regresion `wallet_owner_proof_iter51_test.go`: prueba vacia, firma invalida, consumo exitoso y replay.
-- Validacion pendiente en entorno Go 1.24: `go test -count=1 ./... -timeout 300s`, `go test -race -count=1 ./... -timeout 300s` y `go build ./cmd/scavium-faucet`. Este entorno solo dispone de Go 1.23.2 y no permite descargar toolchain.
+- Restored `PersistentReadService.VerifyWalletProof` using signature prevalidation followed by challenge consumption for non-claim owner APIs. Missing or incomplete proofs are rejected; claim and token registration paths retain their separate atomic writer flow.
+- Updated five stale `createClaim` invocations in `budget_store_capability_test.go` and `persistent_idempotency_capability_iter42_test.go` to supply the new empty challenge ID parameter.
+- This fixes the compiler errors reported after iterations 50/51. Go 1.24 tests, race and build still require execution in the user's environment; this entry is not a PASS certificate.
