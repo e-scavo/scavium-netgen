@@ -731,6 +731,9 @@ func (s *Store) createClaimWithBudget(ctx context.Context, claim domain.Claim, i
 		`, idempotencyKey)
 		existing, err := scanClaim(row)
 		if err == nil {
+			if !sameIdempotentClaimIdentity(existing, claim) {
+				return domain.Claim{}, nil, false, fmt.Errorf("idempotency key already used for a different claim")
+			}
 			if _, err := conn.ExecContext(ctx, `COMMIT`); err != nil {
 				return domain.Claim{}, nil, false, fmt.Errorf("commit existing idempotent claim: %w", err)
 			}

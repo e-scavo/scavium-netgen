@@ -2057,3 +2057,31 @@ func TestAutoApprovedTokenIdentityCannotChangeWhileDisabled(t *testing.T) {
 		t.Fatalf("non-identity metadata update rejected: %v", err)
 	}
 }
+
+// A daily-budget-only writer must not return a claim belonging to another request.
+func TestDailyBudgetIdempotencyRejectsDifferentIdentity(t *testing.T) {
+	store := openTempStore(t)
+	defer store.Close()
+	ctx := context.Background()
+	dayStart := time.Now().UTC().Truncate(24 * time.Hour)
+	dayEnd := dayStart.Add(24 * time.Hour)
+	first := testClaim("daily-idem-first")
+	created, _, exceeded, err := store.CreateClaimWithIdempotencyAndDailyBudgetForToken(ctx, first, "daily-shared-key", first.TokenID, dayStart, dayEnd, big.NewInt(1000000000000), []domain.ClaimStatus{domain.ClaimStatusQueued})
+	if err != nil || exceeded {
+		t.Fatalf("first claim: exceeded=%v err=%v", exceeded, err)
+	}
+	second := testClaim("daily-idem-second")
+	second.Address = common.HexToAddress("0x0000000000000000000000000000000000000099")
+	_, _, _, err = store.CreateClaimWithIdempotencyAndDailyBudgetForToken(ctx, second, "daily-shared-key", second.TokenID, dayStart, dayEnd, big.NewInt(1000000000000), []domain.ClaimStatus{domain.ClaimStatusQueued})
+	if err == nil {
+		t.Fatal("expected idempotency conflict for different address")
+	}
+	existing, err := store.GetClaimByIdempotencyKey(ctx, "daily-shared-key")
+	if err != nil || existing.ID != created.ID {
+		t.Fatalf("original claim changed: claim=%+v err=%v", existing, err)
+	}
+	retry, _, exceeded, err := store.CreateClaimWithIdempotencyAndDailyBudgetForToken(ctx, first, "daily-shared-key", first.TokenID, dayStart, dayEnd, big.NewInt(1000000000000), []domain.ClaimStatus{domain.ClaimStatusQueued})
+	if err != nil || exceeded || retry.ID != created.ID {
+		t.Fatalf("same-identity retry failed: claim=%+v exceeded=%v err=%v", retry, exceeded, err)
+	}
+}

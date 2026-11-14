@@ -252,3 +252,10 @@ Se detectó que la creación del claim y `ConsumeInvitationCode` eran dos operac
 
 
 **Iteration 27 (idempotency identity isolation):** Existing idempotency keys now require the same address, token (when specified), campaign and invitation identity before returning an existing claim. SQLite's combined transactional writer also checks identity under the write lock; generic SQLite idempotent creation rejects mismatched reuse. Added regression for cross-address key reuse. Static inspection only; Go 1.24 build and tests pending.
+
+### Iteration 28 — daily-budget idempotency identity
+
+- Confirmed a gap in `Store.createClaimWithBudget`: its `BEGIN IMMEDIATE` idempotency lookup returned the existing claim without verifying that address, token, campaign and invitation matched the new request. The combined-budget and generic writers already had this check.
+- The daily-budget writer now rejects mismatched idempotency identity **before committing** the transaction. Both token-scoped and legacy global daily-budget methods share this corrected implementation.
+- Added `TestDailyBudgetIdempotencyRejectsDifferentIdentity` covering cross-address reuse, preservation of the original claim and a valid same-identity retry.
+- Static inspection only. Go 1.24 compilation and test execution are still pending; no production changes. The cumulative package is not yet approved for application.
