@@ -582,6 +582,11 @@ func (s *Store) CreateClaimWithCatalogBudget(ctx context.Context, claim domain.C
 // CreateClaimWithWalletChallenge commits challenge consumption, campaign and
 // invitation checks, budgets and claim insertion under one SQLite write lock.
 func (s *Store) CreateClaimWithWalletChallenge(ctx context.Context, claim domain.Claim, idempotencyKey, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool, challengeID string, now time.Time) (domain.Claim, *big.Int, string, error) {
+	// This exported writer must never silently fall back to a proofless claim.
+	// Non-Wallet claims use the dedicated budget-aware writers instead.
+	if strings.TrimSpace(challengeID) == "" || now.IsZero() {
+		return domain.Claim{}, nil, "", domain.ErrWalletChallengeInvalid
+	}
 	return s.createClaimWithBudgetsAndWallet(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, true, staticToken, challengeID, now)
 }
 

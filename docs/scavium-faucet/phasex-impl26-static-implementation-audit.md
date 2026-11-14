@@ -419,3 +419,11 @@ Added `internal/store/sqlite/registration_duplicate_rollback_iter49_test.go` to 
 - Restored `PersistentReadService.VerifyWalletProof` using signature prevalidation followed by challenge consumption for non-claim owner APIs. Missing or incomplete proofs are rejected; claim and token registration paths retain their separate atomic writer flow.
 - Updated five stale `createClaim` invocations in `budget_store_capability_test.go` and `persistent_idempotency_capability_iter42_test.go` to supply the new empty challenge ID parameter.
 - This fixes the compiler errors reported after iterations 50/51. Go 1.24 tests, race and build still require execution in the user's environment; this entry is not a PASS certificate.
+
+### Iteracion 53 (implementacion 26; base aplicada: ZIP completo iter52)
+
+- El escritor SQLite `CreateClaimWithWalletChallenge` rechaza explicitamente identificadores Wallet vacios/en blanco y timestamps de consumo cero; no puede degradarse accidentalmente a una escritura sin prueba Wallet. Los caminos sin Wallet deben usar los escritores especificos existentes.
+- Regresiones nuevas: rechazo sin insercion, presupuesto diario insuficiente sin consumir challenge y reintento posterior, y dos claims concurrentes que compiten por un mismo challenge (exactamente una insercion).
+- Entrega **incremental no acumulativa**: solo `store.go`, `claim_wallet_guards_iter53_test.go` y esta auditoria, tomando como unica base el ZIP iter52 suministrado por el usuario.
+- Validacion pendiente en Go 1.24: `go test -count=1 ./... -timeout 300s`, `go test -race -count=1 ./... -timeout 300s`, `go build ./cmd/scavium-faucet`. El entorno de empaquetado tiene Go 1.23.2; no se afirma ejecucion de tests.
+- Abierto: pruebas de combinaciones de presupuestos/campanas/invitaciones, despacho posterior al commit, idempotencia concurrente, autoridad on-chain y matriz HTTP/OpenAPI.
