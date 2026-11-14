@@ -308,3 +308,8 @@ The user executed `go test -count=1 ./...` against the full impl26 + iter32 repo
 - The invitation failure regression now asserts **zero** persisted claims: the atomic invitation/claim transaction must roll back entirely on an invalid invitation. The prior assertion for a persisted rejected claim represented the obsolete non-atomic flow.
 - `SubmitTokenRegistration` now explicitly checks for the **atomic registration-with-audit** capability before consuming a wallet challenge. The removed legacy `tokenRegistrationStore` binding was not needed for persistence, but a pre-proof capability guard is necessary to avoid consuming one-time proof on unsupported stores. The actual registration write remains atomic.
 - User-provided Go 1.24 test run: all packages compiled, with exactly two failing tests in faucet. These source fixes are not yet independently executed in the packaging environment (Go 1.23.2; Go 1.24 toolchain unavailable).
+
+
+## Corte documental tras iteración 35 — suite reportada PASS
+
+El usuario confirmó `go test -count=1 ./...` sin fallos tras aplicar iteración 35. Se cierran los errores conocidos de compilación/regresión reportados hasta este punto, **no** la aceptación integral de PhaseX. La siguiente iteración de código será 36, siempre dentro de implementación 26. Para reanudación autocontenida, ver `impl26-iter35-master-prompt-consolidated.md` y `impl26-iter35-chat-handoff.md`; el único prompt histórico verificable se conserva literalmente en `impl26-iter35-original-prompt-recovered.md`. Permanecen abiertos X.3, X.4, X.5, X.6, X.7 y matriz X.1–X.2. No se modificó código ni producción en este corte.
