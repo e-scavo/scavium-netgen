@@ -1311,6 +1311,11 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	if reg.Decimals < 0 || (reg.DailyBudgetWei != nil && reg.DailyBudgetWei.Sign() < 0) {
 		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
 	}
+	// Registration requires wallet ownership proof; optional proof semantics
+	// are reserved for claim requests, never token registrations.
+	if strings.TrimSpace(req.WalletChallengeID) == "" || strings.TrimSpace(req.WalletSignature) == "" {
+		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "wallet_proof_incomplete")
+	}
 	for _, token := range s.cfg.NormalizedTokens() {
 		if token.ID == reg.TokenID {
 			return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "reserved_token_id")
