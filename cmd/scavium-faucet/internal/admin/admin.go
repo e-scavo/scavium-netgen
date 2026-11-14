@@ -1178,6 +1178,9 @@ func (s *InMemoryAdminService) CreateCampaign(_ context.Context, req CampaignReq
 	if _, exists := s.campaigns[campaign.ID]; exists {
 		return domain.Campaign{}, ErrInvalidCampaign
 	}
+	if campaign.Enabled && s.verifiedTokenLocked(campaign.TokenID) {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
 	s.campaigns[campaign.ID] = copyCampaign(campaign)
 	s.auditLog.Append(AuditEntry{Action: "campaign_create", Actor: actor, Target: campaign.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)})
 	return copyCampaign(campaign), nil
@@ -1203,6 +1206,9 @@ func (s *InMemoryAdminService) UpdateCampaign(_ context.Context, id string, req 
 	previous, exists := s.campaigns[id]
 	if !exists {
 		return domain.Campaign{}, ErrNotFound
+	}
+	if campaign.Enabled && (s.verifiedTokenLocked(campaign.TokenID) || s.verifiedTokenLocked(previous.TokenID)) {
+		return domain.Campaign{}, ErrInvalidCampaign
 	}
 	campaign.CreatedAt = previous.CreatedAt
 	campaign.UpdatedAt = s.now().UTC()
@@ -1323,6 +1329,15 @@ func (s *SQLiteReadAdminService) CreateCampaign(ctx context.Context, req Campaig
 	} else if !errors.Is(err, domain.ErrNotFound) {
 		return domain.Campaign{}, err
 	}
+	if atomicStore, ok := s.reads.(interface {
+		CreateCampaignWithAudit(context.Context, domain.Campaign, string) (domain.Campaign, error)
+	}); ok {
+		created, err := atomicStore.CreateCampaignWithAudit(ctx, campaign, actor)
+		if isDuplicateOrConstraintError(err) {
+			return domain.Campaign{}, ErrInvalidCampaign
+		}
+		return created, err
+	}
 	created, err := store.CreateCampaign(ctx, campaign)
 	if err != nil {
 		if isDuplicateOrConstraintError(err) {
@@ -1371,6 +1386,15 @@ func (s *SQLiteReadAdminService) UpdateCampaign(ctx context.Context, id string, 
 	}
 	campaign.CreatedAt = previous.CreatedAt
 	campaign.UpdatedAt = s.now().UTC()
+	if atomicStore, ok := s.reads.(interface {
+		UpdateCampaignWithAudit(context.Context, domain.Campaign, string) (domain.Campaign, error)
+	}); ok {
+		updated, err := atomicStore.UpdateCampaignWithAudit(ctx, campaign, actor)
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.Campaign{}, ErrNotFound
+		}
+		return updated, err
+	}
 	updated, err := updater.UpdateCampaign(ctx, campaign)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {

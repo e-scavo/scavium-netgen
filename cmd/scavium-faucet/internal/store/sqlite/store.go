@@ -1880,6 +1880,106 @@ func (s *Store) CreateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	return campaign, nil
 }
 
+// CreateCampaignWithAudit atomically creates an admin campaign and its audit record.
+func (s *Store) CreateCampaignWithAudit(ctx context.Context, campaign domain.Campaign, actor string) (domain.Campaign, error) {
+	campaign.ID = strings.TrimSpace(campaign.ID)
+	campaign.Name = strings.TrimSpace(campaign.Name)
+	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
+	if campaign.ID == "" || campaign.Name == "" || !domain.IsValidCampaignScope(campaign.Scope) {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign")
+	}
+	if campaign.BudgetWei != nil && campaign.BudgetWei.Sign() < 0 {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign budget")
+	}
+	now := time.Now().UTC()
+	if campaign.CreatedAt.IsZero() {
+		campaign.CreatedAt = now
+	}
+	if campaign.UpdatedAt.IsZero() {
+		campaign.UpdatedAt = campaign.CreatedAt
+	}
+	budget := ""
+	if campaign.BudgetWei != nil {
+		budget = campaign.BudgetWei.String()
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `INSERT INTO campaigns (id,name,token_id,scope,budget_wei,enabled,starts_at,ends_at,owner_address,created_at,updated_at)
+ SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')))`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID)
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	if n != 1 {
+		return domain.Campaign{}, ErrAuthorityRevalidationRequired
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action,actor,target,detail,created_at) VALUES (?,?,?,?,?)`, "campaign_create", actor, campaign.ID, "", formatTime(now))
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	if err = ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return domain.Campaign{}, err
+	}
+	return campaign, nil
+}
+
+// UpdateCampaignWithAudit atomically updates an admin campaign and its audit record.
+func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Campaign, actor string) (domain.Campaign, error) {
+	campaign.ID = strings.TrimSpace(campaign.ID)
+	campaign.Name = strings.TrimSpace(campaign.Name)
+	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
+	if campaign.ID == "" || campaign.Name == "" || !domain.IsValidCampaignScope(campaign.Scope) || campaign.CreatedAt.IsZero() {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign")
+	}
+	if campaign.BudgetWei != nil && campaign.BudgetWei.Sign() < 0 {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign budget")
+	}
+	if campaign.UpdatedAt.IsZero() {
+		campaign.UpdatedAt = time.Now().UTC()
+	}
+	budget := ""
+	if campaign.BudgetWei != nil {
+		budget = campaign.BudgetWei.String()
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET name=?,token_id=?,scope=?,budget_wei=?,enabled=?,starts_at=?,ends_at=?,owner_address=?,updated_at=?
+ WHERE id=? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain'))))`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID)
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	if n != 1 {
+		return domain.Campaign{}, ErrNotFound
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action,actor,target,detail,created_at) VALUES (?,?,?,?,?)`, "campaign_update", actor, campaign.ID, "", formatTime(time.Now().UTC()))
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	if err = ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return domain.Campaign{}, err
+	}
+	return s.GetCampaign(ctx, campaign.ID)
+}
+
 // UpdateCampaign replaces mutable campaign fields while preserving caller-provided
 // creation metadata. It is used by the admin plane for audited campaign edits.
 func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (domain.Campaign, error) {
