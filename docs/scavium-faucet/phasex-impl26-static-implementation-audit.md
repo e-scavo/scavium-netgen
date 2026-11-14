@@ -223,3 +223,8 @@ Se identificó que `RetryClaim` y `CancelClaim` actualizaban `requests` mediante
 **Corrección:** si existe presupuesto de campaña positivo, se exige el escritor combinado atómico. Si existe presupuesto diario positivo, se exige un escritor atómico con alcance de token (salvo claims sin token ID, que admiten el escritor global atómico). Cuando no existe esa capacidad, se falla sin crear un claim; nunca se utiliza una comprobación no atómica de lectura seguida de escritura. Se añadieron pruebas de regresión que verifican que un almacén heredado no recibe escrituras al carecer de esas capacidades.
 
 **Alcance y limitaciones:** SQLite ya implementa el escritor combinado con `BEGIN IMMEDIATE`. No se ha ejecutado compilación Go 1.24 ni pruebas funcionales. Permanecen pendientes consistencia de presupuesto frente a actualizaciones concurrentes de políticas/campañas, paginación de catálogo con escrituras concurrentes, paridad de registros Wallet, autorización privilegiada y matriz HTTP/OpenAPI. No aplicar todavía.
+
+
+### Iteración 23 — redención atómica de invitaciones
+
+Se detectó que la creación del claim y `ConsumeInvitationCode` eran dos operaciones independientes: la capacidad `max_uses` se comprobaba previamente y podía agotarse entre ambas; un fallo de consumo dejaba un claim rechazado contabilizado. Se integra el consumo condicionado de invitación dentro de `CreateClaimWithIdempotencyAndBudgets`, bajo la misma transacción `BEGIN IMMEDIATE` que inserta el claim. La ruta usa esta operación aun sin presupuestos, rechaza almacenes alternativos sin soporte atómico y no consume invitaciones en reintentos idempotentes. Falta compilación Go 1.24 y ejecución de pruebas.

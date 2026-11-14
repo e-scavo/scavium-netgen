@@ -562,6 +562,27 @@ func (s *Store) CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim 
 		}
 	}
 
+	// Redeem an invitation under the same write lock as claim creation.
+	// A stale preflight check must not allow more than max_uses claims.
+	if code := strings.TrimSpace(claim.InvitationCode); code != "" {
+		res, err := conn.ExecContext(ctx, `
+			UPDATE invitation_codes SET uses = uses + 1, updated_at = ?
+			WHERE code = ? AND campaign_id = ? AND enabled = 1
+			  AND (max_uses = 0 OR uses < max_uses)
+			  AND EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND enabled = 1 AND scope = 'invite')
+		`, formatTime(time.Now().UTC()), code, strings.TrimSpace(claim.CampaignID), strings.TrimSpace(claim.CampaignID))
+		if err != nil {
+			return domain.Claim{}, nil, "", err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return domain.Claim{}, nil, "", err
+		}
+		if n != 1 {
+			return domain.Claim{}, nil, "invalid_invitation_code", nil
+		}
+	}
+
 	if claim.AmountWei == nil {
 		claim.AmountWei = big.NewInt(0)
 	}
