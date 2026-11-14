@@ -1917,6 +1917,15 @@ func (s *SQLiteReadAdminService) CreateToken(ctx context.Context, req TokenReque
 	if s.isReservedTokenID(token.ID) {
 		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
 	}
+	if atomicStore, ok := s.reads.(interface {
+		CreateFaucetTokenWithAudit(context.Context, domain.FaucetTokenCatalogEntry, string) (domain.FaucetTokenCatalogEntry, error)
+	}); ok {
+		created, err := atomicStore.CreateFaucetTokenWithAudit(ctx, token, actor)
+		if isDuplicateOrConstraintError(err) {
+			return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+		}
+		return created, err
+	}
 	created, err := store.CreateFaucetToken(ctx, token)
 	if err != nil {
 		if isDuplicateOrConstraintError(err) {

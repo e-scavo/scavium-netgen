@@ -2405,6 +2405,34 @@ func (s *Store) CreateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 	return s.GetFaucetToken(ctx, token.ID)
 }
 
+// CreateFaucetTokenWithAudit commits the catalog insertion and admin audit
+// together. An audit failure cannot leave an unaudited catalog token behind.
+func (s *Store) CreateFaucetTokenWithAudit(ctx context.Context, token domain.FaucetTokenCatalogEntry, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	if token.CreatedAt.IsZero() {
+		token.CreatedAt = time.Now().UTC()
+	}
+	if token.UpdatedAt.IsZero() {
+		token.UpdatedAt = token.CreatedAt
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `INSERT INTO faucet_tokens (id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, strings.TrimSpace(token.ID), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.CreatedAt), formatTime(token.UpdatedAt))
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_create", actor, token.ID, "", formatTime(time.Now().UTC()))
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, fmt.Errorf("token create audit: %w", err)
+	}
+	if err = tx.Commit(); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	return s.GetFaucetToken(ctx, token.ID)
+}
+
 // autoApprovedTokenActivationBlocked checks the durable registration decision,
 // not mutable token metadata. A wallet token must not become enabled based only
 // on authority evidence collected during its initial registration.

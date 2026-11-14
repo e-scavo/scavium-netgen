@@ -148,3 +148,21 @@ This cumulative pass starts from impl26 + iteration 8 and retains all earlier co
 **Review pass 2 (remaining X.3 boundary):** inspected `CreateToken`, `UpdateToken`, `DisableToken` in both administrative adapters and `CreateFaucetToken`, `UpdateFaucetToken`, `SetFaucetTokenEnabled` in SQLite. Reserved ID checks exist in the admin adapters, while SQLite SQL guards verified-on-chain identity and activation. The in-memory adapter does not enforce the same verified-registration mutation restrictions as SQLite; the applicability of verified-on-chain registrations to that adapter requires explicit trace of its supported contract before closure. Generic SQLite token create/update still use compensating audit writes, not a single transaction. These are **open findings**, not certified-safe paths.
 
 **Next source-only review:** (1) verified-token invariants and audit atomicity across in-memory and SQLite admin paths; (2) X.5 budget and owner mutation interactions; (3) X.6 full schema/error parity; (4) X.1/X.2/X.7 cross-cutting requirements and final closure matrix. **Do not apply yet.**
+
+## Iteration 11 — in-memory token authority parity
+
+**Source-reviewed defect:** `InMemoryAdminService.UpdateToken` previously replaced any dynamic token, including a token approved with `verified_owner_onchain` or `verified_role_onchain`, without enforcing the immutable ERC-20 identity and revalidation gate enforced by SQLite. The same fallback allowed disabling a token while an enabled campaign referenced it, unlike the persistent store's predicate.
+
+**Correction:** Under the existing `s.mu` lock, the in-memory service now derives verified approval from its token registration records (not mutable token metadata). It refuses to enable a verified token through the generic update path; refuses changes to its token type, contract address, owner, symbol, name or decimals; and refuses disabling any token with an enabled campaign. Both generic `UpdateToken` and `DisableToken` now apply the dependent-campaign restriction. The dedicated verified activation workflow remains the only supported path for fresh on-chain activation; the fallback does not attempt to simulate an RPC attestation.
+
+**Evidence:** `cmd/scavium-faucet/internal/admin/admin.go`: `verifiedTokenLocked`, `activeTokenCampaignLocked`, `InMemoryAdminService.UpdateToken`, `InMemoryAdminService.DisableToken`; compare `cmd/scavium-faucet/internal/store/sqlite/store.go`: `UpdateFaucetToken`, `SetFaucetTokenEnabled`.
+
+**Static status:** corrected at source level, Go formatted; Go 1.24 compilation and functional execution not performed here. This is **not** a PhaseX-wide acceptance claim.
+
+**Next high-priority source review:** in-memory campaign enable/update paths versus SQLite's verified-registration predicates; generic administrative token and campaign audit atomicity; wallet-registration fallback compensation and catalog collision rules. Continue with X.6 response schema parity and remaining X.1/X.2 branch trace before closing implementation.
+
+## Iteration 12 — SQLite admin token creation atomicity
+
+The SQLite admin token creation path now uses `CreateFaucetTokenWithAudit`, which commits the catalog insert and its administrative audit in a single transaction. The existing generic-store fallback retains its compensating behavior and is **not** certified transactionally equivalent. No runtime/functional tests were executed in this static-implementation iteration.
+
+Remaining implementation review: atomicity of generic token updates and campaign mutations; generic-store fallback contract; X.3 collision precedence; X.5 budget and concurrency invariants; full X.6 route/schema parity; X.1–X.2 cross-cutting paths; X.7 remaining privilege paths.
