@@ -448,3 +448,10 @@ Added `internal/store/sqlite/registration_duplicate_rollback_iter49_test.go` to 
 - Antes, la validacion de vigencia de campanas usaba `time.Now()` independientemente del instante del challenge Wallet. En los bordes temporales podia aceptarse una campana vencida a la hora de consumo o rechazarse una que ya estaba activa segun ese instante.
 - `claim_campaign_clock_iter56_test.go` cubre campana vencida en el instante de consumo y campana que se activa antes de dicho instante, comprobando preservacion o consumo del challenge segun corresponda.
 - Incremental parcial 56 sobre la base 55, sin incluir cambios anteriores no intervenidos. Go 1.24, tests y race siguen pendientes de validacion externa; no se afirma cierre de PhaseX.
+
+### Iteracion 57 — reloj de claim y rollback de invitaciones
+
+- `PersistentReadService.createClaim` captura una sola vez el instante UTC para la ventana diaria y el consumo del challenge Wallet. Antes consultaba `s.now()` por separado para cada valor; en el cambio de dia podia enviar una ventana de presupuesto de un dia y una hora de consumo del siguiente.
+- `claim_invitation_rollback_iter57_test.go` cubre una falla de INSERT posterior al incremento de `invitation_codes.uses` y al consumo del challenge. Exige rollback de ambos, seguido de reintento exitoso con otro ID y un unico uso contabilizado.
+- La entrega 57 es acumulativa respecto de la base completa 52 e incluye las versiones finales de los archivos modificados en 52–57. La implementacion sigue siendo 26.
+- `gofmt` e integridad ZIP verificados. Compilacion, tests Go 1.24 y race requieren ejecucion externa. X.4/X.5 aun no estan cerradas; falta aceptar concurrencia combinada, presupuestos y despacho post-commit.
