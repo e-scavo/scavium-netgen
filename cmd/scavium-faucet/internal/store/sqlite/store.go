@@ -1582,14 +1582,15 @@ func parseTime(s string) (time.Time, error) {
 
 // ── QueueStore ───────────────────────────────────────────────────────────────
 
-// Enqueue transitions a claim to the 'queued' state.
+// Enqueue transitions only a newly received claim to queued. A repeated
+// enqueue of an already queued claim is harmless, but a completed, rejected,
+// or in-flight claim must never be moved back into the worker queue.
 func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 	now := formatTime(time.Now().UTC())
 	result, err := s.db.ExecContext(ctx, `
-		UPDATE requests
-		SET status = ?, updated_at = ?
-		WHERE id = ?
-	`, string(domain.ClaimStatusQueued), now, claimID)
+  UPDATE requests SET status = ?, updated_at = ?
+  WHERE id = ? AND status = ?
+ `, string(domain.ClaimStatusQueued), now, claimID, string(domain.ClaimStatusReceived))
 	if err != nil {
 		return err
 	}
@@ -1597,10 +1598,22 @@ func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 	if err != nil {
 		return err
 	}
-	if n == 0 {
+	if n > 0 {
+		return nil
+	}
+	// Distinguish an idempotent enqueue from a missing or non-queueable claim.
+	var status string
+	err = s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id = ?`, claimID).Scan(&status)
+	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
-	return nil
+	if err != nil {
+		return err
+	}
+	if status == string(domain.ClaimStatusQueued) {
+		return nil
+	}
+	return fmt.Errorf("claim %s cannot be enqueued from status %s", claimID, status)
 }
 
 // DequeueBatch picks up to n queued claims (skipping those whose next_attempt_at

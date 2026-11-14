@@ -459,3 +459,11 @@ Added `internal/store/sqlite/registration_duplicate_rollback_iter49_test.go` to 
 ## Implementation 26 — iteration 58: concurrent idempotency identity parity
 
 The SQLite transactional writer compares token type, token contract address, decimals and amount in addition to address, token ID, campaign and invitation when returning an existing idempotency key. The persistent service's post-write `idempotentClaimMatchesClaim` previously compared only the latter four fields. Under a concurrent idempotency race, a mismatched payout could be returned instead of rejected. The service now compares the full payout identity, including nil amount handling, consistently with SQLite. A table-driven regression covers amount, token metadata, campaign, invitation and address mismatches. This change does not alter the initial request lookup (which lacks authoritative token metadata before token resolution). Remaining: queue failure recovery, comprehensive concurrency and integration acceptance, and X.3/X.4/X.5/X.6/X.7 closure. Go 1.24 tests and race validation are pending.
+
+### Iteracion 59 - proteccion de transiciones de encolado
+
+- SQLite `Enqueue` solamente realiza la transicion `received -> queued`. Una segunda llamada para un claim `queued` es idempotente.
+- Estados `sending`, `sent`, `confirmed`, `failed` y `rejected` no se reencolan accidentalmente.
+- Se incorporan pruebas de transiciones, repeticion y registro inexistente.
+- **Pendiente critico:** la falla de encolado posterior al commit sigue marcando el claim como rechazado; falta un mecanismo de recuperacion durable/outbox. No se declara resuelto ese problema con este guard.
+- Pruebas Go y race de esta iteracion: pendientes de ejecutar en Go 1.24.
