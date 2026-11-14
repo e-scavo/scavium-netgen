@@ -401,3 +401,7 @@ La ruta de registro de tokens aceptaba `decimals > 36` en ambos servicios, aunqu
 ### Iteration 48 — SQLite registration challenge concurrency regressions
 
 Added `registration_challenge_concurrency_iter48_test.go` to exercise two concurrent registration submissions sharing one challenge and to check owner mismatch and expiry. These are regression tests for the transactional registration paths introduced in iterations 46–47; no production behavior was changed in iteration 48. The concurrency test requires exactly one successful registration and one persisted row. A losing attempt may report a SQLite locking error rather than the domain replay error under contention; the invariant is single-use, not a particular contention error. The test suite and race detector still require execution in the user's Go 1.24+ environment. Claim challenge + claim transaction remains unresolved.
+
+### Iteration 49 — duplicate pending registration rollback regression
+
+Added `internal/store/sqlite/registration_duplicate_rollback_iter49_test.go` to verify that a second valid challenge remains available when the transactional registration insert is rejected because a pending registration already exists for the token. The test also checks absence of the rejected registration and consumption of the first successful challenge. No production logic was changed. This is a regression expansion, **not** completion of challenge+claim atomicity, budget concurrency, or PhaseX acceptance. Local Go 1.24 execution is still required.
