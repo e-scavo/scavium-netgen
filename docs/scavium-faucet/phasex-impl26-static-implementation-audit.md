@@ -235,3 +235,9 @@ Se detectó que la creación del claim y `ConsumeInvitationCode` eran dos operac
 - SQLite combined-budget claim insertion now revalidates campaign enabled state, token binding, start/end window, scope and allowlist membership under its `BEGIN IMMEDIATE` write transaction. Invitation redemption remains inside that transaction. This closes the race between campaign preflight and claim creation for SQLite.
 - The claim service now selects this atomic path for **all** campaign claims, even without a positive budget or invitation, and fails closed for unsupported alternative stores. Invalid campaigns are returned as claim rejections.
 - Static review only: Go 1.24 compilation and functional tests remain pending.
+
+### Iteration 25 — campaign budget snapshot and wallet registration fallback
+
+- SQLite combined claim creation now reloads the **current persisted campaign budget inside the `BEGIN IMMEDIATE` transaction** alongside campaign eligibility. Previously it used a preflight budget parameter that could become stale after an administrator lowered or added a campaign limit. The new regression test covers an initially unlimited campaign whose budget is lowered before claim insertion.
+- Wallet token registration no longer falls back to a non-atomic `CreateTokenRegistration` followed by an audit insert and best-effort deletion. Unsupported stores now fail closed with `atomic token registration with audit unavailable`; SQLite retains its transactional registration implementation.
+- These are static changes only. Go 1.24 compilation and tests have not been run. Other open concerns: dynamic token/policy budget changes during admission, catalog pagination under concurrent edits, privileged authorization matrix, HTTP/OpenAPI parity and full phase acceptance.

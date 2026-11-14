@@ -1262,17 +1262,8 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 			Target: reg.ID, Detail: reg.TokenID, CreatedAt: now.Format(time.RFC3339),
 		})
 	}
-	created, err := store.CreateTokenRegistration(ctx, reg)
-	if err != nil {
-		return domain.FaucetTokenRegistration{}, err
-	}
-	if auditStore, ok := s.claims.(tokenRegistrationAuditStore); ok {
-		if err := auditStore.AppendAdminAudit(ctx, domain.AdminAuditEntry{Action: "token_registration_submit", Actor: req.OwnerAddress.Hex(), Target: created.ID, Detail: created.TokenID, CreatedAt: now.Format(time.RFC3339)}); err != nil {
-			if rollback, ok := s.claims.(tokenRegistrationRollbackStore); ok {
-				_ = rollback.DeleteTokenRegistration(ctx, created.ID)
-			}
-			return domain.FaucetTokenRegistration{}, err
-		}
-	}
-	return created, nil
+	// A successful registration must be durable together with its audit.
+	// Never fall back to a non-transactional insert and best-effort delete:
+	// concurrent reviewers could observe or act on the uncommitted intent.
+	return domain.FaucetTokenRegistration{}, errors.New("atomic token registration with audit unavailable")
 }

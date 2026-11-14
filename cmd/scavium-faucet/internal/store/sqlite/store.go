@@ -533,9 +533,10 @@ func (s *Store) CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim 
 	campaignID = strings.TrimSpace(campaignID)
 	if campaignID != "" {
 		var scope, campaignToken string
+		var currentCampaignBudget sql.NullString
 		var enabled int
 		var startsAt, endsAt sql.NullString
-		err := conn.QueryRowContext(ctx, `SELECT scope, token_id, enabled, starts_at, ends_at FROM campaigns WHERE id = ?`, campaignID).Scan(&scope, &campaignToken, &enabled, &startsAt, &endsAt)
+		err := conn.QueryRowContext(ctx, `SELECT scope, token_id, enabled, starts_at, ends_at, budget_wei FROM campaigns WHERE id = ?`, campaignID).Scan(&scope, &campaignToken, &enabled, &startsAt, &endsAt, &currentCampaignBudget)
 		if errors.Is(err, sql.ErrNoRows) {
 			return domain.Claim{}, nil, "invalid_campaign", nil
 		}
@@ -575,6 +576,16 @@ func (s *Store) CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim 
 		}
 		if !valid {
 			return domain.Claim{}, nil, "invalid_campaign", nil
+		}
+		// Use the budget from the same write transaction as the claim insert.
+		// A preflight snapshot may have been replaced by an administrator.
+		campaignBudgetWei = nil
+		if currentCampaignBudget.Valid && strings.TrimSpace(currentCampaignBudget.String) != "" {
+			parsed, ok := new(big.Int).SetString(strings.TrimSpace(currentCampaignBudget.String), 10)
+			if !ok || parsed.Sign() < 0 {
+				return domain.Claim{}, nil, "", fmt.Errorf("invalid persisted campaign budget")
+			}
+			campaignBudgetWei = parsed
 		}
 	}
 

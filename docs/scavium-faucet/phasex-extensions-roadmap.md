@@ -355,3 +355,5 @@ Dynamic token budget enforcement now resolves enabled catalog entries consistent
 Se elimina el fallback no atómico de presupuesto diario y se impide crear claims con presupuesto de campaña cuando el almacén no dispone de escritura transaccional combinada. Los almacenes alternativos sin esas capacidades rechazan la operación en vez de omitir límites. Se añaden pruebas de regresión estáticas (pendientes de ejecución Go 1.24). Sigue abierto el cierre transversal de PhaseX y no debe aplicarse aún el incremental.
 
 - Iteración 23: redención de códigos de invitación y creación de claims atómicas en SQLite; fallback fail-closed en almacenes sin soporte. Pendiente validar mediante Go 1.24 y pruebas.
+
+**Iteration 25 (static audit):** SQLite claim insertion now reads the campaign budget inside the same write transaction as eligibility and insertion, preventing stale preflight limits. Wallet registration requires atomic registration-plus-audit support (non-atomic fallback removed). Regression test added but not run. Overall PhaseX acceptance remains open.
