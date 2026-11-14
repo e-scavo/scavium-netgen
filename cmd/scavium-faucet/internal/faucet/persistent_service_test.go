@@ -1532,3 +1532,33 @@ func TestPersistentTokenRegistrationAuthenticatesBeforeAuthorityRPC(t *testing.T
 		t.Fatal("expected invalid wallet proof")
 	}
 }
+
+// PhaseX.3/5: dynamic catalog budgets must be enforced, not merely displayed.
+func TestPersistentReadServiceDynamicTokenBudgetResolution(t *testing.T) {
+	ctx := context.Background()
+	store := openPersistentTestStore(t, "")
+	defer store.Close()
+	cfg := persistentTestConfig()
+	cfg.DailyBudgetWei = big.NewInt(1000)
+	_, err := store.CreateFaucetToken(ctx, domain.FaucetTokenCatalogEntry{
+		ID: "dynamic-budget", Symbol: "DYN", Name: "Dynamic budget", Type: domain.TokenTypeERC20,
+		Address:  common.HexToAddress("0x5555555555555555555555555555555555555555"),
+		Decimals: 18, AmountWei: big.NewInt(42), DailyBudgetWei: big.NewInt(50),
+		Enabled: true, Source: "admin", CreatedAt: persistentTestNow(), UpdatedAt: persistentTestNow(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := newPersistentTestService(t, store, cfg, persistentTestNow())
+	budget, err := service.dailyBudgetForTokenID(ctx, "dynamic-budget")
+	if err != nil || budget == nil || budget.Cmp(big.NewInt(50)) != 0 {
+		t.Fatalf("dynamic budget = %v, err = %v; want 50", budget, err)
+	}
+	if err := store.SetRuntimePolicy(ctx, domain.RuntimePolicy{TokenDailyBudgetWei: map[string]*big.Int{"dynamic-budget": big.NewInt(25)}}); err != nil {
+		t.Fatal(err)
+	}
+	budget, err = service.dailyBudgetForTokenID(ctx, "dynamic-budget")
+	if err != nil || budget == nil || budget.Cmp(big.NewInt(25)) != 0 {
+		t.Fatalf("runtime override = %v, err = %v; want 25", budget, err)
+	}
+}

@@ -441,7 +441,10 @@ func (s *PersistentReadService) dailyBudgetStatus(ctx context.Context, tokenID s
 	if s.claims == nil {
 		return nil, nil
 	}
-	budget := s.dailyBudgetForTokenID(ctx, tokenID)
+	budget, err := s.dailyBudgetForTokenID(ctx, tokenID)
+	if err != nil {
+		return nil, err
+	}
 	if budget == nil || budget.Sign() <= 0 {
 		return nil, nil
 	}
@@ -651,7 +654,10 @@ func (s *PersistentReadService) GetClaim(ctx context.Context, id string) (ClaimR
 }
 
 func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Claim, idempotencyKey string, campaignBudgetWei *big.Int) (domain.Claim, error) {
-	dailyBudget := s.dailyBudgetForClaim(ctx, claim)
+	dailyBudget, err := s.dailyBudgetForClaim(ctx, claim)
+	if err != nil {
+		return domain.Claim{}, err
+	}
 	if store, ok := s.claims.(combinedBudgetedClaimStore); ok && ((dailyBudget != nil && dailyBudget.Sign() > 0) || (campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0)) {
 		dayStart, dayEnd := utcDayWindow(s.now())
 		created, used, exceededReason, err := store.CreateClaimWithIdempotencyAndBudgets(ctx, claim, idempotencyKey, claim.TokenID, dayStart, dayEnd, copyBigInt(dailyBudget), strings.TrimSpace(claim.CampaignID), copyBigInt(campaignBudgetWei), dailyBudgetStatuses())
@@ -704,7 +710,10 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 }
 
 func (s *PersistentReadService) enforceDailyBudget(ctx context.Context) error {
-	budget := s.dailyBudgetForTokenID(ctx, "")
+	budget, err := s.dailyBudgetForTokenID(ctx, "")
+	if err != nil {
+		return err
+	}
 	if budget == nil || budget.Sign() <= 0 {
 		return nil
 	}
@@ -726,27 +735,51 @@ func (s *PersistentReadService) enforceDailyBudget(ctx context.Context) error {
 	return nil
 }
 
-func (s *PersistentReadService) dailyBudgetForClaim(ctx context.Context, claim domain.Claim) *big.Int {
+func (s *PersistentReadService) dailyBudgetForClaim(ctx context.Context, claim domain.Claim) (*big.Int, error) {
 	return s.dailyBudgetForTokenID(ctx, claim.TokenID)
 }
 
-func (s *PersistentReadService) dailyBudgetForTokenID(ctx context.Context, tokenID string) *big.Int {
+// dailyBudgetForTokenID resolves the same effective token budget used by the
+// public catalog. A dynamically registered token must not silently inherit the
+// global budget merely because it is absent from the static configuration.
+// Store failures are returned: proceeding without a token budget would permit
+// an otherwise forbidden claim.
+func (s *PersistentReadService) dailyBudgetForTokenID(ctx context.Context, tokenID string) (*big.Int, error) {
 	policy, err := s.runtimePolicy(ctx)
-	if err == nil {
-		if tokenID != "" {
-			if budget, ok := policy.TokenDailyBudgetWei[tokenID]; ok && budget != nil {
-				return copyBigInt(budget)
+	if err != nil {
+		return nil, err
+	}
+	if tokenID != "" {
+		if budget, ok := policy.TokenDailyBudgetWei[tokenID]; ok && budget != nil {
+			return copyBigInt(budget), nil
+		}
+	}
+	if policy.DailyBudgetWei != nil {
+		return copyBigInt(policy.DailyBudgetWei), nil
+	}
+	if tokenID != "" {
+		// Static tokens have precedence over catalog entries with the same ID.
+		if token, ok := s.cfg.TokenByID(tokenID); ok {
+			if token.DailyBudgetWei != nil {
+				return copyBigInt(token.DailyBudgetWei), nil
+			}
+			return copyBigIntOrNil(s.cfg.DailyBudgetWei), nil
+		}
+		if store, ok := s.claims.(faucetTokenCatalogStore); ok {
+			token, err := store.GetFaucetToken(ctx, tokenID)
+			if err == nil {
+				if token.Enabled && token.DailyBudgetWei != nil {
+					return copyBigInt(token.DailyBudgetWei), nil
+				}
+			} else if !errors.Is(err, domain.ErrNotFound) {
+				return nil, err
 			}
 		}
-		if policy.DailyBudgetWei != nil {
-			return copyBigInt(policy.DailyBudgetWei)
-		}
 	}
-	token, ok := s.cfg.TokenByID(tokenID)
-	if ok && token.DailyBudgetWei != nil {
-		return copyBigInt(token.DailyBudgetWei)
+	if token, ok := s.cfg.TokenByID(tokenID); ok && token.DailyBudgetWei != nil {
+		return copyBigInt(token.DailyBudgetWei), nil
 	}
-	return copyBigIntOrNil(s.cfg.DailyBudgetWei)
+	return copyBigIntOrNil(s.cfg.DailyBudgetWei), nil
 }
 
 func dailyBudgetExceededError(used, claimAmount, budget *big.Int) error {

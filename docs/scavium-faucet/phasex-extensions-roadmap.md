@@ -345,3 +345,7 @@ Runtime policy set/clear now use SQLite transactions that include the administra
 ### Static audit follow-up — cumulative iteration 20
 
 SQLite runtime-policy set/clear audit details now use the previous policy read within the same transaction as the mutation and audit insertion, avoiding stale pre-transaction `before` summaries. This does not certify non-SQLite compatibility paths or substitute for Go 1.24 compilation and functional testing. Remaining static acceptance areas include dynamic catalog concurrency/collisions, alternate wallet registration stores, campaign budget invariants, privileged authorization and HTTP/OpenAPI schema parity.
+
+#### Implementation audit iteration 21
+
+Dynamic token budget enforcement now resolves enabled catalog entries consistently with public token metadata; runtime token-specific and global overrides retain precedence. Runtime policy token identifiers are rejected if they collide after trimming. Regression coverage was added but remains unexecuted pending Go 1.24. Open closure items include budget concurrency, catalog snapshot consistency, alternative storage parity, authorization paths, and HTTP/OpenAPI verification.

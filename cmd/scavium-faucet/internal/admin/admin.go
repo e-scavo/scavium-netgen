@@ -1184,6 +1184,9 @@ func runtimePolicyFromRequest(req SetRuntimePolicyRequest) (domain.RuntimePolicy
 			if !ok || v.Sign() < 0 {
 				return domain.RuntimePolicy{}, ErrInvalidRuntimePolicy
 			}
+			if _, duplicate := policy.TokenDailyBudgetWei[tokenID]; duplicate {
+				return domain.RuntimePolicy{}, ErrInvalidRuntimePolicy
+			}
 			policy.TokenDailyBudgetWei[tokenID] = v
 		}
 	}
