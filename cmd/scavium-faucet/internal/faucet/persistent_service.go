@@ -65,6 +65,12 @@ type runtimePolicyProvider interface {
 	GetRuntimePolicy(ctx context.Context) (domain.RuntimePolicy, error)
 }
 
+// fullEnabledTokenCatalogStore provides one consistent catalog read for stores
+// that can return the enabled set without offset pagination.
+type fullEnabledTokenCatalogStore interface {
+	ListEnabledFaucetTokens(ctx context.Context) ([]domain.FaucetTokenCatalogEntry, error)
+}
+
 type faucetTokenCatalogStore interface {
 	ListFaucetTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error)
 	GetFaucetToken(ctx context.Context, id string) (domain.FaucetTokenCatalogEntry, error)
@@ -162,6 +168,25 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 	seen := map[string]struct{}{}
 	for _, token := range base {
 		seen[token.ID] = struct{}{}
+	}
+	// Prefer a single database statement: offset pages can skip or duplicate
+	// entries when administrators change the catalog between page reads.
+	if snapshot, ok := s.claims.(fullEnabledTokenCatalogStore); ok {
+		dynamic, err := snapshot.ListEnabledFaucetTokens(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, token := range dynamic {
+			if !token.Enabled {
+				continue
+			}
+			if _, exists := seen[token.ID]; exists {
+				continue
+			}
+			seen[token.ID] = struct{}{}
+			base = append(base, dynamicTokenToConfig(token))
+		}
+		return base, nil
 	}
 	for offset := 0; ; offset += pageSize {
 		dynamic, err := store.ListFaucetTokens(ctx, false, pageSize, offset)

@@ -2783,6 +2783,25 @@ func (s *Store) GetFaucetToken(ctx context.Context, id string) (domain.FaucetTok
 	return scanFaucetToken(row)
 }
 
+// ListEnabledFaucetTokens reads the complete enabled catalog using a single
+// SQLite SELECT snapshot, avoiding offset-page drift during concurrent edits.
+func (s *Store) ListEnabledFaucetTokens(ctx context.Context) ([]domain.FaucetTokenCatalogEntry, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at FROM faucet_tokens WHERE enabled = 1 ORDER BY id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.FaucetTokenCatalogEntry{}
+	for rows.Next() {
+		token, err := scanFaucetToken(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, token)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) ListFaucetTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100

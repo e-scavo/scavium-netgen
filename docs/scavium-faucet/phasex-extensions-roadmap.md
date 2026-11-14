@@ -357,3 +357,7 @@ Se elimina el fallback no atómico de presupuesto diario y se impide crear claim
 - Iteración 23: redención de códigos de invitación y creación de claims atómicas en SQLite; fallback fail-closed en almacenes sin soporte. Pendiente validar mediante Go 1.24 y pruebas.
 
 **Iteration 25 (static audit):** SQLite claim insertion now reads the campaign budget inside the same write transaction as eligibility and insertion, preventing stale preflight limits. Wallet registration requires atomic registration-plus-audit support (non-atomic fallback removed). Regression test added but not run. Overall PhaseX acceptance remains open.
+
+### Iteration 26 static-audit follow-up
+
+SQLite runtime token catalog reads now use a single ordered SELECT snapshot rather than multiple offset-paginated reads. The legacy catalog-store interface retains paginated compatibility and does not guarantee a consistent snapshot across concurrent page changes. Compilation and acceptance testing remain outstanding.

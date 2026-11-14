@@ -241,3 +241,11 @@ Se detectó que la creación del claim y `ConsumeInvitationCode` eran dos operac
 - SQLite combined claim creation now reloads the **current persisted campaign budget inside the `BEGIN IMMEDIATE` transaction** alongside campaign eligibility. Previously it used a preflight budget parameter that could become stale after an administrator lowered or added a campaign limit. The new regression test covers an initially unlimited campaign whose budget is lowered before claim insertion.
 - Wallet token registration no longer falls back to a non-atomic `CreateTokenRegistration` followed by an audit insert and best-effort deletion. Unsupported stores now fail closed with `atomic token registration with audit unavailable`; SQLite retains its transactional registration implementation.
 - These are static changes only. Go 1.24 compilation and tests have not been run. Other open concerns: dynamic token/policy budget changes during admission, catalog pagination under concurrent edits, privileged authorization matrix, HTTP/OpenAPI parity and full phase acceptance.
+
+## Iteration 26 — X.3 catalog consistency under concurrent modifications
+
+**Confirmed consistency gap:** the previously repaired 500-entry pagination still read successive `LIMIT/OFFSET` pages in separate SQLite statements. Concurrent insertion, deletion or enable/disable operations could shift the offset boundary, yielding missing or repeated entries in the effective catalog.
+
+**Correction:** `Store.ListEnabledFaucetTokens` reads all enabled tokens in deterministic ID order with a single SQLite SELECT statement. `PersistentReadService.runtimeTokens` prefers this optional capability, preserving static configuration precedence, and retains paginated fallback for non-SQLite catalog stores. A regression test covers more than 500 enabled entries, stable ordering, and disabled-token exclusion. The alternative paginated interface still lacks cross-page snapshot guarantees; this is an explicit compatibility limitation, not a certified equivalent behavior.
+
+**Validation:** source formatted with gofmt; test added but not executed because the local Go toolchain is 1.23.2 and this repository requires Go 1.24. No production deployment or runtime acceptance was performed.
