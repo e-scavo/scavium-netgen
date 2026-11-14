@@ -1813,9 +1813,10 @@ func (s *InMemoryAdminService) ListTokens(_ context.Context, includeDisabled boo
 	if offset >= len(tokens) {
 		return []domain.FaucetTokenCatalogEntry{}, nil
 	}
-	end := offset + limit
-	if end > len(tokens) {
-		end = len(tokens)
+	// Clamp before addition: an untrusted offset may approach MaxInt.
+	end := len(tokens)
+	if limit < len(tokens)-offset {
+		end = offset + limit
 	}
 	return append([]domain.FaucetTokenCatalogEntry(nil), tokens[offset:end]...), nil
 }
