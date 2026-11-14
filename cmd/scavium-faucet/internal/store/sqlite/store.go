@@ -176,7 +176,16 @@ func (s *Store) applyMigration(ctx context.Context, name string, sqlText string)
 }
 
 func splitMigrationStatements(sqlText string) []string {
-	parts := strings.Split(sqlText, ";")
+	// Strip standalone SQL comments without discarding the following DDL.
+	// Previously a leading comment caused the entire statement to be skipped,
+	// while its migration was still marked as applied.
+	lines := strings.Split(sqlText, "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(strings.TrimSpace(line), "--") {
+			lines[i] = ""
+		}
+	}
+	parts := strings.Split(strings.Join(lines, "\n"), ";")
 	statements := make([]string, 0, len(parts))
 	for _, part := range parts {
 		stmt := strings.TrimSpace(part)

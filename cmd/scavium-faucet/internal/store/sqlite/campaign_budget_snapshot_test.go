@@ -27,6 +27,7 @@ func TestClaimUsesCurrentCampaignBudgetNotStalePreflight(t *testing.T) {
 	}
 	claim := testClaim("budget-race-blocked")
 	claim.CampaignID = campaign.ID
+	claim.TokenID = "native"
 	claim.AmountWei = big.NewInt(10)
 	created, _, reason, err := store.CreateClaimWithIdempotencyAndBudgets(ctx, claim, "", claim.TokenID, now.Add(-time.Hour), now.Add(time.Hour), nil, campaign.ID, nil, []domain.ClaimStatus{domain.ClaimStatusQueued})
 	if err != nil {

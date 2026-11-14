@@ -282,7 +282,7 @@ func TestAdminQueueCountsAndListAdminQueueClaims(t *testing.T) {
 	ready.CreatedAt = now.Add(-6 * time.Minute)
 	ready.UpdatedAt = now.Add(-6 * time.Minute)
 	delayed := testClaim("delayed")
-	delayed.Status = domain.ClaimStatusQueued
+	delayed.Status = domain.ClaimStatusSending
 	delayed.CreatedAt = now.Add(-5 * time.Minute)
 	delayed.UpdatedAt = now.Add(-5 * time.Minute)
 	sending := testClaim("sending")
@@ -1296,6 +1296,11 @@ func TestListStuckSendingReturnsSendingOlderThanCutoff(t *testing.T) {
 	if _, err := store.DequeueBatch(context.Background(), 2); err != nil {
 		t.Fatalf("dequeue: %v", err)
 	}
+	// The queue now reserves at most one payout per call. Model an old
+	// stranded second reservation directly to exercise the listing query.
+	if _, err := store.db.Exec(`UPDATE requests SET status = 'sending' WHERE id = ?`, c2.ID); err != nil {
+		t.Fatalf("seed second stranded reservation: %v", err)
+	}
 
 	// Backdate updated_at to simulate stuck claims.
 	past := formatTime(time.Now().UTC().Add(-10 * time.Minute))
@@ -1588,6 +1593,7 @@ func TestCreateClaimWithIdempotencyAndBudgetsRejectsCampaignBudgetAtomically(t *
 	}
 	existing := testClaim("atomic_existing")
 	existing.CampaignID = "atomic-budget"
+	existing.TokenID = "native"
 	existing.AmountWei = big.NewInt(40)
 	if _, err := store.CreateClaim(context.Background(), existing); err != nil {
 		t.Fatalf("create existing claim: %v", err)
@@ -1595,6 +1601,7 @@ func TestCreateClaimWithIdempotencyAndBudgetsRejectsCampaignBudgetAtomically(t *
 
 	blocked := testClaim("atomic_blocked")
 	blocked.CampaignID = "atomic-budget"
+	blocked.TokenID = "native"
 	blocked.AmountWei = big.NewInt(20)
 	created, used, reason, err := store.CreateClaimWithIdempotencyAndBudgets(context.Background(), blocked, "", blocked.TokenID, now.Add(-time.Hour), now.Add(time.Hour), nil, "atomic-budget", big.NewInt(50), []domain.ClaimStatus{domain.ClaimStatusQueued})
 	if err != nil {

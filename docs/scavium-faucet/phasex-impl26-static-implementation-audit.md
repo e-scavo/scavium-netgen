@@ -808,3 +808,7 @@ The watcher now requires `CanonicalHeaderClient` and compares the receipt block 
 - Antes de persistir un recibo exitoso o revertido, vuelve a consultar el recibo y la cabecera canónica y exige consistencia de altura, hash, estado y gas. Esto reduce la ventana de reorg entre inspección y persistencia, pero **no** sustituye seguimiento posterior de finalidad ni garantiza atomicidad con la blockchain.
 - Se actualiza la prueba de reservas atascadas y se agrega una prueba de recibo que cambia durante la inspección.
 - Aceptación funcional pendiente: Go >=1.24, `go test`, `go test -race`, integración RPC y pruebas de reorganización real.
+
+### Iteración 112 — corrección de pruebas y reparación de migración
+
+Se corrigió el parser de migraciones que omitía DDL precedido de comentarios SQL; se añadió la migración 013 para crear el índice único de journal firmado en bases donde 012 había sido marcada como aplicada sin ejecutarse. La reparación falla cerrada si hay múltiples intentos sin resolver. Se actualizaron fixtures de pruebas para token scope, transición de cola y exclusividad. Pruebas de Go 1.24/race pendientes de ejecución externa.

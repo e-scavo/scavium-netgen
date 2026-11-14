@@ -17,6 +17,8 @@ func TestIdempotencyRejectsDifferentAmountAcrossPaths(t *testing.T) {
 			ctx := context.Background()
 			first := testClaim("amount-original")
 			changed := testClaim("amount-changed")
+			first.TokenID = "native"
+			changed.TokenID = "native"
 			changed.AmountWei = new(big.Int).Add(first.AmountWei, big.NewInt(1))
 			now := time.Now().UTC()
 			create := func(c domain.Claim) error {
