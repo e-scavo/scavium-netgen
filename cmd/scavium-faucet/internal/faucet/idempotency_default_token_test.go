@@ -1,9 +1,10 @@
 package faucet
 
 import (
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestIdempotencyOmittedTokenMustMatchConfiguredDefault(t *testing.T) {

@@ -342,14 +342,18 @@ func (s *InMemoryReadService) AddressHistory(_ context.Context, address common.A
 }
 
 func (s *InMemoryReadService) CreateClaim(_ context.Context, request ClaimRequest) (ClaimResponse, error) {
-	idempotencyKey := request.IdempotencyKey
+	idempotencyKey := strings.TrimSpace(request.IdempotencyKey)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if idempotencyKey != "" {
 		if claimID, ok := s.claimIDsByIdem[idempotencyKey]; ok {
-			return claimResponse(s.claimsByID[claimID], idempotencyKey), nil
+			existing, found := s.claimsByID[claimID]
+			if !found || !idempotentClaimMatchesRequest(existing, request, s.cfg.DefaultTokenID) {
+				return ClaimResponse{}, claimError(ErrClaimRejected, "idempotency_key_conflict")
+			}
+			return claimResponse(existing, idempotencyKey), nil
 		}
 	}
 	if err := s.verifyOptionalWalletProofLocked(request); err != nil {
@@ -367,18 +371,19 @@ func (s *InMemoryReadService) CreateClaim(_ context.Context, request ClaimReques
 		return ClaimResponse{}, err
 	}
 	claim := domain.Claim{
-		ID:            id,
-		Address:       request.Address,
-		TokenID:       token.ID,
-		TokenSymbol:   token.Symbol,
-		TokenType:     token.Type,
-		TokenAddress:  token.Address,
-		TokenDecimals: token.Decimals,
-		AmountWei:     token.AmountWei,
-		Status:        domain.ClaimStatusQueued,
-		CampaignID:    strings.TrimSpace(request.CampaignID),
-		CreatedAt:     now,
-		UpdatedAt:     now,
+		ID:             id,
+		Address:        request.Address,
+		TokenID:        token.ID,
+		TokenSymbol:    token.Symbol,
+		TokenType:      token.Type,
+		TokenAddress:   token.Address,
+		TokenDecimals:  token.Decimals,
+		AmountWei:      token.AmountWei,
+		Status:         domain.ClaimStatusQueued,
+		CampaignID:     strings.TrimSpace(request.CampaignID),
+		InvitationCode: strings.TrimSpace(request.InvitationCode),
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
 
 	s.claimsByID[id] = claim

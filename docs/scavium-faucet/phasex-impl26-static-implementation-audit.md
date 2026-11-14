@@ -336,3 +336,11 @@ El usuario confirmó `go test -count=1 ./...` sin fallos tras aplicar iteración
 - Both approval and rejection require atomic status transition and durable audit; the SQLite implementation already provides this transaction. The in-memory service remains unchanged.
 - `registration_atomic_capability_iter38_test.go` checks fail-closed behavior for both decisions on a store that exposes only the non-atomic registration interface.
 - This closes only the specific non-atomic review fallback. Other PhaseX.4/X.5 paths and end-to-end acceptance remain open. Tests require Go 1.24 and must be executed in the user's environment.
+
+
+### Iteracion 39 (acumulativa 36-39): idempotencia in-memory
+
+- `InMemoryReadService.CreateClaim` ahora normaliza la clave y rechaza reutilizacion incompatible por address/token/campana/invitacion, reutilizando `idempotentClaimMatchesRequest` del servicio persistente.
+- La invitacion se conserva en el claim in-memory para que la comparacion sea correcta.
+- Se agregaron pruebas para reintento compatible, conflictos y normalizacion de clave.
+- Validacion local: `gofmt` realizado; pruebas y build no ejecutados porque Go disponible es 1.23.2 y `go.mod` requiere 1.24.0. No implica cierre de X.5.
