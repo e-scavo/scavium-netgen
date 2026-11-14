@@ -2161,46 +2161,9 @@ func (s *SQLiteReadAdminService) ReviewTokenRegistration(ctx context.Context, id
 		s.fallback.auditLog.Append(AuditEntry{Action: "token_registration_review", Actor: actor, Target: id, Detail: string(status), CreatedAt: updated.UpdatedAt.Format(time.RFC3339)})
 		return updated, nil
 	}
-	previous, err := store.GetTokenRegistration(ctx, id)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.FaucetTokenRegistration{}, ErrNotFound
-		}
-		return domain.FaucetTokenRegistration{}, err
-	}
-	updated, err := store.SetTokenRegistrationStatus(ctx, id, status, req.Reason)
-	if err != nil {
-		return domain.FaucetTokenRegistration{}, err
-	}
-	createdTokenID := ""
-	if status == domain.TokenRegistrationApproved {
-		if s.isReservedTokenID(updated.TokenID) {
-			_, _ = store.SetTokenRegistrationStatus(ctx, id, previous.Status, previous.Reason)
-			return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
-		}
-		if tokenStore, ok := s.reads.(domain.FaucetTokenCatalogStore); ok {
-			token := mustTokenFromRegistration(updated, s.now().UTC())
-			_, err := tokenStore.CreateFaucetToken(ctx, token)
-			if err != nil {
-				_, _ = store.SetTokenRegistrationStatus(ctx, id, previous.Status, previous.Reason)
-				if isDuplicateOrConstraintError(err) {
-					return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
-				}
-				return domain.FaucetTokenRegistration{}, err
-			}
-			createdTokenID = token.ID
-		}
-	}
-	if err := s.appendAudit(ctx, AuditEntry{Action: "token_registration_review", Actor: actor, Target: id, Detail: string(status), CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
-		_, _ = store.SetTokenRegistrationStatus(ctx, id, previous.Status, previous.Reason)
-		if createdTokenID != "" {
-			if tokenStore, ok := s.reads.(domain.FaucetTokenCatalogStore); ok {
-				_ = tokenStore.DeleteFaucetToken(ctx, createdTokenID)
-			}
-		}
-		return domain.FaucetTokenRegistration{}, err
-	}
-	return updated, nil
+	// Without the atomic capability, registration status, token creation and audit
+	// cannot be committed together. Reject rather than compensate partial writes.
+	return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
 }
 
 func mustTokenFromRegistration(r domain.FaucetTokenRegistration, now time.Time) domain.FaucetTokenCatalogEntry {

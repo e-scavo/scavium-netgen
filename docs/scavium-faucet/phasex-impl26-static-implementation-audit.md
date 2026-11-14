@@ -329,3 +329,10 @@ El usuario confirmó `go test -count=1 ./...` sin fallos tras aplicar iteración
 **Correction:** clamp the offset before calculating the history page end, use remaining-length comparisons to avoid overflow, clamp negative claim offsets, and apply the same defensive pagination bounds across campaigns, owner campaigns and token registrations. Add focused boundary regressions for all five endpoints (empty and populated pages, negative offsets, near-MaxInt and MaxInt offsets). The previous iteration 36 token pagination hardening is retained. No database migrations, public endpoint signatures, authentication rules or deployment changes.
 
 **Validation limitation:** `gofmt` applied. The available Go binary is 1.23.2 and the module requires 1.24.0; `GOTOOLCHAIN=local go test` cannot run. This cumulative package remains unverified until the user executes the full suite on Go 1.24+. X.3 cross-page snapshot and the broader PhaseX.1–X.7 acceptance remain open. Do not apply to production on the basis of static review alone.
+
+### Impl26 / iter38 — registration review atomic capability
+
+- `SQLiteReadAdminService.ReviewTokenRegistration` now fails closed with `ErrInvalidCampaign` when a registration store lacks `ReviewTokenRegistrationAtomic`. The prior fallback updated registration status, optionally created a token, and appended an audit using independent operations with best-effort compensation, permitting partial visibility and races.
+- Both approval and rejection require atomic status transition and durable audit; the SQLite implementation already provides this transaction. The in-memory service remains unchanged.
+- `registration_atomic_capability_iter38_test.go` checks fail-closed behavior for both decisions on a store that exposes only the non-atomic registration interface.
+- This closes only the specific non-atomic review fallback. Other PhaseX.4/X.5 paths and end-to-end acceptance remain open. Tests require Go 1.24 and must be executed in the user's environment.
