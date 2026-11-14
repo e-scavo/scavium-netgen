@@ -1701,7 +1701,15 @@ const (
 // GetRuntimePolicy returns persisted runtime policy overrides. Unknown or
 // malformed values are ignored so env/default configuration remains the fallback.
 func (s *Store) GetRuntimePolicy(ctx context.Context) (domain.RuntimePolicy, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT key, value FROM runtime_policy`)
+	return readRuntimePolicy(ctx, s.db)
+}
+
+// readRuntimePolicy also accepts a transaction, so the audited before-state
+// can be read from the same snapshot as the write that replaces it.
+func readRuntimePolicy(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}) (domain.RuntimePolicy, error) {
+	rows, err := q.QueryContext(ctx, `SELECT key, value FROM runtime_policy`)
 	if err != nil {
 		return domain.RuntimePolicy{}, fmt.Errorf("get runtime policy: %w", err)
 	}

@@ -341,3 +341,7 @@ Se cierra a nivel de código la atomicidad SQLite de altas/upserts y bajas de bl
 ### Static audit follow-up — iteration 18
 
 Runtime policy set/clear now use SQLite transactions that include the administrative audit entry. Remaining acceptance work includes concurrent writer consistency and complete X.1–X.7 requirement/HTTP contract trace. These changes are not evidence of functional test execution or production deployment.
+
+### Static audit follow-up — cumulative iteration 20
+
+SQLite runtime-policy set/clear audit details now use the previous policy read within the same transaction as the mutation and audit insertion, avoiding stale pre-transaction `before` summaries. This does not certify non-SQLite compatibility paths or substitute for Go 1.24 compilation and functional testing. Remaining static acceptance areas include dynamic catalog concurrency/collisions, alternate wallet registration stores, campaign budget invariants, privileged authorization and HTTP/OpenAPI schema parity.

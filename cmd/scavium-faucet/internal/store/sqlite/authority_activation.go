@@ -516,7 +516,7 @@ func (s *Store) AdminBlocklistRemoveWithAudit(ctx context.Context, keyType abuse
 }
 
 // SetRuntimePolicyWithAudit commits the policy replacement and its audit together.
-func (s *Store) SetRuntimePolicyWithAudit(ctx context.Context, policy domain.RuntimePolicy, actor, detail string) error {
+func (s *Store) SetRuntimePolicyWithAudit(ctx context.Context, policy domain.RuntimePolicy, actor string, summarize func(domain.RuntimePolicy) string) error {
 	if err := validateRuntimePolicyForPersistence(policy); err != nil {
 		return err
 	}
@@ -525,6 +525,14 @@ func (s *Store) SetRuntimePolicyWithAudit(ctx context.Context, policy domain.Run
 		return err
 	}
 	defer tx.Rollback()
+	before, err := readRuntimePolicy(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if summarize == nil {
+		return errors.New("missing runtime policy audit formatter")
+	}
+	detail := summarize(before)
 	if err := replaceRuntimePolicyTx(ctx, tx, policy); err != nil {
 		return err
 	}
@@ -536,12 +544,20 @@ func (s *Store) SetRuntimePolicyWithAudit(ctx context.Context, policy domain.Run
 }
 
 // ClearRuntimePolicyWithAudit commits the deletion and audit together.
-func (s *Store) ClearRuntimePolicyWithAudit(ctx context.Context, actor, detail string) error {
+func (s *Store) ClearRuntimePolicyWithAudit(ctx context.Context, actor string, summarize func(domain.RuntimePolicy) string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	before, err := readRuntimePolicy(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if summarize == nil {
+		return errors.New("missing runtime policy audit formatter")
+	}
+	detail := summarize(before)
 	if _, err := tx.ExecContext(ctx, `DELETE FROM runtime_policy`); err != nil {
 		return err
 	}

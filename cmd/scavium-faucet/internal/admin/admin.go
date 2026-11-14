@@ -1103,23 +1103,25 @@ func (s *SQLiteReadAdminService) SetRuntimePolicy(ctx context.Context, req SetRu
 	if !ok {
 		return s.fallback.SetRuntimePolicy(ctx, req, actor)
 	}
-	before, err := store.GetRuntimePolicy(ctx)
-	if err != nil {
-		return RuntimePolicyResponse{}, err
-	}
 	policy, err := runtimePolicyFromRequest(req)
 	if err != nil {
 		return RuntimePolicyResponse{}, err
 	}
 	if atomic, ok := s.reads.(interface {
-		SetRuntimePolicyWithAudit(context.Context, domain.RuntimePolicy, string, string) error
+		SetRuntimePolicyWithAudit(context.Context, domain.RuntimePolicy, string, func(domain.RuntimePolicy) string) error
 	}); ok {
 		after := runtimePolicyResponse(policy, runtimePolicySource(policy))
-		detail := runtimePolicyChangeSummary(runtimePolicyResponse(before, runtimePolicySource(before)), after)
-		if err := atomic.SetRuntimePolicyWithAudit(ctx, policy, actor, detail); err != nil {
+		summarize := func(before domain.RuntimePolicy) string {
+			return runtimePolicyChangeSummary(runtimePolicyResponse(before, runtimePolicySource(before)), after)
+		}
+		if err := atomic.SetRuntimePolicyWithAudit(ctx, policy, actor, summarize); err != nil {
 			return RuntimePolicyResponse{}, err
 		}
 		return after, nil
+	}
+	before, err := store.GetRuntimePolicy(ctx)
+	if err != nil {
+		return RuntimePolicyResponse{}, err
 	}
 	if err := store.SetRuntimePolicy(ctx, policy); err != nil {
 		return RuntimePolicyResponse{}, err
@@ -1137,15 +1139,17 @@ func (s *SQLiteReadAdminService) ClearRuntimePolicy(ctx context.Context, actor s
 	if !ok {
 		return s.fallback.ClearRuntimePolicy(ctx, actor)
 	}
+	if atomic, ok := s.reads.(interface {
+		ClearRuntimePolicyWithAudit(context.Context, string, func(domain.RuntimePolicy) string) error
+	}); ok {
+		summarize := func(before domain.RuntimePolicy) string {
+			return runtimePolicySummary(runtimePolicyResponse(before, runtimePolicySource(before)))
+		}
+		return atomic.ClearRuntimePolicyWithAudit(ctx, actor, summarize)
+	}
 	before, err := store.GetRuntimePolicy(ctx)
 	if err != nil {
 		return err
-	}
-	if atomic, ok := s.reads.(interface {
-		ClearRuntimePolicyWithAudit(context.Context, string, string) error
-	}); ok {
-		detail := runtimePolicySummary(runtimePolicyResponse(before, runtimePolicySource(before)))
-		return atomic.ClearRuntimePolicyWithAudit(ctx, actor, detail)
 	}
 	if err := store.ClearRuntimePolicy(ctx); err != nil {
 		return err
