@@ -200,3 +200,8 @@ Se incorporan `AdminBlocklistAddWithAudit` y `AdminBlocklistRemoveWithAudit` en 
 ## Iteration 18 — runtime policy audit atomicity
 
 SQLite runtime-policy `set` and `clear` formerly committed the policy mutation independently from its administrative audit and attempted best-effort compensation after audit failure. The SQLite store now exposes `SetRuntimePolicyWithAudit` and `ClearRuntimePolicyWithAudit`, using one transaction for the policy rows and audit record. The admin service selects these methods when supported and retains the legacy fallback for non-SQLite stores. `SetRuntimePolicy` reuses the same transactional replacement helper to avoid divergent persistence logic. The audit summary is still computed from a preceding read and is not a serialized snapshot under concurrent writers; this remains an explicitly open concurrency/detail-accuracy concern. No Go 1.24 compile or runtime test was performed.
+
+
+### Iteración 19 — transiciones administrativas de claims
+
+Se identificó que `RetryClaim` y `CancelClaim` actualizaban `requests` mediante SQL condicional, pero insertaban `admin_audit_logs` después de la escritura, en una operación independiente. Si fallaba la auditoría, el claim ya había cambiado de estado. Se incorporaron `AdminRetryClaimWithAudit` y `AdminCancelClaimWithAudit`, con transacción única, `RowsAffected` y rollback de ambos cambios. El servicio administrativo prioriza estas rutas en SQLite y conserva el fallback existente para otros almacenes. Pendiente: compilación con Go 1.24, pruebas de regresión, inspección de caminos restantes y auditoría integral.

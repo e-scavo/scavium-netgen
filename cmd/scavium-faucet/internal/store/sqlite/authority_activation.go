@@ -551,3 +551,59 @@ func (s *Store) ClearRuntimePolicyWithAudit(ctx context.Context, actor, detail s
 	}
 	return tx.Commit()
 }
+
+// AdminRetryClaimWithAudit makes the eligible state transition and audit indivisible.
+func (s *Store) AdminRetryClaimWithAudit(ctx context.Context, id, actor string) (bool, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = '', next_attempt_at = NULL, updated_at = ? WHERE id = ? AND status IN (?, ?)`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC()), id, string(domain.ClaimStatusFailed), string(domain.ClaimStatusRejected))
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	if n == 0 {
+		return false, nil
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "retry_claim", actor, id, "", formatTime(time.Now().UTC()))
+	if err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// AdminCancelClaimWithAudit prevents a cancellation without a matching audit record.
+func (s *Store) AdminCancelClaimWithAudit(ctx context.Context, id, actor string) (bool, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = ?, next_attempt_at = NULL, updated_at = ? WHERE id = ? AND status NOT IN (?, ?, ?)`, string(domain.ClaimStatusRejected), "cancelled by admin", formatTime(time.Now().UTC()), id, string(domain.ClaimStatusSent), string(domain.ClaimStatusConfirmed), string(domain.ClaimStatusSending))
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	if n == 0 {
+		return false, nil
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "cancel_claim", actor, id, "", formatTime(time.Now().UTC()))
+	if err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
+}

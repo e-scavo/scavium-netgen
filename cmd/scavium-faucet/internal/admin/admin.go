@@ -850,7 +850,14 @@ func (s *SQLiteReadAdminService) RetryClaim(ctx context.Context, id, actor strin
 	if !ok {
 		return s.fallback.RetryClaim(ctx, id, actor)
 	}
-	updated, err := control.AdminRetryClaim(ctx, id)
+	var updated bool
+	if atomic, ok := s.reads.(interface {
+		AdminRetryClaimWithAudit(context.Context, string, string) (bool, error)
+	}); ok {
+		updated, err = atomic.AdminRetryClaimWithAudit(ctx, id, actor)
+	} else {
+		updated, err = control.AdminRetryClaim(ctx, id)
+	}
 	if err != nil {
 		return err
 	}
@@ -867,14 +874,19 @@ func (s *SQLiteReadAdminService) RetryClaim(ctx context.Context, id, actor strin
 		}
 		return ErrNotFound
 	}
-	if err := s.appendAudit(ctx, AuditEntry{
-		Action:    "retry_claim",
-		Actor:     actor,
-		Target:    id,
-		CreatedAt: s.now().UTC().Format(time.RFC3339),
-	}); err != nil {
-		return err
+	if _, atomic := s.reads.(interface {
+		AdminRetryClaimWithAudit(context.Context, string, string) (bool, error)
+	}); !atomic {
+		if err := s.appendAudit(ctx, AuditEntry{
+			Action:    "retry_claim",
+			Actor:     actor,
+			Target:    id,
+			CreatedAt: s.now().UTC().Format(time.RFC3339),
+		}); err != nil {
+			return err
+		}
 	}
+
 	return nil
 }
 
@@ -896,7 +908,14 @@ func (s *SQLiteReadAdminService) CancelClaim(ctx context.Context, id, actor stri
 	if !ok {
 		return s.fallback.CancelClaim(ctx, id, actor)
 	}
-	updated, err := control.AdminCancelClaim(ctx, id, "cancelled by admin")
+	var updated bool
+	if atomic, ok := s.reads.(interface {
+		AdminCancelClaimWithAudit(context.Context, string, string) (bool, error)
+	}); ok {
+		updated, err = atomic.AdminCancelClaimWithAudit(ctx, id, actor)
+	} else {
+		updated, err = control.AdminCancelClaim(ctx, id, "cancelled by admin")
+	}
 	if err != nil {
 		return err
 	}
@@ -913,14 +932,19 @@ func (s *SQLiteReadAdminService) CancelClaim(ctx context.Context, id, actor stri
 		}
 		return ErrNotFound
 	}
-	if err := s.appendAudit(ctx, AuditEntry{
-		Action:    "cancel_claim",
-		Actor:     actor,
-		Target:    id,
-		CreatedAt: s.now().UTC().Format(time.RFC3339),
-	}); err != nil {
-		return err
+	if _, atomic := s.reads.(interface {
+		AdminCancelClaimWithAudit(context.Context, string, string) (bool, error)
+	}); !atomic {
+		if err := s.appendAudit(ctx, AuditEntry{
+			Action:    "cancel_claim",
+			Actor:     actor,
+			Target:    id,
+			CreatedAt: s.now().UTC().Format(time.RFC3339),
+		}); err != nil {
+			return err
+		}
 	}
+
 	return nil
 }
 
