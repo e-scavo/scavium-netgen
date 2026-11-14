@@ -556,6 +556,13 @@ func (s *PersistentReadService) verifyOptionalWalletProof(ctx context.Context, r
 
 func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRequest) (ClaimResponse, error) {
 	idempotencyKey := strings.TrimSpace(request.IdempotencyKey)
+	// Reject unsupported idempotency before any one-use Wallet proof can be
+	// consumed. The final writer still enforces this invariant at insertion.
+	if idempotencyKey != "" {
+		if _, ok := s.claims.(idempotentClaimStore); !ok {
+			return ClaimResponse{}, fmt.Errorf("atomic claim idempotency unavailable")
+		}
+	}
 	if idempotencyKey != "" {
 		if store, ok := s.claims.(idempotentClaimStore); ok {
 			existing, err := store.GetClaimByIdempotencyKey(ctx, idempotencyKey)

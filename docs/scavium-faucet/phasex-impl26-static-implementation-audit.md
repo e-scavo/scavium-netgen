@@ -365,3 +365,7 @@ El usuario confirmó `go test -count=1 ./...` sin fallos tras aplicar iteración
 - Regresion: store heredado sin interfaz atomica, rechazo sin escrituras cuando hay clave y conservacion de la escritura sin clave.
 - Sigue pendiente la transaccion conjunta challenge Wallet + claim, ademas de las auditorias X.3-X.7 y validacion de aceptacion.
 - Validacion en este entorno limitada a formato/estructura: Go 1.23.2 disponible, modulo requiere Go 1.24.
+
+### impl26 iter43 — preflight de capacidad de idempotencia antes de prueba Wallet
+
+En `PersistentReadService.CreateClaim`, las solicitudes con `Idempotency-Key` se rechazan antes de cualquier consumo de challenge Wallet si el almacén no implementa `idempotentClaimStore`. La iteración 42 ya rechazaba esta situación en el writer, pero demasiado tarde para evitar consumir una prueba de un solo uso. Se incorpora `persistent_idempotency_preflight_iter43_test.go` para fijar la precedencia de rechazo y ausencia de escrituras. La atomicidad conjunta challenge+claim y challenge+registro permanece abierta. No se ejecutaron tests Go en el entorno de preparación por falta de toolchain Go 1.24 descargable.
