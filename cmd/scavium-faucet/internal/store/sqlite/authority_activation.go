@@ -514,3 +514,40 @@ func (s *Store) AdminBlocklistRemoveWithAudit(ctx context.Context, keyType abuse
 	}
 	return tx.Commit()
 }
+
+// SetRuntimePolicyWithAudit commits the policy replacement and its audit together.
+func (s *Store) SetRuntimePolicyWithAudit(ctx context.Context, policy domain.RuntimePolicy, actor, detail string) error {
+	if err := validateRuntimePolicyForPersistence(policy); err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := replaceRuntimePolicyTx(ctx, tx, policy); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "set_runtime_policy", actor, "policy", detail, formatTime(time.Now().UTC()))
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ClearRuntimePolicyWithAudit commits the deletion and audit together.
+func (s *Store) ClearRuntimePolicyWithAudit(ctx context.Context, actor, detail string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM runtime_policy`); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "clear_runtime_policy", actor, "policy", detail, formatTime(time.Now().UTC()))
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}

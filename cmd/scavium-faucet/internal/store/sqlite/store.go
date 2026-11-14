@@ -1754,6 +1754,16 @@ func (s *Store) SetRuntimePolicy(ctx context.Context, policy domain.RuntimePolic
 		return fmt.Errorf("begin runtime policy update: %w", err)
 	}
 	defer tx.Rollback()
+	if err := replaceRuntimePolicyTx(ctx, tx, policy); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit runtime policy update: %w", err)
+	}
+	return nil
+}
+
+func replaceRuntimePolicyTx(ctx context.Context, tx *sql.Tx, policy domain.RuntimePolicy) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM runtime_policy`); err != nil {
 		return fmt.Errorf("clear runtime policy: %w", err)
 	}
@@ -1790,9 +1800,6 @@ func (s *Store) SetRuntimePolicy(ctx context.Context, policy domain.RuntimePolic
 		if err := insert(runtimePolicyTokenBudgetPrefix+tokenID, budget.String()); err != nil {
 			return fmt.Errorf("set runtime token budget: %w", err)
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit runtime policy update: %w", err)
 	}
 	return nil
 }

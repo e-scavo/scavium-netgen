@@ -1087,6 +1087,16 @@ func (s *SQLiteReadAdminService) SetRuntimePolicy(ctx context.Context, req SetRu
 	if err != nil {
 		return RuntimePolicyResponse{}, err
 	}
+	if atomic, ok := s.reads.(interface {
+		SetRuntimePolicyWithAudit(context.Context, domain.RuntimePolicy, string, string) error
+	}); ok {
+		after := runtimePolicyResponse(policy, runtimePolicySource(policy))
+		detail := runtimePolicyChangeSummary(runtimePolicyResponse(before, runtimePolicySource(before)), after)
+		if err := atomic.SetRuntimePolicyWithAudit(ctx, policy, actor, detail); err != nil {
+			return RuntimePolicyResponse{}, err
+		}
+		return after, nil
+	}
 	if err := store.SetRuntimePolicy(ctx, policy); err != nil {
 		return RuntimePolicyResponse{}, err
 	}
@@ -1106,6 +1116,12 @@ func (s *SQLiteReadAdminService) ClearRuntimePolicy(ctx context.Context, actor s
 	before, err := store.GetRuntimePolicy(ctx)
 	if err != nil {
 		return err
+	}
+	if atomic, ok := s.reads.(interface {
+		ClearRuntimePolicyWithAudit(context.Context, string, string) error
+	}); ok {
+		detail := runtimePolicySummary(runtimePolicyResponse(before, runtimePolicySource(before)))
+		return atomic.ClearRuntimePolicyWithAudit(ctx, actor, detail)
 	}
 	if err := store.ClearRuntimePolicy(ctx); err != nil {
 		return err

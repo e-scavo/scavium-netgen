@@ -337,3 +337,7 @@ SQLite: creación de invitaciones y altas de allowlist ahora usan transacciones 
 #### Auditoría acumulativa iteración 17 (pendiente de integración)
 
 Se cierra a nivel de código la atomicidad SQLite de altas/upserts y bajas de blocklist administrativa con sus auditorías. Siguen pendientes la auditoría transaccional de cambios de runtime policy, consistencia de catálogo bajo escrituras concurrentes, paridad de stores alternativos, controles de presupuesto y matriz de aceptación completa. El incremental acumulativo no debe aplicarse aún.
+
+### Static audit follow-up — iteration 18
+
+Runtime policy set/clear now use SQLite transactions that include the administrative audit entry. Remaining acceptance work includes concurrent writer consistency and complete X.1–X.7 requirement/HTTP contract trace. These changes are not evidence of functional test execution or production deployment.
