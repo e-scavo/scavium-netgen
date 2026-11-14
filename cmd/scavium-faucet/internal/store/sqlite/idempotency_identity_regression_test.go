@@ -66,3 +66,47 @@ func TestDailyBudgetRejectsNegativeClaimWithoutBudget(t *testing.T) {
 		t.Fatal("negative claim persisted")
 	}
 }
+
+func TestPlainIdempotentClaimRejectsNegativeAmount(t *testing.T) {
+	store := openTempStore(t)
+	defer store.Close()
+	claim := testClaim("plain-negative")
+	claim.AmountWei = big.NewInt(-1)
+	if _, err := store.CreateClaimWithIdempotency(context.Background(), claim, "plain-negative-key"); err == nil {
+		t.Fatal("negative amount accepted by plain writer")
+	}
+	if _, err := store.GetClaim(context.Background(), claim.ID); err == nil {
+		t.Fatal("negative amount was persisted")
+	}
+}
+
+func TestPlainIdempotentClaimConcurrentDifferentIdentity(t *testing.T) {
+	store := openTempStore(t)
+	defer store.Close()
+	ctx := context.Background()
+	first := testClaim("plain-concurrent-first")
+	second := testClaim("plain-concurrent-second")
+	second.AmountWei = new(big.Int).Add(first.AmountWei, big.NewInt(1))
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for _, claim := range []domain.Claim{first, second} {
+		claim := claim
+		go func() {
+			<-start
+			_, err := store.CreateClaimWithIdempotency(ctx, claim, "plain-concurrent-key")
+			results <- err
+		}()
+	}
+	close(start)
+	a, b := <-results, <-results
+	if (a == nil) == (b == nil) {
+		t.Fatalf("expected one successful insertion and one conflict; got %v, %v", a, b)
+	}
+	stored, err := store.GetClaimByIdempotencyKey(ctx, "plain-concurrent-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.ID != first.ID && stored.ID != second.ID {
+		t.Fatalf("unexpected persisted claim %q", stored.ID)
+	}
+}

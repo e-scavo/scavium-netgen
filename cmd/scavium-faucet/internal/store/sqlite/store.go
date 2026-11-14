@@ -437,19 +437,43 @@ func sameIdempotentClaimIdentity(existing, requested domain.Claim) bool {
 }
 
 func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Claim, idempotencyKey string) (domain.Claim, error) {
+	if claim.AmountWei != nil && claim.AmountWei.Sign() < 0 {
+		return domain.Claim{}, fmt.Errorf("invalid negative claim amount")
+	}
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return domain.Claim{}, err
+	}
+	defer conn.Close() //nolint:errcheck
+	if _, err := conn.ExecContext(ctx, `BEGIN IMMEDIATE`); err != nil {
+		return domain.Claim{}, fmt.Errorf("begin idempotent claim tx: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_, _ = conn.ExecContext(context.Background(), `ROLLBACK`)
+		}
+	}()
 	if idempotencyKey != "" {
-		existing, err := s.GetClaimByIdempotencyKey(ctx, idempotencyKey)
+		row := conn.QueryRowContext(ctx, `
+			SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
+			FROM requests WHERE idempotency_key = NULLIF(?, '')
+		`, idempotencyKey)
+		existing, err := scanClaim(row)
 		if err == nil {
 			if !sameIdempotentClaimIdentity(existing, claim) {
 				return domain.Claim{}, fmt.Errorf("idempotency key already used for a different claim")
 			}
+			if _, err := conn.ExecContext(ctx, `COMMIT`); err != nil {
+				return domain.Claim{}, fmt.Errorf("commit idempotent claim tx: %w", err)
+			}
+			committed = true
 			return existing, nil
 		}
 		if !errors.Is(err, ErrNotFound) {
 			return domain.Claim{}, err
 		}
 	}
-
 	if claim.AmountWei == nil {
 		claim.AmountWei = big.NewInt(0)
 	}
@@ -459,42 +483,22 @@ func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Cla
 	if claim.UpdatedAt.IsZero() {
 		claim.UpdatedAt = claim.CreatedAt
 	}
-
-	_, err := s.db.ExecContext(ctx, `
+	_, err = conn.ExecContext(ctx, `
 		INSERT INTO requests (
 			id, address, token_id, token_symbol, token_type, token_address, token_decimals,
 			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
-	`,
-		claim.ID,
-		claim.Address.Hex(),
-		claim.TokenID,
-		claim.TokenSymbol,
-		string(claim.TokenType),
-		tokenAddressHex(claim.TokenAddress),
-		claim.TokenDecimals,
-		claim.AmountWei.String(),
-		string(claim.Status),
-		claim.Reason,
-		idempotencyKey,
-		strings.TrimSpace(claim.CampaignID),
-		strings.TrimSpace(claim.InvitationCode),
-		formatTime(claim.CreatedAt),
-		formatTime(claim.UpdatedAt),
-	)
+	`, claim.ID, claim.Address.Hex(), claim.TokenID, claim.TokenSymbol, string(claim.TokenType),
+		tokenAddressHex(claim.TokenAddress), claim.TokenDecimals, claim.AmountWei.String(),
+		string(claim.Status), claim.Reason, idempotencyKey, strings.TrimSpace(claim.CampaignID),
+		strings.TrimSpace(claim.InvitationCode), formatTime(claim.CreatedAt), formatTime(claim.UpdatedAt))
 	if err != nil {
-		if idempotencyKey != "" {
-			existing, lookupErr := s.GetClaimByIdempotencyKey(ctx, idempotencyKey)
-			if lookupErr == nil {
-				if !sameIdempotentClaimIdentity(existing, claim) {
-					return domain.Claim{}, fmt.Errorf("idempotency key already used for a different claim")
-				}
-				return existing, nil
-			}
-		}
 		return domain.Claim{}, err
 	}
-
+	if _, err := conn.ExecContext(ctx, `COMMIT`); err != nil {
+		return domain.Claim{}, fmt.Errorf("commit idempotent claim tx: %w", err)
+	}
+	committed = true
 	return claim, nil
 }
 

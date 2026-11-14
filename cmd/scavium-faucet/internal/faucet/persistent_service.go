@@ -561,7 +561,7 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		if store, ok := s.claims.(idempotentClaimStore); ok {
 			existing, err := store.GetClaimByIdempotencyKey(ctx, idempotencyKey)
 			if err == nil {
-				if !idempotentClaimMatchesRequest(existing, request) {
+				if !idempotentClaimMatchesRequest(existing, request, s.cfg.DefaultTokenID) {
 					return ClaimResponse{}, claimError(ErrClaimRejected, "idempotency_key_conflict")
 				}
 				return claimResponse(existing, idempotencyKey), nil
@@ -677,9 +677,13 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 
 // Idempotency keys are only reusable for the original claim identity.
 // Never disclose a claim belonging to a different address or campaign.
-func idempotentClaimMatchesRequest(existing domain.Claim, request ClaimRequest) bool {
+func idempotentClaimMatchesRequest(existing domain.Claim, request ClaimRequest, defaultTokenID string) bool {
+	tokenID := strings.TrimSpace(request.TokenID)
+	if tokenID == "" {
+		tokenID = strings.TrimSpace(defaultTokenID)
+	}
 	return existing.Address == request.Address &&
-		(strings.TrimSpace(request.TokenID) == "" || existing.TokenID == strings.TrimSpace(request.TokenID)) &&
+		existing.TokenID == tokenID &&
 		strings.TrimSpace(existing.CampaignID) == strings.TrimSpace(request.CampaignID) &&
 		strings.TrimSpace(existing.InvitationCode) == strings.TrimSpace(request.InvitationCode)
 }

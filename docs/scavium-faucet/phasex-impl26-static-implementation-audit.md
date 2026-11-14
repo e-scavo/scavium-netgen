@@ -280,3 +280,16 @@ Both SQLite claim-creation transaction paths now re-read token-specific and glob
 - Disabled or deleted dynamic tokens fail closed at claim insertion. Dynamic tokens are routed through the combined transactional writer even without a positive preflight budget or campaign. Stores without the combined atomic capability fail closed for dynamic tokens.
 - Added `dynamic_budget_concurrency_test.go` with regression cases for changed budget, static precedence and disabled token. Tests have **not** been run: Go 1.23.2 is installed and the module requires Go 1.24. No production deployment.
 - Remaining: review generic legacy claim paths, full HTTP/OpenAPI parity, Wallet registration/authorization closure, and cross-store equivalence. Do not certify full PhaseX completion from this static patch alone.
+
+
+### Iteration 32 — plain claim idempotency atomicity
+
+- The SQLite plain claim writer now uses `BEGIN IMMEDIATE` for the idempotency lookup, identity comparison and insert, matching the write-serialization guarantee of budgeted claim paths.
+- Negative amounts are rejected in this path before persistence. Added regression coverage for concurrent reuse of a key with distinct claim amounts and for negative amounts.
+- Static changes only; Go 1.24 compilation and regression execution remain unverified.
+
+### Iteration 32 additional pass — omitted token idempotency
+
+- Idempotent preflight now resolves an omitted request token to the configured default token ID before comparing it with the persisted claim. Previously an omitted token ID matched any existing token for the same address/campaign/invitation, allowing a reused key to return a claim for a non-default token.
+- Added a regression covering omitted/default token equivalence and explicit-token mismatch. The existing plain-claim transaction hardening and its regression tests are retained in this cumulative patch.
+- This is static source review; no Go 1.24 compile or test execution is certified.

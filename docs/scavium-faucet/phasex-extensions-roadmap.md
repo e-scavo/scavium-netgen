@@ -371,3 +371,8 @@ SQLite runtime token catalog reads now use a single ordered SELECT snapshot rath
 Iteration 30: SQLite claim transactions re-read runtime daily-budget policy overrides under the write lock. Pending: concurrent catalog-token budget changes, HTTP/OpenAPI parity, Wallet storage paths, Go 1.24 compilation and tests.
 
 **Iteration 31 (static audit):** SQLite claim insertion rechecks enabled dynamic catalog token budget inside the write transaction; static token precedence and runtime policy override order preserved. Disabled dynamic tokens fail closed. Added regressions (not executed). Still pending Go 1.24 compilation, API contract and Wallet authorization audit.
+
+
+Iteration 32: SQLite plain claim idempotency is serialized with the insertion transaction; negative amounts are rejected and regression tests added. Pending: Go 1.24 build/test, Wallet authorization review, HTTP/OpenAPI parity, remaining alternate-store consistency and final requirement matrix.
+
+Iteration 32 audit: SQLite plain idempotent claim creation is serialized under `BEGIN IMMEDIATE`; omitted-token idempotency preflight now resolves the configured default token. Pending end-to-end verification and cross-store parity.
