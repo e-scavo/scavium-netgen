@@ -2491,7 +2491,8 @@ func (s *Store) ListFaucetTokens(ctx context.Context, includeDisabled bool, limi
 	if !includeDisabled {
 		query += ` WHERE enabled = 1`
 	}
-	query += ` ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?`
+	// Match InMemoryAdminService.ListTokens: stable ID ordering before pagination.
+	query += ` ORDER BY id ASC LIMIT ? OFFSET ?`
 	args = append(args, limit, offset)
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
