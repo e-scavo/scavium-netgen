@@ -99,7 +99,7 @@ func (s *Store) PingQueue(ctx context.Context) error {
 	return s.db.QueryRowContext(ctx, `
 		SELECT COUNT(*)
 		FROM requests
-		WHERE status = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+		WHERE status = ? AND (next_attempt_at IS NULL OR julianday(next_attempt_at) <= julianday(?))
 		LIMIT 1
 	`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC())).Scan(&count)
 }
@@ -1135,7 +1135,7 @@ func (s *Store) AdminQueueCounts(ctx context.Context, now time.Time) (map[string
 	if err := s.db.QueryRowContext(ctx, `
 		SELECT COUNT(*)
 		FROM requests
-		WHERE status = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+		WHERE status = ? AND (next_attempt_at IS NULL OR julianday(next_attempt_at) <= julianday(?))
 	`, string(domain.ClaimStatusQueued), nowStr).Scan(&ready); err != nil {
 		return nil, 0, 0, 0, 0, 0, fmt.Errorf("admin ready queue count: %w", err)
 	}
@@ -1643,6 +1643,12 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 	if n <= 0 {
 		return nil, nil
 	}
+	// The SQLite payout lane is intentionally serialized. A single call
+	// must never reserve multiple claims before any of them has a signed
+	// journal entry; otherwise the sending-state gate below is bypassed.
+	if n > 1 {
+		n = 1
+	}
 	now := time.Now().UTC()
 	nowStr := formatTime(now)
 
@@ -1652,10 +1658,35 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 	}
 	defer tx.Rollback() //nolint:errcheck
 
+	// A signed payout may have reached the network even when its broadcast
+	// result was lost. Do not reserve any further claim while that evidence
+	// remains unresolved. Perform this check in the reservation transaction,
+	// so independent workers observe the database-level safety gate.
+	var pendingClaim string
+	err = tx.QueryRowContext(ctx, `SELECT claim_id FROM signed_transaction_attempts WHERE resolved_at IS NULL LIMIT 1`).Scan(&pendingClaim)
+	if err == nil {
+		return nil, fmt.Errorf("dequeue blocked by %w: claim %s", ErrUnresolvedSignedTransaction, pendingClaim)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("check unresolved signed attempts before dequeue: %w", err)
+	}
+
+	// Legacy batch callers must not bypass the exclusive worker's safety
+	// barrier. A pre-existing sending reservation may represent an unknown
+	// broadcast even if its journal is absent or already marked resolved.
+	var sendingClaim string
+	err = tx.QueryRowContext(ctx, `SELECT id FROM requests WHERE status = ? LIMIT 1`, string(domain.ClaimStatusSending)).Scan(&sendingClaim)
+	if err == nil {
+		return nil, fmt.Errorf("dequeue blocked by existing sending reservation %s", sendingClaim)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("inspect sending reservations before dequeue: %w", err)
+	}
+
 	rows, err := tx.QueryContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
-		WHERE status = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+		WHERE status = ? AND (next_attempt_at IS NULL OR julianday(next_attempt_at) <= julianday(?))
 		ORDER BY created_at ASC
 		LIMIT ?
 	`, string(domain.ClaimStatusQueued), nowStr, n)
@@ -1678,12 +1709,20 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 	}
 
 	for _, claim := range claims {
-		if _, err := tx.ExecContext(ctx, `
+		result, err := tx.ExecContext(ctx, `
 			UPDATE requests
 			SET status = ?, updated_at = ?
-			WHERE id = ?
-		`, string(domain.ClaimStatusSending), nowStr, claim.ID); err != nil {
+			WHERE id = ? AND status = ?
+		`, string(domain.ClaimStatusSending), nowStr, claim.ID, string(domain.ClaimStatusQueued))
+		if err != nil {
 			return nil, fmt.Errorf("transition to sending %s: %w", claim.ID, err)
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return nil, fmt.Errorf("check transition to sending %s: %w", claim.ID, err)
+		}
+		if affected != 1 {
+			return nil, fmt.Errorf("claim %s was no longer queued during dequeue", claim.ID)
 		}
 	}
 
@@ -1691,6 +1730,31 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 		return nil, fmt.Errorf("commit dequeue tx: %w", err)
 	}
 	return claims, nil
+}
+
+// ReleaseUnsentClaim reverses a reservation only when no signed attempt has
+// EVER been recorded for this claim. A resolved journal entry is evidence of
+// a previous broadcast and must not be treated as permission to resend.
+// Callers must never invoke this after calling Sender.Send: the network may
+// have accepted a transaction even when the sender returned an error.
+func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE requests SET status = ?, updated_at = ?
+		WHERE id = ? AND status = ?
+          AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = ?)
+	`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC()),
+		claimID, string(domain.ClaimStatusSending), claimID)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return fmt.Errorf("claim %s cannot release unsent reservation", claimID)
+	}
+	return nil
 }
 
 // Ack transitions a claim from 'sending' to 'sent' and persists the transaction
@@ -1704,6 +1768,18 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 		return fmt.Errorf("begin ack tx: %w", err)
 	}
 	defer dbTx.Rollback() //nolint:errcheck
+
+	// A journaled payout may only be acknowledged using its exact signed
+	// transaction hash. A zero or mismatched hash must not erase evidence.
+	var preparedHash string
+	journalErr := dbTx.QueryRowContext(ctx, `SELECT tx_hash FROM signed_transaction_attempts WHERE claim_id = ? AND resolved_at IS NULL`, claimID).Scan(&preparedHash)
+	if journalErr == nil {
+		if tx.Hash == (common.Hash{}) || !strings.EqualFold(preparedHash, tx.Hash.Hex()) {
+			return fmt.Errorf("%w: acknowledgement hash differs from prepared transaction", ErrUnresolvedSignedTransaction)
+		}
+	} else if !errors.Is(journalErr, sql.ErrNoRows) {
+		return journalErr
+	}
 
 	result, err := dbTx.ExecContext(ctx, `
 		UPDATE requests
@@ -1741,6 +1817,11 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 		}
 	}
 
+	// Only a successful claim acknowledgement resolves a prepared attempt.
+	// A missing journal row is allowed for dry-run and legacy senders.
+	if _, err := dbTx.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at = ? WHERE claim_id = ? AND resolved_at IS NULL`, now, claimID); err != nil {
+		return fmt.Errorf("resolve signed attempt: %w", err)
+	}
 	return dbTx.Commit()
 }
 
@@ -1748,35 +1829,43 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 // dead-lettered (status = 'failed').  Otherwise it is re-queued with a linear
 // backoff: next_attempt_at = now + retry_count*30s.
 func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetries int) error {
+	if maxRetries <= 0 {
+		return fmt.Errorf("max retries must be positive")
+	}
 	now := time.Now().UTC()
-	nowStr := formatTime(now)
-
-	var retryCount int
-	if err := s.db.QueryRowContext(ctx, `SELECT retry_count FROM requests WHERE id = ?`, claimID).Scan(&retryCount); err != nil {
+	// A single conditional UPDATE owns the sending -> queued/failed transition.
+	// Never read retry_count separately: concurrent callers must not overwrite
+	// another transition or resurrect a terminal claim. Any signed history,
+	// including resolved attempts, forbids this retry/dead-letter path.
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE requests SET
+			status = CASE WHEN retry_count + 1 >= ? THEN ? ELSE ? END,
+			reason = ?, retry_count = retry_count + 1,
+			next_attempt_at = CASE WHEN retry_count + 1 >= ? THEN NULL
+				ELSE strftime('%Y-%m-%dT%H:%M:%fZ', ?, '+' || ((retry_count + 1) * 30) || ' seconds') END,
+			updated_at = ?
+		WHERE id = ? AND status = ?
+          AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = ?)
+	`, maxRetries, string(domain.ClaimStatusFailed), string(domain.ClaimStatusQueued),
+		reason, maxRetries, formatTime(now), formatTime(now), claimID, string(domain.ClaimStatusSending), claimID)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 1 {
+		return nil
+	}
+	var status string
+	if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id = ?`, claimID).Scan(&status); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
 		return err
 	}
-
-	newCount := retryCount + 1
-	if newCount >= maxRetries {
-		_, err := s.db.ExecContext(ctx, `
-			UPDATE requests
-			SET status = ?, reason = ?, retry_count = ?, updated_at = ?
-			WHERE id = ?
-		`, string(domain.ClaimStatusFailed), reason, newCount, nowStr, claimID)
-		return err
-	}
-
-	backoff := time.Duration(newCount) * 30 * time.Second
-	nextAttempt := formatTime(now.Add(backoff))
-	_, err := s.db.ExecContext(ctx, `
-		UPDATE requests
-		SET status = ?, reason = ?, retry_count = ?, next_attempt_at = ?, updated_at = ?
-		WHERE id = ?
-	`, string(domain.ClaimStatusQueued), reason, newCount, nextAttempt, nowStr, claimID)
-	return err
+	return fmt.Errorf("claim %s cannot fail from status %s", claimID, status)
 }
 
 // ── RateLimiter ──────────────────────────────────────────────────────────────
@@ -1932,31 +2021,43 @@ func (s *Store) ConfirmTransaction(ctx context.Context, claimID string, blockNum
 // FailTransaction marks the claim and its transaction record as 'failed'.
 func (s *Store) FailTransaction(ctx context.Context, claimID string, reason string) error {
 	now := formatTime(time.Now().UTC())
-
 	dbTx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin fail tx: %w", err)
 	}
 	defer dbTx.Rollback() //nolint:errcheck
-
-	if _, err := dbTx.ExecContext(ctx, `
-		UPDATE requests SET status = ?, reason = ?, updated_at = ? WHERE id = ?
-	`, string(domain.ClaimStatusFailed), reason, now, claimID); err != nil {
+	// Never mark a claim failed while a signed transaction might already have
+	// been accepted by the network. A receipt is required to resolve it.
+	var pending int
+	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id = ? AND resolved_at IS NULL`, claimID).Scan(&pending); err != nil {
+		return err
+	}
+	if pending != 0 {
+		return fmt.Errorf("%w: claim %s", ErrUnresolvedSignedTransaction, claimID)
+	}
+	// A reverted on-chain transaction must already have a persisted sent
+	// record. Never let the watcher convert an unsigned sending reservation
+	// into failed: that reservation needs explicit operator investigation.
+	result, err := dbTx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = ?, updated_at = ? WHERE id = ? AND status = 'sent'`, string(domain.ClaimStatusFailed), reason, now, claimID)
+	if err != nil {
 		return fmt.Errorf("fail claim: %w", err)
 	}
-
-	// Update transaction record if one exists.
-	if _, err := dbTx.ExecContext(ctx, `
-		UPDATE transactions SET status = ?, updated_at = ? WHERE request_id = ?
-	`, string(domain.ClaimStatusFailed), now, claimID); err != nil {
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected != 1 {
+		return ErrNotFound
+	}
+	if _, err := dbTx.ExecContext(ctx, `UPDATE transactions SET status = ?, updated_at = ? WHERE request_id = ?`, string(domain.ClaimStatusFailed), now, claimID); err != nil {
 		return fmt.Errorf("fail transaction record: %w", err)
 	}
-
 	return dbTx.Commit()
 }
 
 // ListStuckSending returns claims that have been in 'sending' state for longer
-// than stuckAfter.
+// than stuckAfter, excluding every claim with signed history (even resolved).
+// Signed claims require on-chain investigation, not an unsent retry path.
 func (s *Store) ListStuckSending(ctx context.Context, stuckAfter time.Duration, limit int) ([]domain.Claim, error) {
 	if limit <= 0 {
 		return nil, nil
@@ -1966,6 +2067,7 @@ func (s *Store) ListStuckSending(ctx context.Context, stuckAfter time.Duration, 
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE status = ? AND updated_at <= ?
+          AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts a WHERE a.claim_id = requests.id)
 		ORDER BY updated_at ASC
 		LIMIT ?
 	`, string(domain.ClaimStatusSending), cutoff, limit)

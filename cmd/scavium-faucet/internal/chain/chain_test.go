@@ -337,23 +337,18 @@ func TestEthSenderInsufficientBalance(t *testing.T) {
 
 // ── EthSender — nonce reset on send error ─────────────────────────────────────
 
-func TestEthSenderResetsNonceOnSendError(t *testing.T) {
+func TestEthSenderDoesNotRetryNonceAfterAmbiguousSendError(t *testing.T) {
 	client := &fakeClient{chainID: 31337, sendErr: errors.New("nonce too low")}
-	signer := &fakeSigner{}
-	sender := NewEthSender(client, signer, 31337, GasPolicy{})
-
-	// First call seeds the nonce via NonceAt.
-	_, _ = sender.Send(context.Background(), fakeClaim())
-	nonceCalls1 := client.nonceCalls
-
-	// Second call must re-fetch nonce because Reset() was called on send error.
-	client.sendErr = nil
+	sender := NewEthSender(client, &fakeSigner{}, 31337, GasPolicy{})
 	_, err := sender.Send(context.Background(), fakeClaim())
-	if err != nil {
-		t.Fatalf("second send: %v", err)
+	if !IsBroadcastUncertain(err) {
+		t.Fatalf("RPC submission error must be treated as uncertain: %v", err)
 	}
-	if client.nonceCalls <= nonceCalls1 {
-		t.Fatal("expected a second NonceAt call after nonce reset")
+	nonceCalls := client.nonceCalls
+	client.sendErr = nil
+	_, err = sender.Send(context.Background(), fakeClaim())
+	if err == nil || client.sendCalled != 1 || client.nonceCalls != nonceCalls {
+		t.Fatalf("sender must remain blocked without another RPC: err=%v sends=%d nonces=%d", err, client.sendCalled, client.nonceCalls)
 	}
 }
 

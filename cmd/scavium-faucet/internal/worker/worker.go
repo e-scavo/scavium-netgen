@@ -3,17 +3,20 @@ package worker
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/observability"
 )
 
 const (
-	defaultBatchSize    = 10
-	defaultMaxRetries   = 3
-	defaultPollInterval = 5 * time.Second
+	postSendPersistenceTimeout = 3 * time.Second
+	defaultBatchSize           = 10
+	defaultMaxRetries          = 3
+	defaultPollInterval        = 5 * time.Second
 )
 
 // Config holds tunable parameters for the Worker.
@@ -62,6 +65,9 @@ func NewWithMetrics(queue domain.QueueStore, sender domain.Sender, cfg Config, l
 // Run blocks until ctx is cancelled.  It processes one batch per PollInterval
 // tick and returns nil on clean shutdown.
 func (w *Worker) Run(ctx context.Context) error {
+	if err := w.validateConfig(); err != nil {
+		return err
+	}
 	ticker := time.NewTicker(w.cfg.PollInterval)
 	defer ticker.Stop()
 
@@ -71,14 +77,49 @@ func (w *Worker) Run(ctx context.Context) error {
 			return nil
 		case <-ticker.C:
 			if err := w.processBatch(ctx); err != nil {
-				w.log.Error("worker: process batch", "error", err)
+				// Persistence failures and ambiguous broadcasts must not be
+				// silently retried on the next tick. In particular, a sender
+				// blocked after an uncertain broadcast would otherwise cause
+				// unrelated claims to be marked failed on subsequent ticks.
+				if ctx.Err() != nil {
+					return nil
+				}
+				w.log.Error("worker: stopping after batch error", "error", err)
+				return fmt.Errorf("worker batch stopped: %w", err)
 			}
 		}
 	}
 }
 
+// validateConfig rejects invalid runtime configuration instead of allowing a
+// zero/negative ticker interval to panic or a zero batch to silently stall.
+func (w *Worker) validateConfig() error {
+	if w.queue == nil {
+		return fmt.Errorf("worker queue is required")
+	}
+	if w.sender == nil {
+		return fmt.Errorf("worker sender is required")
+	}
+	if w.cfg.PollInterval <= 0 {
+		return fmt.Errorf("worker poll interval must be positive")
+	}
+	if w.cfg.BatchSize <= 0 {
+		return fmt.Errorf("worker batch size must be positive")
+	}
+	if w.cfg.MaxRetries <= 0 {
+		return fmt.Errorf("worker max retries must be positive")
+	}
+	return nil
+}
+
 // processBatch dequeues up to BatchSize claims and processes each one.
 func (w *Worker) processBatch(ctx context.Context) error {
+	if err := w.validateConfig(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	// Optional durable recovery: a crash or queue error after claim commit
 	// must not strand a received claim forever. SQLite performs a bounded,
 	// conditional transition and never requeues sending/terminal claims.
@@ -86,37 +127,99 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		RecoverReceivedClaims(context.Context, int) (int, error)
 	}); ok {
 		if _, err := recoverer.RecoverReceivedClaims(ctx, w.cfg.BatchSize); err != nil {
+			if w.metrics != nil {
+				w.metrics.IncWorkerBatchFailed()
+			}
 			return err
 		}
 	}
-	claims, err := w.queue.DequeueBatch(ctx, w.cfg.BatchSize)
-	if err != nil {
-		if w.metrics != nil {
-			w.metrics.IncWorkerBatchFailed()
+	// Reserve only the claim we are about to send. Reserving a whole batch
+	// would strand the unprocessed claims in `sending` if an Ack/Fail write
+	// fails, or if shutdown occurs between sends. Keep BatchSize as the
+	// maximum number of successful reservations per poll cycle.
+	for processed := 0; processed < w.cfg.BatchSize; processed++ {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		return err
-	}
-	if w.metrics != nil {
-		w.metrics.IncQueueDequeued(len(claims))
-	}
-
-	for _, claim := range claims {
+		// Prefer the atomic, single-inflight reservation supported by SQLite.
+		// Other queue implementations retain their existing interface.
+		var claims []domain.Claim
+		var err error
+		if exclusive, ok := w.queue.(interface {
+			DequeueOneForPayout(context.Context) ([]domain.Claim, error)
+		}); ok {
+			claims, err = exclusive.DequeueOneForPayout(ctx)
+		} else {
+			claims, err = w.queue.DequeueBatch(ctx, 1)
+		}
+		if err != nil {
+			if w.metrics != nil {
+				w.metrics.IncWorkerBatchFailed()
+			}
+			return err
+		}
+		if len(claims) == 0 {
+			break
+		}
+		if len(claims) != 1 {
+			return fmt.Errorf("worker queue returned %d claims for a single reservation", len(claims))
+		}
+		if w.metrics != nil {
+			w.metrics.IncQueueDequeued(1)
+		}
+		claim := claims[0]
+		if err := ctx.Err(); err != nil {
+			// Reservation succeeded, but no send was attempted. Release only
+			// this unsent reservation using a bounded cleanup context; the
+			// caller's context is already cancelled.
+			releaser, ok := w.queue.(interface {
+				ReleaseUnsentClaim(context.Context, string) error
+			})
+			if !ok {
+				return fmt.Errorf("claim %s reserved without a send; queue cannot release: %w", claim.ID, err)
+			}
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			releaseErr := releaser.ReleaseUnsentClaim(cleanupCtx, claim.ID)
+			cancel()
+			if releaseErr != nil {
+				return fmt.Errorf("release unsent claim %s after cancellation: %w", claim.ID, releaseErr)
+			}
+			return err
+		}
 		tx, sendErr := w.sender.Send(ctx, claim)
 		if sendErr != nil {
 			if w.metrics != nil {
 				w.metrics.IncQueueSendFailed()
 			}
 			w.log.Warn("worker: send failed", "claim_id", claim.ID, "error", sendErr)
-			if failErr := w.queue.Fail(ctx, claim.ID, sendErr.Error(), w.cfg.MaxRetries); failErr != nil {
+			// A broadcast RPC failure does not prove that the network rejected
+			// the signed transaction. Leave the claim in `sending` for manual
+			// or future hash-based reconciliation; never enqueue another payout.
+			if chain.IsBroadcastUncertain(sendErr) || chain.IsSenderBlocked(sendErr) {
+				return fmt.Errorf("claim %s requires on-chain reconciliation: %w", claim.ID, sendErr)
+			}
+			// The sender has already returned. Persist the outcome even when
+			// shutdown cancelled the request context. Never start another send.
+			persistCtx, persistCancel := context.WithTimeout(context.WithoutCancel(ctx), postSendPersistenceTimeout)
+			failErr := w.queue.Fail(persistCtx, claim.ID, sendErr.Error(), w.cfg.MaxRetries)
+			persistCancel()
+			if failErr != nil {
 				w.log.Error("worker: fail claim", "claim_id", claim.ID, "error", failErr)
+				return fmt.Errorf("persist failure for claim %s: %w", claim.ID, failErr)
 			}
 			continue
 		}
-		if ackErr := w.queue.Ack(ctx, claim.ID, tx); ackErr != nil {
+		// A successful RPC send must be acknowledged even if shutdown
+		// cancelled ctx while the RPC was in flight. Bound this cleanup.
+		persistCtx, persistCancel := context.WithTimeout(context.WithoutCancel(ctx), postSendPersistenceTimeout)
+		ackErr := w.queue.Ack(persistCtx, claim.ID, tx)
+		persistCancel()
+		if ackErr != nil {
 			if w.metrics != nil {
 				w.metrics.IncQueueAckFailed()
 			}
 			w.log.Error("worker: ack claim", "claim_id", claim.ID, "error", ackErr)
+			return fmt.Errorf("persist acknowledgement for claim %s: %w", claim.ID, ackErr)
 		}
 		if w.metrics != nil {
 			w.metrics.IncQueueSendSucceeded()

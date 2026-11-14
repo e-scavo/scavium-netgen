@@ -1,10 +1,13 @@
 package chain
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"math/big"
+	"sync"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -12,6 +15,39 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 )
+
+// BroadcastUncertainError means the RPC returned an error after submission was
+// attempted. The transaction may already be in the mempool. Retrying the claim
+// without reconciling this hash could transfer funds twice.
+type BroadcastUncertainError struct {
+	Hash  common.Hash
+	Cause error
+}
+
+func (e *BroadcastUncertainError) Error() string {
+	return fmt.Sprintf("transaction broadcast outcome uncertain (hash %s): %v", e.Hash.Hex(), e.Cause)
+}
+func (e *BroadcastUncertainError) Unwrap() error { return e.Cause }
+
+// IsBroadcastUncertain identifies submission errors even when wrapped.
+func IsBroadcastUncertain(err error) bool {
+	var uncertain *BroadcastUncertainError
+	return errors.As(err, &uncertain)
+}
+
+// SenderBlockedError indicates that an earlier broadcast is still unresolved.
+// It is not an ordinary send failure: retrying this claim through a queue
+// failure transition could dead-letter a valid payment.
+type SenderBlockedError struct{ Hash common.Hash }
+
+func (e *SenderBlockedError) Error() string {
+	return fmt.Sprintf("sender blocked pending reconciliation of uncertain transaction %s", e.Hash.Hex())
+}
+
+func IsSenderBlocked(err error) bool {
+	var blocked *SenderBlockedError
+	return errors.As(err, &blocked)
+}
 
 var _ domain.Sender = (*EthSender)(nil)
 var _ domain.Sender = (*DryRunSender)(nil)
@@ -29,6 +65,12 @@ type GasPolicy struct {
 	MinGasPrice *big.Int
 }
 
+// SignedTransactionJournal durably records a signed transaction before the
+// first network submission. A failed write must prevent the broadcast.
+type SignedTransactionJournal interface {
+	PrepareSignedTransaction(context.Context, string, common.Hash, []byte, uint64, common.Address, int64) error
+}
+
 // EthSender implements domain.Sender by submitting real transactions to an EVM node.
 type EthSender struct {
 	client    ChainClient
@@ -36,6 +78,12 @@ type EthSender struct {
 	chainID   int64
 	nonceMgr  *NonceManager
 	gasPolicy GasPolicy
+	journal   SignedTransactionJournal
+	// sendMu serializes nonce reservation, signing and broadcasting for this sender.
+	sendMu sync.Mutex
+	// uncertainHash blocks all further payouts after an ambiguous RPC broadcast.
+	// It is intentionally never cleared automatically.
+	uncertainHash common.Hash
 }
 
 // NewEthSender creates a sender that signs and broadcasts transactions.
@@ -50,13 +98,53 @@ func NewEthSender(client ChainClient, signer Signer, chainID int64, policy GasPo
 	}
 }
 
+// SetJournal enables fail-closed durable pre-broadcast recording.
+// Configure before the sender is started; never mutate it concurrently.
+func (s *EthSender) SetJournal(j SignedTransactionJournal) { s.journal = j }
+
 // Send builds, signs and broadcasts a legacy ETH value-transfer transaction for claim.
 // It applies the configured gas floor, checks the faucet balance before sending,
 // and resets the nonce manager on any send error.
 func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transaction, error) {
+	s.sendMu.Lock()
+	defer s.sendMu.Unlock()
+	if s.uncertainHash != (common.Hash{}) {
+		return domain.Transaction{}, &SenderBlockedError{Hash: s.uncertainHash}
+	}
+	// Never sign a malformed payment, even if a claim reached the queue through
+	// an older persistence path. A negative value can produce invalid RLP and
+	// an ERC20 value wider than uint256 would otherwise be silently truncated.
+	if claim.AmountWei == nil || claim.AmountWei.Sign() <= 0 || claim.AmountWei.BitLen() > 256 {
+		return domain.Transaction{}, fmt.Errorf("claim amount must be positive and fit uint256")
+	}
+	if claim.Address == (common.Address{}) {
+		return domain.Transaction{}, fmt.Errorf("claim recipient address is required")
+	}
+	if claim.TokenType != "" && claim.TokenType != domain.TokenTypeNative && claim.TokenType != domain.TokenTypeERC20 {
+		return domain.Transaction{}, fmt.Errorf("unsupported claim token type %q", claim.TokenType)
+	}
+	// Reject invalid configuration and ERC20 metadata before any RPC or nonce
+	// reservation. In particular, a zero token address must never be broadcast.
+	if s.chainID <= 0 {
+		return domain.Transaction{}, fmt.Errorf("chain ID must be positive")
+	}
+	if s.gasPolicy.MinGasPrice != nil && s.gasPolicy.MinGasPrice.Sign() < 0 {
+		return domain.Transaction{}, fmt.Errorf("minimum gas price must not be negative")
+	}
+	if claim.TokenType == domain.TokenTypeERC20 && claim.TokenAddress == (common.Address{}) {
+		return domain.Transaction{}, fmt.Errorf("ERC20 token address is required")
+	}
+	// The endpoint may change networks after startup validation (e.g. RPC
+	// failover behind a proxy). Check it again before reserving a nonce.
+	if err := ValidateChainID(ctx, s.client, s.chainID); err != nil {
+		return domain.Transaction{}, fmt.Errorf("preflight chain ID: %w", err)
+	}
 	gasPrice, err := s.client.SuggestGasPrice(ctx)
 	if err != nil {
 		return domain.Transaction{}, fmt.Errorf("suggest gas price: %w", err)
+	}
+	if gasPrice == nil || gasPrice.Sign() <= 0 {
+		return domain.Transaction{}, fmt.Errorf("node returned invalid gas price")
 	}
 	// Apply minimum gas price floor when configured.
 	if s.gasPolicy.MinGasPrice != nil && gasPrice.Cmp(s.gasPolicy.MinGasPrice) < 0 {
@@ -73,9 +161,6 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	txValue := claim.AmountWei
 	var txData []byte
 	if tokenType == domain.TokenTypeERC20 {
-		if claim.TokenAddress == (common.Address{}) {
-			return domain.Transaction{}, fmt.Errorf("ERC20 token address is required")
-		}
 		gasLimit = gasLimitERC20Transfer
 		txTo = claim.TokenAddress
 		txValue = big.NewInt(0)
@@ -88,6 +173,9 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	balance, err := s.client.BalanceAt(ctx, s.signer.Address(), nil)
 	if err != nil {
 		return domain.Transaction{}, fmt.Errorf("balance check: %w", err)
+	}
+	if balance == nil || balance.Sign() < 0 {
+		return domain.Transaction{}, fmt.Errorf("node returned invalid faucet balance")
 	}
 	gasCost := new(big.Int).Mul(gasPrice, new(big.Int).SetUint64(gasLimit))
 	required := new(big.Int).Set(gasCost)
@@ -117,12 +205,66 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 
 	signed, err := s.signer.Sign(rawTx, s.chainID)
 	if err != nil {
+		// Next already advanced the local nonce. Re-seed from the node after
+		// a signing failure so the next claim cannot skip a nonce.
+		s.nonceMgr.Reset()
 		return domain.Transaction{}, fmt.Errorf("sign tx: %w", err)
 	}
+	if signed == nil {
+		s.nonceMgr.Reset()
+		return domain.Transaction{}, fmt.Errorf("sign tx: signer returned nil transaction")
+	}
 
+	// A signer is an external trust boundary. Never broadcast a transaction
+	// whose economic intent or nonce was changed by the signing implementation.
+	// Comparing the unsigned payload also supports hardware/remote signers.
+	if signed.Nonce() != rawTx.Nonce() || signed.Gas() != rawTx.Gas() ||
+		signed.GasPrice().Cmp(rawTx.GasPrice()) != 0 ||
+		signed.Value().Cmp(rawTx.Value()) != 0 ||
+		(signed.To() == nil) != (rawTx.To() == nil) ||
+		(signed.To() != nil && *signed.To() != *rawTx.To()) ||
+		!bytes.Equal(signed.Data(), rawTx.Data()) ||
+		signed.Type() != rawTx.Type() {
+		s.nonceMgr.Reset()
+		return domain.Transaction{}, fmt.Errorf("sign tx: signer changed transaction payload")
+	}
+	if signed.Protected() {
+		if signed.ChainId().Cmp(big.NewInt(s.chainID)) != 0 {
+			s.nonceMgr.Reset()
+			return domain.Transaction{}, fmt.Errorf("sign tx: signer returned wrong chain ID")
+		}
+		// A protected signature must be recoverable and belong to the configured
+		// faucet. A remote signer can otherwise return an economically identical
+		// transaction signed by an unrelated account.
+		from, recoverErr := types.Sender(types.LatestSignerForChainID(big.NewInt(s.chainID)), signed)
+		if recoverErr != nil || from != s.signer.Address() {
+			s.nonceMgr.Reset()
+			return domain.Transaction{}, fmt.Errorf("sign tx: signature does not match faucet address")
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		// Cancellation before the broadcast is unambiguously safe to retry.
+		s.nonceMgr.Reset()
+		return domain.Transaction{}, fmt.Errorf("broadcast cancelled before submission: %w", err)
+	}
+
+	if s.journal != nil {
+		encoded, encodeErr := signed.MarshalBinary()
+		if encodeErr != nil {
+			s.nonceMgr.Reset()
+			return domain.Transaction{}, fmt.Errorf("encode signed transaction: %w", encodeErr)
+		}
+		if err := s.journal.PrepareSignedTransaction(ctx, claim.ID, signed.Hash(), encoded, nonce, s.signer.Address(), s.chainID); err != nil {
+			// No RPC submission occurred. Do not send when durable recording fails.
+			s.nonceMgr.Reset()
+			return domain.Transaction{}, fmt.Errorf("persist signed transaction before broadcast: %w", err)
+		}
+	}
 	if err := s.client.SendTransaction(ctx, signed); err != nil {
-		s.nonceMgr.Reset() // force re-sync on next attempt
-		return domain.Transaction{}, fmt.Errorf("send transaction: %w", err)
+		// The RPC may have accepted the transaction. Do not re-seed the
+		// nonce or submit any more payouts until operator reconciliation.
+		s.uncertainHash = signed.Hash()
+		return domain.Transaction{}, &BroadcastUncertainError{Hash: signed.Hash(), Cause: err}
 	}
 
 	now := time.Now().UTC()

@@ -865,8 +865,8 @@ func TestDequeueBatchTransitionsToSending(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dequeue: %v", err)
 	}
-	if len(batch) != 2 {
-		t.Fatalf("batch len = %d, want 2", len(batch))
+	if len(batch) != 1 {
+		t.Fatalf("batch len = %d, want 1 (serialized payout lane)", len(batch))
 	}
 
 	for _, c := range batch {
@@ -879,13 +879,16 @@ func TestDequeueBatchTransitionsToSending(t *testing.T) {
 		}
 	}
 
-	// Third claim should still be queued.
+	// A legacy caller must not reserve another claim while previous claims
+	// remain in sending, even when the signed journal is empty.
 	remaining, err := store.DequeueBatch(context.Background(), 10)
-	if err != nil {
-		t.Fatalf("second dequeue: %v", err)
+	if err == nil || len(remaining) != 0 {
+		t.Fatalf("second dequeue bypassed sending barrier: %v %v", remaining, err)
 	}
-	if len(remaining) != 1 || remaining[0].ID != "q3" {
-		t.Fatalf("remaining = %v", remaining)
+	for _, c := range batch {
+		if err := store.ReleaseUnsentClaim(context.Background(), c.ID); err != nil {
+			t.Fatalf("release %s: %v", c.ID, err)
+		}
 	}
 }
 

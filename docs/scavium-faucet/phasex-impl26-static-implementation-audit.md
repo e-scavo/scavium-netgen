@@ -474,3 +474,337 @@ The SQLite transactional writer compares token type, token contract address, dec
 - El worker intenta recuperar en lotes los claims `received` cuando el store ofrece `RecoverReceivedClaims`, antes de desencolar. SQLite aplica una transición condicional y acotada `received` → `queued`, sin modificar estados de envío o terminales.
 - Regresión SQLite `recover_received_iter60_test.go`: lotes, reintentos y preservación de estados terminales/en proceso. Se ajusta el test previo que esperaba rechazo ante fallo de encolado.
 - **Pendiente de validación:** Go 1.24, `go test`, `-race`, integración de fallos reales de base de datos y recuperación tras reinicio. El fallback de QueueStore sin capacidad de recuperación no garantiza recuperación durable.
+
+### Iteración 61 — reserva condicional de dequeue (implementación 26)
+
+El dequeue SQLite ahora requiere `status = queued` en cada actualización a
+`sending` y comprueba que exactamente una fila haya cambiado. Si la reserva
+no se concreta, la transacción se revierte y no se entrega ningún claim al
+sender. Se incorpora regresión con un trigger que impide la actualización
+para demostrar que no se despacha un claim sin reserva, y que puede
+recuperarse tras retirar el impedimento. Esta barrera reduce la posibilidad
+de doble despacho ante carreras de estado, pero **no garantiza exactamente
+una transferencia on-chain**: siguen pendientes reconciliación de envíos
+ambiguos, recuperación de `sending` tras reinicio, y pruebas de integración
+multitrabajador. Validar con Go 1.24, tests completos y race antes de aplicar.
+
+### Iteración 62 — transición de fallo y reintento
+
+- `SQLite.Fail` utiliza una actualización condicional atómica de `sending` a `queued`/`failed`, con incremento del contador dentro de SQLite. Rechaza estados distintos de `sending`, ausencias y configuraciones de máximo de reintentos no positivas.
+- La programación del próximo intento se calcula dentro de la misma sentencia. `DequeueBatch` compara fechas mediante `julianday` para evitar ordenamientos lexicográficos inconsistentes entre marcas RFC3339Nano y marcas con precisión de milisegundos.
+- `fail_state_guard_iter62_test.go` verifica que una repetición del fallo no duplique reintentos ni reactive estados terminales.
+- Pendiente: pruebas Go 1.24 y race, conciliación de envíos ambiguos on-chain, y auditoría de rutas alternativas de cambio de estado.
+
+### Iteración 63 — propagación de errores persistentes del worker
+
+- `worker.processBatch` agrega los errores de persistencia de `Ack` y `Fail` y los devuelve al ciclo de procesamiento, en lugar de registrarlos únicamente en logs. Continúa procesando los demás claims del lote cuando el contexto permanece activo.
+- Antes de cada envío se verifica la cancelación del contexto para evitar iniciar nuevos envíos tras detener el worker.
+- `worker_persistence_iter63_test.go` cubre fallos de persistencia de ambas transiciones y cancelación antes de enviar.
+- Esto **no** resuelve la conciliación on-chain de envíos ambiguos ni habilita reintentos automáticos de claims en `sending`. Tests Go 1.24 y race pendientes.
+
+### Iteración 64 — validación de configuración y fallos de recuperación del worker
+
+- `Worker.Run` y `processBatch` rechazan configuraciones con intervalo, tamaño de lote o máximo de reintentos no positivos; se evita el panic de `time.NewTicker(0)` y la inactividad silenciosa de un lote de tamaño cero.
+- `processBatch` respeta cancelación antes de intentar recuperación/dequeue; los errores de recuperación durable ahora incrementan `workerBatchFailed`, igual que los errores de dequeue.
+- `worker_config_iter64_test.go` prueba rechazo temprano de configuraciones inválidas sin envío ni extracción de claims.
+- **Pendiente:** ejecutar Go 1.24/race; el ciclo de vida de claims ya reservados en `sending` durante una cancelación y la conciliación de transacciones ambiguas requieren diseño adicional antes de habilitar reintentos automáticos.
+
+### Iteración 65 — fail-stop del lote ante persistencia incierta
+
+- El worker deja de iniciar envíos adicionales del lote si falla la persistencia de `Ack` o `Fail`, en lugar de continuar tras el error de almacenamiento. Se mantiene el error explícito para observabilidad.
+- Se rechaza configuración con dependencias `QueueStore` o `Sender` ausentes antes de iniciar el ticker o extraer claims.
+- `worker_failstop_iter65_test.go` cubre el corte tras el primer envío en ambos tipos de fallo y dependencias faltantes.
+- **Limitación:** el dequeue ya pudo reservar más claims como `sending`; el corte evita nuevos envíos, pero esos claims reservados requieren reconciliación/recuperación controlada. Tampoco resuelve resultados RPC ambiguos. Pruebas Go 1.24 y race pendientes.
+
+### Iteración 66 — reserva de un claim por envío (implementación 26)
+
+- El worker deja de reservar anticipadamente un lote completo de claims en `sending`. En cada ciclo reserva un único claim mediante `DequeueBatch(ctx, 1)` y solo después de persistir su resultado solicita el siguiente, hasta `BatchSize`.
+- Ante error de `Ack` o `Fail`, los claims aún no extraídos permanecen en `queued` y no necesitan reconciliación por una reserva prematura.
+- `worker_single_reservation_iter66_test.go` cubre fallos de ambas persistencias, límite de lote y tamaño unitario de cada reserva.
+- **Limitación explícita:** el claim que ya se reservó sigue pudiendo quedar en `sending` tras un fallo de persistencia o una cancelación. No se reintenta automáticamente: falta reconciliación on-chain para evitar pagos duplicados. Tests Go 1.24/race pendientes.
+
+
+### Iteración 67 — Cancelación después de reserva y antes del envío
+
+El worker libera condicionalmente una reserva `sending` si el contexto se cancela después de `DequeueBatch` y antes de llamar a `Sender.Send`. SQLite implementa `ReleaseUnsentClaim` con transición atómica `sending -> queued`; el cleanup usa un contexto independiente y acotado de tres segundos. **No se libera ninguna reserva después de iniciar un envío**, porque el resultado on-chain puede ser ambiguo. Las colas alternativas que no implementan la capacidad devuelven un error explícito; quedan pendientes conciliación de envíos ambiguos y validación Go 1.24/race.
+
+### Iteración 68 — Persistencia acotada al cancelar durante el envío
+
+- Después de que `Sender.Send` retorna, el worker intenta persistir `Ack` o `Fail` mediante un contexto de limpieza independiente de la cancelación del proceso y limitado a tres segundos. Evita que una detención durante el RPC impida automáticamente registrar su resultado.
+- No inicia envíos adicionales después de la cancelación. Se agregan regresiones para éxito y error del sender con cancelación concurrente.
+- **Riesgo residual crítico:** un error RPC puede ser ambiguo (transacción aceptada por la red). El camino `Fail` preexistente puede programar un reintento; esta iteración no certifica idempotencia on-chain ni resuelve conciliación. No habilitar producción sin esa auditoría, tests Go 1.24 y race.
+
+### Iteración 69 — Broadcast RPC ambiguo: fail-closed sin reintentos
+
+- `EthSender` diferencia fallos previos al envío de errores devueltos por `SendTransaction`: estos últimos se encapsulan como `BroadcastUncertainError`, conservando hash de la transacción firmada y causa. Un error RPC después de intentar transmitir no prueba rechazo on-chain.
+- El worker detiene el lote ante esta condición, **no llama a `Fail` ni reencola** y conserva el claim en `sending` para conciliación. Los claims posteriores no se reservan. Se agregan regresiones de tipado y fail-stop.
+- **Pendiente crítico:** persistir el hash de intentos antes del broadcast, reconciliar contra nodo/receipts tras reinicios, distinguir rechazo definitivo, recuperar `sending` sin doble pago y ejecutar tests/race con Go 1.24. El hash incluido en el error/log no constituye almacenamiento durable. No habilitar producción.
+
+
+### Iteración 70 — guardas previas a la firma y transmisión
+Se valida en EthSender, antes de cualquier RPC, que el importe sea positivo y representable en uint256, que el destinatario no sea cero y que el tipo de token sea soportado. También se rechazan respuestas RPC inválidas de gas price o balance y políticas de gas negativas. Se agrega sender_input_guard_iter70_test.go. Esto no sustituye la persistencia previa al broadcast ni la conciliación de hashes; ambas siguen pendientes. Tests Go 1.24 y race pendientes.
+
+### Iteración 71 — Preflight ERC20 y recuperación de nonce ante fallo de firma
+
+- `EthSender.Send` valida `chainID`, política de gas y dirección ERC20 antes de acceder al RPC o reservar un nonce. Evita trabajo RPC y reserva de nonce para transferencias malformadas.
+- Si `Signer.Sign` falla o devuelve una transacción nula, el `NonceManager` se resetea y el siguiente intento vuelve a consultar el nonce del nodo. No se transmite una transacción no firmada o nula.
+- `sender_nonce_guard_iter71_test.go` agrega regresiones de fallo de firma y resembrado del nonce, además de rechazos pre-RPC.
+- **Pendiente crítico:** persistencia previa al broadcast y conciliación de transacciones inciertas; pruebas completas y race con Go 1.24. No habilitar producción.
+
+### Iteración 72 — Barrera fail-closed de broadcast ambiguo
+
+- `EthSender` serializa envíos por instancia y bloquea permanentemente nuevos pagos de esa instancia después de un `SendTransaction` ambiguo, preservando el hash en memoria. No resetea el nonce tras ese resultado.
+- Regresión `sender_uncertain_latch_iter72_test.go` comprueba que una segunda solicitud no vuelve a transmitir ni consulta un nuevo nonce, aunque el RPC se recupere.
+- **No es conciliación durable:** reiniciar el proceso elimina esta barrera en memoria. No habilitar producción hasta persistir intentos firmados antes de broadcast, reconciliar recibos y establecer coordinación entre procesos. Tests/race Go 1.24 pendientes.
+
+
+### Iteración 73 — Verificación del payload firmado
+
+El sender valida que el firmante no haya alterado destinatario, importe, nonce, gas, datos, tipo ni chain ID protegido. Ante una discrepancia reinicia el nonce local y no transmite. También comprueba cancelación antes de llamar al RPC de broadcast. Incluye regresiones del firmante alterado. Pendiente: pruebas Go 1.24/race y persistencia durable del intento firmado antes del broadcast; no se declara cerrada la conciliación on-chain.
+
+### Iteración 74 — fail-stop del ciclo completo del worker
+
+`Worker.Run` ya no registra y descarta los errores de `processBatch`: devuelve el error y detiene el ciclo de polling. Antes, un broadcast ambiguo detenía solamente el lote actual; en el siguiente tick podía reservar un segundo claim, y el sender bloqueado por la barrera de la iteración 72 devolvía un error ordinario, haciendo que el worker lo marcara `Fail` sin intentar enviarlo. La nueva regresión `worker_run_failclosed_iter74_test.go` cubre ese escenario y la detención ante fallo de persistencia de `Ack`. La cancelación solicitada del contexto sigue finalizando normalmente. Esta corrección no equivale a conciliación durable, ni habilita reintentos automáticos de `sending`.
+
+**Estado:** pruebas Go 1.24 y `-race` pendientes; no habilitar producción. El siguiente bloque crítico es el journal durable de intentos firmados previo al broadcast, reconciliación de receipts y coordinación multiproceso.
+
+### Iteración 75 — Identidad de la firma protegida y regresión de nonce
+
+- `EthSender` ahora recupera el emisor de una transacción con firma EIP-155 protegida y comprueba que coincida con la dirección del `Signer` configurado; si no coincide, rechaza antes del broadcast y reinicia el nonce local. Se agregan pruebas para firma válida y cuenta ajena.
+- Se corrige una prueba heredada de `chain_test.go` que esperaba reintentar automáticamente tras `SendTransaction` fallido, expectativa insegura e incompatible con la barrera fail-closed introducida en 69/72. Ahora exige ausencia de nuevos envíos y de reseeding tras un error RPC ambiguo.
+- **Limitación:** los firmantes de prueba antiguos que devuelven una transacción sin firma siguen permitidos por esta comprobación condicionada a `Protected()`; no equivale a exigir firma protegida en todos los caminos. Es necesario cerrar ese contrato y migrar los dobles de prueba. No resuelve el journal durable ni conciliación de `sending`. Tests Go 1.24/race pendientes.
+
+### Iteración 76 — guardia RPC y errores fail-closed
+- `EthSender.Send` revalida el `chainID` del endpoint antes de reservar nonce o firmar. Si el endpoint cambia de red, no transmite ni consume un nonce local.
+- `ValidateChainID` rechaza respuestas `nil` o fuera de `int64` sin panic ni conversión truncada.
+- El bloqueo del sender tras un broadcast incierto utiliza `SenderBlockedError` tipado; el worker lo trata como condición de conciliación, sin llamar `Fail` ni reencolar el claim.
+- Pruebas: cambio de red y recuperación, bloqueo tipado y respuesta RPC nula.
+- Pendiente crítico: journal firmado durable y conciliación después de reinicio, coordinación multiproceso y pruebas completas Go 1.24/race.
+
+### Iteration 77 — durable pre-broadcast journal (partial X.5)
+
+- Migration `011_signed_transaction_attempts.sql` stores signed transaction bytes,
+  hash, nonce, sender, and chain ID before RPC submission.
+- Production `EthSender` is configured with SQLite journal; a failed journal
+  write prevents broadcasting. The store refuses a new prepared transaction
+  while any prior prepared transaction remains unresolved.
+- SQLite `Ack` atomically marks the prepared attempt resolved with the claim
+  transition to `sent`. On startup, production refuses to start with an
+  unresolved signed attempt, preventing silent retry after a crash.
+- **Not yet a full reconciliation service:** operator investigation and
+  controlled reconciliation of receipts/mempool/nonce remain pending. Do not
+  manually clear journal rows without verifying on-chain outcome.
+- The journal currently serializes all outstanding prepared payouts globally;
+  concurrent processes must coordinate externally for robust availability.
+- Go >=1.24 compilation, unit/race tests, and full integration remain pending.
+
+### Iteration 78 — journal transition integrity
+
+- SQLite `Ack` now refuses to resolve a pending signed attempt unless the acknowledged transaction hash exactly matches the durable pre-broadcast hash. An empty or different hash is rejected transactionally.
+- `Fail` and `ReleaseUnsentClaim` cannot move a claim out of `sending` while an unresolved signed attempt exists, even if invoked by a future worker or operator path.
+- Regression tests cover mismatched/empty acknowledgement hashes and both unsafe requeue transitions.
+- This is fail-closed integrity hardening, **not** automatic chain reconciliation. Receipt lookup, nonce confirmation, crash recovery, multiprocess coordination and Go 1.24/race validation remain outstanding.
+
+### Iteration 79 — watcher/store journal fail-closed reconciliation guard
+
+- `ListStuckSending` excludes claims with unresolved durable signed attempts. The watcher must never automatically recycle a possibly broadcast payout based on a timeout alone.
+- `FailTransaction` rejects attempts to fail a claim with an unresolved signed attempt, even if invoked directly outside the watcher. It also requires an eligible `sending`/`sent` claim transition rather than silently succeeding for absent or terminal claims.
+- Regression verifies that a journaled `sending` claim is neither exposed for timeout recovery nor transitioned to `failed` by the watcher path.
+- **Still pending:** actual receipt-based reconciliation of durable attempts, durable recovery after restart, multiprocess nonce ownership and Go >=1.24 functional/race verification.
+
+### Incremental 80 — read-only signed transaction evidence
+
+`chain.InspectSignedAttempt` validates the persisted raw signed transaction,
+its recorded hash, protected chain ID, current RPC chain ID, and the receipt's
+hash/block/confirmation count. It distinguishes unmined (receipt NotFound),
+insufficiently confirmed, confirmed successful, and confirmed reverted results.
+All other RPC errors and malformed receipts fail closed. This is a read-only
+building block; it deliberately does **not** resolve the journal, unblock
+startup, requeue claims, or infer that a missing receipt permits rebroadcast.
+The durable reconciliation state machine and operator workflow remain open.
+
+### Iteration 81 — durable attempt enumeration and read-only reconciliation reports
+
+- `sqlite.ListUnresolvedSignedAttempts` enumerates every unresolved journal entry deterministically, returning claim ID, hash, signed bytes, nonce, sender and chain ID. Malformed journal records fail closed rather than silently disappearing from the operator view.
+- `chain.InspectDurableAttempts` produces one read-only inspection result per signed attempt, preserving per-attempt RPC and validation errors. Missing receipts, insufficient confirmations, and RPC errors **never** authorize retry or automatic release.
+- Regression tests cover journal preservation, malformed evidence, missing receipts, hash mismatch, and RPC failure.
+- **Still pending:** an operator-facing reconciliation workflow with canonical-chain verification and durable state transitions, multiprocess nonce coordination, and Go 1.24 test/race/build execution. The startup guard remains intentionally fail-closed for unresolved attempts.
+
+### Iteracion 82 - puente de inspeccion durable (solo lectura)
+
+- Se incorpora `chain.InspectJournal` con contrato `SignedAttemptSource`, validando hash/chain ID mediante `InspectSignedAttempt` y adicionalmente nonce y firmante recuperado de la transaccion EIP-155 contra los metadatos del journal.
+- `sqlite.Store.InspectUnresolvedSignedTransactions` adapta el listado durable existente a la inspeccion RPC sin modificar `requests`, `transactions` ni `signed_transaction_attempts`.
+- La ausencia de receipt, las confirmaciones insuficientes, una reversion y cualquier error de RPC o de integridad **no autorizan reintentos ni liberacion de claims**. Los errores por intento se preservan en el reporte; un error al leer el journal aborta la inspeccion.
+- Se agregan pruebas de nonce/firma incongruentes y error de lectura del journal.
+- **Pendiente critico:** transiciones atomicas por evidencia confirmada, politica de reversion, recuperacion en arranque, coordinacion multiproceso y ejecucion de tests con Go >=1.24. No usar en produccion.
+
+### Iteracion 83 - resolucion atomica con evidencia confirmada
+
+Se incorpora `Store.ResolveConfirmedSignedAttempt` como transicion explicita y atomica de `sending` a `confirmed` para un intento firmado. Requiere evidencia de receipt exitoso con confirmaciones, hash identico al journal, bytes firmados validos, nonce, red y firmante consistentes; inserta la transaccion y resuelve el journal en una sola transaccion SQLite. No reencola ni retransmite y rechaza resoluciones duplicadas. La inspeccion RPC ahora expone `GasUsed` del receipt. Pruebas nuevas cubren evidencia insuficiente, hash diferente, confirmacion exitosa y duplicados.
+
+**Limitacion importante:** el metodo recibe evidencia ya inspeccionada por el llamador; todavia no existe orquestador automatico que verifique la evidencia en el mismo flujo y gestione reinicios, reorgs y concurrencia multiproceso. No se habilita el arranque automatico ante intentos pendientes. La validacion Go 1.24 y race sigue pendiente.
+
+
+### Incremental 84 — conciliación conservadora orquestada
+
+`Store.ReconcileConfirmedSignedTransactions` conecta la lectura del journal, la inspección RPC y la resolución SQLite de transacciones exitosas con confirmaciones suficientes. Nunca reenvía transacciones ni libera claims sin evidencia. Los receipts ausentes, insuficientemente confirmados o revertidos permanecen pendientes. Los errores de inspección o persistencia interrumpen el pase y conservan el journal. **Pendiente:** integración operativa en startup/servicio, resolución de reverts y reorgs, coordinación multiproceso y pruebas Go 1.24/race.
+
+### Incremental 85 — conciliación conservadora en el arranque
+
+El arranque live ahora ejecuta `ReconcileConfirmedSignedTransactions` antes de evaluar
+el bloqueo por intentos firmados sin resolver. Solo los receipts exitosos con el
+umbral configurado de confirmaciones pueden resolverse transaccionalmente. Si
+la inspección RPC falla, el journal está corrupto, el receipt no existe, hay
+confirmaciones insuficientes o la transacción fue revertida, el arranque falla
+cerrado sin retransmitir ni liberar claims. Esta integración no sustituye las
+pruebas de integración con nodo, reinicios, reorgs o coordinación multiproceso.
+
+### Iteración 86 — regresiones de conciliación durable
+
+- Pruebas integradas con SQLite y RPC simulado para la secuencia `receipt ausente → confirmaciones insuficientes → confirmado → segunda conciliación idempotente`, sin retransmisión.
+- Prueba de transacción revertida: el claim sigue en `sending`, sin reencolado ni retransmisión automática.
+- `InspectSignedAttempt` rechaza umbral de confirmaciones cero y estados de receipt desconocidos; la conciliación no puede tratar evidencia inválida como confirmación.
+- En errores parciales, el resumen de conciliación cuenta también los intentos todavía no procesados como pendientes, evitando una falsa percepción de resolución completa.
+- La ejecución de tests y race continúa pendiente de Go >=1.24 y de validación en entorno de desarrollo; la coordinación multiproceso y la política de reorgs siguen abiertas.
+
+## Incremental 87 — canonical receipt guard
+
+The production `chain.Client` now exposes `HeaderByNumber` and `InspectSignedAttempt` compares the receipt's block hash to the canonical header at the receipt block height before returning confirmation evidence. A missing/mismatched header or RPC error fails closed. This guards against accepting an already orphaned receipt. Legacy test doubles without `CanonicalHeaderClient` retain their prior behavior; production integrations must use a canonical-header-capable client. This is not finality: a reorganization may occur after inspection and before the SQLite commit. A stronger finality policy and revalidation immediately before resolution remain outstanding. Tests were added but could not be executed with the available Go 1.23 toolchain (module requires Go 1.24).
+
+### Incremental 88 — canonical RPC required for durable reconciliation
+
+The SQLite reconciliation entrypoint now fails closed when the supplied RPC client does not implement canonical header lookup. Previously the optional interface could silently skip canonical verification in reconciliation, even though production normally supported it. Integration RPC fixtures now supply a matching canonical header; a regression test covers a client without this capability. This does not guarantee absolute finality or resolve multiprocess coordination. Go tests and race tests remain pending execution with Go >= 1.24.
+
+### Incremental 89 — Revalidación previa a persistencia
+
+El reconciliador vuelve a cargar el intento firmado desde el journal y repite
+la inspección RPC/cadena canónica inmediatamente antes de resolverlo en SQLite.
+Si la segunda inspección pierde el receipt, cambia el bloque o no confirma el
+mismo hash, se interrumpe sin modificar el claim ni habilitar retransmisión.
+Se añadió una prueba de regresión para una desaparición del receipt entre ambas
+lecturas. Esto reduce la ventana de reorg, pero no proporciona finalidad
+absoluta ni coordinación multiproceso; esos riesgos siguen abiertos.
+
+### Incremental 90 — Invariante SQLite multiproceso para journal pendiente
+
+La migración `012_single_unresolved_signed_attempt.sql` incorpora un índice
+único parcial sobre una expresión constante para que **la propia base SQLite**
+impida más de un intento firmado sin resolver, incluso si dos procesos superan
+simultáneamente la comprobación previa de `PrepareSignedTransaction`.
+El índice permite preparar otro intento únicamente después de resolver el
+anterior. La migración falla de manera segura si ya existen varios intentos
+pendientes: se requiere inspección manual de los datos, nunca eliminar registros
+para forzarla. Se agregó una prueba que inserta directamente en la base para
+verificar la restricción y su liberación tras resolver un intento. Esto NO
+constituye un coordinador multiproceso completo: siguen pendientes la elección
+de worker, la asignación durable de nonces y la política de finalidad/reorgs.
+Las pruebas Go y race siguen pendientes en un entorno con Go >= 1.24.
+
+### Incremental 91 — canonical receipt identity across reconciliation reads
+
+The second receipt inspection now compares the **canonical block hash** as well
+as block height and transaction hash. A same-height chain reorganization can
+replace a block without changing its height, so height-only comparison was
+insufficient. The new regression test simulates two individually canonical
+receipts at the same height but in different blocks, and requires the journal
+and claim to remain unresolved. Receipt block numbers outside uint64 range are
+also rejected before conversion. These checks do not provide absolute finality
+or a distributed worker lease; those remain pending. Functional Go tests and
+race tests must be run with the repository-required Go 1.24+ toolchain.
+
+### Incremental 92 — guardia de reserva de claims
+
+`sqlite.Store.DequeueBatch` comprueba dentro de la transacción de reserva que no exista ningún intento firmado sin resolver. Si existe, retorna `ErrUnresolvedSignedTransaction` sin reservar otro claim; si el journal no puede consultarse, falla cerrado. La protección complementa el índice único parcial de la migración 012: evita reservar trabajo adicional que no podría enviarse con seguridad mientras persista evidencia ambigua. Se agregaron pruebas de bloqueo, liberación posterior a resolución y journal inaccesible. No reemplaza una estrategia de leasing de workers ni coordinación durable de nonces.
+
+### Incremental 93 — pre-broadcast journal signature integrity
+
+`PrepareSignedTransaction` now decodes the signed EVM transaction and validates its
+hash, nonce, EIP-155 protected chain ID and cryptographically recovered sender
+before persisting the irreversible pre-broadcast journal entry. Regression
+fixtures now use real signed transactions; malformed inputs must not create
+unresolved journal rows. This does not replace multi-process nonce ownership,
+reorg finality policy or runtime integration acceptance.
+
+### Incremental 94 — integridad de lectura del journal firmado
+
+La enumeración de intentos pendientes ahora valida criptográficamente cada fila
+persistida (bytes, hash, nonce, chain ID protegido y dirección del firmante)
+antes de devolverla al reconciliador. Una alteración de cualquiera de esos
+campos detiene la inspección; no se trata como ausencia de receipt. La lectura
+individual rechaza también hashes textuales malformados, evitando la conversión
+permisiva a `common.Hash`. Se añadieron pruebas de corrupción por campo.
+Esta medida no resuelve por sí sola el leasing multiproceso ni la finalidad
+posterior a confirmación; sigue pendiente la suite Go/race en entorno >=1.24.
+
+### Iteración 95 — reserva exclusiva para worker
+
+El worker usa `DequeueOneForPayout` cuando la cola SQLite lo soporta. La reserva
+es un único `UPDATE ... RETURNING` con condiciones SQL que impiden reservar
+otro claim si existe alguno en `sending` o un intento firmado sin resolver.
+El contrato histórico `DequeueBatch` se conserva para compatibilidad, pero
+no debe emplearse como camino de envío multiproceso. La reserva no incluye
+un lease temporal: un `sending` abandonado permanece bloqueado hasta que un
+operador determine de forma segura si hubo broadcast. No se habilita reintento
+ni retransmisión automática. Esta garantía es por archivo SQLite compartido;
+no coordina diferentes bases ni otros emisores externos con la misma clave.
+
+### Iteration 96 — independent SQLite connection-pool concurrency verification (X.5)
+
+Added `exclusive_payout_multiconnection_iter96_test.go`. Unlike the earlier iter95 test that wrapped the *same* `sql.DB`, this regression opens two independent SQLite connection pools pointing at one on-disk database, races two `DequeueOneForPayout` calls, verifies exactly one `sending` reservation, and reopens a third independent store to check that the reservation survives restart. A separate regression removes the signed journal and asserts that reservation fails closed without mutating the queued claim. This round does **not** add process leases, nonce coordination across separate databases, or recovery of abandoned `sending` claims. Tests are written but could not be executed here: Go 1.23.2 is installed and downloading the required Go 1.24 toolchain fails due unavailable DNS/network. Production deployment remains blocked on Go tests/race and broader PhaseX acceptance.
+
+### Iteraciones 97–98 — protección contra reencolado con historial firmado (X.5)
+
+`ReleaseUnsentClaim` ya no permite devolver a `queued` un claim que tenga
+**cualquier** fila en `signed_transaction_attempts`, aunque `resolved_at` no
+sea NULL. Un journal resuelto sigue siendo evidencia de un intento de pago;
+la condición anterior, limitada a filas no resueltas, podía reencolar un
+`Sending` inconsistente y autorizar un segundo envío. La condición SQL se
+comprueba dentro del mismo `UPDATE`, evitando una ventana entre consulta y
+mutación. La regresión `release_signed_history_iter97_test.go` cubre un
+journal resuelto y la liberación legítima de una reserva sin historial.
+
+La medida es deliberadamente fail-closed; no recupera automáticamente
+reservas abandonadas, no establece un lease multiproceso y no reemplaza la
+validación Go/race con el toolchain requerido. El contrato `DequeueBatch`
+continúa siendo heredado y no debe utilizarse para el payout multiproceso.
+
+### Incremental 99 — diagnostic and startup gate for stranded `sending` reservations
+
+- `ListStrandedSendingReservations` provides a **read-only**, deterministic inventory of all `sending` claims and whether each has *any* signed journal history, including resolved rows. Corrupt timestamps and missing journal tables fail closed. No method here releases or retransmits a payment.
+- Live application startup with the payout worker enabled now refuses to start when any `sending` reservation remains after signed-attempt reconciliation, including reservations with no journal entry. Absence of journal history **is not evidence that no transaction was broadcast** (e.g. legacy senders). Operator investigation is required.
+- The gate is a startup check, **not** a distributed lease or a complete multiprocess fencing mechanism. A concurrent process can still change state after this check. Do not deploy multiple live workers as a supported topology until fencing/nonce coordination is completed and tested.
+- Tests added for read-only inventory, signed-history classification and missing journal behavior; Go toolchain execution is still required for acceptance.
+
+### Iteración 100 — barrera del camino legado de reserva
+
+`DequeueBatch` ahora rechaza reservar nuevos claims si ya existe cualquier claim en `sending`, aun cuando el journal firmado esté vacío o resuelto. Esta comprobación se realiza en la misma transacción SQLite que la reserva. Evita que un consumidor legado eluda la exclusión del worker `DequeueOneForPayout`. Se agregó una prueba de regresión y se ajustó la prueba del journal resuelto: resolver el journal por sí solo no autoriza liberar una reserva `sending`. Esto **no** constituye leasing/fencing multiproceso ni prueba de ausencia de broadcast.
+
+### Incrementales 101–102 — Límite de lote de pagos
+
+Se corrigió `DequeueBatch`: una llamada con `n > 1` ahora reserva como máximo un claim. El bloqueo por reservas `sending` preexistentes no era suficiente: una sola llamada podía reservar múltiples claims dentro de su propia transacción. Se añadió regresión de lote grande y cruce con `DequeueOneForPayout`. **Pendiente ejecutar Go 1.24 y race; no habilitar producción.**
+
+### Incrementales 103–104 — Barrera de historial firmado en rutas de error
+
+- `Store.Fail` ya no permite reencolar ni marcar como fallido un claim `sending` si **existe cualquier intento firmado** para ese claim, incluso cuando el journal figura resuelto. La transición se protege en el mismo `UPDATE` SQLite. La ruta de error del worker no puede tratar un historial resuelto como prueba de que nunca hubo transmisión.
+- `Store.ListStuckSending` excluye todos los claims con historial firmado, no solamente los intentos sin resolver. El inventario general `ListStrandedSendingReservations` sigue mostrando estos casos para investigación manual.
+- Pruebas agregadas: `signed_history_retry_barrier_iter103_test.go` (fallo y dead-letter bloqueados con historial resuelto; fallo sin firma permitido; watcher no recibe casos con historial resuelto).
+- **Pendiente de aceptación:** ejecutar `go test`, `go test -race` y pruebas reales de reinicio y coordinación multiproceso con Go >=1.24. No asumir que un journal resuelto prueba finalización on-chain irreversible.
+
+### Incrementales 105–106 — Finalidad de recibos y barrera de fallo
+
+- El watcher aplica `MinConfirmations` tanto a recibos exitosos como revertidos; antes un recibo revertido podía marcar el claim fallido antes de alcanzar la profundidad requerida. La resta `currentBlock - txBlock` evita overflow de suma de alturas.
+- Rechaza alturas de bloque ausentes, negativas o fuera de `uint64`, y estados de recibo desconocidos, sin mutar el claim.
+- `FailTransaction` exige `sent` y no permite que un watcher marque fallida una reserva `sending` sin transacción reconocida; mantiene el bloqueo del journal firmado pendiente.
+- Nuevas pruebas: `watcher_finality_iter105_test.go` y `fail_transaction_sent_only_iter106_test.go`.
+- **Pendiente:** validación Go >=1.24, comprobación canónica de bloque en watcher, reorg después de confirmación, coordinación multiproceso y reconciliación de reservas abandonadas. Esta barrera no prueba finalidad absoluta.
+
+### Iterations 107-108 — watcher canonical receipt barrier
+
+The watcher now requires `CanonicalHeaderClient` and compares the receipt block hash with the canonical block header at the receipt height before confirming or failing any sent claim. Missing header capability, RPC errors, malformed headers, and mismatched hashes fail closed. Added regression coverage for successful and reverted noncanonical receipts. Go tests remain pending toolchain validation.
+
+### Iteraciones 109–110 — watcher: diagnóstico sin retransmisión y doble verificación canónica
+
+- El watcher deja de intentar cerrar/reencolar automáticamente reservas `sending` atascadas. La ausencia de historial firmado no demuestra que no se haya emitido un pago; se mantiene la reserva y se registra una advertencia para conciliación operativa.
+- Antes de persistir un recibo exitoso o revertido, vuelve a consultar el recibo y la cabecera canónica y exige consistencia de altura, hash, estado y gas. Esto reduce la ventana de reorg entre inspección y persistencia, pero **no** sustituye seguimiento posterior de finalidad ni garantiza atomicidad con la blockchain.
+- Se actualiza la prueba de reservas atascadas y se agrega una prueba de recibo que cambia durante la inspección.
+- Aceptación funcional pendiente: Go >=1.24, `go test`, `go test -race`, integración RPC y pruebas de reorganización real.

@@ -109,7 +109,18 @@ func (f *fakeChainForWatcher) TransactionReceipt(_ context.Context, txHash commo
 	if !ok || r == nil {
 		return nil, errNotMined
 	}
+	// Preserve explicit nonzero hashes so tests can simulate a reorg.
+	if r.BlockHash == (common.Hash{}) && r.BlockNumber != nil && r.BlockNumber.Sign() >= 0 {
+		copyReceipt := *r
+		copyReceipt.BlockHash = (&types.Header{Number: new(big.Int).Set(r.BlockNumber)}).Hash()
+		return &copyReceipt, nil
+	}
 	return r, nil
+}
+
+// The fake exposes deterministic canonical headers for watcher finality tests.
+func (f *fakeChainForWatcher) HeaderByNumber(_ context.Context, number *big.Int) (*types.Header, error) {
+	return &types.Header{Number: new(big.Int).Set(number)}, nil
 }
 
 func (f *fakeChainForWatcher) BlockNumber(_ context.Context) (uint64, error) {
@@ -237,7 +248,7 @@ func TestWatcherFailsRevertedTransaction(t *testing.T) {
 	}
 }
 
-func TestWatcherReconcileStuckClaims(t *testing.T) {
+func TestWatcherDoesNotAutoRequeueStuckClaims(t *testing.T) {
 	store := &fakeWatcherStore{
 		stuck: []domain.Claim{
 			{ID: "stuck1", Status: domain.ClaimStatusSending},
@@ -250,8 +261,8 @@ func TestWatcherReconcileStuckClaims(t *testing.T) {
 
 	w.reconcileStuck(context.Background())
 
-	if len(store.failed) != 2 {
-		t.Fatalf("reconciled = %d, want 2", len(store.failed))
+	if len(store.failed) != 0 {
+		t.Fatalf("stranded sending reservations must not be auto-failed: %v", store.failed)
 	}
 }
 

@@ -86,6 +86,49 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 		return nil, err
 	}
 
+	if !cfg.DryRun {
+		// Reconcile only receipts that are successful and sufficiently confirmed.
+		// Missing receipts, reverted transfers, RPC failures, and malformed journal
+		// evidence must never permit a second payment after restart.
+		if senderBundle.chainClient == nil {
+			_ = store.Close()
+			cancel()
+			return nil, fmt.Errorf("live payout startup requires a chain client for reconciliation")
+		}
+		if _, reconcileErr := store.ReconcileConfirmedSignedTransactions(ctx, senderBundle.chainClient, cfg.MinConfirmations); reconcileErr != nil {
+			_ = store.Close()
+			senderBundle.chainClient.Close()
+			cancel()
+			return nil, fmt.Errorf("signed transaction startup reconciliation failed: %w", reconcileErr)
+		}
+		// Never restart a payout worker while any signed attempt remains
+		// unresolved. Absence of a receipt is not proof of non-broadcast.
+		pending, pendingErr := store.UnresolvedSignedTransactionCount(ctx)
+		if pendingErr != nil || pending != 0 {
+			_ = store.Close()
+			if senderBundle.chainClient != nil {
+				senderBundle.chainClient.Close()
+			}
+			cancel()
+			return nil, fmt.Errorf("signed transaction startup reconciliation required (unresolved=%d): %v", pending, pendingErr)
+		}
+		// A claim left in sending without an unresolved journal may represent
+		// an interrupted reservation or a legacy broadcast. Never silently
+		// resume payouts while its provenance remains unknown. This check is
+		// read-only; operator investigation is required before any release.
+		if cfg.WorkerEnabled {
+			reservations, inspectErr := store.ListStrandedSendingReservations(ctx)
+			if inspectErr != nil || len(reservations) != 0 {
+				_ = store.Close()
+				senderBundle.chainClient.Close()
+				cancel()
+				return nil, fmt.Errorf("live payout startup blocked by sending reservations (count=%d): %v", len(reservations), inspectErr)
+			}
+		}
+		if liveSender, ok := senderBundle.sender.(*chain.EthSender); ok {
+			liveSender.SetJournal(store)
+		}
+	}
 	readService := faucet.NewPersistentReadService(cfg, store, store, store)
 	if cfg.TokenAutoApprove {
 		if reader, ok := senderBundle.chainClient.(chain.AuthorityReader); ok {

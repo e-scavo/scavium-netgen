@@ -35,6 +35,12 @@ type ChainClient interface {
 	BlockNumber(ctx context.Context) (uint64, error)
 }
 
+// CanonicalHeaderClient exposes block headers for canonical-chain verification.
+// Production RPC clients implement this optional capability.
+type CanonicalHeaderClient interface {
+	HeaderByNumber(ctx context.Context, number *big.Int) (*types.Header, error)
+}
+
 // ClosableChainClient is a chain client with an owned connection lifecycle.
 type ClosableChainClient interface {
 	ChainClient
@@ -162,6 +168,10 @@ func (c *Client) TransactionReceipt(ctx context.Context, txHash common.Hash) (*t
 	return c.ec.TransactionReceipt(ctx, txHash)
 }
 
+func (c *Client) HeaderByNumber(ctx context.Context, number *big.Int) (*types.Header, error) {
+	return c.ec.HeaderByNumber(ctx, number)
+}
+
 func (c *Client) BlockNumber(ctx context.Context) (uint64, error) {
 	return c.ec.BlockNumber(ctx)
 }
@@ -177,8 +187,8 @@ func ValidateChainID(ctx context.Context, client ChainClient, expected int64) er
 	if err != nil {
 		return fmt.Errorf("get chain id from node: %w", err)
 	}
-	if got.Int64() != expected {
-		return fmt.Errorf("chain ID mismatch: node reports %d, configured %d", got.Int64(), expected)
+	if got == nil || !got.IsInt64() || got.Int64() != expected {
+		return fmt.Errorf("chain ID mismatch: node reports %v, configured %d", got, expected)
 	}
 	return nil
 }
