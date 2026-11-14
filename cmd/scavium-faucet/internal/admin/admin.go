@@ -1742,6 +1742,30 @@ func (s *InMemoryAdminService) CreateToken(_ context.Context, req TokenRequest, 
 	s.auditLog.Append(AuditEntry{Action: "token_create", Actor: actor, Target: token.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)})
 	return token, nil
 }
+
+// verifiedTokenLocked derives authority binding from the registration decision,
+// not from mutable token metadata. Caller must hold s.mu.
+func (s *InMemoryAdminService) verifiedTokenLocked(id string) bool {
+	for _, reg := range s.tokenRegistrations {
+		if reg.TokenID == id && reg.Status == domain.TokenRegistrationApproved &&
+			(reg.Reason == "verified_owner_onchain" || reg.Reason == "verified_role_onchain") {
+			return true
+		}
+	}
+	return false
+}
+
+// activeTokenCampaignLocked prevents disabling a token with live campaigns.
+// Caller must hold s.mu.
+func (s *InMemoryAdminService) activeTokenCampaignLocked(id string) bool {
+	for _, campaign := range s.campaigns {
+		if campaign.TokenID == id && campaign.Enabled {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *InMemoryAdminService) UpdateToken(_ context.Context, id string, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error) {
 	req.ID = id
 	token, err := tokenFromRequest(req, s.now().UTC(), "admin")
@@ -1757,6 +1781,16 @@ func (s *InMemoryAdminService) UpdateToken(_ context.Context, id string, req Tok
 	if !ok {
 		return domain.FaucetTokenCatalogEntry{}, ErrNotFound
 	}
+	if s.verifiedTokenLocked(id) {
+		if token.Enabled || token.Type != previous.Type || token.Address != previous.Address ||
+			token.OwnerAddress != previous.OwnerAddress || token.Symbol != previous.Symbol ||
+			token.Name != previous.Name || token.Decimals != previous.Decimals {
+			return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+		}
+	}
+	if !token.Enabled && s.activeTokenCampaignLocked(id) {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
 	token.CreatedAt = previous.CreatedAt
 	token.UpdatedAt = s.now().UTC()
 	s.dynamicTokens[id] = token
@@ -1769,6 +1803,9 @@ func (s *InMemoryAdminService) DisableToken(_ context.Context, id string, actor 
 	token, ok := s.dynamicTokens[id]
 	if !ok {
 		return ErrNotFound
+	}
+	if s.activeTokenCampaignLocked(id) {
+		return ErrInvalidCampaign
 	}
 	token.Enabled = false
 	token.UpdatedAt = s.now().UTC()
