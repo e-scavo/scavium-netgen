@@ -249,3 +249,6 @@ Se detectó que la creación del claim y `ConsumeInvitationCode` eran dos operac
 **Correction:** `Store.ListEnabledFaucetTokens` reads all enabled tokens in deterministic ID order with a single SQLite SELECT statement. `PersistentReadService.runtimeTokens` prefers this optional capability, preserving static configuration precedence, and retains paginated fallback for non-SQLite catalog stores. A regression test covers more than 500 enabled entries, stable ordering, and disabled-token exclusion. The alternative paginated interface still lacks cross-page snapshot guarantees; this is an explicit compatibility limitation, not a certified equivalent behavior.
 
 **Validation:** source formatted with gofmt; test added but not executed because the local Go toolchain is 1.23.2 and this repository requires Go 1.24. No production deployment or runtime acceptance was performed.
+
+
+**Iteration 27 (idempotency identity isolation):** Existing idempotency keys now require the same address, token (when specified), campaign and invitation identity before returning an existing claim. SQLite's combined transactional writer also checks identity under the write lock; generic SQLite idempotent creation rejects mismatched reuse. Added regression for cross-address key reuse. Static inspection only; Go 1.24 build and tests pending.

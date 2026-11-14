@@ -1562,3 +1562,24 @@ func TestPersistentReadServiceDynamicTokenBudgetResolution(t *testing.T) {
 		t.Fatalf("runtime override = %v, err = %v; want 25", budget, err)
 	}
 }
+
+func TestPersistentReadServiceIdempotencyKeyCannotRevealOtherAddress(t *testing.T) {
+	store := openPersistentTestStore(t, "")
+	defer store.Close()
+	service := newPersistentTestService(t, store, persistentTestConfig(), persistentTestNow())
+	first, err := service.CreateClaim(context.Background(), ClaimRequest{Address: persistentTestAddress(), IdempotencyKey: "shared-key"})
+	if err != nil {
+		t.Fatalf("first claim: %v", err)
+	}
+	other := common.HexToAddress("0x00000000000000000000000000000000000000aa")
+	if other == persistentTestAddress() {
+		t.Fatal("test address collision")
+	}
+	got, err := service.CreateClaim(context.Background(), ClaimRequest{Address: other, IdempotencyKey: "shared-key"})
+	if !errors.Is(err, ErrClaimRejected) {
+		t.Fatalf("expected idempotency conflict, got claim=%+v err=%v", got, err)
+	}
+	if got.ID == first.ID {
+		t.Fatal("idempotency collision exposed another address claim")
+	}
+}

@@ -418,10 +418,19 @@ func (s *Store) CreateClaim(ctx context.Context, claim domain.Claim) (domain.Cla
 	return s.CreateClaimWithIdempotency(ctx, claim, "")
 }
 
+func sameIdempotentClaimIdentity(existing, requested domain.Claim) bool {
+	return existing.Address == requested.Address && existing.TokenID == requested.TokenID &&
+		strings.TrimSpace(existing.CampaignID) == strings.TrimSpace(requested.CampaignID) &&
+		strings.TrimSpace(existing.InvitationCode) == strings.TrimSpace(requested.InvitationCode)
+}
+
 func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Claim, idempotencyKey string) (domain.Claim, error) {
 	if idempotencyKey != "" {
 		existing, err := s.GetClaimByIdempotencyKey(ctx, idempotencyKey)
 		if err == nil {
+			if !sameIdempotentClaimIdentity(existing, claim) {
+				return domain.Claim{}, fmt.Errorf("idempotency key already used for a different claim")
+			}
 			return existing, nil
 		}
 		if !errors.Is(err, ErrNotFound) {
@@ -465,6 +474,9 @@ func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Cla
 		if idempotencyKey != "" {
 			existing, lookupErr := s.GetClaimByIdempotencyKey(ctx, idempotencyKey)
 			if lookupErr == nil {
+				if !sameIdempotentClaimIdentity(existing, claim) {
+					return domain.Claim{}, fmt.Errorf("idempotency key already used for a different claim")
+				}
 				return existing, nil
 			}
 		}
@@ -520,6 +532,9 @@ func (s *Store) CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim 
 				return domain.Claim{}, nil, "", fmt.Errorf("commit existing idempotent claim: %w", err)
 			}
 			committed = true
+			if !sameIdempotentClaimIdentity(existing, claim) {
+				return domain.Claim{}, nil, "idempotency_key_conflict", nil
+			}
 			return existing, big.NewInt(0), "", nil
 		}
 		if !errors.Is(err, ErrNotFound) {

@@ -361,3 +361,6 @@ Se elimina el fallback no atómico de presupuesto diario y se impide crear claim
 ### Iteration 26 static-audit follow-up
 
 SQLite runtime token catalog reads now use a single ordered SELECT snapshot rather than multiple offset-paginated reads. The legacy catalog-store interface retains paginated compatibility and does not guarantee a consistent snapshot across concurrent page changes. Compilation and acceptance testing remain outstanding.
+
+
+**Iteration 27 (idempotency identity isolation):** Existing idempotency keys now require the same address, token (when specified), campaign and invitation identity before returning an existing claim. SQLite's combined transactional writer also checks identity under the write lock; generic SQLite idempotent creation rejects mismatched reuse. Added regression for cross-address key reuse. Static inspection only; Go 1.24 build and tests pending.

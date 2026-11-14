@@ -553,6 +553,9 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		if store, ok := s.claims.(idempotentClaimStore); ok {
 			existing, err := store.GetClaimByIdempotencyKey(ctx, idempotencyKey)
 			if err == nil {
+				if !idempotentClaimMatchesRequest(existing, request) {
+					return ClaimResponse{}, claimError(ErrClaimRejected, "idempotency_key_conflict")
+				}
 				return claimResponse(existing, idempotencyKey), nil
 			}
 			if !errors.Is(err, domain.ErrNotFound) {
@@ -644,6 +647,9 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		return ClaimResponse{}, err
 	}
 	if created.ID != claim.ID {
+		if !idempotentClaimMatchesClaim(created, claim) {
+			return ClaimResponse{}, claimError(ErrClaimRejected, "idempotency_key_conflict")
+		}
 		return claimResponse(created, idempotencyKey), nil
 	}
 
@@ -659,6 +665,22 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		return ClaimResponse{}, err
 	}
 	return claimResponse(queued, idempotencyKey), nil
+}
+
+// Idempotency keys are only reusable for the original claim identity.
+// Never disclose a claim belonging to a different address or campaign.
+func idempotentClaimMatchesRequest(existing domain.Claim, request ClaimRequest) bool {
+	return existing.Address == request.Address &&
+		(strings.TrimSpace(request.TokenID) == "" || existing.TokenID == strings.TrimSpace(request.TokenID)) &&
+		strings.TrimSpace(existing.CampaignID) == strings.TrimSpace(request.CampaignID) &&
+		strings.TrimSpace(existing.InvitationCode) == strings.TrimSpace(request.InvitationCode)
+}
+
+func idempotentClaimMatchesClaim(existing, requested domain.Claim) bool {
+	return existing.Address == requested.Address &&
+		existing.TokenID == requested.TokenID &&
+		strings.TrimSpace(existing.CampaignID) == strings.TrimSpace(requested.CampaignID) &&
+		strings.TrimSpace(existing.InvitationCode) == strings.TrimSpace(requested.InvitationCode)
 }
 
 func (s *PersistentReadService) GetClaim(ctx context.Context, id string) (ClaimResponse, bool, error) {
@@ -688,6 +710,8 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 			return created, nil
 		case "campaign_budget_exceeded":
 			return domain.Claim{}, claimError(ErrDailyBudgetExceeded, "campaign_budget_exceeded")
+		case "idempotency_key_conflict":
+			return domain.Claim{}, claimError(ErrClaimRejected, "idempotency_key_conflict")
 		case "invalid_invitation_code", "invalid_campaign", "invalid_amount":
 			return domain.Claim{}, claimError(ErrClaimRejected, "invalid_campaign")
 		default:
