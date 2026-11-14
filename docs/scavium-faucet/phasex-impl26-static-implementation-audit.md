@@ -215,3 +215,11 @@ Se identificó que `RetryClaim` y `CancelClaim` actualizaban `requests` mediante
 - `runtimePolicyFromRequest` rejects duplicate token budget identifiers after trimming whitespace, preventing accidental overwrites.
 - Added `TestPersistentReadServiceDynamicTokenBudgetResolution` covering the dynamic budget and token-scoped runtime override. Test not executed: local Go toolchain is 1.23.2 and go.mod requires 1.24.
 - Static inspection only; no functional verification, production deployment, or wallet integration. The cumulative incremental must not yet be applied pending broader closure.
+
+### Iteración 22 — presupuesto de campañas y tokens: cierre seguro de almacenes alternativos
+
+**Hallazgo confirmado:** `PersistentReadService.createClaim` recurría a rutas de escritura que no verificaban el presupuesto de campaña cuando el almacén carecía de `combinedBudgetedClaimStore`. En el caso del presupuesto diario, el fallback `enforceDailyBudget` efectuaba lectura y escritura separadas, además de utilizar el importe del token por defecto y el presupuesto global, no necesariamente los del claim actual. Las solicitudes concurrentes podían superar los límites; una campaña podía omitir completamente su presupuesto.
+
+**Corrección:** si existe presupuesto de campaña positivo, se exige el escritor combinado atómico. Si existe presupuesto diario positivo, se exige un escritor atómico con alcance de token (salvo claims sin token ID, que admiten el escritor global atómico). Cuando no existe esa capacidad, se falla sin crear un claim; nunca se utiliza una comprobación no atómica de lectura seguida de escritura. Se añadieron pruebas de regresión que verifican que un almacén heredado no recibe escrituras al carecer de esas capacidades.
+
+**Alcance y limitaciones:** SQLite ya implementa el escritor combinado con `BEGIN IMMEDIATE`. No se ha ejecutado compilación Go 1.24 ni pruebas funcionales. Permanecen pendientes consistencia de presupuesto frente a actualizaciones concurrentes de políticas/campañas, paginación de catálogo con escrituras concurrentes, paridad de registros Wallet, autorización privilegiada y matriz HTTP/OpenAPI. No aplicar todavía.

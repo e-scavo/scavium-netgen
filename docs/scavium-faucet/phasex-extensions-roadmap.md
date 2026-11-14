@@ -349,3 +349,7 @@ SQLite runtime-policy set/clear audit details now use the previous policy read w
 #### Implementation audit iteration 21
 
 Dynamic token budget enforcement now resolves enabled catalog entries consistently with public token metadata; runtime token-specific and global overrides retain precedence. Runtime policy token identifiers are rejected if they collide after trimming. Regression coverage was added but remains unexecuted pending Go 1.24. Open closure items include budget concurrency, catalog snapshot consistency, alternative storage parity, authorization paths, and HTTP/OpenAPI verification.
+
+#### Auditoría acumulativa iteración 22 — fail-closed de presupuestos
+
+Se elimina el fallback no atómico de presupuesto diario y se impide crear claims con presupuesto de campaña cuando el almacén no dispone de escritura transaccional combinada. Los almacenes alternativos sin esas capacidades rechazan la operación en vez de omitir límites. Se añaden pruebas de regresión estáticas (pendientes de ejecución Go 1.24). Sigue abierto el cierre transversal de PhaseX y no debe aplicarse aún el incremental.

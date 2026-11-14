@@ -674,6 +674,13 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 		}
 	}
 
+	// A campaign budget must never be bypassed by a store that only supports
+	// daily-budget enforcement. Both limits must be checked with the insert
+	// under the same storage transaction.
+	if campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0 {
+		return domain.Claim{}, fmt.Errorf("atomic campaign budget enforcement unavailable")
+	}
+
 	if budget := dailyBudget; budget != nil && budget.Sign() > 0 {
 		dayStart, dayEnd := utcDayWindow(s.now())
 		if store, ok := s.claims.(tokenBudgetedClaimStore); ok {
@@ -686,19 +693,21 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 			}
 			return created, nil
 		}
-		if store, ok := s.claims.(budgetedClaimStore); ok {
-			created, used, exceeded, err := store.CreateClaimWithIdempotencyAndDailyBudget(ctx, claim, idempotencyKey, dayStart, dayEnd, copyBigInt(budget), dailyBudgetStatuses())
-			if err != nil {
-				return domain.Claim{}, err
+		// The legacy global-budget writer is only safe for an unscoped claim.
+		// Token-scoped claims cannot share its aggregate counter.
+		if strings.TrimSpace(claim.TokenID) == "" {
+			if store, ok := s.claims.(budgetedClaimStore); ok {
+				created, used, exceeded, err := store.CreateClaimWithIdempotencyAndDailyBudget(ctx, claim, idempotencyKey, dayStart, dayEnd, copyBigInt(budget), dailyBudgetStatuses())
+				if err != nil {
+					return domain.Claim{}, err
+				}
+				if exceeded {
+					return domain.Claim{}, dailyBudgetExceededError(used, copyBigInt(claim.AmountWei), copyBigInt(budget))
+				}
+				return created, nil
 			}
-			if exceeded {
-				return domain.Claim{}, dailyBudgetExceededError(used, copyBigInt(claim.AmountWei), copyBigInt(budget))
-			}
-			return created, nil
 		}
-		if err := s.enforceDailyBudget(ctx); err != nil {
-			return domain.Claim{}, err
-		}
+		return domain.Claim{}, fmt.Errorf("atomic token daily budget enforcement unavailable")
 	}
 
 	if idempotencyKey != "" {
