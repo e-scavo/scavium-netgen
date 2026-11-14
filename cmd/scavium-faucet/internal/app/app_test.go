@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -312,5 +313,29 @@ func TestWalletRuntimeUsesPendingNonceWhenAvailable(t *testing.T) {
 	}
 	if client.pendingNonceCalls != 1 || client.nonceCalls != 0 {
 		t.Fatalf("pending calls=%d nonce calls=%d, want pending only", client.pendingNonceCalls, client.nonceCalls)
+	}
+}
+
+// Iter132: a disabled worker is not an exemption from journal-integrity
+// failures, but it may leave a sending reservation untouched for investigation.
+func TestLivePayoutInspectionStartupPolicy132(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		worker      bool
+		sending     int
+		err         error
+		wantBlocked bool
+	}{
+		{"worker clean", true, 0, nil, false},
+		{"worker stranded", true, 1, nil, true},
+		{"disabled worker stranded", false, 1, nil, false},
+		{"disabled worker corrupt", false, 0, errors.New("journal corrupt"), true},
+		{"enabled worker corrupt", true, 0, errors.New("journal corrupt"), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := livePayoutInspectionBlocksWorker(tc.worker, tc.sending, tc.err); got != tc.wantBlocked {
+				t.Fatalf("blocked=%t, want %t", got, tc.wantBlocked)
+			}
+		})
 	}
 }

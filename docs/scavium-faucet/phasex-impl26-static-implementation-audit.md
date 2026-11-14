@@ -812,3 +812,273 @@ The watcher now requires `CanonicalHeaderClient` and compares the receipt block 
 ### Iteración 112 — corrección de pruebas y reparación de migración
 
 Se corrigió el parser de migraciones que omitía DDL precedido de comentarios SQL; se añadió la migración 013 para crear el índice único de journal firmado en bases donde 012 había sido marcada como aplicada sin ejecutarse. La reparación falla cerrada si hay múltiples intentos sin resolver. Se actualizaron fixtures de pruebas para token scope, transición de cola y exclusividad. Pruebas de Go 1.24/race pendientes de ejecución externa.
+
+### Iteraciones 113–116 — continuidad documental y diagnóstico de reservas (X.5)
+
+- **113:** corte documental de continuidad, sin cambios de runtime. Base completa verificada por el usuario: iter112, con `go test -count=1 ./... -timeout 300s` y `go test -race -count=1 ./... -timeout 300s` PASS. Esos resultados **no** certifican las iteraciones posteriores.
+- **114:** `InspectSendingRecoveryEvidence` incorpora inspección SQLite de solo lectura, en una transacción, de reservas `sending` y sus conteos de journal firmado. Clasifica ausencia de journal, journal sin resolver e historial resuelto; ninguna categoría habilita retry, release o broadcast. Se agregó runbook y regresiones.
+- **115:** la inspección rechaza journal firmado sin resolver fuera de `sending` (incluidos claims `queued` y `sent`), para evitar inventarios engañosamente limpios. No modifica el startup gate ni el worker.
+- **116:** se endurece el diagnóstico para fallar cerrado si detecta `resolved_at=''`, hash vacío, payload firmado vacío o múltiples intentos firmados sin resolver por claim. Se agregan regresiones de resolución vacía y payload vacío. Es una protección diagnóstica, **no** una transición de recuperación ni una validación criptográfica adicional del journal; la validación criptográfica existente permanece en su propio circuito.
+
+**Estado de aceptación:** 114–116 aún requieren ejecución de tests y race con Go >=1.24; no se declara build ni integración EVM completados. Pendientes prioritarios: recuperación probada sin doble pago, coordinación multiproceso/fencing/nonce entre emisores, reconciliación RPC/testchain, política de reorg posterior a confirmación y aceptación general de X.1–X.7. El ZIP incremental 116 es **acumulativo respecto de 114 y 115** y debe aplicarse sobre la base completa iter112/113, no sobre un árbol que ya tenga cambios divergentes en esos archivos.
+
+### Iteración 117 — consistencia mínima de metadatos del journal (X.5)
+
+La inspección de solo lectura de reservas `sending` ahora falla cerrada ante `sender_address` vacío, `prepared_at` vacío, `nonce` negativo/nulo o `chain_id` no positivo/nulo, además de los controles 114–116. Se agregan pruebas dirigidas por campo y comprobación de que no muta el claim. No valida firma, fecha semántica ni finalización on-chain; no habilita retransmisión. **Pendiente validar con Go >=1.24, race e integración RPC.** Esta iteración forma parte del ZIP acumulativo 114–117.
+
+### Iteraciones 118–119 — integridad del inventario de recuperación X.5
+
+- **118:** `InspectSendingRecoveryEvidence` rechaza más de una reserva `sending` en la misma base SQLite, porque contradice el contrato de reserva exclusiva de `DequeueOneForPayout`. Se adapta la prueba anterior que creaba deliberadamente tres reservas simultáneas para comprobar el fallo seguro y se añaden pruebas independientes de las tres clasificaciones con una única reserva. Esta verificación es diagnóstica; no establece fencing entre bases distintas ni libera reservas.
+- **119:** se valida semánticamente `prepared_at` y `resolved_at` de todas las filas del journal firmado en el mismo snapshot de lectura, rechazando fechas no parseables RFC3339Nano. Se agregan pruebas de fechas corruptas y ausencia de mutaciones. El chequeo de integridad es estructural/temporal, no criptográfico ni evidencia de estado EVM.
+- **Validación:** `gofmt` ejecutado. No se ejecutaron tests, race ni build: el entorno disponible usa Go 1.23.2 y `go.mod` exige 1.24.0. Deben validarse todas las iteraciones 114–119 acumuladas antes de cualquier despliegue. No se ha autorizado recuperación automática.
+- **Riesgos pendientes:** clasificación con evidencia RPC y procedimiento seguro de resolución de `sending`, coordinación entre bases/procesos y nonces, fencing, reorg posterior a confirmación, validación de migración 013 en bases históricas y aceptación integral X.1–X.7.
+
+### Iteraciones 120–121 — diagnóstico fail-closed de journal y estados anómalos (acumulativo 114–121)
+
+- **120:** la inspección read-only detecta también un intento firmado sin resolver asociado a una solicitud cuyo `status` es SQL `NULL`. Se corrige el caso de lógica ternaria SQL en el predicado de journal separado de `sending`; la prueba dirigida se omite explícitamente si el esquema impide almacenar `NULL`. No se modifican los gates de ejecución ni se habilita retry.
+- **121:** los timestamps de journal no solo deben ser RFC3339Nano válidos: `resolved_at` no puede preceder cronológicamente a `prepared_at`. Se agrega regresión de secuencia temporal imposible, que verifica además la ausencia de cambios de estado. La comprobación es exclusivamente local y no acredita estado de cadena ni ausencia de broadcast.
+- **Validación pendiente:** `gofmt` ejecutado; sin PASS de suite, race ni build porque el entorno dispone de Go 1.23.2 y el módulo exige Go 1.24.0. Aplicar el acumulativo 114–121 solo en desarrollo y ejecutar la suite completa antes de continuar con cambios de runtime.
+- **Pendientes P0 X.5:** recuperación segura de reservas, coordinación entre procesos/bases, fencing y nonce ownership, reconciliación RPC/testchain, reorgs posteriores a confirmación y aceptación operacional. Permanecen abiertos X.7, X.4, X.6, X.3, X.1–X.2 y cierre general PhaseX.
+
+### Iteraciones 122–123 — barrera de arranque y conexiones SQLite independientes (X.5)
+
+- **122:** el arranque de pagos en vivo con worker habilitado utiliza `InspectSendingRecoveryEvidence` en vez del inventario menos estricto `ListStrandedSendingReservations`. Además de impedir arranque ante `sending`, rechaza journals firmados pendientes desvinculados y metadatos corruptos. Es un endurecimiento **fail-closed** del arranque; no libera ni reenvía pagos. Prueba con dos `Open` independientes sobre el mismo archivo SQLite: el segundo observa la reserva del primero y no puede adquirir otra.
+- **123:** prueba adicional entre conexiones independientes: un journal firmado sin resolver asociado a un claim `queued` hace fallar la inspección y bloquea `DequeueOneForPayout`. Esto prueba exclusión en un **archivo SQLite compartido**, no coordinación entre bases distintas ni un mecanismo de fencing distribuido.
+- **Validación:** requiere Go >=1.24; pruebas/race/build todavía pendientes de ejecución. La inspección no acredita ausencia de broadcast ni resolución on-chain. X.5 sigue P0 y PhaseX.1–X.7 no están aceptadas globalmente.
+- **Aplicación:** el incremental 123 es acumulativo desde 114 y reemplaza los incrementales anteriores sobre la base completa 112/113. Mantener los archivos de documentación actualizados con cada corte.
+
+### Iteraciones 124–125 — invariantes de journal en arranque (X.5)
+
+- **124:** se añadió una comprobación diagnóstica de colisiones de nonce entre claims con intentos sin resolver, por cadena y remitente normalizado. La migración 013 ya impide más de un intento global sin resolver en bases correctamente migradas; la comprobación sirve como defensa de solo lectura para bases antiguas o alteradas. Se añadió prueba del índice único real (segundo intento rechazado).
+- **125:** se añadió detección de hashes de transacción compartidos por distintos claims, normalizados a minúsculas, incluso cuando el journal está resuelto. El índice SQL `UNIQUE(tx_hash)` distingue mayúsculas y minúsculas; el diagnóstico bloquea la falsa apariencia de dos hashes EVM distintos. Se añadió regresión de colisión con variantes de mayúsculas/minúsculas.
+- **Alcance:** solo inspección y pruebas; sin recuperación automática, liberación de reservas ni retransmisión. **No verificado con suite Go 1.24 en el entorno de generación**; requiere pruebas normal/race/build en desarrollo.
+- **Pendientes P0:** recuperación manual con evidencia RPC, fencing y coordinación entre bases independientes, nonces de emisores, reorg posterior a confirmación y pruebas EVM reales. Mantener X.1–X.7 abiertos según matriz anterior.
+
+### Iteraciones 126–127 — unicidad semántica e identidad del journal (X.5)
+
+- **126:** el diagnóstico rechaza hashes EVM duplicados por comparación normalizada incluso dentro de un mismo claim; la validación anterior cubría solo claims distintos. La prueba inserta dos entradas resueltas con capitalización distinta y comprueba rechazo sin alterar las filas.
+- **127:** el diagnóstico rechaza `claim_id` nulo, vacío o solo espacios aun cuando el journal figure resuelto. Prueba de regresión para un historial resuelto con identificador en blanco.
+- **Seguridad:** controles de solo lectura y fallo cerrado; no habilitan reencolado, liberación ni retransmisión. Las pruebas del código nuevo requieren ejecución con Go >=1.24; integridad del empaquetado no equivale a aceptación funcional.
+- **Pendientes:** recuperar `sending` solo con evidencia suficiente de RPC y ausencia demostrable de broadcast; coordinación entre procesos/bases, fencing/leases, nonces, reorg, aceptación EVM real. X.1–X.4 y X.6–X.7 mantienen los pendientes del roadmap.
+
+### Iteraciones 128–129 — integridad referencial de journals resueltos (X.5)
+
+- **128:** el inspector de recuperación rechaza también journals **resueltos** que no tengan una solicitud padre existente. Antes se rechazaban journals sin resolver fuera de `sending`, pero un registro histórico resuelto y huérfano podía pasar inadvertido. El control es read-only y fail-closed; incluye prueba para esquemas que permiten datos legados huérfanos (se omite si las restricciones SQL ya impiden la inserción).
+- **129:** regresión positiva que conserva el arranque posible con historial resuelto vinculado a un claim existente, sin reservas `sending`; evita bloquear indiscriminadamente los journals históricos válidos.
+- **Validación:** pendiente suite normal, `-race` y build con Go 1.24. El entorno de empaquetado tiene Go 1.23.2. No se ha acreditado reconciliación RPC ni recuperación automática.
+- **Pendientes:** P0 X.5 recuperación manual basada en evidencia RPC, exclusión/fencing entre bases, ownership de nonces, reorg y pruebas de integración; X.7 autoridad on-chain, X.4 Wallet, X.6 API, X.3 catálogo, X.1–X.2 aceptación y cierre general PhaseX.
+
+### Iteración 130 — preflight de integridad antes de reconciliación (X.5)
+
+- El arranque de pagos en vivo con worker habilitado ahora ejecuta `InspectSendingRecoveryEvidence` **antes** de `ReconcileConfirmedSignedTransactions`, además de la inspección posterior ya existente. La primera barrera rechaza historial local malformado antes de que la reconciliación pueda persistir una resolución para otro intento; la segunda conserva el bloqueo ante reservas `sending` y anomalías después de reconciliar.
+- Nueva regresión SQLite: un journal histórico resuelto con `prepared_at` inválido bloquea la inspección aun si hay una reserva `sending` independiente; se verifica que la inspección no altera los claims.
+- **Limitación:** esta inspección no congela otras conexiones/procesos entre preflight, reconciliación y arranque del worker; no reemplaza fencing ni coordinación de nonces. No se ejecutaron tests ni build con Go 1.24; deben verificarse en desarrollo antes de aceptar el cambio.
+
+### Iteraciones 131–132 — integridad de journal independiente de la activación del worker (X.5)
+
+- **131:** el preflight `InspectSendingRecoveryEvidence` previo a `ReconcileConfirmedSignedTransactions` se ejecuta para **todo arranque live** (`!DryRun`), aun cuando `WorkerEnabled=false`. Antes el chequeo estaba condicionado al worker; por lo tanto una reconciliación live con worker deshabilitado podía modificar estado persistente sin detectar previamente un journal histórico malformado. Se conserva el bloqueo ante errores y no se habilita ninguna recuperación automática.
+- **132:** la inspección posterior a la reconciliación también se ejecuta en todo arranque live. Un error de integridad bloquea siempre el arranque; una reserva `sending` válida bloquea el arranque **solo si el worker está habilitado**, permitiendo un runtime live sin worker para investigación sin autorizar pagos. Se extrajo la decisión a `livePayoutInspectionBlocksWorker` y se añadieron casos unitarios positivos y negativos en `internal/app/app_test.go`.
+- **Límite de seguridad:** las inspecciones son snapshots de lectura separados de la reconciliación; no constituyen una exclusión transaccional frente a procesos externos. Un runtime live sin worker sigue pudiendo tener otros efectos no relacionados con el payout. No se considera mecanismo de recuperación, lease, fencing ni garantía de finality EVM.
+- **Validación:** `gofmt` ejecutado, empaquetado acumulativo; suite normal, `-race`, build y pruebas EVM **pendientes** por toolchain local Go 1.23.2 frente al mínimo Go 1.24. No aplicar a producción sin validación. El incremento acumulativo 132 sustituye 114–130.
+- **Pendientes abiertos:** P0 X.5 resolución auditada de `sending` con evidencia RPC, coordinación multiproceso y entre bases, nonces, fencing y reorg; P1 X.7 autoridad on-chain, X.4 Wallet; P2 X.6 HTTP/OpenAPI, X.3 catálogo, X.1–X.2 administración; pruebas de integración y aceptación final PhaseX.
+
+### Iteraciones 133–135 — IDs canónicos y evidencia temporal de reservas (X.5)
+
+- **133:** la clasificación de reservas `sending` rechaza IDs vacíos, solo espacios o con espacios al principio/final, evitando devolver evidencia con identidad no canónica. Regresión para ID compuesto por espacios.
+- **134:** la inspección rechaza también `claim_id` no canónicos en journals firmados, aunque figuren resueltos; prueba de historial con ID terminado en espacio (omite el caso si el esquema impide crear ese legado).
+- **135:** regresión read-only para `updated_at` inválido de una reserva `sending`, verificando que el diagnóstico no cambie el estado ni el timestamp original.
+- **Alcance:** validación defensiva y pruebas; no hay recuperación automática, RPC nuevo, fencing, coordinación entre bases ni retransmisión. Go >=1.24 necesario para suite/race/build, todavía sin aceptación funcional.
+- **Pendientes:** P0 X.5 recuperación y reconciliación EVM con finality/reorg, nonces y coordinación; X.7 autoridad, X.4 Wallet, X.6 HTTP/OpenAPI, X.3 catálogo, X.1–X.2 administración y aceptación general PhaseX.
+
+### Iteraciones 136–137 — prevención de replay por historial firmado resuelto (X.5)
+
+- **136:** el preflight `InspectSendingRecoveryEvidence` ahora rechaza un claim `queued` con **cualquier** journal firmado, incluso si `resolved_at` está poblado. La presencia de un intento firmado resuelto no prueba que un nuevo pago sea seguro; en el flujo normal, una reconciliación confirmada termina con claim `confirmed`, no `queued`. Se ajustan los casos positivos de historial resuelto para utilizar `confirmed` y se incorpora regresión negativa de `queued` con journal resuelto. La inspección permanece read-only.
+- **137:** `DequeueOneForPayout` aplica además el bloqueo en el propio `UPDATE` de reserva y devuelve error explícito si detecta historial firmado de un claim `queued`, aunque el arranque ya haya pasado. Así se evita que una modificación posterior por otro proceso eluda el preflight. Se agrega regresión que comprueba que el claim no cambia de estado.
+- **Alcance:** esta defensa cubre un archivo SQLite compartido, no coordina bases distintas, no valida criptográficamente journals resueltos y no implementa recuperación ni retransmisión. **Validación funcional pendiente**: entorno de construcción Go 1.23.2 frente al requisito Go 1.24.0; ejecutar suite, race, build y pruebas de integración en desarrollo.
+- **Pendientes:** P0 X.5 recuperación de `sending` con evidencia EVM, exclusión/fencing entre bases y nonces, reorg/finality y aceptación; X.7 autoridad on-chain, X.4 Wallet, X.6 HTTP/OpenAPI, X.3 catálogo, X.1–X.2 administración y aceptación integral PhaseX.
+
+
+### Iteraciones 138–139 — defensa de reserva tras preflight (X.5)
+
+- **138:** regresión de dos conexiones SQLite independientes: un claim `queued` con historial firmado resuelto impide que otro proceso reserve un segundo claim limpio en el mismo archivo. La prueba verifica que ambos estados permanecen `queued`. No demuestra exclusión entre archivos o bases independientes.
+- **139:** `DequeueOneForPayout` también rechaza journals históricos huérfanos (incluidos los resueltos), aunque se hayan introducido después de la inspección de arranque. La condición se evalúa en el `UPDATE` transaccional y se acompaña de un error diagnóstico explícito si no hay reserva. Regresión read-only, omitiendo la inyección cuando el esquema prohíbe el estado legado.
+- **Validación:** cambios formateados y ZIP verificable; pruebas Go, `-race` y build pendientes de Go >=1.24. No autoriza retry, liberación de `sending` ni retransmisión.
+- **Pendientes P0:** recuperación segura con evidencia RPC, coordinación entre bases distintas, fencing/leases/nonces y finality/reorg; pendientes generales X.1–X.7 conservados.
+
+### Iteraciones 140–141 — guardas transaccionales de integridad del journal (X.5)
+
+- **140:** `DequeueOneForPayout` incorpora una condición SQL dentro del `UPDATE` para rechazar hashes firmados duplicados al normalizar capitalización y espacios, incluso cuando ambos journals están resueltos y pertenecen a claims `confirmed`. Si se bloquea la reserva, devuelve diagnóstico explícito. Regresión de dos claims históricos y un claim limpio que permanece `queued`.
+- **141:** la reserva también rechaza metadatos estructuralmente inválidos de cualquier journal (identidad, hash, bytes firmados, emisor, timestamp vacío, marcador de resolución vacío, nonce y chain ID), independientemente del estado del claim. Regresión de historial `confirmed` con `resolved_at` vacío y un claim limpio sin modificar.
+- **Límite:** la comprobación transaccional de metadatos es estructural, no sustituye el análisis completo de timestamps ni validación criptográfica del inspector de arranque. No resuelve coordinación entre archivos SQLite distintos, recovery, leases, fencing, nonces compartidos, reorg ni finality. Ninguna retransmisión habilitada.
+- **Validación pendiente:** Go >=1.24: `go test -count=1 ./... -timeout 300s`, `go test -race -count=1 ./... -timeout 300s`, `go build ./cmd/scavium-faucet`, integración EVM y aceptación. Mantener implementación 26. Entrega acumulativa 141 sustituye 114–139.
+
+### Iteraciones 142–143 — barrera temporal en reserva exclusiva (X.5)
+
+- **142:** `DequeueOneForPayout` rechaza journals históricos con `prepared_at` o `resolved_at` no interpretables por SQLite, incluso cuando están resueltos y su claim está `confirmed`. La condición se ejecuta dentro del `UPDATE` transaccional y devuelve diagnóstico si bloquea la reserva.
+- **143:** se impide reservar si un journal resuelto tiene `resolved_at` anterior a `prepared_at`; regresiones de ambas fechas inválidas y orden temporal invertido, verificando que el claim limpio permanezca `queued`.
+- **Límite:** `julianday` no valida el formato RFC3339Nano de manera tan estricta como el inspector de arranque. Estas guardas no equivalen a recuperación, RPC, fencing, coordinación entre bases o finality. Tests/race/build pendientes de Go >=1.24. Incremental 143 acumulativo sustituye 114–141.
+
+### Implementación 26 — iteraciones 144–146 (acumulativas, pendientes de aceptación)
+
+- **Iteración 144:** la reserva exclusiva ejecuta una validación estricta `time.RFC3339Nano` del journal firmado *dentro de la misma transacción y antes del commit*. Esto cubre fechas que SQLite `julianday` acepta pero que no cumplen el formato exigido por el inspector. Ante fallo, la reserva `sending` se revierte y el claim permanece `queued`.
+- **Iteración 145:** la misma comprobación compara tiempos Go con precisión de nanosegundos; evita que una resolución anterior a la preparación por menos de un milisegundo pase el filtro SQL debido a pérdida de precisión.
+- **Iteración 146:** regresión positiva con journal histórico resuelto válido y tiempos con nanosegundos; confirma que una solicitud limpia puede reservarse sin falsos positivos.
+- **Alcance:** protección transaccional de un archivo SQLite compartido. No resuelve coordinación entre bases independientes, recuperación automática, incertidumbre RPC, leases ni reorgs.
+- **Validación pendiente:** ejecutar suite completa, race detector y build en Go >=1.24.0. En el entorno de elaboración se dispone de Go 1.23.2, por lo que no se declara PASS funcional.
+- **Próximo foco:** pruebas integrales de interrupción/reinicio y reconciliación RPC, con garantías de no duplicación; evaluar rendimiento de validación de historial completo por reserva.
+
+### Implementación 26 — iteraciones 147–148 (acumulativas, pendientes de aceptación)
+
+- **147:** `DequeueOneForPayout` valida con `time.RFC3339Nano` el historial firmado incluso cuando no hay un claim `queued` elegible. Antes, `UPDATE ... RETURNING` sin filas omitía la validación Go y podía devolver un poll vacío exitoso ante historial con fechas no canónicas que SQLite aceptaba. Nueva regresión de rechazo read-only con historial `confirmed` y sin claim pendiente.
+- **148:** regresión positiva de poll vacío con journal histórico resuelto y tiempos nanosegundos válidos, para no introducir falsos bloqueos.
+- **Alcance:** la validación temporal Go es transaccional en un único archivo SQLite; los controles SQL estructurales siguen evaluándose dentro de `UPDATE` solo cuando existe un candidato. No se declara una inspección general completa para polls vacíos. No hay recovery automático, coordinación entre bases, RPC, leases, fencing ni finality.
+- **Validación pendiente:** suite Go >=1.24, `-race`, build e integración EVM; sin aceptación funcional. Recomendado aplicar el acumulativo 148 en desarrollo y ejecutar pruebas antes de ampliar pagos.
+
+### Implementación 26 — iteraciones 149–151 (acumulativas, pendientes de aceptación)
+
+- **149:** `DequeueOneForPayout` comprueba explícitamente la cardinalidad de `sending` en el camino `UPDATE ... RETURNING` sin filas. Si existen dos o más reservas `sending`, devuelve error de invariante en lugar de un poll vacío aparentemente normal; no cambia ningún claim.
+- **150:** regresión positiva: una única reserva `sending` sin claim `queued` mantiene el poll vacío sin error, conservando compatibilidad con el caso de pago en curso.
+- **151:** regresión de persistencia/reinicio con SQLite en archivo: un claim `queued` con historial firmado resuelto impide reservar otro claim limpio después de cerrar y reabrir el store. Verifica estados sin cambios.
+- **Alcance:** defensa fail-closed y pruebas de reinicio en una base SQLite compartida. No constituye recuperación automática ni coordinación entre bases independientes, ni resuelve RPC, nonce fencing, finality o reorg.
+- **Validación:** gofmt y estructura ZIP verificables; Go >=1.24, suite completa, `-race`, build e integración EVM pendientes de ejecución. Se recomienda aplicar acumulativo 151 en desarrollo y ejecutar pruebas antes de avanzar.
+
+### Implementación 26 — iteraciones 152–154 (acumulativas, pendientes de aceptación)
+
+- **152:** el inspector read-only rechaza `signed_tx` almacenado con clase SQLite `TEXT` en vez de `BLOB`, incluso cuando no está vacío. La afinidad BLOB de SQLite no impide escrituras externas de otro tipo; no se interpreta texto arbitrario como evidencia binaria firmada.
+- **153:** `DequeueOneForPayout` incorpora la misma guarda tanto en su `UPDATE` transaccional como en el diagnóstico de poll vacío. Prueba negativa con y sin candidato elegible, verificando rollback y ausencia de mutación.
+- **154:** prueba positiva de historial resuelto con payload BLOB y reserva de un claim limpio.
+- **Alcance:** coherencia del tipo físico del journal; no demuestra validez criptográfica de los bytes, no habilita retransmisiones ni recuperación. Se mantiene la deuda de coordinación multiproceso entre bases, fencing, RPC y finality.
+- **Validación:** gofmt/ZIP; pruebas Go >=1.24, race/build e integración EVM pendientes. Aplicar acumulativo 154 en desarrollo para aceptación.
+
+### Implementación 26 — iteraciones 155–157 (acumulativas, sin aceptación funcional)
+
+- **155:** el poll vacío de `DequeueOneForPayout` comprueba identidad canónica y timestamps RFC3339Nano de una única reserva `sending` existente, aun sin candidato `queued`; evita aceptar evidencia de reserva corrupta introducida después del preflight.
+- **156:** regresiones negativas para ID vacío/no canónico, fechas inválidas y actualización anterior a creación; se comprueba que el diagnóstico no modifica las filas.
+- **157:** regresión positiva con una reserva `sending` válida, cierre y reapertura de SQLite; poll vacío normal y persistencia de estado.
+- **Alcance:** validación defensiva de un archivo SQLite, no recuperación de reservas, no coordinación entre bases, no leases/fencing, no RPC/finality/reorg.
+- **Validación pendiente:** Go >=1.24, suite completa, race detector, build e integración EVM. No se declara PASS funcional. No desplegar en producción sin aceptación.
+
+### Implementación 26 — iteraciones 158–160 (acumulativas, pendientes de aceptación)
+
+- **158:** `DequeueOneForPayout` incorpora en el `UPDATE` condicional la defensa ante colisiones de nonce entre claims con intentos firmados sin resolver, normalizando la dirección del emisor sin distinguir mayúsculas/minúsculas. La protección es adicional a los índices de migración y al inspector de arranque.
+- **159:** el camino de poll vacío comprueba la misma colisión y devuelve un error diagnóstico explícito; `UPDATE ... RETURNING` sin candidato no evalúa sus predicados de seguridad. Regresión con y sin candidato, respetando la posibilidad de que la restricción de la migración rechace la segunda inserción antes del dequeue.
+- **160:** regresión positiva con journal histórico resuelto y solicitud independiente encolada, para preservar el camino normal de reserva.
+- **Límites:** las regresiones de colisión pueden quedar cubiertas por la restricción SQLite antes de ejercitar el diagnóstico del dequeue; no se declara que prueben una base corrupta si la inserción fue rechazada. No hay recuperación automática, exclusión entre bases independientes, fencing, reconciliación RPC, finality ni política de reorgs.
+- **Validación pendiente:** ejecutar Go >=1.24, suite completa, race detector, build e integración EVM. No declarar PASS funcional sin esos resultados. Recomendado aplicar acumulativo 160 en desarrollo y validar antes de seguir ampliando pagos.
+
+### Iteraciones 161–163 (implementación 26; pendientes de ejecución Go)
+- **161:** `DequeueOneForPayout` comprueba en la misma transacción que `next_attempt_at` de todos los claims `queued` no nulos sea RFC3339Nano. Evita interpretar una fecha corrupta como un poll vacío o alterar silenciosamente elegibilidad.
+- **162:** antes de confirmar una reserva, verifica identificador canónico y cronología `created_at`/`updated_at` del claim recién reservado; cualquier fallo revierte el `UPDATE`.
+- **163:** regresión positiva para un claim con reintento futuro válido y otro claim independiente elegible. No bloquea la cola legítima.
+- **Validación:** `gofmt` y empaquetado estructural; Go tests, race y build **no verificados** en este entorno Go 1.23.2 (módulo Go 1.24). Se requiere ejecutar suite completa sobre el árbol base con el ZIP aplicado.
+- **Pendientes P0 sin resolver:** recuperación `sending`, coordinación entre bases, leases/fencing/nonce, reconciliación RPC/finality/reorgs. Rendimiento de inspecciones O(n) y aceptación integral siguen pendientes.
+
+### Iteraciones 164–166 (implementación 26; acumulativo, pendiente de aceptación)
+
+- **164:** la reserva valida identidad canónica y cronología `created_at`/`updated_at` de **todos** los claims `queued`, incluidos los diferidos, dentro de la misma transacción; evita que un claim corrupto no elegido quede oculto tras otro elegible. Pruebas de identidad, fechas y cronología, con rollback del claim limpio.
+- **165:** regresión de poll vacío con único claim diferido y `updated_at` inválido; el resultado debe ser error y no éxito vacío.
+- **166:** regresión positiva con claim diferido válido y otro elegible; la primera reserva funciona y la segunda consulta retorna vacío sin errores.
+- **Límite:** no habilita recuperación de `sending`, reintentos, broadcast, coordinación entre bases, leases/fencing, ni resuelve RPC/finality/reorg. La inspección O(n) del inventario `queued` requiere medición de rendimiento.
+- **Validación:** gofmt y ZIP verificables localmente; suite Go >=1.24, race, build e integración EVM pendientes. Aplicar únicamente en desarrollo y no declarar PASS funcional sin ejecución.
+
+
+### Incrementales 167–169 — precisión temporal de reserva (implementación 26)
+
+- 167: la comparación `julianday` de SQLite tiene resolución efectiva de milisegundos; después del `UPDATE ... RETURNING` se verifica `next_attempt_at` mediante Go `time.RFC3339Nano` contra el instante capturado antes de reservar. Una selección prematura devuelve error y revierte la transacción; no se habilita pago anticipado.
+- 168: prueba dirigida de reintento futuro por 100 microsegundos y aceptación posterior al vencimiento, usando reloj fijo.
+- 169: pruebas de programación nula y fecha malformada; conservan el comportamiento fail-closed.
+- Límite: no se ejecutó suite/race/build en este entorno (Go 1.23.2 frente al requisito Go 1.24); falta aceptación de usuario y pruebas de integración.
+- Pendiente: X.5 recuperación segura de `sending`, coordinación/fencing, nonces, RPC/finality/reorg; medir costos de barridos de cola/journal y aceptación PhaseX.
+
+
+### Iteraciones 170–172 — selección exacta de reintentos (implementación 26)
+
+- **170:** el candidato de `DequeueOneForPayout` se elige dentro de la misma transacción mediante comparación de instantes Go `time.RFC3339Nano`, en lugar de `julianday` (que pierde precisión). La reserva sigue protegida por `UPDATE` condicional y guardas de journal; el chequeo final de fecha permanece como defensa redundante. Si todas las solicitudes están diferidas, se conserva el camino de poll vacío con sus diagnósticos.
+- **171:** regresión determinista con reloj fijo: el reintento futuro por 100 microsegundos no bloquea la selección de otro claim elegible; luego del vencimiento vuelve a ser elegible.
+- **172:** regresión de offsets RFC3339 equivalentes, desempate determinista por ID y cola totalmente diferida.
+- **Costo/limitación:** se agregó otro recorrido O(n) de cola, además de la validación previa; debe consolidarse y medirse antes de producción. No se implementó recuperación de `sending`, fencing, coordinación entre bases, ni RPC/finality/reorg.
+- **Aceptación pendiente:** Go >=1.24, suite completa, `-race`, build e integración EVM. No declarar PASS funcional sin ejecutar.
+
+### Iteraciones 173–175 — consolidación de inventario queued (implementación 26)
+
+- **173:** se fusionan `validateQueuedPayoutTimes` y `selectEligiblePayoutClaim` en `inspectAndSelectQueuedPayout`: un único recorrido transaccional valida ID, `created_at`, `updated_at` y `next_attempt_at` de todos los claims `queued`, incluidos los diferidos, y selecciona por instante de creación e ID. Se elimina un recorrido O(n) redundante sin relajar el comportamiento fail-closed. Regresión de fila diferida corrupta junto a fila limpia.
+- **174:** regresión de cronología invertida en un claim diferido: no debe quedar oculto por su falta de elegibilidad.
+- **175:** regresión de orden cronológico entre offsets y desempate determinista por ID después de la consolidación. Se conservan las validaciones finales de la reserva y del journal.
+- **Límites:** el inventario sigue recorriéndose O(n) por poll, y el journal sigue siendo inspeccionado varias veces; se requiere benchmark y rediseño incremental para volumen. No hay recuperación automática de `sending`, leases/fencing, coordinación entre bases, RPC/finality/reorg.
+- **Aceptación pendiente:** Go >=1.24, suite completa, race detector, build e integración EVM; no declarar PASS funcional.
+
+### Iteraciones 176–178 — tipos físicos de fechas SQLite (implementación 26)
+
+- **176:** el inventario `queued` verifica que `created_at`, `updated_at` y `next_attempt_at` (cuando existe) sean valores SQLite TEXT, además de validar RFC3339Nano. Pruebas negativas para los tres campos.
+- **177:** el poll vacío con una reserva `sending` valida que sus dos timestamps sean TEXT; rechaza almacenamiento numérico y conserva la reserva sin modificar.
+- **178:** el journal firmado exige `prepared_at` TEXT y `resolved_at` TEXT o NULL en la comprobación final transaccional; prueba de historial resuelto válido y corrupción posterior con cola vacía.
+- **Limitaciones:** no recupera pagos, no introduce reenvíos, leases/fencing ni coordinación multi-base. Pruebas Go >=1.24, race, build e integración EVM todavía pendientes; evaluar costos de inspección del journal.
+
+### Iteraciones 179–181 — selección streaming sin ordenamiento SQL (implementación 26)
+
+- **179:** se elimina `ORDER BY id` del recorrido completo de solicitudes `queued`; la selección ya calcula el mínimo por instante RFC3339Nano e ID dentro de Go. No necesita ordenar previamente todas las filas en SQLite. Se preserva la validación de todas las filas y la transacción de reserva.
+- **180:** regresión de orden de inserción inverso y offsets horarios equivalentes, comprobando el desempate determinista por ID.
+- **181:** regresión negativa: una solicitud diferida corrupta debe detectarse aunque exista una candidata válida anterior.
+- **Límite de rendimiento:** se elimina un ordenamiento SQL potencial, pero el barrido O(n) de `queued` y múltiples comprobaciones del journal permanecen. La mejora real requiere benchmark con datos representativos.
+- **Aceptación:** no se declara PASS de Go/race/build hasta ejecutar con Go >=1.24 sobre la base completa; no hay recuperación automática de `sending`, coordinación multi-base, leases/fencing ni reconciliación RPC/finality/reorg.
+
+### Iteraciones 182–184 — preflight transaccional de sending (implementación 26)
+
+- **182:** `DequeueOneForPayout` inspecciona hasta dos reservas `sending` antes del UPDATE, incluso cuando existe un claim `queued` elegible. Rechaza explícitamente dos reservas sin cambiar la cola.
+- **183:** el preflight único comprueba identidad, tipo físico TEXT y cronología RFC3339Nano de la reserva activa; elimina la inspección duplicada que solo se ejecutaba en polls vacíos. Pruebas de corrupción con trabajo elegible.
+- **184:** prueba positiva de una sola reserva `sending` válida junto a un claim `queued`: poll vacío sin mutaciones.
+- **Límites:** no se implementa recuperación/rebroadcast ni coordinación multi-base; journal sigue requiriendo varios barridos, pendiente benchmark. Requiere Go >=1.24, suite/race/build e integración EVM para aceptación.
+
+### Iteraciones 185–187 — consistencia de preflight y lectura streaming (implementación 26)
+
+- **185:** el inspector de arranque verifica `typeof(prepared_at)=text` y `typeof(resolved_at)` en `text/null`, evitando que un BLOB RFC3339 aparente ser una fecha aceptable; prueba negativa para ambos campos.
+- **186:** se elimina el `ORDER BY` de los barridos completos de timestamps del journal, tanto en el inspector como en la reserva; ninguna validación depende del orden de las filas. El costo sigue siendo O(n), sin benchmark todavía.
+- **187:** regresión positiva para historial firmado resuelto con fechas TEXT y sin reservas activas; el inspector no debe bloquear datos legítimos.
+- **Estado:** cambios estáticos pendientes de suite Go >=1.24, race, build e integración EVM. No se implementó recuperación automática ni reconciliación RPC; X.5 permanece abierto.
+
+### Iteraciones 188–190 — preflight único de timestamps firmados (implementación 26)
+
+- **188:** `validateSignedJournalTimesForReservation` se ejecuta una sola vez, antes del `UPDATE`, dentro de la misma transacción SQLite. Se elimina su invocación duplicada de las ramas de reserva y poll vacío. Se preservan las guardas SQL de integridad y el rollback.
+- **189:** regresión negativa con resolución anterior a preparación por 100 ns: el claim elegible debe permanecer `queued`.
+- **190:** regresión positiva con historial resuelto válido: la reserva legítima debe continuar funcionando.
+- **Límites:** no se reduce el costo de las demás consultas SQL al journal ni se implementa recuperación de `sending`; no hay lease/fencing, coordinación multi-base o RPC/finality/reorg. Suite Go >=1.24, race, build e integración EVM pendientes.
+
+
+### Incrementales 191–193 — preflight consolidado de evidencia firmada
+
+- 191: la inspección transaccional previa a reservar valida también metadatos esenciales del journal (`claim_id`, `tx_hash`, tipo y longitud del payload, nonce, emisor y cadena) en el mismo recorrido de timestamps; las barreras SQL atómicas permanecen.
+- 192: regresiones de payload TEXT, payload vacío y chain ID inválido en historial resuelto, comprobando rollback de un claim encolado.
+- 193: regresión de poll sin candidatos para impedir que el historial con payload TEXT corrupto pase inadvertido.
+- Estado: implementación 26 abierta. Sin ejecución de tests Go/race/build en este entorno (Go 1.23.2 frente a go.mod >=1.24). No se ha implementado recuperación RPC ni retransmisión automática.
+
+
+## Iterations 194–196 — Idle reservation without unnecessary UPDATE
+
+- 194: `DequeueOneForPayout` handles an empty/deferred-only queue without attempting a conditional `UPDATE`; the same fail-closed blocker diagnostics are reused for the no-row outcome of a real reservation. The read-only transaction still commits normally.
+- 195: regression for repeated idle polls preserving a deferred queued claim.
+- 196: regression for unresolved signed journal evidence blocking an idle poll, without mutating the active sending claim.
+- This is **not** a recovery/rebroadcast implementation. Existing SQLite preflight scans remain O(queue + journal); no benchmark claim is made.
+- Local Go toolchain 1.23.2 cannot execute module tests requiring Go >=1.24; run the full test/race/build suite on the project host before accepting this patch.
+
+## Iterations 197–199 — Single-pass reservation blocker inspection
+
+- **197:** replace repeated idle/no-row journal blocker queries with a single `LEFT JOIN` stream and in-memory cross-row checks for case-insensitive duplicate hashes, unresolved nonce ownership, unresolved attempts, queued replay and orphan journal. Keep the signed metadata/timestamp preflight and atomic conditional `UPDATE` SQL guards; no recovery or retransmission is authorized. Add duplicate-hash regression (accept DB uniqueness rejection as an alternate fail-closed protection).
+- **198:** regression: deferred queued claim with resolved signed history must be rejected without status mutation.
+- **199:** positive regression: resolved signed history for an unrelated `sent` claim must permit a new eligible reservation.
+- **Limitations:** blocker scan is still O(journal) in memory/time, including maps of hashes and unresolved nonces. The preflight remains a separate full scan and the SQL UPDATE retains independent checks. No benchmarks or Go test/race/build acceptance available on local Go 1.23.2 (module requires >=1.24). X.5 RPC recovery, finality, leases/fencing, multi-database coordination remain open.
+
+## Iterations 200-202 — merged reservation journal preflight (implementation 26)
+
+- **200:** merged the reservation's two signed-journal full-table scans into `inspectPayoutReservationBlockers`: row metadata, physical SQLite storage types, RFC3339Nano timestamps and nanosecond ordering, duplicate hashes, unresolved nonce ownership, queued replay, unresolved attempts, and orphan parents are checked in one transaction-snapshot pass before the conditional UPDATE. The SQL UPDATE fail-closed predicates remain in place. A corrupt resolved timestamp stored as BLOB must reject a candidate without changing the queued claim.
+- **201:** added a regression with 32 valid resolved historical attempts and a new independent eligible claim; the historical journal must not block a legitimate payout.
+- **202:** added a regression with an unresolved signed attempt, a sending claim, and a deferred queued claim: an idle poll must reject unresolved evidence without mutating the deferred claim.
+- **Validation boundary:** source formatted; no successful `go test`, `go test -race`, or build in this environment (local Go 1.23.2, module requires Go >=1.24). The consolidation is a structural reduction from two journal reads to one, **not a measured performance improvement**. No RPC-based recovery, automatic retry, rebroadcast, or sending-state release was implemented.
+- **Next:** execute full tests on Go >=1.24, run representative SQLite performance benchmarks, and prioritize RPC-backed recovery and process fencing in X.5.
+
+
+### Implementation 26 — iterations 203–205 (2026-11-14)
+
+- **203:** Removed the redundant full signed-journal scan on the conditional UPDATE no-row branch. The same transaction has already performed the full preflight, and the UPDATE retains independent SQL fail-closed predicates. No automatic recovery or replay is enabled.
+- **204:** Added regression for repeated polling while a legitimate sending reservation exists: a second queued claim must remain queued without error.
+- **205:** Added a reproducible idle-poll benchmark with 0, 32, and 256 resolved signed journal rows. Benchmark results are **not available** in this environment (Go 1.23.2; module requires >=1.24).
+- **Acceptance:** go test, race, build, and EVM integration remain unverified here. Do not deploy based on ZIP integrity alone. X.5 safe sending recovery, RPC reconciliation, finality, nonce ownership, fencing, and multi-process coordination remain open.

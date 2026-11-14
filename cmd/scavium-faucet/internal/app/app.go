@@ -95,6 +95,15 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 			cancel()
 			return nil, fmt.Errorf("live payout startup requires a chain client for reconciliation")
 		}
+		// Validate the complete local journal before reconciliation can change
+		// persisted claim or journal state. A corrupt historical entry must not
+		// be masked by a successful receipt for an unrelated attempt.
+		if _, inspectErr := store.InspectSendingRecoveryEvidence(ctx); inspectErr != nil {
+			_ = store.Close()
+			senderBundle.chainClient.Close()
+			cancel()
+			return nil, fmt.Errorf("live payout pre-reconciliation journal inspection failed: %w", inspectErr)
+		}
 		if _, reconcileErr := store.ReconcileConfirmedSignedTransactions(ctx, senderBundle.chainClient, cfg.MinConfirmations); reconcileErr != nil {
 			_ = store.Close()
 			senderBundle.chainClient.Close()
@@ -116,14 +125,14 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 		// an interrupted reservation or a legacy broadcast. Never silently
 		// resume payouts while its provenance remains unknown. This check is
 		// read-only; operator investigation is required before any release.
-		if cfg.WorkerEnabled {
-			reservations, inspectErr := store.ListStrandedSendingReservations(ctx)
-			if inspectErr != nil || len(reservations) != 0 {
-				_ = store.Close()
-				senderBundle.chainClient.Close()
-				cancel()
-				return nil, fmt.Errorf("live payout startup blocked by sending reservations (count=%d): %v", len(reservations), inspectErr)
-			}
+		// The strict inspector also fails closed on detached or malformed signed
+		// journal evidence, even when no sending reservation remains.
+		reservations, inspectErr := store.InspectSendingRecoveryEvidence(ctx)
+		if livePayoutInspectionBlocksWorker(cfg.WorkerEnabled, len(reservations), inspectErr) {
+			_ = store.Close()
+			senderBundle.chainClient.Close()
+			cancel()
+			return nil, fmt.Errorf("live payout startup blocked by journal integrity or sending reservations (count=%d, worker_enabled=%t): %v", len(reservations), cfg.WorkerEnabled, inspectErr)
 		}
 		if liveSender, ok := senderBundle.sender.(*chain.EthSender); ok {
 			liveSender.SetJournal(store)
@@ -452,4 +461,12 @@ func configTokenIDs(cfg config.Config) []string {
 		ids = append(ids, token.ID)
 	}
 	return ids
+}
+
+// livePayoutInspectionBlocksWorker separates journal integrity from worker
+// activation. A read error always blocks live startup; an unresolved sending
+// reservation blocks worker activation, but not a disabled-worker read-only
+// runtime that must remain available for operator investigation.
+func livePayoutInspectionBlocksWorker(workerEnabled bool, sendingCount int, inspectErr error) bool {
+	return inspectErr != nil || (workerEnabled && sendingCount != 0)
 }
