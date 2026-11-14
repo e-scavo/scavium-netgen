@@ -53,6 +53,12 @@ type combinedBudgetedClaimStore interface {
 	CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus) (domain.Claim, *big.Int, string, error)
 }
 
+// atomicWalletClaimStore combines the one-use wallet proof with all claim
+// eligibility, invitation and budget checks in one durable write transaction.
+type atomicWalletClaimStore interface {
+	CreateClaimWithWalletChallenge(ctx context.Context, claim domain.Claim, idempotencyKey, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool, challengeID string, now time.Time) (domain.Claim, *big.Int, string, error)
+}
+
 type catalogBudgetedClaimStore interface {
 	CreateClaimWithCatalogBudget(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool) (domain.Claim, *big.Int, string, error)
 }
@@ -521,39 +527,31 @@ func (s *PersistentReadService) CreateWalletChallenge(ctx context.Context, reque
 	return walletChallengeResponse(created), nil
 }
 
-func (s *PersistentReadService) verifyOptionalWalletProof(ctx context.Context, request ClaimRequest) error {
+func (s *PersistentReadService) verifyClaimWalletProof(ctx context.Context, request ClaimRequest) (string, error) {
 	challengeID := strings.TrimSpace(request.WalletChallengeID)
 	sig := strings.TrimSpace(request.WalletSignature)
 	if challengeID == "" && sig == "" {
-		return nil
+		return "", nil
 	}
 	if challengeID == "" || sig == "" {
-		return claimError(ErrClaimRejected, "wallet_proof_incomplete")
+		return "", claimError(ErrClaimRejected, "wallet_proof_incomplete")
 	}
 	store, ok := s.claims.(walletChallengeStore)
 	if !ok {
-		return errors.New("wallet challenge store unavailable")
+		return "", errors.New("wallet challenge store unavailable")
 	}
 	challenge, err := store.GetWalletChallenge(ctx, challengeID, request.Address, s.now())
 	if err != nil {
 		if errors.Is(err, ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrNotFound) {
-			return claimError(ErrClaimRejected, "invalid_wallet_challenge")
+			return "", claimError(ErrClaimRejected, "invalid_wallet_challenge")
 		}
-		return err
+		return "", err
 	}
 	if err := verifyWalletSignature(request.Address, challenge.Message, sig); err != nil {
-		return err
+		return "", err
 	}
-	_, err = store.ConsumeWalletChallenge(ctx, challengeID, request.Address, s.now())
-	if err != nil {
-		if errors.Is(err, ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrNotFound) {
-			return claimError(ErrClaimRejected, "invalid_wallet_challenge")
-		}
-		return err
-	}
-	return nil
+	return challengeID, nil
 }
-
 func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRequest) (ClaimResponse, error) {
 	idempotencyKey := strings.TrimSpace(request.IdempotencyKey)
 	// Reject unsupported idempotency before any one-use Wallet proof can be
@@ -631,8 +629,15 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 	if err != nil {
 		return ClaimResponse{}, fmt.Errorf("generate claim id: %w", err)
 	}
-	if err := s.verifyOptionalWalletProof(ctx, request); err != nil {
+	challengeID, err := s.verifyClaimWalletProof(ctx, request)
+	if err != nil {
 		return ClaimResponse{}, err
+	}
+	// Do not consume a proof if the storage engine cannot commit it with the claim.
+	if challengeID != "" {
+		if _, ok := s.claims.(atomicWalletClaimStore); !ok {
+			return ClaimResponse{}, fmt.Errorf("atomic wallet claim persistence unavailable")
+		}
 	}
 	now := s.now()
 	claim := domain.Claim{
@@ -651,7 +656,7 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		UpdatedAt:      now,
 	}
 
-	created, err := s.createClaim(ctx, claim, idempotencyKey, campaign.BudgetWei)
+	created, err := s.createClaim(ctx, claim, idempotencyKey, campaign.BudgetWei, challengeID)
 	if err != nil {
 		if errors.Is(err, ErrDailyBudgetExceeded) {
 			var claimErr *ClaimError
@@ -715,7 +720,7 @@ func (s *PersistentReadService) GetClaim(ctx context.Context, id string) (ClaimR
 	return claimResponse(claim, ""), true, nil
 }
 
-func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Claim, idempotencyKey string, campaignBudgetWei *big.Int) (domain.Claim, error) {
+func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Claim, idempotencyKey string, campaignBudgetWei *big.Int, challengeID string) (domain.Claim, error) {
 	dailyBudget, err := s.dailyBudgetForClaim(ctx, claim)
 	if err != nil {
 		return domain.Claim{}, err
@@ -727,6 +732,31 @@ func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Cl
 	transactionDailyBudget := copyBigInt(dailyBudget)
 	if dynamicToken {
 		transactionDailyBudget = copyBigInt(s.cfg.DailyBudgetWei)
+	}
+	// All proof-bearing claims use the same budget/campaign-aware writer, even
+	// when no budget is configured, so no legacy insertion can consume a proof.
+	if challengeID != "" {
+		writer := s.claims.(atomicWalletClaimStore)
+		dayStart, dayEnd := utcDayWindow(s.now())
+		created, used, reason, err := writer.CreateClaimWithWalletChallenge(ctx, claim, idempotencyKey, claim.TokenID, dayStart, dayEnd, copyBigInt(transactionDailyBudget), strings.TrimSpace(claim.CampaignID), copyBigInt(campaignBudgetWei), dailyBudgetStatuses(), staticToken, challengeID, s.now())
+		if err != nil {
+			if errors.Is(err, domain.ErrWalletChallengeInvalid) {
+				return domain.Claim{}, claimError(ErrClaimRejected, "invalid_wallet_challenge")
+			}
+			return domain.Claim{}, err
+		}
+		switch reason {
+		case "":
+			return created, nil
+		case "campaign_budget_exceeded":
+			return domain.Claim{}, claimError(ErrDailyBudgetExceeded, reason)
+		case "idempotency_key_conflict":
+			return domain.Claim{}, claimError(ErrClaimRejected, reason)
+		case "invalid_invitation_code", "invalid_campaign", "invalid_amount":
+			return domain.Claim{}, claimError(ErrClaimRejected, "invalid_campaign")
+		default:
+			return domain.Claim{}, dailyBudgetExceededError(used, copyBigInt(claim.AmountWei), copyBigInt(dailyBudget))
+		}
 	}
 	if store, ok := s.claims.(combinedBudgetedClaimStore); ok && (dynamicToken || (dailyBudget != nil && dailyBudget.Sign() > 0) || (campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0) || strings.TrimSpace(claim.InvitationCode) != "" || strings.TrimSpace(claim.CampaignID) != "") {
 		dayStart, dayEnd := utcDayWindow(s.now())

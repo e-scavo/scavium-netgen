@@ -405,3 +405,11 @@ Added `registration_challenge_concurrency_iter48_test.go` to exercise two concur
 ### Iteration 49 — duplicate pending registration rollback regression
 
 Added `internal/store/sqlite/registration_duplicate_rollback_iter49_test.go` to verify that a second valid challenge remains available when the transactional registration insert is rejected because a pending registration already exists for the token. The test also checks absence of the rejected registration and consumption of the first successful challenge. No production logic was changed. This is a regression expansion, **not** completion of challenge+claim atomicity, budget concurrency, or PhaseX acceptance. Local Go 1.24 execution is still required.
+
+### Iteración incremental 50 — claims Wallet transaccionales (pendiente de ejecución Go 1.24)
+
+- `PersistentReadService.CreateClaim` valida firma y challenge sin consumirlo. Las solicitudes con prueba Wallet exigen un writer atómico; stores sin esa capacidad fallan cerrados.
+- SQLite incorpora `CreateClaimWithWalletChallenge`: bajo el mismo `BEGIN IMMEDIATE` revalida catálogo, política, campaña, invitaciones, presupuestos e idempotencia; consume condicionalmente el challenge y crea el claim antes de `COMMIT`. Ante error, `ROLLBACK` restaura challenge y demás cambios.
+- La ruta sin prueba Wallet mantiene su comportamiento previo. La cola de despacho sigue siendo posterior al commit y requiere auditoría separada para garantías de entrega.
+- Regresión `claim_wallet_atomic_iter50_test.go`: rollback por fallo de inserción, reintento exitoso, replay rechazado y ausencia de claim fantasma.
+- **Limitación:** pruebas y race no ejecutadas aquí (toolchain Go 1.24 no disponible). Verificar integraciones de campañas, políticas dinámicas y stores alternativos en el entorno de desarrollo antes de aceptar.

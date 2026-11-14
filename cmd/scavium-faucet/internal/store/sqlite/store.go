@@ -579,7 +579,17 @@ func (s *Store) CreateClaimWithCatalogBudget(ctx context.Context, claim domain.C
 	return s.createClaimWithBudgets(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, true, staticToken)
 }
 
+// CreateClaimWithWalletChallenge commits challenge consumption, campaign and
+// invitation checks, budgets and claim insertion under one SQLite write lock.
+func (s *Store) CreateClaimWithWalletChallenge(ctx context.Context, claim domain.Claim, idempotencyKey, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool, challengeID string, now time.Time) (domain.Claim, *big.Int, string, error) {
+	return s.createClaimWithBudgetsAndWallet(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, true, staticToken, challengeID, now)
+}
+
 func (s *Store) createClaimWithBudgets(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog bool, staticToken bool) (domain.Claim, *big.Int, string, error) {
+	return s.createClaimWithBudgetsAndWallet(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, resolveCatalog, staticToken, "", time.Time{})
+}
+
+func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domain.Claim, idempotencyKey, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog, staticToken bool, challengeID string, now time.Time) (domain.Claim, *big.Int, string, error) {
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return domain.Claim{}, nil, "", err
@@ -760,6 +770,20 @@ func (s *Store) createClaimWithBudgets(ctx context.Context, claim domain.Claim, 
 	}
 	if claim.UpdatedAt.IsZero() {
 		claim.UpdatedAt = claim.CreatedAt
+	}
+
+	if challengeID != "" {
+		result, err := conn.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL AND expires_at > ?`, formatTime(now.UTC()), strings.TrimSpace(challengeID), claim.Address.Hex(), formatTime(now.UTC()))
+		if err != nil {
+			return domain.Claim{}, nil, "", err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return domain.Claim{}, nil, "", err
+		}
+		if affected != 1 {
+			return domain.Claim{}, nil, "", domain.ErrWalletChallengeInvalid
+		}
 	}
 
 	_, err = conn.ExecContext(ctx, `
