@@ -2757,9 +2757,16 @@ func (s *Store) ReviewTokenRegistrationAtomic(ctx context.Context, id string, st
 		}
 	}
 	reg.Status, reg.Reason, reg.UpdatedAt = status, strings.TrimSpace(reason), now.UTC()
-	_, err = tx.ExecContext(ctx, `UPDATE token_registrations SET status = ?, reason = ?, updated_at = ? WHERE id = ?`, string(status), reg.Reason, formatTime(now), reg.ID)
+	result, err := tx.ExecContext(ctx, `UPDATE token_registrations SET status = ?, reason = ?, updated_at = ? WHERE id = ? AND status = ?`, string(status), reg.Reason, formatTime(now), reg.ID, string(domain.TokenRegistrationPending))
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if changed != 1 {
+		return domain.FaucetTokenRegistration{}, fmt.Errorf("registration already reviewed")
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES ('token_registration_review', ?, ?, ?, ?)`, strings.TrimSpace(actor), reg.ID, string(status), now.UTC().Format(time.RFC3339))
 	if err != nil {
