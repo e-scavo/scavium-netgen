@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 type intermittentSigner struct {
@@ -18,7 +19,7 @@ type intermittentSigner struct {
 	nilFirst bool
 }
 
-func (s *intermittentSigner) Sign(tx *types.Transaction, _ int64) (*types.Transaction, error) {
+func (s *intermittentSigner) Sign(tx *types.Transaction, chainID int64) (*types.Transaction, error) {
 	s.calls++
 	if s.calls == 1 {
 		if s.nilFirst {
@@ -26,7 +27,7 @@ func (s *intermittentSigner) Sign(tx *types.Transaction, _ int64) (*types.Transa
 		}
 		return nil, errors.New("temporary signing failure")
 	}
-	return tx, nil
+	return s.fakeSigner.Sign(tx, chainID)
 }
 
 func TestSigningFailureReseedsNonceBeforeNextAttempt(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // ── fakeClient ───────────────────────────────────────────────────────────────
@@ -75,11 +76,25 @@ type fakeSigner struct {
 	addr common.Address
 }
 
-func (s *fakeSigner) Address() common.Address { return s.addr }
+// Test signer uses a deterministic local key so tests exercise the same
+// replay-protected signature validation as production. No private key is used
+// outside the in-memory test fixture.
+const fakeSignerKey416 = "ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+
+func (s *fakeSigner) Address() common.Address {
+	if s.addr != (common.Address{}) {
+		return s.addr
+	}
+	key, _ := crypto.HexToECDSA(fakeSignerKey416)
+	return crypto.PubkeyToAddress(key.PublicKey)
+}
 
 func (s *fakeSigner) Sign(tx *types.Transaction, chainID int64) (*types.Transaction, error) {
-	// Return the tx unsigned for test purposes (hash will still be non-zero).
-	return tx, nil
+	key, err := crypto.HexToECDSA(fakeSignerKey416)
+	if err != nil {
+		return nil, err
+	}
+	return types.SignTx(tx, types.LatestSignerForChainID(big.NewInt(chainID)), key)
 }
 
 var _ Signer = (*fakeSigner)(nil)

@@ -40,7 +40,7 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	var hashString, senderString string
 	var signed []byte
 	var nonce, chainID int64
-	err = dbTx.QueryRowContext(ctx, `SELECT tx_hash, signed_tx, nonce, sender_address, chain_id FROM signed_transaction_attempts WHERE claim_id = ? AND resolved_at IS NULL`, claimID).Scan(&hashString, &signed, &nonce, &senderString, &chainID)
+	err := dbTx.QueryRowContext(ctx, `SELECT tx_hash, signed_tx, nonce, sender_address, chain_id FROM signed_transaction_attempts WHERE claim_id = ? AND resolved_at IS NULL`, claimID).Scan(&hashString, &signed, &nonce, &senderString, &chainID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrUnresolvedSignedTransaction
 	}
