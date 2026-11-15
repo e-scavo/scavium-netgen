@@ -1089,3 +1089,222 @@ La inspección de solo lectura de reservas `sending` ahora falla cerrada ante `s
 - Corrected regression tests to reflect the actual schema and fail-closed semantics: same-claim journal primary key uniqueness, orphan detection preceding malformed metadata, replay protection preceding timestamp checks (historical claim is now confirmed), and updated precise timestamp diagnostics.
 - Corrupt timestamps intentionally prevent `GetClaim` from decoding the full row. The affected tests now verify durable `status` with raw SQL, preserving the intended nonmutation assertion without depending on decoding corrupt data.
 - User-reported `go test` failures are the basis of these fixes; local Go 1.23.2 cannot execute module tests requiring >=1.24. Run both normal and race suites on the user's Go toolchain before accepting incremental 206.
+
+### Implementation 26 — incremental 207 (2026-11-14)
+
+- The signed-journal reservation preflight now verifies the **physical SQLite TEXT storage type** of `claim_id`, `tx_hash`, and `sender_address`, in addition to the existing signed payload and timestamp type checks. SQLite TEXT affinity does not prevent BLOB insertion by legacy/manual writers; interpreting those bytes as strings could hide corruption.
+- Added negative regression for each of the three BLOB identity fields: reservation must fail closed and leave the queued claim untouched.
+- New cumulative baseline is the user's full implementation-26 ZIP with incremental 206 already applied; the incremental 207 package contains **only files changed after 206**.
+- User-reported `go test -count=1 ./... -timeout 300s` and `go test -race -count=1 ./... -timeout 300s` both PASS at baseline 206. The 207 tests are not executed in this container because local Go is 1.23.2 and go.mod requires >=1.24.
+- X.5 recovery/finality/nonce fencing remain open; this is fail-closed validation, not automatic recovery.
+
+
+### Iteraciones 208–210 (acumulativo nuevo desde 207)
+- 208: inspector de evidencia de recuperación rechaza `claim_id`, `tx_hash` y `sender_address` con tipo físico SQLite distinto de TEXT, alineado con la barrera runtime del incremental 207. No modifica estados ni autoriza reenvíos.
+- 209: regresiones negativas para las tres identidades binarias, incluso sin reservas `sending` activas.
+- 210: regresión positiva para historial resuelto con identidad TEXT válida.
+- Validación local: formato e integridad del ZIP; suite Go/race pendiente en toolchain compatible.
+- X.5 sigue sin reconciliación RPC, leases/fencing ni recuperación automática segura.
+
+
+### Iteraciones 211–214 (acumulativo desde 207)
+- 211: el inspector de recuperación valida tipos físicos TEXT de id, created_at y updated_at de la reserva sending, además de parseo RFC3339Nano y orden cronológico created_at <= updated_at.
+- 212: regresiones negativas para tipos físicos binarios en los tres campos de reserva sending.
+- 213: regresión negativa para timestamp de actualización anterior a la creación.
+- 214: regresión positiva para reserva sending sin journal, clasificada exclusivamente como evidencia diagnóstica.
+- Ningún cambio habilita retry, liberación o retransmisión automática. Validación Go/race pendiente de toolchain compatible.
+
+### Iteraciones 215-218 — inspección de ciclo de vida de padres del journal
+
+- 215: el inspector read-only rechaza estados de solicitudes asociadas al journal que no sean TEXT o no pertenezcan al conjunto de estados de dominio; rechaza identidades de solicitud no canónicas. No cambia estados ni autoriza rebroadcast.
+- 216: regresiones para estado BLOB, desconocido y vacío en un claim histórico resuelto.
+- 217: regresión positiva para historial resuelto con estado confirmado válido.
+- 218: consolidación documental y ZIP acumulativo 207–218.
+- La ejecución de tests y race detector requiere Go >= 1.24 en el entorno de aceptación.
+
+### Incrementales 219–222 — Cronología de padres históricos del journal
+
+- **219:** `InspectSendingRecoveryEvidence` inspecciona dentro de la misma transacción las fechas físicas y la cronología de **todos** los claims asociados al journal, incluso los resueltos que ya no están en `sending`. Rechaza `BLOB`, fechas no RFC3339Nano y `updated_at < created_at`. No cambia estados ni autoriza rebroadcast.
+- **220–221:** pruebas negativas para timestamps binarios, inválidos y cronología invertida en historial resuelto.
+- **222:** prueba positiva de historial resuelto con cronología válida.
+- **Limitación:** sigue pendiente reconciliación RPC/finality, exclusión multiproceso, leases/fencing, y aceptación de tests/race en Go >= 1.24.
+
+
+### Incremental 223-226 (implementation 26) — RPC reconciliation evidence coordinates
+
+- Iter223: `InspectSendingRecoveryEvidence` now returns a structured `UnresolvedPayoutReference` for a single unresolved signed attempt: hash, sender, nonce, chain, and preparation time. It intentionally never returns signed transaction bytes. All values are retrieved inside the same SQLite read transaction as the recovery classification.
+- Iter224: no-journal `sending` remains `unknown_broadcast_no_journal`, without a fabricated reference.
+- Iter225: resolved-only `sending` history does not masquerade as an unresolved transaction.
+- Iter226: retained fail-closed guard on ambiguous unresolved counts; no RPC invocation, automatic release, retransmission or retry is enabled.
+- Remaining P0: actual RPC receipt/nonce reconciliation, finality/reorg, process fencing and safe operator decision workflow. A missing receipt is not proof of non-broadcast.
+
+
+### Iteraciones 227-230 — inspección RPC de identidad durable (solo lectura)
+
+- 227: `chain.InspectPersistedPayout` compara hash, chain ID, nonce y emisor recuperado criptográficamente de los bytes firmados con el journal persistido antes de consultar RPC. No permite retransmitir ni reencolar.
+- 228: regresión de recibo ausente: sigue siendo estado incierto, nunca autorización de reintento.
+- 229: regresión de finality: recibo válido antes del umbral no se considera confirmado.
+- 230: consolidación documental y ZIP acumulativo desde 207.
+- Pendiente: integrar el inspector con una lectura controlada de `signed_tx` desde SQLite y orquestación de reconciliación, con garantías de snapshot, nonces, fencing y reorg.
+- Las pruebas de 227-230 requieren ejecución en Go >= 1.24; no se consideran aprobadas sin ello.
+
+### Iteraciones 231–234 — snapshot firmado para reconciliación RPC (sin broadcast)
+
+- 231: `LoadUnresolvedSendingPayout` devuelve copia de `signed_tx` y metadatos dentro de una transacción de solo lectura; exige una única reserva `sending` y un único intento firmado no resuelto. No muta estados ni retransmite.
+- 232: regresión ante múltiples reservas `sending` y journal ausente o resuelto.
+- 233: rechazo de tipos físicos incorrectos, payload vacío, tiempos inválidos, nonce/chain inválidos e IDs no canónicos.
+- 234: integración preparada para `chain.InspectPersistedPayout`; **NO** se conecta automáticamente a RPC ni se autoriza recuperación. Validación Go/race pendiente en entorno con toolchain >=1.24.
+
+### Iteraciones 235–238 — orquestación diagnóstica SQLite → RPC (sin mutaciones)
+
+- 235: `Store.InspectUnresolvedSendingOnChain` combina preflight global `InspectSendingRecoveryEvidence`, snapshot de `signed_tx` y `chain.InspectPersistedPayout`. Exige una única reserva `sending` con un único intento firmado no resuelto.
+- 236: prueba negativa de payload firmado alterado: se rechaza antes de considerar evidencia RPC.
+- 237: pruebas negativas de journal ausente, resuelto, claim que deja de estar `sending` y hash persistido inconsistente.
+- 238: requiere RPC con consulta de encabezados canónicos, minConfirmations positivo y cliente no nulo. La consulta es estrictamente de solo lectura: **no hay autorización de liberar, reencolar ni retransmitir**.
+- **Límite de consistencia:** el preflight y la carga de bytes son dos snapshots SQLite independientes; la respuesta RPC tampoco es atómica con SQLite. La comparación de identidades detecta divergencias, pero esta interfaz es exclusivamente diagnóstica y no puede utilizarse para una transición de estado. La reconciliación duradera necesita una transacción de confirmación con fencing, revisión de versión y comprobación canónica actualizada.
+- **Aceptación pendiente:** `go test` y `go test -race` con Go >= 1.24, y escenarios EVM reales de reorg/reinicio/concurrencia.
+
+### Iterations 239–242 — post-RPC evidence stability gate (implementation 26)
+
+- 239: `InspectUnresolvedSendingOnChain` re-reads the sending inventory and signed payload after the RPC inspection. It rejects a changed claim, missing/unresolved journal or changed signed bytes, identity, preparation timestamp or request update timestamp.
+- 240: regression test accepts an unchanged journal after the RPC round trip.
+- 241: regression tests simulate concurrent modifications to signed bytes, journal resolution, claim status and claim update timestamp during `TransactionReceipt`.
+- 242: consolidated cumulative patch and clarified the non-atomic, diagnostic-only contract. These checks detect ordinary concurrent mutation but **do not eliminate ABA races**, provide fencing or establish an atomic boundary between RPC and SQLite. They do not authorize payouts, releases or rebroadcasts.
+
+Validation status: `gofmt` and ZIP structural integrity only in the packaging environment; Go 1.23.2 cannot compile the Go 1.24 module here. Run normal and race suites on Go >=1.24 before accepting.
+
+
+### Incremental 243-246 (implementation 26)
+- 243: persisted signed payout inspection re-reads canonical receipt block header after chain RPC observation to detect a reorganization between RPC reads. Diagnostic only; no payout transition.
+- 244: stable canonical header regression.
+- 245: reorg regression and fail-closed 128 KiB upper bound on signed transaction snapshot payload.
+- 246: cumulative packaging and source formatting. These checks do not solve ABA, durable leases/fencing, cross-process coordination or automated recovery. Go tests remain mandatory before acceptance.
+
+### Iterations 247-250 — strict physical types and claim chronology in payout snapshot
+- 247: reject non-INTEGER SQLite nonce and chain_id in signed journal, including numeric TEXT/BLOB.
+- 248: validate physical TEXT storage for sending claim creation/update timestamps.
+- 249: parse claim timestamps as RFC3339Nano and reject updated_at before created_at.
+- 250: add negative regression matrix for nine malformed states; no mutations or rebroadcast paths added.
+- Validation: gofmt and ZIP integrity only; Go 1.24+ test suite still required.
+
+### Incrementales 251-254 (implementación 26)
+- 251: `InspectPersistedPayout` rechaza payloads vacíos o mayores a 128 KiB antes de decodificarlos; prueba negativa.
+- 252: `InspectUnresolvedSendingOnChain` valida explícitamente Chain ID RPC antes de inspeccionar evidencia.
+- 253: repite Chain ID RPC después de la inspección y falla cerrado ante un proveedor que cambia de red.
+- 254: pruebas de regresión de cambio de red RPC y empaquetado acumulativo.
+- La inspección continúa siendo estrictamente diagnóstica; no hay persistencia transaccional de decisiones, fencing ni rebroadcast. La comparación del Chain ID no sustituye una verificación de identidad del proveedor o consenso entre nodos RPC.
+- No se pudo ejecutar `go test` en el entorno local con Go 1.23.2 (módulo exige >=1.24). Se requiere validación en el entorno de desarrollo.
+
+### Iterations 255–258: database-scoped reconciliation fencing
+
+- 255: migration `014_reconciliation_fencing.sql` adds one durable database-wide lease row and monotonically increasing generation. `AcquireReconciliationFence` rejects an active lease, including same-owner re-acquisition; expired leases increment the generation.
+- 256: `RenewReconciliationFence` and `ReleaseReconciliationFence` use conditional updates. Invalid owner, TTL, stale generation and expired renewal fail closed. Tests cover acquisition, renewal, release, stale tokens and expiration.
+- 257: `ValidateReconciliationFenceTx` validates the generation, owner and expiration within a caller-provided SQLite transaction. Corrupt stored expiry fails closed. Future payout mutations MUST call this within their own write transaction; it is not yet wired to payout state transitions.
+- 258: documentation and cumulative packaging. Scope limitation: leases only coordinate workers sharing the **same SQLite database file**. Independent DB copies, blockchain nonce ownership, RPC finality, crash recovery, cross-system atomicity and automatic state transitions remain unresolved. No broadcast/requeue/release behavior was enabled.
+
+Validation caveat: local Go 1.23.2 cannot execute this Go 1.24+ module; tests are authored but unverified until the user's Go environment runs the full and race suites.
+
+
+### Iterations 259-262: fenced diagnostic observation persistence
+- Migration 015 stores append-only diagnostic observations (receipt found/confirmed/reverted), not payout state transitions.
+- `InspectAndRecordSendingObservation` checks the live fencing token before RPC and again in the same SQLite write transaction as its diagnostic INSERT.
+- The transaction compares signed journal bytes, identity, claim status, unresolved status, and uniqueness; stale or expired leases fail closed.
+- Tests cover positive diagnostic persistence, stale lease rejection, expired lease rejection.
+- This is NOT safe automatic payout recovery: missing receipt never authorizes rebroadcast; multi-DB nonce ownership and ABA-resistant state transitions remain P0.
+
+### Incremental 263-265: fenced observation consistency
+
+- 263: repaired the nine-column SQLite journal recheck to scan all nine destinations; the prior code returned a scan error even for valid observations. Added regression scenarios for RPC-time journal and claim mutation, requiring zero persisted observations.
+- 264: reserve the SQLite writer before journal validation using a conditional no-op update on the live fence row, then validate the fence again immediately before INSERT. Added a regression for lease revocation during the RPC round trip.
+- 265: reject replaced fencing generations during RPC, and compare the pre-RPC signed snapshot with the post-RPC snapshot before persisting diagnostic evidence.
+- These changes remain diagnostic-only. They do not grant permission to transition a payout, requeue, free a nonce, or broadcast a signed transaction. Shared-file SQLite coordination does not cover independent database copies.
+- Acceptance remains blocked in this environment: Go 1.23.2 is installed, while go.mod requires >= 1.24.0. Run both normal and race suites in the project environment before operational use.
+
+### Incremental 266-269 — lease lifetime hardening (implementation 26)
+
+- 266: renewal is monotonic in expiration: a shorter requested TTL cannot shorten a live lease. A failed renewal leaves the stored lease unchanged.
+- 267: release requires the lease still to be live, preventing an expired worker from releasing its own stale token after its deadline.
+- 268: regression tests cover legitimate extension, refused shortening, expired release, and monotonically increasing generation on takeover.
+- 269: cumulative packaging and format validation. This is an internal lease-lifecycle hardening change, **not** a payout-state transition, cross-database nonce lock, or completed sending recovery.
+
+Acceptance still requires Go >= 1.24, the full normal/race test suites, RPC/EVM integration, and multi-process failure/restart testing. In particular, fencing is scoped to one shared SQLite database; independent SQLite files cannot safely arbitrate the same on-chain nonce.
+
+### Incremental 270–271 — Chronological fence expiry and transactional CAS
+
+- Replaced lexical RFC3339Nano expiry comparisons in `RenewReconciliationFence` and `ReleaseReconciliationFence` with parsed UTC time comparisons. RFC3339Nano uses variable-width fractional seconds, so lexical comparisons are not chronological in general.
+- Both operations now read the persisted generation/owner/expiry in a SQLite transaction, reject corrupt/expired/obsolete leases, and use a compare-and-swap `UPDATE` on the exact previously read tuple before commit. Generation remains monotonic and release does not reset it.
+- Added regressions for valid no-fractional-second expiries and corrupted expiry strings. Tests remain unexecuted in the local Go 1.23.2 environment (module requires >=1.24).
+- No payout status transition or rebroadcast authorization is introduced. Same-database coordination only; independent DBs remain out of scope.
+
+### Iteraciones 272–274 — Revisión humana duradera bajo fencing (sin transición de pago)
+
+- **272:** migración `016_reconciliation_review.sql` para anclar una observación RPC diagnóstica a una marca única `manual_review_required`. No se cambia `requests.status`, journal ni nonce.
+- **273:** `MarkSendingForManualReview` adquiere reserva de escritura SQLite, valida generación y vigencia del fencing, observación incierta de esa generación, estado `sending`, journal sin resolver y unicidad del inventario antes de registrar la marca. Una observación confirmada/revertida se rechaza.
+- **274:** pruebas de persistencia sin mutación del pago, idempotencia fail-closed (duplicado rechazado), revocación de lease, resolución concurrente del journal, cambio de estado y observación inválida.
+
+**Alcance explícito:** la marca de revisión es un artefacto operativo de diagnóstico y no constituye una transición de recuperación. Sigue pendiente diseñar y verificar el protocolo de finality, decisiones de pago, fencing sobre todas las escrituras y coordinación entre archivos SQLite independientes. Pruebas Go/race no ejecutadas en el entorno de autoría por Go 1.23.2 frente a requisito >=1.24.
+
+### Iterations 275-278 — Review evidence integrity
+
+- 275: manual review requires the observation's recorded fence owner to match the live token owner, not merely the generation.
+- 276: older observations cannot be marked for review after a newer observation exists for the same claim; the latest uncertain observation remains eligible.
+- 277: fail closed on noncanonical SQLite physical types, invalid or future observation timestamps; negative tests assert no review row was inserted.
+- 278: cumulative packaging and regression consolidation. No payout state changes, automatic retries or nonce releases.
+
+**Acceptance:** Go compilation, normal/race suites and EVM integration still require execution on a compatible toolchain. The review marker is diagnostic only.
+
+
+### Iteraciones 279-282 — Inventario de revisión manual (solo lectura)
+
+Se incorpora `ListManualReviews(ctx, afterID, limit)` como proyección paginada
+(1–100 registros) de decisiones diagnósticas duraderas. El inventario
+expone estado actual, journal no resuelto y vigencia de la observación,
+validando tipos SQLite y cronología antes de devolver datos. Las marcas
+`EvidenceCurrent` y `JournalUnresolved` son informativas: NO autorizan
+transiciones, reenvíos ni reutilización de nonces. Pruebas cubren paginación,
+estados obsoletos, parámetros inválidos y corrupción. Pendiente validación
+con Go >=1.24 y race detector. El flujo de recuperación sigue incompleto.
+
+### Incrementales 283-286: inventario de revisiones (lectura segura)
+
+- Se elimina la multiplicación de filas de revisiones por JOIN directo al journal; se consulta cardinalidad del journal por claim en el mismo snapshot.
+- `JournalUnresolved` y `EvidenceCurrent` requieren **exactamente una** entrada de journal y la coincidencia del hash.
+- Se comprueba la vinculación entre registro de revisión y observación (`claim_id`, `tx_hash`, `fence_generation`) y los tipos físicos SQLite.
+- Pruebas nuevas: journal ambiguo (si el esquema permite duplicados), hash cruzado y generación cruzada.
+- Esta API es de lectura exclusivamente. No autoriza rebroadcast, resolución, ni mutación de estado.
+- Pendiente: validación con Go >=1.24, pruebas race y aceptación EVM; no activar recuperación automática.
+
+
+### Iterations 287–290 — Manual-review audit pagination integrity
+
+- Preflight the exact requested review page in the same SQLite read transaction; missing referenced observations now fail closed rather than disappearing through the inner join.
+- Regression tests cover an orphaned observation and a corrupted second page while the first page remains readable.
+- No payout state mutation, nonce release, or rebroadcast is introduced.
+- This is audit-read hardening, **not** the conditional recovery transition. Tests must be run with Go >=1.24 by the integrator.
+
+
+### Incremental 291-294: operator triage history (non-payout)
+- Migration 017 adds `reconciliation_review_actions` and review-scoped pagination.
+- `RecordManualReviewAction` appends a fenced `acknowledged` or `escalated` event for an existing review; it rejects repeated action types, validates review/observation identity in one SQLite writer transaction, and does not mutate payouts.
+- `ListManualReviewActions` exposes a bounded read-only historical page, rejecting invalid SQLite types/timestamps.
+- Regression tests cover action lifecycle, duplicate rejection, stale fence, invalid input and corrupt timestamp.
+- This is NOT the planned payout-state reconciliation transition. A missing RPC receipt still never permits replay or nonce reuse.
+- Full Go tests and race tests remain mandatory before accepting the cumulative incremental.
+
+### Incremental 295-298: review-action historical integrity
+
+- Historical `ListManualReviewActions` pages with entries now explicitly verify the parent review exists and its persisted claim/hash/fence generation match the referenced RPC observation. This is a read-only fail-closed check, not a reconciliation transition.
+- The history reader rejects actor strings that violate the writer's whitespace normalization.
+- `RecordManualReviewAction` uses a LEFT JOIN so orphaned evidence cannot disappear silently from its preflight check; NULL scans fail closed.
+- Regression tests cover mismatched observation hashes, invalid actor values and missing observations when SQLite permits the corruption simulation.
+- These APIs are internal and are not wired to a production recovery worker. No payment state changes, nonce releases, rebroadcasts or cross-database coordination are implemented by this increment.
+- This cumulative partial ZIP is based on incremental 294 and contains all paths changed since 207. Go compilation and race tests must be run on the complete implementation-26 repository with Go >= 1.24.
+
+
+### Incremental 299-302 — operator action integrity (not payment recovery)
+- Migration 018 adds a unique database index on `(review_id,action)`; migration intentionally fails on preexisting duplicates, requiring manual inspection.
+- Historical action listings reject timestamps preceding their parent review and fencing generations older than the review evidence.
+- Recording an action rejects a fence generation older than the reviewed evidence.
+- Regression tests exercise database-level duplicate rejection and historical chronology.
+- These are audit-only controls. No conditional payout transition or automatic recovery has been implemented.
+- The incremental source tree is partial and lacks go.mod and baseline dependencies; run full and race tests against the user's complete implementation 26 before considering acceptance.

@@ -183,7 +183,8 @@ func inspectPayoutReservationBlockers(ctx context.Context, tx *sql.Tx) error {
 	rows, err := tx.QueryContext(ctx, `SELECT a.claim_id, a.tx_hash,
    typeof(a.signed_tx), length(a.signed_tx), a.chain_id,
    a.sender_address, a.nonce, a.prepared_at, a.resolved_at,
-   typeof(a.prepared_at), typeof(a.resolved_at), r.id, r.status
+   typeof(a.prepared_at), typeof(a.resolved_at), r.id, r.status,
+   typeof(a.claim_id), typeof(a.tx_hash), typeof(a.sender_address)
    FROM signed_transaction_attempts a LEFT JOIN requests r ON r.id=a.claim_id`)
 	if err != nil {
 		return fmt.Errorf("inspect payout signed journal: %w", err)
@@ -195,12 +196,19 @@ func inspectPayoutReservationBlockers(ctx context.Context, tx *sql.Tx) error {
 	var collisionDescription string
 	for rows.Next() {
 		var claimID, payloadType, preparedType, resolvedType string
+		var claimType, hashType, senderType string
 		var txHash, sender, prepared, resolved, parentID, status sql.NullString
 		var payloadLength, chainID, nonce sql.NullInt64
 		if err := rows.Scan(&claimID, &txHash, &payloadType, &payloadLength,
 			&chainID, &sender, &nonce, &prepared, &resolved, &preparedType,
-			&resolvedType, &parentID, &status); err != nil {
+			&resolvedType, &parentID, &status, &claimType, &hashType, &senderType); err != nil {
 			return fmt.Errorf("scan payout signed journal: %w", err)
+		}
+		// Iter207: SQLite TEXT affinity does not prevent BLOB values from being
+		// stored by legacy writers or manual repair. Reject physical type
+		// corruption before interpreting identifiers or signer metadata.
+		if claimType != "text" || hashType != "text" || senderType != "text" {
+			return fmt.Errorf("exclusive payout blocked by non-text signed journal identity for claim %q", claimID)
 		}
 		if claimID == "" || claimID != strings.TrimSpace(claimID) ||
 			!txHash.Valid || strings.TrimSpace(txHash.String) == "" ||

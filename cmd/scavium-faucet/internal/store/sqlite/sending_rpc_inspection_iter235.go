@@ -1,0 +1,82 @@
+package sqlite
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"math/big"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+)
+
+// SendingRPCInspection combines durable evidence and read-only RPC observations.
+// It is diagnostic, not an authorization to release, requeue or rebroadcast.
+type SendingRPCInspection struct {
+	ClaimID  string
+	Evidence SendingRecoveryEvidence
+	Chain    chain.SignedAttemptInspection
+}
+
+// InspectUnresolvedSendingOnChain performs a fail-closed preflight, loads the
+// signed bytes and checks their cryptographic identity before reading RPC.
+// Neither SQLite nor the blockchain is mutated. The two SQLite snapshots and
+// RPC result are not atomic with respect to each other; consumers MUST NOT
+// use this report to authorize a payout state transition.
+func (s *Store) InspectUnresolvedSendingOnChain(ctx context.Context, client chain.ChainClient, claimID string, minConfirmations uint64) (*SendingRPCInspection, error) {
+	if client == nil || minConfirmations == 0 {
+		return nil, errors.New("invalid reconciliation RPC configuration")
+	}
+	inventory, err := s.InspectSendingRecoveryEvidence(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("inspect sending inventory: %w", err)
+	}
+	if len(inventory) != 1 || inventory[0].ClaimID != claimID || inventory[0].Classification != SendingUnresolvedJournal || inventory[0].UnresolvedSignedAttemptCount != 1 || inventory[0].UnresolvedAttempt == nil {
+		return nil, errors.New("claim has no unique unresolved sending journal")
+	}
+	snapshot, err := s.LoadUnresolvedSendingPayout(ctx, claimID)
+	if err != nil {
+		return nil, fmt.Errorf("load signed payout: %w", err)
+	}
+	ref := inventory[0].UnresolvedAttempt
+	if snapshot.Identity.TxHash != ref.TxHash || snapshot.Identity.SenderAddress != ref.SenderAddress || snapshot.Identity.Nonce != ref.Nonce || snapshot.Identity.ChainID != ref.ChainID || !snapshot.PreparedAt.Equal(ref.PreparedAt) {
+		return nil, errors.New("sending journal changed between inspection snapshots")
+	}
+	// Canonical header verification is mandatory here. The lower-level chain
+	// inspector permits simpler clients for historical compatibility, but a
+	// recovery diagnostic must not mistake an orphaned receipt for finality.
+	if _, ok := client.(chain.CanonicalHeaderClient); !ok {
+		return nil, errors.New("reconciliation RPC client lacks canonical header verification")
+	}
+	rpcChainIDBefore, err := client.ChainID(ctx)
+	if err != nil || rpcChainIDBefore == nil || rpcChainIDBefore.Cmp(big.NewInt(snapshot.Identity.ChainID)) != 0 {
+		return nil, errors.New("reconciliation RPC chain ID mismatch before inspection")
+	}
+	result, err := chain.InspectPersistedPayout(ctx, client, snapshot.Identity, snapshot.SignedTx, minConfirmations)
+	if err != nil {
+		return nil, fmt.Errorf("inspect persisted payout on chain: %w", err)
+	}
+	rpcChainIDAfter, err := client.ChainID(ctx)
+	if err != nil || rpcChainIDAfter == nil || rpcChainIDAfter.Cmp(rpcChainIDBefore) != 0 {
+		return nil, errors.New("reconciliation RPC chain ID changed during inspection")
+	}
+	// The RPC call can take arbitrarily long. Re-read durable evidence after
+	// the network round trip, and reject a report if its backing journal changed.
+	// This is a diagnostic stability check, NOT a cross-system transaction or
+	// permission to transition a claim.
+	afterInventory, err := s.InspectSendingRecoveryEvidence(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("recheck sending inventory: %w", err)
+	}
+	if len(afterInventory) != 1 || afterInventory[0].ClaimID != claimID || afterInventory[0].Classification != SendingUnresolvedJournal || afterInventory[0].UnresolvedSignedAttemptCount != 1 || afterInventory[0].UnresolvedAttempt == nil {
+		return nil, errors.New("sending inventory changed during RPC inspection")
+	}
+	after, err := s.LoadUnresolvedSendingPayout(ctx, claimID)
+	if err != nil {
+		return nil, fmt.Errorf("recheck signed payout: %w", err)
+	}
+	if after.Identity != snapshot.Identity || !after.PreparedAt.Equal(snapshot.PreparedAt) || !bytes.Equal(after.SignedTx, snapshot.SignedTx) || !afterInventory[0].UpdatedAt.Equal(inventory[0].UpdatedAt) || afterInventory[0].SignedAttemptCount != inventory[0].SignedAttemptCount || *afterInventory[0].UnresolvedAttempt != *inventory[0].UnresolvedAttempt {
+		return nil, errors.New("signed payout evidence changed during RPC inspection")
+	}
+	return &SendingRPCInspection{ClaimID: claimID, Evidence: inventory[0], Chain: result}, nil
+}

@@ -2291,3 +2291,348 @@ func openTempStoreBenchmark205(b *testing.B) *Store {
 	}
 	return s
 }
+
+// Iter207: SQLite TEXT affinity permits BLOB values. The reservation must
+// fail closed on physically corrupt signed identity fields, even when their
+// byte content looks like an otherwise valid identifier.
+func TestDequeueRejectsNonTextSignedIdentity207(t *testing.T) {
+	for _, field := range []string{"claim_id", "tx_hash", "sender_address"} {
+		t.Run(field, func(t *testing.T) {
+			s := openTempStore(t)
+			defer s.Close()
+			ctx := context.Background()
+			old := testClaim("history-207")
+			old.Status = domain.ClaimStatusSent
+			if _, err := s.CreateClaim(ctx, old); err != nil {
+				t.Fatal(err)
+			}
+			queued := testClaim("queued-207")
+			if _, err := s.CreateClaim(ctx, queued); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x207',x'01',207,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, old.ID); err != nil {
+				t.Fatal(err)
+			}
+			var value string
+			switch field {
+			case "claim_id":
+				value = old.ID
+			case "tx_hash":
+				value = "0x207"
+			case "sender_address":
+				value = "0x1234"
+			}
+			if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET `+field+` = ? WHERE claim_id = ?`, []byte(value), old.ID); err != nil {
+				t.Fatal(err)
+			}
+			claims, err := s.DequeueOneForPayout(ctx)
+			if err == nil || len(claims) != 0 || !strings.Contains(err.Error(), "non-text signed journal identity") {
+				t.Fatalf("non-text %s accepted: claims=%+v err=%v", field, claims, err)
+			}
+			var status string
+			if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id = ?`, queued.ID).Scan(&status); err != nil {
+				t.Fatal(err)
+			}
+			if status != string(domain.ClaimStatusQueued) {
+				t.Fatalf("queued claim mutated to %s", status)
+			}
+		})
+	}
+}
+
+// Iter209: startup triage must not report a clean inventory when a historical
+// signed identity has been stored as a SQLite BLOB. The runtime reservation
+// path already rejects these values (iter207).
+func TestSendingRecoveryInspectorRejectsNonTextSignedIdentity209(t *testing.T) {
+	for _, field := range []string{"claim_id", "tx_hash", "sender_address"} {
+		t.Run(field, func(t *testing.T) {
+			s := openTempStore(t)
+			defer s.Close()
+			ctx := context.Background()
+			historical := testClaim("history-209")
+			historical.Status = domain.ClaimStatusSent
+			if _, err := s.CreateClaim(ctx, historical); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x209',x'01',209,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, historical.ID); err != nil {
+				t.Fatal(err)
+			}
+			value := map[string]string{"claim_id": historical.ID, "tx_hash": "0x209", "sender_address": "0x1234"}[field]
+			if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET `+field+` = ? WHERE claim_id = ?`, []byte(value), historical.ID); err != nil {
+				t.Fatal(err)
+			}
+			evidence, err := s.InspectSendingRecoveryEvidence(ctx)
+			if err == nil || len(evidence) != 0 || !strings.Contains(err.Error(), "non-text signed journal identity") {
+				t.Fatalf("corrupt %s passed startup triage: evidence=%+v err=%v", field, evidence, err)
+			}
+		})
+	}
+}
+
+// Iter210: legitimate resolved historical identity remains acceptable to
+// startup triage, even when there is no active sending reservation.
+func TestSendingRecoveryInspectorAllowsResolvedTextIdentity210(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	historical := testClaim("history-210")
+	historical.Status = domain.ClaimStatusSent
+	if _, err := s.CreateClaim(ctx, historical); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x210',x'01',210,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, historical.ID); err != nil {
+		t.Fatal(err)
+	}
+	evidence, err := s.InspectSendingRecoveryEvidence(ctx)
+	if err != nil || len(evidence) != 0 {
+		t.Fatalf("valid resolved journal rejected: evidence=%+v err=%v", evidence, err)
+	}
+}
+
+// Iter212: the read-only operator inspector must reject physically binary
+// sending identities and timestamps rather than report a recoverable case.
+func TestSendingInspectorRejectsNonTextReservation212(t *testing.T) {
+	for _, field := range []string{"id", "created_at", "updated_at"} {
+		t.Run(field, func(t *testing.T) {
+			s := openTempStore(t)
+			defer s.Close()
+			ctx := context.Background()
+			c := testClaim("sending-212")
+			c.Status = domain.ClaimStatusSending
+			if _, err := s.CreateClaim(ctx, c); err != nil {
+				t.Fatal(err)
+			}
+			var value string
+			if err := s.db.QueryRowContext(ctx, `SELECT `+field+` FROM requests WHERE id = ?`, c.ID).Scan(&value); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.ExecContext(ctx, `UPDATE requests SET `+field+` = ? WHERE id = ?`, []byte(value), c.ID); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.InspectSendingRecoveryEvidence(ctx)
+			if err == nil || len(got) != 0 {
+				t.Fatalf("binary %s accepted: %+v %v", field, got, err)
+			}
+		})
+	}
+}
+
+// Iter213: creation and update timestamps are independently validated. A
+// valid RFC3339Nano timestamp is not enough if it reverses chronology.
+func TestSendingInspectorRejectsReversedChronology213(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	c := testClaim("sending-213")
+	c.Status = domain.ClaimStatusSending
+	if _, err := s.CreateClaim(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at='2026-01-02T00:00:00Z', updated_at='2026-01-01T00:00:00Z' WHERE id=?`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.InspectSendingRecoveryEvidence(ctx)
+	if err == nil || len(got) != 0 || !strings.Contains(err.Error(), "precedes creation") {
+		t.Fatalf("reversed chronology accepted: %+v %v", got, err)
+	}
+}
+
+// Iter214: a well-formed sending reservation without a signed journal is
+// still diagnostic evidence, never authorization to release or rebroadcast.
+func TestSendingInspectorAllowsValidUnjournaledReservation214(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	c := testClaim("sending-214")
+	c.Status = domain.ClaimStatusSending
+	if _, err := s.CreateClaim(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.InspectSendingRecoveryEvidence(ctx)
+	if err != nil || len(got) != 1 || got[0].ClaimID != c.ID || got[0].Classification != SendingNoJournal {
+		t.Fatalf("valid sending triage failed: %+v %v", got, err)
+	}
+}
+
+// Iter216: corrupt parent lifecycle metadata must not be interpreted as
+// harmless historical signed evidence by the startup inspector.
+func TestSendingInspectorRejectsCorruptJournalParent216(t *testing.T) {
+	for _, tc := range []struct{ name, mutation string }{
+		{"blob-status", "UPDATE requests SET status=x'73656e74' WHERE id='parent-216'"},
+		{"unknown-status", "UPDATE requests SET status='unrecognized' WHERE id='parent-216'"},
+		{"blank-status", "UPDATE requests SET status='' WHERE id='parent-216'"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := openTempStore(t)
+			defer s.Close()
+			ctx := context.Background()
+			c := testClaim("parent-216")
+			c.Status = domain.ClaimStatusConfirmed
+			if _, err := s.CreateClaim(ctx, c); err != nil {
+				t.Fatal(err)
+			}
+			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('parent-216','0xparent216',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.ExecContext(ctx, tc.mutation); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.InspectSendingRecoveryEvidence(ctx)
+			if err == nil || got != nil || !strings.Contains(err.Error(), "invalid signed journal parent") {
+				t.Fatalf("accepted corrupt parent: evidence=%+v err=%v", got, err)
+			}
+		})
+	}
+}
+
+// Iter217: a correctly resolved historical journal remains compatible with
+// a clean inventory, including when no sending reservation is active.
+func TestSendingInspectorAllowsValidJournalParent217(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	c := testClaim("parent-217")
+	c.Status = domain.ClaimStatusConfirmed
+	if _, err := s.CreateClaim(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('parent-217','0xparent217',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.InspectSendingRecoveryEvidence(ctx)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("valid history rejected: evidence=%+v err=%v", got, err)
+	}
+}
+
+// Iter220-221: historical signed parents must retain physical TEXT timestamps
+// and parseable, forward chronology even when no sending claim exists.
+func TestSendingInspectorRejectsCorruptHistoricalParentTimes220221(t *testing.T) {
+	for _, tc := range []struct {
+		name, field string
+		value       any
+		want        string
+	}{
+		{"binary-created", "created_at", []byte("2026-01-01T00:00:00Z"), "non-text signed journal parent timestamps"},
+		{"binary-updated", "updated_at", []byte("2026-01-02T00:00:00Z"), "non-text signed journal parent timestamps"},
+		{"invalid-created", "created_at", "not-a-time", "invalid signed journal parent creation"},
+		{"invalid-updated", "updated_at", "not-a-time", "invalid signed journal parent update"},
+		{"reversed", "updated_at", "2025-12-31T00:00:00Z", "precedes creation"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := openTempStore(t)
+			defer s.Close()
+			ctx := context.Background()
+			c := testClaim("historical-parent-220")
+			c.Status = domain.ClaimStatusConfirmed
+			if _, err := s.CreateClaim(ctx, c); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at='2026-01-01T00:00:00Z', updated_at='2026-01-02T00:00:00Z' WHERE id=?`, c.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x220',x'01',220,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.ExecContext(ctx, `UPDATE requests SET `+tc.field+`=? WHERE id=?`, tc.value, c.ID); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.InspectSendingRecoveryEvidence(ctx)
+			if err == nil || got != nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("corrupt historical parent accepted: evidence=%+v err=%v", got, err)
+			}
+		})
+	}
+}
+
+// Iter222: a resolved journal with a canonical historical parent and valid
+// chronology remains diagnostic-only and must not block a clean inspection.
+func TestSendingInspectorAllowsHistoricalParentChronology222(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	c := testClaim("historical-parent-222")
+	c.Status = domain.ClaimStatusConfirmed
+	if _, err := s.CreateClaim(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at='2026-01-01T00:00:00Z',updated_at='2026-01-02T00:00:00Z' WHERE id=?`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x222',x'01',222,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.InspectSendingRecoveryEvidence(ctx)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("valid historical chronology rejected: evidence=%+v err=%v", got, err)
+	}
+}
+
+// Iter223: an unresolved payout exposes only RPC lookup coordinates, never
+// the signed transaction bytes, and inspection does not mutate the claim.
+func TestSendingInspectorUnresolvedReference223(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	c := testClaim("rpc-ref-223")
+	c.Status = domain.ClaimStatusSending
+	if _, err := s.CreateClaim(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,?,?,?,?,?)`, c.ID, "0xabc223", []byte{1, 2, 3}, int64(42), "0x1234", int64(31337), "2026-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.InspectSendingRecoveryEvidence(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Classification != SendingUnresolvedJournal || got[0].UnresolvedAttempt == nil {
+		t.Fatalf("missing unresolved reference: %+v", got)
+	}
+	ref := got[0].UnresolvedAttempt
+	if ref.TxHash != "0xabc223" || ref.SenderAddress != "0x1234" || ref.Nonce != 42 || ref.ChainID != 31337 || ref.PreparedAt.Format(time.RFC3339Nano) != "2026-01-01T00:00:00Z" {
+		t.Fatalf("wrong reference: %+v", ref)
+	}
+	claim, err := s.GetClaim(ctx, c.ID)
+	if err != nil || claim.Status != domain.ClaimStatusSending {
+		t.Fatalf("inspection changed claim: %+v %v", claim, err)
+	}
+}
+
+// Iter224: no journal means unknown broadcast, not a fabricated RPC reference.
+func TestSendingInspectorNoJournalHasNoReference224(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	c := testClaim("rpc-ref-224")
+	c.Status = domain.ClaimStatusSending
+	if _, err := s.CreateClaim(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.InspectSendingRecoveryEvidence(ctx)
+	if err != nil || len(got) != 1 || got[0].Classification != SendingNoJournal || got[0].UnresolvedAttempt != nil {
+		t.Fatalf("fabricated RPC reference: %+v %v", got, err)
+	}
+}
+
+// Iter225: resolved history must not be misrepresented as a pending broadcast.
+func TestSendingInspectorResolvedHasNoUnresolvedReference225(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	c := testClaim("rpc-ref-225")
+	c.Status = domain.ClaimStatusSending
+	if _, err := s.CreateClaim(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,?,?,?)`, c.ID, "0xabc225", []byte{1}, int64(42), "0x1234", int64(31337), "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.InspectSendingRecoveryEvidence(ctx)
+	if err != nil || len(got) != 1 || got[0].Classification != SendingResolvedJournal || got[0].UnresolvedAttempt != nil {
+		t.Fatalf("resolved history misclassified: %+v %v", got, err)
+	}
+}

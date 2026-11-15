@@ -16,6 +16,20 @@ type SendingRecoveryEvidence struct {
 	SignedAttemptCount           int
 	UnresolvedSignedAttemptCount int
 	Classification               string
+	// UnresolvedAttempt contains the on-chain lookup coordinates for an
+	// unresolved signed transaction. It deliberately excludes signed_tx bytes
+	// and does not authorize a broadcast, retry, or reservation release.
+	UnresolvedAttempt *UnresolvedPayoutReference
+}
+
+// UnresolvedPayoutReference identifies evidence that an operator can reconcile
+// against RPC. A missing receipt is NOT proof that a payout was never sent.
+type UnresolvedPayoutReference struct {
+	TxHash        string
+	SenderAddress string
+	Nonce         int64
+	ChainID       int64
+	PreparedAt    time.Time
 }
 
 const (
@@ -113,6 +127,64 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 	if err != sql.ErrNoRows {
 		return nil, fmt.Errorf("inspect queued payout replay risk: %w", err)
 	}
+	// Iter215: a resolved journal is only meaningful when its parent claim
+	// retains a canonical TEXT identity and a recognized TEXT lifecycle state.
+	// An out-of-band mutation must not make a historical payout look harmless.
+	var invalidParent string
+	err = tx.QueryRowContext(ctx, `SELECT a.claim_id FROM signed_transaction_attempts a
+	 JOIN requests r ON r.id = a.claim_id
+	 WHERE typeof(r.id) <> 'text' OR typeof(r.status) <> 'text'
+	 OR r.id <> TRIM(r.id) OR TRIM(r.id) = ''
+	 OR r.status NOT IN ('received','validated','queued','sending','sent','confirmed','failed','rejected','paused')
+	 ORDER BY a.claim_id LIMIT 1`).Scan(&invalidParent)
+	if err == nil {
+		return nil, fmt.Errorf("invalid signed journal parent identity or status for claim %q", invalidParent)
+	}
+	if err != sql.ErrNoRows {
+		return nil, fmt.Errorf("inspect signed journal parent lifecycle: %w", err)
+	}
+	// Iter219: validate the complete chronology of every journal parent,
+	// including historical resolved claims outside the active sending set.
+	// Otherwise a corrupted historical request can appear harmless during
+	// startup, while the runtime reservation preflight rejects it later.
+	parentRows, err := tx.QueryContext(ctx, `SELECT DISTINCT r.id, r.created_at, r.updated_at,
+	 typeof(r.created_at), typeof(r.updated_at)
+	 FROM signed_transaction_attempts a JOIN requests r ON r.id = a.claim_id`)
+	if err != nil {
+		return nil, fmt.Errorf("read signed journal parent chronology: %w", err)
+	}
+	for parentRows.Next() {
+		var parentID, created, updated, createdType, updatedType string
+		if err := parentRows.Scan(&parentID, &created, &updated, &createdType, &updatedType); err != nil {
+			parentRows.Close()
+			return nil, fmt.Errorf("scan signed journal parent chronology: %w", err)
+		}
+		if createdType != "text" || updatedType != "text" {
+			parentRows.Close()
+			return nil, fmt.Errorf("non-text signed journal parent timestamps for claim %q", parentID)
+		}
+		createdAt, parseErr := time.Parse(time.RFC3339Nano, created)
+		if parseErr != nil {
+			parentRows.Close()
+			return nil, fmt.Errorf("invalid signed journal parent creation for claim %q: %w", parentID, parseErr)
+		}
+		updatedAt, parseErr := time.Parse(time.RFC3339Nano, updated)
+		if parseErr != nil {
+			parentRows.Close()
+			return nil, fmt.Errorf("invalid signed journal parent update for claim %q: %w", parentID, parseErr)
+		}
+		if updatedAt.Before(createdAt) {
+			parentRows.Close()
+			return nil, fmt.Errorf("signed journal parent update precedes creation for claim %q", parentID)
+		}
+	}
+	if err := parentRows.Err(); err != nil {
+		parentRows.Close()
+		return nil, fmt.Errorf("iterate signed journal parent chronology: %w", err)
+	}
+	if err := parentRows.Close(); err != nil {
+		return nil, fmt.Errorf("close signed journal parent chronology: %w", err)
+	}
 	// An empty resolved_at is not a valid resolution marker, and more than
 	// one unresolved signed attempt for one claim violates the journal
 	// invariant. Neither condition may be reported as a recoverable case.
@@ -136,17 +208,23 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 	// SQL non-empty checks cannot establish that operator timestamps are
 	// parseable. Validate the journal's complete timestamp set in the same
 	// read snapshot before returning any recovery classification.
-	journalRows, err := tx.QueryContext(ctx, `SELECT claim_id, prepared_at, resolved_at, typeof(prepared_at), typeof(resolved_at) FROM signed_transaction_attempts`)
+	journalRows, err := tx.QueryContext(ctx, `SELECT claim_id, prepared_at, resolved_at, typeof(prepared_at), typeof(resolved_at), typeof(claim_id), typeof(tx_hash), typeof(sender_address) FROM signed_transaction_attempts`)
 	if err != nil {
 		return nil, fmt.Errorf("read journal timestamps: %w", err)
 	}
 	for journalRows.Next() {
 		var claimID, prepared string
 		var resolved sql.NullString
-		var preparedType, resolvedType string
-		if err := journalRows.Scan(&claimID, &prepared, &resolved, &preparedType, &resolvedType); err != nil {
+		var preparedType, resolvedType, claimType, hashType, senderType string
+		if err := journalRows.Scan(&claimID, &prepared, &resolved, &preparedType, &resolvedType, &claimType, &hashType, &senderType); err != nil {
 			journalRows.Close()
 			return nil, fmt.Errorf("scan journal timestamps: %w", err)
+		}
+		// Iter208: the operator inspector must reject the same physical identity
+		// corruption that the runtime reservation barrier rejects.
+		if claimType != "text" || hashType != "text" || senderType != "text" {
+			journalRows.Close()
+			return nil, fmt.Errorf("non-text signed journal identity for claim %q", claimID)
 		}
 		if preparedType != "text" || (resolvedType != "text" && resolvedType != "null") {
 			journalRows.Close()
@@ -185,7 +263,7 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 	if err != sql.ErrNoRows {
 		return nil, fmt.Errorf("inspect signed journal uniqueness: %w", err)
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT r.id, r.updated_at,
+	rows, err := tx.QueryContext(ctx, `SELECT r.id, r.created_at, r.updated_at, typeof(r.id), typeof(r.created_at), typeof(r.updated_at),
  (SELECT COUNT(*) FROM signed_transaction_attempts a WHERE a.claim_id=r.id),
  (SELECT COUNT(*) FROM signed_transaction_attempts a WHERE a.claim_id=r.id AND a.resolved_at IS NULL)
  FROM requests r WHERE r.status='sending' ORDER BY r.updated_at, r.id`)
@@ -195,8 +273,8 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 	result := make([]SendingRecoveryEvidence, 0)
 	for rows.Next() {
 		var item SendingRecoveryEvidence
-		var timestamp string
-		if err := rows.Scan(&item.ClaimID, &timestamp, &item.SignedAttemptCount, &item.UnresolvedSignedAttemptCount); err != nil {
+		var created, timestamp, idType, createdType, updatedType string
+		if err := rows.Scan(&item.ClaimID, &created, &timestamp, &idType, &createdType, &updatedType, &item.SignedAttemptCount, &item.UnresolvedSignedAttemptCount); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan sending evidence: %w", err)
 		}
@@ -204,10 +282,26 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 			rows.Close()
 			return nil, fmt.Errorf("invalid sending evidence metadata")
 		}
+		// Iter211: do not classify an active reservation whose SQLite identity
+		// or clock fields have been replaced with binary values. Check the
+		// complete reservation chronology, not only updated_at.
+		if idType != "text" || createdType != "text" || updatedType != "text" {
+			rows.Close()
+			return nil, fmt.Errorf("non-text sending reservation identity or timestamps for claim %q", item.ClaimID)
+		}
+		createdAt, parseErr := time.Parse(time.RFC3339Nano, created)
+		if parseErr != nil {
+			rows.Close()
+			return nil, fmt.Errorf("invalid sending creation timestamp for claim %q: %w", item.ClaimID, parseErr)
+		}
 		item.UpdatedAt, err = time.Parse(time.RFC3339Nano, timestamp)
 		if err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("invalid sending evidence timestamp: %w", err)
+		}
+		if item.UpdatedAt.Before(createdAt) {
+			rows.Close()
+			return nil, fmt.Errorf("sending reservation update precedes creation for claim %q", item.ClaimID)
 		}
 		switch {
 		case item.UnresolvedSignedAttemptCount > 0:
@@ -225,6 +319,32 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 	}
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("close sending evidence: %w", err)
+	}
+	// Iter223-226: expose the exact hash/chain/sender/nonce coordinates
+	// needed for a future RPC reconciliation, without returning signed bytes.
+	// Query inside the SAME snapshot as the classification; do not confuse
+	// this evidence with authorization to retry or release a payout.
+	for i := range result {
+		item := &result[i]
+		if item.UnresolvedSignedAttemptCount == 0 {
+			continue
+		}
+		if item.UnresolvedSignedAttemptCount != 1 {
+			return nil, fmt.Errorf("ambiguous unresolved journal count for claim %q", item.ClaimID)
+		}
+		var ref UnresolvedPayoutReference
+		var prepared string
+		err := tx.QueryRowContext(ctx, `SELECT tx_hash, sender_address, nonce, chain_id, prepared_at
+		 FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL`, item.ClaimID).
+			Scan(&ref.TxHash, &ref.SenderAddress, &ref.Nonce, &ref.ChainID, &prepared)
+		if err != nil {
+			return nil, fmt.Errorf("load unresolved payout reference for claim %q: %w", item.ClaimID, err)
+		}
+		ref.PreparedAt, err = time.Parse(time.RFC3339Nano, prepared)
+		if err != nil {
+			return nil, fmt.Errorf("parse unresolved payout reference for claim %q: %w", item.ClaimID, err)
+		}
+		item.UnresolvedAttempt = &ref
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("finish sending inspection: %w", err)
