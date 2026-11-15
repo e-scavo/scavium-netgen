@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"math/big"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -1061,10 +1063,58 @@ func TestDequeueBatchSkipsFutureNextAttemptAt(t *testing.T) {
 	}
 }
 
+// A migrated, empty SQLite image is shared across independent test databases.
+// Replaying the complete migration history hundreds of times makes the sqlite
+// package exceed its five-minute timeout under the race detector. Each test
+// still receives a distinct writable database and Open still verifies schema.
+var (
+	testSchemaOnce  sync.Once
+	testSchemaImage []byte
+	testSchemaErr   error
+)
+
+func migratedTestSchemaImage() ([]byte, error) {
+	testSchemaOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "scavium-sqlite-schema-")
+		if err != nil {
+			testSchemaErr = err
+			return
+		}
+		defer os.RemoveAll(dir)
+		path := filepath.Join(dir, "schema.db")
+		store, err := Open(path + "?_pragma=synchronous(OFF)")
+		if err != nil {
+			testSchemaErr = err
+			return
+		}
+		// WAL frames must be checkpointed before copying the database file.
+		_, err = store.db.ExecContext(context.Background(), "PRAGMA wal_checkpoint(TRUNCATE)")
+		closeErr := store.Close()
+		if err != nil {
+			testSchemaErr = err
+			return
+		}
+		if closeErr != nil {
+			testSchemaErr = closeErr
+			return
+		}
+		testSchemaImage, testSchemaErr = os.ReadFile(path)
+	})
+	return testSchemaImage, testSchemaErr
+}
+
 func openTempStore(t *testing.T) *Store {
 	t.Helper()
-
-	store, err := Open(testDatabasePath(t, "faucet.db"))
+	image, err := migratedTestSchemaImage()
+	if err != nil {
+		t.Fatalf("prepare migrated SQLite test schema: %v", err)
+	}
+	path := testDatabasePath(t, "faucet.db")
+	// testDatabasePath includes a DSN query, not part of the filesystem path.
+	if err := os.WriteFile(strings.SplitN(path, "?", 2)[0], image, 0600); err != nil {
+		t.Fatalf("copy migrated SQLite test schema: %v", err)
+	}
+	store, err := Open(path)
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
