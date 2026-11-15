@@ -21,10 +21,17 @@ func (s *Store) DequeueOneForPayout(ctx context.Context) ([]domain.Claim, error)
 	// so each attempt rechecks the latest committed journal and sending state.
 	for attempt := 0; ; attempt++ {
 		claims, err := s.dequeueOneForPayoutAttempt(ctx)
-		if err == nil || !isSQLiteBusyReservation(err) || attempt >= 4 {
+		if err == nil || !isSQLiteBusyReservation(err) || attempt >= 20 {
 			return claims, err
 		}
+		// A competing deferred reader can fail to upgrade its WAL snapshot
+		// even after the other writer commits. Start a fresh transaction.
+		// Bound retries and honor cancellation rather than treating transient
+		// cross-connection contention as a permanent reservation failure.
 		delay := time.Duration(attempt+1) * 25 * time.Millisecond
+		if delay > 250*time.Millisecond {
+			delay = 250 * time.Millisecond
+		}
 		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
