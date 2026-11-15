@@ -87,6 +87,20 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 	if err != sql.ErrNoRows {
 		return nil, fmt.Errorf("inspect duplicate signed transaction hashes: %w", err)
 	}
+	// Validate the physical SQLite storage classes before relational checks.
+	// A BLOB claim_id does not match its TEXT parent under SQLite equality,
+	// and would otherwise be misdiagnosed as an orphan instead of corruption.
+	var nonTextClaim string
+	err = tx.QueryRowContext(ctx, `SELECT CAST(claim_id AS TEXT) FROM signed_transaction_attempts
+	 WHERE typeof(claim_id) <> 'text' OR typeof(tx_hash) <> 'text'
+	 OR typeof(sender_address) <> 'text'
+	 ORDER BY rowid LIMIT 1`).Scan(&nonTextClaim)
+	if err == nil {
+		return nil, fmt.Errorf("non-text signed journal identity for claim %q", nonTextClaim)
+	}
+	if err != sql.ErrNoRows {
+		return nil, fmt.Errorf("inspect signed journal identity storage classes: %w", err)
+	}
 	// A journal detached from an active sending reservation is a separate
 	// recovery hazard. Do not present a clean sending inventory while such
 	// evidence exists elsewhere in the same database.
