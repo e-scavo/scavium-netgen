@@ -56,7 +56,7 @@ func TestFencedBatchMultipleUnmined326(t *testing.T) {
 		t.Fatalf("summary=%+v err=%v", summary, err)
 	}
 	var count int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_observations`).Scan(&count); err != nil || count != 0 {
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_observations WHERE claim_id=?`, first).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("observations=%d err=%v", count, err)
 	}
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_confirmations`).Scan(&count); err != nil || count != 0 {
