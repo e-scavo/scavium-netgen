@@ -39,12 +39,13 @@ func (s *Store) AcquireReconciliationFence(ctx context.Context, owner string, tt
 	defer tx.Rollback()
 	var generation int64
 	var existingOwner, existingExpiry string
-	err = tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at FROM reconciliation_fence WHERE id=1`).Scan(&generation, &existingOwner, &existingExpiry)
+	var generationType, ownerType, expiryType string
+	err = tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at,typeof(generation),typeof(owner),typeof(expires_at) FROM reconciliation_fence WHERE id=1`).Scan(&generation, &existingOwner, &existingExpiry, &generationType, &ownerType, &expiryType)
 	if err != nil {
 		return nil, fmt.Errorf("read reconciliation fence: %w", err)
 	}
 	oldExpiry, err := time.Parse(time.RFC3339Nano, existingExpiry)
-	if err != nil || generation < 0 {
+	if err != nil || generation < 0 || generationType != "integer" || ownerType != "text" || expiryType != "text" || strings.TrimSpace(existingOwner) != existingOwner || len(existingOwner) > 256 || (existingOwner == "" && oldExpiry.After(now)) {
 		return nil, errors.New("corrupt reconciliation fence")
 	}
 	if existingOwner != "" && oldExpiry.After(now) {
@@ -81,12 +82,13 @@ func (s *Store) RenewReconciliationFence(ctx context.Context, token Reconciliati
 	defer tx.Rollback()
 	var generation int64
 	var owner, expiry string
-	if err := tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at FROM reconciliation_fence WHERE id=1`).Scan(&generation, &owner, &expiry); err != nil {
+	var generationType, ownerType, expiryType string
+	if err := tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at,typeof(generation),typeof(owner),typeof(expires_at) FROM reconciliation_fence WHERE id=1`).Scan(&generation, &owner, &expiry, &generationType, &ownerType, &expiryType); err != nil {
 		return nil, err
 	}
 	oldExpiry, err := time.Parse(time.RFC3339Nano, expiry)
 	now := time.Now().UTC()
-	if err != nil || generation != token.Generation || owner != token.Owner || !oldExpiry.After(now) {
+	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || !oldExpiry.After(now) {
 		return nil, errors.New("reconciliation fence stale, expired or corrupt")
 	}
 	nextExpiry := now.Add(ttl)
@@ -120,11 +122,12 @@ func (s *Store) ReleaseReconciliationFence(ctx context.Context, token Reconcilia
 	defer tx.Rollback()
 	var generation int64
 	var owner, expiry string
-	if err := tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at FROM reconciliation_fence WHERE id=1`).Scan(&generation, &owner, &expiry); err != nil {
+	var generationType, ownerType, expiryType string
+	if err := tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at,typeof(generation),typeof(owner),typeof(expires_at) FROM reconciliation_fence WHERE id=1`).Scan(&generation, &owner, &expiry, &generationType, &ownerType, &expiryType); err != nil {
 		return err
 	}
 	oldExpiry, err := time.Parse(time.RFC3339Nano, expiry)
-	if err != nil || generation != token.Generation || owner != token.Owner || !oldExpiry.After(time.Now().UTC()) {
+	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || !oldExpiry.After(time.Now().UTC()) {
 		return errors.New("reconciliation fence stale, expired or corrupt")
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE reconciliation_fence SET owner='',expires_at='1970-01-01T00:00:00Z' WHERE id=1 AND generation=? AND owner=? AND expires_at=?`, generation, owner, expiry)
@@ -146,11 +149,12 @@ func ValidateReconciliationFenceTx(ctx context.Context, tx *sql.Tx, token Reconc
 	}
 	var generation int64
 	var owner, expiry string
-	if err := tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at FROM reconciliation_fence WHERE id=1`).Scan(&generation, &owner, &expiry); err != nil {
+	var generationType, ownerType, expiryType string
+	if err := tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at,typeof(generation),typeof(owner),typeof(expires_at) FROM reconciliation_fence WHERE id=1`).Scan(&generation, &owner, &expiry, &generationType, &ownerType, &expiryType); err != nil {
 		return err
 	}
 	until, err := time.Parse(time.RFC3339Nano, expiry)
-	if err != nil || generation != token.Generation || owner != token.Owner || !until.After(time.Now().UTC()) {
+	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || !until.After(time.Now().UTC()) {
 		return errors.New("reconciliation fence stale or expired")
 	}
 	return nil

@@ -9,6 +9,11 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
+// ErrReconciliationFenceActive means a healthy operator lease temporarily
+// prevents payout reservations. Workers may defer the poll and retry later.
+// Corrupt fencing state must NOT wrap this sentinel: it is a fatal error.
+var ErrReconciliationFenceActive = errors.New("active reconciliation fence blocks payout reservation")
+
 // ErrNotFound reports that a requested persisted domain record does not exist.
 var ErrNotFound = errors.New("not found")
 

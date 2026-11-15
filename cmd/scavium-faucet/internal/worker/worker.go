@@ -3,6 +3,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -81,7 +82,10 @@ func (w *Worker) Run(ctx context.Context) error {
 				// silently retried on the next tick. In particular, a sender
 				// blocked after an uncertain broadcast would otherwise cause
 				// unrelated claims to be marked failed on subsequent ticks.
-				if ctx.Err() != nil {
+				// Only an unwrapped context cancellation is a clean shutdown.
+				// Persistence/cleanup errors must remain visible even if the
+				// parent context was cancelled during an in-flight send.
+				if ctx.Err() != nil && err == ctx.Err() {
 					return nil
 				}
 				w.log.Error("worker: stopping after batch error", "error", err)
@@ -127,6 +131,13 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		RecoverReceivedClaims(context.Context, int) (int, error)
 	}); ok {
 		if _, err := recoverer.RecoverReceivedClaims(ctx, w.cfg.BatchSize); err != nil {
+			// Recovery implementations may serialize received->queued repair
+			// against operator reconciliation. Treat a healthy lease as
+			// temporary contention, just like payout reservation below.
+			if errors.Is(err, domain.ErrReconciliationFenceActive) {
+				w.log.Debug("worker: received-claim recovery deferred for reconciliation")
+				return nil
+			}
 			if w.metrics != nil {
 				w.metrics.IncWorkerBatchFailed()
 			}
@@ -153,6 +164,13 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			claims, err = w.queue.DequeueBatch(ctx, 1)
 		}
 		if err != nil {
+			// A healthy reconciliation lease is expected temporary contention.
+			// Stop this poll without stopping the worker or marking a claim failed.
+			// Corrupt fences and other database errors remain fatal.
+			if errors.Is(err, domain.ErrReconciliationFenceActive) {
+				w.log.Debug("worker: payout reservation deferred for reconciliation")
+				return nil
+			}
 			if w.metrics != nil {
 				w.metrics.IncWorkerBatchFailed()
 			}
@@ -195,7 +213,11 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			// A broadcast RPC failure does not prove that the network rejected
 			// the signed transaction. Leave the claim in `sending` for manual
 			// or future hash-based reconciliation; never enqueue another payout.
-			if chain.IsBroadcastUncertain(sendErr) || chain.IsSenderBlocked(sendErr) {
+			if chain.IsBroadcastUncertain(sendErr) || chain.IsSenderBlocked(sendErr) ||
+				errors.Is(sendErr, context.Canceled) || errors.Is(sendErr, context.DeadlineExceeded) {
+				// A timeout or cancellation returned by the sender does not
+				// establish whether the signed transaction reached the network.
+				// Do not call Fail: that could requeue and duplicate a payout.
 				return fmt.Errorf("claim %s requires on-chain reconciliation: %w", claim.ID, sendErr)
 			}
 			// The sender has already returned. Persist the outcome even when

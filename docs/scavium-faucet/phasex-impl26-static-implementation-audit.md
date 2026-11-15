@@ -1308,3 +1308,298 @@ con Go >=1.24 y race detector. El flujo de recuperación sigue incompleto.
 - Regression tests exercise database-level duplicate rejection and historical chronology.
 - These are audit-only controls. No conditional payout transition or automatic recovery has been implemented.
 - The incremental source tree is partial and lacks go.mod and baseline dependencies; run full and race tests against the user's complete implementation 26 before considering acceptance.
+
+### Incremental 305 — parent evidence chronology and storage integrity
+The operator action insertion now checks the review timestamp within the fenced SQLite write transaction; a future or malformed parent timestamp cannot authorize an action. Historical action listing verifies the physical SQLite types of review and observation identity fields and the review timestamp. Added targeted regressions. No payout mutation, automatic recovery, or rebroadcast is introduced. The Go suite remains to be executed by the project maintainer.
+
+
+## Incremental 306 — manual-review journal storage integrity
+
+`MarkSendingForManualReview` now rejects SQLite BLOB storage for the request status, request identity, signed journal claim identity and signed journal transaction hash, even if SQLite or the Go driver can decode them into equivalent strings. Added regression cases for each externally mutable field. The operation remains diagnostic only; it does not resolve, rebroadcast or change payouts. The test suite must be run against Go >= 1.24 before accepting this incremental.
+
+
+### Incremental 307 — physical SQLite type verification at fenced RPC observation
+
+The diagnostic `InspectAndRecordSendingObservation` now rechecks the physical SQLite
+classes of the sending request and signed attempt **inside the same write transaction**
+as the observation insert. This rejects BLOB-to-string driver coercion for request
+identity/status, transaction hash, sender and timestamps; nonce and chain ID must be
+INTEGER, and the signed payload must remain BLOB. Regression tests mutate the journal
+during RPC and assert no observation persists. This is diagnostic hardening only: no
+automatic payment transition, nonce release, or rebroadcast is enabled.
+
+### Incremental 308 — Inventario paginado de observaciones RPC
+
+Se agrega `ListReconciliationObservations(ctx, claimID, afterID, limit)` como lectura historica, acotada (1..100), ordenada por ID y realizada en una sola transaccion SQLite. Comprueba tipos fisicos de almacenamiento, cronologia y combinaciones imposibles de flags de recibo/finalidad; devuelve error ante evidencia corrupta en lugar de omitirla. Se agregan pruebas de paginacion, limites y corrupcion. No interpreta observaciones historicas como autorizacion de pago, retransmision o reutilizacion de nonce. No modifica estados.
+
+**Aceptacion pendiente:** ejecutar pruebas Go 1.24+ y race detector en el repositorio completo. Esta mejora de visibilidad no sustituye las transiciones condicionales de recuperacion X.5.
+
+
+### Incremental 309 — bounded read-only observation audit
+
+Adds `AuditReconciliationObservations` (maximum 10,000 records, fails on truncation) and validates historical chronology, fence-generation monotonicity and signed transaction hash stability. The observation inventory now includes BLOB claim IDs in the candidate page to reject them rather than silently hiding them. Neither API authorizes payout state changes or RPC retransmission. Tests must be executed with Go >=1.24 on the complete repository.
+
+### Incremental 310 — single-snapshot historical audit
+
+`AuditReconciliationObservations` now holds **one SQLite read transaction** across all
+pages and the final overflow probe. Previously, each page opened a different read
+transaction; concurrent inserts could produce an audit spanning incompatible snapshots.
+`ListReconciliationObservations` retains its public validation and transaction boundary,
+while both readers share the same strict row decoder through a transaction-scoped helper.
+Added regression coverage for an append between pages (WAL snapshot isolation), and
+for a 101-record multipage audit including strict 100-record overflow rejection.
+This change does **not** authorize state transitions, re-broadcast or nonce reuse.
+Acceptance requires Go >=1.24 full normal and race suites on the user's repository.
+
+### Incremental 311 — auditoría de identidad del fencing
+La auditoría multipágina bajo una sola instantánea comprueba ahora que cada generación de fencing tenga un único propietario histórico, permitiendo cambios de propietario solamente al avanzar la generación. Se expone `LatestFenceOwner` en el resultado diagnóstico. Incluye pruebas de rechazo de propietarios contradictorios y aceptación de sucesión válida de generaciones. No autoriza transiciones de pagos.
+
+### Incremental 312 — Confirmación condicional protegida por fencing (API opt-in)
+
+Se incorpora `ResolveConfirmedSignedAttemptFenced` como operación explícita de confirmación
+con una sola transacción SQLite que valida el lease vigente, la última observación
+confirmada, la identidad del journal firmado y el cambio de estado a `confirmed`.
+El helper de resolución preexistente se reutiliza dentro de la misma transacción,
+conservando su API pública y su commit propio. La operación nueva no retransmite,
+no libera nonces y no se conecta automáticamente al worker. **La observación
+histórica no sustituye evidencia RPC canónica y fresca**: el invocador debe
+obtenerla y validarla previamente, y los escenarios de reorg/finality requieren
+aceptación independiente. Tests de rollback, duplicado, lease liberado y
+observación superada añadidos; sin ejecución local por toolchain Go <1.24.
+
+
+### Incremental 313 — RPC confirmation bridge (opt-in)
+
+Adds `InspectRecordAndResolveConfirmedFenced` to combine fenced observation persistence, a second canonical RPC inspection and an atomic SQLite confirmation. This does not broadcast or retry; chain finality is not atomic with SQLite. Adds fail-closed input and overflow regression tests. The new bridge is not wired into the production worker and requires Go 1.24+ test acceptance.
+
+
+### Incremental 314 — atomic canonical confirmation proof
+
+Migration 019 adds `reconciliation_confirmations`, one durable receipt proof per claim, linked to the exact observation. The fenced confirmation path inserts the proof inside the SAME SQLite transaction that updates the request, signed journal and transaction record. Failed transitions roll back the proof. The method requires a nonzero canonical block hash and int64-safe confirmation count. This is opt-in; no broadcast or automatic recovery is enabled. Tests require Go >=1.24 and are not certified in this environment.
+
+### Incremental 315 — identidad de observación en recuperación RPC
+
+La operación de recuperación con fencing ahora utiliza el `LastInsertId` de la
+observación registrada por su propia invocación, dentro de la transacción que
+la insertó. Se elimina la consulta posterior de `MAX(id)`, que podía seleccionar
+una observación concurrente distinta. La resolución sigue rechazando si otra
+observación la supera antes del commit. La API pública de registro diagnóstico
+se conserva sin cambios. Prueba `TestFencedObservationReturnsOwnCommittedID315`.
+No habilita retransmisiones ni recuperación de pagos sin recibo final.
+
+
+### Incremental 316 (pending validation)
+The fenced confirmation now rejects any historical observation whose SQLite claim identity is stored as BLOB, including observations preceding the newest valid record. This prevents CAST-based lookup from silently masking corrupt evidence. A regression test checks fail-closed rollback and absence of confirmation proof. No worker activation or automatic rebroadcast.
+
+### Incremental 317 (pending validation)
+Adds read-only `LoadFencedConfirmationProof` to audit the durable confirmed recovery proof in one SQLite read snapshot. It checks physical storage types, exact links to the original RPC observation, signed journal, request and transaction, and rejects missing/ambiguous linked rows. Tests cover a valid proof, missing proof, tampering, and duplicate transactions. Removes duplicate malformed-observation guard from the fenced confirmation path. This does not enable broadcasting or automatic worker recovery. Go 1.24 compilation and race tests remain required.
+
+### Incremental 318: confirmation proof temporal coherence
+The read-only proof audit now validates observation and signed-journal resolution timestamps against the durable proof timestamp within one SQLite read snapshot. It also verifies the observation ID storage class and rejects ambiguous confirmation-proof identities. This is historical evidence validation only; it does not imply current on-chain finality or enable rebroadcast. Regression cases cover malformed and future chronology and physical storage corruption.
+
+### Incremental 320 — X.5: escenarios de seguridad de recuperación RPC
+
+Se incorporaron pruebas de regresión para cambios de recibo entre inspecciones RPC, finality insuficiente, fencing vencido y recibos revertidos. En todos los casos se exige que la solicitud permanezca en `sending`, no se persista una prueba de confirmación y no se emita ninguna transacción. Este incremento **no** conecta el procedimiento opt-in al worker ni habilita reintentos/rebroadcasts. Las pruebas requieren ejecución con Go >= 1.24 en el entorno del proyecto; su incorporación no equivale a PASS.
+
+### Incremental 321 — bounded fenced operator reconciliation (opt-in)
+
+- Added `ReconcileConfirmedSignedTransactionsFenced`: bounded snapshot of unresolved signed attempts, caller-owned lease validation, canonical-header requirement, durable diagnostic observation, and confirmed-only fenced resolution. Does not broadcast, requeue, or release nonces.
+- Fail-closed when the pending set exceeds the configured maximum, the lease is invalid, a journal identity repeats, or RPC/SQLite reconciliation fails. Unmined/reverted/immature receipts remain unresolved and recorded for inspection.
+- Added tests for canonical confirmation, repeat/idempotent pass, unmined receipt, invalid limit, and released lease. These tests have not run in the authoring environment (Go 1.23.2; module requires Go 1.24+).
+- This operator-only API is deliberately not wired into startup or the production worker. Existing startup reconciliation remains unchanged. The remote chain cannot be atomically locked with SQLite, and post-finality reorgs still require an operational policy.
+
+### Incremental 322 — batch observation reuse and scoped sending inventory
+
+- Removed the global `COUNT(*) WHERE status='sending' = 1` guard from fenced observation persistence. It incorrectly rejected valid multi-claim batches. Each claim is now validated individually under the SQLite writer reservation, while its signed journal identity and request state remain fenced.
+- The bounded batch now passes the exact inserted observation ID to the confirmation resolution path. It performs a fresh canonical RPC check without inserting a redundant second observation; any concurrent superseding observation still causes fail-closed resolution.
+- Added `TestFencedBatchSingleObservation322` to assert one persisted observation and one confirmation proof for a successful batch claim, with no broadcasts.
+- **Not production accepted:** Go 1.24+ compilation and normal/race suites must be executed externally. No worker integration, retry, nonce release, or automatic rebroadcast is enabled.
+
+### Incremental 323 — bounded fenced batch snapshot and progress semantics
+
+- The opt-in fenced reconciliation batch now reads at most `maxClaims + 1` signed attempts from SQLite, rather than loading an unbounded journal before enforcing the configured batch cap. Oversized batches still fail before RPC inspection or writes; they are **not** silently truncated or partially processed.
+- On a mid-batch error or cancellation, `Unresolved` counts only attempted-but-not-resolved claims (`Inspected - Resolved`), not uninspected snapshot entries. The caller must not interpret a partial result as a full reconciliation.
+- Added regression coverage for two distinct valid signed attempts exceeding a one-claim cap, absence of persisted observations on refusal, and cancellation without a broadcast.
+- The batch remains opt-in and disconnected from the production worker. No retry, nonce release, requeue or broadcast is authorized. The chain/SQLite finality gap remains unresolved. Tests require Go >= 1.24 and were not executable in the packaging environment.
+
+### Internal iterations 324-327 (implementation 26)
+
+- **324**: bounded signed-journal listing now rejects incorrect physical SQLite storage classes before an RPC inspection. This is deliberately fail-closed for legacy/corrupted rows.
+- **325**: batch cancellation is checked after an observation is committed, before any confirmation decision; an interrupted operation cannot continue to resolve a claim.
+- **326**: added a two-claim unmined batch regression requiring two observations, zero confirmations, zero broadcasts, and both claims still `sending`.
+- **327**: batch rechecks the fence after a successful receipt observation and before the second canonical inspection; the fenced writer still performs its own final transactional check.
+
+These are cumulative changes, not independently released ZIPs. Local runtime has Go 1.23.2 while go.mod requires Go >= 1.24, so Go tests and race tests have **not** been executed. The operator-only batch remains disconnected from the production worker. Never infer safe nonce reuse, retry, or finality from a missing receipt. The next milestone is a tested worker integration and explicit policy for reorgs and unresolved signed transactions.
+
+### Incrementales internos 328-331 (implementación 26)
+
+- **328**: rechazo explícito de clientes RPC `nil` tipados, que de otro modo pueden atravesar una interfaz Go no nula.
+- **329**: pruebas de regresión de RPC tipado nulo, tanto en recuperación individual como por lotes.
+- **330**: comprobación de cancelación inmediatamente después de la segunda inspección RPC, antes de intentar confirmar; prueba con cancelación durante la segunda lectura.
+- **331**: revalidación de contexto y fencing después de cargar el snapshot del journal y antes de procesar el lote. No se habilitan broadcasts, requeue ni liberación de nonces.
+
+Estas modificaciones no certifican atomicidad entre RPC y SQLite ni integran el worker. Requieren pruebas con Go >=1.24.
+
+
+### Internal increments 332-335 — exclusive reservation and bounded batch safety
+
+- 332: batch preflight now validates the complete sending inventory against the signed journal before RPC or observation writes. Multiple simultaneous `sending` reservations are **rejected**, consistent with the existing exclusive payout invariant; a batch API does not authorize parallel payout reservations.
+- 333: each bounded snapshot journal entry is compared to the current signed payout bytes and cryptographic coordinates immediately before inspection.
+- 334: progress accounting remains limited to actually inspected claims; preflight failures return zero inspected.
+- 335: regression for an additional `sending` reservation without a journal; existing multiclaim regression now explicitly requires fail-closed behavior rather than expecting the incompatible parallel recovery.
+
+**Not accepted:** Go 1.24+ compilation and normal/race suites must pass; no worker integration, broadcast, requeue or nonce release is enabled.
+
+
+### Iteraciones internas 336-339 (impl26)
+- 336: preflight de exclusividad `sending` y correspondencia cardinal con journal antes de RPC.
+- 337: revalidación de snapshot de journal y reserva antes de cada claim.
+- 338: regresión para reserva huérfana junto a un intento firmado.
+- 339: regresión para reserva sin journal; fail-closed, sin broadcast.
+- Estas comprobaciones no habilitan recuperación automática, requeue ni liberación de nonce.
+- Compilación y race requieren Go >=1.24 y siguen pendientes de ejecución.
+
+### Iteraciones internas 340-343 (impl26)
+- 340: relectura transaccional del journal sin conversiones implícitas SQLite de los tipos físicos.
+- 341: rechazo explícito de identidades/hash/remitente y campos numéricos con storage class inesperada.
+- 342: validación RFC3339Nano del tiempo de preparación y rechazo de journal ambiguo o desaparecido.
+- 343: matriz de regresión con hash/remitente BLOB, nonce REAL y timestamp corrupto; rechazo antes de observación RPC.
+- Sigue sin conexión al worker ni capacidad de retransmisión; requiere pruebas con Go >= 1.24.
+
+
+### Incrementales internos 344-347 (impl 26)
+
+- 344: rechazo temprano de contexto cancelado antes de comenzar la reconciliacion por lotes.
+- 345: API de operador `ReconcileConfirmedSignedTransactionsOnce345`, que adquiere y libera su propio fence en una unica pasada, sin worker automatico ni retransmision.
+- 346: pruebas de lease liberado, lease ocupado y entradas invalidas.
+- 347: prueba de contexto cancelado antes de adquirir lease.
+- Limitacion: no renueva el lease durante RPC; si vence, el circuito debe rechazar cambios mediante validacion fenced. No habilitar produccion sin tests Go 1.24+ y revision de la politica de finality.
+
+### Incrementales internos 348-351: operador con renovacion de fencing
+
+- 348: nueva API opt-in `ReconcileConfirmedSignedTransactionsRenewing348`, con heartbeat de renovacion del lease durante RPC y cancelacion del contexto de trabajo ante perdida del fencing. Conserva la verificacion transaccional del token en cada escritura y no retransmite pagos.
+- 349: prueba de recibo ausente y liberacion del lease al terminar.
+- 350: pruebas de TTL invalido y operador concurrente con lease vigente.
+- 351: prueba de cancelacion previa a la adquisicion del lease.
+- El heartbeat no hace atomica la consulta remota con el commit local, ni reemplaza finality/reorg handling; es una herramienta de operador, NO conectada al worker de produccion.
+- Pendiente obligatorio: `go test -count=1 ./... -timeout 300s` y `go test -race -count=1 ./... -timeout 300s` con Go >=1.24; este entorno no dispone de ese toolchain.
+
+
+### Incrementales 352-355 — renovación bajo RPC lento y cancelación
+
+- 352: regresión con recibo RPC lento y TTL corto; el heartbeat debe mantener el fencing hasta completar la inspección.
+- 353: regresión con cancelación durante RPC bloqueado y limpieza del fencing sin retransmisión.
+- 354: el operador propaga explícitamente la cancelación del contexto aunque el resultado RPC y el heartbeat terminen simultáneamente.
+- 355: consolidación de las pruebas de recuperación, sin conectar todavía el worker productivo.
+
+Estas pruebas necesitan ejecutarse con Go >=1.24; no certifican integración de worker, reorg ni recuperación de pagos sin confirmar.
+
+
+### Iterations 356-359 — operator fencing and payout reservation
+
+- 356: exclusive SQLite reservation checks operator fencing inside the reservation transaction and repeats a SQL predicate in the conditional UPDATE.
+- 357: legacy DequeueBatch checks the same fencing barrier in its transaction.
+- 358: regression tests cover both reservation APIs while an operator lease is active.
+- 359: regression tests reject corrupt lease expiry on both paths.
+- The reconciliation operation remains opt-in; no automatic worker recovery, rebroadcast, or nonce release was introduced. Tests must be run with Go >=1.24.
+
+### Incrementales internos 360-363 (implementación 26)
+
+- **360:** barrera de reserva verifica los tipos físicos SQLite de generación, propietario y expiración; rechaza registros corruptos antes de reservar un pago.
+- **361:** adquisición, renovación, liberación y validación transaccional del fencing comprueban los tipos físicos, evitando conversiones implícitas que puedan autorizar una operación sobre un registro alterado.
+- **362:** prueba de regresión de generación REAL/BLOB, propietario BLOB, expiración BLOB, propietario con espacios y lease sin propietario pero con expiración futura. Todas las rutas deben fallar de forma conservadora.
+- **363:** prueba del estado liberado y consolidación del incremental. **Pendiente:** compilar y ejecutar tests normal/race con Go >=1.24; conectar la recuperación segura con el worker y resolver pagos no confirmados. No se habilita broadcast/retry de transacciones inciertas.
+
+### Incrementals 364-367 — lease completion barrier
+
+- Iter364: bounded fenced reconciliation now revalidates the caller context and the live fence after its last RPC/observation, including an empty batch. An expired or replaced lease cannot produce a clean batch success.
+- Iter365: regression for caller-owned fencing expiring during a slow unresolved receipt RPC; the claim remains `sending` without proof or broadcast.
+- Iter366: companion regression that a renewing operator survives the same RPC delay and finishes with a valid fence.
+- Iter367: cumulative partial archive and audit documentation. These checks do not enable automatic retry, nonce reuse, or worker recovery. Go tests require Go >=1.24 and remain unverified in the packaging environment.
+
+### Iterations 368–371: worker/operator lease coordination
+
+- 368: distinguish a valid, live reconciliation lease from corrupt fencing state with a shared `domain.ErrReconciliationFenceActive` sentinel.
+- 369: worker defers the current payout reservation poll when a live operator lease blocks reservation; the worker stays running and resumes at the next poll. No payout is sent or failed on deferral. All other storage errors remain fatal.
+- 370: regression verifies no claim is consumed during deferral and normal sending resumes after lease release.
+- 371: SQLite and worker regressions verify corrupt fence data is never classified as retryable contention.
+
+This closes only the *reservation-side* coordination gap. It does not authorize replay of ambiguous on-chain transactions or enable unattended recovery. Go 1.24+ normal and race suites are required for acceptance.
+
+### Iterations 372–375: received-claim recovery contention
+
+- 372: worker treats a live reconciliation-fence sentinel returned from the optional `RecoverReceivedClaims` hook as a deferred poll, not a fatal worker shutdown. The hook is optional and existing SQLite received-claim repair does not currently return this sentinel; this is defensive interface compatibility, not automatic signed-transaction recovery.
+- 373: regression verifies the deferral does not dequeue, broadcast or consume a queued claim and that a later poll resumes.
+- 374: regression verifies an unrelated recovery corruption/error remains fatal and does not dispatch a payment.
+- 375: cumulative packaging and audit. **No automatic recovery of unconfirmed on-chain transactions was implemented**. Go >=1.24 normal/race validation remains outstanding.
+
+### Incrementales 376-379 — cierre de barrera de fencing en recuperación received
+
+- 376: `RecoverReceivedClaims` deja de hacer un `UPDATE` fuera de transacción: verifica el fencing en la misma transacción SQLite que mueve `received` a `queued`, para impedir la carrera check/update.
+- 377: regresión de lease sano activo: no repara solicitudes, devuelve `ErrReconciliationFenceActive`, y se reanuda después de liberar el lease.
+- 378: regresión de fencing corrupto: fallo fatal, sin convertirlo en espera y sin modificar solicitudes.
+- 379: contexto cancelado antes de mutar (incluso con límite cero), comprobación previa a commit y consolidación de pruebas.
+- Alcance: este bloque cierra la barrera de fencing para la recuperación local `received -> queued`, **no** implementa recuperación on-chain de transacciones `sending` ni certifica pruebas de Go.
+
+
+### Incrementales 380-383 — ciclo de cierre del heartbeat
+
+- 380: al cancelar la operación, un error de renovación causado por ese mismo cierre no se confunde con una pérdida autónoma del fencing. Una falla real de renovación durante la ejecución sigue cancelando el trabajo y se informa.
+- 381: se explicita y conserva el orden de cierre: detener el heartbeat, esperar su salida y solamente después intentar liberar el lease.
+- 382: regresión repetida de cancelación RPC con verificación de solicitud `sending` y liberación posterior del fencing.
+- 383: regresión de exclusión entre operadores, sin robo de lease ni retransmisión.
+
+**Alcance:** no se habilita recuperación automática de transacciones no confirmadas, ni retransmisión ni liberación de nonces. Compilación y pruebas requieren Go >= 1.24.
+
+### Incrementales 384-387: barrera de fencing en transiciones de reserva sin firma
+
+- **384:** `ReleaseUnsentClaim` ahora verifica el fencing en la misma transacción SQLite que cambia `sending -> queued`; una reconciliación activa o un fence corrupto bloquean la liberación.
+- **385:** `Fail` aplica idéntica barrera transaccional antes de reencolar o marcar fallida una reserva, manteniendo la prohibición de reintentar claims con historial firmado.
+- **386:** regresión de ambas rutas bajo lease activo, comprobando estado/reintentos inalterados y reanudación tras liberar el lease.
+- **387:** regresión de fencing corrupto que impide ambos cambios de estado. Se conserva `Ack` como operación de persistencia de un envío ya efectuado: bloquear el reconocimiento de un broadcast conocido introduciría otro riesgo de duplicación.
+
+**Limitaciones:** estas garantías no implementan la recuperación de transacciones on-chain no confirmadas, ni autorizan liberar nonces o retransmitir. Tests Go pendientes: el entorno de edición tiene Go 1.23.2 y el módulo exige 1.24.0.
+
+### Incrementales 388-391: shutdown del worker no oculta fallas de persistencia
+
+- **388:** `Worker.Run` deja de silenciar cualquier error cuando el contexto padre está cancelado. Solamente una cancelación directa, sin errores adicionales, se interpreta como cierre limpio. Errores de Ack/Fail, liberación o ambigüedad de broadcast se propagan aunque el shutdown haya comenzado.
+- **389:** revisión de las rutas de persistencia posenvío: se mantiene `context.WithoutCancel` con timeout y la prohibición de procesar otro claim ante errores de persistencia.
+- **390:** regresión de cancelación durante `Send` seguida por error de `Ack`: el error de almacenamiento debe alcanzar al supervisor de `Run`.
+- **391:** regresión equivalente para error de `Fail` durante shutdown; no se informa cierre exitoso mientras la transición de estado quedó sin persistir.
+
+**Límite:** esto corrige visibilidad y fail-stop del worker, no resuelve la recuperación de pagos on-chain inciertos. Requiere validación con Go >= 1.24, incluida carrera.
+
+### Incrementals 392-395: sender cancellation/timeout fail-closed
+
+The worker now classifies `context.Canceled` and `context.DeadlineExceeded`
+returned by `Sender.Send` (including wrapped errors) as ambiguous broadcast
+outcomes. It leaves the claim in `sending` for reconciliation rather than
+calling `Fail` and potentially requeueing an already-broadcast transaction.
+Tests cover direct/wrapped errors, worker fail-stop, and cancellation during
+shutdown. This is not automated on-chain recovery and does not authorize
+nonce reuse or rebroadcast. Go 1.24+ tests are still required.
+
+### Incremental 396-399 — production sender replay protection
+
+- Rejected unprotected legacy signatures before journaling or broadcasting, regardless of payload equivalence. Previously the identity and chain-ID verification were conditional on `signed.Protected()`, allowing an external signer to bypass both checks by returning a Homestead-style signature.
+- Enforced the configured chain ID and recovered faucet signer identity for every accepted signed payout.
+- Added a regression test using a deliberately unprotected Homestead signer, asserting zero RPC submissions. Existing protected signer tests remain relevant for the valid path.
+- Validation limit: local Go 1.23.2 cannot compile a module requiring Go 1.24.0; automatic toolchain download was blocked by DNS/network access. Run the normal and race test suites in the development environment before accepting this patch.
+- This is a replay-protection hardening, not recovery of unconfirmed `sending` transactions. No automatic rebroadcast was enabled.
+
+### Incremental 407 — watcher canonical head revalidation
+
+The watcher now re-reads the canonical chain height after its receipt/header
+rechecks and immediately before terminal state transitions. A reorganization
+that lowers the head or removes the configured confirmation depth leaves the
+claim in `sent`, rather than confirming or failing based on a stale height.
+Regression tests cover successful and reverted receipts under both falling and
+stable head heights. This does not resolve ambiguous `sending` broadcasts.
+
+### Incremental 412–415 — Receipt integrity at finality boundary
+
+- 412: reject an RPC receipt with a zero block hash rather than treating an incomplete receipt as evidence of canonical inclusion.
+- 413: require the receipt transaction index to remain identical across the two RPC reads immediately preceding a terminal transition.
+- 414: require cumulative gas usage to remain identical across those reads; retain existing checks for hash, block, status, and gas used.
+- 415: add adversarial regression scenarios for transaction index, cumulative gas, hash, status, block hash and zero block hash. No automatic retry or requeue is enabled.
+- Validation caveat: the available container Go toolchain is 1.23.2 while go.mod requires 1.24; Go tests and race tests must be executed in the user's Go 1.24+ environment. This is not closure of uncertain sending recovery.

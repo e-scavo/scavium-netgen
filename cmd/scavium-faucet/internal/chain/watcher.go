@@ -2,11 +2,13 @@ package chain
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"math/big"
 
 	"time"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -63,6 +65,15 @@ func NewWatcherWithMetrics(store domain.WatcherStore, chain ChainClient, cfg Wat
 // Run blocks until ctx is cancelled. It calls watchReceipts and inspectStuck
 // on every PollInterval tick and returns nil on clean shutdown.
 func (w *Watcher) Run(ctx context.Context) error {
+	if w.client == nil || w.chain == nil {
+		return fmt.Errorf("watcher requires a store and chain client")
+	}
+	if w.cfg.PollInterval <= 0 || w.cfg.BatchSize <= 0 || w.cfg.StuckTimeout < 0 {
+		return fmt.Errorf("watcher requires positive poll interval and batch size, and nonnegative stuck timeout")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil
+	}
 	ticker := time.NewTicker(w.cfg.PollInterval)
 	defer ticker.Stop()
 
@@ -72,6 +83,9 @@ func (w *Watcher) Run(ctx context.Context) error {
 			return nil
 		case <-ticker.C:
 			w.watchReceipts(ctx)
+			if ctx.Err() != nil {
+				return nil
+			}
 			w.reconcileStuck(ctx)
 		}
 	}
@@ -104,6 +118,9 @@ func (w *Watcher) watchReceipts(ctx context.Context) {
 	}
 
 	for _, pt := range pending {
+		if ctx.Err() != nil {
+			return
+		}
 		receipt, err := w.chain.TransactionReceipt(ctx, pt.TxHash)
 		if err != nil {
 			// Not yet mined — skip silently.
@@ -114,6 +131,12 @@ func (w *Watcher) watchReceipts(ctx context.Context) {
 		// a successful receipt. Never fail a claim on an unconfirmed fork.
 		if receipt == nil || receipt.BlockNumber == nil || receipt.BlockNumber.Sign() < 0 || !receipt.BlockNumber.IsUint64() {
 			w.log.Error("watcher: invalid receipt block", "claim_id", pt.ClaimID)
+			continue
+		}
+		// An RPC response must identify the transaction requested, not merely
+		// a canonical block. Otherwise a wrong receipt could finalize a payout.
+		if receipt.TxHash != pt.TxHash || receipt.BlockHash == (common.Hash{}) {
+			w.log.Error("watcher: receipt transaction hash mismatch", "claim_id", pt.ClaimID)
 			continue
 		}
 		txBlock := receipt.BlockNumber.Uint64()
@@ -137,8 +160,9 @@ func (w *Watcher) watchReceipts(ctx context.Context) {
 		// state write must not silently finalize a now-orphaned receipt.
 		freshReceipt, freshErr := w.chain.TransactionReceipt(ctx, pt.TxHash)
 		if freshErr != nil || freshReceipt == nil || freshReceipt.BlockNumber == nil || !freshReceipt.BlockNumber.IsUint64() ||
-			freshReceipt.BlockNumber.Uint64() != txBlock || freshReceipt.BlockHash != receipt.BlockHash ||
-			freshReceipt.Status != receipt.Status || freshReceipt.GasUsed != receipt.GasUsed {
+			freshReceipt.BlockNumber.Uint64() != txBlock || freshReceipt.TxHash != pt.TxHash || freshReceipt.BlockHash != receipt.BlockHash ||
+			freshReceipt.Status != receipt.Status || freshReceipt.GasUsed != receipt.GasUsed ||
+			freshReceipt.TransactionIndex != receipt.TransactionIndex || freshReceipt.CumulativeGasUsed != receipt.CumulativeGasUsed {
 			w.log.Warn("watcher: receipt changed during canonical inspection", "claim_id", pt.ClaimID, "error", freshErr)
 			continue
 		}
@@ -147,6 +171,17 @@ func (w *Watcher) watchReceipts(ctx context.Context) {
 			freshHeader.Number.Uint64() != txBlock || freshHeader.Hash() != receipt.BlockHash {
 			w.log.Warn("watcher: canonical block changed during inspection", "claim_id", pt.ClaimID, "error", freshHeaderErr)
 			continue
+		}
+		// Revalidate the confirmation depth immediately before a terminal
+		// transition. A reorganization can lower the canonical head while
+		// receipts and headers are being inspected.
+		freshHead, headErr := w.chain.BlockNumber(ctx)
+		if headErr != nil || freshHead < txBlock || freshHead-txBlock < w.cfg.MinConfirmations {
+			w.log.Warn("watcher: confirmation depth changed during inspection", "claim_id", pt.ClaimID, "error", headErr)
+			continue
+		}
+		if ctx.Err() != nil {
+			return
 		}
 		if receipt.Status == types.ReceiptStatusFailed {
 			if w.metrics != nil {
@@ -194,6 +229,9 @@ func (w *Watcher) reconcileStuck(ctx context.Context) {
 		w.metrics.IncWatcherStuckFound(len(stuck))
 	}
 	for _, claim := range stuck {
+		if ctx.Err() != nil {
+			return
+		}
 		w.log.Warn("watcher: sending reservation requires operator reconciliation; no automatic retry", "claim_id", claim.ID)
 	}
 }

@@ -2,11 +2,12 @@ package sqlite
 
 import (
 	"context"
+	"testing"
+	"time"
+
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"testing"
-	"time"
 )
 
 func TestFencedObservationPersistsWithoutPayoutMutation259(t *testing.T) {
@@ -150,5 +151,71 @@ func TestFencedObservationRejectsReplacedGeneration265(t *testing.T) {
 	var n int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_observations`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("unexpected observations %d: %v", n, err)
+	}
+}
+
+// The RPC inspector must never persist evidence after SQLite silently coerces
+// corrupt physical storage types into the same Go values.
+func TestFencedObservationRejectsNonCanonicalJournalStorage307(t *testing.T) {
+	cases := []struct{ name, statement string }{
+		{"claim-id", `UPDATE requests SET id=CAST(id AS BLOB) WHERE id=?`},
+		{"status", `UPDATE requests SET status=CAST(status AS BLOB) WHERE id=?`},
+		{"tx-hash", `UPDATE signed_transaction_attempts SET tx_hash=CAST(tx_hash AS BLOB) WHERE claim_id=?`},
+		{"sender", `UPDATE signed_transaction_attempts SET sender_address=CAST(sender_address AS BLOB) WHERE claim_id=?`},
+		{"prepared", `UPDATE signed_transaction_attempts SET prepared_at=CAST(prepared_at AS BLOB) WHERE claim_id=?`},
+		{"updated", `UPDATE requests SET updated_at=CAST(updated_at AS BLOB) WHERE id=?`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s, id := setupSendingRPC235(t)
+			defer s.Close()
+			ctx := context.Background()
+			fence, err := s.AcquireReconciliationFence(ctx, "storage-307", time.Minute)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Mutate after the RPC inspector has already accepted its initial snapshot.
+			rpc := &rpcMutator263{recoveryRPC235: &recoveryRPC235{receiptErr: ethereum.NotFound}}
+			rpc.mutate = func() error { _, err := s.db.ExecContext(ctx, tc.statement, id); return err }
+			if _, err := s.InspectAndRecordSendingObservation(ctx, rpc, id, 2, *fence); err == nil {
+				t.Fatal("accepted corrupt SQLite storage class")
+			}
+			var n int
+			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_observations`).Scan(&n); err != nil || n != 0 {
+				t.Fatalf("persisted corrupt observation: count=%d err=%v", n, err)
+			}
+		})
+	}
+}
+
+// The private recorder must return the identity of its own committed row,
+// never an independently queried MAX(id) that another writer could supersede.
+func TestFencedObservationReturnsOwnCommittedID315(t *testing.T) {
+	s, claimID := setupSendingRPC235(t)
+	defer s.Close()
+	ctx := context.Background()
+	fence, err := s.AcquireReconciliationFence(ctx, "own-row-315", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rpc := &recoveryRPC235{receiptErr: ethereum.NotFound}
+	_, first, err := s.inspectAndRecordSendingObservationWithID(ctx, rpc, claimID, 2, *fence)
+	if err != nil || first <= 0 {
+		t.Fatalf("first observation id=%d err=%v", first, err)
+	}
+	_, second, err := s.inspectAndRecordSendingObservationWithID(ctx, rpc, claimID, 2, *fence)
+	if err != nil || second <= first {
+		t.Fatalf("second observation id=%d first=%d err=%v", second, first, err)
+	}
+	var storedClaim string
+	if err := s.db.QueryRowContext(ctx, `SELECT claim_id FROM reconciliation_observations WHERE id=?`, first).Scan(&storedClaim); err != nil || storedClaim != claimID {
+		t.Fatalf("first observation row mismatch: %q %v", storedClaim, err)
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT claim_id FROM reconciliation_observations WHERE id=?`, second).Scan(&storedClaim); err != nil || storedClaim != claimID {
+		t.Fatalf("second observation row mismatch: %q %v", storedClaim, err)
+	}
+	var status string
+	if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, claimID).Scan(&status); err != nil || status != "sending" {
+		t.Fatalf("observation changed payout: %q %v", status, err)
 	}
 }

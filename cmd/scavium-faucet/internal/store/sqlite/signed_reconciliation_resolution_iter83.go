@@ -9,9 +9,10 @@ import (
 	"math/big"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
 // ResolveConfirmedSignedAttempt atomically records a confirmed successful payout.
@@ -27,6 +28,15 @@ func (s *Store) ResolveConfirmedSignedAttempt(ctx context.Context, claimID strin
 		return err
 	}
 	defer dbTx.Rollback()
+	if err := resolveConfirmedSignedAttemptTx(ctx, dbTx, claimID, evidence); err != nil {
+		return err
+	}
+	return dbTx.Commit()
+}
+
+// resolveConfirmedSignedAttemptTx is shared by legacy and fenced paths.
+// The caller owns the write transaction and must commit only after success.
+func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID string, evidence chain.SignedAttemptInspection) error {
 	var hashString, senderString string
 	var signed []byte
 	var nonce, chainID int64
@@ -82,5 +92,5 @@ func (s *Store) ResolveConfirmedSignedAttempt(ctx context.Context, claimID strin
 	if affected != 1 {
 		return fmt.Errorf("journal resolution lost")
 	}
-	return dbTx.Commit()
+	return nil
 }

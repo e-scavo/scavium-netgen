@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ethereum/go-ethereum/core/types"
 	"math/big"
+
+	"github.com/ethereum/go-ethereum/core/types"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -25,7 +26,17 @@ type UnresolvedSignedAttempt struct {
 // ListUnresolvedSignedAttempts enumerates durable attempts in deterministic
 // order. Corrupt records are errors, never treated as absent transactions.
 func (s *Store) ListUnresolvedSignedAttempts(ctx context.Context) ([]UnresolvedSignedAttempt, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id FROM signed_transaction_attempts WHERE resolved_at IS NULL ORDER BY prepared_at, claim_id`)
+	return s.listUnresolvedSignedAttemptsLimited323(ctx, 0)
+}
+
+// listUnresolvedSignedAttemptsLimited323 reads at most limit records when limit > 0.
+// Batch callers request maxClaims+1 to detect overflow before any RPC or writes.
+func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limit int) ([]UnresolvedSignedAttempt, error) {
+	query := `SELECT claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id, typeof(claim_id), typeof(tx_hash), typeof(signed_tx), typeof(nonce), typeof(sender_address), typeof(chain_id) FROM signed_transaction_attempts WHERE resolved_at IS NULL ORDER BY prepared_at, claim_id`
+	if limit > 0 {
+		query += fmt.Sprintf(" LIMIT %d", limit)
+	}
+	rows, err := s.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("list signed attempts: %w", err)
 	}
@@ -35,8 +46,12 @@ func (s *Store) ListUnresolvedSignedAttempts(ctx context.Context) ([]UnresolvedS
 		var a UnresolvedSignedAttempt
 		var hash, sender string
 		var nonce int64
-		if err := rows.Scan(&a.ClaimID, &hash, &a.Signed, &nonce, &sender, &a.ChainID); err != nil {
+		var claimType, hashType, signedType, nonceType, senderType, chainType string
+		if err := rows.Scan(&a.ClaimID, &hash, &a.Signed, &nonce, &sender, &a.ChainID, &claimType, &hashType, &signedType, &nonceType, &senderType, &chainType); err != nil {
 			return nil, err
+		}
+		if claimType != "text" || hashType != "text" || signedType != "blob" || nonceType != "integer" || senderType != "text" || chainType != "integer" {
+			return nil, fmt.Errorf("invalid SQLite storage classes in signed attempt for claim %q", a.ClaimID)
 		}
 		if a.ClaimID == "" || !common.IsHexAddress(sender) || !strings.HasPrefix(hash, "0x") || len(hash) != 66 || !isHexString(hash[2:]) || nonce < 0 || a.ChainID <= 0 || len(a.Signed) == 0 {
 			return nil, fmt.Errorf("invalid durable signed attempt for claim %q", a.ClaimID)

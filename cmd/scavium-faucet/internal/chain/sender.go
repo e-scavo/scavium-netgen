@@ -228,20 +228,25 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 		s.nonceMgr.Reset()
 		return domain.Transaction{}, fmt.Errorf("sign tx: signer changed transaction payload")
 	}
-	if signed.Protected() {
-		if signed.ChainId().Cmp(big.NewInt(s.chainID)) != 0 {
-			s.nonceMgr.Reset()
-			return domain.Transaction{}, fmt.Errorf("sign tx: signer returned wrong chain ID")
-		}
-		// A protected signature must be recoverable and belong to the configured
-		// faucet. A remote signer can otherwise return an economically identical
-		// transaction signed by an unrelated account.
-		from, recoverErr := types.Sender(types.LatestSignerForChainID(big.NewInt(s.chainID)), signed)
-		if recoverErr != nil || from != s.signer.Address() {
-			s.nonceMgr.Reset()
-			return domain.Transaction{}, fmt.Errorf("sign tx: signature does not match faucet address")
-		}
+	// All production payouts require replay-protected signatures bound to the
+	// configured chain. An unprotected legacy signature could be replayed on
+	// another EVM chain and must never reach the journal or RPC.
+	if !signed.Protected() {
+		s.nonceMgr.Reset()
+		return domain.Transaction{}, fmt.Errorf("sign tx: unprotected signature is forbidden")
 	}
+	if signed.ChainId().Cmp(big.NewInt(s.chainID)) != 0 {
+		s.nonceMgr.Reset()
+		return domain.Transaction{}, fmt.Errorf("sign tx: signer returned wrong chain ID")
+	}
+	// Even a payload-equivalent protected signature is unsafe when the
+	// recovered sender differs from the configured faucet account.
+	from, recoverErr := types.Sender(types.LatestSignerForChainID(big.NewInt(s.chainID)), signed)
+	if recoverErr != nil || from != s.signer.Address() {
+		s.nonceMgr.Reset()
+		return domain.Transaction{}, fmt.Errorf("sign tx: signature does not match faucet address")
+	}
+
 	if err := ctx.Err(); err != nil {
 		// Cancellation before the broadcast is unambiguously safe to retry.
 		s.nonceMgr.Reset()

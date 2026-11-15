@@ -1,0 +1,90 @@
+package sqlite
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/ethereum/go-ethereum/common"
+	"time"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+)
+
+// ResolveConfirmedSignedAttemptFenced performs the confirmed payout transition
+// under the same SQLite write transaction as fence, journal and RPC observation
+// validation. The caller must obtain fresh, canonical on-chain evidence first;
+// historical observations alone are NEVER authority to finalize a payout.
+// No rebroadcast, retry or nonce release is performed here.
+func (s *Store) ResolveConfirmedSignedAttemptFenced(ctx context.Context, claimID string, observationID int64, token ReconciliationFence, evidence chain.SignedAttemptInspection) error {
+	if claimID == "" || observationID <= 0 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Confirmations == 0 || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) || evidence.BlockNumber > math.MaxInt64 || evidence.GasUsed > math.MaxInt64 {
+		return errors.New("invalid fenced confirmation input")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Acquire a SQLite write reservation before reading any evidence.
+	lock, err := tx.ExecContext(ctx, `UPDATE reconciliation_fence SET generation=generation WHERE id=1 AND generation=? AND owner=?`, token.Generation, token.Owner)
+	if err != nil {
+		return err
+	}
+	affected, err := lock.RowsAffected()
+	if err != nil || affected != 1 {
+		return errors.New("fenced confirmation lost writer lease")
+	}
+	if err := ValidateReconciliationFenceTx(ctx, tx, token); err != nil {
+		return err
+	}
+	// Examine all matching identities, including BLOB values that SQLite would
+	// otherwise silently exclude from a TEXT equality comparison. Never allow
+	// malformed evidence to be hidden by a later valid observation.
+	var latestID int64
+	var malformed int64
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(id),0), COALESCE(SUM(CASE WHEN typeof(claim_id)!='text' THEN 1 ELSE 0 END),0)
+		FROM reconciliation_observations WHERE CAST(claim_id AS TEXT)=?`, claimID).Scan(&latestID, &malformed); err != nil {
+		return err
+	}
+	if malformed != 0 {
+		return errors.New("fenced confirmation has non-text observation identity")
+	}
+	if latestID != observationID {
+		return errors.New("fenced confirmation observation superseded or missing")
+	}
+	var observedClaim, observedHash, owner, observedAt string
+	var generation, found, confirmed, reverted int64
+	var kinds [9]string
+	err = tx.QueryRowContext(ctx, `SELECT claim_id,tx_hash,fence_generation,fence_owner,receipt_found,confirmed,reverted,observed_at,
+        typeof(claim_id),typeof(tx_hash),typeof(fence_generation),typeof(fence_owner),typeof(receipt_found),typeof(confirmed),typeof(reverted),typeof(observed_at),typeof(id)
+        FROM reconciliation_observations WHERE id=?`, observationID).Scan(&observedClaim, &observedHash, &generation, &owner, &found, &confirmed, &reverted, &observedAt,
+		&kinds[0], &kinds[1], &kinds[2], &kinds[3], &kinds[4], &kinds[5], &kinds[6], &kinds[7], &kinds[8])
+	if err != nil {
+		return fmt.Errorf("fenced confirmation observation: %w", err)
+	}
+	at, err := time.Parse(time.RFC3339Nano, observedAt)
+	if err != nil || at.IsZero() || at.After(time.Now().UTC()) || kinds != [9]string{"text", "text", "integer", "text", "integer", "integer", "integer", "text", "integer"} || observedClaim != claimID || observedHash != evidence.Hash.Hex() || generation != token.Generation || owner != token.Owner || found != 1 || confirmed != 1 || reverted != 0 {
+		return errors.New("fenced confirmation evidence mismatch")
+	}
+	// Preserve the exact canonical receipt used for the transition. This row is
+	// committed atomically with the request, transaction and signed journal.
+	// A unique claim/observation prevents two distinct proofs for one resolution.
+	if evidence.Confirmations > math.MaxInt64 {
+		return errors.New("confirmation count exceeds SQLite integer range")
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO reconciliation_confirmations
+		(claim_id,observation_id,tx_hash,block_hash,block_number,gas_used,confirmations,fence_generation,fence_owner,resolved_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?)`, claimID, observationID, evidence.Hash.Hex(), evidence.BlockHash.Hex(),
+		int64(evidence.BlockNumber), int64(evidence.GasUsed), int64(evidence.Confirmations), token.Generation, token.Owner, time.Now().UTC().Format(time.RFC3339Nano))
+	if err != nil {
+		return fmt.Errorf("persist fenced confirmation proof: %w", err)
+	}
+	if err := resolveConfirmedSignedAttemptTx(ctx, tx, claimID, evidence); err != nil {
+		return err
+	}
+	if err := ValidateReconciliationFenceTx(ctx, tx, token); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

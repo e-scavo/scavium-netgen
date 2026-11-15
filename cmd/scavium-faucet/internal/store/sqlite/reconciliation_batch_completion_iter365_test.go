@@ -1,0 +1,48 @@
+package sqlite
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ethereum/go-ethereum"
+)
+
+// Iter365: a caller-owned lease can expire during an unresolved RPC lookup.
+// The batch must not return a clean success after losing that authority.
+func TestFencedBatch365RejectsExpiredLeaseAtCompletion(t *testing.T) {
+	s, id := setupSendingRPC235(t)
+	defer s.Close()
+	token, err := s.AcquireReconciliationFence(context.Background(), "completion-365", 350*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rpc := &slowReceiptRPC352{reconciliationRPC86: &reconciliationRPC86{chainID: 31337, height: 102, receiptErr: ethereum.NotFound}, delay: 650 * time.Millisecond}
+	result, err := s.ReconcileConfirmedSignedTransactionsFenced(context.Background(), rpc, 3, *token, 1)
+	if err == nil || !strings.Contains(err.Error(), "lease lost at completion") {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+	if result.Resolved != 0 {
+		t.Fatalf("unexpected confirmation: %+v", result)
+	}
+	assertPendingWithoutProof320(t, s, id)
+	if rpc.sends != 0 {
+		t.Fatal("unexpected broadcast")
+	}
+}
+
+// Iter366: a renewing operator retains authority across the same slow RPC.
+func TestRenewingBatch366MaintainsLeaseThroughCompletion(t *testing.T) {
+	s, id := setupSendingRPC235(t)
+	defer s.Close()
+	rpc := &slowReceiptRPC352{reconciliationRPC86: &reconciliationRPC86{chainID: 31337, height: 102, receiptErr: ethereum.NotFound}, delay: 650 * time.Millisecond}
+	result, err := s.ReconcileConfirmedSignedTransactionsRenewing348(context.Background(), rpc, 3, "completion-366", 450*time.Millisecond, 1)
+	if err != nil || result.Inspected != 1 || result.Unresolved != 1 || result.Resolved != 0 {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+	assertPendingWithoutProof320(t, s, id)
+	if rpc.sends != 0 {
+		t.Fatal("unexpected broadcast")
+	}
+}

@@ -112,7 +112,15 @@ func (f *fakeChainForWatcher) TransactionReceipt(_ context.Context, txHash commo
 	// Preserve explicit nonzero hashes so tests can simulate a reorg.
 	if r.BlockHash == (common.Hash{}) && r.BlockNumber != nil && r.BlockNumber.Sign() >= 0 {
 		copyReceipt := *r
+		if copyReceipt.TxHash == (common.Hash{}) {
+			copyReceipt.TxHash = txHash
+		}
 		copyReceipt.BlockHash = (&types.Header{Number: new(big.Int).Set(r.BlockNumber)}).Hash()
+		return &copyReceipt, nil
+	}
+	if r.TxHash == (common.Hash{}) {
+		copyReceipt := *r
+		copyReceipt.TxHash = txHash
 		return &copyReceipt, nil
 	}
 	return r, nil

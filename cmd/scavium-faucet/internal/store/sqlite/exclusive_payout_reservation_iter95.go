@@ -66,6 +66,11 @@ func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim,
 	if err := inspectExclusiveSendingInventory(ctx, tx); err != nil {
 		return nil, err
 	}
+	// Iter356: never reserve a payout while a live operator reconciliation
+	// owns the database fence. Check within this reservation transaction.
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return nil, err
+	}
 	// Iter200: the journal's metadata, timestamps, and cross-row blockers are
 	// validated in one transaction-snapshot pass before any write attempt.
 	if err := inspectPayoutReservationBlockers(ctx, tx); err != nil {
@@ -87,6 +92,7 @@ func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim,
  UPDATE requests SET status = ?, updated_at = ?
  WHERE id = ? AND status = ?
  AND NOT EXISTS (SELECT 1 FROM requests WHERE status = ?)
+ AND NOT EXISTS (SELECT 1 FROM reconciliation_fence WHERE id=1 AND owner<>'' AND julianday(expires_at)>julianday('now'))
  AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE resolved_at IS NULL)
  AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts a JOIN requests r ON r.id=a.claim_id WHERE r.status=?)
  AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts a LEFT JOIN requests r ON r.id=a.claim_id WHERE r.id IS NULL)

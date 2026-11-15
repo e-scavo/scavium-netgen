@@ -1629,10 +1629,24 @@ func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 // and a failed or interrupted enqueue. It never changes in-flight or terminal
 // claims. The bounded selection avoids monopolizing a busy SQLite writer.
 func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	if limit <= 0 {
 		return 0, nil
 	}
-	result, err := s.db.ExecContext(ctx, `
+	// Iter376: the received->queued repair is a worker mutation too. Its
+	// fencing check and UPDATE must share one transaction, otherwise a
+	// reconciler can acquire the lease between them.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("begin received recovery: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return 0, fmt.Errorf("received recovery blocked: %w", err)
+	}
+	result, err := tx.ExecContext(ctx, `
 		UPDATE requests SET status = ?, updated_at = ?
 		WHERE id IN (
 			SELECT id FROM requests WHERE status = ? ORDER BY created_at ASC LIMIT ?
@@ -1643,7 +1657,16 @@ func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, erro
 		return 0, err
 	}
 	n, err := result.RowsAffected()
-	return int(n), err
+	if err != nil {
+		return 0, err
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return int(n), nil
 }
 
 // DequeueBatch picks up to n queued claims (skipping those whose next_attempt_at
@@ -1667,6 +1690,10 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 	}
 	defer tx.Rollback() //nolint:errcheck
 
+	// Iter357: legacy queue callers must respect the same reconciliation fence.
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return nil, err
+	}
 	// A signed payout may have reached the network even when its broadcast
 	// result was lost. Do not reserve any further claim while that evidence
 	// remains unresolved. Perform this check in the reservation transaction,
@@ -1747,7 +1774,15 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 // Callers must never invoke this after calling Sender.Send: the network may
 // have accepted a transaction even when the sender returned an error.
 func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
-	result, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `
 		UPDATE requests SET status = ?, updated_at = ?
 		WHERE id = ? AND status = ?
           AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = ?)
@@ -1763,7 +1798,7 @@ func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
 	if n != 1 {
 		return fmt.Errorf("claim %s cannot release unsent reservation", claimID)
 	}
-	return nil
+	return tx.Commit()
 }
 
 // Ack transitions a claim from 'sending' to 'sent' and persists the transaction
@@ -1841,12 +1876,20 @@ func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetr
 	if maxRetries <= 0 {
 		return fmt.Errorf("max retries must be positive")
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return err
+	}
 	now := time.Now().UTC()
 	// A single conditional UPDATE owns the sending -> queued/failed transition.
 	// Never read retry_count separately: concurrent callers must not overwrite
 	// another transition or resurrect a terminal claim. Any signed history,
 	// including resolved attempts, forbids this retry/dead-letter path.
-	result, err := s.db.ExecContext(ctx, `
+	result, err := tx.ExecContext(ctx, `
 		UPDATE requests SET
 			status = CASE WHEN retry_count + 1 >= ? THEN ? ELSE ? END,
 			reason = ?, retry_count = retry_count + 1,
@@ -1865,10 +1908,10 @@ func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetr
 		return err
 	}
 	if n == 1 {
-		return nil
+		return tx.Commit()
 	}
 	var status string
-	if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id = ?`, claimID).Scan(&status); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM requests WHERE id = ?`, claimID).Scan(&status); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
