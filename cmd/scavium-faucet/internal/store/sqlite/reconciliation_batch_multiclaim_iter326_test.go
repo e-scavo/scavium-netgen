@@ -43,11 +43,8 @@ func TestFencedBatchMultipleUnmined326(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, claim); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET status='sending' WHERE id=?`, claim.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES(?,?,?,?,?,?,?)`, claim.ID, second.Hash().Hex(), raw, int64(second.Nonce()), crypto.PubkeyToAddress(key.PublicKey).Hex(), chainID, prepared); err != nil {
-		t.Fatal(err)
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES(?,?,?,?,?,?,?)`, claim.ID, second.Hash().Hex(), raw, int64(second.Nonce()), crypto.PubkeyToAddress(key.PublicKey).Hex(), chainID, prepared); err == nil {
+		t.Fatal("second unresolved signed attempt bypassed unique index")
 	}
 	fence, err := s.AcquireReconciliationFence(ctx, "batch-multiple-326", time.Minute)
 	if err != nil {
@@ -55,7 +52,7 @@ func TestFencedBatchMultipleUnmined326(t *testing.T) {
 	}
 	rpc := &reconciliationRPC86{chainID: 31337, receiptErr: ethereum.NotFound}
 	summary, err := s.ReconcileConfirmedSignedTransactionsFenced(ctx, rpc, 3, *fence, 2)
-	if err == nil || summary.Inspected != 0 || summary.Unresolved != 0 || summary.Resolved != 0 {
+	if err != nil || summary.Inspected != 1 || summary.Unresolved != 1 || summary.Resolved != 0 {
 		t.Fatalf("summary=%+v err=%v", summary, err)
 	}
 	var count int
@@ -68,9 +65,9 @@ func TestFencedBatchMultipleUnmined326(t *testing.T) {
 	if rpc.sends != 0 {
 		t.Fatal("unexpected broadcast")
 	}
-	for _, id := range []string{first, claim.ID} {
+	for id, expected := range map[string]string{first: "sending", claim.ID: "queued"} {
 		var status string
-		if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, id).Scan(&status); err != nil || status != "sending" {
+		if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, id).Scan(&status); err != nil || status != expected {
 			t.Fatalf("claim %s status=%s err=%v", id, status, err)
 		}
 	}

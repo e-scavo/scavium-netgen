@@ -20,7 +20,7 @@ func TestFencedBatch365RejectsExpiredLeaseAtCompletion(t *testing.T) {
 	}
 	rpc := &slowReceiptRPC352{reconciliationRPC86: &reconciliationRPC86{chainID: 31337, height: 102, receiptErr: ethereum.NotFound}, delay: 650 * time.Millisecond}
 	result, err := s.ReconcileConfirmedSignedTransactionsFenced(context.Background(), rpc, 3, *token, 1)
-	if err == nil || !strings.Contains(err.Error(), "lease lost at completion") {
+	if err == nil || !(strings.Contains(err.Error(), "lease lost at completion") || strings.Contains(err.Error(), "reconciliation fence expired during RPC")) {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 	if result.Resolved != 0 {

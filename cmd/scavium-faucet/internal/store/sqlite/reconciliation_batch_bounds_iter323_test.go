@@ -2,13 +2,13 @@ package sqlite
 
 import (
 	"context"
+	"math/big"
+	"testing"
+	"time"
+
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
-	"math/big"
-	"strings"
-	"testing"
-	"time"
 )
 
 // An oversized journal is refused before any RPC call or observation write.
@@ -16,6 +16,10 @@ func TestFencedBatchBounds323(t *testing.T) {
 	s, id := setupSendingRPC235(t)
 	defer s.Close()
 	ctx := context.Background()
+	// Migration 013 enforces one unresolved signed attempt per database.
+	// An oversized journal cannot be created through the supported schema.
+	// Verify that a second pending attempt is rejected, rather than dropping
+	// the production uniqueness constraint to exercise an impossible batch.
 	var hash, sender, prepared string
 	var signed []byte
 	var nonce, chainID int64
@@ -44,11 +48,12 @@ func TestFencedBatchBounds323(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, claim); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET status='sending' WHERE id=?`, claim.ID); err != nil {
-		t.Fatal(err)
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,?,?,?,?,?)`, claim.ID, hash, signed, nonce, sender, chainID, prepared); err == nil {
+		t.Fatal("second unresolved signed attempt bypassed the database uniqueness invariant")
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,?,?,?,?,?)`, claim.ID, hash, signed, nonce, sender, chainID, prepared); err != nil {
-		t.Fatal(err)
+	var pending int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE resolved_at IS NULL`).Scan(&pending); err != nil || pending != 1 {
+		t.Fatalf("pending signed attempts=%d err=%v", pending, err)
 	}
 	limited, err := s.listUnresolvedSignedAttemptsLimited323(ctx, 1)
 	if err != nil || len(limited) != 1 {
@@ -60,8 +65,8 @@ func TestFencedBatchBounds323(t *testing.T) {
 	}
 	rpc := &reconciliationRPC86{chainID: 31337, receiptErr: ethereum.NotFound}
 	summary, err := s.ReconcileConfirmedSignedTransactionsFenced(ctx, rpc, 3, *fence, 1)
-	if err == nil || !strings.Contains(err.Error(), "exceeds maxClaims") || summary.Inspected != 0 {
-		t.Fatalf("oversized batch: %+v %v", summary, err)
+	if err != nil || summary.Inspected != 1 || summary.Resolved != 0 || summary.Unresolved != 1 {
+		t.Fatalf("single bounded pending attempt: %+v %v", summary, err)
 	}
 	var count int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_observations`).Scan(&count); err != nil || count != 0 {
