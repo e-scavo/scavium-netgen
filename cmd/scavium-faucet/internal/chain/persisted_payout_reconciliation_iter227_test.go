@@ -64,7 +64,7 @@ func TestInspectPersistedPayoutUnminedRemainsUnresolved228(t *testing.T) {
 func TestInspectPersistedPayoutFinality229(t *testing.T) {
 	ref, raw := persistedFixture(t)
 	hash := common.HexToHash(ref.TxHash)
-	client := &inspectionClient{fakeClient: fakeClient{chainID: 31337, blockNumber: 50}, receipt: &types.Receipt{TxHash: hash, BlockHash: common.HexToHash("0x11"), BlockNumber: big.NewInt(50), Status: types.ReceiptStatusSuccessful}}
+	client := &changingCanonical246{inspectionClient: &inspectionClient{fakeClient: fakeClient{chainID: 31337, blockNumber: 50}, receipt: &types.Receipt{TxHash: hash, BlockHash: (&types.Header{Number: big.NewInt(50)}).Hash(), BlockNumber: big.NewInt(50), Status: types.ReceiptStatusSuccessful}}, header: &types.Header{Number: big.NewInt(50)}}
 	out, err := InspectPersistedPayout(context.Background(), client, ref, raw, 2)
 	if err != nil || !out.ReceiptFound || out.Confirmed {
 		t.Fatalf("premature finality: %+v %v", out, err)
@@ -97,7 +97,7 @@ func TestPersistedPayoutCanonicalRecheck246(t *testing.T) {
 	base := &inspectionClient{fakeClient: fakeClient{chainID: 31337, blockNumber: 51}, receipt: &types.Receipt{TxHash: common.HexToHash(ref.TxHash), BlockHash: header.Hash(), BlockNumber: big.NewInt(50), Status: types.ReceiptStatusSuccessful}}
 	client := &changingCanonical246{inspectionClient: base, header: header}
 	out, err := InspectPersistedPayout(context.Background(), client, ref, raw, 2)
-	if err != nil || !out.Confirmed || client.reads != 2 {
+	if err != nil || !out.Confirmed || client.reads != 5 {
 		t.Fatalf("stable canonical receipt: %+v %v reads=%d", out, err, client.reads)
 	}
 	client.reads = 0

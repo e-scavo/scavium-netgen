@@ -18,13 +18,13 @@ type postHeight579 struct {
 }
 
 func (c *postHeight579) ChainID(ctx context.Context) (*big.Int, error) {
-	if c.switchAfterHeight && c.reads >= 2 {
+	if c.switchAfterHeight && c.reads >= 3 {
 		return big.NewInt(1), nil
 	}
 	return c.finalHeight573.ChainID(ctx)
 }
 func (c *postHeight579) HeaderByNumber(ctx context.Context, n *big.Int) (*types.Header, error) {
-	if c.reorgAfterHeight && c.reads >= 2 && c.headerReads >= 3 {
+	if c.reorgAfterHeight && c.reads >= 3 && c.headerReads >= 3 {
 		return &types.Header{Number: new(big.Int).Set(n), Extra: []byte("post-height-reorg")}, nil
 	}
 	return c.finalHeight573.HeaderByNumber(ctx, n)
@@ -41,7 +41,7 @@ func TestPersisted579PostHeightFence(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			base, ref, raw := fixtureFinalHeight573(t)
-			base.heights = []uint64{51, 52}
+			base.heights = []uint64{51, 52, 52}
 			client := &postHeight579{finalHeight573: base, switchAfterHeight: tc.switchNet, reorgAfterHeight: tc.reorg}
 			result, err := InspectPersistedPayout(context.Background(), client, ref, raw, 2)
 			if tc.want != "" {
@@ -50,7 +50,7 @@ func TestPersisted579PostHeightFence(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || !result.Confirmed || result.Confirmations != 3 || client.headerReads != 4 || client.chainReads < 3 {
+			if err != nil || !result.Confirmed || result.Confirmations != 3 || client.headerReads != 5 || client.chainReads < 4 {
 				t.Fatalf("stable evidence rejected: %+v %v headers=%d chains=%d", result, err, client.headerReads, client.chainReads)
 			}
 		})

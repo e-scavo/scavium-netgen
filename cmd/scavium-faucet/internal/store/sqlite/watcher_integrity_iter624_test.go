@@ -2,13 +2,15 @@ package sqlite
 
 import (
 	"context"
+	"crypto/sha256"
 	"math/big"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func makeSentClaim624(t *testing.T, s *Store, id string) {
@@ -21,7 +23,8 @@ func makeSentClaim624(t *testing.T, s *Store, id string) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	tx := domain.Transaction{Hash: common.HexToHash("0xabc123"), From: common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"), To: common.HexToAddress("0x70997970C51812dc3A010C7d01b50e0d17dc79C8"), ValueWei: big.NewInt(1), Status: domain.ClaimStatusSent, CreatedAt: now, UpdatedAt: now}
+	unique := sha256.Sum256([]byte("watcher-test-" + id))
+	tx := domain.Transaction{Hash: common.BytesToHash(unique[:]), From: common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"), To: common.HexToAddress("0x70997970C51812dc3A010C7d01b50e0d17dc79C8"), ValueWei: big.NewInt(1), Status: domain.ClaimStatusSent, CreatedAt: now, UpdatedAt: now}
 	if err := s.Ack(ctx, id, tx); err != nil {
 		t.Fatal(err)
 	}

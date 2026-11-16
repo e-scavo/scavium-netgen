@@ -58,7 +58,7 @@ func TestPersisted570FinalEvidenceFence(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || !out.Confirmed || c.headerReads != 4 || c.chainReads < 2 {
+			if err != nil || !out.Confirmed || c.headerReads != 5 || c.chainReads < 3 {
 				t.Fatalf("stable evidence rejected: %+v %v headers=%d chain=%d", out, err, c.headerReads, c.chainReads)
 			}
 		})

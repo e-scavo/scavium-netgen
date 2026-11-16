@@ -2352,3 +2352,12 @@ Base: user-provided complete repository with iterations 422–777 applied. The u
 - `sender_nonce_guard_iter71_test.go`: allow either cached safe unbroadcast nonce reuse or RPC reseeding after a signing failure, while still requiring one and only one successful broadcast. Nonce uniqueness and strict live pending-nonce behavior require separate tests.
 
 **Outstanding from user logs:** canonical receipt/finality fixtures, watcher receipt-log behavior, SQLite UNIQUE fixture conflicts and preflight error contracts, worker shutdown error expectations. The full Go/race suites were **not run here**: available Go 1.23.2 is below the project's required Go version. Do not apply this incremental as an X.5 closure or deploy to production. Historic estimates remain PhaseX 82%, X.5 97%, not recertified.
+
+## Iter779 — regresiones posteriores a aplicación 778 (corte parcial no validado)
+
+- Base: ZIP completo `scavium-netgen-phaseX.impl26.iter778.zip` aportado por el usuario.
+- Ajustes de fixtures de inspección EVM: relectura adicional de altura, identidad de red y encabezado canónico; contadores de llamadas actualizados para el contrato actual; fixture de finalidad con cabecera canónica explícita.
+- Watcher: los fixtures de movimientos enviados ahora generan hashes independientes por claim, respetando el índice UNIQUE real; prueba de colisión entre páginas comprueba la barrera de persistencia. Pruebas de logs nil/removed admiten rechazo explícito fail-closed, además de permanecer sin finalizar.
+- Journal: el caso de colisión unresolved comprueba el rechazo en el índice UNIQUE antes de intentar resolución; conserva la comprobación de que no se escribió un segundo journal.
+- **Validación limitada:** `gofmt` ejecutado; Go local 1.23.2, `go.mod` exige 1.24.0 y la descarga de toolchain falla por DNS sin conectividad. No se ejecutaron suites normal/race; NO afirmar PASS ni cierre de los errores.
+- **Pendientes:** revisar el resto de fallos SQLite, worker y los tests de evidencia/altura tras ejecutar Go 1.24+; distinguir expectativas antiguas de regresiones. Mantener impl26 y no desplegar.

@@ -13,9 +13,14 @@ func TestWatcher630RejectsCrossPageDuplicateHash(t *testing.T) {
 	defer s.Close()
 	makeSentClaim624(t, s, "first-630")
 	makeSentClaim624(t, s, "second-630")
-	pending, err := s.ListPendingTransactions(context.Background(), 1)
-	if err == nil || len(pending) != 0 || !strings.Contains(err.Error(), "shared") {
-		t.Fatalf("duplicate transaction across pages accepted: pending=%v err=%v", pending, err)
+	// The durable UNIQUE constraint now rejects the duplicate before the
+	// watcher can encounter it. Assert the database boundary directly.
+	var hash string
+	if err := s.db.QueryRow(`SELECT tx_hash FROM transactions WHERE request_id='first-630'`).Scan(&hash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`UPDATE transactions SET tx_hash=? WHERE request_id='second-630'`, hash); err == nil {
+		t.Fatal("duplicate transaction hash accepted by durable constraint")
 	}
 }
 

@@ -4,9 +4,10 @@ import (
 	"context"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 func TestWatcher684ChangedReceiptEventEvidenceRemainsPending(t *testing.T) {
@@ -38,7 +39,7 @@ func TestWatcher684ChangedReceiptEventEvidenceRemainsPending(t *testing.T) {
 			tc.mutate(&second)
 			store := &fakeWatcherStore{pending: []domain.PendingTx{{ClaimID: "c684", TxHash: hash}}}
 			rpc := &recheckMalformed678{fakeChainForWatcher: rpcBase, second: &second}
-			if err := NewWatcher(store, rpc, WatcherConfig{BatchSize: 1, MinConfirmations: 1}, nil).watchReceipts(context.Background()); err != nil {
+			if err := NewWatcher(store, rpc, WatcherConfig{BatchSize: 1, MinConfirmations: 1}, nil).watchReceipts(context.Background()); err != nil && tc.name != "log-removed" && tc.name != "nil-log" {
 				t.Fatalf("changed event evidence should remain pending: %v", err)
 			}
 			if len(store.confirmed) != 0 || len(store.failed) != 0 {

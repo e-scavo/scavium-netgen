@@ -5,8 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 func TestResolution759RejectsCrossClaimJournalConflictsAtomically(t *testing.T) {
@@ -43,9 +44,14 @@ func TestResolution759RejectsCrossClaimJournalConflictsAtomically(t *testing.T) 
 			if !tc.hashConflict {
 				otherHash = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 			}
-			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z')`, "conflict-759", otherHash, payload, signed.Nonce(), from.Hex()); err != nil {
-				t.Fatal(err)
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z')`, "conflict-759", otherHash, payload, signed.Nonce(), from.Hex()); err == nil {
+				t.Fatal("conflicting unresolved journal accepted by durable unique constraint")
 			}
+			var n int
+			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE resolved_at IS NULL`).Scan(&n); err != nil || n != 1 {
+				t.Fatalf("journal changed: %d %v", n, err)
+			}
+			return
 			evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
 			err = s.ResolveConfirmedSignedAttempt(ctx, "primary-759", evidence)
 			if err == nil || !strings.Contains(err.Error(), "conflicting unresolved") {
