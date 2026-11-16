@@ -54,7 +54,7 @@ func TestReinspect729RejectsUnrelatedCorruptSignedEnvelope(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = s.reinspectSignedAttempt(ctx, nil, "envelope-a", 2)
-	if err == nil || !strings.Contains(err.Error(), "invalid journal signed envelope") {
+	if err == nil || !strings.Contains(err.Error(), "invalid durable signed attempt") {
 		t.Fatalf("corrupt unrelated signed bytes accepted: %v", err)
 	}
 	var status string

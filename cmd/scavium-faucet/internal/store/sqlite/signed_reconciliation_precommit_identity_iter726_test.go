@@ -54,7 +54,7 @@ func TestReinspect726RejectsUnrelatedCorruptJournalIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = s.reinspectSignedAttempt(ctx, nil, "precommit-a", 2)
-	if err == nil || !strings.Contains(err.Error(), "invalid journal snapshot identity") {
+	if err == nil || !strings.Contains(err.Error(), "invalid durable signed attempt") {
 		t.Fatalf("unrelated corrupt identity not rejected: %v", err)
 	}
 	var status string

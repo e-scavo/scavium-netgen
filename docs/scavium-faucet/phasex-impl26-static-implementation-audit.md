@@ -2389,3 +2389,13 @@ Operator-provided Go 1.24 test log: all tested packages except `internal/store/s
 - Iter651: supply the actual persisted signed hash to observed-confirm/revert calls so the test exercises the unresolved-journal barrier, not an unrelated observed-hash mismatch. The cross-page and restart checks remain intact.
 
 Verification: ZIP source integrity, `gofmt` and static inspection performed. The available environment has Go 1.23.2; Go 1.24.0 toolchain download failed due blocked DNS/network. **No Go tests or race tests could be run locally**. The operator must execute `go test -count=1 ./... -timeout 300s` and `go test -race -count=1 ./... -timeout 300s` on Go >=1.24 before acceptance. No production deploy recommendation. Implementation number remains 26. PhaseX overall ~82% and X.5 ~97% are historical estimates, not new acceptance evidence.
+
+## Iteration 783 — focused follow-up on 782 user test failures (unverified)
+
+Baseline: complete user-supplied implementation 26 with incremental 782 applied. User-reported Go suite passes except three SQLite test functions: 594, 726, 729.
+
+- Tests 726/729: preserve strict early rejection of corrupt signed journal entries by the durable listing layer. Update assertions to accept the actual `invalid durable signed attempt` error, without bypassing validation or weakening fail-closed behavior. Status of the original sending claim is still checked.
+- Test 594: increase the recovery test lease TTL from one second to fifteen seconds to avoid spurious expiration under slow SQLite operations and restart scenarios. Production lease fencing and renewal logic are unchanged. This is a test timing change, not proof of concurrency correctness.
+- No production Go code modified. ZIP is a partial delta against the user's full 782 snapshot.
+
+Validation limitations: gofmt completed; local Go 1.23.2 cannot run this module (go.mod requires Go 1.24.0). Neither full `go test`, race tests nor EVM integration were executed. In particular, the 594 restart scenario may still fail due to actual locking or fencing defects; operator should not treat this iteration as accepted until Go 1.24+ normal/race suites pass. No automatic rebroadcast or relaxation of nonce/fence/receipt controls introduced.

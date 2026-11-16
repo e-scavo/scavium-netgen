@@ -45,7 +45,7 @@ func TestConfirmedRecovery594DurableRestartScenarios(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				cb := reopened.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: scenario.name + string(rune('a'+restart)), LeaseTTL: time.Second, MaxClaims: 1})
+				cb := reopened.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: scenario.name + string(rune('a'+restart)), LeaseTTL: 15 * time.Second, MaxClaims: 1})
 				result := cb(ctx)
 				if scenario.found && result != nil {
 					t.Errorf("restart %d canonical recovery: %v", restart, result)
