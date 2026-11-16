@@ -2418,3 +2418,12 @@ Validation limitations: gofmt completed; local Go 1.23.2 cannot run this module 
 - No runtime fencing, renewal, transaction or payout code changed; no tests skipped or assertions removed. This is a targeted timing-regression correction, not a production concurrency fix.
 - Validation: Go files formatted; ZIP integrity checked. Go 1.24 normal/race and EVM E2E cannot run in this container (Go 1.23.2). The operator must run both suites. If the race test still reports `SQLITE_BUSY`, investigate the production heartbeat/SQLite transaction scheduling rather than further extending the fixture lease.
 - Estimates unchanged: PhaseX ~82%, X.5 ~97%; these are historical planning estimates, not acceptance.
+
+
+## Incremental 786 — corte documental tras PASS normal/race del operador
+
+- Fuente de verdad: ZIP completo `scavium-netgen-phaseX.impl26.iter785.zip` aportado por el usuario, con 785 aplicado.
+- Evidencia reportada: `go test -count=1 ./... -timeout 300s` PASS en todos los paquetes; `go test -race -count=1 ./... -timeout 300s` PASS en todos los paquetes. SQLite 126.223s normal y 245.519s race. No son pruebas ejecutadas por este asistente.
+- Se generan tres documentos de traspaso: `impl26-iter786-master-prompt.md`, `impl26-iter786-original-prompt-and-history.md`, `impl26-iter786-handoff.md`. No se modifica código ni test.
+- La procedencia del prompt inicial es limitada: se conserva material histórico recuperable, sin afirmar disponer del primer mensaje literal.
+- Pendientes: EVM E2E, canonicalidad/reorg/finality, escenarios multi-proceso/SQLite y operación; resto X.1–X.7 y aceptación. PhaseX ~82%, X.5 ~97% (estimaciones históricas, sin recertificar). Próximo incremental 787. Implementación 26 inmutable.
