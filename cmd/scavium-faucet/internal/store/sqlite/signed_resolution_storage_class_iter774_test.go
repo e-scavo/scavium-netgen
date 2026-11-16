@@ -43,6 +43,11 @@ func TestResolution774RejectsBlobEncodedHistoricalIdentities(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.journal {
+				// Corrupt historical journal rows must be inspected even if the
+				// active unresolved-attempt uniqueness fence is bypassed.
+				if _, err := s.db.ExecContext(ctx, `DROP INDEX idx_signed_attempts_single_unresolved`); err != nil {
+					t.Fatal(err)
+				}
 				if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z')`, "historical-774", []byte(signed.Hash().Hex()), raw, signed.Nonce()+1, sender.Hex()); err != nil {
 					t.Fatal(err)
 				}

@@ -29,6 +29,12 @@ func TestReinspect729RejectsUnrelatedCorruptSignedEnvelope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Deliberately model a corrupted pre-migration journal with two unresolved
+	// attempts. The current uniqueness fence correctly prevents this state in
+	// normal operation, so this adversarial fixture must bypass that index.
+	if _, err := s.db.ExecContext(ctx, `DROP INDEX idx_signed_attempts_single_unresolved`); err != nil {
+		t.Fatal(err)
+	}
 	for i, tx := range []*types.Transaction{first, second} {
 		claim := []string{"envelope-a", "envelope-b"}[i]
 		if _, err := s.db.ExecContext(ctx, `INSERT INTO requests(id,address,amount_wei,status,created_at,updated_at) VALUES (?,?,'1','sending','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')`, claim, sender.Hex()); err != nil {
@@ -38,7 +44,8 @@ func TestReinspect729RejectsUnrelatedCorruptSignedEnvelope(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.PrepareSignedTransaction(ctx, claim, tx.Hash(), payload, tx.Nonce(), sender, 31337); err != nil {
+		_, err = s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES(?,?,?,?,?,31337,?)`, claim, tx.Hash().Hex(), payload, tx.Nonce(), sender.Hex(), "2026-01-01T00:00:00Z")
+		if err != nil {
 			t.Fatal(err)
 		}
 	}

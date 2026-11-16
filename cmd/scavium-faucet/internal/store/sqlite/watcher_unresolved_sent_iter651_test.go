@@ -6,8 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Iteration 651: unresolved signed evidence is a hard stop even when the
@@ -59,9 +60,9 @@ func TestWatcher651UnresolvedSentJournalAcrossRestart(t *testing.T) {
 				for _, action := range []string{"observed-confirm", "observed-revert", "legacy-confirm", "legacy-revert"} {
 					switch action {
 					case "observed-confirm":
-						err = s.ConfirmObservedTransaction642(context.Background(), "second-651", common.HexToHash("0xabc123"), 99, 21000)
+						err = s.ConfirmObservedTransaction642(context.Background(), "second-651", hash, 99, 21000)
 					case "observed-revert":
-						err = s.FailObservedTransaction642(context.Background(), "second-651", common.HexToHash("0xabc123"), "reverted")
+						err = s.FailObservedTransaction642(context.Background(), "second-651", hash, "reverted")
 					case "legacy-confirm":
 						err = s.ConfirmTransaction(context.Background(), "second-651", 99, 21000)
 					case "legacy-revert":
