@@ -55,11 +55,13 @@ func TestFencedObservationRejectsExpiredLease261(t *testing.T) {
 	s, id := setupSendingRPC235(t)
 	defer s.Close()
 	ctx := context.Background()
-	fence, err := s.AcquireReconciliationFence(ctx, "worker-a", time.Nanosecond)
+	fence, err := s.AcquireReconciliationFence(ctx, "worker-a", time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(time.Millisecond)
+	if _, err := s.db.ExecContext(ctx, `UPDATE reconciliation_fence SET expires_at=? WHERE id=1`, time.Now().UTC().Add(-time.Second).Format(time.RFC3339Nano)); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.InspectAndRecordSendingObservation(ctx, &recoveryRPC235{receiptErr: ethereum.NotFound}, id, 2, *fence); err == nil {
 		t.Fatal("accepted expired fence")
 	}

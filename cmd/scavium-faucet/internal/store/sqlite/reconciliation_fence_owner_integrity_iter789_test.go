@@ -49,8 +49,11 @@ func TestReconciliationFenceRejectControlOwners789(t *testing.T) {
 // An expired persisted lease with a corrupt owner must not be silently
 // replaced: otherwise corruption is hidden from the operator.
 func TestReconciliationFenceCorruptExpiredOwnerFailsClosed789(t *testing.T) {
-	for _, owner := range []string{"bad\x00owner", "bad\nowner", "bad\towner", strings.Repeat("z", 257)} {
-		t.Run(strings.ReplaceAll(strings.ReplaceAll(owner, "\n", "newline"), "\x00", "nul"), func(t *testing.T) {
+	for i, owner := range []string{"bad\x00owner", "bad\nowner", "bad\towner", strings.Repeat("z", 257)} {
+		// Bounded subtest names: testing.T.TempDir incorporates the name into
+		// its filesystem path, and a 257-byte owner exceeds NAME_MAX.
+		name := []string{"nul", "newline", "tab", "overlong"}[i]
+		t.Run(name, func(t *testing.T) {
 			s := openTempStore(t)
 			defer s.Close()
 			ctx := context.Background()

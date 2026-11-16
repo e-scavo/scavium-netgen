@@ -68,11 +68,15 @@ func TestReconciliationFenceExpiryAndInvalidInputs256(t *testing.T) {
 			t.Fatalf("accepted invalid input: %+v", tc)
 		}
 	}
-	a, err := s.AcquireReconciliationFence(ctx, "worker", time.Nanosecond)
+	a, err := s.AcquireReconciliationFence(ctx, "worker", time.Minute)
+	// Expire the persisted lease deterministically: a nanosecond lease cannot
+	// survive the pre-commit safety check introduced in iter795.
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(time.Millisecond)
+	if _, err := s.db.ExecContext(ctx, `UPDATE reconciliation_fence SET expires_at=? WHERE id=1`, time.Now().UTC().Add(-time.Second).Format(time.RFC3339Nano)); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.RenewReconciliationFence(ctx, *a, time.Minute); err == nil {
 		t.Fatal("renewed expired fence")
 	}
@@ -119,11 +123,13 @@ func TestReconciliationFenceRejectsExpiredRelease267(t *testing.T) {
 	s := openTempStore(t)
 	defer s.Close()
 	ctx := context.Background()
-	token, err := s.AcquireReconciliationFence(ctx, "owner-267", time.Nanosecond)
+	token, err := s.AcquireReconciliationFence(ctx, "owner-267", time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(time.Millisecond)
+	if _, err := s.db.ExecContext(ctx, `UPDATE reconciliation_fence SET expires_at=? WHERE id=1`, time.Now().UTC().Add(-time.Second).Format(time.RFC3339Nano)); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.ReleaseReconciliationFence(ctx, *token); err == nil {
 		t.Fatal("released expired lease")
 	}
@@ -199,5 +205,28 @@ func TestReconciliationFenceCorruptExpiryRenewRelease271(t *testing.T) {
 	}
 	if err := s.ReleaseReconciliationFence(ctx, *token); err == nil {
 		t.Fatal("released corrupt expiry")
+	}
+}
+
+// Iter798: a TTL shorter than the time needed to commit must fail closed.
+// The failed acquisition must not advance the persisted generation or owner.
+func TestReconciliationFenceTooShortTTLDoesNotMutate798(t *testing.T) {
+	s := openTempStore(t)
+	defer s.Close()
+	ctx := context.Background()
+	if token, err := s.AcquireReconciliationFence(ctx, "short-798", time.Nanosecond); err == nil {
+		t.Fatalf("acquired already-expired lease: %+v", token)
+	}
+	var generation int64
+	var owner string
+	if err := s.db.QueryRowContext(ctx, `SELECT generation,owner FROM reconciliation_fence WHERE id=1`).Scan(&generation, &owner); err != nil {
+		t.Fatal(err)
+	}
+	if generation != 0 || owner != "" {
+		t.Fatalf("failed acquisition mutated fence: generation=%d owner=%q", generation, owner)
+	}
+	valid, err := s.AcquireReconciliationFence(ctx, "valid-798", time.Minute)
+	if err != nil || valid == nil || valid.Generation != 1 {
+		t.Fatalf("failed acquisition prevented subsequent lease: %+v %v", valid, err)
 	}
 }

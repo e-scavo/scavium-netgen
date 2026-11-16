@@ -2548,3 +2548,15 @@ Next acceptance gate: run `go test -count=1 ./... -timeout 300s` and `go test -r
 - New regression coverage: expired release cannot free a successor generation; canceled release preserves live ownership and can subsequently be cleaned up with the correct token.
 - Verification boundary: Go parser/gofmt and ZIP integrity can be checked here; complete Go 1.24+ normal/race suites and chain E2E remain operator-run after applying the cumulative ZIP. These tests are not claimed to have run.
 - Historical estimates unchanged: PhaseX ~82%, X.5 ~97%; priority workstream planning estimates: double-payout 80%, SQLite 70%, finality 75%, X.1-X.7 integration 65%, testing 50%, recovery procedures 65%. None is a production-readiness certification.
+
+## Incremental 798 — regression repair after operator's full-suite run (implementation 26)
+
+Baseline: the complete operator ZIP with increments 787–797 already applied. The operator's `go test -count=1 ./... -timeout 300s` showed four failing cases, all in `internal/store/sqlite`, while other packages passed.
+
+- `TestReconciliationFenceExpiryAndInvalidInputs256`, `TestReconciliationFenceRejectsExpiredRelease267`, and `TestFencedObservationRejectsExpiredLease261` acquired a **one-nanosecond** lease and expected acquisition to succeed before sleeping. Iter795 intentionally rejects leases already expired *before commit*. These fixtures now acquire a viable one-minute lease, deterministically expire its persisted `expires_at` via SQLite, and assert the same stale-token/renew/release/observation fail-closed behavior. No production lease safety check was relaxed.
+- `TestReconciliationFenceCorruptExpiredOwnerFailsClosed789` used a 257-byte corrupt owner as a `t.Run` name. Go's `t.TempDir` embeds the subtest name in a filesystem component, exceeding Linux `NAME_MAX`. The test now uses bounded descriptive labels (`nul`, `newline`, `tab`, `overlong`) while persisting and testing the **original unmodified corrupt owner**.
+- Added `TestReconciliationFenceTooShortTTLDoesNotMutate798`: verifies that a nanosecond lease is rejected, its attempted acquisition rolls back without changing generation or owner, and a subsequent valid acquisition succeeds.
+
+Validation: Go formatting and ZIP integrity can be checked locally. Full Go 1.24 project tests and `-race` are intentionally left to the operator after applying the cumulative incremental. The available container has Go 1.23.2 and cannot download Go 1.24 due to network/DNS restrictions. No full-suite PASS is claimed.
+
+Acceptance: operator must rerun both full commands. Any further failures should be fixed within implementation 26, without changing production fail-closed behavior merely to satisfy old test assumptions.
