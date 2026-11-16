@@ -182,7 +182,7 @@ func TestReconciliationFence795CrossProcessOwnership(t *testing.T) {
 	defer parent.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	if token, err := parent.AcquireReconciliationFence(ctx, "parent-795", time.Second); err == nil || token != nil {
+	if token, err := parent.AcquireReconciliationFence(ctx, "parent-795", 5*time.Second); err == nil || token != nil {
 		t.Fatalf("parent acquired child-owned live lease: token=%+v err=%v", token, err)
 	}
 	if _, err := io.WriteString(input, "release\n"); err != nil {
@@ -192,7 +192,7 @@ func TestReconciliationFence795CrossProcessOwnership(t *testing.T) {
 	if err := child.Wait(); err != nil {
 		t.Fatal(err)
 	}
-	next, err := parent.AcquireReconciliationFence(context.Background(), "parent-795", time.Second)
+	next, err := parent.AcquireReconciliationFence(context.Background(), "parent-795", 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,11 +226,28 @@ func TestReconciliationFence795CrashExpiryTakeover(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer parent.Close()
-	if token, err := parent.AcquireReconciliationFence(context.Background(), "takeover-795", time.Second); err == nil || token != nil {
+	if token, err := parent.AcquireReconciliationFence(context.Background(), "takeover-795", 10*time.Second); err == nil || token != nil {
 		t.Fatalf("unexpected early takeover: token=%+v err=%v", token, err)
 	}
-	time.Sleep(3100 * time.Millisecond)
-	token, err := parent.AcquireReconciliationFence(context.Background(), "takeover-795", time.Second)
+	// Wait for the recorded expiry, not an assumed scheduling duration. Under
+	// -race or a loaded CI host, the child may spend appreciable time opening
+	// SQLite before it acquires the lease. Poll with a bounded deadline and
+	// reject unexpected errors instead of masking corrupt storage.
+	deadline := time.Now().Add(10 * time.Second)
+	var token *ReconciliationFence
+	for {
+		token, err = parent.AcquireReconciliationFence(context.Background(), "takeover-795", 10*time.Second)
+		if err == nil {
+			break
+		}
+		if err.Error() != "reconciliation fence already held" {
+			t.Fatalf("unexpected takeover error: %v", err)
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("expired child lease did not become acquirable: %v", err)
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
