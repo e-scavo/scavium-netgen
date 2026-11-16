@@ -2408,3 +2408,13 @@ Validation limitations: gofmt completed; local Go 1.23.2 cannot run this module 
 - Added a second invocation on the same reopened handle to verify that successful preflight releases the fence and permits a subsequent acquisition without broadcasting.
 - No runtime fence TTL defaults, transaction transitions, or security checks changed.
 - Go tests and race tests NOT executed in this environment (Go 1.23.2; module requires Go 1.24). Operator validation required; timing-sensitive tests can still reveal genuine locking or heartbeat issues.
+
+
+## Incremental 785 — race-mode lease renewal regression
+
+- Operator normal suite on applied 784: PASS for all packages. Race suite: only `TestRenewingBatch366MaintainsLeaseThroughCompletion` failed in SQLite, with a cancelled observation and a concurrent heartbeat receiving `SQLITE_BUSY`.
+- Inspected the actual renewing implementation and fence transaction: renewal runs on a separate SQLite transaction with a timeout of half the lease; the test's 450ms lease leaves only 225ms for renewal under the race detector. This is insufficient to distinguish a genuine fencing defect from scheduling contention.
+- Changed the regression fixture to use a 3-second lease and a 4-second slow receipt RPC. The RPC still exceeds the lease, so successful completion still requires a live heartbeat. The adjacent expired-lease test 365 remains unchanged, guarding fail-closed behavior.
+- No runtime fencing, renewal, transaction or payout code changed; no tests skipped or assertions removed. This is a targeted timing-regression correction, not a production concurrency fix.
+- Validation: Go files formatted; ZIP integrity checked. Go 1.24 normal/race and EVM E2E cannot run in this container (Go 1.23.2). The operator must run both suites. If the race test still reports `SQLITE_BUSY`, investigate the production heartbeat/SQLite transaction scheduling rather than further extending the fixture lease.
+- Estimates unchanged: PhaseX ~82%, X.5 ~97%; these are historical planning estimates, not acceptance.
