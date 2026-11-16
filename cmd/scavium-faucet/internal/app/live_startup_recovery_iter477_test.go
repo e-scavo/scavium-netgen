@@ -30,12 +30,12 @@ func TestLiveStartupRecovery477EnabledAndDisabled(t *testing.T) {
 		t.Fatalf("enabled fenced startup: %v", err)
 	}
 	cfg.MinConfirmations = 0
-	if err := liveStartupRecovery475(context.Background(), cfg, store, rpc); err == nil || !strings.Contains(err.Error(), "positive confirmations") {
+	if err := liveStartupRecovery475(context.Background(), cfg, store, rpc); err == nil || !strings.Contains(err.Error(), "positive chain ID and confirmations") {
 		t.Fatalf("enabled startup bypassed canonical config: %v", err)
 	}
 	cfg.WorkerEnabled = false
-	if err := liveStartupRecovery475(context.Background(), cfg, store, rpc); err != nil {
-		t.Fatalf("disabled startup incorrectly needs confirmations: %v", err)
+	if err := liveStartupRecovery475(context.Background(), cfg, store, rpc); err == nil || !strings.Contains(err.Error(), "positive chain ID and confirmations") {
+		t.Fatalf("disabled startup bypassed canonical config: %v", err)
 	}
 }
 

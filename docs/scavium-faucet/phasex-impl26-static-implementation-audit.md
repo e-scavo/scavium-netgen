@@ -2342,3 +2342,13 @@ reserved for the agreed user-side application checkpoint.
 ## Iterations 775–777 (cumulative 777)
 
 Signed payout resolution now rejects SQLite BLOB aliases of claim identities in requests, signed journal and transaction history; the selected journal also requires canonical SQLite storage classes before interpretation. Added six adversarial cases for fail-closed atomic resolution. Go 1.24 tests/race/EVM E2E remain deferred to the operator's agreed application checkpoint.
+
+## Incremental 778 — first post-application regression triage (partial, not acceptance)
+
+Base: user-provided complete repository with iterations 422–777 applied. The user's normal and race suites both report failures in app, chain, sqlite and worker. This incremental deliberately does **not** claim all failures resolved.
+
+- `live_startup_recovery_iter477_test.go`: align the disabled-worker expectation with the later iter558 invariant that even disabled recovery requires positive chain ID and confirmations; preserve fail-closed runtime behavior.
+- `sender_input_guard_iter70_test.go`, `sender_nonce_guard_iter71_test.go`: construct a fully configured sender and nonempty claim ID so malformed-payment and invalid-configuration tests exercise the intended pre-RPC guards instead of the earlier dependency/ID guard. Do not weaken runtime dependency validation.
+- `sender_nonce_guard_iter71_test.go`: allow either cached safe unbroadcast nonce reuse or RPC reseeding after a signing failure, while still requiring one and only one successful broadcast. Nonce uniqueness and strict live pending-nonce behavior require separate tests.
+
+**Outstanding from user logs:** canonical receipt/finality fixtures, watcher receipt-log behavior, SQLite UNIQUE fixture conflicts and preflight error contracts, worker shutdown error expectations. The full Go/race suites were **not run here**: available Go 1.23.2 is below the project's required Go version. Do not apply this incremental as an X.5 closure or deploy to production. Historic estimates remain PhaseX 82%, X.5 97%, not recertified.
