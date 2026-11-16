@@ -13,7 +13,24 @@ import (
 // recovery pass with a lease heartbeat. It never broadcasts or retries payouts.
 // A heartbeat failure cancels in-flight RPC and is returned to the operator.
 // Every database mutation still independently checks the fencing generation.
-func (s *Store) ReconcileConfirmedSignedTransactionsRenewing348(ctx context.Context, client chain.ChainClient, minConfirmations uint64, owner string, ttl time.Duration, maxClaims int) (summary FencedRecoveryBatchSummary, err error) {
+func (s *Store) ReconcileConfirmedSignedTransactionsRenewing348(ctx context.Context, client chain.ChainClient, minConfirmations uint64, owner string, ttl time.Duration, maxClaims int) (FencedRecoveryBatchSummary, error) {
+	return s.reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx, client, minConfirmations, owner, ttl, maxClaims, nil)
+}
+
+// reconcileConfirmedSignedTransactionsRenewingWithCheck423 executes the optional
+// final inspection before stopping the heartbeat and releasing the lease.
+// It is private to prevent callers from mistaking a preflight for broadcast permission.
+func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx context.Context, client chain.ChainClient, minConfirmations uint64, owner string, ttl time.Duration, maxClaims int, check func(context.Context) error) (summary FencedRecoveryBatchSummary, err error) {
+	// Iter433: an operator may invoke the public API through a nil *Store.
+	// Reject it before acquiring a fence or dereferencing database state.
+	if s == nil || s.db == nil {
+		return summary, errors.New("renewing reconciliation requires sqlite store")
+	}
+	// Iter451: reject absent contexts before accessing ctx.Err or starting a
+	// heartbeat. A malformed operator call must not panic or acquire a lease.
+	if ctx == nil {
+		return summary, errors.New("renewing reconciliation requires context")
+	}
 	if err = ctx.Err(); err != nil {
 		return summary, err
 	}
@@ -59,7 +76,40 @@ func (s *Store) ReconcileConfirmedSignedTransactionsRenewing348(ctx context.Cont
 			}
 		}
 	}()
-	summary, err = s.ReconcileConfirmedSignedTransactionsFenced(runCtx, client, minConfirmations, *token, maxClaims)
+	// Iter424: a preflight must validate the complete durable inventory under
+	// the acquired fence before allowing reconciliation to mutate any claim.
+	// The public 348 API retains its existing behavior.
+	if check != nil {
+		if inspectErr := s.inspectRecoveryPreflightInventory424(runCtx); inspectErr != nil {
+			err = fmt.Errorf("renewing reconciliation initial inspection: %w", inspectErr)
+		}
+	}
+	// Iter426: the initial inventory may require several SQLite reads. Verify
+	// ownership again before issuing any canonical RPC observations; a lease
+	// that expired during inspection must not start a reconciliation batch.
+	if err == nil && check != nil {
+		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
+			err = fmt.Errorf("renewing reconciliation fence lost during initial inspection: %w", fenceErr)
+		}
+	}
+	if err == nil && runCtx.Err() != nil {
+		err = runCtx.Err()
+	}
+	if err == nil {
+		summary, err = s.ReconcileConfirmedSignedTransactionsFenced(runCtx, client, minConfirmations, *token, maxClaims)
+	}
+	if err == nil && check != nil && runCtx.Err() == nil {
+		if checkErr := check(runCtx); checkErr != nil {
+			err = fmt.Errorf("renewing reconciliation final inspection: %w", checkErr)
+		}
+	}
+	// The final inspection may involve SQLite contention or cancellation.
+	// Do not report a successful preflight if ownership expired during it.
+	if err == nil && check != nil {
+		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
+			err = fmt.Errorf("renewing reconciliation fence lost during final inspection: %w", fenceErr)
+		}
+	}
 	// Iter381: stop heartbeat and join it before releasing the lease.
 	// A renewal must never race a release and silently revive ownership.
 	stop()

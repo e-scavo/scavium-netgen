@@ -3,6 +3,7 @@ package chain
 import (
 	"context"
 	"fmt"
+	"math"
 	"sync"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -10,7 +11,7 @@ import (
 
 // NonceManager tracks the next pending nonce for a single faucet address.
 // On the first call (or after Reset) it fetches the pending nonce from the node
-// via NonceAt; subsequent calls increment a local counter to avoid repeated RPC
+// via the node; subsequent non-live calls increment a local counter to avoid repeated RPC
 // round-trips.  Safe for concurrent use.
 type NonceManager struct {
 	mu      sync.Mutex
@@ -18,6 +19,10 @@ type NonceManager struct {
 	address common.Address
 	next    uint64
 	seeded  bool
+	// highWater keeps prior live reservations across Reset and reconfiguration.
+	highWater bool
+	// requirePending forbids latest-confirmed nonce fallback in live payouts.
+	requirePending bool
 }
 
 // NewNonceManager creates a NonceManager for address.  No RPC call is made
@@ -26,32 +31,107 @@ func NewNonceManager(client ChainClient, address common.Address) *NonceManager {
 	return &NonceManager{client: client, address: address}
 }
 
-// Next returns the nonce to use for the next transaction and pre-increments the
-// local counter.  On the first call (or after Reset) it fetches the pending
-// nonce from the node.
+// RequirePendingNonce enables fail-closed pending-nonce selection for live payouts.
+// Configure before the nonce manager is used.
+func (nm *NonceManager) RequirePendingNonce() {
+	if nm == nil {
+		return
+	}
+	nm.mu.Lock()
+	nm.requirePending = true
+	// Never discard already allocated nonces when switching to strict mode.
+	nm.seeded = false
+	nm.mu.Unlock()
+}
+
+// Next reserves the next nonce. Live mode refreshes the pending RPC nonce on
+// every call and advances monotonically; test/compatibility mode seeds once.
 func (nm *NonceManager) Next(ctx context.Context) (uint64, error) {
+	if nm == nil {
+		return 0, fmt.Errorf("nonce manager is nil")
+	}
 	nm.mu.Lock()
 	defer nm.mu.Unlock()
 
-	if !nm.seeded {
-		nonce, err := nm.client.NonceAt(ctx, nm.address, nil)
-		if err != nil {
-			return 0, fmt.Errorf("fetch pending nonce: %w", err)
+	if nm == nil || nilSenderDependency499(nm.client) {
+		return 0, fmt.Errorf("nonce manager requires client")
+	}
+	if ctx == nil {
+		return 0, fmt.Errorf("nonce manager requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if !nm.seeded || nm.requirePending {
+		var nonce uint64
+		var err error
+		// Iter502: the confirmed/latest nonce can lag transactions already
+		// accepted into the mempool. Production RPCs expose PendingNonceAt.
+		if pending, ok := nm.client.(PendingNonceClient); ok {
+			nonce, err = pending.PendingNonceAt(ctx, nm.address)
+		} else {
+			if nm.requirePending {
+				return 0, fmt.Errorf("pending nonce RPC is required for live payouts")
+			}
+			// Compatibility for lightweight ChainClient implementations.
+			nonce, err = nm.client.NonceAt(ctx, nm.address, nil)
 		}
-		nm.next = nonce
+		if err != nil {
+			return 0, fmt.Errorf("fetch account nonce: %w", err)
+		}
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		// Iter514: in live mode re-read pending state for every reservation.
+		// Another process or wallet can consume nonces after our first seed.
+		// Never move backwards if an RPC is lagging our local reservations.
+		if (!nm.seeded && !nm.highWater) || nonce > nm.next {
+			nm.next = nonce
+		}
 		nm.seeded = true
 	}
-
+	// Iter503: never wrap a uint64 nonce back to zero.
+	if nm.next == math.MaxUint64 {
+		return 0, fmt.Errorf("account nonce exhausted")
+	}
 	v := nm.next
 	nm.next++
+	nm.highWater = true
 	return v, nil
 }
 
 // Reset forces the next Next call to re-fetch the pending nonce from the node.
-// Call this when SendTransaction fails so that a stale or skipped nonce does
-// not block subsequent transactions.
+// In strict live mode the previously allocated high-water mark is retained:
+// an RPC lag must never cause reuse of a previously broadcast nonce.
+// Non-live compatibility mode may re-seed from the node after a safe failure.
 func (nm *NonceManager) Reset() {
+	if nm == nil {
+		return
+	}
 	nm.mu.Lock()
 	nm.seeded = false
+	if !nm.requirePending {
+		nm.highWater = false
+	}
 	nm.mu.Unlock()
+}
+
+// ReleaseUnbroadcast rolls back the most recent reservation only when the
+// transaction was never submitted and no signed attempt was persisted.
+// The caller must serialize its own signing flow; an older or concurrent
+// reservation can never be released through this method.
+func (nm *NonceManager) ReleaseUnbroadcast(nonce uint64) bool {
+	if nm == nil {
+		return false
+	}
+	nm.mu.Lock()
+	defer nm.mu.Unlock()
+	if !nm.highWater || !nm.seeded || nm.next == 0 || nm.next-1 != nonce {
+		return false
+	}
+	nm.next = nonce
+	// Keep the local high-water barrier at the previous reservation, if any.
+	// A fresh pending RPC query remains mandatory in strict live mode.
+	nm.highWater = true
+	return true
 }

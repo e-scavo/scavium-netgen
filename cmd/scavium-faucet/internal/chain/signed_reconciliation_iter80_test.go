@@ -9,6 +9,7 @@ import (
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 type inspectionClient struct {
@@ -24,9 +25,13 @@ func (c *inspectionClient) TransactionReceipt(_ context.Context, _ common.Hash) 
 func inspectionSigned(t *testing.T) ([]byte, common.Hash) {
 	t.Helper()
 	tx := types.NewTx(&types.LegacyTx{Nonce: 3, To: ptrAddress(common.HexToAddress("0x1234")), Value: big.NewInt(5), Gas: 21000, GasPrice: big.NewInt(1)})
-	// Protected signature fields are sufficient for validating chain binding in
-	// this read-only inspection; signature ownership is checked by EthSender.
-	signed, err := tx.WithSignature(types.NewEIP155Signer(big.NewInt(31337)), make([]byte, 65))
+	// Iter720: recovery now rejects unrecoverable signatures. Positive fixtures
+	// must carry a genuine cryptographic signature, not an all-zero placeholder.
+	key, err := crypto.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed, err := types.SignTx(tx, types.NewEIP155Signer(big.NewInt(31337)), key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +58,14 @@ func TestInspectSignedAttemptRequiresConfirmations(t *testing.T) {
 		t.Fatalf("unexpected first block: %+v %v", out, err)
 	}
 	c.blockNumber = 101
-	out, err = InspectSignedAttempt(context.Background(), c, 31337, h, b, 2)
+	// A noncanonical RPC client cannot certify a terminal result.
+	if _, err = InspectSignedAttempt(context.Background(), c, 31337, h, b, 2); err == nil {
+		t.Fatal("noncanonical client certified confirmation")
+	}
+	header := &types.Header{Number: big.NewInt(100)}
+	c.receipt.BlockHash = header.Hash()
+	canonical := &canonicalInspectionClient87{inspectionClient: *c, header: header}
+	out, err = InspectSignedAttempt(context.Background(), canonical, 31337, h, b, 2)
 	if err != nil || !out.Confirmed || out.Confirmations != 2 {
 		t.Fatalf("unexpected confirmed: %+v %v", out, err)
 	}

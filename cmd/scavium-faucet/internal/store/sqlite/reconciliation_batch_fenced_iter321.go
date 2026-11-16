@@ -26,8 +26,16 @@ type FencedRecoveryBatchSummary struct {
 // This API is intentionally not connected to the production worker.
 func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, client chain.ChainClient, minConfirmations uint64, token ReconciliationFence, maxClaims int) (FencedRecoveryBatchSummary, error) {
 	var result FencedRecoveryBatchSummary
+	// Iter433: a missing store is an operator error, never a panic.
+	if s == nil || s.db == nil {
+		return result, errors.New("fenced reconciliation requires sqlite store")
+	}
 	if nilChainClient328(client) || minConfirmations == 0 || maxClaims <= 0 || maxClaims > 1000 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
 		return result, errors.New("invalid fenced reconciliation batch input")
+	}
+	// Iter751: a missing context must not panic during an operator recovery.
+	if ctx == nil {
+		return result, errors.New("fenced reconciliation requires context")
 	}
 	if err := ctx.Err(); err != nil {
 		return result, err

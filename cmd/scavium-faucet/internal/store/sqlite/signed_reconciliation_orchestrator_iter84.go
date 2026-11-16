@@ -24,6 +24,16 @@ type SignedReconciliationSummary struct {
 // evidence. A partial pass returns an error and preserves all unresolved rows.
 func (s *Store) ReconcileConfirmedSignedTransactions(ctx context.Context, client chain.ChainClient, minConfirmations uint64) (SignedReconciliationSummary, error) {
 	var summary SignedReconciliationSummary
+	// Iter753: reject nil store before the first journal read.
+	if s == nil || s.db == nil {
+		return summary, fmt.Errorf("reconciliation requires sqlite store")
+	}
+	if ctx == nil {
+		return summary, fmt.Errorf("reconciliation requires a context")
+	}
+	if err := ctx.Err(); err != nil {
+		return summary, err
+	}
 	if client == nil || minConfirmations == 0 {
 		return summary, fmt.Errorf("reconciliation requires an RPC client and positive confirmation threshold")
 	}
@@ -59,7 +69,10 @@ func (s *Store) ReconcileConfirmedSignedTransactions(ctx context.Context, client
 			summary.Unresolved = summary.Inspected - summary.Resolved
 			return summary, fmt.Errorf("revalidate signed attempt %q: %w", report.ClaimID, err)
 		}
-		if rechecked.Hash != report.Inspection.Hash || !rechecked.ReceiptFound || !rechecked.Confirmed || rechecked.Reverted || rechecked.BlockNumber != report.Inspection.BlockNumber || rechecked.BlockHash == (common.Hash{}) || rechecked.BlockHash != report.Inspection.BlockHash || rechecked.Confirmations < minConfirmations {
+		// Iter721: reinspection must preserve the full terminal receipt identity,
+		// not merely its transaction and block hashes. A changed gas usage or
+		// receipt status is inconsistent RPC evidence and must not be committed.
+		if rechecked.Hash != report.Inspection.Hash || !rechecked.ReceiptFound || !rechecked.Confirmed || rechecked.Reverted || rechecked.BlockNumber != report.Inspection.BlockNumber || rechecked.BlockHash == (common.Hash{}) || rechecked.BlockHash != report.Inspection.BlockHash || rechecked.GasUsed != report.Inspection.GasUsed || rechecked.ReceiptEvidenceHash == (common.Hash{}) || rechecked.ReceiptEvidenceHash != report.Inspection.ReceiptEvidenceHash || rechecked.ReceiptStatus != report.Inspection.ReceiptStatus || rechecked.Confirmations < minConfirmations {
 			summary.Unresolved = summary.Inspected - summary.Resolved
 			return summary, fmt.Errorf("signed attempt %q changed or lost confirmation before commit", report.ClaimID)
 		}
@@ -79,15 +92,42 @@ func (s *Store) reinspectSignedAttempt(ctx context.Context, client chain.ChainCl
 	if err != nil {
 		return chain.SignedAttemptInspection{}, err
 	}
-	var matched *chain.DurableAttemptRecord
+	// Iter730: reject cancellation after SQLite returns, before interpreting
+	// any returned rows. A canceled read cannot authorize a later commit.
+	if err := ctx.Err(); err != nil {
+		return chain.SignedAttemptInspection{}, err
+	}
+	// Iter724-726: revalidate the entire fresh journal snapshot before
+	// trusting a single claim. A conflicting claim/hash/nonce inserted after
+	// the first pass must not be hidden by the single-claim filter below.
+	identities := make([]chain.DurableAttemptRecord, 0, len(records))
 	for _, r := range records {
-		if r.ClaimID != claimID {
+		if err := ctx.Err(); err != nil {
+			return chain.SignedAttemptInspection{}, err
+		}
+		identities = append(identities, chain.DurableAttemptRecord{
+			ClaimID: r.ClaimID, Hash: r.Hash, Nonce: r.Nonce, Signed: append([]byte(nil), r.Signed...),
+			Sender: r.Sender, ChainID: r.ChainID,
+		})
+	}
+	if err := chain.ValidateJournalEnvelopes729(ctx, identities); err != nil {
+		return chain.SignedAttemptInspection{}, fmt.Errorf("precommit journal integrity failure: %w", err)
+	}
+	// Iter731: use the validated, frozen envelopes for the selected claim.
+	// Never switch back to the source-owned buffers after preflight: a
+	// concurrent mutation could otherwise replace the evidence sent to RPC.
+	var matched *chain.DurableAttemptRecord
+	for i := range identities {
+		if err := ctx.Err(); err != nil {
+			return chain.SignedAttemptInspection{}, err
+		}
+		if identities[i].ClaimID != claimID {
 			continue
 		}
 		if matched != nil {
 			return chain.SignedAttemptInspection{}, fmt.Errorf("duplicate journal attempts for claim %q", claimID)
 		}
-		matched = &chain.DurableAttemptRecord{ClaimID: r.ClaimID, Hash: r.Hash, Signed: r.Signed, Nonce: r.Nonce, Sender: r.Sender, ChainID: r.ChainID}
+		matched = &identities[i]
 	}
 	if matched == nil || matched.Hash == (common.Hash{}) {
 		return chain.SignedAttemptInspection{}, fmt.Errorf("journal attempt no longer unresolved for claim %q", claimID)

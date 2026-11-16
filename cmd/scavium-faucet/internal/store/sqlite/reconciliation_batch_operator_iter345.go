@@ -14,6 +14,14 @@ import (
 // enable worker retries, broadcasting, nonce release, or requeueing.
 // A lost or expired lease is never released using a replacement token.
 func (s *Store) ReconcileConfirmedSignedTransactionsOnce345(ctx context.Context, client chain.ChainClient, minConfirmations uint64, owner string, ttl time.Duration, maxClaims int) (summary FencedRecoveryBatchSummary, err error) {
+	// Iter752: validate the operator boundary before touching the context
+	// or acquiring a durable reconciliation lease.
+	if s == nil || s.db == nil {
+		return summary, errors.New("one-shot reconciliation requires sqlite store")
+	}
+	if ctx == nil {
+		return summary, errors.New("one-shot reconciliation requires context")
+	}
 	if err = ctx.Err(); err != nil {
 		return summary, err
 	}

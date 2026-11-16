@@ -4,6 +4,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -1595,11 +1596,32 @@ func parseTime(s string) (time.Time, error) {
 // enqueue of an already queued claim is harmless, but a completed, rejected,
 // or in-flight claim must never be moved back into the worker queue.
 func (s *Store) Enqueue(ctx context.Context, claimID string) error {
+	// Iter460: enqueue is a queue mutation and must share the same fenced
+	// transaction as received recovery and dequeue. A separate pre-check
+	// would permit reconciliation to acquire the fence before this UPDATE.
+	if s == nil || s.db == nil {
+		return errors.New("enqueue requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("enqueue requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin enqueue tx: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return fmt.Errorf("enqueue blocked: %w", err)
+	}
 	now := formatTime(time.Now().UTC())
-	result, err := s.db.ExecContext(ctx, `
+	result, err := tx.ExecContext(ctx, `
   UPDATE requests SET status = ?, updated_at = ?
   WHERE id = ? AND status = ?
- `, string(domain.ClaimStatusQueued), now, claimID, string(domain.ClaimStatusReceived))
+    AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = ?)
+ `, string(domain.ClaimStatusQueued), now, claimID, string(domain.ClaimStatusReceived), claimID)
 	if err != nil {
 		return err
 	}
@@ -1608,19 +1630,25 @@ func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 		return err
 	}
 	if n > 0 {
-		return nil
+		return tx.Commit()
 	}
-	// Distinguish an idempotent enqueue from a missing or non-queueable claim.
 	var status string
-	err = s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id = ?`, claimID).Scan(&status)
+	err = tx.QueryRowContext(ctx, `SELECT status FROM requests WHERE id = ?`, claimID).Scan(&status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
+	var signedHistory int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id = ?`, claimID).Scan(&signedHistory); err != nil {
+		return fmt.Errorf("inspect signed history before enqueue: %w", err)
+	}
+	if signedHistory != 0 {
+		return fmt.Errorf("claim %s cannot be enqueued: signed payout history requires manual review", claimID)
+	}
 	if status == string(domain.ClaimStatusQueued) {
-		return nil
+		return tx.Commit()
 	}
 	return fmt.Errorf("claim %s cannot be enqueued from status %s", claimID, status)
 }
@@ -1629,6 +1657,13 @@ func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 // and a failed or interrupted enqueue. It never changes in-flight or terminal
 // claims. The bounded selection avoids monopolizing a busy SQLite writer.
 func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, error) {
+	// Iter463: reject malformed operator calls before any recovery mutation.
+	if s == nil || s.db == nil {
+		return 0, errors.New("received recovery requires sqlite store")
+	}
+	if ctx == nil {
+		return 0, errors.New("received recovery requires context")
+	}
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -1646,11 +1681,24 @@ func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, erro
 	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
 		return 0, fmt.Errorf("received recovery blocked: %w", err)
 	}
+	// Iter458: do not silently repair a received claim that has ever had a
+	// signed payout. Detect corruption before any update in the same transaction.
+	var replayClaim string
+	err = tx.QueryRowContext(ctx, `SELECT r.id FROM requests r
+		JOIN signed_transaction_attempts a ON a.claim_id = r.id
+		WHERE r.status = ? LIMIT 1`, string(domain.ClaimStatusReceived)).Scan(&replayClaim)
+	if err == nil {
+		return 0, fmt.Errorf("received recovery blocked by signed payout history for claim %s", replayClaim)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("inspect signed history before received recovery: %w", err)
+	}
 	result, err := tx.ExecContext(ctx, `
 		UPDATE requests SET status = ?, updated_at = ?
 		WHERE id IN (
 			SELECT id FROM requests WHERE status = ? ORDER BY created_at ASC LIMIT ?
 		) AND status = ?
+		AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)
 	`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC()),
 		string(domain.ClaimStatusReceived), limit, string(domain.ClaimStatusReceived))
 	if err != nil {
@@ -1672,6 +1720,16 @@ func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, erro
 // DequeueBatch picks up to n queued claims (skipping those whose next_attempt_at
 // is still in the future), transitions them to 'sending', and returns them.
 func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error) {
+	// Iter464: invalid callers must not bypass reservation safety checks.
+	if s == nil || s.db == nil {
+		return nil, errors.New("dequeue requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, errors.New("dequeue requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if n <= 0 {
 		return nil, nil
 	}
@@ -1707,6 +1765,19 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 		return nil, fmt.Errorf("check unresolved signed attempts before dequeue: %w", err)
 	}
 
+	// Iter459: resolved signed history in a queueable state is not a new
+	// payout authorization. Guard the legacy dequeue path transactionally,
+	// including callers that did not opt into the worker preflight.
+	var replayClaim string
+	err = tx.QueryRowContext(ctx, `SELECT r.id FROM requests r
+		JOIN signed_transaction_attempts a ON a.claim_id = r.id
+		WHERE r.status IN ('received', 'validated', 'queued', 'paused') LIMIT 1`).Scan(&replayClaim)
+	if err == nil {
+		return nil, fmt.Errorf("dequeue blocked by signed payout history in queueable claim %s", replayClaim)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("inspect signed history before dequeue: %w", err)
+	}
 	// Legacy batch callers must not bypass the exclusive worker's safety
 	// barrier. A pre-existing sending reservation may represent an unknown
 	// broadcast even if its journal is absent or already marked resolved.
@@ -1774,6 +1845,16 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 // Callers must never invoke this after calling Sender.Send: the network may
 // have accepted a transaction even when the sender returned an error.
 func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
+	// Iter467: never release a payout reservation on malformed input.
+	if s == nil || s.db == nil {
+		return errors.New("release unsent claim requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("release unsent claim requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -1805,6 +1886,17 @@ func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
 // record when tx contains a non-zero hash.  Both writes happen in a single
 // database transaction.
 func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) error {
+	// Iter481: acknowledgement is a payout mutation. Never race an operator's
+	// canonical reconciliation lease or dereference an invalid store/context.
+	if s == nil || s.db == nil {
+		return errors.New("ack claim requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("ack claim requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	now := formatTime(time.Now().UTC())
 
 	dbTx, err := s.db.BeginTx(ctx, nil)
@@ -1812,11 +1904,15 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 		return fmt.Errorf("begin ack tx: %w", err)
 	}
 	defer dbTx.Rollback() //nolint:errcheck
+	if err := rejectLiveReconciliationFence356(ctx, dbTx); err != nil {
+		return err
+	}
 
-	// A journaled payout may only be acknowledged using its exact signed
-	// transaction hash. A zero or mismatched hash must not erase evidence.
+	// Iter482: any signed history (including resolved rows) binds the claim
+	// to exactly one transaction hash. A stale Ack must never attribute a
+	// different transaction to a previously signed payout.
 	var preparedHash string
-	journalErr := dbTx.QueryRowContext(ctx, `SELECT tx_hash FROM signed_transaction_attempts WHERE claim_id = ? AND resolved_at IS NULL`, claimID).Scan(&preparedHash)
+	journalErr := dbTx.QueryRowContext(ctx, `SELECT tx_hash FROM signed_transaction_attempts WHERE claim_id = ?`, claimID).Scan(&preparedHash)
 	if journalErr == nil {
 		if tx.Hash == (common.Hash{}) || !strings.EqualFold(preparedHash, tx.Hash.Hex()) {
 			return fmt.Errorf("%w: acknowledgement hash differs from prepared transaction", ErrUnresolvedSignedTransaction)
@@ -1873,6 +1969,17 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 // dead-lettered (status = 'failed').  Otherwise it is re-queued with a linear
 // backoff: next_attempt_at = now + retry_count*30s.
 func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetries int) error {
+	// Iter468: failed-send cleanup is safety critical. Invalid callers
+	// must not panic or mutate an uncertain reservation.
+	if s == nil || s.db == nil {
+		return errors.New("fail claim requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("fail claim requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if maxRetries <= 0 {
 		return fmt.Errorf("max retries must be positive")
 	}
@@ -2008,11 +2115,190 @@ func (s *Store) ListPendingTransactions(ctx context.Context, limit int) ([]domai
 	if limit <= 0 {
 		return nil, nil
 	}
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT t.request_id, t.tx_hash
+	// Iteration 631: all inventory validations and the selected page share
+	// one SQLite read snapshot, so concurrent writers cannot change evidence
+	// between checks and the result returned to the watcher.
+	readTx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("begin pending inventory snapshot: %w", err)
+	}
+	defer readTx.Rollback() //nolint:errcheck
+	// Iteration 625: a LIMIT query can otherwise silently hide a sent claim
+	// with no transaction, or a second transaction for the same claim.
+	// Such an inconsistent inventory must stop receipt reconciliation rather
+	// than leave an ambiguous payout behind the selected page.
+	var inconsistentID string
+	inventoryErr := readTx.QueryRowContext(ctx, `
+		SELECT r.id FROM requests r
+		LEFT JOIN transactions t ON t.request_id = r.id
+		WHERE r.status = ?
+		GROUP BY r.id
+		HAVING COUNT(t.id) <> 1 OR SUM(CASE WHEN t.status = ? THEN 1 ELSE 0 END) <> 1
+		LIMIT 1
+	`, string(domain.ClaimStatusSent), string(domain.ClaimStatusSent)).Scan(&inconsistentID)
+	if inventoryErr == nil {
+		return nil, fmt.Errorf("sent claim %q has missing, duplicated, or non-sent transaction evidence", inconsistentID)
+	}
+	if !errors.Is(inventoryErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate sent transaction inventory: %w", inventoryErr)
+	}
+	// Iteration 634: a sent transaction attached to a request that is not
+	// sent is orphaned payout evidence. The request-side inventory check
+	// cannot see it, and pagination would silently ignore it. Fail closed.
+	var orphanedClaim string
+	orphanErr := readTx.QueryRowContext(ctx, `
+		SELECT t.request_id FROM transactions t
+		LEFT JOIN requests r ON r.id = t.request_id
+		WHERE t.status = ? AND (r.id IS NULL OR r.status IS NULL OR r.status <> ?)
+		LIMIT 1
+	`, string(domain.ClaimStatusSent), string(domain.ClaimStatusSent)).Scan(&orphanedClaim)
+	if orphanErr == nil {
+		return nil, fmt.Errorf("sent transaction for claim %q has no matching sent request", orphanedClaim)
+	}
+	if !errors.Is(orphanErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate orphaned sent transactions: %w", orphanErr)
+	}
+
+	// Iteration 632: reject malformed hashes anywhere in the sent inventory,
+	// including records beyond LIMIT. A malformed value must never be
+	// interpreted as a different hash or hidden by pagination.
+	var malformedClaim string
+	malformedErr := readTx.QueryRowContext(ctx, `
+		SELECT r.id FROM requests r
+		JOIN transactions t ON t.request_id = r.id
+		WHERE r.status = ? AND (
+			t.tx_hash IS NULL OR typeof(t.tx_hash) <> 'text' OR length(t.tx_hash) <> 66 OR substr(t.tx_hash,1,2) <> '0x'
+			OR substr(t.tx_hash,3) GLOB '*[^0-9a-fA-F]*'
+			OR substr(t.tx_hash,3) = '0000000000000000000000000000000000000000000000000000000000000000'
+		)
+		LIMIT 1
+	`, string(domain.ClaimStatusSent)).Scan(&malformedClaim)
+	if malformedErr == nil {
+		return nil, fmt.Errorf("sent claim %q has invalid persisted transaction hash", malformedClaim)
+	}
+	if !errors.Is(malformedErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate global sent transaction hashes: %w", malformedErr)
+	}
+
+	// Iteration 628: a duplicate transaction hash across different sent
+	// claims must not be hidden by LIMIT pagination. One chain transaction
+	// cannot safely settle two independent payout requests.
+	var duplicateHash string
+	var duplicateCount int
+	duplicateErr := readTx.QueryRowContext(ctx, `
+		SELECT lower(t.tx_hash), COUNT(DISTINCT r.id)
 		FROM transactions t
 		JOIN requests r ON r.id = t.request_id
 		WHERE r.status = ?
+		GROUP BY lower(t.tx_hash)
+		HAVING COUNT(DISTINCT r.id) > 1
+		LIMIT 1
+	`, string(domain.ClaimStatusSent)).Scan(&duplicateHash, &duplicateCount)
+	if duplicateErr == nil {
+		return nil, fmt.Errorf("sent transaction hash %q is shared by %d claims", duplicateHash, duplicateCount)
+	}
+	if !errors.Is(duplicateErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate unique sent transaction hashes: %w", duplicateErr)
+	}
+
+	// Iteration 649: an acknowledged sent request must have its durable
+	// signed attempt resolved by the same atomic Ack. An unresolved attempt
+	// means the broadcast/acknowledgement boundary is ambiguous; never
+	// process its receipt or allow another page to conceal the anomaly.
+	var unresolvedSentClaim string
+	unresolvedSentErr := readTx.QueryRowContext(ctx, `
+		SELECT r.id FROM requests r
+		JOIN signed_transaction_attempts a ON a.claim_id = r.id
+		WHERE r.status = ? AND a.resolved_at IS NULL
+		LIMIT 1
+	`, string(domain.ClaimStatusSent)).Scan(&unresolvedSentClaim)
+	if unresolvedSentErr == nil {
+		return nil, fmt.Errorf("%w: sent claim %q retains unresolved signed journal", ErrUnresolvedSignedTransaction, unresolvedSentClaim)
+	}
+	if !errors.Is(unresolvedSentErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate unresolved sent journal inventory: %w", unresolvedSentErr)
+	}
+
+	// Iteration 646: a matching but malformed journal hash must not bypass
+	// the comparison below. Inspect the entire sent inventory, not one page.
+	var invalidJournalClaim string
+	invalidJournalErr := readTx.QueryRowContext(ctx, `
+		SELECT r.id FROM requests r
+		JOIN signed_transaction_attempts a ON a.claim_id = r.id
+		WHERE r.status = ? AND (
+			a.tx_hash IS NULL OR typeof(a.tx_hash) <> 'text' OR length(a.tx_hash) <> 66 OR substr(a.tx_hash,1,2) <> '0x'
+			OR substr(a.tx_hash,3) GLOB '*[^0-9a-fA-F]*'
+			OR substr(a.tx_hash,3) = '0000000000000000000000000000000000000000000000000000000000000000'
+		)
+		LIMIT 1
+	`, string(domain.ClaimStatusSent)).Scan(&invalidJournalClaim)
+	if invalidJournalErr == nil {
+		return nil, fmt.Errorf("sent claim %q has invalid signed journal hash", invalidJournalClaim)
+	}
+	if !errors.Is(invalidJournalErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate global signed journal hashes: %w", invalidJournalErr)
+	}
+
+	// Iteration 656: SQLite affinity alone does not guarantee durable journal
+	// storage classes. Reject malformed evidence outside the selected page;
+	// an operator must inspect and reconcile it, never auto-retry the payout.
+	var invalidMetadataClaim string
+	metadataErr := readTx.QueryRowContext(ctx, `
+		SELECT r.id FROM requests r
+		JOIN signed_transaction_attempts a ON a.claim_id = r.id
+		WHERE r.status = ? AND (
+			typeof(a.signed_tx) <> 'blob' OR length(a.signed_tx) = 0 OR
+			typeof(a.nonce) <> 'integer' OR a.nonce < 0 OR
+			typeof(a.chain_id) <> 'integer' OR a.chain_id <= 0 OR
+			typeof(a.sender_address) <> 'text' OR
+			length(a.sender_address) <> 42 OR
+			substr(a.sender_address,1,2) <> '0x' OR
+			substr(a.sender_address,3) GLOB '*[^0-9a-fA-F]*' OR
+			substr(a.sender_address,3) = '0000000000000000000000000000000000000000' OR
+			(typeof(a.prepared_at) <> 'text' OR trim(a.prepared_at) = '' OR strftime('%s', a.prepared_at) IS NULL) OR
+			(a.resolved_at IS NOT NULL AND (typeof(a.resolved_at) <> 'text' OR trim(a.resolved_at) = '' OR strftime('%s', a.resolved_at) IS NULL))
+		) LIMIT 1
+	`, string(domain.ClaimStatusSent)).Scan(&invalidMetadataClaim)
+	if metadataErr == nil {
+		return nil, fmt.Errorf("sent claim %q has invalid signed journal metadata", invalidMetadataClaim)
+	}
+	if !errors.Is(metadataErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate signed journal metadata: %w", metadataErr)
+	}
+
+	// Iteration 661: validate the actual signed transaction, not just its
+	// SQLite representation. Scan all sent journals within this same read
+	// snapshot before LIMIT, so a corrupt signed payload on a later page
+	// cannot be concealed by pagination.
+	if err := validateSentSignedPayloads661(ctx, readTx, ""); err != nil {
+		return nil, fmt.Errorf("validate global sent signed payloads: %w", err)
+	}
+
+	// Iteration 629: a durable signed attempt is authoritative evidence of
+	// the exact transaction broadcast. Reject a mismatched transaction row
+	// even if the inconsistent claim falls outside the selected page.
+	var mismatchedClaim string
+	journalErr := readTx.QueryRowContext(ctx, `
+		SELECT r.id
+		FROM requests r
+		JOIN transactions t ON t.request_id = r.id
+		JOIN signed_transaction_attempts a ON a.claim_id = r.id
+		WHERE r.status = ? AND (t.tx_hash IS NULL OR a.tx_hash IS NULL OR lower(t.tx_hash) <> lower(a.tx_hash))
+		LIMIT 1
+	`, string(domain.ClaimStatusSent)).Scan(&mismatchedClaim)
+	if journalErr == nil {
+		return nil, fmt.Errorf("sent claim %q has transaction hash inconsistent with signed journal", mismatchedClaim)
+	}
+	if !errors.Is(journalErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate signed transaction journal consistency: %w", journalErr)
+	}
+
+	rows, err := readTx.QueryContext(ctx, `
+		SELECT t.request_id, t.tx_hash, t.status
+		FROM transactions t
+		JOIN requests r ON r.id = t.request_id
+		WHERE r.status = ?
+		ORDER BY t.id ASC
 		LIMIT ?
 	`, string(domain.ClaimStatusSent), limit)
 	if err != nil {
@@ -2022,16 +2308,191 @@ func (s *Store) ListPendingTransactions(ctx context.Context, limit int) ([]domai
 
 	var out []domain.PendingTx
 	for rows.Next() {
-		var claimID, txHash string
-		if err := rows.Scan(&claimID, &txHash); err != nil {
+		var claimID, txHash, txStatus string
+		if err := rows.Scan(&claimID, &txHash, &txStatus); err != nil {
 			return nil, err
+		}
+		if txStatus != string(domain.ClaimStatusSent) {
+			return nil, fmt.Errorf("pending claim %q has transaction status %q instead of sent", claimID, txStatus)
+		}
+		// HexToHash silently pads/truncates malformed persisted values. A
+		// receipt watcher must not query or finalize a different transaction.
+		if len(txHash) != 66 || !strings.HasPrefix(txHash, "0x") {
+			return nil, fmt.Errorf("invalid persisted transaction hash for claim %q", claimID)
+		}
+		decoded, decodeErr := hex.DecodeString(txHash[2:])
+		if decodeErr != nil || len(decoded) != common.HashLength {
+			return nil, fmt.Errorf("invalid persisted transaction hash for claim %q", claimID)
 		}
 		out = append(out, domain.PendingTx{
 			ClaimID: claimID,
-			TxHash:  common.HexToHash(txHash),
+			TxHash:  common.BytesToHash(decoded),
 		})
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read pending inventory snapshot: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("close pending inventory rows: %w", err)
+	}
+	if err := readTx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit pending inventory snapshot: %w", err)
+	}
+	return out, nil
+}
+
+// validateTerminalEvidence637 runs inside the same write transaction that
+// finalizes a claim. A watcher read snapshot may be stale by the time an RPC
+// receipt is accepted; recheck the authoritative signed journal at commit.
+// Legacy sent records without a journal remain supported.
+func validateTerminalEvidence637(ctx context.Context, tx *sql.Tx, claimID string) error {
+	// Iteration 650: even a byte-for-byte matching journal is not
+	// terminal evidence until Ack has durably marked the signed attempt
+	// resolved. Check in the terminal write transaction, for both legacy
+	// and receipt-bound terminal methods.
+	var unresolved int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL`, claimID).Scan(&unresolved); err != nil {
+		return fmt.Errorf("validate terminal signed resolution for %q: %w", claimID, err)
+	}
+	if unresolved != 0 {
+		return fmt.Errorf("%w: sent claim %q retains unresolved signed journal", ErrUnresolvedSignedTransaction, claimID)
+	}
+	// Iteration 656: terminal writes must reject corrupted metadata too,
+	// even when the journal hash matches the transaction hash.
+	var badMetadata int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM signed_transaction_attempts a WHERE a.claim_id=? AND (
+			typeof(a.tx_hash) <> 'text' OR typeof(a.signed_tx) <> 'blob' OR
+			length(a.signed_tx)=0 OR typeof(a.nonce) <> 'integer' OR a.nonce < 0 OR
+			typeof(a.chain_id) <> 'integer' OR a.chain_id <= 0 OR
+			typeof(a.sender_address) <> 'text' OR length(a.sender_address) <> 42 OR
+			substr(a.sender_address,1,2) <> '0x' OR
+			substr(a.sender_address,3) GLOB '*[^0-9a-fA-F]*' OR
+			substr(a.sender_address,3) = '0000000000000000000000000000000000000000' OR
+			(typeof(a.prepared_at) <> 'text' OR trim(a.prepared_at) = '' OR strftime('%s', a.prepared_at) IS NULL) OR
+			(a.resolved_at IS NOT NULL AND (typeof(a.resolved_at) <> 'text' OR trim(a.resolved_at) = '' OR strftime('%s', a.resolved_at) IS NULL))
+		)`, claimID).Scan(&badMetadata); err != nil {
+		return fmt.Errorf("validate terminal signed journal metadata for %q: %w", claimID, err)
+	}
+	if badMetadata != 0 {
+		return fmt.Errorf("terminal signed journal metadata invalid for claim %q", claimID)
+	}
+	// Iteration 662: terminal writes must independently validate the signed
+	// bytes under their write transaction; an earlier watcher snapshot is
+	// insufficient evidence after a concurrent or corrupted DB change.
+	if err := validateSentSignedPayloads661(ctx, tx, claimID); err != nil {
+		return fmt.Errorf("validate terminal signed payload for %q: %w", claimID, err)
+	}
+	var mismatches int
+	err := tx.QueryRowContext(ctx, `
+        SELECT COUNT(*) FROM signed_transaction_attempts a
+        JOIN transactions t ON t.request_id = a.claim_id
+        WHERE a.claim_id = ? AND (
+            a.tx_hash IS NULL OR t.tx_hash IS NULL OR
+            typeof(a.tx_hash) <> 'text' OR typeof(t.tx_hash) <> 'text' OR
+            length(a.tx_hash) <> 66 OR length(t.tx_hash) <> 66 OR
+            substr(a.tx_hash,1,2) <> '0x' OR substr(t.tx_hash,1,2) <> '0x' OR
+            substr(a.tx_hash,3) GLOB '*[^0-9a-fA-F]*' OR
+            substr(t.tx_hash,3) GLOB '*[^0-9a-fA-F]*' OR
+            substr(a.tx_hash,3) = '0000000000000000000000000000000000000000000000000000000000000000' OR
+            substr(t.tx_hash,3) = '0000000000000000000000000000000000000000000000000000000000000000' OR
+            lower(a.tx_hash) <> lower(t.tx_hash)
+        )`, claimID).Scan(&mismatches)
+	if err != nil {
+		return fmt.Errorf("validate terminal signed journal for %q: %w", claimID, err)
+	}
+	if mismatches != 0 {
+		return fmt.Errorf("terminal signed journal mismatch for claim %q", claimID)
+	}
+	return nil
+}
+
+// ConfirmObservedTransaction642 atomically binds the terminal write to the
+// exact canonical receipt hash. A stale watcher snapshot cannot close a
+// different sent transaction, even for legacy rows without signed journals.
+func (s *Store) ConfirmObservedTransaction642(ctx context.Context, claimID string, observedHash common.Hash, blockNumber, gasUsed uint64) error {
+	if observedHash == (common.Hash{}) {
+		return fmt.Errorf("empty observed receipt hash")
+	}
+	return s.terminalObserved642(ctx, claimID, observedHash, true, blockNumber, gasUsed, "")
+}
+
+// FailObservedTransaction642 applies the same hash fence to reverted receipts.
+func (s *Store) FailObservedTransaction642(ctx context.Context, claimID string, observedHash common.Hash, reason string) error {
+	if observedHash == (common.Hash{}) {
+		return fmt.Errorf("empty observed receipt hash")
+	}
+	return s.terminalObserved642(ctx, claimID, observedHash, false, 0, 0, reason)
+}
+
+func (s *Store) terminalObserved642(ctx context.Context, claimID string, observedHash common.Hash, confirmed bool, blockNumber, gasUsed uint64, reason string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin observed terminal transition: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+	var persistedHash string
+	err = tx.QueryRowContext(ctx, `SELECT tx_hash FROM transactions WHERE request_id=? AND status='sent'`, claimID).Scan(&persistedHash)
+	if err != nil {
+		return fmt.Errorf("read observed terminal transaction: %w", err)
+	}
+	if !strings.EqualFold(persistedHash, observedHash.Hex()) || len(persistedHash) != 66 {
+		return fmt.Errorf("observed receipt hash differs from persisted sent transaction for claim %q", claimID)
+	}
+	// The receipt is evidence for one payment, not permission to close a
+	// request that also has a second (possibly non-sent) transaction row.
+	// Check the complete claim history inside the same write transaction.
+	var count int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE request_id=?`, claimID).Scan(&count); err != nil {
+		return err
+	}
+	if count != 1 {
+		return fmt.Errorf("observed terminal transition requires exactly one transaction for %q: %d", claimID, count)
+	}
+	if !confirmed {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL`, claimID).Scan(&count); err != nil {
+			return err
+		}
+		if count != 0 {
+			return fmt.Errorf("%w: claim %s", ErrUnresolvedSignedTransaction, claimID)
+		}
+	}
+	now := formatTime(time.Now().UTC())
+	var result sql.Result
+	if confirmed {
+		result, err = tx.ExecContext(ctx, `UPDATE requests SET status='confirmed', updated_at=? WHERE id=? AND status='sent'`, now, claimID)
+	} else {
+		result, err = tx.ExecContext(ctx, `UPDATE requests SET status='failed', reason=?, updated_at=? WHERE id=? AND status='sent'`, reason, now, claimID)
+	}
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrNotFound
+	}
+	if confirmed {
+		result, err = tx.ExecContext(ctx, `UPDATE transactions SET status='confirmed', block_number=?, gas_used=?, updated_at=? WHERE request_id=? AND status='sent' AND lower(tx_hash)=lower(?)`, blockNumber, gasUsed, now, claimID, observedHash.Hex())
+	} else {
+		result, err = tx.ExecContext(ctx, `UPDATE transactions SET status='failed', updated_at=? WHERE request_id=? AND status='sent' AND lower(tx_hash)=lower(?)`, now, claimID, observedHash.Hex())
+	}
+	if err != nil {
+		return err
+	}
+	n, err = result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return fmt.Errorf("observed terminal transaction update affected %d rows", n)
+	}
+	if err := validateTerminalEvidence637(ctx, tx, claimID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ConfirmTransaction marks the claim as 'confirmed' and updates the transaction
@@ -2059,14 +2520,32 @@ func (s *Store) ConfirmTransaction(ctx context.Context, claimID string, blockNum
 		return ErrNotFound
 	}
 
-	if _, err := dbTx.ExecContext(ctx, `
+	transactionResult, err := dbTx.ExecContext(ctx, `
 		UPDATE transactions
 		SET status = ?, block_number = ?, gas_used = ?, updated_at = ?
-		WHERE request_id = ?
-	`, string(domain.ClaimStatusConfirmed), blockNumber, gasUsed, now, claimID); err != nil {
+		WHERE request_id = ? AND status = ?
+	`, string(domain.ClaimStatusConfirmed), blockNumber, gasUsed, now, claimID, string(domain.ClaimStatusSent))
+	if err != nil {
 		return fmt.Errorf("confirm transaction record: %w", err)
 	}
+	transactionRows, err := transactionResult.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if transactionRows != 1 {
+		return fmt.Errorf("confirm transaction record: expected one sent transaction for claim %q, got %d", claimID, transactionRows)
+	}
+	var totalTransactions int
+	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE request_id=?`, claimID).Scan(&totalTransactions); err != nil {
+		return err
+	}
+	if totalTransactions != 1 {
+		return fmt.Errorf("terminal transition requires exactly one total transaction for claim %q: %d", claimID, totalTransactions)
+	}
 
+	if err := validateTerminalEvidence637(ctx, dbTx, claimID); err != nil {
+		return err
+	}
 	return dbTx.Commit()
 }
 
@@ -2101,8 +2580,26 @@ func (s *Store) FailTransaction(ctx context.Context, claimID string, reason stri
 	if affected != 1 {
 		return ErrNotFound
 	}
-	if _, err := dbTx.ExecContext(ctx, `UPDATE transactions SET status = ?, updated_at = ? WHERE request_id = ?`, string(domain.ClaimStatusFailed), now, claimID); err != nil {
+	transactionResult, err := dbTx.ExecContext(ctx, `UPDATE transactions SET status = ?, updated_at = ? WHERE request_id = ? AND status = ?`, string(domain.ClaimStatusFailed), now, claimID, string(domain.ClaimStatusSent))
+	if err != nil {
 		return fmt.Errorf("fail transaction record: %w", err)
+	}
+	transactionRows, err := transactionResult.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if transactionRows != 1 {
+		return fmt.Errorf("fail transaction record: expected one sent transaction for claim %q, got %d", claimID, transactionRows)
+	}
+	var totalTransactions int
+	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE request_id=?`, claimID).Scan(&totalTransactions); err != nil {
+		return err
+	}
+	if totalTransactions != 1 {
+		return fmt.Errorf("terminal transition requires exactly one total transaction for claim %q: %d", claimID, totalTransactions)
+	}
+	if err := validateTerminalEvidence637(ctx, dbTx, claimID); err != nil {
+		return err
 	}
 	return dbTx.Commit()
 }

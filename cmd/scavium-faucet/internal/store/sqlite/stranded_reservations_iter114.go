@@ -42,6 +42,13 @@ const (
 // state and journal counts describe the same snapshot. It intentionally does
 // not read signed transaction bytes or modify any state.
 func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRecoveryEvidence, error) {
+	// Iter448: operator-facing inspection must fail closed for a nil store/DB.
+	if s == nil || s.db == nil {
+		return nil, fmt.Errorf("sending recovery inspection requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, fmt.Errorf("sending recovery inspection requires context")
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("begin sending inspection: %w", err)
@@ -128,18 +135,19 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 	if err != sql.ErrNoRows {
 		return nil, fmt.Errorf("inspect signed journal claim references: %w", err)
 	}
-	// A queued claim with ANY signed history is unsafe to pay again, even
-	// when resolved_at is populated. A resolved journal records a previously
-	// confirmed payout, not authorization to repeat it.
+	// Iter442: a claim that can return to the payout queue must not retain
+	// ANY signed history, including resolved attempts. Received and validated
+	// claims can be promoted to queued by recovery/validation; paused claims
+	// can be resumed. A historical resolution is never permission to repay.
 	var replayClaim string
 	err = tx.QueryRowContext(ctx, `SELECT a.claim_id FROM signed_transaction_attempts a
 	 JOIN requests r ON r.id = a.claim_id
-	 WHERE r.status = 'queued' ORDER BY a.claim_id LIMIT 1`).Scan(&replayClaim)
+	 WHERE r.status IN ('received','validated','queued','paused') ORDER BY a.claim_id LIMIT 1`).Scan(&replayClaim)
 	if err == nil {
-		return nil, fmt.Errorf("queued claim has signed payout history (possible replay) for claim %q", replayClaim)
+		return nil, fmt.Errorf("nonterminal claim has signed payout history (possible replay) for claim %q", replayClaim)
 	}
 	if err != sql.ErrNoRows {
-		return nil, fmt.Errorf("inspect queued payout replay risk: %w", err)
+		return nil, fmt.Errorf("inspect nonterminal payout replay risk: %w", err)
 	}
 	// Iter215: a resolved journal is only meaningful when its parent claim
 	// retains a canonical TEXT identity and a recognized TEXT lifecycle state.

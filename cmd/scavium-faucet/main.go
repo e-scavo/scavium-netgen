@@ -69,6 +69,19 @@ func main() {
 			logger.Error("server failed", map[string]any{"error": err.Error()})
 			os.Exit(1)
 		}
+	case backgroundErr := <-application.BackgroundErrors():
+		logger.Error("background component failed", map[string]any{"error": backgroundErr.Error()})
+		httpCtx, httpCancel := context.WithTimeout(context.Background(), serverShutdownTimeout)
+		if shutdownErr := server.Shutdown(httpCtx); shutdownErr != nil {
+			logger.Error("server shutdown after background failure", map[string]any{"error": shutdownErr.Error()})
+		}
+		httpCancel()
+		appCtx, appCancel := context.WithTimeout(context.Background(), appShutdownTimeout)
+		defer appCancel()
+		if closeErr := application.Close(appCtx); closeErr != nil {
+			logger.Error("application close failed", map[string]any{"error": closeErr.Error()})
+		}
+		os.Exit(1)
 	case <-stop:
 		httpCtx, httpCancel := context.WithTimeout(context.Background(), serverShutdownTimeout)
 		defer httpCancel()

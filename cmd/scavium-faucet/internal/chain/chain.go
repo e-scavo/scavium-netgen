@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"reflect"
 	"strings"
 
 	"github.com/ethereum/go-ethereum"
@@ -93,19 +94,62 @@ func NewValidatedClient(ctx context.Context, primaryURL string, secondaryURLs []
 }
 
 func newValidatedClient(ctx context.Context, primaryURL string, secondaryURLs []string, expectedChainID int64, factory ClientFactory) (RPCSelection, error) {
+	// Iter559: validate the entire selection boundary before dialing. A nil
+	// factory or context must never panic or initiate a network connection.
+	if ctx == nil {
+		return RPCSelection{}, errors.New("RPC selection requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return RPCSelection{}, err
+	}
+	if expectedChainID <= 0 {
+		return RPCSelection{}, errors.New("RPC selection requires positive chain ID")
+	}
+	if factory == nil {
+		return RPCSelection{}, errors.New("RPC selection requires client factory")
+	}
 	urls := CandidateRPCURLs(primaryURL, secondaryURLs)
 	if len(urls) == 0 {
 		return RPCSelection{}, errors.New("at least one RPC URL is required")
 	}
 	var errs []error
 	for i, rpcURL := range urls {
+		// Iter560: a cancelled selection must not silently fail over to another
+		// provider. This is particularly important after a dial returns late.
+		if err := ctx.Err(); err != nil {
+			return RPCSelection{}, err
+		}
 		client, err := factory(ctx, rpcURL)
+		// A factory may return a usable client alongside an error. Always
+		// close that connection before trying a secondary endpoint.
 		if err != nil {
+			if !nilSenderDependency499(client) {
+				client.Close()
+			}
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return RPCSelection{}, ctxErr
+			}
 			errs = append(errs, fmt.Errorf("candidate %d %q: %w", i, rpcURL, err))
 			continue
 		}
+		// Iter561: a typed-nil interface is not a valid RPC client. Never
+		// dereference it through ValidateChainID or Close.
+		if nilSenderDependency499(client) {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return RPCSelection{}, ctxErr
+			}
+			errs = append(errs, fmt.Errorf("candidate %d %q: factory returned nil client", i, rpcURL))
+			continue
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			client.Close()
+			return RPCSelection{}, ctxErr
+		}
 		if err := ValidateChainID(ctx, client, expectedChainID); err != nil {
 			client.Close()
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return RPCSelection{}, ctxErr
+			}
 			errs = append(errs, fmt.Errorf("candidate %d %q: %w", i, rpcURL, err))
 			continue
 		}
@@ -183,9 +227,33 @@ func (c *Client) CallContract(ctx context.Context, msg ethereum.CallMsg, blockNu
 // ValidateChainID checks that the node's chain ID matches the expected value.
 // This should be called once at startup before processing any transactions.
 func ValidateChainID(ctx context.Context, client ChainClient, expected int64) error {
+	// Iter556: fail closed before invoking an untrusted RPC implementation.
+	if ctx == nil {
+		return errors.New("chain ID validation requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if expected <= 0 {
+		return errors.New("chain ID validation requires positive expected chain ID")
+	}
+	if client == nil {
+		return errors.New("chain ID validation requires client")
+	}
+	v := reflect.ValueOf(client)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		if v.IsNil() {
+			return errors.New("chain ID validation requires non-nil client")
+		}
+	}
 	got, err := client.ChainID(ctx)
 	if err != nil {
 		return fmt.Errorf("get chain id from node: %w", err)
+	}
+	// Iter557: an RPC that ignores cancellation cannot authorize a payment.
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if got == nil || !got.IsInt64() || got.Int64() != expected {
 		return fmt.Errorf("chain ID mismatch: node reports %v, configured %d", got, expected)

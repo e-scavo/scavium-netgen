@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"reflect"
 	"sync"
 	"time"
 
@@ -46,8 +47,19 @@ func (e *SenderBlockedError) Error() string {
 
 func IsSenderBlocked(err error) bool {
 	var blocked *SenderBlockedError
-	return errors.As(err, &blocked)
+	var journalBlocked *JournalBlockedError
+	return errors.As(err, &blocked) || errors.As(err, &journalBlocked)
 }
+
+// JournalBlockedError means a durable journal write returned an ambiguous
+// result. A commit may have succeeded despite the returned error, so the
+// sender must remain stopped until operator reconciliation and restart.
+type JournalBlockedError struct{ Cause error }
+
+func (e *JournalBlockedError) Error() string {
+	return fmt.Sprintf("sender blocked after uncertain signed journal persistence: %v", e.Cause)
+}
+func (e *JournalBlockedError) Unwrap() error { return e.Cause }
 
 var _ domain.Sender = (*EthSender)(nil)
 var _ domain.Sender = (*DryRunSender)(nil)
@@ -79,41 +91,139 @@ type EthSender struct {
 	nonceMgr  *NonceManager
 	gasPolicy GasPolicy
 	journal   SignedTransactionJournal
+	// requireJournal enforces durable pre-broadcast evidence for live payouts.
+	requireJournal bool
 	// sendMu serializes nonce reservation, signing and broadcasting for this sender.
 	sendMu sync.Mutex
 	// uncertainHash blocks all further payouts after an ambiguous RPC broadcast.
 	// It is intentionally never cleared automatically.
 	uncertainHash common.Hash
+	// journalFailure latches a potentially committed signed attempt. A failed
+	// journal RPC/SQL call is not proof that the transaction was not stored.
+	journalFailure error
+	// configurationFrozen prevents swapping the journal or changing live safety
+	// after any send attempt has entered the serialized sender boundary.
+	configurationFrozen bool
 }
 
 // NewEthSender creates a sender that signs and broadcasts transactions.
 // A NonceManager is created internally and seeded on first use.
 func NewEthSender(client ChainClient, signer Signer, chainID int64, policy GasPolicy) *EthSender {
+	// Iter499: construction must not dereference an absent signer. Send
+	// rejects incomplete dependencies before accessing the RPC or nonce state.
+	var nonceMgr *NonceManager
+	if !nilSenderDependency499(client) && !nilSenderDependency499(signer) {
+		nonceMgr = NewNonceManager(client, signer.Address())
+	}
+	// Iter541: detach configuration from caller-owned mutable integers at
+	// construction. Subsequent changes to the caller's policy cannot silently
+	// change a live sender's gas floor between payouts.
+	if policy.MinGasPrice != nil {
+		policy.MinGasPrice = new(big.Int).Set(policy.MinGasPrice)
+	}
 	return &EthSender{
 		client:    client,
 		signer:    signer,
 		chainID:   chainID,
-		nonceMgr:  NewNonceManager(client, signer.Address()),
+		nonceMgr:  nonceMgr,
 		gasPolicy: policy,
 	}
 }
 
+// nilSenderDependency499 rejects typed-nil interfaces as well as nil values.
+func nilSenderDependency499(value any) bool {
+	if value == nil {
+		return true
+	}
+	v := reflect.ValueOf(value)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return v.IsNil()
+	}
+	return false
+}
+
 // SetJournal enables fail-closed durable pre-broadcast recording.
-// Configure before the sender is started; never mutate it concurrently.
-func (s *EthSender) SetJournal(j SignedTransactionJournal) { s.journal = j }
+// Journal identity is immutable after the first send attempt: replacing it
+// could hide a previously prepared signed transaction.
+func (s *EthSender) SetJournal(j SignedTransactionJournal) {
+	if s == nil {
+		return
+	}
+	s.sendMu.Lock()
+	defer s.sendMu.Unlock()
+	if s.configurationFrozen {
+		return
+	}
+	s.journal = j
+}
+
+// RequireDurableLiveSafety enables mandatory signed journaling and pending nonce
+// RPC for production. Configure before the sender is started.
+func (s *EthSender) RequireDurableLiveSafety() {
+	if s == nil {
+		return
+	}
+	s.sendMu.Lock()
+	defer s.sendMu.Unlock()
+	if s.configurationFrozen {
+		return
+	}
+	s.requireJournal = true
+	if s.nonceMgr != nil {
+		s.nonceMgr.RequirePendingNonce()
+	}
+}
 
 // Send builds, signs and broadcasts a legacy ETH value-transfer transaction for claim.
 // It applies the configured gas floor, checks the faucet balance before sending,
 // and resets the nonce manager on any send error.
 func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transaction, error) {
+	// Iter499: reject invalid dependencies and context without panicking or
+	// reserving a nonce. In particular, nil typed interfaces are not usable.
+	if s == nil || nilSenderDependency499(s.client) || nilSenderDependency499(s.signer) || s.nonceMgr == nil {
+		return domain.Transaction{}, errors.New("sender requires client, signer and nonce manager")
+	}
+	if ctx == nil {
+		return domain.Transaction{}, errors.New("sender requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Transaction{}, err
+	}
+	// Iter520: take the sender lock before reading the signer identity. The
+	// entire send operation must use one captured account, including its
+	// balance, recovered signature, journal record and returned transaction.
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
+	// Freeze security configuration before any RPC, nonce or signing work.
+	s.configurationFrozen = true
+	// Iter532: a blocked sender must fail before consulting even a mutable or
+	// remote signer. The journal/broadcast ambiguity latch takes precedence.
 	if s.uncertainHash != (common.Hash{}) {
 		return domain.Transaction{}, &SenderBlockedError{Hash: s.uncertainHash}
+	}
+	if s.journalFailure != nil {
+		return domain.Transaction{}, &JournalBlockedError{Cause: s.journalFailure}
+	}
+	// Iter511: the nonce manager is bound to one account at construction.
+	// Reject a signer whose identity changed rather than consuming a nonce
+	// from another account and leaving an ambiguous signed attempt.
+	account := s.signer.Address()
+	if account == (common.Address{}) {
+		return domain.Transaction{}, errors.New("sender requires nonzero faucet address")
+	}
+	if s.nonceMgr.address != account {
+		return domain.Transaction{}, errors.New("nonce manager faucet address differs from signer")
+	}
+	if s.requireJournal && nilSenderDependency499(s.journal) {
+		return domain.Transaction{}, errors.New("live sender requires durable signed transaction journal")
 	}
 	// Never sign a malformed payment, even if a claim reached the queue through
 	// an older persistence path. A negative value can produce invalid RLP and
 	// an ERC20 value wider than uint256 would otherwise be silently truncated.
+	if claim.ID == "" {
+		return domain.Transaction{}, fmt.Errorf("claim ID is required")
+	}
 	if claim.AmountWei == nil || claim.AmountWei.Sign() <= 0 || claim.AmountWei.BitLen() > 256 {
 		return domain.Transaction{}, fmt.Errorf("claim amount must be positive and fit uint256")
 	}
@@ -128,11 +238,29 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	if s.chainID <= 0 {
 		return domain.Transaction{}, fmt.Errorf("chain ID must be positive")
 	}
-	if s.gasPolicy.MinGasPrice != nil && s.gasPolicy.MinGasPrice.Sign() < 0 {
-		return domain.Transaction{}, fmt.Errorf("minimum gas price must not be negative")
+	if s.gasPolicy.MinGasPrice != nil && (s.gasPolicy.MinGasPrice.Sign() < 0 || s.gasPolicy.MinGasPrice.BitLen() > 256) {
+		return domain.Transaction{}, fmt.Errorf("minimum gas price must be nonnegative uint256")
 	}
-	if claim.TokenType == domain.TokenTypeERC20 && claim.TokenAddress == (common.Address{}) {
-		return domain.Transaction{}, fmt.Errorf("ERC20 token address is required")
+	// Iter538: snapshot policy configuration before any RPC callback. A client
+	// may hold a reference to the policy's *big.Int and mutate it during
+	// preflight; this payment must use the configuration observed at entry.
+	var minGasPrice *big.Int
+	if s.gasPolicy.MinGasPrice != nil {
+		minGasPrice = new(big.Int).Set(s.gasPolicy.MinGasPrice)
+	}
+	// Iter535: snapshot the mutable big.Int supplied by callers. RPC hooks,
+	// signers and concurrent callers must not change the economic intent while
+	// a payment is being prepared or mutate the returned transaction later.
+	amountWei := new(big.Int).Set(claim.AmountWei)
+	if claim.TokenType == domain.TokenTypeERC20 {
+		if claim.TokenAddress == (common.Address{}) {
+			return domain.Transaction{}, fmt.Errorf("ERC20 token address is required")
+		}
+		// Iter500: the sender is also a trust boundary when called directly,
+		// without the worker's queue validation.
+		if claim.TokenDecimals < 0 || claim.TokenDecimals > 255 {
+			return domain.Transaction{}, fmt.Errorf("ERC20 decimals must fit uint8")
+		}
 	}
 	// The endpoint may change networks after startup validation (e.g. RPC
 	// failover behind a proxy). Check it again before reserving a nonce.
@@ -143,13 +271,15 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	if err != nil {
 		return domain.Transaction{}, fmt.Errorf("suggest gas price: %w", err)
 	}
-	if gasPrice == nil || gasPrice.Sign() <= 0 {
+	if gasPrice == nil || gasPrice.Sign() <= 0 || gasPrice.BitLen() > 256 {
 		return domain.Transaction{}, fmt.Errorf("node returned invalid gas price")
 	}
 	// Apply minimum gas price floor when configured.
-	if s.gasPolicy.MinGasPrice != nil && gasPrice.Cmp(s.gasPolicy.MinGasPrice) < 0 {
-		gasPrice = new(big.Int).Set(s.gasPolicy.MinGasPrice)
+	if minGasPrice != nil && gasPrice.Cmp(minGasPrice) < 0 {
+		gasPrice = new(big.Int).Set(minGasPrice)
 	}
+	// Iter536: the RPC may return a shared *big.Int. Never retain an alias.
+	gasPrice = new(big.Int).Set(gasPrice)
 
 	tokenType := claim.TokenType
 	if tokenType == "" {
@@ -158,29 +288,34 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 
 	gasLimit := gasLimitETHTransfer
 	txTo := claim.Address
-	txValue := claim.AmountWei
+	txValue := amountWei
 	var txData []byte
 	if tokenType == domain.TokenTypeERC20 {
 		gasLimit = gasLimitERC20Transfer
 		txTo = claim.TokenAddress
 		txValue = big.NewInt(0)
-		txData = erc20TransferData(claim.Address, claim.AmountWei)
+		txData = erc20TransferData(claim.Address, amountWei)
 	}
 
 	// Balance guard: faucet must hold enough native coin for gas and, for native
 	// transfers, the claim value itself. ERC20 token-balance enforcement is left
 	// to the node/contract in this ERC20-ready foundation step.
-	balance, err := s.client.BalanceAt(ctx, s.signer.Address(), nil)
+	balance, err := s.client.BalanceAt(ctx, account, nil)
 	if err != nil {
 		return domain.Transaction{}, fmt.Errorf("balance check: %w", err)
 	}
-	if balance == nil || balance.Sign() < 0 {
-		return domain.Transaction{}, fmt.Errorf("node returned invalid faucet balance")
+	if balance == nil || balance.Sign() < 0 || balance.BitLen() > 256 {
+		return domain.Transaction{}, fmt.Errorf("node returned invalid uint256 faucet balance")
 	}
 	gasCost := new(big.Int).Mul(gasPrice, new(big.Int).SetUint64(gasLimit))
 	required := new(big.Int).Set(gasCost)
 	if tokenType == domain.TokenTypeNative {
-		required.Add(required, claim.AmountWei)
+		required.Add(required, amountWei)
+	}
+	// Iter506: EVM balances and transaction values are uint256. Reject
+	// impossible total costs before consuming a nonce or signing.
+	if gasCost.BitLen() > 256 || required.BitLen() > 256 {
+		return domain.Transaction{}, fmt.Errorf("transaction total cost exceeds uint256")
 	}
 	if balance.Cmp(required) < 0 {
 		return domain.Transaction{}, fmt.Errorf(
@@ -207,11 +342,11 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	if err != nil {
 		// Next already advanced the local nonce. Re-seed from the node after
 		// a signing failure so the next claim cannot skip a nonce.
-		s.nonceMgr.Reset()
+		s.nonceMgr.ReleaseUnbroadcast(nonce)
 		return domain.Transaction{}, fmt.Errorf("sign tx: %w", err)
 	}
 	if signed == nil {
-		s.nonceMgr.Reset()
+		s.nonceMgr.ReleaseUnbroadcast(nonce)
 		return domain.Transaction{}, fmt.Errorf("sign tx: signer returned nil transaction")
 	}
 
@@ -225,45 +360,76 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 		(signed.To() != nil && *signed.To() != *rawTx.To()) ||
 		!bytes.Equal(signed.Data(), rawTx.Data()) ||
 		signed.Type() != rawTx.Type() {
-		s.nonceMgr.Reset()
+		s.nonceMgr.ReleaseUnbroadcast(nonce)
 		return domain.Transaction{}, fmt.Errorf("sign tx: signer changed transaction payload")
 	}
 	// All production payouts require replay-protected signatures bound to the
 	// configured chain. An unprotected legacy signature could be replayed on
 	// another EVM chain and must never reach the journal or RPC.
 	if !signed.Protected() {
-		s.nonceMgr.Reset()
+		s.nonceMgr.ReleaseUnbroadcast(nonce)
 		return domain.Transaction{}, fmt.Errorf("sign tx: unprotected signature is forbidden")
 	}
 	if signed.ChainId().Cmp(big.NewInt(s.chainID)) != 0 {
-		s.nonceMgr.Reset()
+		s.nonceMgr.ReleaseUnbroadcast(nonce)
 		return domain.Transaction{}, fmt.Errorf("sign tx: signer returned wrong chain ID")
 	}
 	// Even a payload-equivalent protected signature is unsafe when the
 	// recovered sender differs from the configured faucet account.
 	from, recoverErr := types.Sender(types.LatestSignerForChainID(big.NewInt(s.chainID)), signed)
-	if recoverErr != nil || from != s.signer.Address() {
-		s.nonceMgr.Reset()
+	if recoverErr != nil || from != account {
+		s.nonceMgr.ReleaseUnbroadcast(nonce)
 		return domain.Transaction{}, fmt.Errorf("sign tx: signature does not match faucet address")
+	}
+
+	// Iter544: the RPC endpoint can fail over while gas, balance and signing
+	// are in progress. Revalidate immediately before persisting signed evidence;
+	// a transaction signed for another network must not enter the live journal.
+	// No journal write or broadcast has happened yet, so this reservation can
+	// be released safely on a definite pre-submission validation failure.
+	if err := ValidateChainID(ctx, s.client, s.chainID); err != nil {
+		s.nonceMgr.ReleaseUnbroadcast(nonce)
+		return domain.Transaction{}, fmt.Errorf("pre-journal chain ID recheck: %w", err)
 	}
 
 	if err := ctx.Err(); err != nil {
 		// Cancellation before the broadcast is unambiguously safe to retry.
-		s.nonceMgr.Reset()
+		s.nonceMgr.ReleaseUnbroadcast(nonce)
 		return domain.Transaction{}, fmt.Errorf("broadcast cancelled before submission: %w", err)
 	}
 
-	if s.journal != nil {
+	if !nilSenderDependency499(s.journal) {
 		encoded, encodeErr := signed.MarshalBinary()
 		if encodeErr != nil {
-			s.nonceMgr.Reset()
+			s.nonceMgr.ReleaseUnbroadcast(nonce)
 			return domain.Transaction{}, fmt.Errorf("encode signed transaction: %w", encodeErr)
 		}
-		if err := s.journal.PrepareSignedTransaction(ctx, claim.ID, signed.Hash(), encoded, nonce, s.signer.Address(), s.chainID); err != nil {
-			// No RPC submission occurred. Do not send when durable recording fails.
-			s.nonceMgr.Reset()
-			return domain.Transaction{}, fmt.Errorf("persist signed transaction before broadcast: %w", err)
+		if err := s.journal.PrepareSignedTransaction(ctx, claim.ID, signed.Hash(), encoded, nonce, account, s.chainID); err != nil {
+			// The journal may have committed before returning an error (e.g.
+			// cancellation after SQLite COMMIT). Never reuse this nonce or
+			// send another payout from this sender without reconciliation.
+			s.journalFailure = err
+			return domain.Transaction{}, &JournalBlockedError{Cause: err}
 		}
+	}
+	// Iter547: the RPC endpoint can switch networks during journal I/O.
+	// A prepared signed attempt must not be broadcast to a different network.
+	// Once durable preparation succeeds, any failed network recheck is ambiguous
+	// for recovery purposes: keep the nonce and stop this sender until the
+	// signed attempt is reconciled. Never release or silently retry it.
+	if !nilSenderDependency499(s.journal) {
+		if err := ValidateChainID(ctx, s.client, s.chainID); err != nil {
+			s.journalFailure = fmt.Errorf("post-journal chain ID recheck: %w", err)
+			return domain.Transaction{}, &JournalBlockedError{Cause: s.journalFailure}
+		}
+	}
+	// Iter533: the journal may cancel the request *after* a successful durable
+	// commit. Do not call the broadcast RPC with an already-cancelled context.
+	// Preserve the prepared attempt and fail-stop until startup reconciliation;
+	// releasing the nonce would discard evidence needed after a restart.
+	if err := ctx.Err(); err != nil {
+		s.journalFailure = fmt.Errorf("context cancelled after signed journal preparation: %w", err)
+		return domain.Transaction{}, &JournalBlockedError{Cause: s.journalFailure}
 	}
 	if err := s.client.SendTransaction(ctx, signed); err != nil {
 		// The RPC may have accepted the transaction. Do not re-seed the
@@ -275,14 +441,14 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	now := time.Now().UTC()
 	return domain.Transaction{
 		Hash:          signed.Hash(),
-		From:          s.signer.Address(),
+		From:          account,
 		To:            claim.Address,
 		TokenID:       claim.TokenID,
 		TokenSymbol:   claim.TokenSymbol,
 		TokenType:     tokenType,
 		TokenAddress:  claim.TokenAddress,
 		TokenDecimals: claim.TokenDecimals,
-		ValueWei:      claim.AmountWei,
+		ValueWei:      new(big.Int).Set(amountWei),
 		Status:        domain.ClaimStatusSent,
 		CreatedAt:     now,
 		UpdatedAt:     now,
@@ -318,7 +484,37 @@ func NewDryRunSender(from common.Address) *DryRunSender {
 }
 
 // Send returns a fake Transaction with a zero hash.  No blockchain call is made.
-func (s *DryRunSender) Send(_ context.Context, claim domain.Claim) (domain.Transaction, error) {
+func (s *DryRunSender) Send(ctx context.Context, claim domain.Claim) (domain.Transaction, error) {
+	// Iter539: dry-run must respect cancellation and not return a mutable
+	// alias to caller-owned payment amounts, just like the live sender.
+	if s == nil {
+		return domain.Transaction{}, errors.New("dry-run sender is nil")
+	}
+	if ctx == nil {
+		return domain.Transaction{}, errors.New("dry-run sender requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Transaction{}, err
+	}
+	// Iter542: simulation must reject malformed payment intent just as the
+	// live sender does. Otherwise dry-run can report a successful payout that
+	// production would reject before reaching the RPC.
+	if claim.ID == "" {
+		return domain.Transaction{}, errors.New("dry-run claim ID is required")
+	}
+	if claim.Address == (common.Address{}) {
+		return domain.Transaction{}, errors.New("dry-run claim recipient address is required")
+	}
+	if claim.AmountWei == nil || claim.AmountWei.Sign() <= 0 || claim.AmountWei.BitLen() > 256 {
+		return domain.Transaction{}, errors.New("dry-run claim amount must be positive uint256")
+	}
+	if claim.TokenType != "" && claim.TokenType != domain.TokenTypeNative && claim.TokenType != domain.TokenTypeERC20 {
+		return domain.Transaction{}, errors.New("dry-run unsupported token type")
+	}
+	if claim.TokenType == domain.TokenTypeERC20 && (claim.TokenAddress == (common.Address{}) || claim.TokenDecimals < 0 || claim.TokenDecimals > 255) {
+		return domain.Transaction{}, errors.New("dry-run invalid ERC20 metadata")
+	}
+	amountWei := new(big.Int).Set(claim.AmountWei)
 	now := time.Now().UTC()
 	return domain.Transaction{
 		Hash:          common.Hash{}, // zero hash — no real tx
@@ -329,7 +525,7 @@ func (s *DryRunSender) Send(_ context.Context, claim domain.Claim) (domain.Trans
 		TokenType:     claim.TokenType,
 		TokenAddress:  claim.TokenAddress,
 		TokenDecimals: claim.TokenDecimals,
-		ValueWei:      claim.AmountWei,
+		ValueWei:      amountWei,
 		Status:        domain.ClaimStatusSent,
 		CreatedAt:     now,
 		UpdatedAt:     now,

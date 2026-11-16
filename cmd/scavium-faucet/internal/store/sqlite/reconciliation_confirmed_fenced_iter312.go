@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/ethereum/go-ethereum/common"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
@@ -18,7 +19,18 @@ import (
 // historical observations alone are NEVER authority to finalize a payout.
 // No rebroadcast, retry or nonce release is performed here.
 func (s *Store) ResolveConfirmedSignedAttemptFenced(ctx context.Context, claimID string, observationID int64, token ReconciliationFence, evidence chain.SignedAttemptInspection) error {
-	if claimID == "" || observationID <= 0 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Confirmations == 0 || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) || evidence.BlockNumber > math.MaxInt64 || evidence.GasUsed > math.MaxInt64 {
+	// Iter769: operator-facing fenced resolution must not dereference an absent
+	// store or context; reject before touching the database or proof journal.
+	if s == nil || s.db == nil {
+		return errors.New("fenced confirmation requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("fenced confirmation requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if claimID == "" || observationID <= 0 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Confirmations == 0 || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) || evidence.BlockNumber == 0 || evidence.BlockNumber > math.MaxInt64 || evidence.GasUsed > math.MaxInt64 {
 		return errors.New("invalid fenced confirmation input")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)

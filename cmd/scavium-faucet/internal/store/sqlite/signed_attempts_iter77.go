@@ -1,15 +1,15 @@
 package sqlite
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/ethereum/go-ethereum/core/types"
 	"math/big"
 	"strings"
 	"time"
+
+	"github.com/ethereum/go-ethereum/core/types"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -67,6 +67,13 @@ func (s *Store) PrepareSignedTransaction(ctx context.Context, claimID string, ha
 
 // UnresolvedSignedTransactionCount supports fail-closed startup validation.
 func (s *Store) UnresolvedSignedTransactionCount(ctx context.Context) (int, error) {
+	// Iter449: do not panic during startup diagnostics on an absent store.
+	if s == nil || s.db == nil {
+		return 0, fmt.Errorf("signed journal count requires sqlite store")
+	}
+	if ctx == nil {
+		return 0, fmt.Errorf("signed journal count requires context")
+	}
 	var count int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE resolved_at IS NULL`).Scan(&count)
 	return count, err
@@ -74,19 +81,46 @@ func (s *Store) UnresolvedSignedTransactionCount(ctx context.Context) (int, erro
 
 // SignedTransactionAttempt returns the durable signed bytes for an operator
 // reconciliation process; it NEVER automatically resubmits them.
+// SignedTransactionAttempt returns cryptographically checked, unresolved signed
+// bytes. A valid-looking stored hash alone is not sufficient recovery evidence.
+// The read is observational only: it never broadcasts or resolves the attempt.
 func (s *Store) SignedTransactionAttempt(ctx context.Context, claimID string) (common.Hash, []byte, error) {
-	var hashString string
+	if s == nil || s.db == nil || ctx == nil || claimID == "" {
+		return common.Hash{}, nil, fmt.Errorf("signed attempt lookup requires store, context and claim ID")
+	}
+	var hashString, senderString string
 	var payload []byte
-	err := s.db.QueryRowContext(ctx, `SELECT tx_hash, signed_tx FROM signed_transaction_attempts WHERE claim_id = ? AND resolved_at IS NULL`, claimID).Scan(&hashString, &payload)
+	var nonce, chainID int64
+	var hashType, payloadType, nonceType, senderType, chainType string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT tx_hash, signed_tx, nonce, sender_address, chain_id,
+		       typeof(tx_hash), typeof(signed_tx), typeof(nonce),
+		       typeof(sender_address), typeof(chain_id)
+		FROM signed_transaction_attempts
+		WHERE claim_id = ? AND resolved_at IS NULL
+	`, claimID).Scan(&hashString, &payload, &nonce, &senderString, &chainID,
+		&hashType, &payloadType, &nonceType, &senderType, &chainType)
 	if err != nil {
 		return common.Hash{}, nil, err
 	}
-	if !strings.HasPrefix(hashString, "0x") || len(hashString) != 66 || !isHexString(hashString[2:]) {
-		return common.Hash{}, nil, fmt.Errorf("invalid stored signed attempt hash")
+	if hashType != "text" || payloadType != "blob" || nonceType != "integer" || senderType != "text" || chainType != "integer" ||
+		len(hashString) != 66 || !strings.HasPrefix(hashString, "0x") || !isHexString(hashString[2:]) ||
+		!common.IsHexAddress(senderString) || nonce < 0 || chainID <= 0 || len(payload) == 0 {
+		return common.Hash{}, nil, fmt.Errorf("invalid stored signed attempt metadata for claim %q", claimID)
 	}
-	hash := common.HexToHash(hashString)
-	if hash == (common.Hash{}) || len(payload) == 0 || bytes.Equal(payload, []byte{}) {
-		return common.Hash{}, nil, fmt.Errorf("invalid stored signed attempt")
+	a := UnresolvedSignedAttempt{
+		ClaimID: claimID,
+		Hash:    common.HexToHash(hashString),
+		Signed:  payload,
+		Nonce:   uint64(nonce),
+		Sender:  common.HexToAddress(senderString),
+		ChainID: chainID,
 	}
-	return hash, payload, nil
+	if a.Hash == (common.Hash{}) || a.Sender == (common.Address{}) {
+		return common.Hash{}, nil, fmt.Errorf("invalid stored signed attempt identity for claim %q", claimID)
+	}
+	if err := validateStoredSignedAttempt(a); err != nil {
+		return common.Hash{}, nil, fmt.Errorf("invalid stored signed attempt for claim %q: %w", claimID, err)
+	}
+	return a.Hash, append([]byte(nil), a.Signed...), nil
 }

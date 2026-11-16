@@ -16,6 +16,17 @@ import (
 // method refuses a second reservation while ANY claim is already sending.
 // The worker uses this path to avoid nonce races between independent processes.
 func (s *Store) DequeueOneForPayout(ctx context.Context) ([]domain.Claim, error) {
+	// Iter466: the public reservation entrypoint must fail before a nil
+	// context reaches the retry timer or a nil store dereferences its DB.
+	if s == nil || s.db == nil {
+		return nil, errors.New("exclusive payout reservation requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, errors.New("exclusive payout reservation requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	// SQLite WAL cannot promote a read snapshot to a writer after another
 	// connection commits. Retry the whole transaction, never just the UPDATE,
 	// so each attempt rechecks the latest committed journal and sending state.

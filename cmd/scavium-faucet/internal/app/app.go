@@ -3,11 +3,14 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -34,12 +37,13 @@ type App struct {
 	Config  config.Config
 	Handler http.Handler
 
-	ctx        context.Context
-	cancel     context.CancelFunc
-	wg         sync.WaitGroup
-	closeOnce  sync.Once
-	closeErr   error
-	closeFuncs []func(context.Context) error
+	ctx              context.Context
+	cancel           context.CancelFunc
+	wg               sync.WaitGroup
+	closeOnce        sync.Once
+	closeErr         error
+	closeFuncs       []func(context.Context) error
+	backgroundErrors chan error
 }
 
 type senderBundle struct {
@@ -68,10 +72,66 @@ func New(cfg config.Config) (*App, error) {
 func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 
+	// Iter580: obtain a non-expiring OS process lock BEFORE any live store
+	// mutation, RPC startup recovery, or worker initialization.
+	var liveLock *liveSenderLock582
+	var signerIdentityLock *liveSenderLock582
+	if !cfg.DryRun {
+		var identityErr error
+		signerIdentityLock, identityErr = acquireSignerIdentityLock588(cfg.ChainID, cfg.PrivateKeyHex)
+		if identityErr != nil {
+			cancel()
+			return nil, fmt.Errorf("acquire exclusive signer identity: %w", identityErr)
+		}
+
+		var lockErr error
+		liveLock, lockErr = acquireLiveSenderLock582(cfg.DatabasePath)
+		if lockErr != nil {
+			_ = signerIdentityLock.Close()
+			cancel()
+			return nil, fmt.Errorf("acquire exclusive live sender: %w", lockErr)
+		}
+	}
+	// On startup failures release the lock; after successful construction App
+	// owns it until all background components have stopped.
+	lockTransferred := false
+	defer func() {
+		if !lockTransferred {
+			if liveLock != nil {
+				_ = liveLock.Close()
+			}
+			if signerIdentityLock != nil {
+				_ = signerIdentityLock.Close()
+			}
+		}
+	}()
+
+	// Iter601: verify both lock pathnames remain bound to the held inodes
+	// before touching durable state. A replaced pathname must fail closed.
+	if !cfg.DryRun {
+		if err := signerIdentityLock.VerifyLiveLockPath601(); err != nil {
+			cancel()
+			return nil, fmt.Errorf("verify signer lock: %w", err)
+		}
+		if err := liveLock.VerifyLiveLockPath601(); err != nil {
+			cancel()
+			return nil, fmt.Errorf("verify database lock: %w", err)
+		}
+	}
+
 	store, err := openStore(cfg.DatabasePath)
 	if err != nil {
 		cancel()
 		return nil, fmt.Errorf("open sqlite store: %w", err)
+	}
+	// Iter607: SQLite may create the database on open. Pin its inode now,
+	// and reject replacement or hardlink aliases before any live operation.
+	if !cfg.DryRun {
+		if err := liveLock.BindLiveDatabaseIdentity607(); err != nil {
+			_ = store.Close()
+			cancel()
+			return nil, fmt.Errorf("bind live database identity: %w", err)
+		}
 	}
 	if _, err := abuse.PruneSignalsByRetention(ctx, store, cfg.AbuseSignalRetentionDays, time.Now().UTC()); err != nil {
 		_ = store.Close()
@@ -87,6 +147,11 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 	}
 
 	if !cfg.DryRun {
+		if err := liveLock.VerifyLiveDatabaseIdentity608(); err != nil {
+			_ = store.Close()
+			cancel()
+			return nil, fmt.Errorf("database changed before recovery: %w", err)
+		}
 		// Reconcile only receipts that are successful and sufficiently confirmed.
 		// Missing receipts, reverted transfers, RPC failures, and malformed journal
 		// evidence must never permit a second payment after restart.
@@ -95,47 +160,38 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 			cancel()
 			return nil, fmt.Errorf("live payout startup requires a chain client for reconciliation")
 		}
-		// Validate the complete local journal before reconciliation can change
-		// persisted claim or journal state. A corrupt historical entry must not
-		// be masked by a successful receipt for an unrelated attempt.
-		if _, inspectErr := store.InspectSendingRecoveryEvidence(ctx); inspectErr != nil {
+		// Iter475-477: a single fenced startup path owns all reconciliation.
+		// The previous unfenced reconciliation could mutate journal evidence
+		// before the renewable lease was acquired. Never do that on startup.
+		if recoveryErr := liveStartupRecovery475(ctx, cfg, store, senderBundle.chainClient); recoveryErr != nil {
 			_ = store.Close()
 			senderBundle.chainClient.Close()
 			cancel()
-			return nil, fmt.Errorf("live payout pre-reconciliation journal inspection failed: %w", inspectErr)
+			return nil, fmt.Errorf("live payout startup recovery failed: %w", recoveryErr)
 		}
-		if _, reconcileErr := store.ReconcileConfirmedSignedTransactions(ctx, senderBundle.chainClient, cfg.MinConfirmations); reconcileErr != nil {
+		// Iter605: startup recovery may take time; do not activate any live
+		// component if either exclusive lock was replaced during recovery.
+		if err := signerIdentityLock.VerifyLiveLockPath601(); err != nil {
 			_ = store.Close()
 			senderBundle.chainClient.Close()
 			cancel()
-			return nil, fmt.Errorf("signed transaction startup reconciliation failed: %w", reconcileErr)
+			return nil, fmt.Errorf("signer lock lost during startup recovery: %w", err)
 		}
-		// Never restart a payout worker while any signed attempt remains
-		// unresolved. Absence of a receipt is not proof of non-broadcast.
-		pending, pendingErr := store.UnresolvedSignedTransactionCount(ctx)
-		if pendingErr != nil || pending != 0 {
-			_ = store.Close()
-			if senderBundle.chainClient != nil {
-				senderBundle.chainClient.Close()
-			}
-			cancel()
-			return nil, fmt.Errorf("signed transaction startup reconciliation required (unresolved=%d): %v", pending, pendingErr)
-		}
-		// A claim left in sending without an unresolved journal may represent
-		// an interrupted reservation or a legacy broadcast. Never silently
-		// resume payouts while its provenance remains unknown. This check is
-		// read-only; operator investigation is required before any release.
-		// The strict inspector also fails closed on detached or malformed signed
-		// journal evidence, even when no sending reservation remains.
-		reservations, inspectErr := store.InspectSendingRecoveryEvidence(ctx)
-		if livePayoutInspectionBlocksWorker(cfg.WorkerEnabled, len(reservations), inspectErr) {
+		if err := liveLock.VerifyLiveLockPath601(); err != nil {
 			_ = store.Close()
 			senderBundle.chainClient.Close()
 			cancel()
-			return nil, fmt.Errorf("live payout startup blocked by journal integrity or sending reservations (count=%d, worker_enabled=%t): %v", len(reservations), cfg.WorkerEnabled, inspectErr)
+			return nil, fmt.Errorf("database lock lost during startup recovery: %w", err)
+		}
+		if err := liveLock.VerifyLiveDatabaseIdentity608(); err != nil {
+			_ = store.Close()
+			senderBundle.chainClient.Close()
+			cancel()
+			return nil, fmt.Errorf("database changed during startup recovery: %w", err)
 		}
 		if liveSender, ok := senderBundle.sender.(*chain.EthSender); ok {
 			liveSender.SetJournal(store)
+			liveSender.RequireDurableLiveSafety()
 		}
 	}
 	readService := faucet.NewPersistentReadService(cfg, store, store, store)
@@ -179,10 +235,19 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 			Metrics:               metrics,
 			WalletRuntimeProvider: newWalletRuntimeProvider(cfg, senderBundle, store),
 		}),
-		ctx:    ctx,
-		cancel: cancel,
+		ctx:              ctx,
+		cancel:           cancel,
+		backgroundErrors: make(chan error, 1),
 	}
 
+	if signerIdentityLock != nil {
+		// This closer is registered first and therefore released last.
+		app.closeFuncs = append(app.closeFuncs, func(context.Context) error { return signerIdentityLock.Close() })
+	}
+	if liveLock != nil {
+		// Closers execute in reverse order. Release exclusivity LAST.
+		app.closeFuncs = append(app.closeFuncs, func(context.Context) error { return liveLock.Close() })
+	}
 	app.closeFuncs = append(app.closeFuncs, func(context.Context) error {
 		return store.Close()
 	})
@@ -197,6 +262,40 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 		workerCfg := worker.DefaultConfig()
 		workerCfg.PollInterval = time.Duration(cfg.WorkerPollSeconds) * time.Second
 		w := worker.NewWithMetrics(store, senderBundle.sender, workerCfg, nil, metrics)
+		// Iter472: a live worker must inspect and reconcile canonical signed
+		// evidence before EVERY batch. Dry-run does not need an RPC preflight.
+		if !cfg.DryRun {
+			preflight, preflightErr := liveRecoveryCallback472(cfg, store, senderBundle.chainClient)
+			if preflightErr != nil {
+				_ = app.Close(context.Background())
+				return nil, fmt.Errorf("configure live worker preflight: %w", preflightErr)
+			}
+			// Iter602: guard every reservation cycle against a replaced or
+			// unlinked lock pathname. Fail-stop rather than sending unfenced.
+			canonicalPreflight := preflight
+			preflight = func(ctx context.Context) error {
+				if err := signerIdentityLock.VerifyLiveLockPath601(); err != nil {
+					return fmt.Errorf("signer lock lost: %w", err)
+				}
+				if err := liveLock.VerifyLiveLockPath601(); err != nil {
+					return fmt.Errorf("database lock lost: %w", err)
+				}
+				if err := liveLock.VerifyLiveDatabaseIdentity608(); err != nil {
+					return fmt.Errorf("database identity lost: %w", err)
+				}
+				if err := canonicalPreflight(ctx); err != nil {
+					return err
+				}
+				if err := signerIdentityLock.VerifyLiveLockPath601(); err != nil {
+					return fmt.Errorf("signer lock lost after recovery: %w", err)
+				}
+				if err := liveLock.VerifyLiveLockPath601(); err != nil {
+					return err
+				}
+				return liveLock.VerifyLiveDatabaseIdentity608()
+			}
+			w.WithConfirmedRecovery422(preflight)
+		}
 		app.start("worker", w.Run)
 	}
 
@@ -205,9 +304,24 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 		watcherCfg.PollInterval = time.Duration(cfg.WatcherPollSeconds) * time.Second
 		watcherCfg.MinConfirmations = cfg.MinConfirmations
 		w := chain.NewWatcherWithMetrics(store, senderBundle.chainClient, watcherCfg, nil, metrics)
+		// Iter610-612: the watcher can mutate terminal journal state even with
+		// the payout worker disabled. Guard its reads and terminal writes too.
+		w.RequireReceiptFence642().WithSafetyGuard612(func(ctx context.Context) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := signerIdentityLock.VerifyLiveLockPath601(); err != nil {
+				return fmt.Errorf("signer lock: %w", err)
+			}
+			if err := liveLock.VerifyLiveLockPath601(); err != nil {
+				return fmt.Errorf("database lock: %w", err)
+			}
+			return liveLock.VerifyLiveDatabaseIdentity608()
+		})
 		app.start("watcher", w.Run)
 	}
 
+	lockTransferred = true
 	return app, nil
 }
 
@@ -237,7 +351,9 @@ func (a *App) close(ctx context.Context) error {
 	select {
 	case <-done:
 	case <-ctx.Done():
-		errs = append(errs, ctx.Err())
+		// Iter581: never release the process lock while a sender goroutine may
+		// still be inside RPC. A forced shutdown must terminate the process.
+		return ctx.Err()
 	}
 
 	for i := len(a.closeFuncs) - 1; i >= 0; i-- {
@@ -257,16 +373,32 @@ func (a *App) close(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
+// BackgroundErrors reports the first unexpected terminal worker or watcher
+// failure. The channel is not closed; callers should also watch shutdown.
+func (a *App) BackgroundErrors() <-chan error {
+	return a.backgroundErrors
+}
+
 func (a *App) start(name string, run func(context.Context) error) {
 	a.wg.Add(1)
 	go func() {
 		defer a.wg.Done()
-		if err := run(a.ctx); err != nil && !errors.Is(err, context.Canceled) {
-			// Step 11.1.3 keeps background supervision minimal. Worker/watcher internals
-			// log per-cycle failures; unexpected terminal errors are intentionally ignored
-			// here to preserve existing HTTP server behavior.
-			_ = name
+		err := run(a.ctx)
+		// Cancellation is a normal shutdown only when our own context has
+		// been cancelled. A background component returning unexpectedly, even
+		// with nil, must never leave a live HTTP server advertising health.
+		if a.ctx.Err() != nil {
+			return
 		}
+		if err == nil {
+			err = errors.New("background component exited unexpectedly")
+		}
+		failure := fmt.Errorf("%s stopped: %w", name, err)
+		select {
+		case a.backgroundErrors <- failure:
+		default:
+		}
+		a.cancel()
 	}()
 }
 
@@ -469,4 +601,125 @@ func configTokenIDs(cfg config.Config) []string {
 // runtime that must remain available for operator investigation.
 func livePayoutInspectionBlocksWorker(workerEnabled bool, sendingCount int, inspectErr error) bool {
 	return inspectErr != nil || (workerEnabled && sendingCount != 0)
+}
+
+// liveRecoveryClientAvailable550 rejects typed-nil RPC implementations. A
+// non-nil interface can still contain a nil pointer, which otherwise passes
+// the canonical RPC type assertion and panics during startup reconciliation.
+func liveRecoveryClientAvailable550(client chain.ChainClient) bool {
+	if client == nil {
+		return false
+	}
+	value := reflect.ValueOf(client)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return !value.IsNil()
+	}
+	return true
+}
+
+// liveRecoveryCallback472 is the sole production binding for the canonical,
+// lease-renewed payout recovery gate. Each callback has its own random owner;
+// neither startup nor a worker batch can bypass the strict SQLite inventory.
+func liveRecoveryCallback472(cfg config.Config, store *sqlite.Store, client chain.ChainClient) (func(context.Context) error, error) {
+	if store == nil || !liveRecoveryClientAvailable550(client) {
+		return nil, errors.New("live recovery requires store and chain client")
+	}
+	if _, ok := client.(chain.CanonicalHeaderClient); !ok {
+		return nil, errors.New("live recovery requires canonical header RPC")
+	}
+	if cfg.MinConfirmations == 0 {
+		return nil, errors.New("live recovery requires positive confirmations")
+	}
+	// Iter553: a recovery gate must never be configured for an invalid
+	// chain, even when the database currently has no signed attempts.
+	// This is a configuration invariant, not an RPC chain identity check.
+	if cfg.ChainID <= 0 {
+		return nil, errors.New("live recovery requires positive chain ID")
+	}
+	var entropy [16]byte
+	if _, err := rand.Read(entropy[:]); err != nil {
+		return nil, fmt.Errorf("live recovery owner entropy: %w", err)
+	}
+	return store.ConfirmedRecoveryPreflight422(sqlite.ConfirmedRecoveryPreflightConfig422{
+		Client: client, MinConfirmations: cfg.MinConfirmations,
+		Owner:    "faucet-live-" + hex.EncodeToString(entropy[:]),
+		LeaseTTL: 3 * time.Second, MaxClaims: 1000,
+	}), nil
+}
+
+// liveStartupRecovery475 is the only startup reconciliation entrypoint.
+// Enabled payout workers use the same fenced, renewable canonical receipt
+// reconciler as their polling loop. Disabled workers inspect evidence without
+// mutating the signed journal or issuing any RPC calls.
+func liveStartupRecovery475(ctx context.Context, cfg config.Config, store *sqlite.Store, client chain.ChainClient) error {
+	if ctx == nil {
+		return errors.New("live startup recovery requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if store == nil || !liveRecoveryClientAvailable550(client) {
+		return errors.New("live startup recovery requires store and chain client")
+	}
+	// Iter558: disabled workers must not bypass production chain/finality
+	// configuration invariants merely because they perform read-only checks.
+	if cfg.ChainID <= 0 || cfg.MinConfirmations == 0 {
+		return errors.New("live startup recovery requires positive chain ID and confirmations")
+	}
+	if !cfg.WorkerEnabled {
+		// Iter598: disabled startup uses the same fail-closed complete
+		// inventory gate as enabled startup. This includes detached journals,
+		// replayable claims with signed history, and nonce collisions, not
+		// merely counts of active reservations.
+		if err := verifyLiveRecoveryInventory592(ctx, store); err != nil {
+			return fmt.Errorf("disabled worker recovery inventory: %w", err)
+		}
+		return ctx.Err()
+	}
+	callback, err := liveRecoveryCallback472(cfg, store, client)
+	if err != nil {
+		return err
+	}
+	if err := callback(ctx); err != nil {
+		return err
+	}
+	// Iter592: a successful canonical preflight is not sufficient if another
+	// unresolved reservation remains. Re-read the durable inventory before
+	// allowing the worker to start; never resolve or rebroadcast here.
+	return verifyLiveRecoveryInventory592(ctx, store)
+}
+
+func verifyLiveRecoveryInventory592(ctx context.Context, store *sqlite.Store) error {
+	if ctx == nil {
+		return errors.New("live recovery inventory requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if store == nil {
+		return errors.New("live recovery inventory requires store")
+	}
+	evidence, err := store.InspectSendingRecoveryEvidence(ctx)
+	if err != nil {
+		return fmt.Errorf("post-recovery reservation inspection: %w", err)
+	}
+	if len(evidence) != 0 {
+		return fmt.Errorf("post-recovery has %d unresolved sending reservations: manual review required", len(evidence))
+	}
+	// Iter595: a sending reservation is not the only durable uncertainty.
+	// A signed attempt may remain unresolved even when its request no longer
+	// appears in the sending inventory. Fail closed rather than starting a
+	// new worker that might reserve the same signer nonce.
+	pending, err := store.UnresolvedSignedTransactionCount(ctx)
+	if err != nil {
+		return fmt.Errorf("post-recovery signed journal inspection: %w", err)
+	}
+	if pending != 0 {
+		return fmt.Errorf("post-recovery has %d unresolved signed attempts: manual review required", pending)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return nil
 }

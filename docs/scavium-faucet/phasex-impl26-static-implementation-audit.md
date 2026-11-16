@@ -1603,3 +1603,742 @@ stable head heights. This does not resolve ambiguous `sending` broadcasts.
 - 414: require cumulative gas usage to remain identical across those reads; retain existing checks for hash, block, status, and gas used.
 - 415: add adversarial regression scenarios for transaction index, cumulative gas, hash, status, block hash and zero block hash. No automatic retry or requeue is enabled.
 - Validation caveat: the available container Go toolchain is 1.23.2 while go.mod requires 1.24; Go tests and race tests must be executed in the user's Go 1.24+ environment. This is not closure of uncertain sending recovery.
+
+### Incremental 422 — worker preflight and concrete SQLite reconciliation adapter (2026-11-15)
+
+- Added `Worker.WithConfirmedRecovery422` as an **opt-in**, pre-reservation callback. Default worker behavior and production wiring are unchanged. Callback failure is fatal to the poll; cancellation after callback prevents a reservation. This callback is not an authorization to rebroadcast or release a nonce.
+- Added `Store.ConfirmedRecoveryPreflight422` as a concrete adapter to the existing `ReconcileConfirmedSignedTransactionsRenewing348` fenced, lease-renewing, canonical-receipt reconciliation. A batch with unresolved signed attempts returns an error rather than being interpreted as successful recovery. Invalid configuration, held lease, cancellation and unresolved RPC receipt have regression tests; worker callback ordering, failure, cancellation and disabled default also have tests.
+- **Safety boundary:** this adapter does not prove that a `sending` claim with no signed journal was never broadcast. The existing exclusive SQLite reservation barrier must continue to block such cases. It does not make receipt finality absolute or solve post-confirmation reorgs, cross-database nonce ownership or multi-process production acceptance.
+- **Validation status:** source formatted with `gofmt`; Go test/build/race not executed successfully because this environment has Go 1.23.2 and `go.mod` requires Go >=1.24.0. `GOTOOLCHAIN=local go test` fails at version gating. Operator must validate the complete suite on Go 1.24+ before applying this incremental. This is a partial X.5 P0 advance, not completion of PhaseX.
+
+### Incremental 422 — revisión interna acumulativa posterior
+
+- Se identificó que un lote reconciliado con `Inspected == Resolved` no
+  demuestra ausencia de reservas `sending` sin journal o con historial resuelto.
+  El adaptador opt-in ahora verifica `InspectSendingRecoveryEvidence` y
+  `UnresolvedSignedTransactionCount` después del lote y bloquea ante cualquier
+  estado residual o error de inspección. No cambia la reserva transaccional,
+  no reencola, no libera nonces y no transmite pagos.
+- Prueba adicional: inventario vacío permite el preflight sin broadcast.
+- Limitaciones: las comprobaciones posteriores no son un snapshot atómico
+  compartido con el lease ya liberado; la barrera de reserva exclusiva continúa
+  siendo obligatoria. No se ejecutó Go test/race en este entorno (Go 1.23.2,
+  módulo requiere 1.24). Sigue pendiente integración EVM y pruebas adversariales.
+
+### Iteración interna adicional 422 — opt-in estricto y regresiones de inventario
+
+- Un `WithConfirmedRecovery422(nil)` explícito ahora falla cerrado en vez de desactivar silenciosamente el preflight; la configuración por defecto sin opt-in no cambia.
+- Se agregaron regresiones para reservas `sending` sin journal y para historial firmado resuelto cuyo claim sigue `sending`. Ambos estados deben bloquear nuevos pagos, sin broadcast.
+- Estas pruebas son nuevas y **no se declaran PASS**: el entorno disponible tiene Go 1.23.2 y el módulo exige Go 1.24. La seguridad entre procesos, la revalidación de lease y la integración EVM real siguen pendientes.
+
+### Incremental 423 — inspección final bajo lease renovable (corte acumulativo 421→423)
+
+- El preflight 422 inspeccionaba el inventario `sending` y el journal **después** de que `ReconcileConfirmedSignedTransactionsRenewing348` liberaba el lease. La iteración 423 agrega un hook interno opcional al reconciliador renovable, ejecutado mientras el heartbeat y el fencing siguen vigentes, antes de liberar el lease. La API pública 348 mantiene su contrato anterior.
+- `ConfirmedRecoveryPreflight422` utiliza ahora ese hook para revisar `InspectSendingRecoveryEvidence` y `UnresolvedSignedTransactionCount`. Se valida nuevamente el fence después de la inspección, y un error de inventario, pérdida de lease o cancelación bloquea el preflight. Se conserva la barrera transaccional de reserva exclusiva como autoridad final frente a otros procesos.
+- Pruebas añadidas: competidor no puede adquirir el lease durante la inspección; error de inspección falla cerrado y libera el lease para intervención posterior. Se conservan las pruebas 422 anteriores.
+- **Limitación de evidencia:** formato Go e integridad de ZIP verificables; pruebas Go/race/build no ejecutables en este entorno Go 1.23.2 (`go.mod` exige 1.24). No declarar PASS, recuperación completa, ni seguridad absoluta ante reorg o RPC ambiguo. El preflight sigue opt-in y no autoriza retransmisión.
+
+### Incremental 424 — preflight inicial bajo fence (acumulativo 421→424)
+
+- Se identificó que el preflight opt-in 423 verificaba el inventario únicamente después de ejecutar el lote de reconciliación. Una anomalía persistida podía detectarse tarde, después de registrar observaciones o resolver otros intentos.
+- El helper privado renovable ahora ejecuta una inspección inicial de `InspectSendingRecoveryEvidence` y `UnresolvedSignedTransactionCount` **después de adquirir el fence y antes de ejecutar el lote**, solo para el modo opt-in con comprobación final. Se conserva la inspección final y la revalidación del fence de 423. La API pública 348 no cambia de comportamiento.
+- Se agrega regresión que corrompe `prepared_at` y exige rechazo previo sin nuevas observaciones ni broadcast, con liberación del fence. No se afirma PASS: Go 1.23.2 local no satisface go.mod 1.24.0.
+- Sigue abierto X.5 P0: evidencia ante broadcast incierto, reorg/finalidad, nonces entre bases, pruebas reales multiproceso y RPC/EVM. El nuevo preflight no reemplaza la barrera transaccional de reserva exclusiva y no autoriza reenvíos.
+
+### Incremental 425 — rechazo temprano de reservas no reconciliables (acumulativo 421→425)
+
+- La inspección inicial del preflight opt-in (introducida en 424) validaba integridad del inventario pero ignoraba sus clasificaciones. Esto permitía ejecutar el lote de reconciliación antes de detectar una reserva `sending` sin journal o con historial ya resuelto.
+- Ahora, bajo el fence y antes de cualquier reconciliación, se exige que cada reserva `sending` tenga exactamente un intento firmado no resuelto y referencia RPC disponible. Los casos sin journal, con journal resuelto o inconsistentes fallan cerrados para revisión manual. No se infiere ausencia de broadcast y no se reenvía ningún pago.
+- Se agregaron pruebas de rechazo temprano para las dos clases no reconciliables, comprobación de no-broadcast y liberación del fence. El inventario con intento firmado no resuelto sigue habilitado para inspección canónica, sin autorizar un pago nuevo hasta resolver el estado.
+- Validación: `gofmt` y comprobación ZIP; Go test/race/build no ejecutados porque el entorno tiene Go 1.23.2 y `go.mod` exige Go 1.24.0. No es aceptación productiva ni cierre de X.5 P0.
+
+### Incremental 426 — revalidación temprana de fencing (acumulativo 421→426)
+
+- Tras la inspección inicial del preflight opt-in se verifica nuevamente la
+  vigencia del fence antes de iniciar observaciones RPC. Un lease perdido
+  durante la lectura no debe comenzar un lote de reconciliación.
+- Se agregaron pruebas adversariales para un claim `queued` con historial
+  firmado y para contexto cancelado antes de adquirir el fence; ambos deben
+  fallar cerrados, sin broadcast, liberando cualquier lease obtenido.
+- La API pública 348 y la configuración por defecto del worker no cambian.
+- Pendiente: ejecutar tests/build/race con Go >=1.24, integración RPC EVM,
+  reinicio, concurrencia entre procesos, nonces cross-database y reorg.
+- Avance estimado histórico sin cambio: PhaseX 70%, X.5 88%.
+
+### Incrementales 427–429 — matriz de regresión de reconciliación canónica (acumulativo 421→429)
+
+- Iter427: se incorporan escenarios integrales del callback opt-in con recibo canónico confirmado y segunda invocación idempotente, recibo ausente repetido, error RPC, y corrupción de identidad de journal antes de observaciones. Se verifica en el código de prueba que ningún escenario emita un `SendTransaction` y que el caso incierto conserve `sending` y el intento firmado.
+- Iter428: regresión de recibo de bloque no canónico con hash de transacción y estado exitoso aparentemente válidos. La evidencia debe permanecer pendiente y no habilitar nueva reserva.
+- Iter429: regresión del callback opt-in con RPC lento y heartbeat renovable, manteniendo la ambigüedad del recibo ausente y comprobando que el fence se libere al terminar.
+- Estos tres incrementales son **ampliaciones de cobertura de pruebas**, no cambios de lógica de producción. La implementación 26 permanece inalterada. La cobertura de reinicio aquí es lógica (segunda ejecución del callback); no equivale a reiniciar un proceso real ni a abrir la misma SQLite desde dos procesos.
+- `gofmt` aplicado. **No se certifica PASS**: el Go local es 1.23.2, mientras `go.mod` exige Go 1.24.0; faltan test, race, build, pruebas reales EVM, multiproceso y aceptación. Mantener PhaseX 70% y X.5 88% como estimaciones históricas, no certificadas. No aplicar el acumulativo hasta superar las verificaciones funcionales.
+
+### Iter430–432 (acumulativo sobre 429, pendiente de ejecución Go)
+
+- **430 — matriz de configuración inválida**: se agregan pruebas de cliente ausente, confirmaciones cero, owner vacío, TTL insuficiente, batch cero/excesivo y receptor Store nulo. Cada escenario debe rechazar la reconciliación sin cambiar evidencia firmada ni dejar un lease activo.
+- **431 — exclusión de lease externo**: prueba adversarial con un lease tomado por otro propietario; dos intentos del preflight deben fallar sin apropiarse del lease, y su liberación explícita debe permitir un nuevo intento que continúa fallando de forma segura ante recibo desconocido.
+- **432 — reevaluación por lote del worker**: prueba de dos lotes sucesivos; el primer preflight permite procesar y el segundo rechaza, sin reservar ni transmitir el segundo lote.
+- **Verificación estática**: archivos nuevos formateados con `gofmt`; ZIP acumulativo calculado respecto de la base completa 421. Las pruebas **no se pudieron ejecutar**: Go local 1.23.2; `go.mod` exige 1.24.0 y el proxy de toolchain no es accesible desde este entorno.
+- **Alcance y riesgo**: estos tres incrementales agregan pruebas, no cambian lógica de producción respecto de 429. No se certifica PASS de Go, race, integración RPC/EVM, reinicio multiproceso ni autorización de producción. El preflight sigue opt-in. **No aplicar todavía**.
+
+### Iter433–435 — guardias de Store y regresiones SQLite entre aperturas (acumulativo 421→435)
+
+- **433:** ambos entrypoints públicos de reconciliación (`ReconcileConfirmedSignedTransactionsRenewing348` y `ReconcileConfirmedSignedTransactionsFenced`) rechazan explícitamente un `*Store` nulo o sin DB, en lugar de provocar panic por desreferencia. Se agrega regresión del caso nulo.
+- **434:** dos regresiones verifican persistencia de una transferencia `sending` con journal firmado al cerrar y reabrir el archivo SQLite físico, y exclusión del lease entre dos conexiones independientes a la misma DB. Ninguna de ellas autoriza broadcast ante recibo ausente.
+- **435:** se cubre el caso de reserva `sending` sin journal persistente después del reinicio de la DB, con preflight repetido que debe fallar cerrado, y una prueba de preflight de inventario vacío desde un segundo handle.
+- Estas pruebas usan dos conexiones o una reapertura de SQLite dentro de un mismo proceso de test: **no equivalen a un reinicio real del servicio ni a pruebas multiproceso con binarios separados**.
+- Se conserva el preflight opt-in, el fencing, la prohibición de rebroadcast y la implementación 26. `gofmt` e integridad ZIP son verificaciones estructurales; **Go test, -race y build no están certificados** mientras el entorno use Go 1.23.2 y el módulo exija Go 1.24+. No aplicar hasta ejecutar y corregir pruebas funcionales. PhaseX 70% / X.5 88% permanecen estimaciones históricas.
+
+### Iter436–438 — preflight ante evidencia desprendida y riesgo de replay (acumulativo 421→438)
+
+- **436:** regresión de intento firmado no resuelto cuyo claim dejó `sending` y pasó a `failed` por una mutación fuera de banda. La inspección inicial debe rechazar el journal desprendido antes de registrar observaciones RPC; se comprueba ausencia de `SendTransaction` y liberación del fence.
+- **437:** regresión de claim `queued` con journal firmado ya resuelto. El preflight debe detectar historial de pago previo y fallar cerrado sin modificar la cola ni retransmitir.
+- **438:** regresión de journal no resuelto desprendido tras cerrar y reabrir el archivo SQLite físico, con dos intentos de preflight; se exige conservar evidencia y no emitir transacciones.
+- Estos tres incrementales **añaden pruebas adversariales, sin modificar lógica productiva**. No constituyen una prueba multiproceso real. Se conserva implementación 26 y la barrera de reserva exclusiva.
+- Validación estructural: `gofmt`, integridad CRC y comparación de ZIP contra base completa 421. **No se ejecutaron pruebas Go/race/build**: Go local 1.23.2 vs go.mod 1.24.0, y además faltan dependencias no descargables por DNS/proxy. No declarar PASS funcional ni aplicar hasta validar en entorno Go 1.24+ con dependencias.
+- Pendientes críticos X.5: pruebas EVM/RPC reales, reinicio de servicio, multiproceso, reorg, nonces cross-database, cierre y aceptación del flujo de recuperación; después X.7, X.4, X.6, X.3 y X.1–X.2. Estimaciones históricas: PhaseX 70%, X.5 88%.
+
+### Iteraciones 439–441 (acumulativo, no aplicado)
+
+- **439**: el preflight coteja el conteo total de journals firmados pendientes con el inventario de reservas `sending` clasificado; si difieren, rechaza la reconciliación antes de ejecutar observaciones RPC. Es una segunda lectura y no sustituye la barrera transaccional ni la exclusividad del lease.
+- **440**: regresión de journal firmado desvinculado (`paused`) con dos invocaciones; verifica rechazo temprano, ausencia de observaciones y persistencia del journal.
+- **441**: regresión de reserva `sending` sin journal desde dos conexiones SQLite al mismo archivo; ambas deben rechazar sin modificar la reserva ni transmitir.
+- **Validación**: gofmt ejecutado, comparación y CRC ZIP pendientes de empaquetado; tests Go, race y build **NO EJECUTADOS** (Go local 1.23.2 frente a requisito >=1.24 y dependencias no disponibles). No declarar PASS funcional.
+- **Estado**: X.5 P0 abierto; falta integración del preflight opt-in en arranque de producción, pruebas de procesos independientes/reinicio del servicio y RPC/reorg reales. **No aplicar todavía**.
+
+### Iteraciones 442–444 (acumulativo, sin aplicar)
+
+- **442:** ampliación funcional fail-closed del inspector SQLite de journal firmado: ahora rechaza cualquier historial firmado (incluido resuelto) en claims `received`, `validated`, `queued` y `paused`, porque esos estados pueden volver a la cola de pagos. No se modifican journals ni se retransmite. Se agrega regresión parametrizada para los cuatro estados y se ajusta la aserción de la prueba 426 al mensaje generalizado.
+- **443:** regresión de persistencia de historial firmado resuelto en `validated` tras cerrar y reabrir el archivo SQLite físico; el preflight debe rechazar sin broadcast ni cambio de estado.
+- **444:** regresión de dos conexiones SQLite independientes sobre historial firmado resuelto en `received`; ambas deben rechazar y preservar la evidencia.
+- **Límites:** no se ejecutaron `go test`, `go test -race` ni `go build`: Go 1.23.2 local, módulo >=1.24.0. No declarar pruebas funcionales PASS ni recomendar aplicación. No se certificaron reinicios del servicio real, multiproceso separado, EVM, RPC adversarial o reorg.
+- **Estado:** implementación 26 vigente, acumulativo 422–444 respecto de base completa 421; PhaseX ~70%, X.5 ~88% (estimaciones históricas, sin incremento). P0 X.5 sigue abierto y preflight aún opt-in.
+
+### Iteraciones 445–447 — pruebas reales de frontera multiproceso SQLite (acumulativo 421→447)
+
+- **445:** regresión con subprocesos independientes (`os/exec` + mismo archivo SQLite WAL). Un hijo observa un journal firmado pendiente con recibo RPC ausente y debe rechazar sin retransmitir; un segundo hijo observa la reserva `sending` después de perder el journal, debe rechazar antes de registrar nuevas observaciones. El padre verifica que la evidencia incierta persiste. Se comprueba el conteo de observaciones antes/después del segundo hijo para no confundir la observación legítima de recibo ausente del primer hijo con un efecto de journal corrupto.
+- **446:** regresión de exclusión del lease entre **procesos independientes**. Mientras el padre mantiene el lease, el hijo no debe completar el preflight ni emitir transacciones.
+- **447:** regresión de disponibilidad tras liberación explícita: un nuevo hijo puede adquirir el lease y completar un preflight con inventario vacío, sin broadcast.
+- **Alcance:** estas iteraciones incorporan pruebas, **no cambios productivos** respecto de 444. Son pruebas multiproceso del store y preflight, **no** un reinicio completo del servicio, ni integración EVM real, ni validación de reorg/nonce con múltiples nodos.
+- **Validación:** archivos Go formateados con `gofmt`; ZIP acumulativo respecto de base completa 421. `go test`, `go test -race` y `go build` **no certificados**: Go local 1.23.2 vs `go.mod` 1.24.0, sin toolchain/dependencias descargables en este entorno. No declarar PASS de los nuevos tests.
+- **Estado:** implementación 26 fija; X.5 P0 permanece abierto, preflight opt-in; **no aplicar todavía**. PhaseX ~70%, X.5 ~88% siguen siendo estimaciones históricas.
+
+
+## Iter448-450 — fail-closed diagnostics (2026-11-15)
+
+- **448:** `InspectSendingRecoveryEvidence` rejects nil `*Store` and nil database handles without panicking.
+- **449:** `UnresolvedSignedTransactionCount` rejects nil `*Store` and nil database handles without returning a misleading zero-success count.
+- **450:** regression tests cover both absent-store variants and closed SQLite handles. No broadcast/retry/requeue changes.
+- **Verification:** `gofmt` applied; archive contents/CRC checked. `go test` attempted but unavailable: local Go 1.23.2, module requires Go >= 1.24.0. No PASS assertion for new tests; production deployment not recommended.
+- **Remaining P0:** test with Go 1.24+, full restart, multi-process fencing under load, ambiguous RPC/reorg/nonce, on-chain EVM integration and explicit worker startup wiring. Historical progress estimates remain PhaseX ~70%, X.5 ~88%, not certified.
+
+## Incremental 453 cumulative checkpoint (451–453)
+
+- 451: nil-context rejection in renewing fenced reconciliation and the opt-in confirmed recovery callback, before lease acquisition.
+- 452: nil-context rejection in `InspectSendingRecoveryEvidence` and `UnresolvedSignedTransactionCount`.
+- 453: regression for all four entrypoints, durable sending state and fence availability after invalid input.
+- Internal review rejected a proposed multiple signed-attempts-per-claim scenario because `011_signed_transaction_attempts.sql` enforces `claim_id TEXT PRIMARY KEY`; no impossible test or redundant rule was retained.
+- Validation: gofmt completed; Go tests and race tests **not executed successfully** (local Go 1.23.2, module >=1.24). No claim of PASS.
+- Status: cumulative ZIP relative to complete baseline 421; **do not apply yet**. X.5 P0 and startup integration, restart, nonce, reorg, adversarial RPC, and real EVM acceptance remain open.
+- Historical, unverified estimates unchanged: PhaseX ~70%, X.5 ~88%.
+
+## Iterations 454–456 — worker entrypoint fail-closed (cumulative, not applied)
+
+- **454:** reject nil context at `Worker.Run` and `Worker.processBatch` before ticker, recovery callback, queue reservation or payout send.
+- **455:** reject nil `*Worker` in `validateConfig` before dereference; both worker entrypoints return errors rather than panicking.
+- **456:** regression tests verify nil context, nil receiver and callback-returned cancellation preserve queue and never call sender.
+- **Static verification:** gofmt completed; cumulative delta compared to complete ZIP 421; archive CRC verified during packaging. **Functional validation unavailable**: local Go 1.23.2, module >=1.24.0 (`GOTOOLCHAIN=local go test` fails before compilation). Do not claim Go test/race/build PASS or deploy.
+- **Remaining:** X.5 P0 opt-in production startup integration, full service restart, cross-process runtime, nonces, reorg and adversarial RPC/EVM; X.7, X.4, X.6, X.3, X.1–X.2 and overall acceptance. Historical estimates remain PhaseX 70%, X.5 88%, not independently certified.
+
+## Iter457–459 — replay barriers at queue entrypoints (cumulative 421→459)
+
+- **457:** `Enqueue` now rejects any claim with signed payout history (including resolved attempts), both on received→queued transitions and on idempotent queued calls. Its conditional UPDATE checks journal absence in the same SQLite statement; a historical signature is not fresh payout authorization.
+- **458:** `RecoverReceivedClaims` now checks for signed history in received claims within its existing fenced transaction, rejects inconsistent inventory before updates, and includes a correlated NOT EXISTS guard in the UPDATE.
+- **459:** legacy `DequeueBatch` now rejects signed history in received/validated/queued/paused claims inside the payout reservation transaction, including resolved journals, independently of the opt-in worker preflight.
+- Added regression tests for all three entrypoints and unchanged request status after rejection.
+- These barriers deliberately fail closed; they do not retry, rebroadcast, erase signed evidence or authorize nonce reuse. The worker preflight remains opt-in, so the production startup integration is still pending.
+- **Local validation:** `gofmt` executed; `GOTOOLCHAIN=local go test ... -run TestReplayQueueBarrier` attempted but failed before compilation because local Go is 1.23.2 and go.mod requires 1.24.0. No functional/race PASS is claimed. Archive validation is independent of Go execution.
+
+### Progress reporting — separate implementation and validation (2026-11-15)
+
+The previous 70% PhaseX and 88% X.5 figures are historical planning estimates, not a measured completion score. To avoid incorrectly treating a missing toolchain as zero engineering progress, report separately:
+
+- **Historical baseline:** PhaseX 70%, X.5 88%.
+- **Current estimated static implementation coverage:** PhaseX **72%**, X.5 **90%**. These are engineering estimates based on added recovery safeguards, multiprocess test scenarios and queue replay barriers since 421, **not a measured coverage metric or accepted production completion**. Uncertainty at least ±5 percentage points due to unexecuted tests and unclosed end-to-end criteria.
+- **Verification status of changes since 421:** structural checks only (format and archive integrity); **0% of the new Go regression suite independently certified PASS in this environment**, not 0% code completion. User-reported pre-421 PASS remains a separate historical fact.
+- **Release readiness:** not approved. X.5 P0 startup wiring, restart, RPC ambiguity/reorg/nonce and real EVM acceptance still open. No increase to release-readiness status until executable verification and operational acceptance.
+
+## Iterations 460–462 — transactional enqueue fencing (cumulative 421→462)
+
+- **460:** `Enqueue` acquires a SQLite transaction, checks the live reconciliation fence inside it, then conditionally performs the received→queued update. This closes the check/update interleaving that an unfenced enqueue previously permitted.
+- **461:** idempotent queued lookup and signed-history inspection also execute inside the fenced transaction. A held reconciliation fence rejects all enqueue paths.
+- **462:** reject nil `Store`/DB, nil context and cancelled context before queue operations; added regression tests for held/released lease, idempotent enqueue and invalid inputs.
+- **Safety:** existing journal replay guard remains in place; no automatic retransmission, requeue of signed history, nonce release or evidence deletion.
+- **Validation:** gofmt completed. `GOTOOLCHAIN=local go test ./cmd/scavium-faucet/internal/store/sqlite -run TestEnqueueFence -count=1` failed before compilation because Go 1.23.2 is installed and `go.mod` requires >=1.24. No Go test/race/build PASS claimed. Cumulative archive is relative to complete user ZIP 421; **do not apply yet**.
+- **Progress:** historical 70% PhaseX / 88% X.5; estimated current static implementation **73% PhaseX / 91% X.5** (±5 points, not measured). Validation of new regression suite since 421 is not certified; track separately from implementation coverage.
+- **Remaining:** X.5 P0 production startup wiring, full restart, multiprocess service integration, ambiguous RPC, nonces, reorg and real EVM; X.7/X.4/X.6/X.3/X.1–X.2 and acceptance.
+
+## Iterations 463–465 — defensive queue entrypoint validation (cumulative 421→465)
+
+- **463:** `RecoverReceivedClaims` explicitly rejects a nil store, absent DB and nil context before accessing the context or opening a recovery transaction; cancelled contexts remain rejected.
+- **464:** `DequeueBatch` performs the same fail-closed checks before any reservation operation, including before its zero-batch fast path; a cancelled context cannot silently succeed.
+- **465:** regression tests exercise invalid receivers, DB handles, contexts, cancellation, zero batch and preservation of both received and queued claim states after invalid calls.
+- **No automatic retry or broadcast** introduced; these guards do not replace the reconciliation lease, signed-journal replay barriers or transaction fencing.
+- **Verification:** gofmt completed; `GOTOOLCHAIN=local go test` attempted and blocked before compilation because Go 1.23.2 < required 1.24.0. No functional PASS claimed. ZIP CRC and base-421 diff verified separately.
+- **Current estimated implementation:** PhaseX **73%**, X.5 **91%** (±5 points); this hardening does not justify a whole-point increase. **Validation:** no new Go tests certified PASS here. Historical baseline 70% / 88%. Release not approved.
+- **Outstanding P0:** wire preflight into production startup, full restart, nonce/reorg/RPC ambiguity, independent-process end-to-end and real EVM acceptance; other PhaseX areas remain open.
+
+
+### Iteraciones 466–468 — protección de entrypoints de mutación (acumulativo)
+
+- **466:** `DequeueOneForPayout` rechaza store nulo/sin DB, contexto nulo y contexto cancelado antes del bucle de reintentos SQLite.
+- **467:** `ReleaseUnsentClaim` aplica los mismos controles antes de intentar liberar una reserva.
+- **468:** `Fail` aplica los mismos controles antes de intentar reencolar o fallar un claim; prueba tabular `payout_mutation_entrypoint_guards_iter468_test.go`.
+- Estas son defensas de entradas inválidas; no habilitan retransmisión, no sustituyen pruebas de restart/EVM, ni cierran X.5.
+- **Validación:** gofmt y ZIP/CRC; pruebas Go y race no ejecutadas satisfactoriamente en este entorno (Go 1.23.2 vs requisito Go 1.24).
+- **Estimación técnica:** PhaseX 73% (27% pendiente); X.5 91% (9% pendiente), independiente de validación.
+
+## Incremental 471 (accumulated from 421)
+
+Iterations 469–471 implement background failure supervision: unexpected worker/watcher exit now cancels the app and is surfaced to `main`, which shuts down HTTP and exits nonzero. Regression tests cover failures and ordinary cancellation. Static gofmt and ZIP checks only; Go 1.24+ tests remain required. Implementation estimates: PhaseX 74%, X.5 92% (approximate, not validated production readiness). Do not apply to production before tests and operational review.
+
+## Incremental 474 — production live recovery binding (iterations 472–474)
+
+- Iter472: the production live worker opts into the canonical signed-attempt recovery preflight before each batch; dry-run is unchanged.
+- Iter473: the live worker startup path runs a fenced, renewable preflight after the existing startup integrity checks and before launching the worker. Startup fails closed on error.
+- Iter474: binding contract and empty-journal/repeated-pass tests, fresh random lease owner per binding, bounded scan.
+- Estimated functional implementation: PhaseX **75%** (25% remaining), X.5 **94%** (6% remaining). These are engineering estimates, not measured test coverage; historic reference 70%/88%.
+- Validation: gofmt and ZIP CRC verified; Go tests/race/build not certified because installed Go 1.23.2 is below module Go 1.24.0. EVM fault injection and restart acceptance remain open. **Do not apply to production yet.**
+
+## Incremental 477 (internal iterations 475–477)
+
+- Removed the unfenced live startup reconciliation pass that ran before the renewable reconciliation lease.
+- Centralized live startup recovery: enabled worker uses canonical fenced/renewing preflight; disabled worker performs read-only SQLite inventory and unresolved-journal checks, blocking ambiguous evidence.
+- Added startup regression tests and updated stale documentation about the preflight wiring.
+- Estimated functional progress: PhaseX 76%, X.5 95% (estimates, not automated coverage). Go build/test/race remain unverified because local Go 1.23.2 is below the module's Go 1.24 minimum. No production application recommended yet.
+
+## Incremental 480 (internal iterations 478–480)
+
+- **478:** production worker's canonical signed-journal preflight now rechecks before **every subsequent payout reservation within a batch**, rather than trusting one batch-level inspection for multiple broadcasts. Errors and cancellation prevent the next reservation; no uncertain broadcast is retried.
+- **479:** added multi-claim regression tests for second-preflight failure, all-reservation checks and cancellation; older per-batch tests now explicitly use a single-claim batch.
+- **480:** reviewed cumulative change, release gates and operator documentation in `impl26-iter480-per-reservation-canonical-preflight.md`.
+- **Estimated functional progress:** PhaseX **77%** (23% remaining), X.5 **96%** (4% remaining); historical 70%/88%. Estimates ±5 percentage points, not automatically measured.
+- **Validation:** gofmt and ZIP CRC; Go test/build/race and EVM acceptance **not certified** because local Go 1.23.2 is below module requirement Go 1.24.0. **Do not apply to production yet.**
+
+## Incremental 483 — payout acknowledgement fencing (481–483)
+
+- **481:** `Store.Ack` now checks active/corrupt reconciliation fencing inside its write transaction and rejects invalid store/context before mutation.
+- **482:** `Store.Ack` compares the supplied hash against **all** signed attempt history, including resolved entries, rather than only unresolved attempts.
+- **483:** Added regression tests for lease blocking/release, resolved-hash mismatch, cancellation, nil entrypoints, and missing claims. See `impl26-iter483-ack-fence-history.md`.
+- **Validation:** gofmt and cumulative ZIP structural checks only. Go 1.23.2 cannot execute this module requiring Go >=1.24; full/race/EVM tests remain outstanding.
+- **Estimated implementation:** PhaseX **78%** (22% remaining); X.5 **96%** (4% remaining). Historical reference: PhaseX 70%, X.5 88%. Estimates are engineering judgment, not test coverage; independent verification remains incomplete.
+
+## Incremental 486 — revalidation after received-claim repair (484–486)
+
+- **484:** When `RecoverReceivedClaims` transitions received claims to queued, the worker reruns canonical preflight **before the first payout reservation**. The initial preflight alone is not an authorization after an intervening queue repair. Errors or cancellation fail closed.
+- **485:** Added success/failure regression tests for the post-repair recheck, ensuring no claim is sent if evidence changes after recovery.
+- **486:** Added recovery count contract validation (negative or exceeding requested batch), cancellation regression, and cumulative packaging review. The callback remains opt-in in generic workers and configured for the live production worker.
+- **Estimated functional implementation:** PhaseX **79%** (21% remaining); X.5 **96%** (4% remaining). Historical reference 70%/88%. These are estimates, not measured test coverage.
+- **Validation:** `gofmt`, patch integrity and ZIP CRC; Go tests/build/race remain unverified due to local Go 1.23.2 versus module Go 1.24.0. Live EVM restart/reorg/RPC-failure acceptance remains open. **Do not apply to production yet.**
+
+## Incremental 489 — sender error with broadcast evidence (487–489)
+
+- **487:** A nonzero transaction hash returned alongside a sender error is ambiguous broadcast evidence even if the error lacks a recognized uncertainty wrapper. The worker retains `sending` and stops instead of calling `Fail`.
+- **488:** Cancellation observed after `Send` makes an unclassified sender error uncertain; the worker stops without requeue or next payout.
+- **489:** Added regression tests for both scenarios and nil recovery-builder receiver; see `impl26-iter489-sender-error-evidence.md`.
+- **Estimated functional implementation:** PhaseX **79%** (21% remaining); X.5 **96%** (4% remaining). Historic reference 70%/88%. Estimates reflect implementation, not verified test coverage.
+- **Validation:** formatting and cumulative ZIP integrity only; Go 1.23.2 cannot run module requiring Go >=1.24. Full tests/race/build and EVM acceptance remain outstanding. **Do not apply to production yet.**
+
+## Iterations 490–492 (cumulative, based on full 421)
+
+- Worker detects typed-nil queue/sender interface implementations before startup or payout processing.
+- Post-reservation guard rejects invalid claim identity, recipient, amount and ERC20 routing before any sender invocation; malformed reserved claims remain held for investigation rather than being retried.
+- Added table-driven regression tests for typed-nil dependencies and malformed reservations.
+- Go tests/race/build/EVM remain **unverified** in this environment (Go 1.23.2 vs go.mod 1.24.0). No recommendation to apply to production.
+- Estimated functional progress **PhaseX 79%, X.5 96%**, unchanged; remaining work includes live restart, ambiguous RPC, reorg, nonce and EVM acceptance, plus X.7/X.4/X.6/X.3/X.1–X.2.
+
+## Increment 495 (cumulative against 421) — production sender outcome contract
+
+Internal iterations 493–495 strengthen the production worker's fail-closed classification: any sender error while confirmed canonical recovery is configured retains the claim in `sending` for investigation, even without a hash; success without a transaction hash is also rejected before `Ack`. Existing preflight test doubles were aligned with the nonzero-hash production sender contract, and three focused tests were added. See `impl26-iter495-production-sender-outcomes.md`.
+
+**Estimated functional progress:** PhaseX 80% (20% remaining); X.5 97% (3% remaining). Historical baseline PhaseX 70%, X.5 88%. These are engineering estimates, not measured test coverage. **Validation status:** new cumulative changes not Go-test-certified because Go 1.23.2 is installed while the module requires Go >=1.24.0. Outstanding X.5: end-to-end restart/recovery, uncertain RPC and nonce cases, reorg scenarios, race/build tests, and EVM acceptance. Other PhaseX areas X.7, X.4, X.6, X.3, X.1–X.2 remain open. **Do not apply to production yet.**
+
+## Iteraciones 496–498 — Reserva con historial de transacción y metadatos ERC20
+
+- Se rechaza antes del sender cualquier claim reservado que ya traiga `Transaction`, aun con hash vacío; no se confirma ni reencola.
+- Se rechazan decimales ERC20 fuera de 0–255; prueba de regresión tabular en `worker_reservation_existing_tx_iter498_test.go`.
+- `gofmt` y CRC ZIP verificados; Go tests/race/build bloqueados por toolchain 1.23.2 (módulo 1.24).
+- Avance estimado: PhaseX 80% (20% pendiente), X.5 97% (3% pendiente); estimaciones de implementación, no cobertura certificada.
+
+### Iterations 502–504 — pending nonce and overflow
+
+Corrected sender nonce seeding to prefer `PendingNonceAt` when available (production client supports it) instead of latest confirmed `NonceAt`, avoiding accidental nonce reuse against unmined payments. Pending RPC failures fail closed. Added overflow and context checks and regression tests. Validation still blocked by local Go 1.23.2 (module requires >=1.24). Estimated PhaseX 80%, X.5 97% remain unchanged pending executable acceptance.
+
+### Iterations 505–507 — sender economic boundary
+
+- 505: reject blank claim identity before RPC/nonce/signing.
+- 506: fail closed when native transfer value plus gas exceeds uint256.
+- 507: fail closed when ERC20 gas cost exceeds uint256; add regression tests for all three paths.
+- `gofmt` and cumulative ZIP structural verification performed. Go tests blocked by local Go 1.23.2 (module requires Go 1.24+). No runtime PASS claim. Functional estimates unchanged: PhaseX 80%, X.5 97%.
+
+## Iterations 508–510 — live sender durable preflight
+
+Production now requires a signed-transaction journal and pending nonce capability before payout submission. Strict mode is configured at app startup after the durable journal is attached; nonce reset preserves the requirement. New focused regression tests were added but cannot be certified without Go 1.24+. Estimated functional progress remains PhaseX 80%, X.5 97%; operational acceptance pending.
+
+### Iterations 511–513 — signer / nonce account boundary
+
+- 511: reject a changed signer account that differs from the nonce manager's bound account, and reject a zero faucet address before RPC/nonce reservation.
+- 512: reject malformed RPC balances larger than `uint256` before nonce reservation.
+- 513: regression tests for changed signer identity, invalid balance and stable identity; cumulative ZIP packaging.
+- Estimates remain **PhaseX 80% / X.5 97%**. These are functional estimates, not test coverage. Go 1.24+ tests, race and EVM acceptance remain pending.
+
+## Iterations 514–516 — live pending-nonce freshness
+
+- 514: production nonce manager refreshes pending RPC state on each reservation, adopting higher externally consumed nonces instead of blindly incrementing its initial seed.
+- 515: stale pending RPC results cannot lower the locally reserved nonce, avoiding duplicate reservations on a lagging endpoint.
+- 516: added tests for external nonce consumption, stale RPC observations, RPC failure after seeding, and concurrent reservation uniqueness; documented the remaining distributed-writer limitation.
+- Functional estimate unchanged: PhaseX **80%** (20% pending), X.5 **97%** (3% pending). These are estimates, not certified test coverage. Go >=1.24 tests, race, build and EVM acceptance remain pending. Do not apply to production.
+
+## Iterations 517–519 — strict nonce Reset high-water preservation
+
+- **517:** strict live nonce refresh after `Reset` no longer replaces a higher locally allocated nonce with a stale lower RPC pending value. This prevents nonce reuse within the same process following a safe pre-broadcast failure and a lagging pending endpoint.
+- **518:** switching an already-used nonce manager into strict pending mode retains allocated high-water reservations.
+- **519:** regression tests cover strict Reset, mode switch, pending RPC outage and recovery, and external nonce advancement. Non-live compatibility retains legacy re-seeding behavior.
+- **Limit:** this in-memory protection is not restart persistence or a distributed nonce lease. Signed journal, startup reconciliation and single-writer rules remain necessary. Go >=1.24 tests, race/build and EVM acceptance remain unverified. Estimates unchanged: PhaseX **80%** (20% remaining), X.5 **97%** (3% remaining). Do not deploy yet.
+
+## Iterations 520–522 — sender identity snapshot
+
+- 520: moved sender lock before account snapshot and used the captured signer account for balance, signature recovery, durable journal and returned transaction, avoiding mixed identities during a single send.
+- 521: added a changing-signer regression fixture to check valid initial signing and fail-closed subsequent account mismatch.
+- 522: added normal payout identity/value regression and cumulative documentation.
+- Functional estimates unchanged: PhaseX 80%, X.5 97%; these are not test coverage metrics. Go test/build/race and EVM acceptance remain blocked/unverified with Go 1.23.2 in this environment.
+
+## Iterations 523–525: safe pre-broadcast nonce rollback
+
+The live nonce high-water introduced in iterations 517–519 could create a nonce gap after a definitely unbroadcast local signing failure. A narrowly scoped `ReleaseUnbroadcast` now rolls back only the last reservation, and only before durable journaling or RPC submission. Signed-journal write failures and uncertain broadcasts retain fail-closed behavior. Added three regression tests. PhaseX general remains 80% and X.5 remains 97% until Go 1.24+ tests and integration are executed.
+
+## Iterations 526–528 — ambiguous journal commit fail-stop
+
+- 526: a failed signed-journal write is treated as ambiguous persistence, not proof of rollback; the sender latches a blocking error and preserves its nonce reservation.
+- 527: a journal replacement or nonce manager reset cannot bypass the sender's in-memory fail-stop; only a new sender after canonical operator reconciliation may resume.
+- 528: regression coverage for uncertain journal commits, error wrapping, latch persistence and successful durable sends; documentation and cumulative package.
+- Remaining: Go >= 1.24 build/test/race and live EVM restart/reorg acceptance. Functional estimates unchanged at PhaseX 80%, X.5 97%. Do not apply to production until verified.
+
+## Iterations 529–531 — sender configuration immutability
+
+- 529: `SetJournal` is serialized and cannot replace the signed-attempt journal after any send enters the sender lock, protecting evidence continuity.
+- 530: `RequireDurableLiveSafety` is serialized and frozen after send entry; a sender initially rejected for missing journal must be rebuilt after reconciliation, not patched live.
+- 531: regression coverage for successful journal continuity, fail-closed missing journal, and concurrent attempts to reconfigure a journal-blocked sender.
+- Validation: gofmt and cumulative ZIP verification only. Go 1.23.2 cannot compile this Go >=1.24 module. Functional estimates remain PhaseX **80%**, X.5 **97%**. **Do not deploy** before test/race/build and EVM acceptance.
+
+### Iterations 532–534 — blocked sender precedence and post-journal cancellation
+
+- Blocked sender checks run before calling external signer address providers.
+- A cancelled context after successful signed journal preparation is fail-stopped
+  without invoking the broadcast RPC or releasing the reserved nonce.
+- Added regression tests and `impl26-iter534-postjournal-cancel-failstop.md`.
+- Go execution and race tests remain unverified until Go 1.24+ is available.
+
+### Iterations 535–537 — immutable payment inputs and typed-nil journal
+
+- Iter535: copy caller-owned `Claim.AmountWei` before RPC preflight; use the snapshot for signed ETH/ERC20 payload, balance requirement and returned transaction.
+- Iter536: isolate RPC gas-price objects from mutable provider state before constructing the signed transaction.
+- Iter537: typed-nil signed journals cannot panic or bypass mandatory live durability; regression tests added.
+- Go 1.24+ build, tests, race and live EVM acceptance are **still pending**. No production application recommended.
+
+### Incrementals 538-540: gas-policy snapshot and dry-run isolation
+
+- 538: capture minimum gas-price policy before RPC callbacks; regression test for externally mutated policy pointer.
+- 539: copy the returned dry-run payment amount; prevent caller-owned pointer aliasing.
+- 540: reject invalid dry-run contexts, receivers and amounts; add regression coverage.
+- Go tests remain unexecuted in the available Go 1.23.2 environment (go.mod requires 1.24+); no functional PASS is claimed.
+
+### Iterations 541–543 — policy ownership and simulation parity
+- `NewEthSender` detaches its minimum gas price from caller-owned `big.Int` storage.
+- `DryRunSender` rejects malformed claim identity, recipient, token type and ERC20 metadata instead of falsely reporting a successful simulated payout.
+- Regression tests and focused technical note: `impl26-iter543-sender-policy-dryrun-parity.md`.
+- Pending: execute Go 1.24+ test/race/build and EVM acceptance; restart reconciliation and single-writer remain open.
+
+### Incrementals 544–546 — pre-journal chain recheck
+
+Revalidate the RPC chain ID immediately after signing and before durable signed-attempt persistence. A network switch during signer execution now rejects the payout before journaling or broadcast, and safely releases the latest unbroadcast nonce reservation. Regression cases cover mid-signing RPC failover, recovery after restoration, and the stable-network path. Formatting and cumulative ZIP checks are structural only; Go 1.24+ test/race/build and EVM acceptance remain pending.
+
+### Iterations 547-549 — Post-journal RPC chain fence
+
+A successful signed-journal preparation is followed by another chain-ID check before broadcasting. Failure latches the sender without releasing the nonce, because durable signed evidence already exists. Regression tests cover network switching during journal I/O, restoration without bypassing the latch, and stable-network sending. Go test/build/race and live EVM acceptance remain unverified in the Go 1.23.2 execution environment; see `impl26-iter549-postjournal-chain-fence.md`.
+
+### Iterations 550-552: typed-nil startup recovery RPC boundary
+
+The live startup/recovery callback now rejects typed-nil chain client
+interfaces before canonical capability assertions or RPC access. Tests cover
+both worker modes and a valid empty-journal startup. Go tests are not
+certified in the available Go 1.23.2 environment; acceptance remains open.
+
+### Iterations 553–555: live recovery chain configuration guard
+
+Added a fail-closed positive Chain ID configuration check in the live canonical recovery callback, plus regression cases for invalid IDs and a valid empty-journal startup. This does not establish cross-process single-writer guarantees or constitute an executed Go/EVM acceptance result. See `impl26-iter555-recovery-chain-config-and-closure.md`.
+
+## Iteraciones 556-558: validacion RPC y configuracion de recuperacion
+
+`ValidateChainID` ahora falla antes de invocar clientes RPC nulos/typed-nil, contextos invalidos o Chain ID esperado no positivo; una cancelacion durante el RPC tampoco autoriza el resultado. `liveStartupRecovery475` exige Chain ID y confirmaciones positivos aun con el worker deshabilitado. Pruebas de regresion incorporadas, ejecucion Go y race pendientes de toolchain >=1.24. No se certifica emisor unico ni recuperacion EVM integral.
+
+### Iterations 559–561 — RPC endpoint selection lifecycle
+
+Selection now rejects invalid context/chain ID/factory before dialing; cancellation during factory work closes any returned connection and stops fallback; a factory returning a client together with an error closes that client; typed-nil client results are handled without panic and may fall back to a valid secondary. Five regression tests were added in `rpc_selection_iter561_test.go`. Go execution and EVM acceptance remain pending (local Go 1.23.2, module requires >=1.24.0). Cross-process sender exclusivity and durable restart recovery remain open.
+
+## Iterations 562–564 — cancelled reconciliation evidence
+- Reject late receipt `NotFound` after cancellation and typed-nil/oversized inspection inputs.
+- Reject late height and canonical-header evidence after cancellation.
+- Reject nil/cancelled context and typed-nil client at persisted payout inspection boundary.
+- Add regression tests; execution still requires Go >= 1.24. No replay or retry permission introduced.
+
+## Iterations 565–567 — persisted receipt second observation
+
+Read-only persisted payout inspection now rechecks receipt identity, block, and execution status after its canonical-header recheck. A missing/changed/error response or cancellation fails closed; no automatic retry/requeue/broadcast. Three regression tests added in `persisted_receipt_recheck_iter567_test.go`. Structural review only: Go 1.24+ execution and EVM acceptance still outstanding.
+
+## Iterations 568–570 — final evidence fence
+
+`InspectPersistedPayout` now compares gas usage across receipt observations, revalidates Chain ID after the second receipt, and rechecks the canonical header after that receipt. Added deterministic regression scenarios in `persisted_final_evidence_iter570_test.go`. Tests cannot be executed in the current Go 1.23.2 environment (go.mod requires Go >=1.24). No distributed sender exclusivity is claimed.
+
+### Iterations 571-573 — final chain-height confirmation fence
+- 571: re-read the chain tip after final receipt/header validation; fail closed on cancellation, RPC errors, or height below the receipt.
+- 572: reject a decrease in confirmation depth; recompute the returned confirmation count and resolution flags from the final tip.
+- 573: regression tests for stable/advanced/regressed tips, RPC errors, and late cancellation. Execution remains blocked by Go 1.23.2 vs required Go 1.24+.
+- Pending: cross-process sender exclusivity, restart recovery, canonical/reorg acceptance, build/race/EVM validation.
+
+## Iterations 574–576 — confirmation arithmetic and cancellation
+
+Guard uint64 inclusive confirmation depth overflow in both signed inspection and persisted final-tip recheck; check cancellation before returning persisted evidence. Added regression tests in `confirmation_overflow_iter576_test.go`. These are static changes until Go >=1.24 test execution is available; no operational certification.
+
+## Iterations 577–579 — post-height RPC evidence fence
+
+Added a final chain-identity check and canonical header verification after the last confirmation-height query, with stable, late network-switch, and late reorg regression cases. See `impl26-iter579-post-height-evidence-fence.md`. Tests remain unexecuted in the local Go 1.23.2 environment (module requires Go >=1.24); no runtime certification or single-writer claim is made.
+
+## Iterations 580–582 — Linux single-database live process exclusivity
+An OS-held non-expiring `flock` now protects live application initialization, startup recovery, and the sender/watcher lifetime for one local SQLite database path. Startup fails closed on contention and non-Linux; a timed-out shutdown retains the lock until process exit. Cross-process contention tests were added. This is not yet a distributed or signer-global exclusivity guarantee. Tests remain unexecuted pending Go >=1.24. See `impl26-iter582-live-sender-process-exclusivity.md`.
+
+### Iterations 583-585: live sender lock alias hardening
+
+Linux process lock canonicalizes directory and existing database symlinks, rejects SQLite URI/memory paths, opens the lock file with `O_NOFOLLOW`, and checks lock inode identity after `flock`. Regression tests added for alias contention and invalid lock paths. Static implementation only; Go 1.24+ execution and distributed/signer-wide exclusivity remain pending. See `impl26-iter585-live-lock-alias-hardening.md`.
+
+## Iterations 586-588 — host-local signer identity guard
+
+Live startup now obtains a second Linux advisory lock keyed by chain ID and derived signer address, before SQLite open and startup reconciliation. It is held until shutdown completion, with fail-closed startup on invalid keys, unsafe lock directory or contention. Regression tests added. Scope is one host/OS user/HOME; cross-host/distributed fencing, crash-recovery acceptance and Go >=1.24 execution remain pending.
+
+## Iterations 589–591 — Linux lock inode hardening
+
+The SQLite and signer-identity locks now reject unsafe inode ownership, mode and hardlink count before and after `flock`; SQLite lock pathname verification uses `Lstat`. Regression tests cover hardlinks and permissions. Pending: Go >=1.24 tests, race/build, multi-host exclusivity, persistent recovery and EVM acceptance. This is not a distributed lock.
+
+## Iterations 592–594 — restart inventory gate
+
+- Live enabled startup rechecks persistent sending inventory after canonical fenced recovery; unresolved reservations block worker activation.
+- Regression coverage includes read-only gate inputs and three physical SQLite reopen cycles for canonical success and missing-receipt ambiguity.
+- Source formatted; Go execution blocked by available Go 1.23.2 (go.mod requires >= 1.24). No claim of passing tests or EVM acceptance.
+
+## Iterations 595–597 — orphan signed-attempt startup fence
+
+Post-recovery live startup now rejects unresolved signed journal entries even if no `sending` reservation exists. Added regression for an inconsistent confirmed request with unresolved signed evidence, including SQLite restart persistence. This is read-only fail-closed behavior, not automatic replay. Execution of Go tests remains required.
+
+### Iterations 598–600 — disabled startup parity and restart regression repair
+
+Disabled live startup now invokes the full read-only recovery inventory gate used by enabled startup, rather than only checking two counts. Regression added for detached signed journal when the worker is disabled. Existing orphan restart regression now uses valid RFC3339 timestamps and closes its store exactly once before reopening. Verification remains structural until Go >= 1.24 tests and EVM acceptance run.
+
+## Incremental 603 — lock continuity (601–603)
+
+The Linux live sender and signer locks now retain their lock pathname and verify inode identity, owner/mode/link count before store opening and at both sides of each live worker recovery preflight. A lost lock pathname fails closed. Linux regression tests exercise unlink/replacement and permission drift. This is a local detection fence, not distributed exclusivity or a guarantee against a race after the preflight. Go tests remain unexecuted pending Go >=1.24.
+
+### Iterations 604–606 — hardlink alias and startup recovery lock continuity
+
+Live SQLite paths now reject pre-existing hardlink aliases and non-regular files before acquiring a pathname lock; startup re-verifies signer and database lock identity after canonical recovery. Linux regression cases cover alias rejection and valid single-link databases. `gofmt` performed; Go 1.24+ tests/race/EVM acceptance still required. These checks do not replace distributed fencing or prevent all filesystem TOCTOU races.
+
+## Iterations 607–609: database inode continuity
+
+Added post-open SQLite inode binding and pre/post recovery verification, including worker-cycle checks, hardlink/path replacement detection, non-Linux conservative stubs, and regression scenarios. See `impl26-iter609-database-inode-continuity.md`. Go 1.24+ execution and EVM acceptance remain outstanding; these are not certified tests.
+
+## Iterations 610–612 — watcher live ownership
+
+The live receipt watcher now verifies local signer lock, SQLite lock and pinned database inode at start, before each polling cycle and immediately before terminal SQLite transitions. This closes a gap where the worker had lock continuity checks but the independent watcher could continue terminal writes after local lock loss. Added focused watcher guard regression tests (not executed due Go toolchain mismatch). Distributed fencing and TOCTOU windows remain open.
+
+## Incremental 615 (613–615)
+
+- Watcher ownership loss inside receipt and stuck batches now propagates to `Run` as an error; avoids silently continuing polling after a detected loss.
+- Ownership is checked before each pending receipt and each diagnostic stuck record.
+- Added deterministic regression tests for fail-stop propagation. These tests remain unexecuted due to Go 1.23.2 versus project minimum Go 1.24.0.
+- No automatic requeue, rebroadcast, or nonce reuse. Distributed locking and end-to-end crash/reorg acceptance remain P0.
+
+## Iteraciones 616-618 - errores del store del watcher
+
+Las lecturas fallidas de pendientes o reservas atascadas y las escrituras terminales fallidas ahora se propagan como error al supervisor. Evita que el watcher continue ciclos despues de un fallo de persistencia cuyo resultado puede ser ambiguo. Pruebas de regresion agregadas, no ejecutadas por falta de Go >=1.24.
+
+## Incremental 619–621 — watcher inventory fail-stop
+
+Watcher rejects duplicate/invalid claim IDs and transaction hashes in each pending batch before any receipt RPC; rejects invalid/duplicate stuck IDs; rechecks live ownership immediately after store reads. Regression tests added. Batch-scoped validation only; distributed coordination and executed Go/EVM acceptance remain pending.
+
+## Iterations 622–624 — persisted transaction evidence and atomic terminal updates
+
+Strict 32-byte hex and sent-status checks on SQLite watcher pending inventory; terminal confirmation/reversion require exactly one matching sent transaction row and roll back request status otherwise. Added `watcher_integrity_iter624_test.go` and `impl26-iter624-watcher-sqlite-terminal-atomicity.md`. Go >=1.24 test execution remains outstanding.
+
+### Iterations 625–627 — Global sent inventory fail-stop
+
+Before paginated receipt inspection, `ListPendingTransactions` checks all `sent` claims for exactly one `sent` transaction, including claims omitted by the JOIN or beyond the page limit. Pending results are ordered by transaction ID. Added `watcher_global_inventory_iter627_test.go` and `impl26-iter627-global-sent-inventory.md`. This is not distributed fencing and requires Go 1.24+ execution/acceptance.
+
+## Iterations 628-630 — cross-page pending EVM evidence
+
+Added global checks for duplicate transaction hashes among different `sent` claims and disagreement between persisted transaction hashes and signed-attempt journal hashes, prior to limited watcher pagination. Added three regression tests and `impl26-iter630-cross-page-hash-journal-consistency.md`. Structural checks only; Go >= 1.24 tests and integration acceptance remain pending.
+
+### Iterations 631–633 — consistent pending inventory snapshot and global hash checks
+
+`ListPendingTransactions` now uses a single SQLite read transaction for global inventory checks and page retrieval, and rejects malformed/zero sent transaction hashes across the full inventory before pagination. Regression cases cover malformed hashes outside the selected page and valid hexadecimal casing. The snapshot ends before watcher RPC inspection; distributed signer ownership and crash/reorg acceptance are still pending. Go 1.24+ tests must be executed before acceptance.
+
+### Iterations 634–636: restart-safe orphan inventory validation
+
+Added fail-closed detection of `sent` transaction rows without matching `sent` requests inside the existing SQLite read snapshot; added persistent SQLite close/reopen regression scenarios for orphan, missing transaction, corrupt hash, signed-journal mismatch and valid inventory. See `impl26-iter636-restart-orphan-inventory.md`. Tests are authored but not executed here (installed Go 1.23.2; module requires Go 1.24+). Distributed signer exclusion and end-to-end EVM recovery acceptance remain open.
+
+### Iterations 637–639 — terminal journal commit fence
+
+Terminal confirmation and revert transitions now revalidate signed-journal/transaction hash agreement within the SQLite write transaction; mismatches roll back both request and transaction status changes. Persistent reopen and valid legacy/matching-journal regression fixtures added. This is not yet a compare-and-swap against the hash returned by the watcher RPC; see `impl26-iter639-terminal-journal-commit-fence.md`. Go >=1.24 execution remains outstanding.
+
+### Incremental 642 — receipt-bound terminal transitions
+
+The watcher now supplies the canonical receipt hash to SQLite's atomic terminal update, preventing a stale watcher snapshot from finalizing a different persisted transaction. Production requires the hash-bound interface; regression tests include disk reopen and both receipt outcomes. See `impl26-iter642-receipt-bound-terminal-fence.md`. Go >=1.24 execution, multi-host fencing and EVM integration remain P0.
+
+### Iterations 643–645: terminal transaction cardinality
+
+Receipt-bound and legacy terminal transitions now reject claims with multiple transaction records even when only one is `sent`. A persistent SQLite restart regression covers four terminal paths. See `impl26-iter645-terminal-transaction-cardinality.md`. Go compilation and tests remain unverified in the current toolchain environment.
+
+### Iterations 646–648 — malformed signed-journal hashes
+Added global pending-inventory validation for signed-attempt hash syntax and zero hash, terminal transaction checks of both journal and persisted transaction hashes, and persisted-restart regression scenarios. See `impl26-iter648-signed-journal-hash-validation.md`. Runtime tests remain required on Go >= 1.24.
+
+### Iterations 649–651 — unresolved signed journal sent-state fence
+
+Added full-snapshot rejection of sent requests with unresolved signed attempts, a write-transaction terminal fence against unresolved attempts for receipt-bound and legacy methods, and persistent SQLite restart regressions for off-page anomalies and four terminal operations. No automatic retry, nonce reuse or reconciliation side effects. Tests require Go >=1.24; no runtime test PASS claimed in this environment. See `impl26-iter651-unresolved-sent-journal-fence.md`.
+
+### Iterations 652–654: cryptographic verification of direct signed-attempt operator reads
+
+`SignedTransactionAttempt` now validates the full durable EVM evidence (SQLite storage classes, nonce, chain, sender, signed bytes and cryptographic signature) using the shared `validateStoredSignedAttempt` routine, rather than returning bytes after only checking hash syntax. Persistent restart regressions are in `signed_attempt_lookup_iter654_test.go`. Details: `impl26-iter654-operator-signed-evidence.md`. The tests still require execution under Go >=1.24; this does not authorize live payouts.
+
+## Iterations 655–657 — SQLite signed journal metadata fail-stop
+
+See `impl26-iter657-journal-metadata-failstop.md`. Watcher inventory now checks storage classes of persisted transaction/journal hashes and signed journal metadata across all sent claims, while terminal transitions repeat metadata checks inside their write transaction. Added restart/rollback regression tests. Not yet executed under Go >= 1.24; no production acceptance implied.
+
+## Iterations 658–660 — SQLite temporal and orphan inventory integrity
+
+- Orphan sent transaction validation now catches a parent request with SQL NULL status.
+- Global watcher inventory and terminal writes reject blank or non-parseable TEXT signed-journal timestamps, including evidence outside LIMIT.
+- Added restart-oriented regression scenarios. Tests require Go >=1.24 and are not claimed executed here.
+- Details: `impl26-iter660-temporal-orphan-inventory.md`.
+
+## Iterations 661–663: sent journal cryptographic validation
+
+The watcher now validates actual signed EVM bytes for all sent journals inside the inventory read snapshot, before pagination. Terminal writes revalidate inside the write transaction. Restart regressions cover corrupt bytes/nonce/chain and valid evidence. No automated rebroadcast. Go 1.24+ tests and EVM acceptance remain required; estimated PhaseX 82%, X.5 97% unchanged.
+
+### Iterations 664-666 — cryptographic watcher regression fixture compatibility
+
+Positive legacy watcher tests 630/639/648/651 updated to use authentic signed Ethereum transactions where newer 661/662 fences require them. Terminal mismatch test 639 now first persists a valid journal before corrupting the transaction row. New persistent positive restart/receipt-bound confirmation test 666. See `impl26-iter666-cryptographic-fixture-compatibility.md`. Go >=1.24 tests and race remain unexecuted in this environment.
+
+### Iterations 667–669 — watcher RPC fail-stop
+
+Distinguishes `ethereum.NotFound` from actual receipt RPC errors; propagates head/header/receipt recheck RPC failures rather than treating them as benign missing confirmations. Added regression coverage for initial and recheck RPC failures; updated fake to use the canonical NotFound sentinel. Go tests/race/build blocked by Go 1.23.2 vs required 1.24+. PhaseX 82%, X.5 97%; not production approved.
+
+### Incremental 670–672 — watcher RPC cancellation and ambiguous receipt fence
+
+- Iter670: late cancellation checked immediately after initial block height and receipt lookups, including `ethereum.NotFound`.
+- Iter671: cancellation checked immediately after both canonical header reads, receipt recheck and final block height read.
+- Iter672: reject `(nil, nil)` receipts on initial and repeat lookup; add regression tests covering all seven RPC cancellation boundaries and both nil receipt cases. No retry or rebroadcast.
+- Local Go 1.23.2 cannot execute tests requiring Go 1.24+; acceptance remains blocked. General 82%, EVM X.5 97% (unchanged estimates).
+
+## Incrementals 673–675 — malformed watcher RPC evidence
+
+Receipt block-number/hash structural anomalies, missing canonical header RPC capability, malformed initial/recheck canonical headers and unsupported receipt status now fail-stop rather than silently skip. Legitimate canonical reorg mismatches still defer terminal updates. Cancellation propagation before terminal writes was strengthened. New watcher RPC regression tests cover malformed and canonical reorg paths. `gofmt` executed; Go test/race/build blocked by Go 1.23.2 versus required 1.24.0. Cumulative ZIP verified; no production acceptance claimed. PhaseX 82%, X.5 97%.
+
+## Incremental 678 — receipt validation before depth and at recheck
+
+Internal passes 676–678: validate receipt status before confirmation-depth shortcut; reject malformed second RPC receipt evidence before interpreting a canonical change as a reorg; regression tests and documentation. Go 1.24+ test execution and EVM integration remain pending.
+
+## Incrementals 679-681 — receipt execution metadata recheck
+
+Second canonical receipt read now also compares transaction type, contract creation address, effective gas price, blob gas used and blob gas price against the initial read. Changed evidence leaves the claim pending, not terminal. Regression tests include mismatches, stable receipt and nil-vs-zero numeric metadata. Formatting and cumulative ZIP verification performed; Go 1.24+ tests, race, build and EVM acceptance remain pending. Estimates unchanged: PhaseX 82%, X.5 97%.
+
+## Iterations 682–684 — Receipt event evidence
+
+Added second-read receipt Bloom and deep log comparison (address, topics, data, placement and removed flag), rejecting nil log entries. Disagreement preserves pending status without terminal transition. Regression tests added but not executed because local Go 1.23.2 is below go.mod's minimum Go 1.24. PhaseX 82%; X.5 97%; estimates unchanged pending E2E acceptance.
+
+## Iterations 685–687 — Aliased mutable receipt evidence
+
+The watcher now takes a deep, independent snapshot of the first validated RPC receipt before further canonical queries. This prevents reused/mutated RPC receipt pointers (including nested logs and big.Int metadata) from making two inconsistent reads appear identical. Adversarial aliasing regression tests and a stable-alias positive test are included in `watcher_receipt_alias_iter687_test.go`. Go >=1.24 tests/race/build and EVM E2E remain unverified in this environment; do not deploy to production on static evidence alone.
+
+## Iterations 688–690 — post-state root stability
+
+Added a post-state byte comparison to the watcher receipt metadata recheck; the first receipt was already deeply snapshotted by iteration 687. Added adversarial aliased-pointer mutation, direct nil/empty and changed-byte comparison, and stable-evidence tests. Structural archive verification only; Go >=1.24 test/race/build and EVM acceptance remain outstanding.
+
+## Iterations 691–693 — Inventory cancellation and receipt event integrity
+
+After both pending and stuck inventory store reads, reject late context cancellation before consuming returned rows. Receipt validation now rejects nil and removed log entries on both reads, including before the confirmation-depth shortcut. New regressions cover both inventory boundaries, malformed logs and valid unconfirmed receipts. `gofmt` and ZIP integrity checks performed; Go >=1.24 tests/race/build and EVM acceptance not executed. Estimates unchanged (PhaseX 82%, X.5 97%).
+
+## Iterations 694–696 — graceful watcher shutdown and truthful terminal metrics
+
+Watcher.Run now normalizes context cancellation during pending/stuck inventory work to the documented clean nil shutdown; non-cancellation failures remain fatal. Reverted transaction metrics now increment only after the terminal store transition succeeds, preventing false success accounting when SQLite rejects a write. Regression tests exercise both cancellation boundaries and failed-then-successful revert persistence. Go formatting and cumulative archive integrity checked; Go >=1.24 test/race/build and EVM E2E remain pending. Estimates unchanged: PhaseX 82%, X.5 97%.
+
+## Iterations 697–699 — Signed recovery independent canonical recheck
+
+The read-only durable signed-attempt inspection now snapshots the first receipt, re-reads the receipt and canonical header, and revalidates head depth before returning confirmation/revert evidence for canonical-capable RPC clients. Divergent evidence and late RPC errors fail closed. Regression tests include stable reads, receipt/header changes, second NotFound, head regression and RPC errors. Go >=1.24 tests/race/build and real EVM crash/reorg acceptance remain pending; PhaseX 82%, X.5 97% are estimates, unchanged. No automatic rebroadcast, nonce reuse or production approval.
+
+### Iterations 700–702 — signed recovery pending-depth and journal cancellation
+
+- Iter700: canonical signed inspection distinguishes a mined receipt awaiting confirmations from a regressing chain height; returns unresolved, never grants retry permission.
+- Iter701: regression coverage for aliased `PostState` mutation during canonical receipt recheck.
+- Iter702: `InspectJournal` rejects nil/cancelled context and checks cancellation after durable journal read and between records.
+- Added `impl26-iter702-recovery-pending-and-journal-cancellation.md` and `signed_recovery_depth_iter702_test.go`.
+- Static/format/ZIP checks only; Go 1.24+ tests and EVM end-to-end remain unverified. Estimated PhaseX 82%, X.5 97%.
+
+## Iterations 703–705 — global signed-journal snapshot identity preflight
+
+`InspectJournal` now validates the complete durable signed-attempt inventory for empty claim/hash identities, duplicate claims and duplicate transaction hashes **before** RPC inspection. Contradictory journal snapshots fail closed with no partial reports. Added positive and adversarial regression coverage (`signed_journal_snapshot_iter705_test.go`). No automatic retry/rebroadcast/nonce reuse. `gofmt` and cumulative ZIP checks performed; Go >=1.24 tests/race/build and EVM E2E remain outstanding. Estimated PhaseX 82%, X.5 97% unchanged.
+
+### Incremental 708 — canonical finality requirement (internal 706–708)
+
+- **706:** `InspectSignedAttempt` now refuses terminal confirmed/reverted evidence when the RPC client lacks `CanonicalHeaderClient`; receipt-only RPC observations remain insufficient to certify finality.
+- **707:** adjusted the earlier confirmation-depth positive regression to use a canonical-header client and added an explicit noncanonical failure expectation.
+- **708:** new `signed_recovery_canonical_required_iter708_test.go` covers success, revert and nonterminal depth for receipt-only clients.
+- **Validation:** formatting and ZIP consistency only; Go >=1.24 test/build/race and EVM end-to-end acceptance remain outstanding. No production application recommendation. PhaseX 82%, X.5 97% (estimates unchanged).
+
+## Iterations 709–711 — signed journal signer/nonce collision and RPC cancellation
+
+- Iter709: reject duplicate `(chainID, sender, nonce)` among unresolved signed journal records before RPC, even when claim IDs and hashes differ.
+- Iter710: reject partial journal reports if context cancellation occurs during an individual chain inspection.
+- Iter711: adversarial tests and documentation in `impl26-iter711-signed-journal-nonce-fencing.md`.
+- Status: static changes only; Go >=1.24 test/build/race and EVM restart/reorg integration still required. No production sign-off.
+
+## Iterations 712-714: durable recovery receipt event integrity
+
+- Iter712: initial signed-recovery receipt now shares watcher status/log validation, rejecting nil or removed events even before confirmation depth is met.
+- Iter713: rechecked receipt undergoes independent event validation before terminal recovery classification.
+- Iter714: regression coverage added for initial/rechecked malformed logs and stable valid events; cumulative ZIP membership and CRC checked.
+- Static-only: Go 1.23.2 available versus go.mod >=1.24; go test, race, build, and EVM integration are **not** certified. PhaseX 82%, X.5 97%, pending 18% unchanged. Production application not recommended.
+
+## Iterations 715–717 — signed envelope preflight (static audit)
+
+- 715: durable signed transaction inspection rejects unrecoverable EVM signatures before RPC.
+- 716: journal metadata validation checks signed hash, chain protection, chain ID, and byte-size limits locally.
+- 717: regression cases for invalid signatures and forged journal metadata; incremental ZIP integrity verification.
+- Status: structural checks only. Go 1.24+ tests, race, build, persistent restart and EVM reorg E2E remain unverified. PhaseX 82%, X.5 97% (conservative estimates).
+
+## Iterations 718-720: immutable signed journal inspection
+
+The read-only recovery inspector now clones signed transaction byte slices before any RPC, validates all frozen signed envelopes before RPC while preserving per-record errors, and adds regression tests for mutable source slices and invalid envelopes. An older positive inspection fixture now uses a genuine signature. See `impl26-iter720-signed-journal-immutable-snapshot-preflight.md`. Formatting and cumulative ZIP checks performed; Go tests blocked by local Go 1.23.2 versus module >=1.24. X.5 remains unaccepted.
+
+## Incremental 721-723: independent recovery receipt consistency
+
+- Iter721: pre-commit reconciliation rejects gas-used and receipt-status drift between the initial and independently reloaded canonical inspections, even if both observations individually satisfy confirmation depth.
+- Iter722: nil/canceled reconciliation contexts are rejected before store or RPC access.
+- Iter723: adversarial and positive four-observation recovery tests and nil-context test; gofmt/ZIP static checks only. Go 1.24+ test/race/build and EVM integration are still unverified.
+
+### Iterations 724–726 — precommit global journal identity
+
+Extracted the complete-journal claim/hash/signer-nonce identity validator and
+reused it on the fresh precommit journal snapshot before single-claim RPC
+reinspection. Added chain-level positive/adversarial tests and a SQLite
+regression with an unrelated corrupted journal identity. Tests remain unexecuted
+in this environment because Go 1.23.2 does not satisfy the Go 1.24 module
+requirement; no production readiness claim is made.
+
+### Iterations 727–729 — precommit journal signed-envelope integrity
+
+- Precommit now verifies **every** unresolved journal signed envelope (cryptographic sender, hash, chain ID, nonce, size and encoding), not just global identity collisions and the selected claim.
+- Signed bytes are copied into the precommit validation snapshot.
+- Added chain-level positive/corruption/cancellation regression and SQLite unrelated-record corruption regression.
+- Structural checks only; Go tests and race remain blocked by Go 1.23.2 versus module Go >=1.24.
+
+### Iterations 730–732 — precommit immutable signed journal
+
+- Precommit reinspection rejects cancellation immediately after journal read and during snapshot creation.
+- The selected claim is now inspected from the same frozen signed envelope that passed the global cryptographic preflight, rather than switching back to source-owned bytes.
+- Regression tests cover canceled precommit and missing selected claim. Go tests remain blocked by the local Go 1.23.2 toolchain (module requires Go 1.24+); no functional PASS is claimed.
+
+### Iterations 733–735 — persisted payout full receipt consistency
+
+- Independently re-read and freeze the post-inspection receipt before the final
+  persisted-payout recheck; detect mutable RPC response aliasing.
+- Fail closed on drift in cumulative gas, transaction index, execution type,
+  contract creation, gas prices, blob metadata, post-state, bloom or logs.
+- Validate the final receipt independently and add stable/adversarial tests.
+- The additional RPC read changes the expected persisted-recovery receipt count
+  from 2 to 4; updated the existing positive test assertion accordingly.
+- Go 1.24+ tests, race, build and EVM integration remain unverified.
+
+## Iter736–738 — Cross-pass receipt fingerprint
+
+The persisted signed-payout reconciler now compares a full deep-snapshot receipt fingerprint between independent initial and precommit inspections, rejecting drift in metadata and logs even when block/hash/status/gas remain unchanged. Added positive and adversarial SQLite regression cases. `gofmt` and cumulative ZIP checks performed; Go tests remain blocked by local Go 1.23.2 versus module Go >=1.24. No production acceptance claimed.
+
+## Incremental 739-741: receipt evidence cross-pass consistency
+
+Extracted `receiptEvidenceDigest739` for identical receipt snapshot hashing across initial and later inspections. `InspectPersistedPayout` now requires its third and fourth receipt reads to match the initial receipt evidence digest, rejecting a pair of post-inspection receipts that are mutually stable but inconsistent with the initial pair. Added regression tests for this adversarial case and digest stability. Structural verification only until Go >=1.24 tests run.
+
+## Iterations 742–744 — immutable recovery receipt observations
+
+The first receipt is now snapshotted before the first head/header RPC call; the second validated receipt is also snapshotted before later RPC calls. Added alias-mutation regression tests. Structural validation only; Go >=1.24 required for executable verification. X.5 remains open.
+
+### Iterations 745-747: recovery RPC network stability
+
+Revalidated the configured EVM chain ID after the canonical recovery recheck
+and after the pending receipt height observation without canonical-header
+support. Added stable and network-drift regression tests. Structural checks
+only until Go >= 1.24 is available for test/race execution. No change to
+implementation number, payout retry policy, or unresolved journal semantics.
+
+### Iterations 748-750: missing-receipt network identity and receipt transaction type
+
+- After `ethereum.NotFound`, a second Chain ID observation is required before publishing unresolved evidence. A changed RPC network fails closed; a stable network remains unresolved and does not permit rebroadcast.
+- The first and rechecked receipts must carry the same EVM transaction type as the durable signed envelope; a matching transaction hash is not enough.
+- Regression tests cover stable and changed network identities, wrong receipt type, and a valid legacy pending receipt.
+- Formatting and cumulative ZIP integrity are static checks only. Go >=1.24 execution remains deferred to the agreed operator-side application/testing stage.
+
+## Iterations 751-753: recovery operator input boundaries
+
+The fenced batch, one-shot batch and direct signed reconciliation entrypoints now reject missing contexts/stores before dereferencing them. A new table-driven regression suite covers nil and uninitialized stores and nil contexts. This is static implementation coverage only; Go 1.24+ execution and EVM end-to-end acceptance remain pending by operator agreement.
+
+## Incremental 754-756: direct signed resolution atomicity
+
+Direct resolution rejects invalid store/context, truncated persisted journal hashes and claims that already have a transaction row. A regression test asserts that an existing transaction row prevents changes to the `sending` request and unresolved journal. No runtime Go tests were executed in this environment; run after applying the cumulative incremental on the Go 1.24+ host.
+
+## Incremental 759 (passes 757–759)
+
+Atomic signed resolution now rejects cross-claim unresolved journal collisions (hash or signer/chain/nonce) and cross-claim historical transaction hash attribution, inside its existing SQLite transaction. New regression tests check rejection and unchanged request/journal state. Structural verification only; Go 1.24+ tests deferred to operator environment by agreement.
+
+### Iter760–762: resolved signed-journal collision guard
+
+Resolution now rejects a different claim reusing a resolved journal's tx hash
+or signer/chain/nonce, including when the historical `transactions` row is
+missing. Added two adversarial cases and rollback assertions in
+`signed_resolution_history_iter762_test.go`. Static review only; Go tests are
+reserved for the agreed user-side application checkpoint.
+
+### Incremental 763–765 — persisted signed resolution evidence and restart
+
+- Reject zero block number for terminal receipt evidence.
+- Reject gas usage exceeding the signed transaction's authorized gas limit.
+- Add SQLite close/reopen integration regression: invalid evidence preserves pending state, valid evidence persists terminal state and exactly one transaction across restart, duplicate resolution rejected.
+- Go 1.24+ execution and RPC E2E intentionally deferred to user application checkpoint; no claims of executed tests.
+
+## Incremental 768 (iterations 766–768)
+
+- Added `signed_resolution_restart_fault_iter768_test.go`: injected SQLite transaction-row insert failure, rollback verification after reopen, recovery using the same persisted signed journal after dropping the fault, second reopen, and duplicate-resolution rejection.
+- Added `impl26-iter768-restart-atomic-rollback.md` documenting scope and acceptance limits.
+- `gofmt` and cumulative ZIP integrity checked; Go 1.24+ runtime tests remain deferred by agreement. PhaseX 82%, X.5 97% (historical estimates unchanged).
+
+### Iter769–771 — fenced operator boundary and journal cardinality
+
+- Iter769: fenced confirmation now rejects nil store/context, canceled context, and block number zero before persistence.
+- Iter770: shared signed-resolution transaction demands exactly one unresolved journal row before decoding evidence; current schema already enforces `claim_id` uniqueness, providing defense in depth for malformed legacy states.
+- Iter771: regression tests for operator input and missing journal, plus cumulative documentation. Static formatting and ZIP checks only; Go/race/EVM tests await application.
+
+## Incremental 774 — SQLite BLOB collision aliases
+
+- Iter772: reject malformed journal storage-class aliases of signed hash or signer/chain/nonce.
+- Iter773: reject BLOB-encoded historical payout hashes that would evade TEXT equality.
+- Iter774: add adversarial SQLite regression, document fail-closed behavior and preserve cumulative packaging.
+- Go 1.24+ execution/race/EVM integration remains deferred to the agreed application window.
+
+## Iterations 775–777 (cumulative 777)
+
+Signed payout resolution now rejects SQLite BLOB aliases of claim identities in requests, signed journal and transaction history; the selected journal also requires canonical SQLite storage classes before interpretation. Added six adversarial cases for fail-closed atomic resolution. Go 1.24 tests/race/EVM E2E remain deferred to the operator's agreed application checkpoint.

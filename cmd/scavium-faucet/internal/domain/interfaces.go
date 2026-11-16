@@ -139,6 +139,14 @@ type WatcherStore interface {
 	ListStuckSending(ctx context.Context, stuckAfter time.Duration, limit int) ([]Claim, error)
 }
 
+// ReceiptBoundWatcherStore642 commits terminal states only when the transaction
+// hash observed in the canonical receipt still matches the persisted sent row.
+// Implementations must compare the hash inside the same write transaction.
+type ReceiptBoundWatcherStore642 interface {
+	ConfirmObservedTransaction642(ctx context.Context, claimID string, observedHash common.Hash, blockNumber, gasUsed uint64) error
+	FailObservedTransaction642(ctx context.Context, claimID string, observedHash common.Hash, reason string) error
+}
+
 // CaptchaVerifier validates a challenge token from a given client IP.
 type CaptchaVerifier interface {
 	Verify(ctx context.Context, token string, remoteIP string) (CaptchaDecision, error)

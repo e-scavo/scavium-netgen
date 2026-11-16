@@ -11,6 +11,7 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/observability"
 	"scavium-netgen/cmd/scavium-faucet/internal/version"
 
+	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 )
@@ -137,7 +138,7 @@ func (f *fakeChainForWatcher) BlockNumber(_ context.Context) (uint64, error) {
 
 var _ ChainClient = (*fakeChainForWatcher)(nil)
 
-var errNotMined = errorf("not mined")
+var errNotMined = ethereum.NotFound
 
 type stringError string
 
