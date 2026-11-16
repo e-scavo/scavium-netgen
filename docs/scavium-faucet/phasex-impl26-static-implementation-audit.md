@@ -2361,3 +2361,12 @@ Base: user-provided complete repository with iterations 422–777 applied. The u
 - Journal: el caso de colisión unresolved comprueba el rechazo en el índice UNIQUE antes de intentar resolución; conserva la comprobación de que no se escribió un segundo journal.
 - **Validación limitada:** `gofmt` ejecutado; Go local 1.23.2, `go.mod` exige 1.24.0 y la descarga de toolchain falla por DNS sin conectividad. No se ejecutaron suites normal/race; NO afirmar PASS ni cierre de los errores.
 - **Pendientes:** revisar el resto de fallos SQLite, worker y los tests de evidencia/altura tras ejecutar Go 1.24+; distinguir expectativas antiguas de regresiones. Mantener impl26 y no desplegar.
+
+
+## Iteration 780 — Regression repair after operator-applied 779 (partial, not acceptance)
+
+- Source of truth: operator full repository ZIP `scavium-netgen-phaseX.impl26.iter779.zip`.
+- Repaired the `TestResolution759RejectsCrossClaimJournalConflictsAtomically` regression: eliminated duplicate `n` declaration and the premature `return` that made downstream assertions unreachable. The fixture now asserts durable UNIQUE rejection, verifies that the valid primary claim can still resolve, and checks that the conflicting claim did not gain a transaction. This preserves a meaningful atomicity check rather than silently skipping assertions.
+- Updated shutdown worker regression expectations in tests 390/391 and 68: once `Send` is invoked and shutdown occurs, a generic RPC failure is not proof that the signed transaction was never broadcast. The reservation must remain for on-chain reconciliation; tests assert no `Fail`/requeue. Successful-send acknowledgement remains tested independently. No production payout behavior weakened.
+- Go files formatted with `gofmt`. ZIP contents validated with CRC. The execution environment has Go 1.23.2 while `go.mod` requires 1.24.0; neither the full `go test` nor `go test -race` suite was executed here. Operator acceptance and all remaining sqlite regressions are unverified.
+- Status: **partial**, do not apply to production; do not mark PhaseX or X.5 complete.

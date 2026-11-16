@@ -51,22 +51,24 @@ func TestResolution759RejectsCrossClaimJournalConflictsAtomically(t *testing.T) 
 			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE resolved_at IS NULL`).Scan(&n); err != nil || n != 1 {
 				t.Fatalf("journal changed: %d %v", n, err)
 			}
-			return
+			// A rejected duplicate must leave the primary journal and reservation
+			// untouched. The legitimate claim must still be resolvable.
 			evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
-			err = s.ResolveConfirmedSignedAttempt(ctx, "primary-759", evidence)
-			if err == nil || !strings.Contains(err.Error(), "conflicting unresolved") {
-				t.Fatalf("expected journal collision: %v", err)
+			if err := s.ResolveConfirmedSignedAttempt(ctx, "primary-759", evidence); err != nil {
+				t.Fatalf("valid primary resolution blocked after rejected collision: %v", err)
 			}
 			var status string
-			if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id='primary-759'`).Scan(&status); err != nil || status != "sending" {
-				t.Fatalf("status changed: %q %v", status, err)
+			if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id='primary-759'`).Scan(&status); err != nil || status != "confirmed" {
+				t.Fatalf("primary resolution status: %q %v", status, err)
 			}
-			var n int
-			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE resolved_at IS NULL`).Scan(&n); err != nil || n != 2 {
-				t.Fatalf("journal changed: %d %v", n, err)
+			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE resolved_at IS NULL`).Scan(&n); err != nil || n != 0 {
+				t.Fatalf("unresolved journal after valid resolution: %d %v", n, err)
 			}
-			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE request_id='primary-759'`).Scan(&n); err != nil || n != 0 {
-				t.Fatalf("transaction changed: %d %v", n, err)
+			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE request_id='primary-759'`).Scan(&n); err != nil || n != 1 {
+				t.Fatalf("primary transaction after resolution: %d %v", n, err)
+			}
+			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE request_id='conflict-759'`).Scan(&n); err != nil || n != 0 {
+				t.Fatalf("conflicting claim transaction unexpectedly created: %d %v", n, err)
 			}
 		})
 	}

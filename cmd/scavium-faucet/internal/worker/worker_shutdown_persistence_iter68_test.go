@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -61,11 +62,11 @@ func TestShutdownDuringFailedSendStillPersistsFailureIter68(t *testing.T) {
 	q := &contextCheckingQueue{fakeQueue: fakeQueue{claims: []domain.Claim{fakeClaim("one"), fakeClaim("two")}}}
 	sender := &cancelDuringSend{cancel: cancel, err: errors.New("rpc failure")}
 	err := New(q, sender, DefaultConfig(), nil).processBatch(ctx)
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("expected cancellation after persistence, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "requires on-chain reconciliation") {
+		t.Fatalf("uncertain send must remain reserved for reconciliation, got %v", err)
 	}
-	if !q.failContextOK || len(q.failed) != 1 || q.failed[0].claimID != "one" {
-		t.Fatalf("failure not persisted after cancellation: %+v", q)
+	if len(q.failed) != 0 {
+		t.Fatalf("uncertain send was incorrectly requeued: %+v", q)
 	}
 	if sender.calls != 1 {
 		t.Fatalf("unexpected extra sends: %d", sender.calls)

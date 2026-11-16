@@ -40,7 +40,7 @@ func TestRun390ReportsAckFailureAfterShutdown(t *testing.T) {
 	}
 }
 
-// Cancellation during Send must not hide a failed durable retry transition.
+// Cancellation during an ambiguous send must preserve the reservation without a retry transition.
 func TestRun391ReportsFailFailureAfterShutdown(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -49,8 +49,11 @@ func TestRun391ReportsFailFailureAfterShutdown(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.PollInterval = time.Millisecond
 	err := New(q, sender, cfg, nil).Run(ctx)
-	if err == nil || !strings.Contains(err.Error(), "fail storage unavailable") {
-		t.Fatalf("shutdown hid fail persistence failure: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "requires on-chain reconciliation") {
+		t.Fatalf("shutdown must retain uncertain send for reconciliation: %v", err)
+	}
+	if len(q.failed) != 0 {
+		t.Fatalf("ambiguous send was requeued after shutdown: %+v", q.failed)
 	}
 	if sender.calls != 1 {
 		t.Fatalf("send calls=%d", sender.calls)
