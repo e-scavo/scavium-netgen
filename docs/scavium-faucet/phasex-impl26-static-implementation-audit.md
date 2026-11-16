@@ -2427,3 +2427,124 @@ Validation limitations: gofmt completed; local Go 1.23.2 cannot run this module 
 - Se generan tres documentos de traspaso: `impl26-iter786-master-prompt.md`, `impl26-iter786-original-prompt-and-history.md`, `impl26-iter786-handoff.md`. No se modifica código ni test.
 - La procedencia del prompt inicial es limitada: se conserva material histórico recuperable, sin afirmar disponer del primer mensaje literal.
 - Pendientes: EVM E2E, canonicalidad/reorg/finality, escenarios multi-proceso/SQLite y operación; resto X.1–X.7 y aceptación. PhaseX ~82%, X.5 ~97% (estimaciones históricas, sin recertificar). Próximo incremental 787. Implementación 26 inmutable.
+
+## Incremental 787 — validación defensiva de ciclo de vida del fence
+
+- Fuente: ZIP completo impl26/iter786 aportado por el usuario. Implementación 26 sin renumerar.
+- Iteración interna A: inspección de adquisición/renovación/liberación del fence y sus tests; se identificó que `AcquireReconciliationFence`, `RenewReconciliationFence` y `ReleaseReconciliationFence` dereferenciaban `s.db` o usaban un contexto nulo sin rechazo explícito, pudiendo producir panic en llamadas de operador malformadas.
+- Iteración interna B: se agregaron rechazos fail-closed de Store/db/contexto ausentes y propagación temprana de contexto cancelado a las tres operaciones; no se altera semántica de leases válidos, expiración, generación ni SQL de escritura.
+- Iteración interna C: `ValidateReconciliationFenceTx` ahora rechaza contexto nulo, cancelación previa y propietarios con formato inválido antes de consultar la DB; se agregaron regresiones adversariales para contextos nulos/cancelados, Store ausente y propietarios inválidos.
+- Validación local: `gofmt` sobre ambos archivos Go, inspección estática y preparación de ZIP parcial. No se pudieron ejecutar `go test` ni `go test -race`: el contenedor tiene Go 1.23.2 y el módulo exige Go >=1.24.0; descarga de toolchain bloqueada por DNS/red. Por ello **787 es candidato pendiente de pruebas, no se recomienda aplicarlo como incremento validado** hasta ejecutar ambas suites en entorno del operador.
+- Alcance: robustez defensiva de API de fence, NO solución a `SQLITE_BUSY`/heartbeat ni prueba EVM E2E. Pendientes y estimaciones históricas sin cambios: PhaseX ~82%, X.5 ~97%. Próxima numeración, una vez aplicado y validado 787: 788.
+
+## Incremental 788 — cumulative candidate 787+788, fence read preflight hardening
+
+- Baseline is the operator's complete impl26/iter786 ZIP; incremental 787 was supplied as an **unapplied, untested candidate**. This delivery accumulates 787 and 788 changes against that same full baseline. Do **not** apply 787 first and assume it was validated.
+- Internal pass D: audited the read-only lease validation helper used by fenced reconciliation and operator preflight; it dereferenced `s.db` without rejecting absent store/context, and passed malformed tokens to transaction setup.
+- Internal pass E: added early fail-closed validation for nil store/database/context, cancelled contexts and malformed generation/owner before SQL. Also aligned release-token owner validation with the acquire/renew/read contract. The existing SQL CAS, lease generation, TTL and payout transition rules remain unchanged.
+- Internal pass F: added adversarial regression tests for nil store/context, cancellation propagation, invalid token formats, live/released/stale generations, reacquisition and monotonic generations. The tests also ensure a valid live lease remains usable after invalid calls.
+- Local checks: gofmt, static comparison against full baseline, and ZIP integrity. Go test/race **not run**: container Go 1.23.2 is below go.mod 1.24; EVM E2E not run. Both suites must pass on operator's Go >=1.24 before applying as validated.
+- This is a **defensive operator API** block, not a claimed fix for production SQLite busy contention, multiprocess heartbeat, reorg/finality or end-to-end EVM payouts. Historical planning estimates unchanged: PhaseX ~82%, X.5 ~97%; implementation 26 remains open.
+
+## Incremental 789 — cumulative candidate 787–789, lease owner integrity
+
+- Base: complete operator-provided implementation 26 / iteration 786 ZIP; 787 and 788 remain unapplied candidates. This incremental includes **all** content changes since 786, not merely the new 789 files.
+- Internal pass G: inspected `validFenceInput` across acquisition, renewal, release, read-only and transaction-bound validation. The previous owner check rejected outer whitespace but accepted embedded ASCII/Unicode control characters, including NUL and newline. These are unsafe identifiers for lease diagnostics and operational audit trails.
+- Internal pass H: rejected Unicode control characters in new fence owners and all token validation paths. The persisted expired-owner validation in acquisition now uses the same owner predicate, preventing silent takeover of a corrupt legacy owner even if its lease expired. No SQL CAS, generation, expiry comparison, heartbeat scheduling or payout transition logic changed.
+- Internal pass I: added adversarial tests covering invalid owner acquisition/renewal/release/read/transaction validation, unchanged lease after rejection, corrupt persisted expired owner rejection and preservation of corrupted data for operator investigation. Existing normal owner remains usable.
+- Validation available: `gofmt`, static inspection, ZIP comparison/integrity. **Go test/race and EVM E2E not run** (local Go 1.23.2; module Go >=1.24). Do not treat candidate 789 as production validated; operator should execute both normal/race suites and inspect any failures before applying.
+- Not addressed: SQLite busy contention, multiprocess lease heartbeat, reorg/finality, RPC ambiguity, full EVM E2E and cross-phase acceptance. Planning estimates unchanged: PhaseX ~82%, X.5 ~97%; no grounded per-X percentages available from the supplied master/handoff. Implementation remains 26.
+
+### Acceptance matrix X.1–X.7 — open verification items (not percentages)
+
+| Phase | Scope requiring audit / acceptance | State of evidence at 789 |
+| --- | --- | --- |
+| X.1 | Extension roadmap and requirement-to-test traceability | Historical documents present; end-to-end acceptance not demonstrated |
+| X.2 | Private administration UI/API, auth, operator flows | Full frontend/operational acceptance pending |
+| X.3 | Dynamic token catalog, SQLite and alternate stores, snapshot precedence | Cross-store parity and snapshot behavior pending |
+| X.4 | Wallet proof/challenge/registration, atomic audit, races | Cross-service integration and adversarial acceptance pending |
+| X.5 | EVM signed payout, canonical receipts, reorg/finality, SQLite concurrency | Historical ~97%; local E2E and operator certification pending |
+| X.6 | HTTP/OpenAPI contract, auth, request/response/errors | Handler-to-spec matrix and compatibility acceptance pending |
+| X.7 | On-chain authority, AccessControl, proxy/EIP-1271 | Live evidence and privileged-operation acceptance pending |
+
+No independent numeric completion for X.1, X.2, X.3, X.4, X.6 or X.7 is supported by the current handoff. Do not interpolate from the 82% overall estimate.
+
+### Impl26 incremental 790 — heartbeat SQLite BUSY (candidate; pending Go validation)
+
+- **Pass 1, audit:** the renewing reconciliation heartbeat (`reconciliation_batch_renewing_iter348.go`) previously aborted on the first `SQLITE_BUSY` even when another short-lived SQLite writer was merely contending. This can turn transient contention into an operator-visible failed recovery pass. It is distinct from stale/expired leases, which must remain fatal.
+- **Pass 2, implementation:** renewal now retries **only** SQLite primary busy code 5 (including extended busy codes) using the existing typed-code classifier, a fresh renewal transaction per attempt, and 20 ms cancellation-aware waits. The pre-existing heartbeat renewal context (`ttl/2`) is the hard retry deadline. All non-busy errors, including lease expiry, owner/generation mismatch, corruption and cancellation, remain fail-closed. No changes to payout broadcasting, claim resolution, nonce ownership or SQLite schema.
+- **Pass 3, regressions:** `reconciliation_renewal_busy_iter790_test.go` covers two transient busy failures followed by success, immediate propagation of a non-busy stale-fence error, deadline exhaustion, cancellation before the first attempt, and real store acquisition/renewal/validation/release after a synthetic initial busy response.
+- **Pass 4, review:** the helper is private and called only with the bounded heartbeat renewal context. It never retries stale tokens, and the existing heartbeat goroutine still cancels in-flight reconciliation if renewal ultimately fails. The actual SQLite writer-contention and multiprocess scenarios remain **unverified** and need dedicated E2E testing; this change is a narrow resilience improvement, not a concurrency acceptance claim.
+- **Verification:** `gofmt` performed. Go tests could not run in the available container (`go1.23.2`, module requires `go >= 1.24.0`). Operator must execute `go test -count=1 ./... -timeout 300s` and `go test -race -count=1 ./... -timeout 300s`. No production acceptance implied.
+- **Pass 5, SQLite error classification:** additional tests distinguish extended `SQLITE_BUSY_RECOVERY`/`SQLITE_BUSY_SNAPSHOT` from `SQLITE_LOCKED`, which must not be retried under this narrow heartbeat policy.
+
+### Impl26 incremental 791 — bounded heartbeat and cleanup retries (candidate; unvalidated)
+
+- **Internal audit A:** the 790 retry helper was only bounded by its caller's context; a future caller accidentally passing `context.Background()` with persistent `SQLITE_BUSY` could loop indefinitely. Reconciliation's release path did not retry a transient SQLite writer conflict, potentially leaving a lease held until its expiry despite a completed batch.
+- **Internal implementation B:** a shared private operation helper now caps retry attempts at 25, validates context/callback, and preserves the existing cancellation/deadline semantics. Renewal continues using the existing `ttl/2` deadline. The final release uses the same BUSY-only retry policy under its existing 5-second cleanup timeout. Every retry invokes a new `ReleaseReconciliationFence` or `RenewReconciliationFence` call and thus opens a fresh transaction; stale/expired/generation mismatch remains non-retryable. No new broadcast, claim-state, schema or nonce paths.
+- **Internal regression C:** new tests exercise permanent BUSY boundedness, nil inputs, cleanup after two synthetic BUSY failures with actual SQLite fence release and next-generation acquisition, stale release rejection without retry, and cancellation during BUSY backoff.
+- **Review D / remaining risk:** synthetic BUSY injection does not establish real multiprocess contention behavior, nor does it certify cleanup when a 5-second SQLite busy timeout consumes the cleanup deadline. Go 1.24+ unavailable locally; tests remain unexecuted. Fail-closed behavior still depends on the existing transaction-local fence checks. PhaseX historical ~82% and X.5 historical ~97% remain estimates, not acceptance metrics.
+
+### Impl26 incremental 792 — regression repair, retry correctness and bounded validation
+
+- **Internal pass 1 (re-audit):** the candidate 791 introduced an invalid identifier in `retryBusyFenceOperation791`: `renew()` was called even though the helper's parameter is `operation`. This is a deterministic compile-time blocker for all Go tests. The bounded loop also lacked a final return statement. Candidate 791 must **not** be applied as-is.
+- **Internal pass 2 (repair):** invoke the exact `operation()` callback supplied by the renewal or release caller, and add an explicit fail-closed return after the 25-attempt loop. Preserve BUSY-only retry classification, cancellation, original per-operation transaction boundaries, 20ms backoff, heartbeat `ttl/2` deadline and 5-second release cleanup timeout. Simplify timer cancellation without a potentially blocking drain.
+- **Internal pass 3 (adversarial tests):** new `reconciliation_retry_regression_iter792_test.go` verifies single invocation on success, recovery after wrapped BUSY followed by immediate non-BUSY failure, rejection of expired context before the first call, and exactly 25 attempts for permanent BUSY. Prior 790/791 integration and synthetic tests remain included in the cumulative partial ZIP.
+- **Internal pass 4 (executed isolated verification):** extracted the **exact shared retry helper** and the new regression test into a standalone Go 1.23-compatible module, adding only the SQLite BUSY classifier and synthetic busy-error stub. Executed `go test -count=1 -race ./...` successfully (`ok helpercheck 1.529s`). This verifies the isolated helper, **not** the SCAVIUM module or its integration tests. `gofmt` and ZIP integrity also verified. Full module tests still require Go >= 1.24 and must be run by the operator before applying.
+- **Scope:** accumulated 787–791 corrections remain intact; no EVM broadcast, receipt-finality, payout state, schema or nonce semantics were altered in 792. Real concurrent SQLite writers, multiprocess contention and chain E2E remain open.
+- **Priority completion estimates (planning only, not measured acceptance):** EVM no-double-payout evidence ~80%; SQLite concurrency/heartbeat ~70%; chain canonicality/finality/reorg ~75%; X.1–X.7 cross-phase integration ~65%; normal/race/E2E acceptance ~50%; operational recovery playbooks ~65%. These are deliberately rough **workstream** estimates and cannot be averaged to replace the historical PhaseX ~82% / X.5 ~97% figures.
+
+### Impl26 incremental 793 — callback completion versus cancellation (candidate)
+
+- **Audit:** the shared SQLite BUSY retry helper checked `ctx.Err()` only before invoking the callback. A callback returning success concurrently with cancellation could be acknowledged as a successful renewal/release after the deadline; the heartbeat must fail closed instead.
+- **Change:** check `ctx.Err()` immediately after every operation callback, before accepting success or classifying BUSY. Preserve the existing 25-attempt cap, 20 ms backoff, independent transaction per retry and no-retry policy for stale/invalid leases.
+- **Adversarial regression:** cancellation during successful callback, deadline during successful callback, cancellation during BUSY callback and propagation of a non-BUSY ownership error.
+- **Acceptance:** isolated helper testing does not certify SQLite integration, multiprocess contention, full Go race suite or EVM end-to-end. Full repository tests require Go 1.24+. Historical PhaseX ~82% and X.5 ~97% unchanged.
+
+## Iteration 794 — real SQLite two-handle contention acceptance candidate (not certified)
+
+Baseline: implementation 26 complete ZIP iteration 786 with cumulative candidate changes 787–793. This increment adds three integration regressions in `reconciliation_fence_two_handles_iter794_test.go`, exercising the real `modernc.org/sqlite` WAL-backed store through two independently opened handles instead of synthetic SQLite `Code()` failures:
+
+1. Two simultaneous acquisitions must produce exactly one live owner; an exact-token cross-handle release is allowed; a prior generation must never release its successor.
+2. A competing `BEGIN IMMEDIATE` writer held past the heartbeat deadline must not allow the renewal to be acknowledged as successful after cancellation.
+3. Transient writer contention released within the deadline must preserve generation/owner and allow subsequent release through a separate handle.
+
+The three tests are **authored but NOT executed**: this runner has Go 1.23.2 while `go.mod` requires Go 1.24.0, and the toolchain download is blocked. The test source passed `gofmt` and Go AST syntax parsing; these checks are not a substitute for compilation, race testing, or runtime assertions. The isolated retry-helper harness from iteration 793 passed 20 repeated race-enabled runs, but this does not validate the new integration tests or full project. No production SQL, broadcast, nonce, lease or payout semantics were changed in iteration 794. Do not apply the candidate as a certified release.
+
+Next acceptance gate: run `go test -count=1 ./... -timeout 300s` and `go test -race -count=1 ./... -timeout 300s` with Go 1.24+, investigate any contention timing failures, then extend tests to separate OS processes, controlled EVM RPC/reorg/restart and durable state assertions. PhaseX ~82% and X.5 ~97% remain historical planning estimates, not newly measured completion.
+
+## Iteration 795 — cross-process SQLite fence regression candidate (not certified)
+
+- **Baseline:** full implementation 26 ZIP at iteration 786 plus the accumulated candidate changes 787–794. No renumbering of implementation 26.
+- **Internal audit A:** iteration 794 exercises two independent SQLite handles in one process but does not test OS-process separation, process exit without cleanup, or writer contention caused by another process. These are meaningful acceptance gaps for an operator-controlled reconciliation fence.
+- **Internal implementation B:** add `reconciliation_fence_process_iter795_test.go`, using the actual Go test executable as a separate child process and a real on-disk SQLite WAL database. The child protocol emits explicit readiness/release markers, rather than relying on arbitrary sleeps for process startup.
+- **Internal regression C:** cross-process live lease exclusivity; next-generation acquisition after explicit child release; stale child token cannot release the successor. A child exiting without calling Release leaves the fence held until TTL expiry, after which a new process can acquire with a strictly greater generation.
+- **Internal regression D:** a separate process holds `BEGIN IMMEDIATE` while the parent attempts a bounded renewal; cancellation/deadline must fail closed. After the child rolls back, the original fence remains valid and can be released.
+- **Internal review E:** no production runtime, payout, broadcast, nonce, schema or chain logic was changed. The child uses its own database connection and process, and parent/child coordination is explicit. All added test source passes `gofmt`; ZIP integrity is verified. The full Go test suite and new process tests are **not executed** in this environment because Go 1.23.2 is installed and the module requires Go 1.24.0. No acceptance or production safety claim follows from authored tests.
+- **Remaining:** run Go 1.24+ normal and race suites, fix any test fixture timing/locking issues found, then controlled chain restart/reorg and signed-journal E2E. Prior workstream estimates remain EVM double-payout 80%, SQLite 70%, chain finality 75%, X.1–X.7 integration 65%, testing 50%, recovery procedures 65% (planning only). Historical PhaseX 82% and X.5 97% remain unchanged.
+
+### Iteration 795 follow-up — prevent commit of expired lease after writer contention
+
+- **Second audit:** acquisition computes `expires` before beginning a transaction, and renewal computes `nextExpiry` before updating. A delayed SQLite writer transaction can consume the remaining lease lifetime before commit; the prior implementation did not explicitly reject this at the commit boundary.
+- **Production change:** in `reconciliation_fence_iter255.go`, both acquisition and renewal recheck context and expiry immediately before commit. If the lease has already expired, the deferred transaction rollback preserves the old generation and ownership instead of committing a stale acquisition or resurrecting an expired renewal. Existing transaction-local generation/owner/expiry predicates remain unchanged.
+- **Additional adversarial test:** cross-process writer lock, lease expiry, rejected late renewal and successful successor acquisition with a strictly newer generation. This test is authored but unexecuted.
+- **Verification boundary:** static Go parser and `gofmt` PASS; module test run blocked by Go 1.23.2. The pre-commit guard does not claim to solve the narrow race between its final clock read and the SQLite commit itself; full multiprocess race acceptance remains pending.
+
+### Impl26 incremental 796 — bounded subprocess handshake (candidate)
+
+- Baseline: full iter786 plus accumulated 787–795; implementation number remains 26.
+- Identified test-infrastructure risk: the iter795 cross-process SQLite scenarios used blocking `ReadString` to wait for subprocess readiness/unlock, with no handshake deadline. A child failing before emitting its marker could stall a suite indefinitely.
+- Iter796 changes the marker reader to a bounded 10-second handshake, preserving the 12-line verbose-output limit and reporting child output/EOF or timeout as an explicit failure. Timeout does not authorize any state transition or lease takeover. Existing child cleanup terminates the child on test failure.
+- Added iter796 protocol regression tests: verbose header, EOF before marker, bounded timeout and line-limit rejection.
+- Verified gofmt and Go parser on changed test files; project-wide tests and race tests remain operator-run after application of the accumulated ZIP using Go >=1.24.
+- No production payment, nonce, receipt, reconciliation or fence logic changed in this increment. This is a test-harness reliability block, not EVM production acceptance.
+- Outstanding P0: full Go/race results, actual multi-process contention, crash/restart, SQLite BUSY under load, canonical receipt/reorg/finality, ambiguous RPC and double-payout prevention.
+
+### Impl26 incremental 797 — expiry-aware release and regression coverage (cumulative candidate)
+
+- Baseline: user full iter786 plus accumulated 787–796; implementation stays **26**.
+- Review of the fence lifecycle identified an asymmetry: acquire and renew rechecked lease expiry before commit (iter795), while release could report a successful cleanup even if the lease expired during SQLite writer contention. This is not authorization to pay or rebroadcast, but misleading success in operator cleanup.
+- Production change: release now checks context cancellation and persisted lease expiry immediately before commit, rolling back on a late expiry. This does not claim to eliminate the final clock-check-to-commit race; it narrows the failure window without changing SQL predicates, nonce ownership, journal or payout logic.
+- New regression coverage: expired release cannot free a successor generation; canceled release preserves live ownership and can subsequently be cleaned up with the correct token.
+- Verification boundary: Go parser/gofmt and ZIP integrity can be checked here; complete Go 1.24+ normal/race suites and chain E2E remain operator-run after applying the cumulative ZIP. These tests are not claimed to have run.
+- Historical estimates unchanged: PhaseX ~82%, X.5 ~97%; priority workstream planning estimates: double-payout 80%, SQLite 70%, finality 75%, X.1-X.7 integration 65%, testing 50%, recovery procedures 65%. None is a production-readiness certification.

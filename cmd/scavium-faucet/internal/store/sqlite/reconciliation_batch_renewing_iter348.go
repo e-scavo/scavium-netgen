@@ -59,7 +59,10 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 				return
 			case <-ticker.C:
 				renewalCtx, cancel := context.WithTimeout(runCtx, ttl/2)
-				_, renewErr := s.RenewReconciliationFence(renewalCtx, *token, ttl)
+				renewErr := retryBusyFenceRenewal790(renewalCtx, func() error {
+					_, e := s.RenewReconciliationFence(renewalCtx, *token, ttl)
+					return e
+				})
 				cancel()
 				if renewErr != nil {
 					// Iter380: shutdown may cancel a renewal in flight. The
@@ -123,10 +126,56 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 		err = errors.Join(err, heartbeatErr)
 	}
 	releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	releaseErr := s.ReleaseReconciliationFence(releaseCtx, *token)
+	releaseErr := retryBusyFenceOperation791(releaseCtx, func() error {
+		return s.ReleaseReconciliationFence(releaseCtx, *token)
+	})
 	cancel()
 	if releaseErr != nil {
 		err = errors.Join(err, fmt.Errorf("release reconciliation fence: %w", releaseErr))
 	}
 	return summary, err
+}
+
+// retryBusyFenceRenewal790 retries only transient SQLite writer contention.
+// The heartbeat's existing ttl/2 deadline bounds the entire retry window;
+// stale, expired, corrupt, or otherwise failed leases are never retried.
+// Each attempt opens a new transaction, avoiding WAL snapshot-upgrade loops.
+func retryBusyFenceRenewal790(ctx context.Context, renew func() error) error {
+	return retryBusyFenceOperation791(ctx, renew)
+}
+
+// retryBusyFenceOperation791 is shared by renewal and cleanup. A hard attempt
+// ceiling prevents an unbounded retry loop if a caller accidentally supplies
+// a context without a deadline. The caller still controls the tighter timeout.
+// Only SQLite BUSY is retryable; a lost/stale fence remains a hard failure.
+func retryBusyFenceOperation791(ctx context.Context, operation func() error) error {
+	if ctx == nil || operation == nil {
+		return errors.New("reconciliation fence retry requires context and operation")
+	}
+	for attempt := 0; attempt < 25; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		err := operation()
+		// Iter793: a successful callback is not proof that its context
+		// remained live through completion. Do not acknowledge a renewal
+		// or release after cancellation/deadline, even if the SQLite
+		// driver returned success concurrently with cancellation.
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		if err == nil || !isSQLiteBusyReservation(err) || attempt == 24 {
+			return err
+		}
+		// A short bounded backoff allows the competing writer to finish, but
+		// never permits renewal after the caller's deadline or cancellation.
+		timer := time.NewTimer(20 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
+	return errors.New("reconciliation fence retry exhausted")
 }

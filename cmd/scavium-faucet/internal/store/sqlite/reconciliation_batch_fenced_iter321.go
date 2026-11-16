@@ -131,6 +131,18 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 // validateReconciliationFenceRead321 checks the lease without changing it.
 // State-changing operations independently revalidate under a writer lock.
 func (s *Store) validateReconciliationFenceRead321(ctx context.Context, token ReconciliationFence) error {
+	// Iter788: this helper is also used by operator preflights. Reject
+	// malformed dependencies and tokens before opening a transaction;
+	// no nil receiver, nil context, or cancelled context may reach SQL.
+	if s == nil || s.db == nil || ctx == nil {
+		return errors.New("reconciliation fence read requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
+		return errors.New("invalid reconciliation fence read token")
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err

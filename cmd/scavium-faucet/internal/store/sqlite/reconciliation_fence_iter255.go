@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // ReconciliationFence is a database-scoped, monotonically increasing token.
@@ -20,13 +21,29 @@ type ReconciliationFence struct {
 }
 
 func validFenceInput(owner string, ttl time.Duration) bool {
-	return owner != "" && strings.TrimSpace(owner) == owner && len(owner) <= 256 && ttl > 0 && ttl <= time.Hour
+	if owner == "" || strings.TrimSpace(owner) != owner || len(owner) > 256 || ttl <= 0 || ttl > time.Hour {
+		return false
+	}
+	// Iter789: control characters (including NUL/newlines) are not safe
+	// identities for an operational lease, even when surrounded by text.
+	for _, r := range owner {
+		if unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
 }
 
 // AcquireReconciliationFence atomically obtains or replaces an expired lease.
 // A live lease, even one owned by the same caller, cannot be acquired again:
 // use RenewReconciliationFence with the exact token instead.
 func (s *Store) AcquireReconciliationFence(ctx context.Context, owner string, ttl time.Duration) (*ReconciliationFence, error) {
+	if s == nil || s.db == nil || ctx == nil {
+		return nil, errors.New("reconciliation fence acquisition requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if !validFenceInput(owner, ttl) {
 		return nil, errors.New("invalid reconciliation fence owner or TTL")
 	}
@@ -45,7 +62,7 @@ func (s *Store) AcquireReconciliationFence(ctx context.Context, owner string, tt
 		return nil, fmt.Errorf("read reconciliation fence: %w", err)
 	}
 	oldExpiry, err := time.Parse(time.RFC3339Nano, existingExpiry)
-	if err != nil || generation < 0 || generationType != "integer" || ownerType != "text" || expiryType != "text" || strings.TrimSpace(existingOwner) != existingOwner || len(existingOwner) > 256 || (existingOwner == "" && oldExpiry.After(now)) {
+	if err != nil || generation < 0 || generationType != "integer" || ownerType != "text" || expiryType != "text" || (existingOwner != "" && !validFenceInput(existingOwner, time.Second)) || (existingOwner == "" && oldExpiry.After(now)) {
 		return nil, errors.New("corrupt reconciliation fence")
 	}
 	if existingOwner != "" && oldExpiry.After(now) {
@@ -62,6 +79,14 @@ func (s *Store) AcquireReconciliationFence(ctx context.Context, owner string, tt
 	if err != nil || rows != 1 {
 		return nil, errors.New("reconciliation fence concurrently changed")
 	}
+	// Iter795: a transaction may wait for a competing SQLite writer after
+	// computing its expiry. Never commit a lease already expired at commit time.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !expires.After(time.Now().UTC()) {
+		return nil, errors.New("reconciliation fence acquisition expired before commit")
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
@@ -72,6 +97,12 @@ func (s *Store) AcquireReconciliationFence(ctx context.Context, owner string, tt
 // Never compare RFC3339Nano strings lexicographically: optional fractional
 // seconds make their ordering differ from chronological ordering.
 func (s *Store) RenewReconciliationFence(ctx context.Context, token ReconciliationFence, ttl time.Duration) (*ReconciliationFence, error) {
+	if s == nil || s.db == nil || ctx == nil {
+		return nil, errors.New("reconciliation fence renewal requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if !validFenceInput(token.Owner, ttl) || token.Generation <= 0 {
 		return nil, errors.New("invalid reconciliation fence token")
 	}
@@ -103,6 +134,15 @@ func (s *Store) RenewReconciliationFence(ctx context.Context, token Reconciliati
 	if err != nil || n != 1 {
 		return nil, errors.New("reconciliation fence concurrently changed")
 	}
+	// Iter795: waiting on a writer lock can consume the remaining lease.
+	// Roll back rather than resurrect an owner whose lease has already
+	// expired while the renewal transaction was in flight.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !oldExpiry.After(time.Now().UTC()) || !nextExpiry.After(time.Now().UTC()) {
+		return nil, errors.New("reconciliation fence expired before renewal commit")
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
@@ -112,7 +152,13 @@ func (s *Store) RenewReconciliationFence(ctx context.Context, token Reconciliati
 // ReleaseReconciliationFence clears ownership but preserves the generation.
 // The current expiry is parsed as a time value, not compared as text.
 func (s *Store) ReleaseReconciliationFence(ctx context.Context, token ReconciliationFence) error {
-	if token.Generation <= 0 || token.Owner == "" {
+	if s == nil || s.db == nil || ctx == nil {
+		return errors.New("reconciliation fence release requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
 		return errors.New("invalid reconciliation fence token")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -138,14 +184,26 @@ func (s *Store) ReleaseReconciliationFence(ctx context.Context, token Reconcilia
 	if err != nil || n != 1 {
 		return errors.New("reconciliation fence concurrently changed")
 	}
+	// Iter797: release is not permitted to acknowledge an already expired
+	// lease after waiting for SQLite writer contention. The update must roll
+	// back instead of reporting successful cleanup for a lost owner.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !oldExpiry.After(time.Now().UTC()) {
+		return errors.New("reconciliation fence expired before release commit")
+	}
 	return tx.Commit()
 }
 
 // ValidateReconciliationFenceTx must be called inside a write transaction,
 // immediately before any future state transition guarded by this lease.
 func ValidateReconciliationFenceTx(ctx context.Context, tx *sql.Tx, token ReconciliationFence) error {
-	if tx == nil || token.Generation <= 0 || token.Owner == "" {
+	if ctx == nil || tx == nil || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
 		return errors.New("invalid reconciliation fence token or transaction")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	var generation int64
 	var owner, expiry string
