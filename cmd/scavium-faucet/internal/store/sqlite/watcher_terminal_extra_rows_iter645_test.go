@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A stale or manually corrupted DB can contain a second historical transaction
@@ -35,7 +36,11 @@ func TestWatcher645RejectsExtraTransactionOnTerminalTransition(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer s.Close()
-			hash := common.HexToHash("0xabc123")
+			var persisted string
+			if err := s.db.QueryRow(`SELECT tx_hash FROM transactions WHERE request_id=? AND status='sent'`, "extra-645").Scan(&persisted); err != nil {
+				t.Fatal(err)
+			}
+			hash := common.HexToHash(persisted)
 			switch action {
 			case "observed-confirm":
 				err = s.ConfirmObservedTransaction642(context.Background(), "extra-645", hash, 101, 21000)

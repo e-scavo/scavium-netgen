@@ -5,8 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // Iter774: corrupted SQLite storage classes must not conceal a previously
@@ -42,7 +43,7 @@ func TestResolution774RejectsBlobEncodedHistoricalIdentities(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.journal {
-				if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z')`, "historical-774", []byte(signed.Hash().Hex()), raw, signed.Nonce(), sender.Hex()); err != nil {
+				if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z')`, "historical-774", []byte(signed.Hash().Hex()), raw, signed.Nonce()+1, sender.Hex()); err != nil {
 					t.Fatal(err)
 				}
 			} else {

@@ -20,7 +20,7 @@ func TestConfirmedPreflight426QueuedSignedHistoryRejected(t *testing.T) {
 	rpc := &reconciliationRPC86{chainID: 31337, height: 102, receiptErr: ethereum.NotFound}
 	cb := s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "queued-history-426", LeaseTTL: time.Second, MaxClaims: 1})
 	err := cb(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "nonterminal claim has signed payout history") {
+	if err == nil || !strings.Contains(err.Error(), "unresolved signed journal outside sending reservation") {
 		t.Fatalf("expected queued replay guard, got %v", err)
 	}
 	if rpc.sends != 0 {

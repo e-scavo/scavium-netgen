@@ -164,6 +164,17 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	if resolvedCollision != 0 {
 		return fmt.Errorf("signed journal has %d conflicting resolved attempts", resolvedCollision)
 	}
+	// Iter773: the historical transactions table can likewise contain a
+	// BLOB hash that would be invisible to LOWER(tx_hash) comparisons.
+	var malformedHistory int64
+	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions
+		WHERE request_id <> ? AND LOWER(CAST(tx_hash AS TEXT)) = LOWER(?)
+		AND typeof(tx_hash) != 'text'`, claimID, hashString).Scan(&malformedHistory); err != nil {
+		return fmt.Errorf("inspect historical payout storage types: %w", err)
+	}
+	if malformedHistory != 0 {
+		return fmt.Errorf("signed transaction hash conflicts with %d malformed historical rows", malformedHistory)
+	}
 	// Iter758: prevent attributing the same mined transaction to a different
 	// request, including already-terminal history. This is checked within the
 	// same SQLite write transaction as the state transition.
@@ -175,17 +186,6 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	}
 	if historicalCollision != 0 {
 		return fmt.Errorf("signed transaction hash already attributed to %d other requests", historicalCollision)
-	}
-	// Iter773: the historical transactions table can likewise contain a
-	// BLOB hash that would be invisible to LOWER(tx_hash) comparisons.
-	var malformedHistory int64
-	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions
-		WHERE request_id <> ? AND LOWER(CAST(tx_hash AS TEXT)) = LOWER(?)
-		AND typeof(tx_hash) != 'text'`, claimID, hashString).Scan(&malformedHistory); err != nil {
-		return fmt.Errorf("inspect historical payout storage types: %w", err)
-	}
-	if malformedHistory != 0 {
-		return fmt.Errorf("signed transaction hash conflicts with %d malformed historical rows", malformedHistory)
 	}
 	// Iter755: refuse a second transaction row for the same claim before
 	// changing request state. The transaction and journal remain untouched.

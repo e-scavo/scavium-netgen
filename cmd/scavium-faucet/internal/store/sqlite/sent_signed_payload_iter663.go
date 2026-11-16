@@ -25,6 +25,10 @@ func validateSentSignedPayloads661(ctx context.Context, q signedPayloadQuery661,
  WHERE r.status='sent'`
 	args := []any{}
 	if claimID != "" {
+		// Terminal validation runs after the status update in the same SQL transaction.
+		// Restrict to the selected claim, but include its new terminal state;
+		// otherwise the WHERE r.status=sent predicate silently skips validation.
+		query = strings.Replace(query, "WHERE r.status='sent'", "WHERE r.status IN ('sent','confirmed','failed')", 1)
 		query += ` AND a.claim_id=?`
 		args = append(args, claimID)
 	}

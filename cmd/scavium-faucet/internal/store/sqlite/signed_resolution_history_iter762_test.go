@@ -5,8 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // A resolved journal entry is durable attribution evidence independently of
@@ -46,7 +47,15 @@ func TestResolution762RejectsResolvedJournalCollisionWithoutTransactionRow(t *te
 				hash = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 			}
 			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, "historical-762", hash, payload, signed.Nonce(), from.Hex()); err != nil {
-				t.Fatal(err)
+				if !tc.hashConflict || !strings.Contains(err.Error(), "UNIQUE") {
+					t.Fatal(err)
+				}
+				// Database uniqueness itself rejects duplicate transaction hashes.
+				var n int
+				if e := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id='current-762' AND resolved_at IS NULL`).Scan(&n); e != nil || n != 1 {
+					t.Fatalf("original journal changed: %d %v", n, e)
+				}
+				return
 			}
 			evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
 			if err := s.ResolveConfirmedSignedAttempt(ctx, "current-762", evidence); err == nil || !strings.Contains(err.Error(), "conflicting resolved") {

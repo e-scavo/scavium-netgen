@@ -107,7 +107,7 @@ func TestConfirmedPreflight427CorruptJournalDoesNotWriteObservations(t *testing.
 	}
 	rpc := &reconciliationRPC86{chainID: 31337, height: 105, receiptErr: ethereum.NotFound}
 	cb := s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "corrupt-427", LeaseTTL: time.Second, MaxClaims: 1})
-	if err := cb(context.Background()); err == nil || !strings.Contains(err.Error(), "initial inspection") {
+	if err := cb(context.Background()); err == nil || !strings.Contains(err.Error(), "list signed attempts") {
 		t.Fatalf("corrupt journal not rejected before RPC: %v", err)
 	}
 	var count int

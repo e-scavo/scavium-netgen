@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestWatcher642ObservedHashFenceSurvivesRestart(t *testing.T) {
@@ -57,7 +58,11 @@ func TestWatcher642MatchingObservedHash(t *testing.T) {
 			s := openTempStore(t)
 			defer s.Close()
 			makeSentClaim624(t, s, "matching-642")
-			hash := common.HexToHash("0xabc123")
+			var persisted string
+			if err := s.db.QueryRow(`SELECT tx_hash FROM transactions WHERE request_id=?`, "matching-642").Scan(&persisted); err != nil {
+				t.Fatal(err)
+			}
+			hash := common.HexToHash(persisted)
 			var err error
 			if action == "confirm" {
 				err = s.ConfirmObservedTransaction642(context.Background(), "matching-642", hash, 100, 21000)

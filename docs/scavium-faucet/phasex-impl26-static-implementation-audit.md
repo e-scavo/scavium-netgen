@@ -2370,3 +2370,12 @@ Base: user-provided complete repository with iterations 422–777 applied. The u
 - Updated shutdown worker regression expectations in tests 390/391 and 68: once `Send` is invoked and shutdown occurs, a generic RPC failure is not proof that the signed transaction was never broadcast. The reservation must remain for on-chain reconciliation; tests assert no `Fail`/requeue. Successful-send acknowledgement remains tested independently. No production payout behavior weakened.
 - Go files formatted with `gofmt`. ZIP contents validated with CRC. The execution environment has Go 1.23.2 while `go.mod` requires 1.24.0; neither the full `go test` nor `go test -race` suite was executed here. Operator acceptance and all remaining sqlite regressions are unverified.
 - Status: **partial**, do not apply to production; do not mark PhaseX or X.5 complete.
+
+
+## Incremental 781 — terminal evidence guard and regression fixture alignment (partial, not accepted)
+
+- Base: user-supplied complete implementation 26 repository with incremental 780 applied.
+- Security fix: signed payload verification during terminal transitions now includes the claim after its status changes to confirmed/failed inside the same SQL transaction. Previously the status=sent filter could silently skip signed-byte verification, even though the transaction had not committed. This does not authorize a retransmission.
+- Resolution: malformed historical transaction BLOB hash detection precedes coercive historical hash collision checks; distinct errors remain fail-closed.
+- Regression fixtures: matching receipt hash uses persisted sent transaction hash (642); duplicate-history terminal checks use authoritative sent hash (645); corrupted journal metadata/time fixtures bind the journal hash to the transaction first (657, 660); historical same-hash insertion expects the existing UNIQUE barrier (762); BLOB journal fixture avoids a separate nonce uniqueness conflict (774); preflight tests accept the stricter earlier fail-closed diagnostic (422, 426, 427).
+- IMPORTANT: not all user-reported failures are resolved. In particular, recovery restart lease renewal (594), reinspection cases (726/729), and remaining signed-journal semantics require further investigation. The user-requested full suite and race suite were NOT run: available Go is 1.23.2 while project requires >=1.24. This ZIP is a partial, not an acceptance or production-ready build.

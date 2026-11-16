@@ -16,7 +16,7 @@ func TestWorkerPreflight422UnresolvedFailsClosed(t *testing.T) {
 	callback := s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{
 		Client: rpc, MinConfirmations: 3, Owner: "worker-422-unresolved", LeaseTTL: time.Second, MaxClaims: 1,
 	})
-	if err := callback(context.Background()); err == nil || !strings.Contains(err.Error(), "manual reconciliation required") {
+	if err := callback(context.Background()); err == nil || !strings.Contains(err.Error(), "requires manual review") {
 		t.Fatalf("expected fail-closed unresolved preflight, got %v", err)
 	}
 	assertPendingWithoutProof320(t, s, id)
