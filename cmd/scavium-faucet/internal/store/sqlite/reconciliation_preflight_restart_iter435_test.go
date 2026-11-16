@@ -49,6 +49,8 @@ func TestConfirmedPreflight435JournalLossPersistsAcrossReopen(t *testing.T) {
 
 // Iter435: a separate database handle sees the same clean inventory and the
 // optional preflight remains non-broadcasting when there is nothing to repair.
+// Use a lease sized for full-inventory SQLite inspection: the former one-second
+// fixture could expire under CPU contention before its first fence recheck.
 func TestConfirmedPreflight435EmptySecondHandle(t *testing.T) {
 	first := openTempStore(t)
 	defer first.Close()
@@ -64,12 +66,20 @@ func TestConfirmedPreflight435EmptySecondHandle(t *testing.T) {
 	defer second.Close()
 	rpc := &reconciliationRPC86{chainID: 31337, height: 105, receiptErr: ethereum.NotFound}
 	cb := second.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{
-		Client: rpc, MinConfirmations: 3, Owner: "empty-second-435", LeaseTTL: time.Second, MaxClaims: 1,
+		Client: rpc, MinConfirmations: 3, Owner: "empty-second-435", LeaseTTL: 15 * time.Second, MaxClaims: 1,
 	})
 	if err := cb(context.Background()); err != nil {
 		t.Fatalf("clean second handle: %v", err)
 	}
 	if rpc.sends != 0 {
 		t.Fatal("empty second handle broadcast")
+	}
+	// A second invocation must release the first lease cleanly and must
+	// remain non-broadcasting across consecutive acquisitions.
+	if err := cb(context.Background()); err != nil {
+		t.Fatalf("clean second handle repeated preflight: %v", err)
+	}
+	if rpc.sends != 0 {
+		t.Fatal("repeated empty second handle broadcast")
 	}
 }

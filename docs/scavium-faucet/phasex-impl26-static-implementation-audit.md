@@ -2399,3 +2399,12 @@ Baseline: complete user-supplied implementation 26 with incremental 782 applied.
 - No production Go code modified. ZIP is a partial delta against the user's full 782 snapshot.
 
 Validation limitations: gofmt completed; local Go 1.23.2 cannot run this module (go.mod requires Go 1.24.0). Neither full `go test`, race tests nor EVM integration were executed. In particular, the 594 restart scenario may still fail due to actual locking or fencing defects; operator should not treat this iteration as accepted until Go 1.24+ normal/race suites pass. No automatic rebroadcast or relaxation of nonce/fence/receipt controls introduced.
+
+
+## Incremental 784 — second-handle preflight fixture lease and repeated acquisition
+
+- User-run Go 1.24 suite on applied 783: all packages pass except SQLite `TestConfirmedPreflight435EmptySecondHandle`, where the one-second test lease expires during full-inventory inspection.
+- Adjusted only this clean second-handle test to a 15-second lease, consistent with the restart fixture 594; retained the actual fence validation, heartbeat, and fail-closed behavior in production.
+- Added a second invocation on the same reopened handle to verify that successful preflight releases the fence and permits a subsequent acquisition without broadcasting.
+- No runtime fence TTL defaults, transaction transitions, or security checks changed.
+- Go tests and race tests NOT executed in this environment (Go 1.23.2; module requires Go 1.24). Operator validation required; timing-sensitive tests can still reveal genuine locking or heartbeat issues.
