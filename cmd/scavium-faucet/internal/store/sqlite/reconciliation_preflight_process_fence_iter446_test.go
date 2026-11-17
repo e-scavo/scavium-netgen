@@ -25,7 +25,7 @@ func TestConfirmedPreflight446FenceExcludesOtherProcess(t *testing.T) {
 		}
 		defer s.Close()
 		rpc := &reconciliationRPC86{chainID: 31337, height: 105, receiptErr: ethereum.NotFound}
-		err = s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "child-fence-446", LeaseTTL: time.Second, MaxClaims: 1})(context.Background())
+		err = s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "child-fence-446", LeaseTTL: 15 * time.Second, MaxClaims: 1})(context.Background())
 		if mode == "held" && err == nil {
 			t.Fatal("child acquired already-held fence")
 		}

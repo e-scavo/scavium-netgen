@@ -125,3 +125,7 @@ The historical PhaseX 82% and X.5 97% figures are **unverified planning estimate
 ### 826 — missing-receipt network recheck
 
 Authored but unexecuted: missing receipt followed by context cancellation during the chain-ID recheck, with both misleading transport-error and nil-response variants. Assert no terminal evidence and safe fresh-context unresolved inspection. Also test expired-deadline preflight. This does not close the Go 1.24 execution gate or live-chain E2E gate.
+
+## Iteration 827 — observed failures and required revalidation
+
+User Go 1.24.13 run: two 818 fault-injection tests failed before committing the expected observation; multiprocess 446 expired its short test lease; SQLite suite exceeded the 300s package timeout while test 648 was migrating. Fixed test injection to trigger after durable observation, extended 446 test lease to 15s, and added `scripts/verify-impl26-iter827.sh` for targeted, full and race runs with saved logs. **Acceptance remains BLOCKED until real Go 1.24 targeted, full and race results are supplied.**

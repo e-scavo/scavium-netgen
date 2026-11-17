@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"math/big"
 	"testing"
@@ -15,14 +16,19 @@ import (
 // whose network identity changes after the first durable observation.
 type changingChainIDRPC818 struct {
 	*reconciliationRPC86
-	reads int
+	reads    int
+	db       *sql.DB
+	claim    string
+	injected bool
 }
 
 func (r *changingChainIDRPC818) ChainID(ctx context.Context) (*big.Int, error) {
 	r.reads++
-	// A successful first inspection makes five ChainID calls. Drift
-	// begins at the first call of the second inspection.
-	if r.reads >= 6 {
+	// Do not assume a fixed number of ChainID calls: the canonical
+	// inspection gains extra identity checks as recovery is hardened.
+	// Trigger only after the first observation is durably committed.
+	if r.injected || committedObservation818(r.db, r.claim) {
+		r.injected = true
 		return big.NewInt(1), nil
 	}
 	return r.reconciliationRPC86.ChainID(ctx)
@@ -40,11 +46,11 @@ func TestFencedRecovery818RejectsChainIDDriftAcrossInspections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rpc := &changingChainIDRPC818{reconciliationRPC86: base}
+	rpc := &changingChainIDRPC818{reconciliationRPC86: base, db: s.db, claim: claim}
 	if err := s.InspectRecordAndResolveConfirmedFenced(ctx, rpc, claim, 3, *fence); err == nil {
 		t.Fatal("changed RPC chain identity authorized confirmation")
 	}
-	if rpc.reads < 6 {
+	if !rpc.injected {
 		t.Fatalf("second inspection was not reached: %d chain-id reads", rpc.reads)
 	}
 	assertPendingWithoutProof320(t, s, claim)
@@ -68,14 +74,19 @@ func TestFencedRecovery818RejectsChainIDDriftAcrossInspections(t *testing.T) {
 // the second RPC read. Cancellation must prevent the durable confirmation.
 type cancelSecondInspectionRPC818 struct {
 	*reconciliationRPC86
-	cancel context.CancelFunc
-	reads  int
+	cancel   context.CancelFunc
+	reads    int
+	db       *sql.DB
+	claim    string
+	injected bool
 }
 
 func (r *cancelSecondInspectionRPC818) ChainID(ctx context.Context) (*big.Int, error) {
 	r.reads++
-	// Cancel only after the first observation has been committed.
-	if r.reads == 6 {
+	// Cancellation must happen between canonical inspections, not
+	// during the first one, regardless of how many ChainID reads it uses.
+	if !r.injected && committedObservation818(r.db, r.claim) {
+		r.injected = true
 		r.cancel()
 	}
 	return r.reconciliationRPC86.ChainID(ctx)
@@ -94,12 +105,12 @@ func TestFencedRecovery818CancellationBetweenCanonicalReads(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	rpc := &cancelSecondInspectionRPC818{reconciliationRPC86: base, cancel: cancel}
+	rpc := &cancelSecondInspectionRPC818{reconciliationRPC86: base, cancel: cancel, db: s.db, claim: claim}
 	err = s.InspectRecordAndResolveConfirmedFenced(ctx, rpc, claim, 3, *lease)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected canceled recovery, got %v", err)
 	}
-	if rpc.reads < 6 {
+	if !rpc.injected {
 		t.Fatalf("second inspection not reached: %d", rpc.reads)
 	}
 	assertPendingWithoutProof320(t, s, claim)
@@ -119,9 +130,22 @@ func TestFencedRecovery818CancellationBetweenCanonicalReads(t *testing.T) {
 	}
 }
 
-// Regression guard: receipt traffic must not advance the counter used to
-// target the second canonical ChainID inspection. Otherwise the fault may
-// fire before the first SQLite observation has been committed.
+// committedObservation818 checks the durable handoff between the two reads.
+// An unexpected SQLite error fails the test instead of silently injecting
+// a fault into the wrong phase.
+func committedObservation818(db *sql.DB, claim string) bool {
+	if db == nil || claim == "" {
+		return false
+	} // isolated mock counter test
+	var n int
+	if err := db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM reconciliation_observations WHERE claim_id=?`, claim).Scan(&n); err != nil {
+		panic(err)
+	}
+	return n > 0
+}
+
+// Regression guard: receipt traffic must not advance the ChainID counter.
+// Fault injection in the full recovery tests is instead observation-gated.
 func TestCancellationFaultCounter820CountsOnlyChainID(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -145,7 +169,7 @@ func TestCancellationFaultCounter820CountsOnlyChainID(t *testing.T) {
 		t.Fatalf("receipt advanced chain ID counter: reads=%d ctx=%v", rpc.reads, ctx.Err())
 	}
 	_, _ = rpc.ChainID(ctx)
-	if !errors.Is(ctx.Err(), context.Canceled) || rpc.reads != 6 {
-		t.Fatalf("expected cancellation on sixth ChainID: reads=%d ctx=%v", rpc.reads, ctx.Err())
+	if ctx.Err() != nil || rpc.reads != 6 {
+		t.Fatalf("counter-only mock must not cancel without committed observation: reads=%d ctx=%v", rpc.reads, ctx.Err())
 	}
 }
