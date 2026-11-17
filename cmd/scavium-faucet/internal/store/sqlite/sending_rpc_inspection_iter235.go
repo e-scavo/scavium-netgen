@@ -24,7 +24,16 @@ type SendingRPCInspection struct {
 // RPC result are not atomic with respect to each other; consumers MUST NOT
 // use this report to authorize a payout state transition.
 func (s *Store) InspectUnresolvedSendingOnChain(ctx context.Context, client chain.ChainClient, claimID string, minConfirmations uint64) (*SendingRPCInspection, error) {
-	if client == nil || minConfirmations == 0 {
+	if s == nil || s.db == nil {
+		return nil, errors.New("reconciliation RPC inspection requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, errors.New("reconciliation RPC inspection requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if nilChainClient328(client) || minConfirmations == 0 {
 		return nil, errors.New("invalid reconciliation RPC configuration")
 	}
 	inventory, err := s.InspectSendingRecoveryEvidence(ctx)
@@ -45,18 +54,31 @@ func (s *Store) InspectUnresolvedSendingOnChain(ctx context.Context, client chai
 	// Canonical header verification is mandatory here. The lower-level chain
 	// inspector permits simpler clients for historical compatibility, but a
 	// recovery diagnostic must not mistake an orphaned receipt for finality.
-	if _, ok := client.(chain.CanonicalHeaderClient); !ok {
+	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {
 		return nil, errors.New("reconciliation RPC client lacks canonical header verification")
 	}
 	rpcChainIDBefore, err := client.ChainID(ctx)
+	// Preserve cancellation as the causal error even when the provider
+	// returns a misleading chain identity or an unrelated RPC error.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
 	if err != nil || rpcChainIDBefore == nil || rpcChainIDBefore.Cmp(big.NewInt(snapshot.Identity.ChainID)) != 0 {
 		return nil, errors.New("reconciliation RPC chain ID mismatch before inspection")
 	}
 	result, err := chain.InspectPersistedPayout(ctx, client, snapshot.Identity, snapshot.SignedTx, minConfirmations)
+	// A provider may ignore cancellation and return an unrelated RPC failure.
+	// Preserve the caller cancellation before interpreting any chain result.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
 	if err != nil {
 		return nil, fmt.Errorf("inspect persisted payout on chain: %w", err)
 	}
 	rpcChainIDAfter, err := client.ChainID(ctx)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
 	if err != nil || rpcChainIDAfter == nil || rpcChainIDAfter.Cmp(rpcChainIDBefore) != 0 {
 		return nil, errors.New("reconciliation RPC chain ID changed during inspection")
 	}
@@ -77,6 +99,9 @@ func (s *Store) InspectUnresolvedSendingOnChain(ctx context.Context, client chai
 	}
 	if after.Identity != snapshot.Identity || !after.PreparedAt.Equal(snapshot.PreparedAt) || !bytes.Equal(after.SignedTx, snapshot.SignedTx) || !afterInventory[0].UpdatedAt.Equal(inventory[0].UpdatedAt) || afterInventory[0].SignedAttemptCount != inventory[0].SignedAttemptCount || *afterInventory[0].UnresolvedAttempt != *inventory[0].UnresolvedAttempt {
 		return nil, errors.New("signed payout evidence changed during RPC inspection")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return &SendingRPCInspection{ClaimID: claimID, Evidence: inventory[0], Chain: result}, nil
 }

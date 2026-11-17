@@ -91,6 +91,10 @@ func InspectSignedAttempt(ctx context.Context, client ChainClient, expectedChain
 	// call can mutate an aliased provider buffer (including the head read).
 	receipt = snapshotReceipt685(receipt)
 	currentBlock, err := client.BlockNumber(ctx)
+	// A provider can ignore cancellation and return a transport error or stale tip.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return out, ctxErr
+	}
 	if err != nil {
 		return out, fmt.Errorf("read chain height: %w", err)
 	}
@@ -107,6 +111,9 @@ func InspectSignedAttempt(ctx context.Context, client ChainClient, expectedChain
 	// doubles without that optional interface retain their existing contract.
 	if canonical, ok := client.(CanonicalHeaderClient); ok {
 		header, headerErr := canonical.HeaderByNumber(ctx, receipt.BlockNumber)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return out, ctxErr
+		}
 		if headerErr != nil {
 			return out, fmt.Errorf("read canonical block header: %w", headerErr)
 		}

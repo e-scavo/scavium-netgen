@@ -248,12 +248,13 @@ func ValidateChainID(ctx context.Context, client ChainClient, expected int64) er
 		}
 	}
 	got, err := client.ChainID(ctx)
+	// Iter825: cancellation takes precedence even when a non-cooperative RPC
+	// returns an unrelated transport failure or misleading network identity.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
 	if err != nil {
 		return fmt.Errorf("get chain id from node: %w", err)
-	}
-	// Iter557: an RPC that ignores cancellation cannot authorize a payment.
-	if err := ctx.Err(); err != nil {
-		return err
 	}
 	if got == nil || !got.IsInt64() || got.Int64() != expected {
 		return fmt.Errorf("chain ID mismatch: node reports %v, configured %d", got, expected)

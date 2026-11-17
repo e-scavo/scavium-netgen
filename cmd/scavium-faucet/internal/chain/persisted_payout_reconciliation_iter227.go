@@ -103,6 +103,11 @@ func InspectPersistedPayout(ctx context.Context, client ChainClient, journal Per
 			return zero, errors.New("persisted payout receipt evidence changed after initial inspection")
 		}
 		header, headerErr := canonical.HeaderByNumber(ctx, new(big.Int).SetUint64(result.BlockNumber))
+		// Iter824: a provider can ignore cancellation and return an unrelated
+		// transport error. Never mask cancellation or publish stale evidence.
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return zero, ctxErr
+		}
 		if headerErr != nil {
 			return zero, fmt.Errorf("recheck canonical payout header: %w", headerErr)
 		}

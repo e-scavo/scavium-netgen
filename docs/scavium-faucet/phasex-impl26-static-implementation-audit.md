@@ -2560,3 +2560,234 @@ Baseline: the complete operator ZIP with increments 787–797 already applied. T
 Validation: Go formatting and ZIP integrity can be checked locally. Full Go 1.24 project tests and `-race` are intentionally left to the operator after applying the cumulative incremental. The available container has Go 1.23.2 and cannot download Go 1.24 due to network/DNS restrictions. No full-suite PASS is claimed.
 
 Acceptance: operator must rerun both full commands. Any further failures should be fixed within implementation 26, without changing production fail-closed behavior merely to satisfy old test assumptions.
+
+## Incremental 800 — typed-nil durable journal source safety
+
+- Baseline: operator-supplied complete implementation 26 iteration 799, with both full normal and race Go suites reported PASS.
+- Source inspection: `InspectJournal` checked `source == nil` but a typed-nil implementation of `SignedAttemptSource` passes that check and could panic on the journal read method. The inspection entry point is operator/recovery facing and must fail closed for invalid dependencies.
+- Production correction: detect typed-nil journal sources before calling the interface method; return a descriptive error without RPC or journal mutations. The existing valid source path, signed-envelope validation, immutable snapshots, and RPC behavior remain unchanged.
+- Regression coverage: typed-nil pointer source whose method panics if invoked, untyped nil source, and valid empty non-nil source. Tests authored, not run locally (Go 1.24 required).
+- Scope: this increment is a bounded safety fix, **not** a complete EVM recovery/reorg/finality acceptance. Continue with broader journal and payout integration work in implementation 26.
+
+### Iteration 801 — durable journal claim identity preflight
+
+- Baseline: full implementation 26 iteration 799; incremental 800 retained cumulatively.
+- `ValidateJournalIdentities726` now rejects missing, leading/trailing-whitespace, control/format-character and malformed UTF-8 claim identifiers before any RPC observation or recovery precommit. Internal Unicode letters remain supported. This is fail-closed: no payout rebroadcast or claim mutation is introduced.
+- Added `signed_journal_claim_identity_iter801_test.go`: invalid identities are rejected both by read-only journal inspection and by precommit envelope validation; ordinary Unicode claim IDs remain accepted; cancellation takes priority.
+- Internal passes: identity preflight inspection; validation hardening; adversarial test authoring; malformed UTF-8 follow-up; gofmt and syntax verification; cumulative ZIP audit.
+- Full Go 1.24 test suite and race tests remain to be executed after applying the cumulative incremental in the user's Go environment. No E2E blockchain execution or no-double-payout certification claimed.
+
+## Incremental 802 — canceled durable journal reads and acceptance evidence
+
+**Baseline:** complete operator-validated implementation 26 iteration 799, plus unapplied cumulative increments 800–801. This iteration is cumulative and is **not** a request to apply yet.
+
+### Internal inspection and changes
+
+1. Re-examined `InspectJournal` from source acquisition through snapshot freezing, global identity preflight, envelope preflight and per-claim read-only chain inspection.
+2. Found a concrete error-priority gap: when `ListUnresolvedSignedAttempts` cancels the caller and returns a generic storage error, `InspectJournal` previously returned the storage error before checking `ctx.Err()`. This could obscure the canceled recovery operation and complicate operator diagnostics. It did **not** authorize broadcast or commit.
+3. Corrected the ordering: immediately after the journal read, cancellation wins over storage errors and partial records. Ordinary storage failures retain their original wrapping and `errors.Is` identity.
+4. Added deterministic regression coverage for cancellation combined with a storage error, cancellation combined with partial successful results, and non-canceled storage failure. No sleeps, RPC, or external chain required.
+5. Added a nonce-identity boundary regression: equal sender+nonce on *different chains* is not a collision; equal sender+nonce on the *same chain* must fail. This preserves the existing chain-aware identity model.
+6. Re-inspected the owner campaign creation path: `Store.CreateOwnerCampaignWithAudit` already exists in this baseline and is dispatched from `SQLiteReadAdminService`; the older audit warning that owner creation necessarily uses generic insert is stale. The whole owner lifecycle still needs transactional acceptance, but do not claim that specific gap remains without new evidence.
+7. Applied `gofmt` and verified cumulative packaging against the operator's complete 799 ZIP. Go 1.24 normal/race and E2E suites remain operator-side after a substantive block is ready to apply.
+
+### X.5 acceptance ledger (evidence-based, no invented percentage)
+
+| Control | Evidence in current tree | Acceptance still required |
+| --- | --- | --- |
+| Journal identity / nonce uniqueness | `ValidateJournalIdentities726` and regression tests | Go 1.24 full-suite PASS for 800–802 and replay scenarios |
+| Signed envelope integrity | `ValidateJournalEnvelopes729` / `validateSignedAttemptMetadata` | Corrupt journal + recovery commit end-to-end |
+| Canceled journal read | Iter802 production guard + deterministic tests | Go 1.24 normal/race execution |
+| Typed-nil source | Iter800 production guard + tests | Go 1.24 normal/race execution |
+| SQLite ownership mutation | `CreateOwnerCampaignWithAudit`, `UpdateOwnerCampaignWithAudit`, `DisableOwnerCampaignWithAudit` | Concurrent ownership changes, rollback/audit atomicity |
+| Canonical receipt / finality | `InspectSignedAttempt` canonical header and receipt rechecks | Simulated reorg + restart + chain integration |
+| Ambiguous broadcast / duplicate prevention | Existing sender journal and watcher guards | Integrated restart/rebroadcast adversarial proof |
+
+**Percentage policy:** Historical PhaseX 82% and X.5 97% are uncalibrated planning estimates, not verified completion ratios. This ledger intentionally records evidence and remaining acceptance separately. No percentage change is justified by these bounded corrections.
+
+**Decision:** Keep cumulative 802 as CANDIDATE; do not apply until broader EVM recovery integration is ready or an operator-side test becomes necessary for a concrete blocking defect.
+
+## Incremental 803 — journal RPC client fail-closed and bounded snapshot copies
+
+**Baseline:** complete operator-validated 799. This is cumulative with 800–802 and is **not ready for operator application**.
+
+### Internal passes and evidence
+
+1. Revisited `InspectJournal` source read, snapshot freeze, identity preflight, signed envelope preflight, and RPC boundary.
+2. Identified that a valid signed envelope with a nil or typed-nil `ChainClient` could reach RPC invocation; added a fail-closed guard after envelope preflight and before any RPC. Invalid envelopes still retain the established per-claim reporting contract without requiring an RPC client.
+3. Identified that the freeze step copied arbitrarily oversized signed payloads before size validation; bounded the copy at the existing 128 KiB limit and retained explicit envelope-error reporting for oversized payloads.
+4. Added deterministic regressions for nil/typed-nil RPC client, invalid envelope with no client, and oversized envelope with no client.
+5. Rechecked existing 717/720/705 tests for compatibility with error strings and per-claim semantics. The oversized error explicitly includes `envelope` to preserve the established test contract.
+6. Ran `gofmt` and syntax parsing of changed Go sources. Full Go 1.24 tests and race tests must run on the operator's environment after an adequately closed cumulative block is ready.
+
+### Outstanding acceptance
+
+- X.5: restart recovery from durable signed journal, ambiguous RPC outcomes, signed nonce idempotence, canonicality/finality/reorg across restart, cross-process fencing integration, and operator E2E.
+- X.1: acceptance traceability; X.2: admin authorization; X.3: dynamic catalog parity; X.4: wallet challenge/replay; X.6: API/OpenAPI parity; X.7: privileged on-chain authority.
+- The old 82% overall and 97% X.5 numbers are **historical unverified estimates** and should not be treated as evidence-based progress percentages.
+
+**Decision:** CANDIDATE only. Continue internal iterations and avoid asking the operator to apply another small incremental.
+
+### Iter804 — oversized signed journal envelope classification
+
+- **Confirmed regression in iter803**: freezing an oversized signed envelope dropped its byte slice to avoid copying untrusted input, but the later preflight checked the now-empty frozen slice. The record was rejected as generic invalid metadata instead of the original `payload too large` classification.
+- **Correction**: retain a per-record boolean oversize classification while freezing, without copying the oversized bytes; preflight uses this frozen classification and preserves the established per-claim error contract.
+- **Regression coverage**: exact size-specific error; mixed oversized/valid snapshots must still reject a nil RPC client; multiple oversized records retain individual errors.
+- **Validation**: gofmt and Go syntax parser; full Go 1.24 normal/race suites remain to be executed after cumulative application. No broadcast or chain writes were changed.
+
+### Iter805 — journal report cancellation boundary
+
+- Reviewed snapshot freezing, envelope preflight, missing-client branch and report completion in `InspectJournal`.
+- Added cancellation checks while inspecting preflight entries without a client and immediately before returning the complete report. This prevents a canceled caller from receiving a seemingly authoritative completed recovery snapshot at those boundaries.
+- Added regression coverage for canceled malformed snapshots and mixed malformed records without RPC. No payment writes, broadcasts, or nonce policy changed.
+- This remains an incremental static candidate, **not a closed recovery E2E block**. The operator's last validated complete baseline is 799; 800–805 remain unapplied.
+
+### Iter806 — reconciliation boundary and bounded precommit journal freeze
+
+- Inspected `ReconcileConfirmedSignedTransactions` and `reinspectSignedAttempt`, which are separate from the journal-only `InspectJournal` protections in 800–805.
+- **Production fix:** reject typed-nil `ChainClient` and typed-nil `CanonicalHeaderClient` at the reconciliation entrypoint, before journal reads and RPC method dispatch.
+- **Production fix:** reject signed journal entries exceeding the established 128 KiB envelope bound **before** duplicating source-owned signed bytes during the fresh precommit snapshot. This prevents unbounded extra allocations from corrupt durable records; no payout is resolved on this error.
+- Added regressions for typed-nil reconciliation clients, canonical interface detection, and envelope size validation. The size-validator test is **not** an end-to-end database corruption test.
+- Checked formatting and package syntax statically; full Go 1.24 test/race suites remain unexecuted in this environment. No rebroadcast, nonce or irreversible payout rule changed.
+- **Decision:** cumulative candidate 800–806, not yet suitable for operator application as a closed EVM recovery block. X.5 restart/reorg/E2E acceptance remains open; historical completion percentages are not certified.
+
+### Iter807 — operator recovery boundary hardening (cumulative 800–807)
+
+- Revisited all three operator reconciliation entrypoints (fenced, one-shot, renewing) and the direct fenced RPC recovery helper. All now use the same typed-nil-aware canonical interface guard, instead of relying solely on an interface type assertion.
+- Added fail-closed store, nil context and canceled context checks to `InspectRecordAndResolveConfirmedFenced` before any SQLite or RPC work. This removes a panic-prone public operator boundary.
+- Added regression tests for nil store/context, cancellation, typed-nil RPC at four operator entrypoints and verifying rejected RPC inputs do not acquire a fence.
+- Reviewed the limits of this change: the typed-nil canonical check is defensive consistency; a typed-nil `ChainClient` was already rejected by existing guards. It does not demonstrate an EVM payment recovery E2E closure.
+- Format and static checks performed. Full Go 1.24 tests/race and chain E2E remain pending until the operator applies a suitably broad cumulative block.
+- **Decision**: CANDIDATE; retain validated complete base 799, do not apply 807 yet. Historical 82% overall / 97% X.5 estimates remain uncertified and unchanged.
+
+### Iter808 — fenced recovery receipt fingerprint and RPC diagnostic boundaries
+
+- **Confirmed source-level gap:** `resolveRecordedConfirmedInspection322` compared hash, block, height and gas between the recorded and fresh canonical RPC observations, but not the full `ReceiptEvidenceHash` or receipt status. The ordinary reconciliation path already required full digest equality. A provider that changed logs/metadata without changing those limited fields could pass this particular cross-inspection comparison. Added nonzero, equal full receipt evidence digests and equal receipt status before fenced resolution. This applies to direct and batch fenced recovery.
+- **Regression:** `TestFencedRecovery808RejectsChangedReceiptEvidence` creates a durable sending payout and a fenced observation, tampers with the observation digest and verifies resolution fails, the request stays `sending`, and no transaction is broadcast.
+- **Diagnostic boundary:** `InspectUnresolvedSendingOnChain` now checks nil store, nil/canceled context, typed-nil chain client and typed-nil canonical header provider, and checks cancellation after the final chain-ID RPC and before publishing a report. Added invalid-boundary regressions.
+- **Scope:** These are production fixes and a deterministic integration regression, **not** a complete restart/reorg/multiprocess E2E certification. Go 1.24 normal and race tests have not been executed here; Go 1.23.2 is the available runtime.
+- **Cumulative baseline:** operator-validated complete 799; incremental 808 includes all changed/new files from 800–808. **Recommendation: candidate only; do not apply until a larger EVM recovery acceptance block is closed.** Historical 82% PhaseX and 97% X.5 figures remain uncertified estimates, not measured progress.
+
+### Iter809 — physical SQLite restart and orphaned canonical receipt integration coverage
+
+- Added `TestFencedRecovery809RestartAfterAmbiguousRPC`: a persisted `sending` claim with a signed journal receives an RPC `NotFound`, remains pending with zero confirmation proofs, then the physical SQLite store is closed and reopened. After simulating the prior lease expiry, a fresh fenced operator observes a canonical final receipt and confirms exactly once. A second recovery is rejected and both RPC clients are checked for zero broadcasts. This covers persistence across a process-like restart rather than only an in-memory state transition.
+- Added `TestFencedRecovery809RejectsOrphanReceipt`: a receipt whose block hash differs from the canonical header must not resolve a claim or write confirmation proof even with sufficient reported height.
+- This is *integration test implementation*, not a claim of test execution: Go 1.24 test and race suites and live-chain E2E remain pending. Existing runtime here is Go 1.23.2. No production payout policy was altered in this iteration.
+- **Decision:** keep cumulative 800–809 as CANDIDATE, do not apply until more of the end-to-end recovery acceptance matrix is closed. Last operator-validated complete base remains 799; historical 82% PhaseX / 97% X.5 estimates remain unverified.
+
+### Iter810 — adversarial full receipt drift, stale fencing after restart, acceptance ledger
+
+- Added `TestFencedRecovery810RejectsChangedLogsBetweenRPCReads`: two canonical RPC observations with the same transaction/block/status/gas but different logs must not authorize a payment. Unlike the iter808 observation-tampering test, this uses a changing RPC mock at the operator entrypoint.
+- Added `TestFencedRecovery810BatchRejectsChangedLogs`: the bounded fenced operator batch must preserve the same fail-closed evidence rule.
+- Added `TestFencedRecovery810RejectsStaleGenerationAfterRestart`: physically close/reopen SQLite, acquire a new fencing generation, reject the old token despite canonical finality, then allow the current token to resolve.
+- Added `phasex-impl26-evm-recovery-acceptance-810.md` with concrete invariants, automated evidence, and outstanding devnet/process acceptance gates.
+- No production payout/broadcast/nonce policy changed. Tests are authored and statically formatted, **not executed**: local Go 1.23.2 cannot build the project's Go 1.24 module. No live-chain E2E has been run.
+- Decision: cumulative candidate 800–810 only. **Do not apply yet** until meaningful Go 1.24 execution and wider E2E acceptance can be performed. Historical 82% PhaseX / 97% X.5 estimates remain unverified.
+
+## Incremental 811 — cross-handle recovery and internal cancellation boundary
+
+Baseline: complete implementation 26 iteration 799; cumulative patch 800–811.
+
+- Production: `resolveRecordedConfirmedInspection322` now rejects nil Store, nil context, and already-canceled context before invoking any RPC or dereferencing the context. Existing receipt evidence and fencing checks remain unchanged.
+- New integration test `TestFencedRecovery811TwoHandlesExactlyOneConfirmation`: two distinct SQLite handles race to resolve the same persisted signed attempt with the same valid lease token. At most one concurrent call may succeed; if both are invalidated by superseding observations, a controlled retry must succeed. The durable request must end confirmed with exactly one proof and zero rebroadcasts.
+- New boundary test `TestRecordedRecovery811RejectsNilAndCanceledContexts`: verifies internal resolver fail-closed behavior for absent store, absent context, and canceled context.
+- These tests are **authored but not executed**. Container Go 1.23.2 cannot build the project's Go 1.24 module; auto toolchain download was attempted and failed because the sandbox has no access to proxy.golang.org. Static `gofmt`, Go parser, archive integrity and cumulative diff can be verified here.
+- **Remaining**: execute both suites with Go 1.24, inspect concurrent race outcome under real SQLite, add multi-process EVM recovery and real-chain reorg/finality acceptance. PhaseX historical 82% and X.5 historical 97% are *not measured completion percentages*. Do not increment them based on unexecuted tests.
+- **Application decision:** candidate only; defer until the integrated EVM recovery block is verified.
+
+## Incremental 812 — cross-process signed recovery and stale fencing
+
+- Added `reconciliation_cross_process_recovery_iter812_test.go` with a genuine separate OS-process helper using the test binary. Parent creates a durable signed `sending` claim, rotates a reconciliation lease, then launches two sequential child processes: the old generation must fail without changing the request; the current generation must resolve a canonical confirmed receipt without rebroadcast.
+- Parent checks exactly one persisted confirmation proof and the final `confirmed` state. Child reconstructs its RPC fixture from the persisted signed tx hash, rather than sharing parent process memory.
+- This is a subprocess recovery test, **not** a simultaneous multi-process contention stress test. Additional crash-mid-commit, concurrent worker and real-chain E2E acceptance remain open.
+- Verification: gofmt and Go parser; Go 1.24 suite and race execution still required. Do not count unexecuted test as PASS.
+- Candidate 812 accumulates changes 800–812 relative to last complete applied baseline 799. Do not apply until integrated block is ready.
+
+## Incremental 813 — simultaneous independent-process recovery
+
+Added `reconciliation_cross_process_race_iter813_test.go`, with two real OS child processes and independent SQLite handles, synchronized by a filesystem barrier. Both attempt to reconcile the same durable signed attempt under the same current fencing generation. The parent asserts at most one successful resolution, exactly one durable confirmation proof, a confirmed request, and no child rebroadcast. If both lose to concurrent observation changes, the parent performs a bounded safe retry. The child test is inert unless the explicit test-only environment variable is set.
+
+This is a new **unexecuted** adversarial integration test, not proof of production safety. Go 1.24 full suite and race suite, fault injection during SQLite commit, actual chain reorg, and complete end-to-end recovery remain open. Do not infer measured PhaseX/X.5 percentages from historical planning figures (82%/97%). The cumulative candidate remains **not recommended for application** until test readiness and broader acceptance.
+
+
+## Incremental 814 — crash-before-commit SQLite process recovery
+
+- Added `reconciliation_crash_before_commit_iter814_test.go`: an OS child process opens the durable database, changes a `sending` request inside an uncommitted writer transaction, then exits abruptly. Parent verifies rollback and a separate recovery subprocess uses the existing fenced canonical RPC path to confirm exactly once.
+- **Scope limit:** this simulates a process death with an open SQLite transaction; it does **not** inject failure at the production resolver commit boundary or prove crash safety after a successful COMMIT.
+- No payout production logic modified in 814. Tests are authored, not executed in the Go 1.24 project environment.
+- Status: cumulative candidate only; normal/race and E2E acceptance outstanding. Historical 82% PhaseX and 97% X.5 are uncalibrated, not verified completion.
+
+## Incremental 815 — recovery after committed resolution with lost acknowledgement
+
+- Added `reconciliation_commit_ack_loss_iter815_test.go`: a separate OS process runs the real fenced RPC recovery method, then deliberately exits nonzero after successful return. The parent opens SQLite afresh and checks a durable confirmed request, exactly one confirmation proof, and a rejected retry without rebroadcast.
+- The scenario complements 814 (crash before commit). It does **not** inject a crash inside the production commit syscall, and is **not executed** in this environment (Go 1.24 required).
+- Accumulative patch remains relative to complete user-tested iteration 799, includes increments 800–815, and must not be described as certified without Go normal/race and devnet execution.
+- Remaining critical acceptance: run accumulated tests; concurrent OS-process stress; real RPC ambiguity/reorg/finality; crash in resolver commit boundary; operational recovery and campaign authorization/budget integration.
+- Historical PhaseX 82% / X.5 97% are unverified estimates, not measured acceptance percentages.
+
+## Incremental 816 — canonical reorg after durable observation
+
+- Added `TestFencedRecovery816ReorgAfterObservationThenRecover` to exercise the operator recovery path across an initially canonical observation, a simulated same-height reorganization, rejection of the orphaned observation, and eventual confirmation from a newly recorded canonical observation.
+- Assertions: pending state and no proof after reorg, exactly one proof after recovery, duplicate resolution rejected, no rebroadcast.
+- Scope: deterministic mock RPC and real SQLite persistence; **not** a live blockchain reorganization or a test of a crash inside the SQLite commit. New Go tests remain **not executed** in the available Go 1.23 environment (project requires Go 1.24).
+- Cumulative patch relative to last user-validated complete iteration 799; keep implementation 26. Do not interpret historical 82% PhaseX / 97% X.5 as certified completion metrics.
+- **Application recommendation:** still candidate until the accumulated Go 1.24 suites are executed and failures fixed; the present work does not certify end-to-end payout recovery.
+
+## Incremental 817 — finality regression across operator inspections
+
+- Added `reconciliation_finality_regression_iter817_test.go` with direct and batch tests of a canonical receipt whose reported confirmation depth decreases between two independent operator RPC inspections. Both paths must fail closed, keep `sending`, persist no confirmation proof, and never broadcast; the direct path additionally checks eventual recovery under a stable chain head.
+- No production payment, nonce or broadcast policy changed in 817. These tests have **not** been executed: the container provides Go 1.23.2 while the module requires Go 1.24.0. Source format/parser and cumulative ZIP integrity can be checked; no PASS may be claimed for Go suites.
+- Baseline 799, cumulative candidate 800–817. Do not apply pending Go 1.24 execution and devnet acceptance. Historical PhaseX 82% / X.5 97% remain unverified estimates.
+
+## Incremental 818 — chain identity drift and cancellation between canonical reads
+
+- Added `TestFencedRecovery818RejectsChainIDDriftAcrossInspections`: after a durable first observation, the second RPC inspection reports a different chain ID. Fenced recovery must reject the drift, leave `sending` without a confirmation proof, and never broadcast. A later stable provider must permit one confirmation.
+- Added `TestFencedRecovery818CancellationBetweenCanonicalReads`: a caller context is canceled as the second canonical inspection begins. The operation must return `context.Canceled`, preserve the signed attempt, and permit later recovery using a fresh context.
+- Both scenarios exercise the production fenced resolver using real SQLite and a deterministic RPC fixture. Neither is a live blockchain E2E test; tests remain **authored but unexecuted** pending Go >=1.24. No production payout logic changed in 818.
+- Cumulative candidate 800–818 relative to last complete validated 799. Do **not** apply yet. Historical PhaseX 82% / X.5 97% are not measured acceptance progress.
+
+### Incremental 819 — correct fault injection timing in 818
+
+- Static call-path audit found that a successful canonical inspection performs five `ChainID` calls (preflight, signed-attempt verification, persisted-receipt verification, final receipt verification, postflight). The original 818 mock changed identity or canceled at call 3, *inside the first inspection*, so its advertised second-inspection scenario was not exercised.
+- Updated both mocks to inject at call 6, the start of the **second** inspection; added a SQLite assertion that precisely one first observation was committed before the rejection. This is a substantive correction to previously unexecuted tests, not a production behavior change.
+- The 818 tests remain **unexecuted** pending Go >=1.24 and cached dependencies; the call-count assumption must be confirmed with a real test run. Do not apply cumulative 800–819 until validated.
+
+### Incremental 820 — fix cancellation test fault counter
+
+- Re-audited the call path of the 817 finality-regression fixture: `InspectPersistedPayout` performs additional receipt verification reads, so its existing four-receipt first-pass threshold is intentionally retained; no change was needed.
+- Corrected `cancelSecondInspectionRPC818.TransactionReceipt`: receipt calls were incrementing the `reads` counter used by `ChainID`, causing cancellation to trigger during the first canonical inspection despite the prior 819 change to the sixth read. The counter now advances exclusively on `ChainID`.
+- Added `TestCancellationFaultCounter820CountsOnlyChainID` to explicitly guard the injection boundary against future regressions. The existing integration test still asserts one persisted observation before cancellation and successful recovery with a fresh context.
+- Source formatted; Go tests **not executed** (local Go 1.23.2 vs module Go 1.24). Cumulative candidate 800–820 relative to validated complete 799; **do not apply** until Go 1.24 tests and E2E acceptance.
+
+## Incremental 821 — initial RPC cancellation precedence
+
+Static review identified an asymmetric error boundary in `InspectUnresolvedSendingOnChain`: the postflight `ChainID` call propagated `ctx.Err()`, but the initial `ChainID` call collapsed canceled contexts into a generic chain-ID mismatch. The initial boundary now propagates cancellation immediately after RPC returns. Added `TestFencedRecovery821PreservesCancellationDuringFirstChainID` with two misleading-provider variants, zero-observation/no-rebroadcast checks, and a fresh-context confirmation retry. This is a production error-classification correction; no payout authorization rule was relaxed. **Tests are not executed in this environment (Go 1.23.2; module requires 1.24).** Cumulative patch remains **NOT APPROVED FOR APPLICATION** pending normal/race suites and E2E acceptance.
+
+### Iteration 822 — receipt-RPC cancellation precedence (cumulative candidate 800–822)
+
+- Reviewed the chain-inspection return boundary and added an explicit `ctx.Err()` check before interpreting `InspectPersistedPayout` errors. This preserves `context.Canceled` when a non-cooperative RPC provider returns a misleading transport error or nil receipt after cancellation.
+- Added `TestFencedRecovery822ReceiptCancellationPreservesPending` with two adversarial RPC variants, zero-observation and zero-broadcast assertions, and a stable-context recovery with one durable proof.
+- **Not certified:** requires Go >= 1.24 execution of normal/race suites and live EVM acceptance. Last fully validated user baseline remains 799. Do not apply candidate 800–822 yet.
+
+### Iteration 823 — cancellation precedence at head and canonical header RPC
+
+- Static call-path review of `chain.InspectSignedAttempt` found two early RPC boundaries that inspected an unrelated provider error before checking `ctx.Err()`: the first `BlockNumber` and the first `HeaderByNumber` lookup. Later canonical rechecks already prioritized cancellation. Both early boundaries now return `context.Canceled`/`DeadlineExceeded` when the provider completes after cancellation, including when it reports a misleading transport error.
+- Added `TestFencedRecovery823PreservesMidRPCHeadAndHeaderCancellation` with independent head/header fault injection, no SQLite observation, pending signed payout, no broadcast, and safe subsequent recovery with one durable confirmation proof.
+- No changes to broadcast policy, confirmation threshold, fencing, or payout authorization. **Go tests remain unexecuted** in this environment (Go 1.23.2 vs module 1.24.0). Cumulative 800–823 candidate relative to validated 799: **do not apply until Go 1.24 normal/race suites and E2E acceptance**.
+
+### Iteration 824 — cancellation after persisted-payout canonical recheck
+
+- Reviewed the nested `InspectSignedAttempt` -> `InspectPersistedPayout` call sequence. The first *additional* canonical `HeaderByNumber` request inside `InspectPersistedPayout` checked its transport error before checking `ctx.Err()`, unlike later header requests. A provider canceling the request and returning an unrelated error therefore masked the cancellation.
+- **Production fix:** check `ctx.Err()` immediately after that additional header request, before interpreting its result. This changes only cancellation/error precedence, not confirmation, broadcast, or fencing semantics.
+- Added `TestFencedRecovery824CancellationAtPostInspectionHeader`: inject a canceled context plus unrelated transport error on the third header read (two lower-level reads, then the additional persisted-payout recheck); require `context.Canceled`, zero observations/proofs, pending signed attempt, no broadcast, and successful fresh-context confirmation exactly once.
+- **Unexecuted:** Go >= 1.24 and module dependencies are unavailable in this runtime. Source-format/syntax and ZIP integrity checks do not certify runtime behavior. Candidate 800–824 remains **NOT APPROVED FOR APPLICATION** until normal/race suites and E2E acceptance pass.
+
+## Incremental 825 — shared RPC identity cancellation precedence
+
+Audited `chain.ValidateChainID` and found a production error-precedence defect: it returned the provider's unrelated `ChainID` error before checking whether the context had been canceled by that RPC. Corrected to prioritize `ctx.Err()` immediately after the call. Added isolated boundary tests and an end-to-end signed-attempt inspection entrypoint test for non-cooperative RPC behavior. This is cumulative over incrementals 800–824 relative to complete baseline 799. The change does not authorize any broadcast or payment confirmation. Tests are **not executed** in this environment because Go 1.24 is unavailable; the implementation remains unaccepted until normal/race suites and integration checks pass.
+
+### Incremental 826 — ambiguous NotFound network-recheck cancellation
+
+- Added `TestInspectSignedAttempt826MissingReceiptRecheckCancellation` with two provider variants: after a legitimate `ethereum.NotFound` receipt response, the second network identity read cancels the caller and returns either a transport error or nil identity. The inspection must propagate `context.Canceled`, publish no receipt/finality evidence, and preserve the exact RPC call ordering. A fresh independent context must still treat NotFound as unresolved, never as retry permission.
+- Added `TestValidateChainID826DeadlineTakesPrecedenceOverMisleadingProvider` to exercise the deadline-expired preflight with an otherwise mismatched provider identity.
+- This increment changes tests/documentation only. It is **not a Go test PASS**: Go 1.24 execution, race suite, and EVM integration remain pending. The user-validated complete baseline is 799; candidate 800–826 is cumulative and not yet recommended for application.

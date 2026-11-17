@@ -40,7 +40,7 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
-	if _, ok := client.(chain.CanonicalHeaderClient); !ok {
+	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {
 		return result, errors.New("fenced reconciliation requires canonical header RPC")
 	}
 	if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {

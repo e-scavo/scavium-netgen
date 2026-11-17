@@ -4,6 +4,10 @@ import (
 	"context"
 	"fmt"
 	"math/big"
+	"reflect"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/ethereum/go-ethereum/core/types"
 
@@ -36,26 +40,39 @@ func InspectJournal(ctx context.Context, source SignedAttemptSource, client Chai
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if source == nil {
+	if isNilJournalSource800(source) {
 		return nil, fmt.Errorf("missing durable attempt source")
 	}
 	records, err := source.ListUnresolvedSignedAttempts(ctx)
+	// Iter802: a journal read can cancel the caller while returning a generic
+	// storage error. Cancellation takes precedence over both that error and
+	// any partial records: never publish a stale recovery snapshot.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
 	if err != nil {
 		return nil, fmt.Errorf("read durable signed attempts: %w", err)
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
 	}
 	// Iter718: the source owns its returned slices. An RPC callback or another
 	// goroutine must not be able to mutate signed evidence midway through a
 	// journal inspection. Freeze every signed envelope before inspecting any.
 	frozen := make([]DurableAttemptRecord, len(records))
+	oversized := make([]bool, len(records))
 	for i, a := range records {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		frozen[i] = a
-		frozen[i].Signed = append([]byte(nil), a.Signed...)
+		// An oversized envelope is already invalid. Avoid allocating another
+		// potentially unbounded copy solely to report that error.
+		if len(a.Signed) <= 128*1024 {
+			frozen[i].Signed = append([]byte(nil), a.Signed...)
+		} else {
+			// Keep the original size classification without retaining or
+			// copying untrusted oversized bytes into the frozen snapshot.
+			oversized[i] = true
+			frozen[i].Signed = nil
+		}
 	}
 	records = frozen
 	if err := ValidateJournalIdentities726(ctx, records); err != nil {
@@ -69,10 +86,24 @@ func InspectJournal(ctx context.Context, source SignedAttemptSource, client Chai
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if a.Sender == (common.Address{}) || len(a.Signed) == 0 || a.ChainID <= 0 {
+		if oversized[i] {
+			preflight[i] = fmt.Errorf("invalid signed attempt envelope for claim %q: payload too large", a.ClaimID)
+		} else if a.Sender == (common.Address{}) || len(a.Signed) == 0 || a.ChainID <= 0 {
 			preflight[i] = fmt.Errorf("invalid durable attempt metadata for claim %q", a.ClaimID)
 		} else {
 			preflight[i] = validateSignedAttemptMetadata(a)
+		}
+	}
+	// A missing or typed-nil RPC client must never be invoked for a valid
+	// signed envelope. Keep malformed-record reporting local to each claim.
+	if isNilChainClient803(client) {
+		for _, preflightErr := range preflight {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if preflightErr == nil {
+				return nil, fmt.Errorf("missing chain inspection client")
+			}
 		}
 	}
 	reports := make([]SignedAttemptReport, 0, len(records))
@@ -91,6 +122,11 @@ func InspectJournal(ctx context.Context, source SignedAttemptSource, client Chai
 			return nil, err
 		}
 		reports = append(reports, report)
+	}
+	// A caller cancellation at the final reporting boundary invalidates the
+	// entire snapshot, including journals containing only malformed entries.
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return reports, nil
 }
@@ -150,7 +186,7 @@ func ValidateJournalIdentities726(ctx context.Context, records []DurableAttemptR
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if a.ClaimID == "" || a.Hash == (common.Hash{}) {
+		if !validJournalClaimID801(a.ClaimID) || a.Hash == (common.Hash{}) {
 			return fmt.Errorf("invalid journal snapshot identity: claim %q hash %s", a.ClaimID, a.Hash.Hex())
 		}
 		if _, exists := seenClaims[a.ClaimID]; exists {
@@ -191,4 +227,48 @@ func ValidateJournalEnvelopes729(ctx context.Context, records []DurableAttemptRe
 		}
 	}
 	return ctx.Err()
+}
+
+// isNilJournalSource800 rejects typed-nil interface implementations before
+// invoking a journal method. A typed-nil durable source must fail closed rather
+// than panic during startup or operator recovery.
+func isNilJournalSource800(source SignedAttemptSource) bool {
+	if source == nil {
+		return true
+	}
+	value := reflect.ValueOf(source)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return value.IsNil()
+	}
+	return false
+}
+
+// validJournalClaimID801 rejects ambiguous persisted claim identifiers. An
+// identity with surrounding whitespace or control/format characters must not
+// be accepted as durable recovery evidence or passed to a commit lookup.
+func validJournalClaimID801(id string) bool {
+	if id == "" || !utf8.ValidString(id) || strings.TrimSpace(id) != id {
+		return false
+	}
+	for _, r := range id {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return false
+		}
+	}
+	return true
+}
+
+// isNilChainClient803 handles Go interfaces containing a typed nil pointer.
+// InspectJournal must fail safely before calling such a client.
+func isNilChainClient803(client ChainClient) bool {
+	if client == nil {
+		return true
+	}
+	value := reflect.ValueOf(client)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return value.IsNil()
+	}
+	return false
 }

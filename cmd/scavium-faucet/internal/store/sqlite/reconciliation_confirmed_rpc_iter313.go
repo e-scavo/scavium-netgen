@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"reflect"
 
+	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
@@ -17,6 +19,16 @@ import (
 // inspection atomic with a database commit. Operators must configure a
 // conservative finality threshold and monitor chain reorganizations.
 func (s *Store) InspectRecordAndResolveConfirmedFenced(ctx context.Context, client chain.ChainClient, claimID string, minConfirmations uint64, token ReconciliationFence) error {
+	// Iter807: validate the operator boundary before opening SQLite or RPC.
+	if s == nil || s.db == nil {
+		return errors.New("fenced RPC recovery requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("fenced RPC recovery requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if nilChainClient328(client) || claimID == "" || minConfirmations == 0 {
 		return errors.New("invalid fenced RPC recovery input")
 	}
@@ -32,6 +44,14 @@ func (s *Store) InspectRecordAndResolveConfirmedFenced(ctx context.Context, clie
 // resolveRecordedConfirmedInspection322 consumes exactly the observation
 // already committed by this operation. Batch callers must not record it twice.
 func (s *Store) resolveRecordedConfirmedInspection322(ctx context.Context, client chain.ChainClient, claimID string, minConfirmations uint64, token ReconciliationFence, observed *SendingRPCInspection, observationID int64) error {
+	// Reject invalid internal invocations before dereferencing the context or
+	// issuing a second RPC read. A canceled recovery cannot authorize commit.
+	if s == nil || s.db == nil || ctx == nil {
+		return errors.New("recorded signed payout resolution requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if nilChainClient328(client) || observed == nil || observationID <= 0 || observed.ClaimID != claimID || minConfirmations == 0 {
 		return errors.New("invalid recorded signed payout observation")
 	}
@@ -49,7 +69,9 @@ func (s *Store) resolveRecordedConfirmedInspection322(ctx context.Context, clien
 	}
 	a, b := observed.Chain, fresh.Chain
 	if !b.ReceiptFound || !b.Confirmed || b.Reverted || b.Confirmations < minConfirmations ||
-		a.Hash != b.Hash || a.BlockHash != b.BlockHash || a.BlockNumber != b.BlockNumber || a.GasUsed != b.GasUsed {
+		a.Hash != b.Hash || a.BlockHash != b.BlockHash || a.BlockNumber != b.BlockNumber || a.GasUsed != b.GasUsed ||
+		a.ReceiptStatus != b.ReceiptStatus || a.ReceiptEvidenceHash == (common.Hash{}) ||
+		b.ReceiptEvidenceHash == (common.Hash{}) || a.ReceiptEvidenceHash != b.ReceiptEvidenceHash {
 		return errors.New("canonical receipt changed between RPC inspections")
 	}
 	// Resolve only the observation created by THIS invocation. A concurrent

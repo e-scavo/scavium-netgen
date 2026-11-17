@@ -28,7 +28,7 @@ func (s *Store) ReconcileConfirmedSignedTransactionsOnce345(ctx context.Context,
 	if nilChainClient328(client) || minConfirmations == 0 || maxClaims <= 0 || maxClaims > 1000 || !validFenceInput(owner, ttl) {
 		return summary, errors.New("invalid one-shot fenced reconciliation input")
 	}
-	if _, ok := client.(chain.CanonicalHeaderClient); !ok {
+	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {
 		return summary, errors.New("one-shot reconciliation requires canonical header RPC")
 	}
 	token, acquireErr := s.AcquireReconciliationFence(ctx, owner, ttl)

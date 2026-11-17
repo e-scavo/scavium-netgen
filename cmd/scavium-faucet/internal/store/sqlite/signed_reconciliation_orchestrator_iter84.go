@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"github.com/ethereum/go-ethereum/common"
 
@@ -34,12 +35,12 @@ func (s *Store) ReconcileConfirmedSignedTransactions(ctx context.Context, client
 	if err := ctx.Err(); err != nil {
 		return summary, err
 	}
-	if client == nil || minConfirmations == 0 {
+	if nilReconciliationClient806(client) || minConfirmations == 0 {
 		return summary, fmt.Errorf("reconciliation requires an RPC client and positive confirmation threshold")
 	}
 	// A client without canonical-header support cannot safely authorize
 	// permanent claim resolution, even when a receipt looks confirmed.
-	if _, ok := client.(chain.CanonicalHeaderClient); !ok {
+	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {
 		return summary, fmt.Errorf("reconciliation requires canonical block header verification")
 	}
 	reports, err := s.InspectUnresolvedSignedTransactions(ctx, client, minConfirmations)
@@ -105,6 +106,11 @@ func (s *Store) reinspectSignedAttempt(ctx context.Context, client chain.ChainCl
 		if err := ctx.Err(); err != nil {
 			return chain.SignedAttemptInspection{}, err
 		}
+		// Reject oversized source-owned bytes before copying them. A corrupted
+		// durable journal must fail closed without unbounded allocations.
+		if len(r.Signed) > 128*1024 {
+			return chain.SignedAttemptInspection{}, fmt.Errorf("precommit journal signed envelope too large for claim %q", r.ClaimID)
+		}
 		identities = append(identities, chain.DurableAttemptRecord{
 			ClaimID: r.ClaimID, Hash: r.Hash, Nonce: r.Nonce, Signed: append([]byte(nil), r.Signed...),
 			Sender: r.Sender, ChainID: r.ChainID,
@@ -149,4 +155,18 @@ type singleAttemptSource89 struct{ attempt chain.DurableAttemptRecord }
 
 func (s singleAttemptSource89) ListUnresolvedSignedAttempts(context.Context) ([]chain.DurableAttemptRecord, error) {
 	return []chain.DurableAttemptRecord{s.attempt}, nil
+}
+
+// nilReconciliationClient806 rejects typed-nil RPC implementations at the
+// reconciliation boundary, including canonical-header interfaces.
+func nilReconciliationClient806(value any) bool {
+	if value == nil {
+		return true
+	}
+	v := reflect.ValueOf(value)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return v.IsNil()
+	}
+	return false
 }

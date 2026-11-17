@@ -38,7 +38,7 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 	if ttl < 300*time.Millisecond || !validFenceInput(owner, ttl) || nilChainClient328(client) || minConfirmations == 0 || maxClaims <= 0 || maxClaims > 1000 {
 		return summary, errors.New("invalid renewing reconciliation input")
 	}
-	if _, ok := client.(chain.CanonicalHeaderClient); !ok {
+	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {
 		return summary, errors.New("renewing reconciliation requires canonical header RPC")
 	}
 	token, e := s.AcquireReconciliationFence(ctx, owner, ttl)
