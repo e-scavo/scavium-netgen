@@ -2,9 +2,10 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // A prior claim's journal is not allowed to authorize the same signed EVM
@@ -43,9 +44,21 @@ func TestResolution926HistoricalJournalCollision(t *testing.T) {
 			}
 			// Use a distinct hash and nonce initially to respect the UNIQUE hash index.
 			// The physical BLOB identity is introduced only after insertion.
+			// The unresolved singleton index normally prevents this adversarial
+			// fixture. Drop it only for the deliberately corrupted-history
+			// scenario; production keeps the index intact.
+			if !tc.resolved {
+				if _, err := s.db.ExecContext(ctx, `DROP INDEX idx_signed_attempts_single_unresolved`); err != nil {
+					t.Fatal(err)
+				}
+			}
+			resolvedAt := any(nil)
+			if tc.resolved {
+				resolvedAt = "2026-01-01T00:00:00Z"
+			}
 			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts
-    (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at)
-    VALUES ('other926','0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',?,99,?,31337,'2026-01-01T00:00:00Z')`, raw, from.Hex()); err != nil {
+    (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at)
+    VALUES ('other926','0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',?,99,?,31337,'2026-01-01T00:00:00Z',?)`, raw, from.Hex(), resolvedAt); err != nil {
 				t.Fatal(err)
 			}
 			if tc.field == "sender_address" {

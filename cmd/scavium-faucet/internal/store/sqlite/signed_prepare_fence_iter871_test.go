@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestPrepareSigned871RespectsReconciliationFence(t *testing.T) {
@@ -25,7 +26,7 @@ func TestPrepareSigned871RespectsReconciliationFence(t *testing.T) {
 			if _, err := s.db.ExecContext(ctx, `INSERT INTO requests (id,address,amount_wei,status,created_at,updated_at) VALUES ('fence871', ?, '1','sending','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')`, common.HexToAddress("0x1234").Hex()); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.ExecContext(ctx, `UPDATE reconciliation_fence SET owner=?, expires_at=? WHERE id=1`, tc.owner, tc.expiry); err != nil {
+			if _, err := s.db.ExecContext(ctx, `UPDATE reconciliation_fence SET generation=1, owner=?, expires_at=? WHERE id=1`, tc.owner, tc.expiry); err != nil {
 				t.Fatal(err)
 			}
 			hash, payload, sender := signedFixture93(t, 7)

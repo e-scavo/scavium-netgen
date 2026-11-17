@@ -140,6 +140,31 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	if err != nil || recovered != common.HexToAddress(senderString) {
 		return fmt.Errorf("journal signer integrity mismatch: %v", err)
 	}
+	// Iter928: preserve corruption-specific and resolved-history diagnostics
+	// before the generic collision barrier. All checks remain fail-closed
+	// inside the same write transaction.
+	var malformedJournalAlias int64
+	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts
+        WHERE CAST(claim_id AS TEXT) <> ? AND
+        LOWER(CAST(tx_hash AS TEXT))=LOWER(?) AND typeof(tx_hash)!='text'`,
+		claimID, hashString).Scan(&malformedJournalAlias); err != nil {
+		return fmt.Errorf("inspect malformed historical journal hashes: %w", err)
+	}
+	if malformedJournalAlias != 0 {
+		return fmt.Errorf("malformed historical signed journal hash collision (%d rows)", malformedJournalAlias)
+	}
+	var resolvedJournalCollision int64
+	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts
+        WHERE CAST(claim_id AS TEXT) <> ? AND resolved_at IS NOT NULL AND
+        (LOWER(CAST(tx_hash AS TEXT))=LOWER(?) OR
+         (CAST(chain_id AS TEXT)=? AND CAST(nonce AS TEXT)=? AND
+          LOWER(CAST(sender_address AS TEXT))=LOWER(?)))`,
+		claimID, hashString, fmt.Sprint(chainID), fmt.Sprint(nonce), senderString).Scan(&resolvedJournalCollision); err != nil {
+		return fmt.Errorf("inspect resolved historical journal collisions: %w", err)
+	}
+	if resolvedJournalCollision != 0 {
+		return fmt.Errorf("signed journal contains %d conflicting resolved historical attempts", resolvedJournalCollision)
+	}
 	// Iter926: compare the *physical* journal identities for all claims and
 	// both resolved and unresolved attempts. SQLite LOWER() comparisons can
 	// silently skip BLOB identities; CAST exposes their bytes, while typeof()

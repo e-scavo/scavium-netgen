@@ -2,9 +2,10 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // A claim cannot be confirmed while its own durable journal has a prior
@@ -29,7 +30,17 @@ func TestResolution927SameClaimResolvedHistory(t *testing.T) {
 	if err = s.PrepareSignedTransaction(ctx, "claim927", signed.Hash(), raw, signed.Nonce(), from, 31337); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('claim927','0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',?,99,?,31337,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, raw, from.Hex()); err != nil {
+	// The BLOB alias intentionally violates the TEXT foreign-key identity.
+	// Disable FK enforcement on the single test connection only while
+	// constructing the corrupted legacy row; production keeps FKs enabled.
+	s.db.SetMaxOpenConns(1)
+	if _, err := s.db.ExecContext(ctx, `PRAGMA foreign_keys=OFF`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',?,99,?,31337,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, []byte("claim927"), raw, from.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `PRAGMA foreign_keys=ON`); err != nil {
 		t.Fatal(err)
 	}
 	evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}

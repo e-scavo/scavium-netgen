@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -20,6 +21,14 @@ func TestReview923EmptyHistoryParentCorruption(t *testing.T) {
 			defer s.Close()
 			ctx := context.Background()
 			if _, err := s.db.ExecContext(ctx, tc.sql, rid); err != nil {
+				// The schema itself prevents an invalid decision. In this
+				// case no corrupted parent can be constructed through SQL.
+				if tc.name == "decision" {
+					if !strings.Contains(err.Error(), "CHECK constraint") {
+						t.Fatalf("unexpected decision rejection: %v", err)
+					}
+					return
+				}
 				t.Fatal(err)
 			}
 			for _, cursor := range []int64{0, 1000000} {

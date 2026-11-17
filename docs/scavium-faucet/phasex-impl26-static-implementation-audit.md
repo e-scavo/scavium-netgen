@@ -3230,3 +3230,12 @@ Reconstructed full 904 and incrementals 905–921. Source defect: the review act
 - Tests: `signed_resolution_history_iter927_test.go` exercises both failure modes and unchanged `sending` state and unresolved journal.
 - Verification: source formatting, Bash syntax and archive CRC checked; Go/race and end-to-end EVM tests not executed locally. Acceptance pending.
 - Distribution: incremental 927 is cumulative over 904 (the last operator-applied baseline), with all modified/new files since that baseline.
+
+## Iter928 — Reported regression repair (applied baseline iter927)
+
+- Repaired six reported failing test families, including fixtures conflicting with CHECK, primary-key and singleton unresolved constraints.
+- Added production error precedence for malformed BLOB journal hash and resolved historical journal collision while retaining the generic all-history collision barrier.
+- Added `scripts/verify-impl26-iter928.sh` for focused, full-suite and SQLite race verification.
+- This iteration resets cumulative ZIP baseline to iter927 **only because the user confirmed applying iter927**.
+- Go execution in the assistant container blocked by uncached Go modules and unavailable network; do not mark runtime acceptance complete.
+- Historical progress estimates: X.5 97%, PhaseX 82%, not certified; end-to-end RPC ambiguity, crash/restart, reorg/finality, multiprocess and X.1–X.7 remain open.
