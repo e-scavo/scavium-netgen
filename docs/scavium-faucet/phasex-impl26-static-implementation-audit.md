@@ -3082,3 +3082,10 @@ The user-provided Go test output after iter901 identified remaining failures in 
 - Corrected iter209 startup triage test to recognize both fail-closed historical identity diagnostics while preserving empty-inventory and error assertions.
 - Added focused 10-repetition verifier, full Go suite, and chaining into iter902 and all earlier verifiers.
 - No production changes. Go 1.24+ execution pending; historical X.5 97%, PhaseX 82% unchanged.
+
+### Iter904 — documented green full-suite cut and chat handoff
+
+- User reports iter903 focused test PASS and complete `go test -count=1 ./... -timeout 900s` PASS, including SQLite (155.163s). The posted log does not demonstrate completion of the chained older scripts or any `-race` run.
+- Created self-contained consolidated master prompt and operational handoff, preserving strict implementation 26 and next increment 905. Historical original prompt cannot be proven literally recoverable; linked to retained recovered prompt sources instead of inventing it.
+- Added `scripts/verify-impl26-iter904.sh`: run full-project race suite, then chain into 903 (which runs normal full suite and all older verifiers); fail immediately on errors.
+- No production or Go test changes. Local Go execution unavailable (Go 1.23.2; go.mod requires 1.24.0). X.5 97% and PhaseX 82% remain historical estimates. E2E devnet and race acceptance pending.
