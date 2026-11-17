@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"fmt"
+	"math"
 	"reflect"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -35,7 +36,7 @@ func (s *Store) ReconcileConfirmedSignedTransactions(ctx context.Context, client
 	if err := ctx.Err(); err != nil {
 		return summary, err
 	}
-	if nilReconciliationClient806(client) || minConfirmations == 0 {
+	if nilReconciliationClient806(client) || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
 		return summary, fmt.Errorf("reconciliation requires an RPC client and positive confirmation threshold")
 	}
 	// A client without canonical-header support cannot safely authorize

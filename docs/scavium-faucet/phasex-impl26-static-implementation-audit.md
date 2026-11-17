@@ -2799,3 +2799,107 @@ Audited `chain.ValidateChainID` and found a production error-precedence defect: 
 - Multiprocess test 446 used a one-second renewing fence TTL, susceptible to process startup, SQLite migration and fsync scheduling delay. Increased only the **test** TTL to 15 seconds; production fence behavior and held-fence rejection remain unchanged.
 - Timeout during test 648 is not proof that test 648 is defective: it was the test running when the package-wide 300-second alarm fired. Added `scripts/verify-impl26-iter827.sh` to execute the previously failing tests in isolation, then full and race suites with a 900-second per-package limit, preserving logs and failing on any test error.
 - Environment available for preparing this patch is Go 1.23.2, while `go.mod` requires Go 1.24.0. Go 1.24 tests and race detection **have not been executed here**. The user must run the script and return logs before this patch can be accepted.
+
+## Iteration 828 — durable-observation receipt drift regression (2026-11-17)
+
+- Added `reconciliation_receipt_drift_iter828_test.go` to exercise the full fenced recovery entrypoint with RPC receipt changes **only after** the first observation has been durably committed. The matrix covers gas usage drift, successful-to-reverted status drift and canonical block hash drift.
+- Each case asserts fail-closed `sending` state, no confirmation proof, exactly one first observation and zero broadcasts. A subsequent stable inspection must recover with exactly one proof and no broadcast.
+- No production behavior or schema was modified. This is an adversarial regression extension, **not** EVM devnet acceptance.
+- Environment limitation: available Go is 1.23.2; repository requires 1.24.0. Toolchain auto-download failed due disabled DNS/network. Tests have **not** been executed in this environment. Run `go test -count=1 ./cmd/scavium-faucet/internal/store/sqlite -run '^TestFencedRecovery828' -timeout 900s` followed by full normal and race suites with Go >=1.24 before applying this incremental to the validated base.
+- PhaseX 82% and X.5 97% remain historical, uncertified estimates. E2E devnet reorg/finality, crash and multiprocess acceptance remain open.
+
+## Iteration 829 — second-inspection RPC failure and reorg matrix (2026-11-17)
+
+- Continued cumulatively from the 828 partial patch against the **827 full ZIP**. Added `reconciliation_second_read_fault_iter829_test.go` with durable-observation-gated second-inspection faults: missing receipt, receipt RPC transport failure, missing canonical header, canonical-header RPC failure, and same-height header reorg. Added batch-path checks for transport failure and header reorg.
+- Each single-claim case asserts no confirmation, exactly one durable initial observation, no rebroadcast, and eventual exactly-once proof after an independent stable inspection. Batch cases assert no resolution and no rebroadcast.
+- No production logic changed. This is **not** controlled-chain E2E acceptance. Go 1.24 toolchain unavailable in this environment: tests are not claimed PASS. Keep the last validated code baseline at 827 until the user runs new directed, normal, and race suites.
+- Remaining P0: real local EVM reorg/finality and receipt/log evidence, crash during transaction commit/restart, multi-process SQLite lease/fence stress, nonce safety and no-double-payout acceptance. Remaining PhaseX: X.1–X.4, X.6–X.7 acceptance and API/security/authority audits. Historical estimates remain PhaseX 82%, X.5 97% (not certified).
+
+## Iteration 830 — cumulative 828–830, pending execution
+
+Reviewed `InspectRecordAndResolveConfirmedFenced`, `resolveRecordedConfirmedInspection322`, `ResolveConfirmedSignedAttemptFenced`, and `ReconcileConfirmedSignedTransactionsFenced`. The paths compare two canonical receipt observations and validate the durable SQLite fence before confirmation. Added a batch receipt drift regression matrix (gas usage, status, block hash) with stable recovery checks. This is a test-only change, not a newly proven product fix. Go 1.24 compilation, full/race tests and controlled-chain E2E have **not** been executed in the authoring environment. PhaseX 82% and X.5 97% remain historical estimates. See `phasex-impl26-iter830-status-and-acceptance.md` for the complete X.1–X.7 acceptance backlog.
+
+
+## Iter842 — One-shot lease cleanup under transient SQLite BUSY
+
+The one-shot recovery operator now uses the existing bounded retryBusyFenceOperation791 for release of its exact acquired fence token, matching renewing recovery cleanup. Existing tests 346/347/792/797 were reviewed but not executed (Go 1.24 toolchain unavailable). No PhaseX completion percentage is revised without executable validation.
+
+## Iteration 844 — privileged audit write boundaries
+
+Six SQLite mutation entrypoints now fail closed on nil/uninitialized stores and nil/cancelled contexts; a 24-case regression matrix was added. Static-only review: Go 1.24 tests are pending.
+
+## Iteration 845 — administrative audit write boundaries
+
+Seven additional privileged audit mutation entrypoints now fail closed for nil/uninitialized store, nil context and pre-cancelled context, using a shared validation helper before SQL access. A 28-case boundary test and validation script were added. This is source-level coverage only: Go 1.24 compilation and all automated suites remain unexecuted in the current environment. Do not treat this as PhaseX closure or a deployment recommendation.
+
+
+## Incremental 846 (uncertified)
+Six administrative audit writes reject empty actor; new regression test and verification script. Go tests pending on Go 1.24+.
+
+## Iteration 849 — administrative cancellation transition hardening
+
+- Audited `AdminCancelClaim` and `AdminCancelClaimWithAudit` together; both previously accepted repeated cancellation of `rejected` claims due to `status NOT IN (sending, sent, confirmed)`.
+- Replaced both SQL predicates with explicit cancellable states: received, validated, queued, failed, paused. This prevents duplicate cancellation audit records and defaults unknown future statuses to non-cancellable.
+- Added `TestAdminCancellation849StateTransitions` across audited/non-audited routes and all nine current statuses, including repeated cancellation.
+- Verification: gofmt and bash syntax PASS; Go compilation, vet, tests, race BLOCKED by local Go 1.23.2 versus required >=1.24.0. No operational E2E performed. Not recommended for application yet.
+
+## Incremental 850 — retry/cancellation terminal state isolation
+
+The 849 change made cancellation terminal for repeated cancellation calls, but the
+administrative retry operations still allowed any `rejected` request to be queued.
+Consequently a request rejected by administrative cancellation could be revived
+through retry. Both `AdminRetryClaim` and `AdminRetryClaimWithAudit` now exclude
+rejected rows whose trimmed reason equals `cancelled by admin`, while preserving
+retry eligibility for failed claims and other rejected claims. The SQL predicates
+are evaluated atomically with the update, preventing stale read/write races.
+Regression `TestAdminRetry850DoesNotResurrectCancelledClaim` checks both paths,
+status/reason persistence and audit side effects. This is static review only:
+Go 1.24+ compilation, directed tests, vet, full suite and race tests remain
+unverified in the available Go 1.23.2 runtime. No operational EVM tests performed.
+
+## Iteration 851 — administrative signed-history barrier
+
+Administrative retry and cancel UPDATE statements (audited and unaudited)
+now reject any request with a signed transaction attempt, including resolved
+history. This aligns admin state transitions with the existing dequeue replay
+barrier. Eight regression scenarios added; execution pending Go 1.24+.
+See `phasex-impl26-iter851-signed-history-admin.md`.
+
+## Iteration 852 — administrative cancellation marker and retry invariant
+
+Reviewed both direct and audited admin retry/cancel routes after the signed-history fence (851). Direct cancellation accepted arbitrary reason, whereas retry rejected only the canonical `cancelled by admin` marker. Corrected direct cancellation to persist canonical marker regardless of caller-provided reason; added direct boundary checks and regression tests. Pending: execute Go 1.24 tests, vet and race suite, continue broader PhaseX audit.
+
+## Iteration 853 — direct administrative audit entry boundary
+
+Validated the previously unguarded `AppendAdminAudit` entrypoint for nil/uninitialized store, nil/cancelled context, and empty action/actor. Added negative/no-write and canonicalization regression cases. Go execution remains blocked by toolchain mismatch; no functional PASS is claimed.
+
+## Iteration 854 — direct administrative blocklist/read boundary parity (unverified Go)
+
+Compared the direct blocklist add/remove and read APIs against audited administrative entrypoints. Fixed missing store/context guards in five APIs and an empty-target no-op in `AdminBlocklistRemove`; retained idempotent removal for valid absent targets. Added 20 invalid-boundary scenarios and an empty-target/valid-target persistence regression. Go 1.24 compilation and full suite remain pending due to unavailable toolchain. No new completion percentage is certified; operational chain E2E remains deferred.
+
+## Iteration 855 — administrative queue consistency
+
+- Fixed `AdminQueueCounts` mismatch between ready (`julianday`) and delayed (lexical RFC3339 string) comparisons; both now compare parsed instants.
+- Added boundary checks for `ListAdminClaims`, `AdminClaimCounts`, `AdminQueueCounts`, and `ListAdminQueueClaims`.
+- Added `TestAdminQueue855CountsCompareInstants` and `TestAdminQueue855ReadBoundaries`.
+- Go compilation and tests remain unverified until a compatible Go 1.24+ toolchain is available.
+
+## Incremental 856 — queue snapshot consistency
+
+`AdminQueueCounts` now computes grouped status totals and ready/delayed counts in one SQL statement instead of three independently timed queries. Malformed non-NULL scheduling timestamps are classified delayed, preventing omission from the queue partition and fail-open readiness. Regression and verifier: `admin_queue_snapshot_iter856_test.go` and `scripts/verify-impl26-iter856.sh`. Go 1.24 tests remain unverified in the current environment.
+
+## Incremental 857 — administrative audit chronology (Go execution pending)
+
+`AppendAdminAudit` now rejects invalid RFC3339 timestamps and canonicalizes valid offsets to UTC. `ListAdminAudit` now uses chronological `julianday(created_at)` ordering for historical offset timestamps in both bounded selection and final presentation. Added invalid/no-write and historical-offset/UTC regression tests. An independent SQLite ordering check passed; Go 1.24 compilation, vet, full suite and race tests remain pending. No increase to estimated completion percentages is certified.
+
+
+## Iteration 858 — request chronology (unverified Go)
+
+Changed five request-list/latest lookup SQL orderings to compare RFC3339 instants via `julianday` rather than lexical text. Added mixed-offset regression and standalone SQLite comparison (PASS). Go tests/race/vet remain blocked by Go 1.23.2 vs required Go 1.24.0. Do not deploy yet; continue cumulative incremental based on full applied 827.
+
+## Iteration 859 — queue chronological ordering
+Recovery, dequeue, and stuck-sending inventory now compare actual timestamps, with deterministic ID tie-breaking; malformed stuck timestamps are excluded from automatic retry. Go 1.24+ directed/full/race suites still pending.
+
+## Iteration 860 — chronology and boundary review
+
+See `phasex-impl26-iter860-chronology-inventory.md`. Four chronological SQL listings adjusted and two recovery-facing inventories hardened against invalid store/context. Go compilation and test suites remain unverified.

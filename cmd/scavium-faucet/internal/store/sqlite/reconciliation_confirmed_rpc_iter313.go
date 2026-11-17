@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -29,7 +30,7 @@ func (s *Store) InspectRecordAndResolveConfirmedFenced(ctx context.Context, clie
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if nilChainClient328(client) || claimID == "" || minConfirmations == 0 {
+	if nilChainClient328(client) || claimID == "" || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
 		return errors.New("invalid fenced RPC recovery input")
 	}
 	// This records only diagnostic evidence and revalidates the fence and
@@ -52,7 +53,7 @@ func (s *Store) resolveRecordedConfirmedInspection322(ctx context.Context, clien
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if nilChainClient328(client) || observed == nil || observationID <= 0 || observed.ClaimID != claimID || minConfirmations == 0 {
+	if nilChainClient328(client) || observed == nil || observationID <= 0 || observed.ClaimID != claimID || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
 		return errors.New("invalid recorded signed payout observation")
 	}
 	if !observed.Chain.ReceiptFound || !observed.Chain.Confirmed || observed.Chain.Reverted || observed.Chain.Confirmations < minConfirmations {

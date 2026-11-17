@@ -32,7 +32,16 @@ func (s *Store) ListUnresolvedSignedAttempts(ctx context.Context) ([]UnresolvedS
 // listUnresolvedSignedAttemptsLimited323 reads at most limit records when limit > 0.
 // Batch callers request maxClaims+1 to detect overflow before any RPC or writes.
 func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limit int) ([]UnresolvedSignedAttempt, error) {
-	query := `SELECT claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id, typeof(claim_id), typeof(tx_hash), typeof(signed_tx), typeof(nonce), typeof(sender_address), typeof(chain_id) FROM signed_transaction_attempts WHERE resolved_at IS NULL ORDER BY prepared_at, claim_id`
+	if s == nil || s.db == nil {
+		return nil, fmt.Errorf("signed attempt listing requires initialized sqlite store")
+	}
+	if ctx == nil {
+		return nil, fmt.Errorf("signed attempt listing requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	query := `SELECT claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id, typeof(claim_id), typeof(tx_hash), typeof(signed_tx), typeof(nonce), typeof(sender_address), typeof(chain_id) FROM signed_transaction_attempts WHERE resolved_at IS NULL ORDER BY julianday(prepared_at) ASC, claim_id ASC`
 	if limit > 0 {
 		query += fmt.Sprintf(" LIMIT %d", limit)
 	}

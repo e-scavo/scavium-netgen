@@ -18,6 +18,16 @@ import (
 // and atomically enables the exact token identity that was verified, with audit.
 // The caller must separately enforce administrator authentication and authorization.
 func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, rpc chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash) error {
+	// Fail closed before RPC or database access, including typed nil stores.
+	if s == nil || s.db == nil {
+		return errors.New("authority activation requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("authority activation requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
 	if id == "" || actor == "" || rpc == nil || chainID <= 0 || confirmations == 0 {
 		return errors.New("missing activation inputs")
@@ -82,6 +92,16 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 // a campaign. An enabled catalog token is required; activation and audit commit
 // together, and identity changes during RPC verification invalidate the write.
 func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, actor string, rpc chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash) error {
+	// Fail closed before RPC or database access, including typed nil stores.
+	if s == nil || s.db == nil {
+		return errors.New("authority activation requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("authority activation requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	campaignID, actor = strings.TrimSpace(campaignID), strings.TrimSpace(actor)
 	if campaignID == "" || actor == "" || rpc == nil || chainID <= 0 || confirmations == 0 {
 		return errors.New("missing campaign activation inputs")
@@ -166,10 +186,25 @@ func validateActivationEvidence(ctx context.Context, evidence chain.AuthorityEvi
 	return nil
 }
 
+// requireAuditWriteContext844 prevents nil-store and nil-context panics in
+// privileged mutations. It also rejects cancelled operations before SQL writes.
+func (s *Store) requireAuditWriteContext844(ctx context.Context) error {
+	if s == nil || s.db == nil {
+		return errors.New("audit mutation requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("audit mutation requires context")
+	}
+	return ctx.Err()
+}
+
 // DisableTokenWithAudit commits the administrative disable and its audit as one
 // SQLite transaction. Unlike best-effort rollback, this also works for tokens
 // whose re-enablement requires a fresh on-chain authority proof.
 func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) error {
+	if err := s.requireAuditWriteContext844(ctx); err != nil {
+		return err
+	}
 	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
 	if id == "" || actor == "" {
 		return errors.New("missing token disable inputs")
@@ -215,6 +250,9 @@ func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) err
 // DisableCampaignWithAudit prevents a failed audit from leaving an unaudited
 // campaign state change. Repeated disables do not produce success audit rows.
 func (s *Store) DisableCampaignWithAudit(ctx context.Context, id, actor string) error {
+	if err := s.requireAuditWriteContext844(ctx); err != nil {
+		return err
+	}
 	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
 	if id == "" || actor == "" {
 		return errors.New("missing campaign disable inputs")
@@ -249,6 +287,9 @@ func (s *Store) DisableCampaignWithAudit(ctx context.Context, id, actor string) 
 // preventing a stale owner read from disabling a transferred campaign.
 // The mutation and its audit record commit atomically.
 func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.Address, id, actor string) error {
+	if err := s.requireAuditWriteContext844(ctx); err != nil {
+		return err
+	}
 	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
 	if id == "" || actor == "" || owner == (common.Address{}) {
 		return ErrNotFound
@@ -282,6 +323,10 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 // UpdateOwnerCampaignWithAudit binds both campaign ownership and enabled token
 // ownership to the SQL write, avoiding authorization TOCTOU races.
 func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.Address, campaign domain.Campaign, actor string) (domain.Campaign, error) {
+	if err := s.requireAuditWriteContext844(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
+	actor = strings.TrimSpace(actor)
 	if owner == (common.Address{}) || strings.TrimSpace(campaign.ID) == "" || strings.TrimSpace(campaign.TokenID) == "" || strings.TrimSpace(actor) == "" || strings.TrimSpace(campaign.Name) == "" || !domain.IsValidCampaignScope(campaign.Scope) {
 		return domain.Campaign{}, ErrNotFound
 	}
@@ -328,6 +373,9 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 // CreateOwnerCampaignWithAudit binds token ownership to the INSERT itself and
 // commits the campaign and its audit record in a single SQLite transaction.
 func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.Address, campaign domain.Campaign, actor string) (domain.Campaign, error) {
+	if err := s.requireAuditWriteContext844(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
 	campaign.ID = strings.TrimSpace(campaign.ID)
 	campaign.Name = strings.TrimSpace(campaign.Name)
 	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
@@ -385,6 +433,9 @@ func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 
 // CreateInvitationCodeWithAudit commits the invitation and audit together.
 func (s *Store) CreateInvitationCodeWithAudit(ctx context.Context, code domain.InvitationCode, actor string) (domain.InvitationCode, error) {
+	if err := s.requireAuditWriteContext844(ctx); err != nil {
+		return domain.InvitationCode{}, err
+	}
 	code.Code, code.CampaignID, actor = strings.TrimSpace(code.Code), strings.TrimSpace(code.CampaignID), strings.TrimSpace(actor)
 	if code.Code == "" || code.CampaignID == "" || actor == "" || code.MaxUses < 0 || code.Uses < 0 || (code.MaxUses > 0 && code.Uses > code.MaxUses) {
 		return domain.InvitationCode{}, errors.New("invalid invitation inputs")
@@ -428,6 +479,10 @@ func (s *Store) CreateInvitationCodeWithAudit(ctx context.Context, code domain.I
 // AddCampaignAllowlistEntryWithAudit records an audit only for a newly inserted entry.
 // Existing entries are idempotent and are never removed as an audit compensation.
 func (s *Store) AddCampaignAllowlistEntryWithAudit(ctx context.Context, entry domain.CampaignAllowlistEntry, actor string) error {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return err
+	}
+
 	entry.CampaignID, entry.Note, actor = strings.TrimSpace(entry.CampaignID), strings.TrimSpace(entry.Note), strings.TrimSpace(actor)
 	if entry.CampaignID == "" || entry.Address == (common.Address{}) || actor == "" {
 		return errors.New("invalid allowlist inputs")
@@ -463,6 +518,14 @@ func (s *Store) AddCampaignAllowlistEntryWithAudit(ctx context.Context, entry do
 // AdminBlocklistAddWithAudit changes a blocklist entry and appends its audit
 // record in one transaction, so audit failures cannot leave unaudited changes.
 func (s *Store) AdminBlocklistAddWithAudit(ctx context.Context, keyType abuse.KeyType, value, reason, actor string) error {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return err
+	}
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return errors.New("administrative audit write requires actor")
+	}
+
 	if !abuse.ValidKeyType(keyType) {
 		return errors.New("invalid blocklist key type")
 	}
@@ -492,12 +555,20 @@ func (s *Store) AdminBlocklistAddWithAudit(ctx context.Context, keyType abuse.Ke
 // AdminBlocklistRemoveWithAudit preserves the existing no-op removal semantics
 // while committing the removal and its audit record together.
 func (s *Store) AdminBlocklistRemoveWithAudit(ctx context.Context, keyType abuse.KeyType, value, actor string) error {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return err
+	}
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return errors.New("administrative audit write requires actor")
+	}
+
 	if !abuse.ValidKeyType(keyType) {
 		return errors.New("invalid blocklist key type")
 	}
 	canonical := abuse.CanonicalizeBlocklistValue(keyType, value)
 	if canonical == "" {
-		return nil
+		return errors.New("empty blocklist value")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -517,6 +588,17 @@ func (s *Store) AdminBlocklistRemoveWithAudit(ctx context.Context, keyType abuse
 
 // SetRuntimePolicyWithAudit commits the policy replacement and its audit together.
 func (s *Store) SetRuntimePolicyWithAudit(ctx context.Context, policy domain.RuntimePolicy, actor string, summarize func(domain.RuntimePolicy) string) error {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return err
+	}
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return errors.New("administrative audit write requires actor")
+	}
+	if summarize == nil {
+		return errors.New("missing runtime policy audit formatter")
+	}
+
 	if err := validateRuntimePolicyForPersistence(policy); err != nil {
 		return err
 	}
@@ -528,9 +610,6 @@ func (s *Store) SetRuntimePolicyWithAudit(ctx context.Context, policy domain.Run
 	before, err := readRuntimePolicy(ctx, tx)
 	if err != nil {
 		return err
-	}
-	if summarize == nil {
-		return errors.New("missing runtime policy audit formatter")
 	}
 	detail := summarize(before)
 	if err := replaceRuntimePolicyTx(ctx, tx, policy); err != nil {
@@ -545,6 +624,17 @@ func (s *Store) SetRuntimePolicyWithAudit(ctx context.Context, policy domain.Run
 
 // ClearRuntimePolicyWithAudit commits the deletion and audit together.
 func (s *Store) ClearRuntimePolicyWithAudit(ctx context.Context, actor string, summarize func(domain.RuntimePolicy) string) error {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return err
+	}
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return errors.New("administrative audit write requires actor")
+	}
+	if summarize == nil {
+		return errors.New("missing runtime policy audit formatter")
+	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -553,9 +643,6 @@ func (s *Store) ClearRuntimePolicyWithAudit(ctx context.Context, actor string, s
 	before, err := readRuntimePolicy(ctx, tx)
 	if err != nil {
 		return err
-	}
-	if summarize == nil {
-		return errors.New("missing runtime policy audit formatter")
 	}
 	detail := summarize(before)
 	if _, err := tx.ExecContext(ctx, `DELETE FROM runtime_policy`); err != nil {
@@ -570,12 +657,20 @@ func (s *Store) ClearRuntimePolicyWithAudit(ctx context.Context, actor string, s
 
 // AdminRetryClaimWithAudit makes the eligible state transition and audit indivisible.
 func (s *Store) AdminRetryClaimWithAudit(ctx context.Context, id, actor string) (bool, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return false, err
+	}
+	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
+	if id == "" || actor == "" {
+		return false, errors.New("administrative audit write requires actor")
+	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback()
-	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = '', next_attempt_at = NULL, updated_at = ? WHERE id = ? AND status IN (?, ?)`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC()), id, string(domain.ClaimStatusFailed), string(domain.ClaimStatusRejected))
+	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = '', next_attempt_at = NULL, updated_at = ? WHERE id = ? AND (status = ? OR (status = ? AND COALESCE(TRIM(reason), '') != ?)) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC()), id, string(domain.ClaimStatusFailed), string(domain.ClaimStatusRejected), "cancelled by admin")
 	if err != nil {
 		return false, err
 	}
@@ -598,12 +693,20 @@ func (s *Store) AdminRetryClaimWithAudit(ctx context.Context, id, actor string) 
 
 // AdminCancelClaimWithAudit prevents a cancellation without a matching audit record.
 func (s *Store) AdminCancelClaimWithAudit(ctx context.Context, id, actor string) (bool, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return false, err
+	}
+	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
+	if id == "" || actor == "" {
+		return false, errors.New("administrative audit write requires actor")
+	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback()
-	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = ?, next_attempt_at = NULL, updated_at = ? WHERE id = ? AND status NOT IN (?, ?, ?)`, string(domain.ClaimStatusRejected), "cancelled by admin", formatTime(time.Now().UTC()), id, string(domain.ClaimStatusSent), string(domain.ClaimStatusConfirmed), string(domain.ClaimStatusSending))
+	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = ?, next_attempt_at = NULL, updated_at = ? WHERE id = ? AND status IN (?, ?, ?, ?, ?) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)`, string(domain.ClaimStatusRejected), "cancelled by admin", formatTime(time.Now().UTC()), id, string(domain.ClaimStatusReceived), string(domain.ClaimStatusValidated), string(domain.ClaimStatusQueued), string(domain.ClaimStatusFailed), string(domain.ClaimStatusPaused))
 	if err != nil {
 		return false, err
 	}
@@ -622,4 +725,16 @@ func (s *Store) AdminCancelClaimWithAudit(ctx context.Context, id, actor string)
 		return false, err
 	}
 	return true, nil
+}
+
+// validateAuditWriteBoundary845 rejects invalid privileged write infrastructure
+// before any SQL or audit side effects. A nil receiver is intentionally safe.
+func (s *Store) validateAuditWriteBoundary845(ctx context.Context) error {
+	if s == nil || s.db == nil {
+		return errors.New("administrative audit write requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("administrative audit write requires context")
+	}
+	return ctx.Err()
 }

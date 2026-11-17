@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
@@ -33,7 +34,7 @@ func (s *Store) InspectUnresolvedSendingOnChain(ctx context.Context, client chai
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if nilChainClient328(client) || minConfirmations == 0 {
+	if nilChainClient328(client) || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
 		return nil, errors.New("invalid reconciliation RPC configuration")
 	}
 	inventory, err := s.InspectSendingRecoveryEvidence(ctx)

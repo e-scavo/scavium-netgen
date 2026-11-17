@@ -1042,7 +1042,7 @@ func (s *Store) ListClaimsByAddressPage(ctx context.Context, address common.Addr
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE address = ?
-		ORDER BY created_at DESC, id DESC
+		ORDER BY julianday(created_at) DESC, id DESC
 		LIMIT ? OFFSET ?
 	`, address.Hex(), limit, offset)
 	if err != nil {
@@ -1072,6 +1072,10 @@ func (s *Store) DailyClaimAmountWeiForToken(ctx context.Context, tokenID string,
 // ListAdminClaims returns persisted claims for admin listing in reverse
 // creation order.
 func (s *Store) ListAdminClaims(ctx context.Context, limit, offset int) ([]domain.Claim, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return nil, err
+	}
+
 	if limit <= 0 {
 		limit = 50
 	}
@@ -1082,7 +1086,7 @@ func (s *Store) ListAdminClaims(ctx context.Context, limit, offset int) ([]domai
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
-		ORDER BY created_at DESC, id DESC
+		ORDER BY julianday(created_at) DESC, id DESC
 		LIMIT ? OFFSET ?
 	`, limit, offset)
 	if err != nil {
@@ -1107,6 +1111,10 @@ func (s *Store) ListAdminClaims(ctx context.Context, limit, offset int) ([]domai
 // AdminClaimCounts returns persisted claim counts grouped by status for the
 // admin dashboard and queue snapshot.
 func (s *Store) AdminClaimCounts(ctx context.Context) (map[string]int, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return nil, err
+	}
+
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT status, COUNT(*)
 		FROM requests
@@ -1135,30 +1143,46 @@ func (s *Store) AdminClaimCounts(ctx context.Context) (map[string]int, error) {
 // AdminQueueCounts summarizes persisted queue state without exposing sensitive
 // claim fields.
 func (s *Store) AdminQueueCounts(ctx context.Context, now time.Time) (map[string]int, int, int, int, int, int, error) {
-	counts, err := s.AdminClaimCounts(ctx)
-	if err != nil {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
 		return nil, 0, 0, 0, 0, 0, err
 	}
+
+	// Read status totals and queue readiness in one SQLite statement so concurrent
+	// workers cannot produce a dashboard assembled from different snapshots.
+	// Invalid non-NULL schedule timestamps are conservatively classified as
+	// delayed: they must never be reported ready for a payout.
 	nowStr := formatTime(now.UTC())
-
-	var ready int
-	if err := s.db.QueryRowContext(ctx, `
-		SELECT COUNT(*)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT status, COUNT(*),
+			SUM(CASE WHEN status = ? AND
+				(next_attempt_at IS NULL OR
+				 (julianday(next_attempt_at) IS NOT NULL AND julianday(next_attempt_at) <= julianday(?)))
+				THEN 1 ELSE 0 END),
+			SUM(CASE WHEN status = ? AND next_attempt_at IS NOT NULL AND
+				(julianday(next_attempt_at) IS NULL OR julianday(next_attempt_at) > julianday(?))
+				THEN 1 ELSE 0 END)
 		FROM requests
-		WHERE status = ? AND (next_attempt_at IS NULL OR julianday(next_attempt_at) <= julianday(?))
-	`, string(domain.ClaimStatusQueued), nowStr).Scan(&ready); err != nil {
-		return nil, 0, 0, 0, 0, 0, fmt.Errorf("admin ready queue count: %w", err)
+		GROUP BY status
+	`, string(domain.ClaimStatusQueued), nowStr, string(domain.ClaimStatusQueued), nowStr)
+	if err != nil {
+		return nil, 0, 0, 0, 0, 0, fmt.Errorf("admin queue snapshot: %w", err)
 	}
-
-	var delayed int
-	if err := s.db.QueryRowContext(ctx, `
-		SELECT COUNT(*)
-		FROM requests
-		WHERE status = ? AND next_attempt_at IS NOT NULL AND next_attempt_at > ?
-	`, string(domain.ClaimStatusQueued), nowStr).Scan(&delayed); err != nil {
-		return nil, 0, 0, 0, 0, 0, fmt.Errorf("admin delayed queue count: %w", err)
+	defer rows.Close()
+	counts := make(map[string]int)
+	var ready, delayed int
+	for rows.Next() {
+		var status string
+		var count, statusReady, statusDelayed int
+		if err := rows.Scan(&status, &count, &statusReady, &statusDelayed); err != nil {
+			return nil, 0, 0, 0, 0, 0, fmt.Errorf("scan admin queue snapshot: %w", err)
+		}
+		counts[status] = count
+		ready += statusReady
+		delayed += statusDelayed
 	}
-
+	if err := rows.Err(); err != nil {
+		return nil, 0, 0, 0, 0, 0, fmt.Errorf("iterate admin queue snapshot: %w", err)
+	}
 	inFlight := counts[string(domain.ClaimStatusSending)]
 	pendingTx := counts[string(domain.ClaimStatusSent)]
 	terminal := counts[string(domain.ClaimStatusConfirmed)] + counts[string(domain.ClaimStatusFailed)] + counts[string(domain.ClaimStatusRejected)]
@@ -1168,6 +1192,10 @@ func (s *Store) AdminQueueCounts(ctx context.Context, now time.Time) (map[string
 // ListAdminQueueClaims returns the bounded item slice used by the admin queue
 // endpoint. Only queue-relevant persisted states are included.
 func (s *Store) ListAdminQueueClaims(ctx context.Context, limit int) ([]domain.Claim, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return nil, err
+	}
+
 	if limit <= 0 {
 		limit = 50
 	}
@@ -1176,7 +1204,7 @@ func (s *Store) ListAdminQueueClaims(ctx context.Context, limit int) ([]domain.C
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE status IN (?, ?, ?, ?)
-		ORDER BY updated_at DESC, id ASC
+		ORDER BY julianday(updated_at) DESC, id ASC
 		LIMIT ?
 	`,
 		string(domain.ClaimStatusQueued),
@@ -1208,17 +1236,26 @@ func (s *Store) ListAdminQueueClaims(ctx context.Context, limit int) ([]domain.C
 // processing. next_attempt_at is cleared so the claim becomes immediately
 // processable by DequeueBatch.
 func (s *Store) AdminRetryClaim(ctx context.Context, id string) (bool, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return false, err
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return false, fmt.Errorf("admin retry claim requires claim id")
+	}
 	now := formatTime(time.Now().UTC())
 	result, err := s.db.ExecContext(ctx, `
 		UPDATE requests
 		SET status = ?, reason = '', next_attempt_at = NULL, updated_at = ?
-		WHERE id = ? AND status IN (?, ?)
+		WHERE id = ? AND (status = ? OR (status = ? AND COALESCE(TRIM(reason), '') != ?))
+          AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)
 	`,
 		string(domain.ClaimStatusQueued),
 		now,
 		id,
 		string(domain.ClaimStatusFailed),
 		string(domain.ClaimStatusRejected),
+		"cancelled by admin",
 	)
 	if err != nil {
 		return false, fmt.Errorf("admin retry claim: %w", err)
@@ -1232,19 +1269,34 @@ func (s *Store) AdminRetryClaim(ctx context.Context, id string) (bool, error) {
 
 // AdminCancelClaim rejects an eligible not-yet-sent claim.
 func (s *Store) AdminCancelClaim(ctx context.Context, id, reason string) (bool, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return false, err
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return false, fmt.Errorf("admin cancel claim requires claim id")
+	}
+	// Administrative cancellation must use the same durable marker as the
+	// audited path. Arbitrary reasons could otherwise make a cancelled claim
+	// eligible for AdminRetryClaim, which recognizes the marker atomically.
+	_ = reason // retained for the existing interface; never persisted verbatim.
+	reason = "cancelled by admin"
 	now := formatTime(time.Now().UTC())
 	result, err := s.db.ExecContext(ctx, `
 		UPDATE requests
 		SET status = ?, reason = ?, next_attempt_at = NULL, updated_at = ?
-		WHERE id = ? AND status NOT IN (?, ?, ?)
+		WHERE id = ? AND status IN (?, ?, ?, ?, ?)
+          AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)
 	`,
 		string(domain.ClaimStatusRejected),
 		reason,
 		now,
 		id,
-		string(domain.ClaimStatusSent),
-		string(domain.ClaimStatusConfirmed),
-		string(domain.ClaimStatusSending),
+		string(domain.ClaimStatusReceived),
+		string(domain.ClaimStatusValidated),
+		string(domain.ClaimStatusQueued),
+		string(domain.ClaimStatusFailed),
+		string(domain.ClaimStatusPaused),
 	)
 	if err != nil {
 		return false, fmt.Errorf("admin cancel claim: %w", err)
@@ -1258,7 +1310,22 @@ func (s *Store) AdminCancelClaim(ctx context.Context, id, reason string) (bool, 
 
 // AppendAdminAudit persists one admin audit entry.
 func (s *Store) AppendAdminAudit(ctx context.Context, entry domain.AdminAuditEntry) error {
-	_, err := s.db.ExecContext(ctx, `
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return err
+	}
+	// A successful administrative audit write must always identify both the
+	// operation and its actor. Reject invalid entries before touching SQLite.
+	if strings.TrimSpace(entry.Action) == "" || strings.TrimSpace(entry.Actor) == "" {
+		return fmt.Errorf("append admin audit requires nonempty action and actor")
+	}
+	// Reject timestamps that would make the administrative audit timeline
+	// ambiguous. Canonicalize offsets before persisting so new entries share
+	// the same UTC representation as the other SQLite audit writers.
+	createdAt, err := parseTime(strings.TrimSpace(entry.CreatedAt))
+	if err != nil {
+		return fmt.Errorf("append admin audit requires valid RFC3339 timestamp: %w", err)
+	}
+	_, err = s.db.ExecContext(ctx, `
 		INSERT INTO admin_audit_logs (action, actor, target, detail, created_at)
 		VALUES (?, ?, ?, ?, ?)
 	`,
@@ -1266,7 +1333,7 @@ func (s *Store) AppendAdminAudit(ctx context.Context, entry domain.AdminAuditEnt
 		strings.TrimSpace(entry.Actor),
 		strings.TrimSpace(entry.Target),
 		strings.TrimSpace(entry.Detail),
-		strings.TrimSpace(entry.CreatedAt),
+		formatTime(createdAt),
 	)
 	if err != nil {
 		return fmt.Errorf("append admin audit: %w", err)
@@ -1277,6 +1344,9 @@ func (s *Store) AppendAdminAudit(ctx context.Context, entry domain.AdminAuditEnt
 // ListAdminAudit returns recent persisted admin audit entries in chronological
 // order up to limit items.
 func (s *Store) ListAdminAudit(ctx context.Context, limit int) ([]domain.AdminAuditEntry, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return nil, err
+	}
 	if limit <= 0 {
 		limit = 100
 	}
@@ -1286,10 +1356,12 @@ func (s *Store) ListAdminAudit(ctx context.Context, limit int) ([]domain.AdminAu
 		FROM (
 			SELECT id, action, actor, target, detail, created_at
 			FROM admin_audit_logs
-			ORDER BY created_at DESC, id DESC
+			-- Historical rows may contain RFC3339 offsets; lexical ordering
+			-- is not chronological. Invalid legacy dates sort last.
+			ORDER BY julianday(created_at) DESC, id DESC
 			LIMIT ?
 		)
-		ORDER BY created_at ASC, id ASC
+		ORDER BY julianday(created_at) ASC, id ASC
 	`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list admin audit: %w", err)
@@ -1313,6 +1385,9 @@ func (s *Store) ListAdminAudit(ctx context.Context, limit int) ([]domain.AdminAu
 // ListAdminBlocklist returns persisted admin blocklist entries ordered by most
 // recently blocked first.
 func (s *Store) ListAdminBlocklist(ctx context.Context) ([]abuse.BlocklistEntry, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return nil, err
+	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT key_type, key_value, reason, blocked_at
 		FROM admin_blocklist
@@ -1349,6 +1424,9 @@ func (s *Store) ListAdminBlocklist(ctx context.Context) ([]abuse.BlocklistEntry,
 
 // AdminBlocklistAdd inserts or updates a persisted blocklist entry.
 func (s *Store) AdminBlocklistAdd(ctx context.Context, keyType abuse.KeyType, value, reason string) error {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return err
+	}
 	if !abuse.ValidKeyType(keyType) {
 		return errors.New("invalid blocklist key type")
 	}
@@ -1371,12 +1449,15 @@ func (s *Store) AdminBlocklistAdd(ctx context.Context, keyType abuse.KeyType, va
 // AdminBlocklistRemove removes a persisted blocklist entry. Missing entries are
 // ignored to preserve existing admin API semantics.
 func (s *Store) AdminBlocklistRemove(ctx context.Context, keyType abuse.KeyType, value string) error {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return err
+	}
 	if !abuse.ValidKeyType(keyType) {
 		return errors.New("invalid blocklist key type")
 	}
 	canonical := abuse.CanonicalizeBlocklistValue(keyType, value)
 	if canonical == "" {
-		return nil
+		return errors.New("empty blocklist value")
 	}
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM admin_blocklist WHERE key_type = ? AND key_value = ?`, string(keyType), canonical); err != nil {
 		return fmt.Errorf("remove admin blocklist entry: %w", err)
@@ -1386,6 +1467,9 @@ func (s *Store) AdminBlocklistRemove(ctx context.Context, keyType abuse.KeyType,
 
 // IsBlocked checks whether a persisted blocklist entry exists for keyType and value.
 func (s *Store) IsBlocked(ctx context.Context, keyType abuse.KeyType, value string) (bool, string, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return false, "", err
+	}
 	if !abuse.ValidKeyType(keyType) {
 		return false, "", errors.New("invalid blocklist key type")
 	}
@@ -1410,7 +1494,7 @@ func (s *Store) LastClaimByAddressAndToken(ctx context.Context, address common.A
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE address = ? AND token_id = ?
-		ORDER BY created_at DESC
+		ORDER BY julianday(created_at) DESC, id DESC
 		LIMIT 1
 	`, address.Hex(), strings.TrimSpace(tokenID))
 
@@ -1426,7 +1510,7 @@ func (s *Store) LastClaimByAddress(ctx context.Context, address common.Address) 
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE address = ?
-		ORDER BY created_at DESC
+		ORDER BY julianday(created_at) DESC, id DESC
 		LIMIT 1
 	`, address.Hex())
 
@@ -1696,7 +1780,7 @@ func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, erro
 	result, err := tx.ExecContext(ctx, `
 		UPDATE requests SET status = ?, updated_at = ?
 		WHERE id IN (
-			SELECT id FROM requests WHERE status = ? ORDER BY created_at ASC LIMIT ?
+			SELECT id FROM requests WHERE status = ? ORDER BY julianday(created_at) ASC, id ASC LIMIT ?
 		) AND status = ?
 		AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)
 	`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC()),
@@ -1794,7 +1878,7 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE status = ? AND (next_attempt_at IS NULL OR julianday(next_attempt_at) <= julianday(?))
-		ORDER BY created_at ASC
+		ORDER BY julianday(created_at) ASC, id ASC
 		LIMIT ?
 	`, string(domain.ClaimStatusQueued), nowStr, n)
 	if err != nil {
@@ -2608,6 +2692,15 @@ func (s *Store) FailTransaction(ctx context.Context, claimID string, reason stri
 // than stuckAfter, excluding every claim with signed history (even resolved).
 // Signed claims require on-chain investigation, not an unsent retry path.
 func (s *Store) ListStuckSending(ctx context.Context, stuckAfter time.Duration, limit int) ([]domain.Claim, error) {
+	if s == nil || s.db == nil {
+		return nil, errors.New("stuck sending listing requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, errors.New("stuck sending listing requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if limit <= 0 {
 		return nil, nil
 	}
@@ -2615,9 +2708,9 @@ func (s *Store) ListStuckSending(ctx context.Context, stuckAfter time.Duration, 
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
-		WHERE status = ? AND updated_at <= ?
+		WHERE status = ? AND julianday(updated_at) IS NOT NULL AND julianday(updated_at) <= julianday(?)
           AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts a WHERE a.claim_id = requests.id)
-		ORDER BY updated_at ASC
+		ORDER BY julianday(updated_at) ASC, id ASC
 		LIMIT ?
 	`, string(domain.ClaimStatusSending), cutoff, limit)
 	if err != nil {
@@ -2999,7 +3092,7 @@ func (s *Store) ListCampaigns(ctx context.Context, limit, offset int) ([]domain.
 	if offset < 0 {
 		offset = 0
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?`, limit, offset)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns ORDER BY julianday(created_at) DESC, id ASC LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -3023,7 +3116,7 @@ func (s *Store) ListCampaignsByOwner(ctx context.Context, owner common.Address, 
 	if offset < 0 {
 		offset = 0
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE owner_address = ? ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?`, owner.Hex(), limit, offset)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE owner_address = ? ORDER BY julianday(created_at) DESC, id ASC LIMIT ? OFFSET ?`, owner.Hex(), limit, offset)
 	if err != nil {
 		return nil, err
 	}

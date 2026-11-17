@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
@@ -25,7 +26,7 @@ func (s *Store) ReconcileConfirmedSignedTransactionsOnce345(ctx context.Context,
 	if err = ctx.Err(); err != nil {
 		return summary, err
 	}
-	if nilChainClient328(client) || minConfirmations == 0 || maxClaims <= 0 || maxClaims > 1000 || !validFenceInput(owner, ttl) {
+	if nilChainClient328(client) || minConfirmations == 0 || minConfirmations > math.MaxInt64 || maxClaims <= 0 || maxClaims > 1000 || !validFenceInput(owner, ttl) {
 		return summary, errors.New("invalid one-shot fenced reconciliation input")
 	}
 	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {
@@ -40,7 +41,9 @@ func (s *Store) ReconcileConfirmedSignedTransactionsOnce345(ctx context.Context,
 		// independent context is used only to release this exact token.
 		releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		releaseErr := s.ReleaseReconciliationFence(releaseCtx, *token)
+		releaseErr := retryBusyFenceOperation791(releaseCtx, func() error {
+			return s.ReleaseReconciliationFence(releaseCtx, *token)
+		})
 		if releaseErr != nil {
 			err = errors.Join(err, fmt.Errorf("release reconciliation fence: %w", releaseErr))
 		}

@@ -129,3 +129,31 @@ Authored but unexecuted: missing receipt followed by context cancellation during
 ## Iteration 827 — observed failures and required revalidation
 
 User Go 1.24.13 run: two 818 fault-injection tests failed before committing the expected observation; multiprocess 446 expired its short test lease; SQLite suite exceeded the 300s package timeout while test 648 was migrating. Fixed test injection to trigger after durable observation, extended 446 test lease to 15s, and added `scripts/verify-impl26-iter827.sh` for targeted, full and race runs with saved logs. **Acceptance remains BLOCKED until real Go 1.24 targeted, full and race results are supplied.**
+
+## Iteration 828 — receipt drift matrix (pending execution)
+
+| Scenario after first durable observation | Expected | Verification |
+|---|---|---|
+| Receipt gas used changes | Reject, preserve sending, no proof or broadcast | `TestFencedRecovery828RejectsReceiptDriftAfterDurableObservation/gas-used` — not run here |
+| Receipt success becomes revert | Reject, preserve sending, no proof or broadcast | `.../status-reverted` — not run here |
+| Receipt canonical block hash changes | Reject, preserve sending, no proof or broadcast | `.../block-hash` — not run here |
+| Stable canonical receipt after rejected drift | Confirm once, proof once, no rebroadcast | All three subtests — not run here |
+
+These mocked RPC tests do not replace real controlled-chain reorg/finality, restart/crash or concurrent-process acceptance. Go 1.24 is required to execute them.
+
+## Iteration 829 — additional fail-closed acceptance cases (pending execution)
+
+| Case | Fault injected after durable first observation | Expected result |
+|---|---|---|
+| 829-R1 | Second receipt missing (`nil`, `nil`) | Remain sending, no proof, no broadcast |
+| 829-R2 | Second receipt transport error | Remain sending, no proof, no broadcast |
+| 829-H1 | Second canonical header missing | Remain sending, no proof, no broadcast |
+| 829-H2 | Second canonical header transport error | Remain sending, no proof, no broadcast |
+| 829-H3 | Second canonical header replaced at same height | Remain sending, no proof, no broadcast |
+| 829-B1/B2 | Batch second-read receipt transport error / header reorg | Zero resolved, no broadcast |
+
+Single-claim tests additionally require later stable evidence to create exactly one proof. These are mocked RPC regression tests, **not** real-chain E2E. Execution status: **NOT RUN** (Go >=1.24 required).
+
+## Iteration 830 — batch receipt drift acceptance (not yet executed)
+
+Added `reconciliation_batch_receipt_drift_iter830_test.go`: after the first durable observation, mutate gas usage, receipt status or block hash in the batch second inspection; require fail-closed, no rebroadcast, no confirmation proof, and later recovery from stable evidence with exactly one proof. This complements the single-claim 828 and batch fault 829 matrices. The Go 1.24 test suite and controlled-chain E2E remain outstanding; see `phasex-impl26-iter830-status-and-acceptance.md`.

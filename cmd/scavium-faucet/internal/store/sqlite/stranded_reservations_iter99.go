@@ -20,10 +20,19 @@ type StrandedReservation struct {
 // changes claim state, clears a journal, or authorizes rebroadcast.
 // A malformed timestamp or inaccessible journal fails the entire operation.
 func (s *Store) ListStrandedSendingReservations(ctx context.Context) ([]StrandedReservation, error) {
+	if s == nil || s.db == nil {
+		return nil, fmt.Errorf("sending reservations require initialized sqlite store")
+	}
+	if ctx == nil {
+		return nil, fmt.Errorf("sending reservations require context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	rows, err := s.db.QueryContext(ctx, `
  SELECT r.id, r.updated_at,
         EXISTS(SELECT 1 FROM signed_transaction_attempts a WHERE a.claim_id = r.id)
- FROM requests r WHERE r.status = 'sending' ORDER BY r.updated_at, r.id`)
+ FROM requests r WHERE r.status = 'sending' ORDER BY julianday(r.updated_at) ASC, r.id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("inspect sending reservations: %w", err)
 	}

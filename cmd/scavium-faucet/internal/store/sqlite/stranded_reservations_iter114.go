@@ -288,7 +288,7 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 	rows, err := tx.QueryContext(ctx, `SELECT r.id, r.created_at, r.updated_at, typeof(r.id), typeof(r.created_at), typeof(r.updated_at),
  (SELECT COUNT(*) FROM signed_transaction_attempts a WHERE a.claim_id=r.id),
  (SELECT COUNT(*) FROM signed_transaction_attempts a WHERE a.claim_id=r.id AND a.resolved_at IS NULL)
- FROM requests r WHERE r.status='sending' ORDER BY r.updated_at, r.id`)
+ FROM requests r WHERE r.status='sending' ORDER BY julianday(r.updated_at) ASC, r.id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("query sending evidence: %w", err)
 	}

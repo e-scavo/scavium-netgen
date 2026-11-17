@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
@@ -21,6 +22,13 @@ func (s *Store) InspectAndRecordSendingObservation(ctx context.Context, client c
 }
 
 func (s *Store) inspectAndRecordSendingObservationWithID(ctx context.Context, client chain.ChainClient, claimID string, minConfirmations uint64, token ReconciliationFence) (*SendingRPCInspection, int64, error) {
+	// Reject invalid operator input before opening SQLite or issuing RPC.
+	if s == nil || s.db == nil || ctx == nil || nilChainClient328(client) || claimID == "" || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
+		return nil, 0, errors.New("invalid fenced observation input")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
+	}
 	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
 		return nil, 0, errors.New("invalid reconciliation fence")
 	}

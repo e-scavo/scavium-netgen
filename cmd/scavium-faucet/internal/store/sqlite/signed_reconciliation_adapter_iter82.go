@@ -2,6 +2,8 @@ package sqlite
 
 import (
 	"context"
+	"errors"
+	"math"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
@@ -23,5 +25,11 @@ func (a journalInspectionAdapter) ListUnresolvedSignedAttempts(ctx context.Conte
 // InspectUnresolvedSignedTransactions is read-only. In particular, a missing
 // receipt never releases a claim or permits rebroadcasting its transaction.
 func (s *Store) InspectUnresolvedSignedTransactions(ctx context.Context, client chain.ChainClient, confirmations uint64) ([]chain.SignedAttemptReport, error) {
+	if s == nil || s.db == nil || ctx == nil || nilChainClient328(client) || confirmations == 0 || confirmations > math.MaxInt64 {
+		return nil, errors.New("invalid signed journal inspection configuration")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return chain.InspectJournal(ctx, journalInspectionAdapter{store: s}, client, confirmations)
 }

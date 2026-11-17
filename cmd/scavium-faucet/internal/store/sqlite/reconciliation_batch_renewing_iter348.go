@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
@@ -35,7 +36,7 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 		return summary, err
 	}
 	// Leave enough time for a meaningful heartbeat and avoid timer churn.
-	if ttl < 300*time.Millisecond || !validFenceInput(owner, ttl) || nilChainClient328(client) || minConfirmations == 0 || maxClaims <= 0 || maxClaims > 1000 {
+	if ttl < 300*time.Millisecond || !validFenceInput(owner, ttl) || nilChainClient328(client) || minConfirmations == 0 || minConfirmations > math.MaxInt64 || maxClaims <= 0 || maxClaims > 1000 {
 		return summary, errors.New("invalid renewing reconciliation input")
 	}
 	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {

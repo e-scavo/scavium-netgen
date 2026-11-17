@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
@@ -30,7 +31,7 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 	if s == nil || s.db == nil {
 		return result, errors.New("fenced reconciliation requires sqlite store")
 	}
-	if nilChainClient328(client) || minConfirmations == 0 || maxClaims <= 0 || maxClaims > 1000 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
+	if nilChainClient328(client) || minConfirmations == 0 || minConfirmations > math.MaxInt64 || maxClaims <= 0 || maxClaims > 1000 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
 		return result, errors.New("invalid fenced reconciliation batch input")
 	}
 	// Iter751: a missing context must not panic during an operator recovery.
