@@ -1,9 +1,11 @@
 package sqlite
 
 import (
+	"context"
 	"errors"
 	"math/big"
 	"testing"
+	"time"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -39,7 +41,7 @@ func TestRecovery914FailClosedEvidenceMatrixAcrossPhysicalReopen(t *testing.T) {
 			}
 			uncertain := recovery913Canonical(hash)
 			tc.mutate(uncertain)
-			if err := recovery913Run(t, s, uncertain, "invalid-914"); err == nil {
+			if err := recovery914RunWithStableLease(s, uncertain, "invalid-914"); err == nil {
 				t.Fatalf("%s was accepted", tc.name)
 			}
 			recovery913Counts(t, s, claim, 0, 1)
@@ -55,11 +57,11 @@ func TestRecovery914FailClosedEvidenceMatrixAcrossPhysicalReopen(t *testing.T) {
 			}
 			defer reopened.Close()
 			canonical := recovery913Canonical(hash)
-			if err := recovery913Run(t, reopened, canonical, "canonical-914"); err != nil {
+			if err := recovery914RunWithStableLease(reopened, canonical, "canonical-914"); err != nil {
 				t.Fatalf("canonical recovery after %s: %v", tc.name, err)
 			}
 			recovery913Counts(t, reopened, claim, 1, 0)
-			if err := recovery913Run(t, reopened, canonical, "repeat-914"); err != nil {
+			if err := recovery914RunWithStableLease(reopened, canonical, "repeat-914"); err != nil {
 				t.Fatalf("repeat after %s: %v", tc.name, err)
 			}
 			recovery913Counts(t, reopened, claim, 1, 0)
@@ -68,4 +70,17 @@ func TestRecovery914FailClosedEvidenceMatrixAcrossPhysicalReopen(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The evidence matrix tests canonicality, not lease expiry. A one-second lease
+// races with SQLite preflight scans on loaded machines and can mask the actual
+// canonicality assertion with an unrelated heartbeat deadline failure.
+// Production lease expiry and cancellation are covered by dedicated tests.
+func recovery914RunWithStableLease(s *Store, rpc *reconciliationRPC86, owner string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{
+		Client: rpc, MinConfirmations: 3, Owner: owner,
+		LeaseTTL: 15 * time.Second, MaxClaims: 1,
+	})(ctx)
 }

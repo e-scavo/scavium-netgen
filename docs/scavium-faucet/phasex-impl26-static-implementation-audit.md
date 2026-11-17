@@ -3239,3 +3239,12 @@ Reconstructed full 904 and incrementals 905–921. Source defect: the review act
 - This iteration resets cumulative ZIP baseline to iter927 **only because the user confirmed applying iter927**.
 - Go execution in the assistant container blocked by uncached Go modules and unavailable network; do not mark runtime acceptance complete.
 - Historical progress estimates: X.5 97%, PhaseX 82%, not certified; end-to-end RPC ambiguity, crash/restart, reorg/finality, multiprocess and X.1–X.7 remain open.
+
+## Iter929 — canonical recovery acceptance matrix lease stability
+
+- Baseline: user-supplied complete implementation 26 with iter928 already applied; accumulated patch resets to iter928.
+- Observed user failure: `TestRecovery914FailClosedEvidenceMatrixAcrossPhysicalReopen/reverted-receipt` reported cancellation and reconciliation heartbeat timeout after a one-second lease during the *canonical recovery* phase.
+- Correction: matrix-specific bounded helper with a 15-second lease and 30-second context; no changes to production lease/fence enforcement or dedicated lease-expiry tests.
+- Added verifier: `scripts/verify-impl26-iter929.sh`, matrix repeated ten times, race repeated three times, then full suite.
+- Static checks pass; Go tests attempted but blocked by missing external module cache and unavailable Go module proxy. Runtime acceptance remains pending.
+- Overall X.5 97% and PhaseX 82% remain historical estimates, not newly certified.
