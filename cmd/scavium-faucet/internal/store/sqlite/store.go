@@ -77,7 +77,12 @@ func sqliteDSN(path string) string {
 	// SQLite treats it as a URI fragment and opens a different database.
 	// Preserve the existing optional SQLite query-parameter contract.
 	filePath, customQuery, hasQuery := strings.Cut(path, "?")
-	dsn := (&url.URL{Scheme: "file", Path: filePath}).String()
+	// Keep the historical file:/absolute/path DSN contract. url.URL.String
+	// renders file:///absolute/path, which is accepted by SQLite but breaks
+	// callers and regression tests relying on the existing DSN representation.
+	// Escaping only the path prevents # and % from changing URI semantics.
+	escapedPath := (&url.URL{Path: filePath}).EscapedPath()
+	dsn := "file:" + escapedPath
 	if hasQuery {
 		dsn += "?" + customQuery + "&"
 	} else {

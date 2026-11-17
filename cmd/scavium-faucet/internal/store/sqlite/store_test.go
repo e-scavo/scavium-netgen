@@ -33,6 +33,26 @@ func TestSQLiteDSNAppendsBasePragmasAfterCustomQuery(t *testing.T) {
 	}
 }
 
+func TestSQLiteDSN863PreservesLegacyFormatAndEscapesReservedPath(t *testing.T) {
+	cases := []struct{ path, prefix string }{
+		{"/tmp/legacy.db", "file:/tmp/legacy.db?"},
+		{"/tmp/has#fragment.db", "file:/tmp/has%23fragment.db?"},
+		{"/tmp/has%percent.db", "file:/tmp/has%25percent.db?"},
+		{"/tmp/has space.db", "file:/tmp/has%20space.db?"},
+	}
+	for _, tc := range cases[:4] {
+		t.Run(tc.path, func(t *testing.T) {
+			dsn := sqliteDSN(tc.path)
+			if !strings.HasPrefix(dsn, tc.prefix) {
+				t.Fatalf("dsn %q, want prefix %q", dsn, tc.prefix)
+			}
+			if !strings.Contains(dsn, "_pragma=journal_mode(WAL)") || !strings.Contains(dsn, "_pragma=busy_timeout(5000)") {
+				t.Fatalf("missing base pragmas: %q", dsn)
+			}
+		})
+	}
+}
+
 func TestMigrateCreatesRequiredTables(t *testing.T) {
 	store := openTempStore(t)
 	defer store.Close()

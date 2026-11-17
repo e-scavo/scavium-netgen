@@ -2915,3 +2915,7 @@ The reported `TestAdminCancel852CannotBeRetriedThroughCustomReason` failure occu
 ## Iteration 862 — SQLite file URI fragment isolation
 
 Root cause identified for intermittent 852 fixture: unescaped `#` from Go subtest TempDir path is interpreted as SQLite URI fragment, causing wrong database file and fixture reuse. sqliteDSN now escapes filesystem paths using net/url while preserving optional query pragmas. Regression exercises `#`, `%`, spaces and repeated fresh database isolation. Go 1.24+ suites remain to be run by user; see `phasex-impl26-iter862-sqlite-uri-isolation.md`.
+
+## Iteration 863 — SQLite DSN backward compatibility
+
+User's 862 verifier reported targeted isolation PASS and vet PASS, but full suite FAIL in `TestSQLiteDSNAppendsBasePragmasAfterCustomQuery`: `net/url.URL.String()` emitted `file:///` instead of the legacy `file:/` contract. Corrected DSN assembly to retain `file:/` while percent-escaping reserved path characters, retained 862 isolation regression, added 863 DSN contract regression and verifier. Go 1.24+ suite and race are awaiting user execution; no production acceptance implied.
