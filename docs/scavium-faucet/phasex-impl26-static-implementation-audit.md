@@ -2911,3 +2911,7 @@ The reported `TestAdminCancel852CannotBeRetriedThroughCustomReason` failure occu
 
 ## Iteration 861 — intermittent test fixture (not yet Go-validated)
 The reported `TestAdminCancel852CannotBeRetriedThroughCustomReason` failure occurs while inserting a test request. Subtest-specific request IDs and a pre-insert fixture assertion have been added. This does not establish the root cause; see `phasex-impl26-iter861-intermittent-test-fixture.md`. Go tests and race suite remain pending.
+
+## Iteration 862 — SQLite file URI fragment isolation
+
+Root cause identified for intermittent 852 fixture: unescaped `#` from Go subtest TempDir path is interpreted as SQLite URI fragment, causing wrong database file and fixture reuse. sqliteDSN now escapes filesystem paths using net/url while preserving optional query pragmas. Regression exercises `#`, `%`, spaces and repeated fresh database isolation. Go 1.24+ suites remain to be run by user; see `phasex-impl26-iter862-sqlite-uri-isolation.md`.

@@ -2145,3 +2145,29 @@ func TestDailyBudgetIdempotencyRejectsDifferentIdentity(t *testing.T) {
 		t.Fatalf("same-identity retry failed: claim=%+v exceeded=%v err=%v", retry, exceeded, err)
 	}
 }
+
+// Regression 862: Go's testing.TempDir preserves # in subtest names.
+// SQLite file URIs must escape it or separate tests share a truncated path.
+func TestSQLiteDSN862ReservedFragmentKeepsIndependentDatabases(t *testing.T) {
+	for _, suffix := range []string{"#00", "#01", "space name#02", "percent%#03"} {
+		t.Run(suffix, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "faucet.db")
+			dsn := sqliteDSN(path + "?_pragma=synchronous(OFF)")
+			if !strings.Contains(dsn, "%23") {
+				t.Fatalf("URI fragment not escaped: %q", dsn)
+			}
+			s, err := Open(path + "?_pragma=synchronous(OFF)")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			if _, err := os.Stat(path); err != nil {
+				t.Fatalf("SQLite did not create database at literal path %q: %v", path, err)
+			}
+			var count int
+			if err := s.db.QueryRow(`SELECT COUNT(*) FROM requests`).Scan(&count); err != nil || count != 0 {
+				t.Fatalf("fresh database must be empty: count=%d err=%v", count, err)
+			}
+		})
+	}
+}

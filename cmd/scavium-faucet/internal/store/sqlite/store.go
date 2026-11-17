@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"math/big"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -72,11 +73,17 @@ func Open(path string) (*Store, error) {
 }
 
 func sqliteDSN(path string) string {
-	sep := "?"
-	if strings.Contains(path, "?") {
-		sep = "&"
+	// A literal # in a filesystem path must be percent-escaped. Otherwise
+	// SQLite treats it as a URI fragment and opens a different database.
+	// Preserve the existing optional SQLite query-parameter contract.
+	filePath, customQuery, hasQuery := strings.Cut(path, "?")
+	dsn := (&url.URL{Scheme: "file", Path: filePath}).String()
+	if hasQuery {
+		dsn += "?" + customQuery + "&"
+	} else {
+		dsn += "?"
 	}
-	return "file:" + path + sep + "_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+	return dsn + "_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
 }
 
 // New wraps an existing sql.DB as a faucet Store.
