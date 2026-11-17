@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"math/big"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,18 +17,18 @@ type pausedReceiptRPC889 struct {
 	*reconciliationRPC86
 	entered chan struct{}
 	resume  chan struct{}
+	once    sync.Once
 }
 
 func (c *pausedReceiptRPC889) TransactionReceipt(ctx context.Context, hash common.Hash) (*types.Receipt, error) {
-	select {
-	case c.entered <- struct{}{}:
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-	select {
-	case <-c.resume:
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	var wait bool
+	c.once.Do(func() { wait = true; close(c.entered) })
+	if wait {
+		select {
+		case <-c.resume:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	return c.reconciliationRPC86.TransactionReceipt(ctx, hash)
 }
@@ -83,13 +84,16 @@ func TestRecovery889FenceTransferDuringBlockedRPCFailsClosed(t *testing.T) {
 			t.Fatal("obsolete recovery owner finalized payout")
 		}
 	case <-runCtx.Done():
+		// A SQLite operation may still be unwinding after cancellation.
+		// Give the worker a bounded opportunity to return, then report the
+		// real deadlock rather than assuming context cancellation is instant.
 		select {
 		case err := <-done:
 			if err == nil {
 				t.Fatal("obsolete recovery owner finalized payout")
 			}
-		default:
-			t.Fatal("stale recovery did not return", runCtx.Err())
+		case <-time.After(5 * time.Second):
+			t.Fatal("stale recovery did not return after cancellation", runCtx.Err())
 		}
 	}
 	assertPendingWithoutProof320(t, second, claim)

@@ -28,7 +28,7 @@ func TestSendingRecoveryEvidenceReadOnly114(t *testing.T) {
 		if item.resolved != "" {
 			resolved = item.resolved
 		}
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z',?)`, item.id, item.id, resolved); err != nil {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z',?)`, item.id, item.id, resolved); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -78,7 +78,7 @@ func TestSendingRecoveryEvidenceDetachedJournalFailsClosed115(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES ('detached-115','0x1234',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z')`)
+			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES ('detached-115','0x0000000000000000000000000000000000001234',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -99,7 +99,7 @@ func TestSendingRecoveryEvidenceResolvedNonSendingHistoryAllowed115(t *testing.T
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('resolved-elsewhere-115','0x1234',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('resolved-elsewhere-115','0x0000000000000000000000000000000000001234',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestSendingRecoveryEvidenceMalformedResolutionFailsClosed116(t *testing.T) 
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','')`, c.ID, "malformed-116")
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','')`, c.ID, "malformed-116")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestSendingRecoveryEvidenceEmptySignedPayloadFailsClosed116(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'',1,'0x1234',1,'2026-01-01T00:00:00Z')`, c.ID, "empty-signed-116")
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, c.ID, "empty-signed-116")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestSendingRecoveryEvidenceInvalidJournalFieldsFailClosed117(t *testing.T) 
 			if _, err := s.CreateClaim(ctx, c); err != nil {
 				t.Fatal(err)
 			}
-			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z')`, c.ID, "0x1234")
+			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, c.ID, "0x1234")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -213,7 +213,7 @@ func TestSendingRecoveryEvidenceSingleReservationClassification118(t *testing.T)
 				if tc.resolved != "" {
 					resolved = tc.resolved
 				}
-				if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z',?)`, c.ID, "0x1234", resolved); err != nil {
+				if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z',?)`, c.ID, "0x1234", resolved); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -236,7 +236,7 @@ func TestSendingRecoveryEvidenceMalformedJournalDates119(t *testing.T) {
 			if _, err := s.CreateClaim(ctx, c); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "0x1234"); err != nil {
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "0x1234"); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.db.ExecContext(ctx, "UPDATE signed_transaction_attempts SET "+tc.field+"='not-a-date' WHERE claim_id=?", c.ID); err != nil {
@@ -267,7 +267,7 @@ func TestSendingRecoveryEvidenceNullStatusDetached120(t *testing.T) {
 		// Some schemas enforce NOT NULL; in that case NULL is impossible.
 		t.Skipf("schema rejects NULL request status: %v", err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z')`, c.ID, "0x120"); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, c.ID, "0x120"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.InspectSendingRecoveryEvidence(ctx)
@@ -286,7 +286,7 @@ func TestSendingRecoveryEvidenceResolutionBeforePreparation121(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-03T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "0x121")
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-03T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "0x121")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +360,7 @@ func TestSendingRecoveryEvidenceDetachedJournalAcrossConnections123(t *testing.T
 			t.Fatal(err)
 		}
 	}
-	if _, err := first.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES ('detached-123','0x123',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z')`); err != nil {
+	if _, err := first.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES ('detached-123','0x123',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
 	items, err := second.InspectSendingRecoveryEvidence(ctx)
@@ -410,7 +410,7 @@ func TestSendingRecoveryEvidenceCaseInsensitiveHashCollision125(t *testing.T) {
 		if i == 1 {
 			hash = "0xaBcD"
 		}
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, hash); err != nil {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, hash); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -431,7 +431,7 @@ func TestSendingRecoveryEvidenceSameClaimHashCollision126(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, hash := range []string{"0xAbCd", "0xaBcD"} {
-		_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, hash)
+		_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, hash)
 		if i == 0 && err != nil {
 			t.Fatal(err)
 		}
@@ -451,7 +451,7 @@ func TestSendingRecoveryEvidenceBlankResolvedClaimID127(t *testing.T) {
 	s := openTempStore(t)
 	defer s.Close()
 	ctx := context.Background()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (' ','0xabc127',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (' ','0xabc127',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -467,7 +467,7 @@ func TestSendingRecoveryEvidenceOrphanResolvedJournal128(t *testing.T) {
 	s := openTempStore(t)
 	defer s.Close()
 	ctx := context.Background()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('orphan-128','0xorphan128',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('orphan-128','0xorphan128',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
 	if err != nil {
 		t.Skipf("schema prevents orphan journal: %v", err)
 	}
@@ -492,7 +492,7 @@ func TestSendingRecoveryEvidenceResolvedHistoryNoFalsePositive129(t *testing.T) 
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "resolved-history-129-hash")
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "resolved-history-129-hash")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -520,7 +520,7 @@ func TestSendingRecoveryEvidenceCorruptHistoricalJournalBlocks130(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('history-130','0xhistory130',x'01',1,'0x1234',1,'not-a-timestamp','2026-01-02T00:00:00Z')`)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('history-130','0xhistory130',x'01',1,'0x0000000000000000000000000000000000001234',1,'not-a-timestamp','2026-01-02T00:00:00Z')`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -569,7 +569,7 @@ func TestSendingRecoveryEvidenceRejectsNoncanonicalJournalClaimID134(t *testing.
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Skipf("schema rejects noncanonical claim: %v", err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "0x134")
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "0x134")
 	if err != nil {
 		t.Skipf("schema rejects noncanonical journal: %v", err)
 	}
@@ -615,7 +615,7 @@ func TestSendingRecoveryEvidenceRejectsQueuedResolvedHistory136(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "hash-136"); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "hash-136"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.InspectSendingRecoveryEvidence(ctx)
@@ -638,7 +638,7 @@ func TestDequeueRejectsQueuedResolvedHistory137(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "hash-137"); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "hash-137"); err != nil {
 		t.Fatal(err)
 	}
 	reserved, err := s.DequeueOneForPayout(ctx)
@@ -673,7 +673,7 @@ func TestDequeueResolvedReplayAcrossConnections138(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := first.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, replay.ID, "hash-138"); err != nil {
+	if _, err := first.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, replay.ID, "hash-138"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := second.DequeueOneForPayout(ctx)
@@ -698,7 +698,7 @@ func TestDequeueRejectsOrphanResolvedHistory139(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('missing-orphan-139','hash-139',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('missing-orphan-139','hash-139',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
 	if err != nil {
 		t.Skipf("schema already forbids orphan journal: %v", err)
 	}
@@ -734,7 +734,7 @@ func TestDequeueRejectsDuplicateResolvedHash140(t *testing.T) {
 		if i == 1 {
 			hash = "0xaBcD"
 		}
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',?,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, hash, i+1); err != nil {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',?,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, hash, i+1); err != nil {
 			// A uniqueness constraint is also an acceptable fail-closed outcome.
 			if i == 1 {
 				return
@@ -767,7 +767,7 @@ func TestDequeueRejectsMalformedResolvedJournal141(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, clean); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','')`, historical.ID, "hash-141"); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','')`, historical.ID, "hash-141"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.DequeueOneForPayout(ctx)
@@ -804,7 +804,7 @@ func TestDequeueRejectsHistoricalJournalTimeAnomalies142143(t *testing.T) {
 			if _, err := s.CreateClaim(ctx, clean); err != nil {
 				t.Fatal(err)
 			}
-			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,?,?)`, historical.ID, "hash-142143", tc.prepared, tc.resolved)
+			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, historical.ID, "hash-142143", tc.prepared, tc.resolved)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -841,7 +841,7 @@ func TestDequeueRejectsJournalTimeBeyondSQLitePrecision144145(t *testing.T) {
 			if _, err := s.CreateClaim(ctx, clean); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,?,?)`, historical.ID, "hash-144145", tc.prepared, tc.resolved); err != nil {
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, historical.ID, "hash-144145", tc.prepared, tc.resolved); err != nil {
 				t.Fatal(err)
 			}
 			got, err := s.DequeueOneForPayout(ctx)
@@ -871,7 +871,7 @@ func TestDequeueAcceptsValidNanosecondJournal146(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, clean); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,?,?)`, historical.ID, "hash-146", "2026-01-01T00:00:00.000000100Z", "2026-01-01T00:00:00.000000900Z"); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, historical.ID, "hash-146", "2026-01-01T00:00:00.000000100Z", "2026-01-01T00:00:00.000000900Z"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.DequeueOneForPayout(ctx)
@@ -891,7 +891,7 @@ func TestDequeueWithoutEligibleClaimRejectsInvalidJournal147(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, historical); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,?,?)`, historical.ID, "hash-147", "2026-01-01 00:00:00", "2026-01-02T00:00:00Z"); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, historical.ID, "hash-147", "2026-01-01 00:00:00", "2026-01-02T00:00:00Z"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.DequeueOneForPayout(ctx)
@@ -914,7 +914,7 @@ func TestDequeueWithoutEligibleClaimAcceptsValidJournal148(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, historical); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,?,?)`, historical.ID, "hash-148", "2026-01-01T00:00:00.000000100Z", "2026-01-01T00:00:00.000000900Z"); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, historical.ID, "hash-148", "2026-01-01T00:00:00.000000100Z", "2026-01-01T00:00:00.000000900Z"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.DequeueOneForPayout(ctx)
@@ -985,7 +985,7 @@ func TestDequeueReplayBarrierSurvivesReopen151(t *testing.T) {
 	if _, err := first.CreateClaim(ctx, clean); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := first.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, replay.ID, "hash-replay-151"); err != nil {
+	if _, err := first.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, replay.ID, "hash-replay-151"); err != nil {
 		t.Fatal(err)
 	}
 	if err := first.Close(); err != nil {
@@ -1028,7 +1028,7 @@ func TestSignedJournalTextPayloadFailsClosed152(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,'not-a-blob',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, historical.ID, "hash-text-152"); err != nil {
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,'not-a-blob',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, historical.ID, "hash-text-152"); err != nil {
 				t.Fatal(err)
 			}
 			if evidence, err := s.InspectSendingRecoveryEvidence(ctx); err == nil || evidence != nil {
@@ -1062,7 +1062,7 @@ func TestSignedJournalBlobHistoryAllowsCleanReservation154(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, candidate); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'010203',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, historical.ID, "hash-blob-154"); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'010203',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, historical.ID, "hash-blob-154"); err != nil {
 		t.Fatal(err)
 	}
 	if evidence, err := s.InspectSendingRecoveryEvidence(ctx); err != nil || len(evidence) != 0 {
@@ -1672,7 +1672,7 @@ func TestJournalTimestampStorageTypes178(t *testing.T) {
 			if _, err := s.CreateClaim(ctx, c); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,?,?)`, c.ID, "0xtyped178", "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"); err != nil {
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, c.ID, "0xtyped178", "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.DequeueOneForPayout(ctx); err != nil {
@@ -1911,7 +1911,7 @@ func TestExclusivePayoutJournalPreflightBeforeWrite189(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, historical); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,?,?)`, historical.ID, "0x189", "2026-01-01T00:00:00.000000200Z", "2026-01-01T00:00:00.000000100Z")
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, historical.ID, "0x189", "2026-01-01T00:00:00.000000200Z", "2026-01-01T00:00:00.000000100Z")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1935,7 +1935,7 @@ func TestExclusivePayoutJournalPreflightValidHistory190(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, historical); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x1234',1,?,?)`, historical.ID, "0x190", "2026-01-01T00:00:00.000000100Z", "2026-01-01T00:00:00.000000200Z")
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, historical.ID, "0x190", "2026-01-01T00:00:00.000000100Z", "2026-01-01T00:00:00.000000200Z")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1972,7 +1972,7 @@ func TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192(t *testing.T) 
 			if _, err := s.CreateClaim(ctx, claim); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('journal-history-192','0x192',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`); err != nil {
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('journal-history-192','0x192',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.db.ExecContext(ctx, tc.mutation); err != nil {
@@ -2001,7 +2001,7 @@ func TestExclusivePayoutPreflightEmptyPollRejectsInvalidPayload193(t *testing.T)
 	if _, err := s.CreateClaim(ctx, history); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('journal-history-193','0x193',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('journal-history-193','0x193',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET signed_tx='invalid' WHERE claim_id='journal-history-193'`); err != nil {
@@ -2050,7 +2050,7 @@ func TestIdleExclusivePayoutPollRejectsUnresolvedJournal196(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',1,'0x1234',1,'2026-01-01T00:00:00Z')`, c.ID, "0x196"); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, c.ID, "0x196"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.DequeueOneForPayout(ctx)
@@ -2079,7 +2079,7 @@ func TestIdlePayoutSinglePassDuplicateHash197(t *testing.T) {
 		if i == 1 {
 			hash = "0xaBc197"
 		}
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',?,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, hash, i+1); err != nil {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',?,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, hash, i+1); err != nil {
 			// A uniqueness constraint is also an acceptable fail-closed outcome.
 			if i == 1 {
 				return
@@ -2107,7 +2107,7 @@ func TestIdlePayoutSinglePassResolvedReplay198(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET next_attempt_at=? WHERE id=?`, time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano), c.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x198',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x198',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.DequeueOneForPayout(ctx)
@@ -2134,7 +2134,7 @@ func TestPayoutSinglePassAllowsValidHistory199(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x199',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, old.ID); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x199',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, old.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.DequeueOneForPayout(ctx)
@@ -2157,7 +2157,7 @@ func TestMergedJournalPreflightRejectsCorruptHistory200(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0xmerged200',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z',?)`, old.ID, []byte("2026-01-02T00:00:00Z")); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0xmerged200',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z',?)`, old.ID, []byte("2026-01-02T00:00:00Z")); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := s.DequeueOneForPayout(ctx); err == nil || len(got) != 0 || !strings.Contains(err.Error(), "non-text signed journal timestamps") {
@@ -2182,7 +2182,7 @@ func TestMergedJournalAllowsManyResolvedAttempts201(t *testing.T) {
 		if _, err := s.CreateClaim(ctx, c); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',?,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, fmt.Sprintf("0x201%02d", i), i); err != nil {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',?,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, fmt.Sprintf("0x201%02d", i), i); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -2213,7 +2213,7 @@ func TestMergedJournalIdlePollRejectsUnresolved202(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET next_attempt_at=? WHERE id=?`, time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano), deferred.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,'0x202',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z')`, old.ID); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,'0x202',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, old.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.DequeueOneForPayout(ctx)
@@ -2268,7 +2268,7 @@ func BenchmarkExclusiveIdleJournal205(b *testing.B) {
 				if _, err := s.CreateClaim(ctx, c); err != nil {
 					b.Fatal(err)
 				}
-				if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',?,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, fmt.Sprintf("0x205%04d", i), i); err != nil {
+				if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',?,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, fmt.Sprintf("0x205%04d", i), i); err != nil {
 					b.Fatal(err)
 				}
 			}
@@ -2310,7 +2310,7 @@ func TestDequeueRejectsNonTextSignedIdentity207(t *testing.T) {
 			if _, err := s.CreateClaim(ctx, queued); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x207',x'01',207,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, old.ID); err != nil {
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x207',x'01',207,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, old.ID); err != nil {
 				t.Fatal(err)
 			}
 			var value string
@@ -2354,10 +2354,10 @@ func TestSendingRecoveryInspectorRejectsNonTextSignedIdentity209(t *testing.T) {
 			if _, err := s.CreateClaim(ctx, historical); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x209',x'01',209,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, historical.ID); err != nil {
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x209',x'01',209,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, historical.ID); err != nil {
 				t.Fatal(err)
 			}
-			value := map[string]string{"claim_id": historical.ID, "tx_hash": "0x209", "sender_address": "0x1234"}[field]
+			value := map[string]string{"claim_id": historical.ID, "tx_hash": "0x209", "sender_address": "0x0000000000000000000000000000000000001234"}[field]
 			if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET `+field+` = ? WHERE claim_id = ?`, []byte(value), historical.ID); err != nil {
 				t.Fatal(err)
 			}
@@ -2380,7 +2380,7 @@ func TestSendingRecoveryInspectorAllowsResolvedTextIdentity210(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, historical); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x210',x'01',210,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, historical.ID); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x210',x'01',210,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, historical.ID); err != nil {
 		t.Fatal(err)
 	}
 	evidence, err := s.InspectSendingRecoveryEvidence(ctx)
@@ -2471,7 +2471,7 @@ func TestSendingInspectorRejectsCorruptJournalParent216(t *testing.T) {
 			if _, err := s.CreateClaim(ctx, c); err != nil {
 				t.Fatal(err)
 			}
-			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('parent-216','0xparent216',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
+			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('parent-216','0xparent216',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -2497,7 +2497,7 @@ func TestSendingInspectorAllowsValidJournalParent217(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('parent-217','0xparent217',x'01',1,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('parent-217','0xparent217',x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.InspectSendingRecoveryEvidence(ctx)
@@ -2532,7 +2532,7 @@ func TestSendingInspectorRejectsCorruptHistoricalParentTimes220221(t *testing.T)
 			if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at='2026-01-01T00:00:00Z', updated_at='2026-01-02T00:00:00Z' WHERE id=?`, c.ID); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x220',x'01',220,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID); err != nil {
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x220',x'01',220,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.db.ExecContext(ctx, `UPDATE requests SET `+tc.field+`=? WHERE id=?`, tc.value, c.ID); err != nil {
@@ -2560,7 +2560,7 @@ func TestSendingInspectorAllowsHistoricalParentChronology222(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at='2026-01-01T00:00:00Z',updated_at='2026-01-02T00:00:00Z' WHERE id=?`, c.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x222',x'01',222,'0x1234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x222',x'01',222,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.InspectSendingRecoveryEvidence(ctx)
@@ -2580,7 +2580,7 @@ func TestSendingInspectorUnresolvedReference223(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,?,?,?,?,?)`, c.ID, "0xabc223", []byte{1, 2, 3}, int64(42), "0x1234", int64(31337), "2026-01-01T00:00:00Z")
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,?,?,?,?,?)`, c.ID, "0xabc223", []byte{1, 2, 3}, int64(42), "0x0000000000000000000000000000000000001234", int64(31337), "2026-01-01T00:00:00Z")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2592,7 +2592,7 @@ func TestSendingInspectorUnresolvedReference223(t *testing.T) {
 		t.Fatalf("missing unresolved reference: %+v", got)
 	}
 	ref := got[0].UnresolvedAttempt
-	if ref.TxHash != "0xabc223" || ref.SenderAddress != "0x1234" || ref.Nonce != 42 || ref.ChainID != 31337 || ref.PreparedAt.Format(time.RFC3339Nano) != "2026-01-01T00:00:00Z" {
+	if ref.TxHash != "0xabc223" || ref.SenderAddress != "0x0000000000000000000000000000000000001234" || ref.Nonce != 42 || ref.ChainID != 31337 || ref.PreparedAt.Format(time.RFC3339Nano) != "2026-01-01T00:00:00Z" {
 		t.Fatalf("wrong reference: %+v", ref)
 	}
 	claim, err := s.GetClaim(ctx, c.ID)
@@ -2627,7 +2627,7 @@ func TestSendingInspectorResolvedHasNoUnresolvedReference225(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,?,?,?)`, c.ID, "0xabc225", []byte{1}, int64(42), "0x1234", int64(31337), "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z")
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,?,?,?)`, c.ID, "0xabc225", []byte{1}, int64(42), "0x0000000000000000000000000000000000001234", int64(31337), "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z")
 	if err != nil {
 		t.Fatal(err)
 	}

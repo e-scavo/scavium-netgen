@@ -3060,3 +3060,15 @@ Added a physical SQLite reopen regression with a valid pending signed payout and
 ### Iter900 — user-reported test failure triage
 
 Updated seven test files for changed validation ordering, valid detached-journal identity fixtures, duplicate nonce fixture under UNIQUE(tx_hash), and a blocked-RPC deadline race. See `phasex-impl26-iter900-test-failure-triage.md`. The legacy `stranded_reservations_iter114_test.go` failures remain outstanding; no Go tests were run successfully in this environment (Go 1.23.2 vs required 1.24+). Application recommendation: WAIT.
+
+### Iter900 (revised legacy regression repair)
+- Canonicalized legacy historical journal sender fixtures to avoid false-positive failures from the newer 883 identity gate while retaining intentionally malformed scenarios.
+- Allowed both established fail-closed preparation diagnostics in iter880.
+- Corrected iter889 pausing receipt RPC test fixture to pause only once across repeated receipt queries; preserved stale-owner and no-rebroadcast assertions.
+- Restored verifier chaining: focused regression -> full suite -> iter899 verifier.
+- Acceptance pending Go 1.24+ execution; do not claim PASS from static checks.
+
+### Iter901 — partial test repair; validation pending
+- Consolidated iter880 malformed-preparation error matching across all four read/write recovery paths.
+- Added bounded post-cancellation wait to iter889 fence-transfer test; timeout root cause remains to be established by Go 1.24+ execution.
+- Added chained verifier 901 -> 900 and documented the incomplete acceptance status.
