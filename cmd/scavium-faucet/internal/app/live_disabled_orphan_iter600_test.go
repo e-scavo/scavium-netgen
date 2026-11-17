@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	_ "modernc.org/sqlite"
 )
 
 // Iter599: an operator disabling the worker cannot bypass the same
@@ -30,7 +31,7 @@ func TestDisabledStartupRejectsDetachedSignedJournal600(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES('detached','0xabc',X'01',1,'0x123',31337,'2026-01-01T00:00:00Z')`)
+	_, err = db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES('detached','0xabc',X'01',1,'0x0000000000000000000000000000000000000123',31337,'2026-01-01T00:00:00Z')`)
 	if err != nil {
 		t.Fatal(err)
 	}

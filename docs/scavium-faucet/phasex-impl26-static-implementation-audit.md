@@ -3056,3 +3056,7 @@ Added a physical SQLite reopen regression with a valid pending signed payout and
 - Added OS-subprocess regression `TestRecovery899CorruptHistoryBlocksAcrossOSProcessesUntilRepair` and its isolated child test. Two independent processes must reject a nanosecond-reversed resolved journal row while a valid pending payout exists; a third process after explicit timestamp repair must accept the read-only inventory.
 - Checked non-publication of count on failed inspection, startup preflight rejection, preservation of sending status and absence of confirmation proof. No production changes.
 - Verification script `scripts/verify-impl26-iter899.sh` adds repeated race execution then delegates to cumulative iter898 verification. New Go tests remain **unexecuted** due to Go 1.23.2 / required Go 1.24+. X.5 97%, PhaseX 82% are historical estimates. Recommendation: WAIT.
+
+### Iter900 — user-reported test failure triage
+
+Updated seven test files for changed validation ordering, valid detached-journal identity fixtures, duplicate nonce fixture under UNIQUE(tx_hash), and a blocked-RPC deadline race. See `phasex-impl26-iter900-test-failure-triage.md`. The legacy `stranded_reservations_iter114_test.go` failures remain outstanding; no Go tests were run successfully in this environment (Go 1.23.2 vs required 1.24+). Application recommendation: WAIT.

@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	_ "modernc.org/sqlite"
 )
 
 // A journal entry must block live startup even when its request has already
@@ -30,7 +31,7 @@ func TestLiveRecoveryOrphanSignedAttempt597(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES('orphan','0xabc',X'01',1,'0x123',31337,'2026-01-01T00:00:00Z')`)
+	_, err = db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES('orphan','0xabc',X'01',1,'0x0000000000000000000000000000000000000123',31337,'2026-01-01T00:00:00Z')`)
 	if err != nil {
 		t.Fatal(err)
 	}

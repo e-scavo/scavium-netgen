@@ -18,7 +18,7 @@ func TestSignedRead877RejectsNonCanonicalHistoricalClaim(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES(?,?,?,?,?,31337,'2026-01-01T00:00:00Z')`, " bad877 ", hash.Hex(), payload, 12, sender.Hex()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ListUnresolvedSignedAttempts(ctx); err == nil || !strings.Contains(err.Error(), "invalid durable signed attempt") {
+	if _, err := s.ListUnresolvedSignedAttempts(ctx); err == nil || !strings.Contains(err.Error(), "malformed historical identity") {
 		t.Fatalf("accepted malformed journal identity: %v", err)
 	}
 	if _, _, err := s.SignedTransactionAttempt(ctx, " bad877 "); err == nil {

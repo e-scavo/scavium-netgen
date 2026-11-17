@@ -18,7 +18,7 @@ func TestRecoveryPreflight895RejectsMalformedHistoricalTimestamps(t *testing.T) 
 	}{
 		{"resolved invalid date", "confirmed", "2026-01-01T00:00:00Z", "invalid", "malformed resolution"},
 		{"resolved before preparation", "confirmed", "2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z", "malformed resolution"},
-		{"unresolved invalid preparation", "sending", "invalid", nil, "malformed unresolved preparation"},
+		{"unresolved invalid preparation", "sending", "invalid", nil, "malformed preparation timestamp"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := openTempStore(t)

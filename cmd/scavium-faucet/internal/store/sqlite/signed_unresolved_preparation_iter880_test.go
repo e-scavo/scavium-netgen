@@ -29,17 +29,17 @@ func TestSignedUnresolved880CorruptPreparationBlocksAllRecoveryPaths(t *testing.
 			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES('old880','0x1234',?,7,?,31337,`+tc.sqlValue+`)`, signed, sender.Hex()); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.UnresolvedSignedTransactionCount(ctx); err == nil || !strings.Contains(err.Error(), "malformed unresolved preparation") {
+			if _, err := s.UnresolvedSignedTransactionCount(ctx); err == nil || !strings.Contains(err.Error(), "malformed preparation timestamp") {
 				t.Fatalf("startup accepted invalid timestamp: %v", err)
 			}
-			if _, err := s.ListUnresolvedSignedAttempts(ctx); err == nil || !strings.Contains(err.Error(), "malformed unresolved preparation") {
+			if _, err := s.ListUnresolvedSignedAttempts(ctx); err == nil || !strings.Contains(err.Error(), "malformed preparation timestamp") {
 				t.Fatalf("listing accepted invalid timestamp: %v", err)
 			}
-			if _, _, err := s.SignedTransactionAttempt(ctx, "old880"); err == nil || !strings.Contains(err.Error(), "malformed unresolved preparation") {
+			if _, _, err := s.SignedTransactionAttempt(ctx, "old880"); err == nil || !strings.Contains(err.Error(), "malformed preparation timestamp") {
 				t.Fatalf("lookup accepted invalid timestamp: %v", err)
 			}
 			hash, payload, newSender := signedFixture93(t, 8)
-			if err := s.PrepareSignedTransaction(ctx, "new880", hash, payload, 8, newSender, 31337); err == nil || !strings.Contains(err.Error(), "malformed unresolved preparation") {
+			if err := s.PrepareSignedTransaction(ctx, "new880", hash, payload, 8, newSender, 31337); err == nil || !strings.Contains(err.Error(), "malformed preparation timestamp") {
 				t.Fatalf("preparation accepted invalid timestamp: %v", err)
 			}
 			var count int

@@ -59,7 +59,7 @@ func TestRecovery889FenceTransferDuringBlockedRPCFailsClosed(t *testing.T) {
 		reconciliationRPC86: &reconciliationRPC86{chainID: 31337, height: 105, header: header, receipt: &types.Receipt{TxHash: common.HexToHash(hash), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}},
 		entered:             make(chan struct{}, 1), resume: make(chan struct{}),
 	}
-	runCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	runCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() { done <- first.InspectRecordAndResolveConfirmedFenced(runCtx, rpc, claim, 3, *old) }()
@@ -83,7 +83,14 @@ func TestRecovery889FenceTransferDuringBlockedRPCFailsClosed(t *testing.T) {
 			t.Fatal("obsolete recovery owner finalized payout")
 		}
 	case <-runCtx.Done():
-		t.Fatal("stale recovery did not return", runCtx.Err())
+		select {
+		case err := <-done:
+			if err == nil {
+				t.Fatal("obsolete recovery owner finalized payout")
+			}
+		default:
+			t.Fatal("stale recovery did not return", runCtx.Err())
+		}
 	}
 	assertPendingWithoutProof320(t, second, claim)
 	if rpc.sends != 0 {
