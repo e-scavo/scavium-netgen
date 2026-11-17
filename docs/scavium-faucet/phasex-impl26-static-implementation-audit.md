@@ -2927,3 +2927,132 @@ User's 862 verifier reported targeted isolation PASS and vet PASS, but full suit
 - Nuevo script `scripts/verify-impl26-iter864.sh`: 30 repeticiones, vet, suite completa y race con timeout amplio.
 - Sin cambios de código productivo en 864. Go tests del nuevo parche PENDIENTES en entorno Go 1.24+; no inferir aceptación del 864 a partir del PASS del 863.
 - Próximo bloque: auditoría P0 de reserva exclusiva, journal firmado, fencing, nonce y reinicio, con regresiones adversariales.
+
+## Incremental 873 (cumulative over 864; pending Go 1.24+ acceptance)
+- Audited historical signed nonce lookup and malformed journal identity.
+- `PrepareSignedTransaction` now fails closed if any historical attempt has an invalid sender address, chain ID or nonce representation, including resolved attempts; this check shares the insertion transaction.
+- Added `signed_history_integrity_iter873_test.go` and `scripts/verify-impl26-iter873.sh`.
+- This is not a claim of end-to-end payout/reorg/finality closure. Retain historical X.5 estimate 97% and global PhaseX estimate 82% pending acceptance.
+
+### Corte 874 (pendiente de aplicacion)
+- El chequeo de identidad historica del journal firmado ahora rechaza `sender_address` cero, ademas de tipos y formatos corruptos. Se amplia la regresion de integridad historica.
+- Se conserva el acumulativo 865-874 respecto del ZIP completo 864; Go 1.24+ y race pendientes de ejecucion por el usuario cuando se aplique el bloque.
+- P0 no cerrado: falta auditoria de reconciliacion, nonce, fencing, reinicios, reorg y doble payout.
+
+## Iteración 875 — integridad de identificadores en journal firmado
+
+- Preparación: rechaza claim IDs con whitespace exterior y vacíos.
+- Historial: rechaza claim IDs históricos vacíos o compuestos de espacios antes de firmar otra transacción.
+- Tests adversariales 875 y script de verificación agregados; sin certificación Go 1.24+ hasta ejecutar en el entorno del usuario.
+- Mantener X.5 en 97% histórico y PhaseX global en 82% histórico, sin elevar cifras por cambios aún no aceptados.
+
+## Iteration 876 — historical signed claim ID canonicality
+
+The signed journal preparation gate now treats leading/trailing ASCII whitespace in historical `claim_id` as malformed identity, matching the rejection of noncanonical incoming claim IDs. Regression cases construct valid FK-backed historical rows with both leading and trailing whitespace and assert fail-closed/no new journal write. This is a source-level correction, not a claim of Go 1.24+ acceptance. See `phasex-impl26-iter876-historical-claim-canonicality.md`.
+
+### Iter877 - Lecturas del journal firmado
+Se agrego validacion de `claim_id` canonico en enumeracion de intentos sin resolver y consulta individual. Test adversarial `TestSignedRead877RejectsNonCanonicalHistoricalClaim`. Verificacion funcional Go 1.24+ pendiente; no altera estado de aceptacion global ni reemplaza auditoria E2E.
+
+### Iter878 — integridad de evidencia de resolución
+
+Se detectó que `resolved_at` no nulo, pero corrupto, podía tratarse como un antecedente resuelto en la preparación y en el contador de startup. Se agregó una barrera fail-closed para clases SQLite inválidas, texto vacío, espacios exteriores y fechas no parseables, compartida por ambos caminos. Regresión adversarial 878 y script acumulativo. Validación Go 1.24+ y race pendiente. Porcentajes históricos sin cambios: X.5 97%, PhaseX 82%; no constituye aceptación de recuperación E2E.
+
+### Iter879 — chronology of historical signed resolution
+A syntactically valid `resolved_at` can still precede `prepared_at`, falsely treating an impossible journal state as reconciled. The shared resolution gate now rejects impossible chronology and invalid/noncanonical preparation timestamps on resolved rows. Added adversarial test and cumulative verification script. Go 1.24+ acceptance and E2E still pending; estimates unchanged.
+
+### Iter880 — unresolved signed preparation timestamp across recovery paths
+Added shared fail-closed integrity gate for malformed `prepared_at` in unresolved journal entries, enforced at signing, startup count, signed lookup, and bounded/full listing. Added adversarial regression covering TEXT empty/invalid/whitespace and BLOB. Go 1.24+ and race not run in this container; P0 and real-chain E2E still open. Estimates unchanged (X.5 97%, PhaseX 82%).
+
+### Iter881 — resolved-history gate on recovery reads
+Both unresolved journal enumeration and single-attempt lookup now reject malformed historical `resolved_at` values, including those on different resolved claims. The 881 adversarial test exercises the two recovery paths and startup count against a mixed resolved/unresolved inventory. This is source-level hardening, not proof of atomic snapshots or E2E safety. Go 1.24+ acceptance pending; X.5 historical estimate 97%, PhaseX historical estimate 82% unchanged.
+
+### Iter882 — snapshot transaccional para lectores de recuperación
+
+Los lectores de journal `UnresolvedSignedTransactionCount`, `SignedTransactionAttempt` y `listUnresolvedSignedAttemptsLimited323` ahora verifican integridad y obtienen resultados dentro de un mismo `*sql.Tx` de solo lectura por llamada. Se agrega prueba positiva 882 y script acumulativo. No implica atomicidad entre llamadas ni aceptación E2E; Go 1.24+ y race pendientes. X.5 97% y PhaseX 82% siguen siendo estimaciones históricas.
+
+### Iter883 — integridad histórica compartida en snapshots de recuperación
+
+Se extrajo la comprobación de identidad histórica del journal firmado a una función compartida, utilizada por `PrepareSignedTransaction`, contador de inicio, listado y consulta individual. Así las lecturas rechazan identidad corrupta incluso en registros ya resueltos y no presentan inventario pendiente aparentemente sano. Se agregó regresión adversarial para emisor, nonce y ChainID de un antecedente resuelto. Go 1.24+, race y E2E pendientes; estimaciones históricas X.5 97% y PhaseX 82% sin cambios.
+
+### Iter884 — colisiones históricas de nonce entre claims
+
+Se agrega barrera compartida para detectar colisiones `(chain_id, nonce, lower(sender_address))` entre dos filas del journal, incluidas filas resueltas. La barrera se ejecuta en preparación, contador de inicio, listado y consulta individual, dentro de sus respectivas transacciones SQLite. Regresión adversarial `TestSignedNonce884RejectsDuplicateResolvedHistory`. Validación Go 1.24+/race/E2E pendiente; X.5 97% y PhaseX 82% siguen siendo estimaciones históricas.
+
+## Iter885 — SQLite WAL concurrent recovery snapshot regressions
+Added `TestSignedSnapshot885ConcurrentResolutionIsStable` and `TestSignedSnapshot885ParallelRecoveryReaders` to verify snapshot stability and parallel readers. No RPC or blockchain E2E acceptance claimed; Go 1.24+ execution pending.
+
+## Iter886 — snapshot compartido del inventario de preflight
+Los controles de preflight inicial y final ahora comparan inventario de reservas `sending` y recuento global de journal sin resolver dentro de la misma transacción SQLite. Se preserva la API pública de inspección y se publican resultados sólo tras `Commit`. Se agregaron regresiones de inventario y fallo de inspección, más script acumulativo. Pruebas Go 1.24+, race y E2E aún no ejecutadas en este entorno. Estimaciones históricas X.5 97%, PhaseX 82% sin cambio.
+
+### Iter887 — preflight: integridad histórica en snapshot
+
+Se unificaron las barreras históricas de identidad y colisión nonce (883/884) con el inventario de preflight (886), dentro de la misma transacción SQLite. Se agregaron regresiones de historial resuelto corrupto sin `sending`. Pendiente: ejecutar Go 1.24+, race y pruebas integradas de crash/RPC/finality. No autorizar aplicación solo con validación estática.
+
+### Iter888 — physical restart / ambiguous RPC / independent fence integration
+
+- Added `recovery_restart_rpc_iter888_test.go` with a three-start lifecycle (receipt not found, provider outage, canonical final receipt), asserting durable unresolved evidence, no re-broadcast, unique confirmation and idempotent worker preflight.
+- Added independent SQLite handle regression for live reconciliation fence ownership and conservative behavior after release.
+- Added cumulative `scripts/verify-impl26-iter888.sh` and dedicated iteration documentation.
+- No production payout logic changed in this iteration. Go 1.24+ and race test execution remains pending; structural packaging alone is not functional acceptance.
+
+### Iter889 — RPC boundary fencing/cancellation regression (pending Go 1.24+ execution)
+
+- Added deterministic blocked-receipt RPC regressions covering lease transfer to a second physical SQLite handle and cancellation while the provider is blocked.
+- Both cases must fail closed, preserve the unresolved signed journal and avoid broadcasting or creating confirmation proof.
+- These are newly authored tests, **not executed** in the available Go 1.23.2 environment. Go 1.24+, race and chain E2E remain acceptance gates.
+
+### Iter890 — physical restart with reorg and fence-generation transition (pending Go 1.24+)
+
+- Added two integration regressions for durable canonical observation followed by physical SQLite reopen, canonical block replacement, fresh receipt, and fence owner transfer.
+- Both tests require fail-closed behavior, preservation of signed evidence, zero rebroadcast and at most one confirmation proof.
+- No production RPC or payout logic changed. Tests are not executed in this environment; Go 1.24+, race and E2E remain mandatory.
+
+### Iter891 — SQLite confirmation transaction fault injection (pending Go 1.24+)
+
+- Added four deterministic abort points within the fenced canonical confirmation transaction (proof, request, transaction and signed journal).
+- Physical database restart after each rollback, followed by same-hash canonical recovery, must yield one proof and no rebroadcast.
+- This is a regression harness, not a production payout logic change. Go 1.24+/race/E2E acceptance still pending; historical estimates X.5 97%, PhaseX 82% unchanged.
+
+### Iter892 — signed journal / RPC fail-stop boundary regressions
+
+- Added `sender_boundary_iter892_test.go` with three deterministic sender-level regressions: unknown journal commit, post-commit cancellation, and ambiguous RPC submission followed by provider recovery. All require the sender to remain blocked, without a second journal write, nonce reseed, or broadcast.
+- Added `scripts/verify-impl26-iter892.sh` and `phasex-impl26-iter892-journal-rpc-boundaries.md`.
+- Scope is regression coverage; no production send/reconciliation logic changed in this iteration. Tests require Go >=1.24 and have not been executed in this environment. Application remains deferred pending functional validation.
+
+### Iter893 — Concurrent sender fail-stop coverage (not yet functionally accepted)
+
+Added two parallel 24-goroutine regressions in `sender_parallel_failstop_iter893_test.go` to assert that neither a previously ambiguous broadcast nor an uncertain journal commit can be bypassed by concurrent claims after the external dependency recovers. No production logic changes. Requires Go 1.24+ / race execution. Cumulative package remains based on full Iter864; deployment deferred.
+
+### Iter894 — startup preflight across physical SQLite restarts (pending Go 1.24+)
+
+- Added `TestRecovery894PreflightAcrossPhysicalRestartsAndAmbiguousRPC`: exercises the real worker preflight across repeated physical SQLite reopen, missing receipt, provider timeout, canonical same-hash recovery, and post-confirmation restart.
+- Required invariants: ambiguous RPC never clears the unresolved signed journal or rebroadcasts; canonical recovery records exactly one proof; repeated startup remains idempotent.
+- No production payout/RPC changes. New regression not executed due to Go 1.24+ toolchain unavailability. Race and chain E2E acceptance remain pending. X.5 97%, PhaseX 82% unchanged; application deferred.
+
+### Iter895 — Recovery preflight historical timestamp parity (pending Go 1.24+)
+
+- Production preflight now validates historical resolved timestamps and unresolved preparation timestamps inside its SQLite inventory snapshot, matching the fail-closed journal reader/preparation contract.
+- Added two regressions covering malformed resolved/unresolved timestamps, mixed resolved+pending inventory, read-only failure and count-publication safety, and positive corrected-history inventory.
+- No broadcast, payout transition or schema changes. Functional Go 1.24+/race and E2E execution remain outstanding; X.5 97% and PhaseX 82% are historical estimates, not accepted completion. Application deferred.
+
+### Iter896 — strict journal timestamp parsing parity (pending Go 1.24+)
+
+- Found a concrete discrepancy: SQLite `julianday()` accepts impossible dates (February 30) and date-only timestamps, unlike the durable Go RFC3339Nano journal contract.
+- Added Go parser validation and chronology check for all signed journal timestamps within the existing snapshot-scoped shared resolution guard. This protects preparation, lookup, count, listing and preflight without authorizing payout retransmission.
+- Added adversarial regression `TestSignedTimestamp896RejectsSQLitePermissiveDatesAcrossRecovery`, verification script and implementation note. Structural validation only; Go 1.24+ tests and race not executed in this environment. No percentage increase; application deferred.
+
+### Iter897 — submillisecond signed journal chronology
+
+- Verified with SQLite that `julianday` cannot distinguish a one-nanosecond reversal of `resolved_at` versus `prepared_at`.
+- Added adversarial and positive regression tests for Go RFC3339Nano chronology, offset-equivalent instants, and repaired historical evidence; no production code changed.
+- New tests not executed in the current environment (Go 1.23.2 versus required Go 1.24+). Apply recommendation remains WAIT; historical X.5 97%, PhaseX 82% estimates unchanged.
+
+### Iter898 — persisted historical chronology across SQLite reopen
+
+Added a physical SQLite reopen regression with a valid pending signed payout and an unrelated resolved journal entry with reversed nanosecond chronology. Three independent reopens must fail closed without changing the active sending state or publishing a new preflight count. A repaired timestamp must restore read-only inspection. This test remains unexecuted in the current Go 1.23.2 environment; project requires Go >= 1.24. No production changes in iter898.
+
+### Iter899 — cross-process historical timestamp recovery barrier
+
+- Added OS-subprocess regression `TestRecovery899CorruptHistoryBlocksAcrossOSProcessesUntilRepair` and its isolated child test. Two independent processes must reject a nanosecond-reversed resolved journal row while a valid pending payout exists; a third process after explicit timestamp repair must accept the read-only inventory.
+- Checked non-publication of count on failed inspection, startup preflight rejection, preservation of sending status and absence of confirmation proof. No production changes.
+- Verification script `scripts/verify-impl26-iter899.sh` adds repeated race execution then delegates to cumulative iter898 verification. New Go tests remain **unexecuted** due to Go 1.23.2 / required Go 1.24+. X.5 97%, PhaseX 82% are historical estimates. Recommendation: WAIT.

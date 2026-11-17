@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 
@@ -41,11 +42,29 @@ func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limi
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("begin signed recovery snapshot: %w", err)
+	}
+	defer tx.Rollback()
+	if err := rejectMalformedUnresolvedPreparation880(ctx, tx); err != nil {
+		return nil, err
+	}
+	// Iter881: recovery must not silently ignore corrupt resolved history.
+	if err := rejectMalformedSignedResolution878(ctx, tx); err != nil {
+		return nil, err
+	}
+	if err := rejectMalformedSignedHistoricalIdentity883(ctx, tx); err != nil {
+		return nil, err
+	}
+	if err := rejectDuplicateSignedNonce884(ctx, tx); err != nil {
+		return nil, err
+	}
 	query := `SELECT claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id, typeof(claim_id), typeof(tx_hash), typeof(signed_tx), typeof(nonce), typeof(sender_address), typeof(chain_id) FROM signed_transaction_attempts WHERE resolved_at IS NULL ORDER BY julianday(prepared_at) ASC, claim_id ASC`
 	if limit > 0 {
 		query += fmt.Sprintf(" LIMIT %d", limit)
 	}
-	rows, err := s.db.QueryContext(ctx, query)
+	rows, err := tx.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("list signed attempts: %w", err)
 	}
@@ -62,7 +81,7 @@ func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limi
 		if claimType != "text" || hashType != "text" || signedType != "blob" || nonceType != "integer" || senderType != "text" || chainType != "integer" {
 			return nil, fmt.Errorf("invalid SQLite storage classes in signed attempt for claim %q", a.ClaimID)
 		}
-		if a.ClaimID == "" || !common.IsHexAddress(sender) || !strings.HasPrefix(hash, "0x") || len(hash) != 66 || !isHexString(hash[2:]) || nonce < 0 || a.ChainID <= 0 || len(a.Signed) == 0 {
+		if a.ClaimID == "" || strings.TrimSpace(a.ClaimID) != a.ClaimID || !common.IsHexAddress(sender) || !strings.HasPrefix(hash, "0x") || len(hash) != 66 || !isHexString(hash[2:]) || nonce < 0 || a.ChainID <= 0 || len(a.Signed) == 0 {
 			return nil, fmt.Errorf("invalid durable signed attempt for claim %q", a.ClaimID)
 		}
 		a.Hash = common.HexToHash(hash)
@@ -78,6 +97,12 @@ func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limi
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("finish signed recovery snapshot: %w", err)
 	}
 	return result, nil
 }

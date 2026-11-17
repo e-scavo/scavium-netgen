@@ -24,7 +24,8 @@ type ConfirmedRecoveryPreflightConfig422 struct {
 // while the reconciliation fence is held. An inconsistent journal must not be
 // modified by a reconciliation pass before the operator sees the anomaly.
 func (s *Store) inspectRecoveryPreflightInventory424(ctx context.Context) error {
-	inventory, err := s.InspectSendingRecoveryEvidence(ctx)
+	var remaining int
+	inventory, err := s.inspectSendingRecoveryEvidenceWithCount886(ctx, &remaining)
 	if err != nil {
 		return fmt.Errorf("initial sending evidence: %w", err)
 	}
@@ -36,14 +37,8 @@ func (s *Store) inspectRecoveryPreflightInventory424(ctx context.Context) error 
 			return fmt.Errorf("initial sending reservation %q requires manual review (%s)", item.ClaimID, item.Classification)
 		}
 	}
-	remaining, err := s.UnresolvedSignedTransactionCount(ctx)
-	if err != nil {
-		return fmt.Errorf("initial signed journal count: %w", err)
-	}
-	// Iter439: the inventory inspector validates all signed attempts in one
-	// SQLite snapshot, but this count is a separate read. Never reconcile a
-	// count that disagrees with the one-to-one sending inventory; the worker
-	// must not mistake an orphan or a concurrent change for clean startup.
+	// Iter886: both counts now come from the same committed snapshot.
+	// A concurrent resolution cannot create a false inventory mismatch.
 	if remaining != len(inventory) {
 		return fmt.Errorf("initial signed journal inventory mismatch: %d unresolved attempts for %d sending reservations", remaining, len(inventory))
 	}
@@ -63,16 +58,13 @@ func (s *Store) ConfirmedRecoveryPreflight422(cfg ConfirmedRecoveryPreflightConf
 			return errors.New("confirmed recovery requires context")
 		}
 		summary, err := s.reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx, cfg.Client, cfg.MinConfirmations, cfg.Owner, cfg.LeaseTTL, cfg.MaxClaims, func(checkCtx context.Context) error {
-			inventory, inspectErr := s.InspectSendingRecoveryEvidence(checkCtx)
+			var remaining int
+			inventory, inspectErr := s.inspectSendingRecoveryEvidenceWithCount886(checkCtx, &remaining)
 			if inspectErr != nil {
 				return fmt.Errorf("confirmed recovery sending inventory: %w", inspectErr)
 			}
 			if len(inventory) != 0 {
 				return fmt.Errorf("confirmed recovery requires manual review of %d sending reservation(s): %s", len(inventory), inventory[0].Classification)
-			}
-			remaining, countErr := s.UnresolvedSignedTransactionCount(checkCtx)
-			if countErr != nil {
-				return fmt.Errorf("confirmed recovery remaining journal count: %w", countErr)
 			}
 			if remaining != 0 {
 				return fmt.Errorf("confirmed recovery has %d unresolved signed journal entries: manual reconciliation required", remaining)

@@ -42,6 +42,12 @@ const (
 // state and journal counts describe the same snapshot. It intentionally does
 // not read signed transaction bytes or modify any state.
 func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRecoveryEvidence, error) {
+	return s.inspectSendingRecoveryEvidenceWithCount886(ctx, nil)
+}
+
+// inspectSendingRecoveryEvidenceWithCount886 returns both inventories from the
+// same SQLite snapshot. The optional count is only published after commit.
+func (s *Store) inspectSendingRecoveryEvidenceWithCount886(ctx context.Context, unresolvedCount *int) ([]SendingRecoveryEvidence, error) {
 	// Iter448: operator-facing inspection must fail closed for a nil store/DB.
 	if s == nil || s.db == nil {
 		return nil, fmt.Errorf("sending recovery inspection requires sqlite store")
@@ -54,6 +60,28 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 		return nil, fmt.Errorf("begin sending inspection: %w", err)
 	}
 	defer tx.Rollback()
+	// Iter887: the operator preflight must enforce the same historical
+	// identity/nonce invariants as payout preparation and journal readers.
+	// Resolved rows are durable payout evidence, not disposable history.
+	// Keep both checks inside the inventory snapshot; a malformed historical
+	// sender or nonce must never be silently omitted from the classification.
+	if err := rejectMalformedSignedHistoricalIdentity883(ctx, tx); err != nil {
+		return nil, fmt.Errorf("sending recovery historical identity: %w", err)
+	}
+	if err := rejectDuplicateSignedNonce884(ctx, tx); err != nil {
+		return nil, fmt.Errorf("sending recovery historical nonce: %w", err)
+	}
+	// Iter895: preflight must enforce the same timestamp integrity contract as
+	// signed-attempt readers. A resolved row with invalid chronology, or an
+	// unresolved row with malformed preparation time, must not disappear from
+	// the operator inventory merely because its parent is no longer sending.
+	// Both checks share this inspection's SQLite snapshot.
+	if err := rejectMalformedSignedResolution878(ctx, tx); err != nil {
+		return nil, fmt.Errorf("sending recovery signed resolution: %w", err)
+	}
+	if err := rejectMalformedUnresolvedPreparation880(ctx, tx); err != nil {
+		return nil, fmt.Errorf("sending recovery signed preparation: %w", err)
+	}
 	// The payout reservation contract permits at most one sending claim per
 	// database. Multiple rows indicate a legacy or out-of-band violation;
 	// return an error rather than an apparently actionable inventory.
@@ -368,8 +396,19 @@ func (s *Store) InspectSendingRecoveryEvidence(ctx context.Context) ([]SendingRe
 		}
 		item.UnresolvedAttempt = &ref
 	}
+	// Iter886: the preflight must compare sending reservations and unresolved
+	// journal entries from the SAME read snapshot, not two separate calls.
+	var snapshotUnresolved int
+	if unresolvedCount != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE resolved_at IS NULL`).Scan(&snapshotUnresolved); err != nil {
+			return nil, fmt.Errorf("count unresolved journal in sending snapshot: %w", err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("finish sending inspection: %w", err)
+	}
+	if unresolvedCount != nil {
+		*unresolvedCount = snapshotUnresolved
 	}
 	return result, nil
 }

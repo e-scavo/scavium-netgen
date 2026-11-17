@@ -1,0 +1,5 @@
+# PhaseX / impl26 / iter883 — Historical identity gate in recovery snapshots
+
+Base: full 864 + cumulative 865–882. This iteration makes the historical signed-journal identity check shared across payout preparation and three recovery readers (startup count, bounded/full listing, individual lookup). Previously the write path rejected malformed historical sender, nonce, chain ID or claim ID, but recovery readers could return an apparently clean pending inventory despite corrupt *resolved* history. The check now runs inside each read transaction established in iteration 882.
+
+Regression `TestSignedHistory883RejectsCorruptResolvedIdentityAcrossRecovery` seeds one resolved and one unresolved attempt, corrupts the resolved sender/nonce/chain, and requires all three readers to fail closed. The test does not simulate RPC, crash/restart, or concurrent transactions. Functional Go 1.24+ and race acceptance remains pending. No deployment or migrations. The global completion estimates remain unchanged.

@@ -1628,6 +1628,11 @@ func scanClaim(scanner claimScanner) (domain.Claim, error) {
 		return domain.Claim{}, err
 	}
 
+	// Iter868: reject corrupt persisted recipients before payout selection.
+	if !common.IsHexAddress(address) {
+		return domain.Claim{}, fmt.Errorf("invalid stored claim recipient address for %q", id)
+	}
+
 	amount, ok := new(big.Int).SetString(amountWei, 10)
 	if !ok {
 		return domain.Claim{}, fmt.Errorf("invalid stored amount wei: %s", amountWei)
@@ -1886,17 +1891,19 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 		return nil, fmt.Errorf("inspect sending reservations before dequeue: %w", err)
 	}
 
+	// Iter866: SQLite julianday has millisecond precision. Do not LIMIT 1
+	// before checking exact timestamps: a rounded-up future retry could
+	// otherwise starve an eligible request later in the queue. Iterate in
+	// deterministic order and stop after finding the single eligible claim.
 	rows, err := tx.QueryContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
-		WHERE status = ? AND (next_attempt_at IS NULL OR julianday(next_attempt_at) <= julianday(?))
+		WHERE status = ?
 		ORDER BY julianday(created_at) ASC, id ASC
-		LIMIT ?
-	`, string(domain.ClaimStatusQueued), nowStr, n)
+	`, string(domain.ClaimStatusQueued))
 	if err != nil {
 		return nil, fmt.Errorf("query queued claims: %w", err)
 	}
-
 	var claims []domain.Claim
 	for rows.Next() {
 		claim, err := scanClaim(rows)
@@ -1904,7 +1911,22 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 			rows.Close()
 			return nil, err
 		}
-		claims = append(claims, claim)
+		// Iter869: legacy reservations must not authorize malformed queued
+		// evidence merely because scanClaim can decode its scalar fields.
+		// Validate every row, including deferred ones, before any mutation.
+		if err := validateLegacyQueuedClaim869(claim); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if validateLegacyDequeueSchedule865(claim, now) != nil {
+			continue // Not yet eligible at nanosecond precision.
+		}
+		// Retain the earliest eligible claim, but continue scanning the full
+		// queued inventory. A later malformed row must fail closed rather
+		// than being hidden by an earlier eligible reservation.
+		if len(claims) == 0 {
+			claims = append(claims, claim)
+		}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -1933,6 +1955,33 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 		return nil, fmt.Errorf("commit dequeue tx: %w", err)
 	}
 	return claims, nil
+}
+
+// validateLegacyQueuedClaim869 fails closed on corrupt queued evidence even
+// when the record is not the selected payout candidate.
+func validateLegacyQueuedClaim869(claim domain.Claim) error {
+	if claim.ID == "" || claim.ID != strings.TrimSpace(claim.ID) {
+		return fmt.Errorf("invalid queued claim id %q", claim.ID)
+	}
+	if claim.AmountWei == nil || claim.AmountWei.Sign() <= 0 {
+		return fmt.Errorf("invalid queued claim amount for %q", claim.ID)
+	}
+	if claim.RetryCount < 0 {
+		return fmt.Errorf("invalid queued claim retry count for %q", claim.ID)
+	}
+	if claim.UpdatedAt.Before(claim.CreatedAt) {
+		return fmt.Errorf("invalid queued claim chronology for %q", claim.ID)
+	}
+	return nil
+}
+
+// validateLegacyDequeueSchedule865 uses full Go timestamp precision instead of
+// trusting SQLite julianday eligibility, which rounds sub-millisecond retries.
+func validateLegacyDequeueSchedule865(claim domain.Claim, now time.Time) error {
+	if claim.NextAttemptAt != nil && claim.NextAttemptAt.After(now) {
+		return fmt.Errorf("legacy dequeue blocked by premature SQLite schedule selection for claim %q", claim.ID)
+	}
+	return nil
 }
 
 // ReleaseUnsentClaim reverses a reservation only when no signed attempt has
