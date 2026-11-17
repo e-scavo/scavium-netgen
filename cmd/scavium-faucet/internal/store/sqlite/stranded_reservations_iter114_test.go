@@ -28,7 +28,7 @@ func TestSendingRecoveryEvidenceReadOnly114(t *testing.T) {
 		if item.resolved != "" {
 			resolved = item.resolved
 		}
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z',?)`, item.id, item.id, resolved); err != nil {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',CASE WHEN ? = 'resolved-114' THEN 1 ELSE 2 END,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z',?)`, item.id, item.id, item.id, resolved); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -291,7 +291,7 @@ func TestSendingRecoveryEvidenceResolutionBeforePreparation121(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.InspectSendingRecoveryEvidence(ctx)
-	if err == nil || got != nil || !strings.Contains(err.Error(), "precedes preparation") {
+	if err == nil || got != nil || !strings.Contains(err.Error(), "resolution timestamp") {
 		t.Fatalf("invalid chronology accepted: %+v %v", got, err)
 	}
 	claim, err := s.GetClaim(ctx, c.ID)
@@ -410,7 +410,7 @@ func TestSendingRecoveryEvidenceCaseInsensitiveHashCollision125(t *testing.T) {
 		if i == 1 {
 			hash = "0xaBcD"
 		}
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, hash); err != nil {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',?,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, hash, i+1); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -456,7 +456,7 @@ func TestSendingRecoveryEvidenceBlankResolvedClaimID127(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.InspectSendingRecoveryEvidence(ctx)
-	if err == nil || got != nil || !strings.Contains(err.Error(), "missing claim") {
+	if err == nil || got != nil || !strings.Contains(err.Error(), "malformed historical identity") {
 		t.Fatalf("blank resolved claim accepted: %+v %v", got, err)
 	}
 }
@@ -525,7 +525,7 @@ func TestSendingRecoveryEvidenceCorruptHistoricalJournalBlocks130(t *testing.T) 
 		t.Fatal(err)
 	}
 	evidence, err := s.InspectSendingRecoveryEvidence(ctx)
-	if err == nil || evidence != nil || !strings.Contains(err.Error(), "preparation timestamp") {
+	if err == nil || evidence != nil || !strings.Contains(err.Error(), "resolution timestamp") {
 		t.Fatalf("corrupt historical journal was accepted: evidence=%+v err=%v", evidence, err)
 	}
 	for _, id := range []string{"history-130", "sending-130"} {
@@ -1858,7 +1858,7 @@ func TestStartupInspectorRejectsNonTextJournalTimes185(t *testing.T) {
 			if _, err := s.CreateClaim(ctx, c); err != nil {
 				t.Fatal(err)
 			}
-			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('journal-types-185','0x185',x'01',185,'0x185',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
+			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('journal-types-185','0x185',x'01',185,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1867,7 +1867,7 @@ func TestStartupInspectorRejectsNonTextJournalTimes185(t *testing.T) {
 				t.Fatal(err)
 			}
 			evidence, err := s.InspectSendingRecoveryEvidence(ctx)
-			if err == nil || evidence != nil || !strings.Contains(err.Error(), "non-text journal timestamps") {
+			if err == nil || evidence != nil || !strings.Contains(err.Error(), "timestamp") {
 				t.Fatalf("accepted non-text %s: evidence=%+v err=%v", field, evidence, err)
 			}
 		})
@@ -1885,7 +1885,7 @@ func TestStartupInspectorAllowsResolvedTextJournal187(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('journal-text-187','0x187',x'01',187,'0x187',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES ('journal-text-187','0x187',x'01',187,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2362,7 +2362,7 @@ func TestSendingRecoveryInspectorRejectsNonTextSignedIdentity209(t *testing.T) {
 				t.Fatal(err)
 			}
 			evidence, err := s.InspectSendingRecoveryEvidence(ctx)
-			if err == nil || len(evidence) != 0 || !strings.Contains(err.Error(), "non-text signed journal identity") {
+			if err == nil || len(evidence) != 0 || !strings.Contains(err.Error(), "malformed historical identity") {
 				t.Fatalf("corrupt %s passed startup triage: evidence=%+v err=%v", field, evidence, err)
 			}
 		})

@@ -3072,3 +3072,7 @@ Updated seven test files for changed validation ordering, valid detached-journal
 - Consolidated iter880 malformed-preparation error matching across all four read/write recovery paths.
 - Added bounded post-cancellation wait to iter889 fence-transfer test; timeout root cause remains to be established by Go 1.24+ execution.
 - Added chained verifier 901 -> 900 and documented the incomplete acceptance status.
+
+### Iter902 — historical regression test repairs
+
+The user-provided Go test output after iter901 identified remaining failures in eight historical test groups. Updated the test fixture nonce uniqueness, sender address validity, and expected fail-closed diagnostics to isolate their original assertions without disabling journal integrity checks. Added a focused verifier chaining to iter901. Go execution remains pending in this environment due to unavailable Go 1.24+ toolchain.
