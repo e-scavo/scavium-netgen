@@ -1,0 +1,53 @@
+=== Go toolchain ===
+go version go1.24.13 linux/amd64
+=== Main module ===
+module scavium-netgen
+
+go 1.24.0
+
+require (
+	github.com/ethereum/go-ethereum v1.16.5
+	modernc.org/sqlite v1.37.0
+)
+
+require (
+	github.com/Microsoft/go-winio v0.6.2 // indirect
+	github.com/StackExchange/wmi v1.2.1 // indirect
+=== Dependencies requiring Go > 1.23 ===
+scavium-netgen  go=1.24.0
+github.com/VictoriaMetrics/fastcache v1.13.0 go=1.24.0
+github.com/ethereum/go-bigmodexpfix v0.0.0-20250911101455-f9e208c548ab go=1.24.0
+github.com/ethereum/go-ethereum v1.16.5 go=1.24.0
+golang.org/x/sys v0.36.0 go=1.24.0
+=== Source-level vet (current toolchain) ===
+=== Tests (current toolchain) ===
+?   	scavium-netgen/cmd/faucet-send	[no test files]
+?   	scavium-netgen/cmd/scavium-faucet	[no test files]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.035s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	5.627s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	39.483s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/captcha	0.035s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.232s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/config	0.015s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/domain	0.017s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	37.381s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	0.023s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	5.682s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.019s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/observability	0.010s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/ready	0.009s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	144.691s
+?   	scavium-netgen/cmd/scavium-faucet/internal/version	[no test files]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/worker	0.044s
+?   	scavium-netgen/cmd/scavium-faucet/migrations	[no test files]
+?   	scavium-netgen/cmd/scavium-faucet-v0	[no test files]
+?   	scavium-netgen/cmd/scavium-net-inspect	[no test files]
+?   	scavium-netgen/cmd/scavium-netgen	[no test files]
+?   	scavium-netgen/cmd/scavium-stress-test	[no test files]
+?   	scavium-netgen/cmd/tx-receipt	[no test files]
+?   	scavium-netgen/cmd/tx-send	[no test files]
+?   	scavium-netgen/cmd/wallet-balance	[no test files]
+?   	scavium-netgen/cmd/wallet-new	[no test files]
+?   	scavium-netgen/internal/cli	[no test files]
+?   	scavium-netgen/internal/ethutil	[no test files]
+?   	scavium-netgen/internal/output	[no test files]
