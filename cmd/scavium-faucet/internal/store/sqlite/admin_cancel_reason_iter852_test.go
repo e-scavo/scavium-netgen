@@ -13,7 +13,17 @@ func TestAdminCancel852CannotBeRetriedThroughCustomReason(t *testing.T) {
 			s := openTempStore(t)
 			defer s.Close()
 			ctx := context.Background()
-			claim := testClaim("cancel-reason-852")
+			// Every subtest owns a distinct request identity. Reusing the same
+			// fixed primary key makes a leaked fixture visible only as a
+			// sporadic UNIQUE constraint failure in a later suite run.
+			claim := testClaim("cancel-reason-852-" + t.Name())
+			var existing int
+			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM requests WHERE id = ?`, claim.ID).Scan(&existing); err != nil {
+				t.Fatalf("inspect fresh fixture: %v", err)
+			}
+			if existing != 0 {
+				t.Fatalf("test fixture already contains request %q", claim.ID)
+			}
 			claim.Status = domain.ClaimStatusQueued
 			if _, err := s.CreateClaim(ctx, claim); err != nil {
 				t.Fatal(err)

@@ -2903,3 +2903,11 @@ Recovery, dequeue, and stuck-sending inventory now compare actual timestamps, wi
 ## Iteration 860 — chronology and boundary review
 
 See `phasex-impl26-iter860-chronology-inventory.md`. Four chronological SQL listings adjusted and two recovery-facing inventories hardened against invalid store/context. Go compilation and test suites remain unverified.
+
+
+## Iteration 861 — intermittent test fixture (not yet Go-validated)
+The reported `TestAdminCancel852CannotBeRetriedThroughCustomReason` failure occurs while inserting a test request. Subtest-specific request IDs and a pre-insert fixture assertion have been added. This does not establish the root cause; see `phasex-impl26-iter861-intermittent-test-fixture.md`. Go tests and race suite remain pending.
+
+
+## Iteration 861 — intermittent test fixture (not yet Go-validated)
+The reported `TestAdminCancel852CannotBeRetriedThroughCustomReason` failure occurs while inserting a test request. Subtest-specific request IDs and a pre-insert fixture assertion have been added. This does not establish the root cause; see `phasex-impl26-iter861-intermittent-test-fixture.md`. Go tests and race suite remain pending.
