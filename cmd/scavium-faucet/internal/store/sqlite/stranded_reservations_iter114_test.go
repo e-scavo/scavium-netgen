@@ -2362,7 +2362,7 @@ func TestSendingRecoveryInspectorRejectsNonTextSignedIdentity209(t *testing.T) {
 				t.Fatal(err)
 			}
 			evidence, err := s.InspectSendingRecoveryEvidence(ctx)
-			if err == nil || len(evidence) != 0 || !strings.Contains(err.Error(), "malformed historical identity") {
+			if err == nil || len(evidence) != 0 || !(strings.Contains(err.Error(), "malformed historical identity") || strings.Contains(err.Error(), "non-text signed journal identity")) {
 				t.Fatalf("corrupt %s passed startup triage: evidence=%+v err=%v", field, evidence, err)
 			}
 		})

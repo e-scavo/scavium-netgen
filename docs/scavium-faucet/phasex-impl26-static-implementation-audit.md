@@ -3076,3 +3076,9 @@ Updated seven test files for changed validation ordering, valid detached-journal
 ### Iter902 — historical regression test repairs
 
 The user-provided Go test output after iter901 identified remaining failures in eight historical test groups. Updated the test fixture nonce uniqueness, sender address validity, and expected fail-closed diagnostics to isolate their original assertions without disabling journal integrity checks. Added a focused verifier chaining to iter901. Go execution remains pending in this environment due to unavailable Go 1.24+ toolchain.
+
+### Iter903 — non-text historical signed identity test compatibility
+
+- Corrected iter209 startup triage test to recognize both fail-closed historical identity diagnostics while preserving empty-inventory and error assertions.
+- Added focused 10-repetition verifier, full Go suite, and chaining into iter902 and all earlier verifiers.
+- No production changes. Go 1.24+ execution pending; historical X.5 97%, PhaseX 82% unchanged.
