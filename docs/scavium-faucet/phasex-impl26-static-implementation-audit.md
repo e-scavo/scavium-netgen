@@ -2919,3 +2919,11 @@ Root cause identified for intermittent 852 fixture: unescaped `#` from Go subtes
 ## Iteration 863 — SQLite DSN backward compatibility
 
 User's 862 verifier reported targeted isolation PASS and vet PASS, but full suite FAIL in `TestSQLiteDSNAppendsBasePragmasAfterCustomQuery`: `net/url.URL.String()` emitted `file:///` instead of the legacy `file:/` contract. Corrected DSN assembly to retain `file:/` while percent-escaping reserved path characters, retained 862 isolation regression, added 863 DSN contract regression and verifier. Go 1.24+ suite and race are awaiting user execution; no production acceptance implied.
+
+## Iteración 864 — corte validado 863 y regresión adicional de aislamiento
+
+- Evidencia externa recibida: `verify-impl26-iter863.sh` PASS en 20 repeticiones dirigidas, `go vet`, suite completa y `-race`. La suite race SQLite demoró 310.724s. El error intermitente de `TestAdminCancel852CannotBeRetriedThroughCustomReason` no reapareció en esa validación.
+- Nueva prueba `TestSQLiteURI864SubtestIsolation`: subtests con sufijos `#00` y rutas con caracteres URI reservados, creación de marcadores SQLite y comprobación de aislamiento entre bases.
+- Nuevo script `scripts/verify-impl26-iter864.sh`: 30 repeticiones, vet, suite completa y race con timeout amplio.
+- Sin cambios de código productivo en 864. Go tests del nuevo parche PENDIENTES en entorno Go 1.24+; no inferir aceptación del 864 a partir del PASS del 863.
+- Próximo bloque: auditoría P0 de reserva exclusiva, journal firmado, fencing, nonce y reinicio, con regresiones adversariales.
