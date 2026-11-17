@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // ReconciliationFence is a database-scoped, monotonically increasing token.
@@ -21,17 +22,39 @@ type ReconciliationFence struct {
 }
 
 func validFenceInput(owner string, ttl time.Duration) bool {
-	if owner == "" || strings.TrimSpace(owner) != owner || len(owner) > 256 || ttl <= 0 || ttl > time.Hour {
+	if owner == "" || !utf8.ValidString(owner) || strings.TrimSpace(owner) != owner || len(owner) > 256 || ttl <= 0 || ttl > time.Hour {
 		return false
 	}
 	// Iter789: control characters (including NUL/newlines) are not safe
 	// identities for an operational lease, even when surrounded by text.
 	for _, r := range owner {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || unicode.IsSpace(r) {
 			return false
 		}
 	}
 	return true
+}
+
+// parseStoredFenceExpiry916 rejects noncanonical SQLite timestamps. All writes
+// from this store use UTC RFC3339Nano; accepting alternate encodings would
+// conceal out-of-band edits to the authority record. The exact representation
+// is checked before any acquisition, renewal, release or guarded mutation.
+func parseStoredFenceExpiry916(raw string) (time.Time, error) {
+	expiry, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("invalid reconciliation fence expiry: %w", err)
+	}
+	if expiry.Location() != time.UTC || expiry.Format(time.RFC3339Nano) != raw {
+		return time.Time{}, errors.New("noncanonical reconciliation fence expiry")
+	}
+	return expiry, nil
+}
+
+// validUnownedFence918 enforces the only unowned state written by migration
+// 014 and ReleaseReconciliationFence. A different expired timestamp is not a
+// release: it is durable authority corruption and must fail closed.
+func validUnownedFence918(owner, expiry string) bool {
+	return owner != "" || expiry == "1970-01-01T00:00:00Z"
 }
 
 // AcquireReconciliationFence atomically obtains or replaces an expired lease.
@@ -61,8 +84,8 @@ func (s *Store) AcquireReconciliationFence(ctx context.Context, owner string, tt
 	if err != nil {
 		return nil, fmt.Errorf("read reconciliation fence: %w", err)
 	}
-	oldExpiry, err := time.Parse(time.RFC3339Nano, existingExpiry)
-	if err != nil || generation < 0 || generationType != "integer" || ownerType != "text" || expiryType != "text" || (existingOwner != "" && !validFenceInput(existingOwner, time.Second)) || (existingOwner == "" && oldExpiry.After(now)) {
+	oldExpiry, err := parseStoredFenceExpiry916(existingExpiry)
+	if err != nil || generation < 0 || generationType != "integer" || ownerType != "text" || expiryType != "text" || (existingOwner != "" && (generation == 0 || !validFenceInput(existingOwner, time.Second))) || (!validUnownedFence918(existingOwner, existingExpiry)) {
 		return nil, errors.New("corrupt reconciliation fence")
 	}
 	if existingOwner != "" && oldExpiry.After(now) {
@@ -117,7 +140,7 @@ func (s *Store) RenewReconciliationFence(ctx context.Context, token Reconciliati
 	if err := tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at,typeof(generation),typeof(owner),typeof(expires_at) FROM reconciliation_fence WHERE id=1`).Scan(&generation, &owner, &expiry, &generationType, &ownerType, &expiryType); err != nil {
 		return nil, err
 	}
-	oldExpiry, err := time.Parse(time.RFC3339Nano, expiry)
+	oldExpiry, err := parseStoredFenceExpiry916(expiry)
 	now := time.Now().UTC()
 	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || !oldExpiry.After(now) {
 		return nil, errors.New("reconciliation fence stale, expired or corrupt")
@@ -172,7 +195,7 @@ func (s *Store) ReleaseReconciliationFence(ctx context.Context, token Reconcilia
 	if err := tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at,typeof(generation),typeof(owner),typeof(expires_at) FROM reconciliation_fence WHERE id=1`).Scan(&generation, &owner, &expiry, &generationType, &ownerType, &expiryType); err != nil {
 		return err
 	}
-	oldExpiry, err := time.Parse(time.RFC3339Nano, expiry)
+	oldExpiry, err := parseStoredFenceExpiry916(expiry)
 	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || !oldExpiry.After(time.Now().UTC()) {
 		return errors.New("reconciliation fence stale, expired or corrupt")
 	}
@@ -211,7 +234,7 @@ func ValidateReconciliationFenceTx(ctx context.Context, tx *sql.Tx, token Reconc
 	if err := tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at,typeof(generation),typeof(owner),typeof(expires_at) FROM reconciliation_fence WHERE id=1`).Scan(&generation, &owner, &expiry, &generationType, &ownerType, &expiryType); err != nil {
 		return err
 	}
-	until, err := time.Parse(time.RFC3339Nano, expiry)
+	until, err := parseStoredFenceExpiry916(expiry)
 	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || !until.After(time.Now().UTC()) {
 		return errors.New("reconciliation fence stale or expired")
 	}

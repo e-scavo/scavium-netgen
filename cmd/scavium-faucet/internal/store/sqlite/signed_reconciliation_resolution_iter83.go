@@ -81,6 +81,29 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	if malformedSelected != 0 {
 		return fmt.Errorf("malformed selected signed journal storage for %q", claimID)
 	}
+	// Iter927: a resolved journal row for the same claim is not harmless
+	// history. One unresolved row alongside an earlier resolved row can
+	// otherwise authorize a second terminal payout. Count every row, not
+	// just the unresolved subset, inside this write transaction.
+	var allAttemptCount int64
+	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts
+		WHERE CAST(claim_id AS TEXT)=?`, claimID).Scan(&allAttemptCount); err != nil {
+		return fmt.Errorf("inspect complete signed journal cardinality: %w", err)
+	}
+	if allAttemptCount != 1 {
+		return fmt.Errorf("claim %q has %d total signed attempts; expected exactly one: %w", claimID, allAttemptCount, ErrUnresolvedSignedTransaction)
+	}
+	// Iter927: historical transaction rows belonging to this claim must
+	// never be invisible because request_id was stored as BLOB. Even if
+	// the regular TEXT lookup finds no row, this identity is already used.
+	var allPayoutCount int64
+	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions
+		WHERE CAST(request_id AS TEXT)=?`, claimID).Scan(&allPayoutCount); err != nil {
+		return fmt.Errorf("inspect complete historical payout cardinality: %w", err)
+	}
+	if allPayoutCount != 0 {
+		return fmt.Errorf("claim %q already has %d historical payout transactions", claimID, allPayoutCount)
+	}
 	var unresolvedCount int64
 	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL`, claimID).Scan(&unresolvedCount); err != nil {
 		return fmt.Errorf("count unresolved signed attempts: %w", err)
@@ -117,52 +140,33 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	if err != nil || recovered != common.HexToAddress(senderString) {
 		return fmt.Errorf("journal signer integrity mismatch: %v", err)
 	}
-	// Iter772: SQLite compares BLOB and TEXT values in different storage
-	// classes. A corrupt historical row can otherwise evade LOWER(tx_hash)
-	// and sender equality, allowing the same EVM transfer to be attributed
-	// twice. Inspect text representations and reject malformed storage types.
-	var malformedJournal int64
+	// Iter926: compare the *physical* journal identities for all claims and
+	// both resolved and unresolved attempts. SQLite LOWER() comparisons can
+	// silently skip BLOB identities; CAST exposes their bytes, while typeof()
+	// prevents treating a malformed row as authoritative evidence. Do not
+	// exclude malformed rows by status: resolved transfers cannot be reused.
+	var journalCollisions int64
 	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts
-		WHERE claim_id <> ? AND
+		WHERE CAST(claim_id AS TEXT) <> ? AND
 		(LOWER(CAST(tx_hash AS TEXT)) = LOWER(?) OR
-		 (chain_id = ? AND nonce = ? AND LOWER(CAST(sender_address AS TEXT)) = LOWER(?)))
-		AND (typeof(tx_hash) != 'text' OR typeof(sender_address) != 'text' OR
-		     typeof(chain_id) != 'integer' OR typeof(nonce) != 'integer')`,
-		claimID, hashString, chainID, nonce, senderString).Scan(&malformedJournal); err != nil {
-		return fmt.Errorf("inspect signed journal storage types: %w", err)
+		 (CAST(chain_id AS TEXT) = ? AND CAST(nonce AS TEXT) = ?
+		  AND LOWER(CAST(sender_address AS TEXT)) = LOWER(?)))`,
+		claimID, hashString, fmt.Sprint(chainID), fmt.Sprint(nonce), senderString).Scan(&journalCollisions); err != nil {
+		return fmt.Errorf("inspect signed journal collisions: %w", err)
 	}
-	if malformedJournal != 0 {
-		return fmt.Errorf("signed journal contains %d conflicting malformed storage rows", malformedJournal)
+	if journalCollisions != 0 {
+		return fmt.Errorf("signed journal contains %d conflicting historical or unresolved attempts", journalCollisions)
 	}
-	// Iter757: a direct resolution must not bypass the journal-wide collision
-	// barrier. A conflicting unresolved claim can represent a different signed
-	// transfer using the same hash or signer/chain/nonce. Reject it atomically
-	// before changing request, transaction or journal state.
-	var conflicting int64
+	// A malformed claim_id aliased to the selected claim must also be
+	// rejected, including resolved rows that would otherwise evade the
+	// unresolved-attempt cardinality check.
+	var aliasedJournal int64
 	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts
-		WHERE resolved_at IS NULL AND claim_id <> ? AND
-		(LOWER(tx_hash) = LOWER(?) OR
-		 (chain_id = ? AND nonce = ? AND LOWER(sender_address) = LOWER(?)))`,
-		claimID, hashString, chainID, nonce, senderString).Scan(&conflicting); err != nil {
-		return fmt.Errorf("inspect signed journal conflicts: %w", err)
+		WHERE CAST(claim_id AS TEXT)=? AND typeof(claim_id)!='text'`, claimID).Scan(&aliasedJournal); err != nil {
+		return fmt.Errorf("inspect aliased signed journal identity: %w", err)
 	}
-	if conflicting != 0 {
-		return fmt.Errorf("signed journal has %d conflicting unresolved attempts", conflicting)
-	}
-	// Iter760: resolved journal rows are historical evidence too. A previous
-	// resolution must never authorize a second claim with the same signed
-	// transaction or the same signer/chain/nonce, even if its transaction row
-	// was removed or damaged. Keep this barrier in the write transaction.
-	var resolvedCollision int64
-	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts
-		WHERE resolved_at IS NOT NULL AND claim_id <> ? AND
-		(LOWER(tx_hash) = LOWER(?) OR
-		 (chain_id = ? AND nonce = ? AND LOWER(sender_address) = LOWER(?)))`,
-		claimID, hashString, chainID, nonce, senderString).Scan(&resolvedCollision); err != nil {
-		return fmt.Errorf("inspect resolved journal conflicts: %w", err)
-	}
-	if resolvedCollision != 0 {
-		return fmt.Errorf("signed journal has %d conflicting resolved attempts", resolvedCollision)
+	if aliasedJournal != 0 {
+		return fmt.Errorf("malformed aliased signed journal identity")
 	}
 	// Iter773: the historical transactions table can likewise contain a
 	// BLOB hash that would be invisible to LOWER(tx_hash) comparisons.
@@ -180,7 +184,7 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	// same SQLite write transaction as the state transition.
 	var historicalCollision int64
 	if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions
-		WHERE request_id <> ? AND LOWER(tx_hash) = LOWER(?)`,
+		WHERE CAST(request_id AS TEXT) <> ? AND LOWER(CAST(tx_hash AS TEXT)) = LOWER(?)`,
 		claimID, hashString).Scan(&historicalCollision); err != nil {
 		return fmt.Errorf("inspect historical payout hash: %w", err)
 	}

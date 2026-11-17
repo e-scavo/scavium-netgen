@@ -14,7 +14,7 @@ import (
 // may be marked. The observation and live sending journal are revalidated
 // under the same SQLite write transaction as the insert.
 func (s *Store) MarkSendingForManualReview(ctx context.Context, observationID int64, token ReconciliationFence) error {
-	if observationID <= 0 || token.Generation <= 0 || token.Owner == "" {
+	if observationID <= 0 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
 		return errors.New("invalid review observation or fence")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -49,23 +49,40 @@ func (s *Store) MarkSendingForManualReview(ctx context.Context, observationID in
 		return errors.New("corrupt observation SQLite storage types")
 	}
 	observedTime, err := time.Parse(time.RFC3339Nano, observedAt)
-	if err != nil || observedTime.After(time.Now().UTC()) {
+	if err != nil || observedTime.Location() != time.UTC || observedTime.Format(time.RFC3339Nano) != observedAt || observedTime.After(time.Now().UTC()) {
 		return errors.New("invalid observation timestamp")
 	}
-	if claimID == "" || txHash == "" || observationOwner != token.Owner {
+	if claimID == "" || txHash == "" || !validFenceInput(observationOwner, time.Second) || observationOwner != token.Owner {
 		return errors.New("observation identity or owner mismatch")
 	}
 	// A newer RPC observation supersedes an older uncertain observation.
 	// Never create a durable review based on superseded evidence.
-	var latestID int64
-	if err := tx.QueryRowContext(ctx, `SELECT MAX(id) FROM reconciliation_observations WHERE claim_id=?`, claimID).Scan(&latestID); err != nil {
+	// Iter919: a BLOB claim_id containing the same bytes must not be hidden
+	// from latest-observation checks by SQLite TEXT affinity. A corrupted
+	// newer observation invalidates review authority rather than letting an
+	// older observation appear current.
+	var latestID, malformed int64
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(id),0), COALESCE(SUM(CASE WHEN typeof(claim_id)!='text' THEN 1 ELSE 0 END),0)
+		FROM reconciliation_observations WHERE CAST(claim_id AS TEXT)=?`, claimID).Scan(&latestID, &malformed); err != nil {
 		return fmt.Errorf("latest observation: %w", err)
+	}
+	if malformed != 0 {
+		return errors.New("corrupt observation identity blocks manual review")
 	}
 	if latestID != observationID {
 		return errors.New("superseded reconciliation observation")
 	}
 	if generation != token.Generation || (receipt != 0 && receipt != 1) || (confirmed != 0 && confirmed != 1) || (reverted != 0 && reverted != 1) || confirmed == 1 || reverted == 1 || (receipt == 0 && (confirmed != 0 || reverted != 0)) {
 		return errors.New("observation is not an uncertain result of this fence generation")
+	}
+	// Inspect the physical identity set before the equality join: BLOB
+	// claim IDs would otherwise disappear from the journal lookup.
+	journalRows, err := inspectReviewJournalIdentity925(ctx, tx, claimID)
+	if err != nil {
+		return err
+	}
+	if journalRows != 1 {
+		return errors.New("ambiguous review signed journal identity")
 	}
 	var status, journalHash, resolvedType string
 	err = tx.QueryRowContext(ctx, `SELECT r.status,a.tx_hash,typeof(a.resolved_at) FROM requests r JOIN signed_transaction_attempts a ON a.claim_id=r.id WHERE r.id=?`, claimID).Scan(&status, &journalHash, &resolvedType)

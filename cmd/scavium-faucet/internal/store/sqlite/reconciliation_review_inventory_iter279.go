@@ -46,10 +46,11 @@ func (s *Store) ListManualReviews(ctx context.Context, afterID int64, limit int)
 	// closed rather than returning an incomplete audit history.
 	var missing int64
 	err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM (
-	 SELECT observation_id FROM reconciliation_reviews
-	 WHERE id>? ORDER BY id LIMIT ?
-	) page LEFT JOIN reconciliation_observations o ON o.id=page.observation_id
-	WHERE o.id IS NULL`, afterID, limit).Scan(&missing)
+     SELECT id,observation_id FROM reconciliation_reviews
+     WHERE id>? ORDER BY id LIMIT ?
+    ) page LEFT JOIN reconciliation_observations o ON o.id=page.observation_id
+    WHERE o.id IS NULL OR typeof(page.id)!='integer' OR typeof(page.observation_id)!='integer'
+      OR typeof(o.id)!='integer'`, afterID, limit).Scan(&missing)
 	if err != nil {
 		return nil, fmt.Errorf("review page integrity: %w", err)
 	}
@@ -60,13 +61,18 @@ func (s *Store) ListManualReviews(ctx context.Context, afterID int64, limit int)
  o.observed_at,o.receipt_found,o.confirmed,o.reverted,
  o.claim_id,o.tx_hash,o.fence_generation,o.fence_owner,
  r.status,
- (SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=v.claim_id),
+ (SELECT COUNT(*) FROM signed_transaction_attempts WHERE CAST(claim_id AS TEXT)=v.claim_id),
  (SELECT tx_hash FROM signed_transaction_attempts WHERE claim_id=v.claim_id ORDER BY rowid LIMIT 1),
  (SELECT typeof(resolved_at) FROM signed_transaction_attempts WHERE claim_id=v.claim_id ORDER BY rowid LIMIT 1),
  typeof(v.claim_id),typeof(v.tx_hash),typeof(v.fence_generation),typeof(v.decision),typeof(v.recorded_at),
  typeof(o.observed_at),typeof(o.receipt_found),typeof(o.confirmed),typeof(o.reverted),
  typeof(o.claim_id),typeof(o.tx_hash),typeof(o.fence_generation),typeof(o.fence_owner),
- (SELECT MAX(id) FROM reconciliation_observations WHERE claim_id=v.claim_id)
+ (SELECT MAX(id) FROM reconciliation_observations WHERE CAST(claim_id AS TEXT)=v.claim_id),
+ (SELECT COUNT(*) FROM reconciliation_observations WHERE CAST(claim_id AS TEXT)=v.claim_id AND typeof(claim_id)!='text'),
+ typeof(v.id),typeof(v.observation_id),typeof(o.id),
+ (SELECT typeof(tx_hash) FROM signed_transaction_attempts WHERE claim_id=v.claim_id ORDER BY rowid LIMIT 1),
+ (SELECT typeof(claim_id) FROM signed_transaction_attempts WHERE claim_id=v.claim_id ORDER BY rowid LIMIT 1),
+ (SELECT COUNT(*) FROM signed_transaction_attempts WHERE CAST(claim_id AS TEXT)=v.claim_id AND (typeof(claim_id)!='text' OR typeof(tx_hash)!='text'))
  FROM reconciliation_reviews v
  JOIN reconciliation_observations o ON o.id=v.observation_id
  LEFT JOIN requests r ON r.id=v.claim_id
@@ -85,29 +91,36 @@ func (s *Store) ListManualReviews(ctx context.Context, afterID int64, limit int)
 		var observationClaim, observationHash, observationOwner string
 		var observationGeneration int64
 		var types [13]string
-		var latest int64
+		var identityTypes [3]string
+		var journalHashType, journalClaimType sql.NullString
+		var latest, malformed, malformedJournal int64
 		if err := rows.Scan(&rec.ID, &rec.ObservationID, &rec.ClaimID, &rec.TxHash, &rec.FenceGeneration, &rec.Decision, &recorded,
 			&observed, &receipt, &confirmed, &reverted,
 			&observationClaim, &observationHash, &observationGeneration, &observationOwner,
 			&status, &attempts, &journalHash, &resolvedType,
-			&types[0], &types[1], &types[2], &types[3], &types[4], &types[5], &types[6], &types[7], &types[8], &types[9], &types[10], &types[11], &types[12], &latest); err != nil {
+			&types[0], &types[1], &types[2], &types[3], &types[4], &types[5], &types[6], &types[7], &types[8], &types[9], &types[10], &types[11], &types[12], &latest, &malformed, &identityTypes[0], &identityTypes[1], &identityTypes[2], &journalHashType, &journalClaimType, &malformedJournal); err != nil {
 			return nil, fmt.Errorf("manual review scan: %w", err)
 		}
 		expected := [13]string{"text", "text", "integer", "text", "text", "text", "integer", "integer", "integer", "text", "text", "integer", "text"}
-		if types != expected || observationClaim != rec.ClaimID || observationHash != rec.TxHash || observationGeneration != rec.FenceGeneration || observationOwner == "" || attempts < 0 || rec.ID <= 0 || rec.ObservationID <= 0 || rec.ClaimID == "" || rec.TxHash == "" || rec.FenceGeneration <= 0 || rec.Decision != "manual_review_required" || receipt < 0 || receipt > 1 || confirmed < 0 || confirmed > 1 || reverted < 0 || reverted > 1 || confirmed == 1 || reverted == 1 || (receipt == 0 && (confirmed != 0 || reverted != 0)) {
+		if malformed != 0 || malformedJournal != 0 || identityTypes != [3]string{"integer", "integer", "integer"} || types != expected || observationClaim != rec.ClaimID || observationHash != rec.TxHash || observationGeneration != rec.FenceGeneration || observationOwner == "" || attempts < 0 || rec.ID <= 0 || rec.ObservationID <= 0 || rec.ClaimID == "" || rec.TxHash == "" || rec.FenceGeneration <= 0 || rec.Decision != "manual_review_required" || receipt < 0 || receipt > 1 || confirmed < 0 || confirmed > 1 || reverted < 0 || reverted > 1 || confirmed == 1 || reverted == 1 || (receipt == 0 && (confirmed != 0 || reverted != 0)) {
 			return nil, errors.New("corrupt manual review evidence")
 		}
 		rec.RecordedAt, err = time.Parse(time.RFC3339Nano, recorded)
-		if err != nil {
-			return nil, fmt.Errorf("invalid review time: %w", err)
+		if err != nil || rec.RecordedAt.Format(time.RFC3339Nano) != recorded || rec.RecordedAt.Location() != time.UTC {
+			return nil, errors.New("invalid or noncanonical review time")
 		}
 		rec.ObservationAt, err = time.Parse(time.RFC3339Nano, observed)
-		if err != nil || rec.ObservationAt.After(rec.RecordedAt) || rec.RecordedAt.After(time.Now().UTC()) {
+		if err != nil || rec.ObservationAt.Format(time.RFC3339Nano) != observed || rec.ObservationAt.Location() != time.UTC || rec.ObservationAt.After(rec.RecordedAt) || rec.RecordedAt.After(time.Now().UTC()) {
 			return nil, errors.New("invalid review chronology")
 		}
 		rec.ReceiptFound, rec.Confirmed, rec.Reverted = receipt == 1, confirmed == 1, reverted == 1
 		if status.Valid {
 			rec.CurrentStatus = status.String
+		}
+		// An out-of-band writer may change the physical type of a signed
+		// journal identity. Never project such a row as valid recovery evidence.
+		if attempts > 0 && (!journalHashType.Valid || journalHashType.String != "text" || !journalClaimType.Valid || journalClaimType.String != "text") {
+			return nil, errors.New("corrupt manual review signed journal identity")
 		}
 		rec.JournalUnresolved = attempts == 1 && status.Valid && status.String == "sending" && journalHash.Valid && journalHash.String == rec.TxHash && resolvedType.Valid && resolvedType.String == "null"
 		rec.EvidenceCurrent = rec.JournalUnresolved && latest == rec.ObservationID

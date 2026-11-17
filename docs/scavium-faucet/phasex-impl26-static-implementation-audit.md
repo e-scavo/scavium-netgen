@@ -3089,3 +3089,144 @@ The user-provided Go test output after iter901 identified remaining failures in 
 - Created self-contained consolidated master prompt and operational handoff, preserving strict implementation 26 and next increment 905. Historical original prompt cannot be proven literally recoverable; linked to retained recovered prompt sources instead of inventing it.
 - Added `scripts/verify-impl26-iter904.sh`: run full-project race suite, then chain into 903 (which runs normal full suite and all older verifiers); fail immediately on errors.
 - No production or Go test changes. Local Go execution unavailable (Go 1.23.2; go.mod requires 1.24.0). X.5 97% and PhaseX 82% remain historical estimates. E2E devnet and race acceptance pending.
+
+## Iter908 — regression extension (unverified Go execution)
+
+- Added `recovery_acceptance_iter908_test.go` covering canonical replay across four physical SQLite reopenings, failed canonical receipt status, and preflight cancellation.
+- Added chained `scripts/verify-impl26-iter908.sh` and `phasex-impl26-iter908-acceptance.md`.
+- Formatting and Bash syntax PASS; Go tests/race NOT RUN because local Go 1.23.2 cannot build go.mod >=1.24.0. No E2E-node acceptance.
+- Estimates remain X.5 97% / PhaseX 82% (historical, not certified). See iteration 908 acceptance document for detailed component percentages and remaining acceptance.
+
+## Iter909 — transición de finalidad con reaperturas
+
+Se incorpora `recovery_acceptance_iter909_test.go` para verificar profundidad de confirmaciones 1/2/3, replay tras confirmación, journal y prueba única, ausencia de rebroadcast y liberación del fence. Verificador `verify-impl26-iter909.sh` encadenado. Formato y sintaxis verificados; ejecución Go y race pendientes por incompatibilidad Go 1.23.2/1.24. No cambia producción. No elevar porcentajes hasta evidencia de ejecución y aceptación.
+
+## Iter910 — cross-handle fencing and invalid confirmation thresholds (2026-11-17)
+
+- Reconstructed baseline: complete 904 plus increments 905–909 in sequence; iter910 differential against this resulting 909 tree.
+- Added `recovery_acceptance_iter910_test.go`: two-handle SQLite fence exclusion followed by canonical resolution and replay; zero/overflow confirmation thresholds must fail closed without mutating journal.
+- Added chained `scripts/verify-impl26-iter910.sh` (focused tests, race repetitions, then 909 verifier).
+- Local checks: `gofmt`, `bash -n`, ZIP CRC and diff. Go tests/race **not run** because Go 1.24 toolchain is unavailable in the packaging environment.
+- Acceptance remains open: these tests do not simulate OS process kill, RPC network partitions, or live EVM reorganizations. Do not infer acceptance from source inspection alone.
+
+## Iteration 911 — fence generation ABA and invalid inputs (not yet Go-validated)
+- Reconstructed 904 + 905–910 and added `recovery_acceptance_iter911_test.go` covering stale generation release/renew denial across SQLite handles, identical owner ABA, competing acquisition, monotonic generations, malformed owners/TTLs and unchanged pending signed journal.
+- Added `scripts/verify-impl26-iter911.sh`, chaining 910; gofmt and shell syntax passed.
+- Go 1.24 compilation/race not executed in this environment (Go 1.23.2). No new production changes; no E2E chain evidence; do not infer acceptance or increase historical percentages.
+
+## Iteration 912 — independent SQLite-handle contention (pending Go execution)
+
+- Added `recovery_acceptance_iter912_test.go`: twelve simultaneous independent SQLite handles contend for the same durable reconciliation fence; exactly one succeeds. Forged owner releases are rejected; successor generation increases; signed attempt remains unresolved without proof.
+- Added renewal/reopen/handoff coverage; a valid lease persists across SQLite reopening and stale generation cannot release the successor.
+- The test was corrected during internal review to respect the real security contract: possession of a valid token is not restricted to the handle that acquired it.
+- Added `verify-impl26-iter912.sh`, chaining 911 and earlier; focused repetition and race stages require execution in a Go 1.24+ environment.
+- Static verification only (gofmt, bash syntax, ZIP CRC/diff). No production changes, no E2E claim, no percentage increase.
+
+## Iteration 913 — OS-process signed recovery acceptance (unverified Go execution)
+
+The 913 differential introduces four integration scenarios combining durable signed payout journals with independent OS processes: canonical evidence blocked by a foreign live fence, crashed-owner expiry takeover, restarted ambiguous RPC outcomes, and cross-process writer lock/cancellation. They explicitly assert zero rebroadcast and at most one canonical confirmation. The existing 795 subprocess helper is reused, not copied. A review pass corrected the writer-lock test setup to open the parent SQLite handle before the child takes an exclusive writer lock. Static formatting and shell syntax were checked. **No Go test or race PASS is claimed.** Historical X.5 97% and PhaseX 82% remain uncertified estimates. EVM isolated-node acceptance, process termination during the exact signed-persist/RPC boundary, and full X.1–X.7 acceptance remain pending.
+
+## Iteration 914 — owner identity hardening, process crash window and canonical evidence matrix
+
+**Source baseline:** impl26, full iter904 + ordered overlays iter905..iter913. **Production change:** `reconciliation_fence_iter255.go` now rejects non-UTF-8 fence owners in the shared validator; invalid byte strings previously passed the length, trimming and Unicode control-character loop. This closes an identity-normalization ambiguity at the durable fence boundary. The other fencing semantics, including generation continuity through heartbeat renewal, remain intact.
+
+**Test repair:** iter913's cross-process crashed-owner assertion now uses the explicitly longer `crash-long-914` helper lease; no test bypasses a live fence or forces the database expiry forward. **New tests:** malformed inputs, corrupt persisted owner, cancellation and ABA; eight fail-closed receipt/chain/finality scenarios with physical SQLite reopen, one canonical recovery and repeat-idempotency.
+
+**Validation classification:** static formatting, Bash syntax and ZIP integrity only. New Go tests and inherited chain require execution in the development environment; no runtime PASS is claimed. No X.5 or PhaseX completion percentage is increased without that evidence. **Not approved for production.**
+
+
+## Iter915 — Unicode fence owner authority
+
+- Código: `validFenceInput` rechaza caracteres Unicode de formato y espacios Unicode, además de controles e UTF-8 inválido.
+- Pruebas: adquisición, renovación, liberación, validación, corrupción SQLite y recuperación canónica con token falsificado.
+- Verificador: `scripts/verify-impl26-iter915.sh`, encadenado a iter914.
+- Validación: estática únicamente; ejecución Go/race pendiente.
+- Avances históricos sin certificar: X.5 97%, PhaseX 82%.
+
+## Iteration 916 — strict durable fencing expiry
+
+- Production: `reconciliation_fence_iter255.go` now rejects parseable but noncanonical SQLite expiry encodings in acquisition, renewal, release and transaction-scoped validation; no silent repair.
+- Tests: `reconciliation_fence_expiry_iter916_test.go` exercises malformed expiry, no mutation, legitimate renew/transfer and stale generation; `recovery_expiry_integrity_iter916_test.go` exercises canonical signed recovery fail-closed until explicit repair.
+- Script: `scripts/verify-impl26-iter916.sh` chains 915 with repeat and race tests.
+- Static checks only in packaging environment; Go execution remains unverified. Historical X.5=97%, PhaseX=82%; no acceptance credit assigned.
+
+## Iteration 917 — payout reservation authority parity (static, unverified Go execution)
+
+- **Confirmed cross-path discrepancy:** after iter916's strict reconciliation-fence timestamp parsing, payout reservation still parsed expiry permissively and did not share Unicode owner validation. An expired malformed record could pass the payout gate while operator reconciliation rejected it.
+- **Production:** `reconciliation_reservation_gate_iter356.go` now shares the canonical timestamp parser and owner validator; rejects owner assigned to unissued generation zero. `reconciliation_fence_iter255.go` also rejects generation-zero owner acquisition, maintaining cross-path consistency.
+- **Tests:** `reconciliation_reservation_gate_iter917_test.go` exercises eight corruption cases across read gate, exclusive and legacy dequeue, plus legitimate live/released/expired cases and zero-generation acquisition. Existing 362/363 and 916 regression groups are included in the chained verifier.
+- **Acceptance:** Go test/race not executed in the packaging environment; formatting, shell syntax and ZIP integrity checked separately. No change to historical X.5 97% or PhaseX 82%. Apply only after functional validation and broader block closure.
+
+## Iteration 918 — unowned durable authority sentinel parity (static, pending Go execution)
+
+- Production: migration 014 and release emit only `owner=''` with `expires_at='1970-01-01T00:00:00Z'`; acquisition and reservation previously accepted arbitrary canonical past dates when unowned. Both now reject that non-writable state via `validUnownedFence918`.
+- Tests: `reconciliation_unowned_integrity_iter918_test.go` exercises corrupt past/future unowned rows, acquisition, exclusive and batch reservations, unchanged corruption, legitimate release and expired-owned takeover, signed canonical recovery fail-closed then explicit repair.
+- Verifier: `scripts/verify-impl26-iter918.sh` chains 917 with repeat and race stages.
+- Static checks and packaging only; Go/race PASS **not** claimed. X.5 97%, PhaseX 82% remain historical estimates. No production deployment approval.
+
+## Iter919 — manual-review observation identity hardening (incremental over 918)
+
+- Production: `MarkSendingForManualReview` now detects non-TEXT observations whose `CAST(claim_id AS TEXT)` equals the target claim, and refuses to treat an older TEXT observation as the latest authoritative evidence.
+- Production: `ListManualReviews` now refuses to display a historical review as current when later BLOB-typed evidence has been concealed by SQLite TEXT equality; corruption causes an explicit error.
+- Regression: `TestReview919*` covers externally corrupted later observations, absence of review/payout mutations, and legitimate historical supersession.
+- Verification: `scripts/verify-impl26-iter919.sh` repeats targeted tests, runs race checks and chains all prior scripts. Go tests/race remain **unexecuted in this environment**; no functional PASS claimed.
+- Historical estimates remain X.5 97%, PhaseX 82%, **not certified**. Not recommended for application as a closed general block.
+
+## Iter920 — manual review audit authority and durable history consistency
+
+- Production: `reconciliation_review_actions_iter291.go` now rejects Unicode/invalid UTF-8 operator identities on both write and read, checks physical SQLite types of referenced observation/review identities on action creation and listing, and rejects noncanonical historical timestamps and inconsistent chronology.
+- Production: `reconciliation_review_inventory_iter279.go` rejects noncanonical UTC review and observation timestamps.
+- Regression: `reconciliation_review_integrity_iter920_test.go` covers actor identity corruption, BLOB review/observation parent identities, noncanonical timestamps and no payout-state mutation.
+- Verifier: `scripts/verify-impl26-iter920.sh` targets 920 and inherited 919 tests, race repeats and chains the full prior verifier.
+- Validation: Go formatting, Bash syntax and ZIP integrity only; Go tests/race not certified. Historical X.5=97%, PhaseX=82% are estimates, not completion certifications. Not production-approved.
+
+## Iteration 921 — historical review action integrity (incremental over 920)
+
+- Production: `reconciliation_review_actions_iter291.go` now checks action physical storage classes before both listing and appending and validates parent observation/review chronology before inserting an action.
+- Regression: `reconciliation_review_authority_iter921_test.go` exercises corrupt BLOB review/actor identity, invalid chronology and legitimate history.
+- Verifier: `scripts/verify-impl26-iter921.sh`, chained to iter920.
+- Static verification: gofmt, Bash syntax, differential packaging and ZIP CRC. **Go tests and race not executed; no functional PASS claimed.**
+- Historical estimates unchanged: X.5 97%, PhaseX 82%. Remaining work includes process crash/restart, RPC ambiguity, EVM reorg/finality, double payout and cross-X.1–X.7 acceptance.
+
+## Iteration 922 — full-history manual-review action integrity (static, not runtime-accepted)
+
+Reconstructed full 904 and incrementals 905–921. Source defect: the review action reader inspected physical types for all matching actions, but only parsed chronology/actor integrity for the requested page; a corrupt earlier row could be hidden behind a pagination cursor. Action append similarly did not validate the entire pre-existing timeline. Added `checkReviewActionTimeline922` and integrated it into both paths, including empty pages. Tests cover future, noncanonical, pre-parent timestamps, Unicode actors, generation regression and valid pagination. See `phasex-impl26-iter922-acceptance.md`. Static formatting and ZIP checks only; Go/race acceptance not executed. Historical X.5 97% and PhaseX 82% unchanged; no release recommendation.
+
+## Iteration 923 — empty manual-review history must not hide corrupt parent evidence
+
+- Productive: full review/observation integrity and UTC chronology check for `ListManualReviewActions`, including empty pages and high cursors; same check before `RecordManualReviewAction` appends.
+- Reject orphaned action history when the parent review has disappeared; preserve genuinely unknown empty review behavior.
+- Regression: `TestReview923EmptyHistoryParentCorruption`, `TestReview923EmptyHistoryValidParentAndLaterAction`.
+- Verification: `scripts/verify-impl26-iter923.sh` (new tests, race regression and inherited 922).
+- Status: static checks only until the Go test suite executes; no acceptance percentage change.
+
+## Iteration 924 — review creation/inventory and signed journal physical identity
+
+- `reconciliation_review_iter272.go`: reject noncanonical UTC observation timestamps and invalid durable observation fence owners before inserting manual review evidence.
+- `reconciliation_review_inventory_iter279.go`: inspect physical integer IDs on bounded pages; fail closed for signed journal hash/claim stored as BLOB, including CAST-visible claim identities that normal SQLite equality misses; enforce UTC timestamps.
+- `reconciliation_review_consistency_iter924_test.go`: negative corruption cases and positive review/action lifecycle control.
+- `scripts/verify-impl26-iter924.sh`: targeted repeats and race regression with inherited verifier 923.
+- Static checks only (gofmt, bash -n, ZIP integrity); Go runtime tests are not claimed as PASS. X.5 97% and PhaseX 82% remain historic, unverified estimates.
+
+## Iteration 925 — signed journal physical identity consistency
+
+- Manual-review creation: inspect the entire signed-attempt identity set in the same write transaction using `CAST(claim_id AS TEXT)` to catch BLOB identities otherwise hidden by SQLite equality. Reject non-TEXT claim/hash identities and ambiguous counts before authorization.
+- Manual-review inventory: count physically matching attempts, reject non-TEXT hash and claim identities, including corruption outside the first journal row.
+- Regression tests: BLOB claim, BLOB hash, payout preservation, no inserted review, inventory rejection and legitimate single-attempt acceptance.
+- Acceptance status: code authored and static checks only; Go/race and inherited verification must run before approval. Historical X.5 97%, PhaseX 82% unchanged.
+
+## Iteration 926 — terminal payout signed-journal collision barrier (pending runtime acceptance)
+
+- Replaced separate status-scoped journal collision checks in `resolveConfirmedSignedAttemptTx` with one resolved/unresolved historical collision inspection that casts SQLite identities before comparing hash or chain/sender/nonce.
+- Added a fail-closed aliased claim-ID storage check and cast-based historical transaction hash collision comparison.
+- Added `TestResolution926HistoricalJournalCollision` adversarial cases for BLOB hash (resolved/unresolved) and BLOB sender (resolved), verifying payout remains `sending`.
+- Added `scripts/verify-impl26-iter926.sh` and acceptance document. Runtime Go and race tests remain pending; do not represent this iteration as functionally accepted.
+- Historic planning estimates unchanged: X.5 ~97%, PhaseX ~82%; these are not certified completion measurements.
+
+## Iteration 927 — cumulative since applied baseline 904
+
+- Signed payout confirmation: rejects a second signed journal entry for the same claim even when the extra entry was already resolved; unresolved-only cardinality is insufficient for preventing duplicate terminal payouts.
+- Signed payout confirmation: rejects preexisting payout transactions whose `request_id` matches by bytes after `CAST(... AS TEXT)`, including BLOB records that escape SQLite TEXT equality.
+- Tests: `signed_resolution_history_iter927_test.go` exercises both failure modes and unchanged `sending` state and unresolved journal.
+- Verification: source formatting, Bash syntax and archive CRC checked; Go/race and end-to-end EVM tests not executed locally. Acceptance pending.
+- Distribution: incremental 927 is cumulative over 904 (the last operator-applied baseline), with all modified/new files since that baseline.

@@ -1,0 +1,88 @@
+package sqlite
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/ethereum/go-ethereum"
+)
+
+// The review write path must not mistake a BLOB claim for an absent journal.
+func TestReview925MarkRejectsCorruptSignedIdentity(t *testing.T) {
+	for _, mutation := range []struct{ name, query string }{
+		{"claim_blob", `UPDATE signed_transaction_attempts SET claim_id=CAST(claim_id AS BLOB) WHERE claim_id=?`},
+		{"hash_blob", `UPDATE signed_transaction_attempts SET tx_hash=CAST(tx_hash AS BLOB) WHERE claim_id=?`},
+	} {
+		t.Run(mutation.name, func(t *testing.T) {
+			s, claim := setupSendingRPC235(t)
+			defer s.Close()
+			ctx := context.Background()
+			fence, err := s.AcquireReconciliationFence(ctx, "review-925", time.Minute)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = s.InspectAndRecordSendingObservation(ctx, &recoveryRPC235{receiptErr: ethereum.NotFound}, claim, 2, *fence); err != nil {
+				t.Fatal(err)
+			}
+			var id int64
+			if err = s.db.QueryRowContext(ctx, `SELECT MAX(id) FROM reconciliation_observations`).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			s.db.SetMaxOpenConns(1)
+			if _, err = s.db.ExecContext(ctx, `PRAGMA foreign_keys=OFF`); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = s.db.ExecContext(ctx, mutation.query, claim); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = s.db.ExecContext(ctx, `PRAGMA foreign_keys=ON`); err != nil {
+				t.Fatal(err)
+			}
+			if err = s.MarkSendingForManualReview(ctx, id, *fence); err == nil {
+				t.Fatal("corrupt journal authorized manual review")
+			}
+			var reviews int
+			if err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_reviews`).Scan(&reviews); err != nil || reviews != 0 {
+				t.Fatalf("review mutated: %d %v", reviews, err)
+			}
+			var status string
+			if err = s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, claim).Scan(&status); err != nil || status != "sending" {
+				t.Fatalf("payout mutated: %q %v", status, err)
+			}
+		})
+	}
+}
+
+func TestReview925InventoryRejectsCorruptJournalHash(t *testing.T) {
+	s, claim, _, _ := setupManualReviewAction291(t)
+	defer s.Close()
+	ctx := context.Background()
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET tx_hash=CAST(tx_hash AS BLOB) WHERE claim_id=?`, claim); err != nil {
+		t.Fatal(err)
+	}
+	if page, err := s.ListManualReviews(ctx, 0, 10); err == nil {
+		t.Fatalf("corrupt journal accepted: %+v", page)
+	}
+}
+
+func TestReview925LegitimateJournalStillAccepted(t *testing.T) {
+	s, claim, rid, _ := setupManualReviewAction291(t)
+	defer s.Close()
+	ctx := context.Background()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := inspectReviewJournalIdentity925(ctx, tx, claim)
+	if err != nil || count != 1 {
+		t.Fatalf("valid journal count=%d err=%v", count, err)
+	}
+	if err = tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	page, err := s.ListManualReviews(ctx, 0, 10)
+	if err != nil || len(page) != 1 || page[0].ID != rid {
+		t.Fatalf("valid inventory: %+v %v", page, err)
+	}
+}

@@ -59,6 +59,11 @@ func TestReconciliationFence795SubprocessHelper(t *testing.T) {
 	if mode == "crash" {
 		ttl = 3 * time.Second
 	}
+	// Iter914: allow a longer crash lease for integration assertions that
+	// must observe live ownership despite subprocess scheduling delays.
+	if mode == "crash-long-914" {
+		ttl = 12 * time.Second
+	}
 	token, err := s.AcquireReconciliationFence(context.Background(), "child-795", ttl)
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +71,7 @@ func TestReconciliationFence795SubprocessHelper(t *testing.T) {
 	// Protocol: one READY line, then one command on stdin. A crash-mode child
 	// exits without release to simulate loss of its owning process.
 	fmt.Printf("FENCE795_READY:%d\n", token.Generation)
-	if mode == "crash" {
+	if mode == "crash" || mode == "crash-long-914" {
 		return
 	}
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
