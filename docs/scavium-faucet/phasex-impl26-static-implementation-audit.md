@@ -3558,3 +3558,19 @@ Added final context checks immediately before committing `AdminRetryClaimWithAud
 - 1000: validateExclusiveRecoverySnapshot336 rechaza contextos nulos/cancelados antes de abrir SQLite y verifica cancelacion antes del commit.
 - Regresiones TestAudit999RejectsNilAndCancelledContext y TestExclusiveSnapshot1000RejectsNilAndCancelledContext: PASS x5.
 - Suite integrada y go vet: ejecucion interrumpida por limite de tiempo, NO aprobados. Pruebas EVM reales diferidas.
+
+
+### Iter1001–1004 — estabilización de regresiones de recovery y corte documental
+- Iter1001–1003: TTL de lease aumentado solo en rutas exitosas de pruebas de recovery canónica (908, 910, 906, 888, 909). No se modificó código de producción; conservar pruebas adversariales de expiración/fence.
+- Usuario iter1003: `verify-impl26-iter1003.sh` PASS; `go test -count=1 -timeout 900s ./...` PASS (SQLite 201.676s); `go test -race -count=1 -timeout 900s ./...` PASS (SQLite 440.072s). PASS reportado por usuario, no ejecutado localmente.
+- Iter1004: solo prompt maestro, handoff, material histórico recuperado, auditoría y verificador documental; no se afirma nueva funcionalidad.
+- Pendiente: stress repetido bajo race, heartbeat/fence bajo contención, E2E simulado y aceptación X.1–X.7; EVM real diferido. Estimación histórica PhaseX 82%, no certificada.
+- Entorno Go 1.23.2 y dependencias offline del proyecto: `scavium-go123-dependencies-impl26-v2.zip` (166 módulos según usuario); buscar en Fuentes, verificar bytes/extracción, preparar proxy local y pruebas `GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`; no regenerar ni mezclar ZIPs.
+
+
+### Iter1001–1004 — estabilización de regresiones de recovery y corte documental
+- Iter1001–1003: TTL de lease aumentado solo en rutas exitosas de pruebas de recovery canónica (908, 910, 906, 888, 909). No se modificó código de producción; conservar pruebas adversariales de expiración/fence.
+- Usuario iter1003: `verify-impl26-iter1003.sh` PASS; `go test -count=1 -timeout 900s ./...` PASS (SQLite 201.676s); `go test -race -count=1 -timeout 900s ./...` PASS (SQLite 440.072s). PASS reportado por usuario, no ejecutado localmente.
+- Iter1004: solo prompt maestro, handoff, material histórico recuperado, auditoría y verificador documental; no se afirma nueva funcionalidad.
+- Pendiente: stress repetido bajo race, heartbeat/fence bajo contención, E2E simulado y aceptación X.1–X.7; EVM real diferido. Estimación histórica PhaseX 82%, no certificada.
+- Entorno Go 1.23.2 y dependencias offline del proyecto: `scavium-go123-dependencies-impl26-v2.zip` (166 módulos según usuario); buscar en Fuentes, verificar bytes/extracción, preparar proxy local y pruebas `GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`; no regenerar ni mezclar ZIPs.
