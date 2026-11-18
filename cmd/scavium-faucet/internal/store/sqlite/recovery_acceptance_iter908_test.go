@@ -33,7 +33,7 @@ func TestRecovery908CanonicalReplayAcrossRestarts(t *testing.T) {
 			t.Fatal(err)
 		}
 		rpc := &reconciliationRPC86{chainID: 31337, height: 105, header: header, receipt: &types.Receipt{TxHash: common.HexToHash(hash), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}}
-		run := store.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "replay-908", LeaseTTL: time.Second, MaxClaims: 1})
+		run := store.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "replay-908", LeaseTTL: 15 * time.Second, MaxClaims: 1})
 		if err := run(ctx); err != nil {
 			store.Close()
 			t.Fatalf("replay %d: %v", iteration, err)

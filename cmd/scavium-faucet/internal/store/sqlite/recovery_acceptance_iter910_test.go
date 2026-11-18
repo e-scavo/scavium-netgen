@@ -42,7 +42,7 @@ func TestRecovery910CrossHandleFenceAndResolution(t *testing.T) {
 	}
 	header := &types.Header{Number: big.NewInt(100), Extra: []byte("cross-handle-910")}
 	rpc := &reconciliationRPC86{chainID: 31337, height: 105, header: header, receipt: &types.Receipt{TxHash: common.HexToHash(hash), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}}
-	run := worker.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "worker-910", LeaseTTL: time.Second, MaxClaims: 1})
+	run := worker.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "worker-910", LeaseTTL: 15 * time.Second, MaxClaims: 1})
 	if err := run(ctx); err == nil {
 		t.Fatal("competing worker acquired held reconciliation fence")
 	}
