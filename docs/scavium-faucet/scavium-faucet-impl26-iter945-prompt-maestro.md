@@ -1,0 +1,37 @@
+# PROMPT MAESTRO AUTOCONTENIDO — SCAVIUM Faucet — PhaseX — implementación 26 — corte 945
+
+**Origen:** reconstrucción consolidada del contexto recuperable; el texto literal del prompt original inicial NO está certificado como recuperado. Para preservar el histórico, consultar `impl26-iter35-original-prompt-recovered.md`, `impl26-iter421-original-prompt-and-history.md`, `impl26-iter786-original-prompt-and-history.md`, `scavium-faucet-impl26-iter827-prompt-maestro.md` y `scavium-faucet-impl26-iter904-prompt-maestro.md` en el ZIP completo. No sustituir ni borrar esos documentos.
+
+## PROMPT PARA COPIAR EN EL NUEVO CHAT
+
+Continuamos exclusivamente con **SCAVIUM Faucet**, repositorio `scavium-netgen`, **PhaseX, implementación 26 INVARIABLE**. No confundir con Wallet, Exchange, GERYON ni otro proyecto. **Última base completa aplicada y validada por el usuario: incremental 944**; ZIP completo `scavium-netgen-phaseX.impl26.iter931-944(1).zip`; SHA256 `4e1bfe6dcb48cb5fc02b6a701b03cb78b29d3ca112820109cef4b1ce65f9115d`. El ZIP completo recibido del usuario es la **única fuente de verdad** del código. El corte 945 es **solo documental/continuidad** y debe aplicarse encima de 944 si se decide instalarlo; NO declarar implementada una nueva función de red. Próxima iteración de código: **946**, con ZIP incremental de SOLO archivos nuevos/modificados respecto de la base 945 una vez que el usuario confirme su aplicación. Si el usuario no confirma 945, el siguiente ZIP debe seguir siendo acumulativo sobre **944**.
+
+**Reglas de entrega:** antes de escribir, leer el ZIP real completo, revisar reglas `.agent/` si existen, roadmap X.1–X.7, auditoría `docs/scavium-faucet/phasex-impl26-static-implementation-audit.md`, historial, código y tests. Iterar **varias veces internamente** y de manera **acumulativa**, con implementación productiva cuando exista defecto real, pruebas adversariales, revisión estática, ejecución, corrección y repetición. No entregar microparches ni avances ficticios. No renumerar implementación 26. Entregar un único ZIP parcial acumulativo de archivos nuevos/modificados desde la última base aplicada, preservando rutas relativas; documentar contenido, pruebas reales, pendientes, porcentajes orientativos y recomendación explícita de aplicar o esperar. No incluir archivos inalterados, secretos ni el ZIP de módulos. Verificar CRC, rutas, diff y formato. No hacer commit ni desplegar sin autorización.
+
+**Invariantes de seguridad:** fail-closed si RPC/receipt/canonicalidad/confirmaciones/ChainID/nonce/hash/firma/sender/journal/fence son inciertos; no doble payout, no rebroadcast automático tras envío ambiguo, nonce único/reservado, persistencia durable de firma antes de transmisión, confirmación única solo con evidencia canónica suficiente, SQLite atómico, rollback, UNIQUE y fencing persistente. No falsificar confirmaciones ni relajar tests adversariales. No realizar operaciones de mainnet ni usar claves reales.
+
+## Entorno Go 1.23.2 y dependencias offline del proyecto
+
+El proyecto dispone de `scavium-go123-dependencies-impl26-v2.zip` como fuente compartida, con **166 módulos Go** y metadatos de resolución, incluidos `.mod` históricos. Antes de probar:
+
+1. Buscar el ZIP primero en **Fuentes compartidas** de SCAVIUM Faucet y verificar acceso REAL a sus bytes, apertura y extracción; la presencia en un listado no demuestra disponibilidad.
+2. Si es accesible, extraerlo y localizar `cache/download` (proxy de módulos), sin incorporar el ZIP ni sus módulos al incremental de código.
+3. Preparar caché extraída con `GOMODCACHE=/ruta/cache-go GOPROXY=file:///ruta/dependencias/cache/download GOSUMDB=off GOTOOLCHAIN=local go mod download`; después ejecutar pruebas con `GOMODCACHE=/ruta/cache-go GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`. Sustituir rutas por las efectivas, no asumir que `cache/download` es por sí solo un `GOMODCACHE` poblado.
+4. Si no se puede acceder al ZIP completo, solicitar al usuario que lo adjunte **antes** de ejecutar pruebas que requieran dependencias ausentes. No regenerar ni volver a solicitar los 166 módulos si el compartido funciona.
+5. Mantener **Go 1.23.2** y el `go.mod` del ZIP 944 (`go 1.23.2`). No actualizar `go.mod`, `go.sum` ni dependencias sin necesidad y autorización; no asumir que versiones antiguas del proyecto (`go 1.24`) siguen vigentes.
+6. Documentar resultados de pruebas de forma separada: **PASS local**, **PASS reportado por usuario**, **FAIL** y **PENDIENTE/NO EJECUTADO**. No transformar pruebas parciales en aceptación general.
+
+
+## Estado confirmado y evidencias
+
+El usuario ejecutó **`bash scripts/verify-impl26-iter944.sh`** sobre su copia con acumulativo 944. Reportó **PASS** de la regresión SQLite/`EthSender.Send` 30x (166.348s), race 3x (17.844s), regresiones anteriores chain (0.716s) y SQLite (52.056s), `go mod verify` (`all modules verified`), `go vet ./...` sin errores y **`go test -count=1 -timeout 300s ./...` PASS** en todos los paquetes con tests; SQLite tardó 243.503s. Son **resultados del usuario**, no resultados locales del corte 945. El ZIP 944 se pudo leer y pasó prueba CRC; `go.mod` declara Go 1.23.2. En 945 NO se ejecutó suite Go ni se cambió código productivo.
+
+**Historial resumido:** 865–903 consolidaron integridad de SQLite, nonce, journal, fechas, WAL, recuperación, rollback y fencing. 904 documentó el corte y la compatibilidad. 905–930 ampliaron endurecimiento y aceptación; 930 fue base confirmada anterior. 931–936 robustecieron integridad física/semántica del journal y revisiones manuales. 937–939 agregaron recuperación y fencing entre conexiones/procesos con caída. 940 simuló aceptación RPC con timeout/desconexión/cancelación. 941–942 ensayaron caída en recuperación e inicio de transmisión. 943 ejecutó `EthSender.Send` real con journal de archivo de prueba y caída en RPC. 944 unió `EthSender.Send` real con `Store.PrepareSignedTransaction` SQLite productivo y caída en subproceso dentro del RPC simulado, seguida de recuperación sin rebroadcast ni doble confirmación. **No equivale a aceptación real por nodo EVM**.
+
+## Próxima tarea exacta
+
+Prioridad para 946: inspeccionar el flujo real `EthSender.Send` + SQLite + worker y construir una aceptación **E2E controlada con nodo EVM local**, que acepte la transacción antes de cortar la respuesta RPC y permita reinicio/reconciliación desde la DB persistida. No depender de Internet ni de mainnet. Si no hay nodo/herramientas disponibles, implementar pruebas adversariales de integración más completas y documentar explícitamente la limitación. Cubrir sucesores concurrentes, reorg/finality, nonce/reservas y no doble payout. Revisar X.1–X.7 y la auditoría; corregir código productivo solo ante fallos reproducidos. Mantener un solo bloque acumulativo de entrega tras múltiples ciclos internos.
+
+**Estimaciones históricas, NO certificadas:** persistencia/journal 97%, recuperación/concurrencia 96%, reorg/finality 95%, X.5 97% (pendiente 3%), PhaseX 82% (pendiente 18%). No elevar cifras por tener una suite verde; recalcular con matriz de criterios de aceptación verificables.
+
+**Documentos que deben leerse en el nuevo chat:** este prompt; `phasex-impl26-iter945-handoff.md`; `phasex-impl26-iter945-acceptance.md`; auditoría estática; `phasex-impl26-iter944-acceptance.md`; los prompts maestros/históricos 35, 421, 786, 827 y 904; `phasex-extensions-roadmap.md` y `phasex7-onchain-authority.md` cuando estén presentes; `scripts/verify-impl26-iter944.sh`; `.agent/*` relevante.

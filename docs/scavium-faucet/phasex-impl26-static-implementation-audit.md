@@ -3353,3 +3353,7 @@ ambiguous and canonical receipt scenarios without rebroadcast or duplicate
 confirmation. Targeted tests (30x), race (3x), package vet, and module verify
 passed locally. This does not constitute a live-node broadcast acceptance test;
 full suite and cross-phase certification remain open. Implementation remains 26.
+
+## Iteration 945 — verified user baseline and cross-chat handoff
+
+User-supplied complete 944 ZIP opened/extracted and CRC-verified. User-reported `verify-impl26-iter944.sh` PASS includes 30x regression, 3x race, prior regressions, module verification, full vet, and full Go test suite. This 945 delivery is documentary only: prompt maestro, handoff, acceptance, and this audit entry. No production code or Go tests changed; no local Go test claim. Offline Go 1.23.2 dependency archive handling and future EVM acceptance limitations recorded. Next code iteration 946 after confirmation of applied 945, otherwise cumulative over 944.
