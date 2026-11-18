@@ -3357,3 +3357,204 @@ full suite and cross-phase certification remain open. Implementation remains 26.
 ## Iteration 945 — verified user baseline and cross-chat handoff
 
 User-supplied complete 944 ZIP opened/extracted and CRC-verified. User-reported `verify-impl26-iter944.sh` PASS includes 30x regression, 3x race, prior regressions, module verification, full vet, and full Go test suite. This 945 delivery is documentary only: prompt maestro, handoff, acceptance, and this audit entry. No production code or Go tests changed; no local Go test claim. Offline Go 1.23.2 dependency archive handling and future EVM acceptance limitations recorded. Next code iteration 946 after confirmation of applied 945, otherwise cumulative over 944.
+
+## Iteration 946 — independent SQLite recovery successors
+
+Added `sender_sqlite_successors_iter946_test.go`: six independently opened SQLite stores contend to reconcile the same signed payout. During missing receipt RPC evidence the journal must remain unresolved; with canonical receipt evidence only one confirmation may persist. Each contender's RPC double must never broadcast. Added `scripts/verify-impl26-iter946.sh` for targeted regression. Local offline Go 1.23.2 module download PASS; targeted test 1x and 15x PASS; package `go vet` PASS. No production code changed. This does **not** certify real EVM acceptance, actual RPC response loss, reorg/finality, or full PhaseX acceptance. Continue implementation 26 with further production-path adversarial work before final operational tests.
+
+## Iteraciones 947–948 — 2026-11-18 — continuidad desde 946
+
+Se agregó `sender_crash_successors_iter947_test.go` con dos pruebas nuevas: 947 conecta el crash físico de `EthSender.Send` de 944 con seis sucesores SQLite concurrentes; 948 introduce corrupción del payload firmado y cuatro sucesores con recibo canónico aparente, comprobando fail-closed. PASS local 20x para 947/948 y 5x para 944/946/947/948; `go vet` SQLite PASS. La ejecución `-race` no concluyó dentro del tiempo disponible y no se declara aprobada. No hay cambios productivos ni aceptación EVM real. PhaseX 82% y X.5 97% son estimaciones históricas, no avances certificados. Ver `phasex-impl26-iter948-acceptance.md`.
+
+## Iteraciones 949-950 — recuperación adversarial concurrente (2026-11-18)
+
+- **949:** prueba `TestSender949OrphanedReceiptCompetingSuccessors`: seis conexiones SQLite independientes observan un receipt con profundidad suficiente pero cabecera no canónica. No se confirma ni se retransmite; tras recuperar evidencia canónica, la confirmación es única y permanece idempotente incluso si se repite la observación huérfana.
+- **950:** prueba `TestSender950ChainMismatchCompetingSuccessors`: cuatro conexiones SQLite independientes reciben una respuesta RPC con ChainID incorrecto y receipt aparentemente canónico. La operación permanece sin resolver y sin retransmisión; una lectura posterior de ChainID correcto permite una sola resolución.
+- **Validación local:** `scripts/verify-impl26-iter950.sh` PASS (10 repeticiones del conjunto 944, 946, 947, 948, 949, 950); `go vet` del paquete SQLite PASS; `go test -race -count=2` para 949/950 PASS. Dependencias del ZIP offline con Go 1.23.2. No se ejecutó aceptación con nodo EVM vivo ni suite completa en esta iteración.
+- **Alcance:** pruebas adversariales nuevas, sin modificación de lógica productiva. Los porcentajes históricos no se incrementan sin matriz de aceptación funcional. El ZIP 950 es acumulativo sobre la base completa 945 e incluye 946–950.
+
+## Corte incremental 952 (acumulativo desde 945)
+
+- Iter951: prueba de incertidumbre secuencial RPC con reaperturas SQLite y seis sucesores concurrentes; no rebroadcast y prueba durable unica.
+- Iter952: prueba de ocho sucesores obsoletos tras confirmacion canonica; no rebroadcast ni segunda prueba.
+- PASS local: verificador acumulativo 952 (10x), `go vet` SQLite, `-race` 2x en 951-952.
+- Suite completa iniciada pero interrumpida por limite del ejecutor: NO PASS.
+- Sin cambios productivos ni aceptacion EVM real; no incrementar porcentajes historicos.
+
+## Iteraciones 953-955 (corte acumulativo sobre base 945)
+
+- Iter953: guard productivo explícito de `claimID == ""` en inspección RPC de journal no resuelto; regresión de límites, contexto cancelado y no emisión.
+- Iter954: regresión de incertidumbre de finality/reorg y recuperación canónica tras reaperturas físicas de SQLite.
+- Iter955: oleadas concurrentes de seis sucesores inciertos y canónicos, confirmación única y cero retransmisión.
+- PASS local: `scripts/verify-impl26-iter955.sh` (5 repeticiones de 944/946-955, race 2x de 953-955, vet SQLite). No ejecutado: suite Go completa, E2E con nodo EVM vivo. Mantener aceptación real diferida hasta completar implementaciones.
+- Riesgo residual: las inspecciones RPC y el commit SQLite no constituyen una transacción distribuida; no asumir finality irreversible ni aceptación X.1-X.7.
+
+## Iteraciones 956-957 — reporte batch cancelado y contexto ausente (2026-11-18)
+
+- Iter956: endurecimiento productivo de `InspectDurableAttempts`: una cancelación previa o durante un lote detiene las siguientes consultas RPC, pero conserva un reporte por intento durable, sin omisiones silenciosas.
+- Iter957: límite de contexto nil: cada intento recibe un error diagnóstico sin desreferenciar contexto ni invocar RPC; cobertura adversarial para lote cancelado y nil.
+- PASS local: pruebas 956/957 20x; paquete `internal/chain` completo; race 3x para 956/957; vet `internal/chain`. No ejecutado en este corte: verificador acumulativo SQLite 955, suite Go global, nodo EVM real.
+- Sin actualización de porcentajes históricos: PhaseX 82%, X.5 97%. La aceptación EVM real permanece diferida por decisión del usuario.
+
+## Iteraciones 958–959 — inspección de lote firmado
+
+- Iter958: endurecimiento productivo de `InspectDurableAttempts` para IDs inválidos y sobres mayores a 128 KiB; evita copia de bytes sobredimensionados y mantiene diagnóstico por intento.
+- Iter959: snapshot defensivo de todos los sobres firmados antes del primer RPC; regresión que altera el buffer del segundo intento durante la primera consulta RPC y comprueba que la inspección posterior utiliza los bytes originales.
+- PASS local: regresiones 30x, race 2x, paquete chain y vet chain. No ejecutada suite global ni nodo EVM real.
+- Pendiente: auditoría de otras rutas de recuperación y matriz transversal X.1–X.7. PhaseX 82% y X.5 97% históricos, sin recalcular.
+
+### Iteraciones 960–961 — identidad de lotes durables (continuación acumulativa 946–961)
+
+- **960 (código productivo + regresión):** `InspectDurableAttempts` contabiliza las identidades del lote antes de RPC y rechaza **todas** las ocurrencias de un `ClaimID` duplicado. Evita reportes ambiguos de intentos durables y no autoriza reintentos.
+- **961 (código productivo + regresión):** rechaza hash cero y ChainID no positivo antes de cualquier consulta RPC; mantiene un reporte por entrada.
+- **PASS local:** regresiones 958–961 (10 repeticiones), `-race` (2 repeticiones), suite completa del paquete `internal/chain`, `go vet` de ese paquete. **NO EJECUTADO:** suite global del repositorio, E2E con nodo EVM vivo, aceptación transversal X.1–X.7.
+- **Riesgo residual:** validar integración de estos rechazos con los callers de recuperación y el journal productivo; no se considera finalizada PhaseX. Porcentajes históricos sin cambios.
+
+### Iteraciones 962-963 — cancelación durante RPC en inspección por lotes
+
+- **962 (código productivo):** `InspectDurableAttempts` descarta una inspección obtenida de una llamada RPC si el contexto se canceló antes del retorno; informa `context.Canceled` en lugar de permitir una observación aparentemente válida en el último elemento del lote.
+- **963 (regresión adversarial):** una cancelación durante el primer RPC invalida el primer resultado y deja los sucesores sin nuevas consultas RPC, preservando un reporte por intento.
+- **Validación local:** paquete `internal/chain` PASS; regresiones 962-963 repetidas 50 veces PASS; `-race` del subconjunto 959-962 (3 repeticiones) PASS; `go vet` PASS. Pruebas EVM reales diferidas; aceptación X.1-X.7 abierta. No inferir cierre global de PhaseX.
+- **Control de alcance:** no se adoptó una propuesta inicial de rechazo global por hash repetido porque contradice el contrato existente de inspección diagnóstica por lotes y la regresión 959. Se revirtió antes de entregar.
+
+### Iteraciones 964-966 (continuidad acumulativa sobre 963)
+
+- **964:** el reporte de inspección por lotes rechaza explícitamente sobres firmados vacíos antes de iniciar RPC; regresión `TestBatch964MissingEnvelopeFailsBeforeRPC`.
+- **965:** umbral de confirmaciones igual a cero se rechaza explícitamente antes de iniciar RPC; regresión `TestBatch965ZeroConfirmationThresholdFailsBeforeRPC`.
+- **966:** prueba de aislamiento de reportes ante mezcla de identidades inválidas y válidas; no se interpreta ningún error como autorización para retransmitir.
+- **PASS local:** 10 repeticiones de 964-966, suite `internal/chain`, `-race` 2 repeticiones de 964-966 y `go vet internal/chain`.
+- **No ejecutado:** suite global, verificador acumulativo SQLite, aceptación con nodo EVM real (diferida por decisión del usuario).
+- **Alcance:** endurecimiento de validación de argumentos y regresiones; no implica cierre de recuperación productiva, finality, X.7 ni X.1-X.7.
+
+### Impl26 iterations 967–968 (batch signed envelope preflight)
+- Production: `InspectDurableAttempts` now preflights binary signed envelopes, recorded hashes, protected network identity and recoverable signatures across the entire frozen batch before any RPC. Individual diagnostics and downstream validation remain intact.
+- New tests: `signed_reconciliation_batch_iter967_test.go` cover malformed later entries, network/hash mismatch, nil provider fail-closed. Verification script `verify-impl26-iter968.sh`.
+- Local PASS: chain suite 30x, targeted race 3x, chain vet. Full repository and real EVM not executed. No claim of final PhaseX acceptance.
+
+## Corte incremental 970 (base completa 945, acumulativo 946–970)
+
+- Iter969: `InspectDurableAttempts` interrumpe el preflight de sobres al observar cancelación; la fase de reportes conserva un diagnóstico por entrada y evita nuevas consultas RPC.
+- Iter970: contexto nulo o cancelado al ingreso devuelve diagnósticos antes de copiar sobres firmados, preservando identidades y fail-closed.
+- Pruebas locales: suite `internal/chain` PASS; regresión 969 10x PASS; race 969–970 2x PASS; vet `internal/chain` PASS. No se ejecutó suite global ni EVM real.
+- Pendiente: aceptación integral SQLite/worker, fencing/finality, X.7 y matriz X.1–X.7. Porcentajes históricos sin cambios.
+
+## Iteracion 971 - diagnosticos fail-closed ante RPC ausente
+
+Se audito la precedencia de validacion del lote durable. Un intento de optimizar el rechazo temprano de RPC ausente produjo regresiones reproducibles de diagnostico (960/961/964/965) y fue revertido. Se incorpora una prueba que preserva la precedencia de identidad local, aun sin RPC. Suite chain 5x PASS, prueba 971 30x PASS, subconjunto SQLite 946-955 PASS y race Batch 969-971 2x PASS. No hay cambio productivo neto. PhaseX historico 82%, X.5 historico 97%, sin nueva certificacion.
+
+### Iter972-973 — X.7 authority fail-closed boundaries (2026-11-18)
+
+- **972 (product + regression):** reject nil contexts at ERC20 authority entry/base before dereferencing them; refuse positive authority evidence when cancellation arrives with the last ERC20 interface RPC response. Regression `TestAuthority972*`.
+- **973 (product + regression):** check cancellation immediately after chain identity, block height, code and proxy-slot RPC responses, avoiding further RPC after cancellation. Regression `TestAuthority973*` verifies that cancellation inside ChainID does not reach BlockNumber.
+- **PASS local:** authority regressions 20x, authority race 5x, full `internal/chain` package 5x, `go vet` chain. **Not run:** repository-wide suite, live EVM acceptance. No deployment or mainnet interaction.
+- **Remaining:** SQLite/worker/finality integration, operational on-chain authorization lifecycle, X.1-X.7 acceptance matrix, live EVM acceptance at user-approved end stage. Historic PhaseX 82%, X.5 97% remain estimates.
+
+## Iteraciones 974–975 — cancelación de autoridad ERC20 (2026-11-18)
+
+- 974: `verifyRoleAt` detiene el recorrido de comprobaciones ERC165 si el contexto se cancela durante una respuesta RPC. No inicia la siguiente consulta y devuelve `context.Canceled`; regresión `TestAuthority974StopsAfterFirstERC165Cancellation`.
+- 975: `verifyERC20AuthorityBase` detiene el recorrido de comprobaciones `totalSupply()`/`balanceOf(address)` si se cancela la consulta previa; regresión `TestAuthority975CancelSupplyDoesNotCallBalance`.
+- PASS local: pruebas 974–975 (20 repeticiones), suite `internal/chain`, race (2 repeticiones) y `go vet` de `internal/chain`.
+- NO EJECUTADO: suite global, aceptación EVM real, prueba end-to-end SQLite/worker. Se mantienen las estimaciones históricas PhaseX 82%, X.5 97%; no son certificaciones.
+- Las pruebas reales de aceptación EVM se difieren hasta completar la implementación, conforme al acuerdo del proyecto.
+
+
+### Iteration 976 — ERC20 metadata cancellation pre/post RPC
+- Hardened readERC20String and readERC20Decimals to reject canceled context before and after the RPC, prior to parsing responses.
+- Added TestAuthority976MetadataCancellationStopsNextRPC for name, symbol and decimals; confirms no subsequent metadata or authority RPC and no positive evidence.
+- Verified 10x focused regressions, internal/chain suite, targeted race 2x, and go vet.
+- Full repository go test was attempted but timed out in this execution environment; NOT PASS. Real EVM deferred.
+
+### Iteraciones 977–978 — frontera final de autorización ERC20
+- 977: `verifyOwnerAt` verifica cancelación antes de `owner()` y después de su respuesta, antes de interpretar ABI y autorizar. Regresión `TestAuthority977OwnerCancellationCannotAuthorize` con RPC que devuelve propietario válido y cancela simultáneamente.
+- 978: `verifyRoleAt` verifica cancelación antes de `hasRole` y antes de interpretar la respuesta, aun si el RPC devuelve `true`. Regresión `TestAuthority978RoleCancellationCannotAuthorize` con respuesta positiva cancelada.
+- PASS local: regresiones 977–978 30x, suite chain 3x, vet chain. Pruebas globales y EVM real no certificadas. Pendiente: integración SQLite/worker/finality y cierre X.7 operacional.
+
+### Iteración 979 — frontera de entrega de evidencia X.7
+- Endurecimiento productivo: `VerifyERC20Authority`, `VerifyERC20Owner` y `VerifyERC20Role` comprueban `ctx.Err()` inmediatamente antes de devolver evidencia positiva, incluso después de asignar `VerifiedAt`. Si la cancelación ya es observable, devuelven evidencia vacía.
+- Regresión `TestAuthority979CanceledContextNeverProducesEvidence` para las tres API públicas.
+- PASS: suite `internal/chain` 1x, regresiones 979 y 97x 20x, race focalizado 2x, vet de `internal/chain`.
+- Intento de suite focalizada SQLite/worker/chain: excedió el tiempo del entorno; NO CERTIFICADA. No se ejecutó aceptación EVM real. Los porcentajes históricos no cambian.
+
+### Iteraciones 980–981 — journal firmado, diagnóstico y cancelación
+- 980: se corrigió la precedencia del diagnóstico para sobres firmados mayores de 128 KiB. La representación congelada usa `nil` deliberadamente, pero ya no se informa erróneamente como sobre ausente.
+- 981: la congelación de lotes conserva primero los metadatos de todos los intentos y detiene la copia de bytes al detectar cancelación. Se preserva un informe por intento, con ClaimID original.
+- Regresiones: `TestBatch980OversizedEnvelopePreservesDiagnostic`, `TestBatch981CancellationDuringFreezePreservesAllClaimIDs`.
+- Verificaciones locales: nuevas regresiones 10 repeticiones PASS; paquetes chain y worker PASS. Suite SQLite/integración conjunta iniciada pero no completada; no se declara PASS. Pruebas EVM reales diferidas.
+- Pendiente: auditoría integral SQLite/worker/finality, X.7 operacional y aceptación X.1–X.7. Estimación histórica global 82%, sin recálculo.
+
+### Iter982 — X.7: typed-nil authority RPC rejection
+- The shared authority boundary now rejects typed-nil RPC interface values using the existing `nilSenderDependency499` helper, instead of only comparing the interface with `nil`.
+- This prevents nil-pointer panics for `VerifyERC20Owner`, `VerifyERC20Role`, and `VerifyERC20Authority`; all return fail-closed errors before attempting RPC.
+- Added `TestAuthority982TypedNilRPCFailsClosed` and `scripts/verify-impl26-iter982.sh`.
+- Local validation: new test x20 PASS; chain+worker x3 PASS; targeted race x2 PASS; chain+worker vet PASS.
+- SQLite/full repository suite not completed in this block; real-node EVM acceptance remains deferred. PhaseX completion percentage not recalculated.
+
+
+### Iter983 — SQLite authority evidence nil-context guard
+
+- `validateActivationEvidence` now fails closed for nil context rather than panicking.
+- Added nil/cancelled-context regression tests; ten repeated focused runs PASS.
+- Combined SQLite/worker/chain suite attempted but did not complete within execution window; no full-suite PASS claimed.
+- Real EVM acceptance remains deferred.
+
+### Iter984 — SQLite activation typed-nil RPC boundary
+
+- Both `RevalidateAndEnableToken` and `RevalidateAndEnableCampaign` now reject an `AuthorityReader` interface holding a typed-nil pointer *before* any catalog database lookup, rather than relying solely on the downstream chain verifier.
+- Added `TestAuthority984RejectsTypedNilRPCBeforeLookup` covering token and campaign activation with missing catalog IDs; asserts the invalid-input error takes precedence over lookup errors and no nil receiver method is invoked.
+- Validation: regression x10 PASS, focused activation suite PASS, race detector x2 PASS, SQLite `go vet` PASS. Full SQLite/repository suites not completed; EVM acceptance deferred.
+- This closes a boundary defect, not the remaining SQLite/worker/finality integration or X.1–X.7 acceptance. Historical completion estimates unchanged.
+
+
+### Iter985 — owner campaign schedule validation
+- Productive SQLite CreateOwnerCampaignWithAudit and UpdateOwnerCampaignWithAudit reject invalid start/end intervals and attempts to enable already-expired campaigns before SQL. Disabled historical campaigns remain editable.
+- Regression TestOwnerCampaign985RejectsInvalidScheduleBeforeSQL includes equal/reversed/expired/future cases for both operations.
+- Ten repeated focused tests PASS; combined SQLite/worker/chain suite PASS (SQLite 33.646s). No real EVM test; full repository suite not executed.
+
+### Iteraciones 986-987: calendario de campanas bajo bloqueo SQLite
+
+- 986: `UpdateOwnerCampaignWithAudit` y `CreateOwnerCampaignWithAudit` agregan condiciones de expiracion en la sentencia SQL que realiza la mutacion, para evitar habilitar una campana vencida entre la validacion preliminar y la adquisicion del escritor SQLite. La condicion se aplica solo al estado habilitado; campanas historicas deshabilitadas conservan edicion.
+- 987: ambas rutas repiten `validateOwnerCampaignSchedule985` inmediatamente antes del commit, luego de la insercion de auditoria, para evitar confirmar una habilitacion vencida durante la escritura de auditoria. Nueva regresion deterministica de vencimiento en el limite y verificador `scripts/verify-impl26-iter987.sh`.
+- Se mantiene el comportamiento fail-closed: si la campana vence durante la transaccion, se revierte la mutacion y su auditoria conjuntamente.
+- Las pruebas EVM reales siguen diferidas; las pruebas de integracion SQLite/worker/chain son locales y no sustituyen la aceptacion de extremo a extremo.
+
+### Iter988 — owner campaign expiration update
+- Corrected `UpdateOwnerCampaignWithAudit`: the SQL write guard now compares the **proposed** `campaign.EndsAt`, not the previous persisted `campaigns.ends_at`. This allows an expired disabled campaign to be extended and re-enabled while retaining the fail-closed expiration guard and the pre-commit revalidation.
+- Added SQLite integration regression `TestOwnerCampaign988ExtendExpiredDisabledCampaign`.
+- Targeted regression PASS (5 repetitions). The combined SQLite/worker/chain suite was attempted but exceeded the available execution time; it is **not** marked PASS. EVM acceptance remains deferred.
+
+### Iter989-990 — owner campaign normalization and rollback integration
+- 989: `UpdateOwnerCampaignWithAudit` now normalizes campaign ID, token ID and name identically to `CreateOwnerCampaignWithAudit`, before ownership and SQL predicates. SQLite regression `TestOwnerCampaign989UpdateNormalizesIdentityLikeCreate` verifies a legitimate owner can update inputs with surrounding whitespace without altering persisted identifiers.
+- 990: SQLite regression `TestOwnerCampaign990InvalidScheduleRollsBackWithoutAudit` asserts an invalid enabled schedule cannot change the campaign or append a success audit entry.
+- Targeted schedule regressions 985/986/988/989/990: PASS 20 repetitions. `internal/worker` and `internal/chain`: PASS. `go vet` for sqlite/worker/chain: PASS. Full sqlite suite attempted but timed out: NOT PASS. Global repository suite and real EVM acceptance remain pending.
+
+### Iter991 - owner campaign SQL schedule predicate
+- Productive: `CreateOwnerCampaignWithAudit` and `UpdateOwnerCampaignWithAudit` now enforce `starts_at < ends_at` inside the owner-authorized SQL mutation, not only in Go preflight and before commit. This closes the SQL predicate gap if schedule inputs or validation placement change.
+- Regression: `TestOwnerCampaign991FutureScheduleCreateAndUpdate` checks valid future schedules still create/update with exact persisted boundaries. Previous 985/986/988/989/990 cases re-executed ten times.
+- Local validation: SQLite, worker and chain complete package suites PASS; `go vet` did not finish within command timeout. Full repository and live EVM acceptance not claimed.
+
+### Iter992 — Administrative transaction cancellation boundary
+Added a final `ctx.Err()` check before commit in blocklist add/remove and runtime policy set/clear transactions. These checks supplement the SQL context and prevent knowingly committing after a cancellation. Added regression for cancellation inside a runtime policy audit formatter. This does not replace full integration or real EVM acceptance.
+
+### Iter993 — Administrative claim state-transition commit boundary
+Added final context checks immediately before committing `AdminRetryClaimWithAudit` and `AdminCancelClaimWithAudit`. Their transaction already fences signed attempts and writes audit atomically; the additional check ensures a known cancellation is not intentionally committed. Acceptance on a real EVM node remains deferred.
+
+
+### Iter994-995 — terminal SQLite commit cancellation guards
+- Iter994: `ResolveConfirmedSignedAttempt` rechecks cancellation after terminal journal mutation and before `dbTx.Commit()`.
+- Iter995: `ResolveConfirmedSignedAttemptFenced` rechecks cancellation after final fence validation and before `tx.Commit()`.
+- The context check narrows the cancellation window; it cannot make commit and cancellation atomic. No claim of protection against cancellation after this check.
+- Focused reconciliation tests PASS; complete SQLite, worker and chain suites PASS. Combined `go vet` timed out and is NOT certified. EVM node acceptance deferred.
+
+
+### Iter996–998 — cancellation boundaries in SQLite (local)
+- 996: exclusive reservation checks context before each of three commit paths, including the successful sending transition.
+- 997: fenced diagnostic RPC observation checks context before committing the observation row.
+- 998: signed recovery listing checks context before finishing its read transaction.
+- Added durable queue regressions for canceled and nil contexts. Focused SQLite tests (3x), worker and chain passed. Full SQLite suite attempted but timed out; global suite and live EVM acceptance remain pending. These checks cannot make cancellation atomic with SQLite commit.
+
+
+### Iteraciones 999-1000 (contexto en auditoria y snapshot de recovery)
+- 999: AuditReconciliationObservations rechaza contextos nulos/cancelados y verifica cancelacion antes de confirmar la transaccion de lectura en ambas ramas.
+- 1000: validateExclusiveRecoverySnapshot336 rechaza contextos nulos/cancelados antes de abrir SQLite y verifica cancelacion antes del commit.
+- Regresiones TestAudit999RejectsNilAndCancelledContext y TestExclusiveSnapshot1000RejectsNilAndCancelledContext: PASS x5.
+- Suite integrada y go vet: ejecucion interrumpida por limite de tiempo, NO aprobados. Pruebas EVM reales diferidas.

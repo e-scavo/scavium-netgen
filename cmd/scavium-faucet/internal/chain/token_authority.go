@@ -52,6 +52,9 @@ func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int6
 		base.Owner = owner
 		base.Mechanism = "owner()"
 		base.VerifiedAt = time.Now().UTC()
+		if err := ctx.Err(); err != nil {
+			return AuthorityEvidence{}, err
+		}
 		return base, nil
 	}
 	if err := ctx.Err(); err != nil {
@@ -66,6 +69,9 @@ func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int6
 	base.Owner = signer
 	base.Mechanism = "access_control:" + operatorRole.Hex()
 	base.VerifiedAt = time.Now().UTC()
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, err
+	}
 	return base, nil
 }
 
@@ -73,10 +79,13 @@ func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int6
 // match on a non-proxy contract at a confirmation-delayed block. Errors mean
 // manual review, not permission to auto-approve.
 func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, contract, signer common.Address, confirmations uint64) (AuthorityEvidence, error) {
+	if ctx == nil {
+		return AuthorityEvidence{}, errors.New("authority verification requires context")
+	}
 	if err := ctx.Err(); err != nil {
 		return AuthorityEvidence{}, err
 	}
-	if rpc == nil || chainID <= 0 || confirmations == 0 || contract == (common.Address{}) || signer == (common.Address{}) {
+	if nilSenderDependency499(rpc) || chainID <= 0 || confirmations == 0 || contract == (common.Address{}) || signer == (common.Address{}) {
 		return AuthorityEvidence{}, errors.New("invalid authority verification inputs")
 	}
 	base, at, err := verifyERC20AuthorityBase(ctx, rpc, chainID, contract, signer, confirmations)
@@ -90,14 +99,23 @@ func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, c
 	base.Owner = owner
 	base.Mechanism = "owner()"
 	base.VerifiedAt = time.Now().UTC()
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, err
+	}
 	return base, nil
 }
 
 func verifyOwnerAt(ctx context.Context, rpc AuthorityReader, contract, signer common.Address, at *big.Int) (common.Address, error) {
+	if err := ctx.Err(); err != nil {
+		return common.Address{}, err
+	}
 	selector := crypto.Keccak256([]byte("owner()"))[:4]
 	output, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: selector}, at)
 	if err != nil {
 		return common.Address{}, fmt.Errorf("owner call: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return common.Address{}, err
 	}
 	if len(output) != 32 {
 		return common.Address{}, errors.New("invalid owner ABI response")
@@ -120,15 +138,21 @@ func verifyOwnerAt(ctx context.Context, rpc AuthorityReader, contract, signer co
 // verifyERC20AuthorityBase performs the shared network, code, proxy and
 // canonical metadata checks at a single confirmation-delayed block.
 func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID int64, contract, signer common.Address, confirmations uint64) (AuthorityEvidence, *big.Int, error) {
+	if ctx == nil {
+		return AuthorityEvidence{}, nil, errors.New("authority verification requires context")
+	}
 	if err := ctx.Err(); err != nil {
 		return AuthorityEvidence{}, nil, err
 	}
-	if rpc == nil || chainID <= 0 || confirmations == 0 || contract == (common.Address{}) || signer == (common.Address{}) {
+	if nilSenderDependency499(rpc) || chainID <= 0 || confirmations == 0 || contract == (common.Address{}) || signer == (common.Address{}) {
 		return AuthorityEvidence{}, nil, errors.New("invalid authority verification inputs")
 	}
 	actual, err := rpc.ChainID(ctx)
 	if err != nil {
 		return AuthorityEvidence{}, nil, fmt.Errorf("chain id: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, nil, err
 	}
 	if actual == nil || !actual.IsInt64() || actual.Int64() != chainID {
 		return AuthorityEvidence{}, nil, errors.New("authority RPC chain mismatch")
@@ -136,6 +160,9 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 	latest, err := rpc.BlockNumber(ctx)
 	if err != nil {
 		return AuthorityEvidence{}, nil, fmt.Errorf("block number: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, nil, err
 	}
 	if latest < confirmations {
 		return AuthorityEvidence{}, nil, errors.New("insufficient confirmed blocks")
@@ -145,6 +172,9 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 	code, err := rpc.CodeAt(ctx, contract, at)
 	if err != nil {
 		return AuthorityEvidence{}, nil, fmt.Errorf("contract code: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, nil, err
 	}
 	if len(code) == 0 {
 		return AuthorityEvidence{}, nil, errors.New("no contract bytecode")
@@ -161,6 +191,9 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 		// eth_getStorageAt must return exactly one 32-byte EVM storage word.
 		// An empty, truncated or oversized RPC response is not evidence of an
 		// empty proxy slot; treating it as zero would silently bypass this guard.
+		if err := ctx.Err(); err != nil {
+			return AuthorityEvidence{}, nil, err
+		}
 		if len(raw) != 32 {
 			return AuthorityEvidence{}, nil, errors.New("invalid proxy storage ABI response")
 		}
@@ -202,13 +235,22 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 		{"totalSupply()", crypto.Keccak256([]byte("totalSupply()"))[:4]},
 		{"balanceOf(address)", append(append([]byte(nil), crypto.Keccak256([]byte("balanceOf(address)"))[:4]...), common.LeftPadBytes(signer.Bytes(), 32)...)},
 	} {
+		if err := ctx.Err(); err != nil {
+			return AuthorityEvidence{}, nil, err
+		}
 		output, callErr := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: call.data}, at)
 		if callErr != nil {
 			return AuthorityEvidence{}, nil, fmt.Errorf("ERC20 %s: %w", call.method, callErr)
 		}
+		if err := ctx.Err(); err != nil {
+			return AuthorityEvidence{}, nil, err
+		}
 		if len(output) != 32 {
 			return AuthorityEvidence{}, nil, fmt.Errorf("ERC20 %s: invalid uint256 ABI response", call.method)
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, nil, err
 	}
 	return AuthorityEvidence{ChainID: chainID, Block: block, Contract: contract, Signer: signer, Name: name, Symbol: symbol, Decimals: decimals}, at, nil
 }
@@ -230,6 +272,9 @@ func VerifyERC20Role(ctx context.Context, rpc AuthorityReader, chainID int64, co
 	base.Owner = signer
 	base.Mechanism = "access_control:" + role.Hex()
 	base.VerifiedAt = time.Now().UTC()
+	if err := ctx.Err(); err != nil {
+		return AuthorityEvidence{}, err
+	}
 	return base, nil
 }
 
@@ -248,12 +293,18 @@ func verifyRoleAt(ctx context.Context, rpc AuthorityReader, contract, signer com
 		{[4]byte{0xff, 0xff, 0xff, 0xff}, false},
 		{[4]byte{0x79, 0x65, 0xdb, 0x0b}, true},
 	} {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		supports := make([]byte, 4+32)
 		copy(supports[:4], crypto.Keccak256([]byte("supportsInterface(bytes4)"))[:4])
 		copy(supports[4:8], check.id[:])
 		response, callErr := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: supports}, at)
 		if callErr != nil {
 			return fmt.Errorf("ERC165 interface check: %w", callErr)
+		}
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 		if !canonicalBool(response, check.want) {
 			return errors.New("ERC165/AccessControl interface not positively verified")
@@ -263,9 +314,15 @@ func verifyRoleAt(ctx context.Context, rpc AuthorityReader, contract, signer com
 	copy(data, crypto.Keccak256([]byte("hasRole(bytes32,address)"))[:4])
 	copy(data[4:36], role[:])
 	copy(data[4+32+12:], signer.Bytes())
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	response, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: data}, at)
 	if err != nil {
 		return fmt.Errorf("hasRole: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if !canonicalTrue(response) {
 		return errors.New("signer lacks allowlisted AccessControl role")
@@ -297,9 +354,15 @@ func canonicalBool(response []byte, want bool) bool {
 // readERC20String accepts canonical ABI dynamic strings only; legacy bytes32
 // metadata is intentionally routed to manual review rather than guessed.
 func readERC20String(ctx context.Context, rpc AuthorityReader, contract common.Address, at *big.Int, method string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	selector := crypto.Keccak256([]byte(method))[:4]
 	out, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: selector}, at)
 	if err != nil {
+		return "", err
+	}
+	if err := ctx.Err(); err != nil {
 		return "", err
 	}
 	if len(out) < 96 || len(out) > 4160 || len(out)%32 != 0 {
@@ -335,9 +398,15 @@ func readERC20String(ctx context.Context, rpc AuthorityReader, contract common.A
 }
 
 func readERC20Decimals(ctx context.Context, rpc AuthorityReader, contract common.Address, at *big.Int) (uint8, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	selector := crypto.Keccak256([]byte("decimals()"))[:4]
 	out, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: selector}, at)
 	if err != nil {
+		return 0, err
+	}
+	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
 	if len(out) != 32 {

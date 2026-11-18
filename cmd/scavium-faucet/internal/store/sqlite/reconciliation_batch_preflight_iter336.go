@@ -11,6 +11,12 @@ import (
 // journal matches the sole active sending reservation. It never changes state.
 // Callers must still revalidate the fence in each state-changing transaction.
 func (s *Store) validateExclusiveRecoverySnapshot336(ctx context.Context, attempts []UnresolvedSignedAttempt) error {
+	if ctx == nil {
+		return errors.New("nil exclusive recovery snapshot context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -94,6 +100,9 @@ func (s *Store) validateExclusiveRecoverySnapshot336(ctx context.Context, attemp
 		if count != 1 {
 			return fmt.Errorf("missing signed journal for claim %q", attempt.ClaimID)
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

@@ -98,5 +98,10 @@ func (s *Store) ResolveConfirmedSignedAttemptFenced(ctx context.Context, claimID
 	if err := ValidateReconciliationFenceTx(ctx, tx, token); err != nil {
 		return err
 	}
+	// Iter995: preserve the fence-validated transaction on cancellation;
+	// do not attempt a terminal commit after cancellation is observed.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return tx.Commit()
 }

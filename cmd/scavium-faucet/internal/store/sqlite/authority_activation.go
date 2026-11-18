@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
@@ -13,6 +14,21 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 )
+
+// invalidActivationRPC984 rejects both nil interfaces and interfaces holding a
+// nil pointer. Reject before catalog lookups to avoid accessing the database
+// for an RPC client that can never provide on-chain authority evidence.
+func invalidActivationRPC984(rpc chain.AuthorityReader) bool {
+	if rpc == nil {
+		return true
+	}
+	v := reflect.ValueOf(rpc)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return v.IsNil()
+	}
+	return false
+}
 
 // RevalidateAndEnableToken verifies authority against the operator's trusted RPC
 // and atomically enables the exact token identity that was verified, with audit.
@@ -29,7 +45,7 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 		return err
 	}
 	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
-	if id == "" || actor == "" || rpc == nil || chainID <= 0 || confirmations == 0 {
+	if id == "" || actor == "" || invalidActivationRPC984(rpc) || chainID <= 0 || confirmations == 0 {
 		return errors.New("missing activation inputs")
 	}
 	token, err := s.GetFaucetToken(ctx, id)
@@ -103,7 +119,7 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 		return err
 	}
 	campaignID, actor = strings.TrimSpace(campaignID), strings.TrimSpace(actor)
-	if campaignID == "" || actor == "" || rpc == nil || chainID <= 0 || confirmations == 0 {
+	if campaignID == "" || actor == "" || invalidActivationRPC984(rpc) || chainID <= 0 || confirmations == 0 {
 		return errors.New("missing campaign activation inputs")
 	}
 	campaign, err := s.GetCampaign(ctx, campaignID)
@@ -176,6 +192,9 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 // before the state change and after writing the audit. A slow SQLite writer or
 // audit trigger must not turn expired on-chain evidence into an enabled grant.
 func validateActivationEvidence(ctx context.Context, evidence chain.AuthorityEvidence) error {
+	if ctx == nil {
+		return errors.New("authority evidence validation requires context")
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -320,15 +339,37 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 	return tx.Commit()
 }
 
+// validateOwnerCampaignSchedule985 rejects impossible schedules before any
+// privileged SQL mutation. Disabled campaigns may retain past schedules for
+// historical editing, but a newly enabled campaign must not already be expired.
+func validateOwnerCampaignSchedule985(campaign domain.Campaign, now time.Time) error {
+	if campaign.StartsAt != nil && campaign.EndsAt != nil && !campaign.StartsAt.Before(*campaign.EndsAt) {
+		return errors.New("invalid campaign schedule")
+	}
+	if campaign.Enabled && campaign.EndsAt != nil && !now.Before(*campaign.EndsAt) {
+		return errors.New("cannot enable expired campaign")
+	}
+	return nil
+}
+
 // UpdateOwnerCampaignWithAudit binds both campaign ownership and enabled token
 // ownership to the SQL write, avoiding authorization TOCTOU races.
 func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.Address, campaign domain.Campaign, actor string) (domain.Campaign, error) {
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return domain.Campaign{}, err
 	}
+	// Keep update identity normalization consistent with campaign creation.
+	// Without this, an otherwise valid owner update can silently fail its
+	// SQL ownership predicate when IDs contain surrounding whitespace.
+	campaign.ID = strings.TrimSpace(campaign.ID)
+	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
+	campaign.Name = strings.TrimSpace(campaign.Name)
 	actor = strings.TrimSpace(actor)
-	if owner == (common.Address{}) || strings.TrimSpace(campaign.ID) == "" || strings.TrimSpace(campaign.TokenID) == "" || strings.TrimSpace(actor) == "" || strings.TrimSpace(campaign.Name) == "" || !domain.IsValidCampaignScope(campaign.Scope) {
+	if owner == (common.Address{}) || campaign.ID == "" || campaign.TokenID == "" || actor == "" || campaign.Name == "" || !domain.IsValidCampaignScope(campaign.Scope) {
 		return domain.Campaign{}, ErrNotFound
+	}
+	if err := validateOwnerCampaignSchedule985(campaign, time.Now()); err != nil {
+		return domain.Campaign{}, err
 	}
 	budget := ""
 	if campaign.BudgetWei != nil {
@@ -345,8 +386,10 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, updated_at = ?
 		WHERE id = ? AND lower(owner_address) = lower(?)
 		AND EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND lower(owner_address) = lower(?))
+		AND (? = 0 OR ? IS NULL OR julianday(?) > julianday(?))
+		AND (? IS NULL OR ? IS NULL OR julianday(?) < julianday(?))
 		AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))))`,
-		campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), formatTime(time.Now().UTC()), campaign.ID, owner.Hex(), campaign.TokenID, owner.Hex(), boolInt(campaign.Enabled), campaign.TokenID)
+		campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), formatTime(time.Now().UTC()), campaign.ID, owner.Hex(), campaign.TokenID, owner.Hex(), boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), formatTime(time.Now().UTC()), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -362,6 +405,9 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 		return domain.Campaign{}, fmt.Errorf("owner campaign update audit: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+	if err := validateOwnerCampaignSchedule985(campaign, time.Now()); err != nil {
 		return domain.Campaign{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -382,6 +428,9 @@ func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	actor = strings.TrimSpace(actor)
 	if owner == (common.Address{}) || campaign.ID == "" || campaign.Name == "" || campaign.TokenID == "" || actor == "" || !domain.IsValidCampaignScope(campaign.Scope) {
 		return domain.Campaign{}, domain.ErrNotFound
+	}
+	if err := validateOwnerCampaignSchedule985(campaign, time.Now()); err != nil {
+		return domain.Campaign{}, err
 	}
 	budget := ""
 	if campaign.BudgetWei != nil {
@@ -406,8 +455,10 @@ func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	res, err := tx.ExecContext(ctx, `INSERT INTO campaigns (id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at)
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 		WHERE EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND lower(owner_address) = lower(?))
+		AND (? = 0 OR ? IS NULL OR julianday(?) > julianday(?))
+		AND (? IS NULL OR ? IS NULL OR julianday(?) < julianday(?))
 		AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))`,
-		campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), owner.Hex(), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), campaign.TokenID, owner.Hex(), boolInt(campaign.Enabled), campaign.TokenID)
+		campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), owner.Hex(), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), campaign.TokenID, owner.Hex(), boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), formatTime(time.Now().UTC()), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -423,6 +474,9 @@ func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 		return domain.Campaign{}, fmt.Errorf("owner campaign create audit: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+	if err := validateOwnerCampaignSchedule985(campaign, time.Now()); err != nil {
 		return domain.Campaign{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -549,6 +603,9 @@ func (s *Store) AdminBlocklistAddWithAudit(ctx context.Context, keyType abuse.Ke
 	if err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -581,6 +638,9 @@ func (s *Store) AdminBlocklistRemoveWithAudit(ctx context.Context, keyType abuse
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "blocklist_remove", actor, "blocklist", string(keyType), formatTime(time.Now().UTC()))
 	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -619,6 +679,9 @@ func (s *Store) SetRuntimePolicyWithAudit(ctx context.Context, policy domain.Run
 	if err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -652,6 +715,9 @@ func (s *Store) ClearRuntimePolicyWithAudit(ctx context.Context, actor string, s
 	if err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -683,6 +749,9 @@ func (s *Store) AdminRetryClaimWithAudit(ctx context.Context, id, actor string) 
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "retry_claim", actor, id, "", formatTime(time.Now().UTC()))
 	if err != nil {
+		return false, err
+	}
+	if err := ctx.Err(); err != nil {
 		return false, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -719,6 +788,9 @@ func (s *Store) AdminCancelClaimWithAudit(ctx context.Context, id, actor string)
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "cancel_claim", actor, id, "", formatTime(time.Now().UTC()))
 	if err != nil {
+		return false, err
+	}
+	if err := ctx.Err(); err != nil {
 		return false, err
 	}
 	if err := tx.Commit(); err != nil {

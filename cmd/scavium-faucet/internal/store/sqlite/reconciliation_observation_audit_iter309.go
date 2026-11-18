@@ -28,6 +28,12 @@ type ReconciliationObservationAudit struct {
 // never a successful partial result. Historical observations can disagree due
 // to chain reorgs; no observation is treated as current chain authority.
 func (s *Store) AuditReconciliationObservations(ctx context.Context, claimID string, maxRecords int) (*ReconciliationObservationAudit, error) {
+	if ctx == nil {
+		return nil, errors.New("nil reconciliation audit context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if claimID == "" || maxRecords < 1 || maxRecords > 10000 {
 		return nil, errors.New("invalid reconciliation audit bound")
 	}
@@ -54,6 +60,9 @@ func (s *Store) AuditReconciliationObservations(ctx context.Context, claimID str
 			return nil, fmt.Errorf("audit observation page: %w", err)
 		}
 		if len(page) == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if err := tx.Commit(); err != nil {
 				return nil, err
 			}
@@ -92,6 +101,9 @@ func (s *Store) AuditReconciliationObservations(ctx context.Context, claimID str
 	}
 	if len(extra) != 0 {
 		return nil, errors.New("reconciliation observation audit bound exceeded")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err

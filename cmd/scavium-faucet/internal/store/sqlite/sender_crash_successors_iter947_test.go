@@ -1,0 +1,133 @@
+package sqlite
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/ethereum/go-ethereum/core/types"
+)
+
+// This combines the production sender's physical crash boundary (944) with
+// independent SQLite successors (946), rather than creating a synthetic journal.
+func TestSender947PhysicalCrashCompetingSuccessors(t *testing.T) {
+	s := openTempStore(t)
+	ctx := context.Background()
+	claim := "sender-crash-successors-947"
+	if _, err := s.CreateClaim(ctx, testClaim(claim)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET status='sending' WHERE id=?`, claim); err != nil {
+		t.Fatal(err)
+	}
+	var path string
+	if err := s.db.QueryRowContext(ctx, `SELECT file FROM pragma_database_list WHERE name='main'`).Scan(&path); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	child := exec.Command(os.Args[0], "-test.run=^TestSender944ChildSQLiteCrash$")
+	child.Env = append(os.Environ(), "SCAVIUM_944_CHILD=yes", "SCAVIUM_944_DB="+path, "SCAVIUM_944_CLAIM="+claim)
+	output, err := child.CombinedOutput()
+	if err == nil || !strings.Contains(err.Error(), "exit status 79") {
+		t.Fatalf("sender did not crash inside RPC: %v %s", err, output)
+	}
+	const successors = 6
+	stores := make([]*Store, successors)
+	for i := range stores {
+		stores[i], err = Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stores[i].Close()
+	}
+	var hash string
+	var raw []byte
+	if err := stores[0].db.QueryRowContext(ctx, `SELECT tx_hash,signed_tx FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL`, claim).Scan(&hash, &raw); err != nil {
+		t.Fatal(err)
+	}
+	signed := new(types.Transaction)
+	if err := signed.UnmarshalBinary(raw); err != nil || signed.Hash().Hex() != hash {
+		t.Fatalf("durable signed journal invalid: %v", err)
+	}
+	run := func(canonical bool) {
+		t.Helper()
+		var wg sync.WaitGroup
+		for i, store := range stores {
+			wg.Add(1)
+			go func(i int, store *Store) {
+				defer wg.Done()
+				rpc := recovery913Canonical(hash)
+				if !canonical {
+					rpc.receipt = nil
+					rpc.receiptErr = errors.New("receipt unavailable")
+				}
+				_ = recovery914RunWithStableLease(store, rpc, "crash-947-"+string(rune('a'+i)))
+				if rpc.sends != 0 {
+					t.Errorf("successor %d rebroadcast %d times", i, rpc.sends)
+				}
+			}(i, store)
+		}
+		wg.Wait()
+	}
+	run(false)
+	recovery913Counts(t, stores[0], claim, 0, 1)
+	run(true)
+	if err := recovery914RunWithStableLease(stores[0], recovery913Canonical(hash), "final-947"); err != nil {
+		t.Fatal(err)
+	}
+	recovery913Counts(t, stores[0], claim, 1, 0)
+	run(true)
+	recovery913Counts(t, stores[0], claim, 1, 0)
+	var confirmations int
+	if err := stores[0].db.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_confirmations WHERE claim_id=?`, claim).Scan(&confirmations); err != nil {
+		t.Fatal(err)
+	}
+	if confirmations != 1 {
+		t.Fatalf("expected one durable confirmation, got %d", confirmations)
+	}
+}
+
+// A damaged signed payload must never become payable just because a successor
+// observes an apparently canonical receipt for the recorded hash.
+func TestSender948CorruptSignedJournalCompetingSuccessorsFailClosed(t *testing.T) {
+	path, claim, hash := recovery913Fixture(t)
+	stores := make([]*Store, 4)
+	for i := range stores {
+		var err error
+		stores[i], err = Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stores[i].Close()
+	}
+	if _, err := stores[0].db.ExecContext(context.Background(), `UPDATE signed_transaction_attempts SET signed_tx=x'01020304' WHERE claim_id=? AND resolved_at IS NULL`, claim); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i, store := range stores {
+		wg.Add(1)
+		go func(i int, store *Store) {
+			defer wg.Done()
+			rpc := recovery913Canonical(hash)
+			_ = recovery914RunWithStableLease(store, rpc, "corrupt-948-"+string(rune('a'+i)))
+			if rpc.sends != 0 {
+				t.Errorf("successor %d broadcast with corrupt journal", i)
+			}
+		}(i, store)
+	}
+	wg.Wait()
+	recovery913Counts(t, stores[0], claim, 0, 1)
+	var confirmations int
+	if err := stores[0].db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM reconciliation_confirmations WHERE claim_id=?`, claim).Scan(&confirmations); err != nil {
+		t.Fatal(err)
+	}
+	if confirmations != 0 {
+		t.Fatalf("corrupt signed journal confirmed %d times", confirmations)
+	}
+}

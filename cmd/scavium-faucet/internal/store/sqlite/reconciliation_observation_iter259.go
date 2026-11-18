@@ -138,6 +138,11 @@ func (s *Store) inspectAndRecordSendingObservationWithID(ctx context.Context, cl
 	if err != nil || observationID <= 0 {
 		return nil, 0, errors.New("missing inserted reconciliation observation identity")
 	}
+	// Iter997: cancellation after observation INSERT must roll back the
+	// diagnostic row rather than intentionally committing stale evidence.
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, 0, err
 	}

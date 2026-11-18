@@ -98,6 +98,9 @@ func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim,
 	// Inspect blockers without issuing an UPDATE that cannot match a row.
 	// This avoids needless SQLite write intent on the normal idle poll.
 	if candidateID == "" {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if err := tx.Commit(); err != nil {
 			return nil, err
 		}
@@ -151,6 +154,9 @@ func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim,
 		// new committed rows, and the conditional UPDATE has already enforced
 		// its independent SQL guards. Preserve fail-closed behavior without
 		// an unnecessary second full journal traversal.
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if err := tx.Commit(); err != nil {
 			return nil, err
 		}
@@ -193,6 +199,11 @@ func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim,
 	}
 	if len(claims) != 1 {
 		return nil, fmt.Errorf("exclusive payout expected one reservation, got %d", len(claims))
+	}
+	// Iter996: a canceled reservation must not intentionally commit a sending
+	// transition after its final validation and claim materialization.
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err

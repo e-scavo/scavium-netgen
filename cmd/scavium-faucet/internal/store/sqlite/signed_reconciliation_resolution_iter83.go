@@ -42,6 +42,10 @@ func (s *Store) ResolveConfirmedSignedAttempt(ctx context.Context, claimID strin
 	if err := resolveConfirmedSignedAttemptTx(ctx, dbTx, claimID, evidence); err != nil {
 		return err
 	}
+	// Iter994: a canceled operator must not intentionally commit a terminal payout.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return dbTx.Commit()
 }
 

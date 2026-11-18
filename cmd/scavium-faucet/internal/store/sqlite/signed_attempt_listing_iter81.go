@@ -101,6 +101,11 @@ func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limi
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
+	// Iter998: do not return a successful recovery snapshot if the caller
+	// canceled after the final signed attempt was decoded.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("finish signed recovery snapshot: %w", err)
 	}
