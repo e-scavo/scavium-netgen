@@ -44,7 +44,7 @@ func TestRecovery909FinalityTransitionAcrossRestarts(t *testing.T) {
 			}
 			defer store.Close()
 			rpc := &reconciliationRPC86{chainID: 31337, height: step.height, header: header, receipt: &types.Receipt{TxHash: common.HexToHash(hash), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}}
-			run := store.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "finality-909-" + step.name, LeaseTTL: time.Second, MaxClaims: 1})
+			run := store.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "finality-909-" + step.name, LeaseTTL: 15 * time.Second, MaxClaims: 1})
 			err = run(ctx)
 			if step.accepted && err != nil {
 				t.Fatalf("canonical recovery rejected: %v", err)
