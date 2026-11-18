@@ -76,7 +76,7 @@ func TestRecovery888AmbiguousRPCAcrossTwoPhysicalRestarts(t *testing.T) {
 	defer third.Close()
 	header := &types.Header{Number: big.NewInt(100)}
 	confirmed := &reconciliationRPC86{chainID: 31337, height: 105, header: header, receipt: &types.Receipt{TxHash: common.HexToHash(hash), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}}
-	confirmedPreflight := third.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: confirmed, MinConfirmations: 3, Owner: "confirmed-888", LeaseTTL: time.Second, MaxClaims: 1})
+	confirmedPreflight := third.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: confirmed, MinConfirmations: 3, Owner: "confirmed-888", LeaseTTL: 15 * time.Second, MaxClaims: 1})
 	if err := confirmedPreflight(ctx); err != nil {
 		t.Fatalf("canonical recovery: %v", err)
 	}

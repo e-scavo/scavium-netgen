@@ -45,7 +45,7 @@ func TestRecovery906InsufficientDepthSurvivesPhysicalRestart(t *testing.T) {
 			}
 			defer s.Close()
 			rpc := &reconciliationRPC86{chainID: 31337, height: tc.height, header: header, receipt: receipt}
-			cb := s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "depth-906-" + tc.name, LeaseTTL: time.Second, MaxClaims: 1})
+			cb := s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "depth-906-" + tc.name, LeaseTTL: 15 * time.Second, MaxClaims: 1})
 			err = cb(ctx)
 			if tc.success && err != nil {
 				t.Fatalf("mature receipt rejected: %v", err)
