@@ -13,6 +13,16 @@ func TestReview925MarkRejectsCorruptSignedIdentity(t *testing.T) {
 	for _, mutation := range []struct{ name, query string }{
 		{"claim_blob", `UPDATE signed_transaction_attempts SET claim_id=CAST(claim_id AS BLOB) WHERE claim_id=?`},
 		{"hash_blob", `UPDATE signed_transaction_attempts SET tx_hash=CAST(tx_hash AS BLOB) WHERE claim_id=?`},
+		{"signed_tx_text", `UPDATE signed_transaction_attempts SET signed_tx=CAST(signed_tx AS TEXT) WHERE claim_id=?`},
+		{"nonce_text", `UPDATE signed_transaction_attempts SET nonce=-1 WHERE claim_id=?`},
+		{"sender_blob", `UPDATE signed_transaction_attempts SET sender_address=CAST(sender_address AS BLOB) WHERE claim_id=?`},
+		{"prepared_blob", `UPDATE signed_transaction_attempts SET prepared_at=CAST(prepared_at AS BLOB) WHERE claim_id=?`},
+		{"prepared_noncanonical", `UPDATE signed_transaction_attempts SET prepared_at='2026-01-01 00:00:00' WHERE claim_id=?`},
+		{"prepared_invalid", `UPDATE signed_transaction_attempts SET prepared_at='not-a-date' WHERE claim_id=?`},
+		{"resolved_noncanonical", `UPDATE signed_transaction_attempts SET resolved_at='2026-01-01 00:00:00' WHERE claim_id=?`},
+		{"sender_zero", `UPDATE signed_transaction_attempts SET sender_address='0x0000000000000000000000000000000000000000' WHERE claim_id=?`},
+		{"sender_nonhex", `UPDATE signed_transaction_attempts SET sender_address='0xzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' WHERE claim_id=?`},
+		{"hash_nonhex", `UPDATE signed_transaction_attempts SET tx_hash='0xzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' WHERE claim_id=?`},
 	} {
 		t.Run(mutation.name, func(t *testing.T) {
 			s, claim := setupSendingRPC235(t)

@@ -84,12 +84,12 @@ func (s *Store) MarkSendingForManualReview(ctx context.Context, observationID in
 	if journalRows != 1 {
 		return errors.New("ambiguous review signed journal identity")
 	}
-	var status, journalHash, resolvedType string
-	err = tx.QueryRowContext(ctx, `SELECT r.status,a.tx_hash,typeof(a.resolved_at) FROM requests r JOIN signed_transaction_attempts a ON a.claim_id=r.id WHERE r.id=?`, claimID).Scan(&status, &journalHash, &resolvedType)
+	var status, journalHash, resolvedType, requestStatusType string
+	err = tx.QueryRowContext(ctx, `SELECT r.status,a.tx_hash,typeof(a.resolved_at),typeof(r.status) FROM requests r JOIN signed_transaction_attempts a ON a.claim_id=r.id WHERE r.id=?`, claimID).Scan(&status, &journalHash, &resolvedType, &requestStatusType)
 	if err != nil {
 		return fmt.Errorf("review journal: %w", err)
 	}
-	if status != "sending" || journalHash != txHash || resolvedType != "null" {
+	if requestStatusType != "text" || status != "sending" || journalHash != txHash || resolvedType != "null" {
 		return errors.New("review evidence no longer matches unresolved sending")
 	}
 	var attempts, sendings int

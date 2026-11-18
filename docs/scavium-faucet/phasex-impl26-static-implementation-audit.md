@@ -3252,3 +3252,104 @@ Reconstructed full 904 and incrementals 905–921. Source defect: the review act
 ## Iter930 — Full-suite lease stability after applied 929
 
 User supplied a full 929 repository and confirmed `verify-impl26-iter929.sh` targeted 10x + race 3x PASS, but full suite failed four independent recovery cases with `context canceled`, `context deadline exceeded` or stale reconciliation fence. Iter930 raises only the test lease budgets for 905, 913 and 894 to 15s, and lengthens the 352 RPC to 4s with a 3s lease to preserve an actual renewal boundary. Cancellation/expiry safety cases and production fence code remain unchanged. New verification script runs targeted tests three times, race once, then full suite. Go tests not run in this environment because external module downloads are unavailable. Base reset to applied 929; incremental 930 is cumulative over 929.
+
+## Iteration 931 — signed journal envelope integrity
+
+Base 930 (operator applied and reported all verification checks passing). Extended the shared manual-review journal inspection and paginated inventory to reject malformed physical SQLite storage classes for signed transaction payload, nonce, chain ID, sender, and preparation/resolution timestamps. Added adversarial tests for the write path and inventory with explicit payout non-mutation checks. Offline Go 1.23.2 module verification and targeted tests passed; complete suite and race tests are not certified due to execution time limits. No changes to Go module versions. X.5 and PhaseX percentages remain historical estimates (97% and 82%).
+
+## Iteration 932 — signed journal manual-review identity validation
+
+Baseline: last confirmed applied 930. Incremental 932 contains all changes from 931 and 932 relative to 930. Implementation number 26 is unchanged.
+
+The review authorization and inventory read paths now reject signed journal hash values that are not 32-byte hexadecimal identities, and sender values that are not nonzero 20-byte hexadecimal identities. This closes a divergence observed during adversarial tests where the inventory accepted nonhex and zero senders. The inventory also rejects corrupt nonce, chain, signed envelope and resolution storage types. Mutations are rejected without changing payout state. Focused 10x tests, focused race test, module verification and vet passed locally with Go 1.23.2 and offline dependencies. Full suite did not finish within the execution budget, so global acceptance remains pending.
+
+## Iteration 933 — signed review journal timestamp envelopes
+
+- Baseline confirmed applied: iteration 930. Iteration 933 cumulative includes 931 and 932.
+- Found a gap in manual review journal checks: `prepared_at` and `resolved_at` could be physically TEXT yet contain plainly noncanonical strings, which authorization and inventory accepted.
+- Added fail-closed envelope validation to both the review authorization inspection and the review inventory, and adversarial tests for noncanonical/invalid timestamps.
+- The tests assert that invalid review evidence does not alter the `sending` payout state.
+- Offline Go 1.23.2: `go mod verify` PASS; targeted tests five repetitions PASS; `go vet ./...` PASS. Full suite was started but not completed within tool execution limit; race not completed.
+- Remaining: complete full and race suite; strengthen canonical calendar timestamp validation where applicable; multiprocess recovery, RPC uncertainty, reorg/finality, transversal X.1–X.7 acceptance. No change to implementation number or Go dependencies.
+
+## Iteration 934 — signed journal semantic chronology
+- **Implemented:** semantic RFC3339Nano canonical UTC parsing of signed-attempt `prepared_at` and `resolved_at`, plus `resolved_at >= prepared_at`; shared by review authorization and operator inventory, using same transaction snapshot.
+- **Adversarial regression:** invalid calendar dates, noncanonical fractions, reversed chronology; fail-closed without changing sending payout.
+- **Verification:** Go 1.23.2 offline, targeted tests three repeats PASS, targeted race PASS, `go mod verify` PASS, `go vet ./...` PASS. Full suite incomplete due to runtime limit; do not claim global PASS.
+- **Cumulative base:** last confirmed applied incremental 930. Incremental 934 includes 931-933.
+- **Remaining:** full acceptance and broader recovery/reorg/finality scenarios. Estimates unchanged: X.5 97%, PhaseX 82%.
+
+## Iteration 935 — signed journal historical timestamp floor
+
+- Continued cumulative work over applied baseline 930 (includes iterations 931–934).
+- Added a pre-2000 rejection to canonical signed-journal review timestamps: Go's RFC3339 parser otherwise permits year zero, which cannot represent a legitimate signed EVM faucet attempt.
+- Added three adversarial cases exercising both the manual review inventory and authorization preflight; each must fail closed.
+- Go 1.23.2 offline `go mod verify`, `go vet ./...`, and ten repetitions of focused review tests PASS locally.
+- No broadcast, nonce, fencing or payout state transition changed. Full-suite/race acceptance remains pending.
+
+## Iteration 936 — request-status physical integrity at manual review boundary
+
+- Confirmed baseline: full implementation 26 with incremental 930 applied; cumulative overlay 931–936.
+- `MarkSendingForManualReview`: verifies `typeof(requests.status)='text'` before authorizing the manual review within the fenced transaction. Prevents a BLOB-encoded `sending` from passing string equality.
+- `ListManualReviews`: requires an existing request and TEXT physical status in the read snapshot; a deleted payout or BLOB status is corrupt audit evidence rather than an innocuous stale review.
+- Adversarial regressions: authorization rejects BLOB status with zero review insertion; inventory rejects BLOB status and an orphaned request. Focused five-repeat suite PASS on Go 1.23.2 offline.
+- No change to payout broadcast, nonce, confirmation, or reconciliation transitions. Full suite, multiprocess acceptance and race verification remain pending; historical X.5 97%, PhaseX 82% are unverified estimates.
+
+## Iteration 937 — canonical recovery interrupted by fence handover or ambiguous RPC
+
+- Baseline: cumulative over last confirmed applied 930; incorporates 931-936.
+- New regression: `reconciliation_handover_iter937_test.go`. Exercises a durable first observation, a successor fence generation during second RPC receipt inspection, and an ambiguous second RPC read. In both cases recovery fails closed, preserving `sending`, unresolved signed journal, zero confirmation proofs and zero sends.
+- Physical database reopen followed by canonical recovery yields exactly one confirmation, and duplicate/stale recovery cannot add a proof.
+- Existing production logic unchanged; no new permission to rebroadcast. No claim of true simultaneous multiprocess acceptance from this new test: the callback is in-process; subprocess test 812 remains relevant.
+- Offline Go 1.23.2 focused test PASS (10 repetitions), `go mod verify` PASS. Full suite and race not certified here.
+- Remaining historical estimates: X.5 ~97%, PhaseX ~82%; these are not acceptance-certified measurements.
+
+## Iteration 938 — independent SQLite handle fencing regression
+
+- Added `reconciliation_concurrent_handles_iter938_test.go`: concurrent independent-handle fence acquisition and cross-handle ownership transfer during the second receipt inspection.
+- Both cases assert single-owner/single-confirmation behavior and no rebroadcast; focused tests passed 10 repetitions on Go 1.23.2 with offline dependencies.
+- Added `scripts/verify-impl26-iter938.sh` and acceptance notes.
+- Scope limitation: separate SQLite connections within one process, not separate OS processes. Crash boundaries, RPC send uncertainty, reorg/finality, complete race/full-suite acceptance and X.1–X.7 remain open.
+- Historical progress estimates unchanged: X.5 97%, PhaseX 82%, not independently certified.
+
+## Iteration 939 — abandoned subprocess lease and successor recovery
+
+- Cumulative baseline remains the last user-confirmed applied incremental 930; includes 931–939.
+- New subprocess test simulates a worker exiting after acquiring a durable reconciliation fence without releasing it. The still-live lease cannot be stolen; expiry permits a newer generation to recover the signed journal. The old generation cannot confirm; the successor confirms exactly once without rebroadcast and leaves no unresolved journal row.
+- This is a real OS-process boundary, but the expiry is advanced by the test; it is not a live kill during an RPC send. No production payout or RPC code changed.
+- Go 1.23.2 offline focused 15-repeat regressions PASS; `go mod verify` and SQLite `go vet` PASS. Race and full-suite results remain uncertified locally.
+- Outstanding: process death during send, ambiguous broadcast responses, reorg/finality, broad concurrency, X.1–X.7. Historical estimates X.5 ~97%, PhaseX ~82% unchanged pending evidence-based audit.
+
+## Iteration 940 — accepted RPC with ambiguous response (chain sender)
+
+- Last confirmed applied base remains 930; incremental 940 includes 931–940.
+- Added `sender_ambiguous_accept_iter940_test.go`: the simulated node records acceptance of the signed hash before returning timeout, disconnect, or context cancellation. Asserts durable journal preparation precedes the single RPC call, sender latches ambiguity, retains the nonce and blocks any second payout. Positive acknowledged-send control also added.
+- Go 1.23.2 offline tests: focused 30 repetitions PASS, focused race 3 repetitions PASS, entire chain package PASS, `go mod verify` PASS, chain vet PASS.
+- This is regression coverage, not a production behavioral change or proof of actual process death during RPC. Full-suite and broad race acceptance remain pending. X.5 97% / PhaseX 82% remain historical estimates.
+
+## Iteration 941 — process termination inside recovery RPC
+
+Added `recovery_rpc_process_crash_iter941_test.go`: a child process exits immediately during receipt or canonical header RPC inspection while holding a persisted reconciliation lease. Parent verifies fail-closed unresolved journal, rejection of early takeover, expiry-based recovery, exactly one durable confirmation, and no rebroadcast. This is a test-only acceptance extension; initial broadcast interruption is still not certified. Go 1.23.2 offline focused regression PASS (20 repetitions), race PASS (3 repetitions); complete suite/vet pending.
+
+## Iteration 942 — initial broadcast process-death boundary
+
+- Added independent OS-process death at the initial RPC boundary after SQLite durable signed evidence, followed by reopened-store uncertainty, orphan and canonical evidence checks.
+- Validated exactly-once confirmation and no rebroadcast in the new test scenarios; the harness does **not** invoke the real production `EthSender.Send` in the crashing child.
+- Go 1.23.2 offline regression `-count=10`, related sender regression, `go mod verify`, package vet PASS. Race timed out; full suite pending.
+- No production logic or dependency updates. Baseline remains applied 930; 942 is cumulative over 930.
+- Pending: production sender crash-in-RPC harness, cross-process competing recovery, reorg/finality, global race and X.1–X.7 acceptance.
+
+### Iteration 943: production sender process termination at RPC boundary
+
+A new process-based chain regression executes the real `EthSender.Send` with mandatory pre-broadcast journaling and terminates inside the test RPC `SendTransaction` method. The signed transaction is persisted and fsynced by a test-only file journal before the RPC boundary, and the parent verifies the persisted hash/nonce/chain against the RPC-entry marker. This is **not** an end-to-end SQLite production-journal or actual network acceptance test. 30 repetitions of the 943 and 940 targeted tests passed; chain `go vet` and module verification passed. Full suite and race acceptance remain pending.
+
+### Iteration 944 — production sender / production SQLite journal / subprocess crash
+
+Added `sender_sqlite_process_crash_iter944_test.go`. The child runs the real
+`EthSender.Send` configured with the real SQLite `Store` as its signed journal,
+then terminates inside the RPC test double's `SendTransaction`. On reopening
+SQLite, the test verifies signed hash/nonce/payload persistence and reconciles
+ambiguous and canonical receipt scenarios without rebroadcast or duplicate
+confirmation. Targeted tests (30x), race (3x), package vet, and module verify
+passed locally. This does not constitute a live-node broadcast acceptance test;
+full suite and cross-phase certification remain open. Implementation remains 26.

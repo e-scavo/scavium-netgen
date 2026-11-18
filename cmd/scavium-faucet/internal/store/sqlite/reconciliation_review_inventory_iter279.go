@@ -60,7 +60,7 @@ func (s *Store) ListManualReviews(ctx context.Context, afterID int64, limit int)
 	rows, err := tx.QueryContext(ctx, `SELECT v.id,v.observation_id,v.claim_id,v.tx_hash,v.fence_generation,v.decision,v.recorded_at,
  o.observed_at,o.receipt_found,o.confirmed,o.reverted,
  o.claim_id,o.tx_hash,o.fence_generation,o.fence_owner,
- r.status,
+ r.status,typeof(r.status),
  (SELECT COUNT(*) FROM signed_transaction_attempts WHERE CAST(claim_id AS TEXT)=v.claim_id),
  (SELECT tx_hash FROM signed_transaction_attempts WHERE claim_id=v.claim_id ORDER BY rowid LIMIT 1),
  (SELECT typeof(resolved_at) FROM signed_transaction_attempts WHERE claim_id=v.claim_id ORDER BY rowid LIMIT 1),
@@ -72,7 +72,21 @@ func (s *Store) ListManualReviews(ctx context.Context, afterID int64, limit int)
  typeof(v.id),typeof(v.observation_id),typeof(o.id),
  (SELECT typeof(tx_hash) FROM signed_transaction_attempts WHERE claim_id=v.claim_id ORDER BY rowid LIMIT 1),
  (SELECT typeof(claim_id) FROM signed_transaction_attempts WHERE claim_id=v.claim_id ORDER BY rowid LIMIT 1),
- (SELECT COUNT(*) FROM signed_transaction_attempts WHERE CAST(claim_id AS TEXT)=v.claim_id AND (typeof(claim_id)!='text' OR typeof(tx_hash)!='text'))
+ (SELECT COUNT(*) FROM signed_transaction_attempts WHERE CAST(claim_id AS TEXT)=v.claim_id AND
+ (typeof(claim_id)!='text' OR typeof(tx_hash)!='text'
+ OR length(tx_hash)!=66 OR substr(tx_hash,1,2) NOT IN ('0x','0X')
+ OR substr(tx_hash,3) GLOB '*[^0-9a-fA-F]*' OR
+  typeof(signed_tx)!='blob' OR length(signed_tx)=0 OR
+  typeof(nonce)!='integer' OR nonce<0 OR
+  typeof(chain_id)!='integer' OR chain_id<=0 OR
+  typeof(sender_address)!='text' OR length(sender_address)!=42 OR
+  substr(sender_address,1,2) NOT IN ('0x','0X') OR
+  substr(sender_address,3) GLOB '*[^0-9a-fA-F]*' OR
+  lower(sender_address)='0x0000000000000000000000000000000000000000' OR
+  typeof(prepared_at)!='text' OR length(prepared_at)<20 OR
+  substr(prepared_at,-1)!='Z' OR prepared_at GLOB '*[^0-9TZ:.-]*' OR
+  (resolved_at IS NOT NULL AND (typeof(resolved_at)!='text' OR length(resolved_at)<20 OR
+  substr(resolved_at,-1)!='Z' OR resolved_at GLOB '*[^0-9TZ:.-]*'))))
  FROM reconciliation_reviews v
  JOIN reconciliation_observations o ON o.id=v.observation_id
  LEFT JOIN requests r ON r.id=v.claim_id
@@ -86,7 +100,7 @@ func (s *Store) ListManualReviews(ctx context.Context, afterID int64, limit int)
 		var rec ManualReviewRecord
 		var recorded, observed string
 		var receipt, confirmed, reverted int64
-		var status, journalHash, resolvedType sql.NullString
+		var status, requestStatusType, journalHash, resolvedType sql.NullString
 		var attempts int64
 		var observationClaim, observationHash, observationOwner string
 		var observationGeneration int64
@@ -97,12 +111,12 @@ func (s *Store) ListManualReviews(ctx context.Context, afterID int64, limit int)
 		if err := rows.Scan(&rec.ID, &rec.ObservationID, &rec.ClaimID, &rec.TxHash, &rec.FenceGeneration, &rec.Decision, &recorded,
 			&observed, &receipt, &confirmed, &reverted,
 			&observationClaim, &observationHash, &observationGeneration, &observationOwner,
-			&status, &attempts, &journalHash, &resolvedType,
+			&status, &requestStatusType, &attempts, &journalHash, &resolvedType,
 			&types[0], &types[1], &types[2], &types[3], &types[4], &types[5], &types[6], &types[7], &types[8], &types[9], &types[10], &types[11], &types[12], &latest, &malformed, &identityTypes[0], &identityTypes[1], &identityTypes[2], &journalHashType, &journalClaimType, &malformedJournal); err != nil {
 			return nil, fmt.Errorf("manual review scan: %w", err)
 		}
 		expected := [13]string{"text", "text", "integer", "text", "text", "text", "integer", "integer", "integer", "text", "text", "integer", "text"}
-		if malformed != 0 || malformedJournal != 0 || identityTypes != [3]string{"integer", "integer", "integer"} || types != expected || observationClaim != rec.ClaimID || observationHash != rec.TxHash || observationGeneration != rec.FenceGeneration || observationOwner == "" || attempts < 0 || rec.ID <= 0 || rec.ObservationID <= 0 || rec.ClaimID == "" || rec.TxHash == "" || rec.FenceGeneration <= 0 || rec.Decision != "manual_review_required" || receipt < 0 || receipt > 1 || confirmed < 0 || confirmed > 1 || reverted < 0 || reverted > 1 || confirmed == 1 || reverted == 1 || (receipt == 0 && (confirmed != 0 || reverted != 0)) {
+		if !status.Valid || !requestStatusType.Valid || requestStatusType.String != "text" || malformed != 0 || malformedJournal != 0 || identityTypes != [3]string{"integer", "integer", "integer"} || types != expected || observationClaim != rec.ClaimID || observationHash != rec.TxHash || observationGeneration != rec.FenceGeneration || observationOwner == "" || attempts < 0 || rec.ID <= 0 || rec.ObservationID <= 0 || rec.ClaimID == "" || rec.TxHash == "" || rec.FenceGeneration <= 0 || rec.Decision != "manual_review_required" || receipt < 0 || receipt > 1 || confirmed < 0 || confirmed > 1 || reverted < 0 || reverted > 1 || confirmed == 1 || reverted == 1 || (receipt == 0 && (confirmed != 0 || reverted != 0)) {
 			return nil, errors.New("corrupt manual review evidence")
 		}
 		rec.RecordedAt, err = time.Parse(time.RFC3339Nano, recorded)
@@ -131,6 +145,18 @@ func (s *Store) ListManualReviews(ctx context.Context, afterID int64, limit int)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
+	}
+	// Check every journal referenced by the bounded page after closing the
+	// result cursor; nested queries during rows.Next can deadlock on SQLite.
+	seen := make(map[string]struct{}, len(result))
+	for _, review := range result {
+		if _, exists := seen[review.ClaimID]; exists {
+			continue
+		}
+		seen[review.ClaimID] = struct{}{}
+		if _, err := inspectReviewJournalIdentity925(ctx, tx, review.ClaimID); err != nil {
+			return nil, fmt.Errorf("manual review journal chronology: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
