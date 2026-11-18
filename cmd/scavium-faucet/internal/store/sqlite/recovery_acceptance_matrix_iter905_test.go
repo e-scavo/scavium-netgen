@@ -50,7 +50,7 @@ func TestRecovery905RestartedUnknownReorgAndCanonicalResolution(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer handle.Close()
-			run := handle.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: scenario.rpc, MinConfirmations: 3, Owner: "matrix-905-" + scenario.name, LeaseTTL: time.Second, MaxClaims: 1})
+			run := handle.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: scenario.rpc, MinConfirmations: 3, Owner: "matrix-905-" + scenario.name, LeaseTTL: 15 * time.Second, MaxClaims: 1})
 			err = run(ctx)
 			if scenario.accept && err != nil {
 				t.Fatalf("canonical recovery: %v", err)

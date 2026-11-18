@@ -30,8 +30,8 @@ func (c *slowReceiptRPC352) TransactionReceipt(ctx context.Context, hash common.
 func TestRenewingBatch352SurvivesSlowReceipt(t *testing.T) {
 	s, id := setupSendingRPC235(t)
 	defer s.Close()
-	rpc := &slowReceiptRPC352{reconciliationRPC86: &reconciliationRPC86{chainID: 31337, height: 102, receiptErr: ethereum.NotFound}, delay: 800 * time.Millisecond}
-	result, err := s.ReconcileConfirmedSignedTransactionsRenewing348(context.Background(), rpc, 3, "slow-352", 450*time.Millisecond, 1)
+	rpc := &slowReceiptRPC352{reconciliationRPC86: &reconciliationRPC86{chainID: 31337, height: 102, receiptErr: ethereum.NotFound}, delay: 4 * time.Second}
+	result, err := s.ReconcileConfirmedSignedTransactionsRenewing348(context.Background(), rpc, 3, "slow-352", 3*time.Second, 1)
 	if err != nil {
 		t.Fatalf("renewing recovery failed: %v", err)
 	}

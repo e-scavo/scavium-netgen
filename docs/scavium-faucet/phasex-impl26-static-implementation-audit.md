@@ -3248,3 +3248,7 @@ Reconstructed full 904 and incrementals 905–921. Source defect: the review act
 - Added verifier: `scripts/verify-impl26-iter929.sh`, matrix repeated ten times, race repeated three times, then full suite.
 - Static checks pass; Go tests attempted but blocked by missing external module cache and unavailable Go module proxy. Runtime acceptance remains pending.
 - Overall X.5 97% and PhaseX 82% remain historical estimates, not newly certified.
+
+## Iter930 — Full-suite lease stability after applied 929
+
+User supplied a full 929 repository and confirmed `verify-impl26-iter929.sh` targeted 10x + race 3x PASS, but full suite failed four independent recovery cases with `context canceled`, `context deadline exceeded` or stale reconciliation fence. Iter930 raises only the test lease budgets for 905, 913 and 894 to 15s, and lengthens the 352 RPC to 4s with a 3s lease to preserve an actual renewal boundary. Cancellation/expiry safety cases and production fence code remain unchanged. New verification script runs targeted tests three times, race once, then full suite. Go tests not run in this environment because external module downloads are unavailable. Base reset to applied 929; incremental 930 is cumulative over 929.

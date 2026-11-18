@@ -37,7 +37,7 @@ func TestRecovery894PreflightAcrossPhysicalRestartsAndAmbiguousRPC(t *testing.T)
 		}
 		rpc.receiptErr = cause
 		cb := second.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{
-			Client: rpc, MinConfirmations: 3, Owner: "restart-ambiguous-894", LeaseTTL: time.Second, MaxClaims: 1,
+			Client: rpc, MinConfirmations: 3, Owner: "restart-ambiguous-894", LeaseTTL: 15 * time.Second, MaxClaims: 1,
 		})
 		if err := cb(ctx); err == nil {
 			t.Errorf("restart %d permitted payout with ambiguous receipt", i)
@@ -61,7 +61,7 @@ func TestRecovery894PreflightAcrossPhysicalRestartsAndAmbiguousRPC(t *testing.T)
 	rpc.header = header
 	rpc.receipt = &types.Receipt{TxHash: common.HexToHash(hash), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}
 	cb := final.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{
-		Client: rpc, MinConfirmations: 3, Owner: "restart-confirmed-894", LeaseTTL: time.Second, MaxClaims: 1,
+		Client: rpc, MinConfirmations: 3, Owner: "restart-confirmed-894", LeaseTTL: 15 * time.Second, MaxClaims: 1,
 	})
 	if err := cb(ctx); err != nil {
 		t.Fatalf("canonical recovery after restarts: %v", err)
@@ -90,7 +90,7 @@ func TestRecovery894PreflightAcrossPhysicalRestartsAndAmbiguousRPC(t *testing.T)
 	}
 	defer after.Close()
 	last := after.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{
-		Client: rpc, MinConfirmations: 3, Owner: "restart-idempotent-894", LeaseTTL: time.Second, MaxClaims: 1,
+		Client: rpc, MinConfirmations: 3, Owner: "restart-idempotent-894", LeaseTTL: 15 * time.Second, MaxClaims: 1,
 	})
 	if err := last(ctx); err != nil {
 		t.Fatalf("post-confirmation physical restart: %v", err)

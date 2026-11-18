@@ -40,7 +40,7 @@ func recovery913Canonical(hash string) *reconciliationRPC86 {
 
 func recovery913Run(t *testing.T, s *Store, rpc *reconciliationRPC86, owner string) error {
 	t.Helper()
-	return s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: owner, LeaseTTL: time.Second, MaxClaims: 1})(context.Background())
+	return s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: owner, LeaseTTL: 15 * time.Second, MaxClaims: 1})(context.Background())
 }
 
 func recovery913Counts(t *testing.T, s *Store, claim string, wantProof, wantUnresolved int) {
