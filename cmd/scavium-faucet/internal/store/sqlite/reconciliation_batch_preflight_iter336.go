@@ -11,6 +11,17 @@ import (
 // journal matches the sole active sending reservation. It never changes state.
 // Callers must still revalidate the fence in each state-changing transaction.
 func (s *Store) validateExclusiveRecoverySnapshot336(ctx context.Context, attempts []UnresolvedSignedAttempt) error {
+	// Iter1047: malformed recovery readers must fail closed before opening SQLite.
+	if s == nil || s.db == nil {
+		return errors.New("exclusive recovery snapshot requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("recovery snapshot requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	if ctx == nil {
 		return errors.New("nil exclusive recovery snapshot context")
 	}

@@ -1801,7 +1801,7 @@ func TestWalletChallengesPersistExpireAndReplay(t *testing.T) {
 	store := openTempStore(t)
 	defer store.Close()
 	address := common.HexToAddress("0x52908400098527886E0F7030069857D2E4169EE7")
-	now := time.Date(2026, 5, 3, 12, 0, 0, 0, time.UTC)
+	now := time.Now().UTC().Truncate(time.Second)
 	challenge := faucet.WalletChallenge{ID: "wch_test", Address: address, Nonce: "nonce", Message: "message", CreatedAt: now, ExpiresAt: now.Add(5 * time.Minute)}
 	if _, err := store.CreateWalletChallenge(context.Background(), challenge); err != nil {
 		t.Fatalf("create challenge: %v", err)
@@ -1929,7 +1929,7 @@ func TestVerifiedTokenRegistrationAtomicAndDisabled(t *testing.T) {
 	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
 	now := time.Now().UTC()
 	reg := domain.FaucetTokenRegistration{ID: "verified-1", TokenID: "verified-erc20", Symbol: "EXM", Name: "Example", Type: domain.TokenTypeERC20, Address: contract, Decimals: 18, AmountWei: big.NewInt(100), OwnerAddress: owner, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
-	ev := chain.AuthorityEvidence{ChainID: 31337, Block: 50, Contract: contract, Signer: owner, Owner: owner, Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now}
+	ev := chain.AuthorityEvidence{ChainID: 31337, Block: 50, BlockHash: common.HexToHash("0x1016"), Contract: contract, Signer: owner, Owner: owner, Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now}
 	bad := ev
 	bad.Owner = contract
 	if _, err := store.CreateVerifiedTokenRegistration(ctx, reg, bad); err == nil {
@@ -1989,7 +1989,7 @@ func TestVerifiedTokenRegistrationAtomicAndDisabled(t *testing.T) {
 	if err := store.db.QueryRowContext(ctx, `SELECT detail FROM admin_audit_logs WHERE action = 'token_registration_auto_approved' AND target = ?`, reg.ID).Scan(&auditDetail); err != nil {
 		t.Fatal(err)
 	}
-	for _, expected := range []string{`name="Example"`, `symbol="EXM"`, "decimals=18", "chain=31337", "block=50"} {
+	for _, expected := range []string{`name="Example"`, `symbol="EXM"`, "decimals=18", "chain=31337", "block=50", "block_hash="} {
 		if !strings.Contains(auditDetail, expected) {
 			t.Fatalf("missing authority evidence %q in audit: %s", expected, auditDetail)
 		}

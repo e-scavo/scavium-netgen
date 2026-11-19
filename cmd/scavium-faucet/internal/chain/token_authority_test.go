@@ -11,6 +11,7 @@ import (
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 type authorityMock struct {
@@ -29,6 +30,9 @@ type authorityMock struct {
 
 func (m authorityMock) ChainID(context.Context) (*big.Int, error)   { return big.NewInt(m.chain), nil }
 func (m authorityMock) BlockNumber(context.Context) (uint64, error) { return m.latest, nil }
+func (m authorityMock) HeaderByNumber(_ context.Context, n *big.Int) (*types.Header, error) {
+	return &types.Header{Number: new(big.Int).Set(n)}, nil
+}
 func (m authorityMock) CodeAt(context.Context, common.Address, *big.Int) ([]byte, error) {
 	return m.code, nil
 }
@@ -165,7 +169,7 @@ func TestVerifyERC20Role(t *testing.T) {
 	}
 	m := newMock()
 	ev, err := VerifyERC20Role(context.Background(), m, 31337, contract, signer, 12, role)
-	if err != nil || ev.Block != 88 || ev.Mechanism != "access_control:"+role.Hex() || ev.Owner != signer || len(m.calls) != 4 {
+	if err != nil || ev.Block != 88 || ev.Mechanism != "access_control:"+role.Hex() || ev.Owner != signer || len(m.calls) != 8 {
 		t.Fatalf("positive role verification: %+v, %v, calls=%d", ev, err, len(m.calls))
 	}
 	if !bytes.Equal(m.calls[3][4:36], role[:]) || !bytes.Equal(m.calls[3][48:68], signer.Bytes()) {
@@ -247,6 +251,7 @@ func TestVerifyERC20AuthorityPolicy(t *testing.T) {
 
 // The Ownable-to-AccessControl fallback must never obtain a second block tip
 // or use evidence from two different confirmation-delayed snapshots.
+// A final head recheck is permitted, but contract reads remain pinned.
 type changingTipAuthorityMock struct {
 	*roleAuthorityMock
 	blockReads     int
@@ -273,7 +278,7 @@ func TestVerifyERC20AuthorityFallbackUsesOneConfirmedSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mock.blockReads != 1 || evidence.Block != 88 {
+	if mock.blockReads != 2 || evidence.Block != 88 {
 		t.Fatalf("mixed authority snapshots: block reads=%d evidence=%d", mock.blockReads, evidence.Block)
 	}
 	for _, block := range mock.observedBlocks {

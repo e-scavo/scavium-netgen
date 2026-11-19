@@ -1186,7 +1186,7 @@ func TestInMemoryAdminServiceRegistrationApprovalRejectsDuplicateDynamicToken(t 
 	ownerB := common.HexToAddress("0x2222222222222222222222222222222222222222")
 	now := time.Now().UTC()
 	svc.dynamicTokens["dup-token"] = domain.FaucetTokenCatalogEntry{ID: "dup-token", Symbol: "DUP", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x3333333333333333333333333333333333333333"), Decimals: 18, AmountWei: big.NewInt(100), Enabled: true, OwnerAddress: ownerA, Source: "admin", CreatedAt: now, UpdatedAt: now}
-	svc.tokenRegistrations["reg-dup"] = domain.FaucetTokenRegistration{ID: "reg-dup", TokenID: "dup-token", Symbol: "DUP2", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x4444444444444444444444444444444444444444"), Decimals: 18, AmountWei: big.NewInt(200), OwnerAddress: ownerB, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
+	svc.tokenRegistrations["reg-dup"] = domain.FaucetTokenRegistration{ID: "reg-dup", TokenID: "dup-token", Symbol: "DUP2", Name: "Duplicate Token", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x4444444444444444444444444444444444444444"), Decimals: 18, AmountWei: big.NewInt(200), OwnerAddress: ownerB, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
 
 	_, err := svc.ReviewTokenRegistration(context.Background(), "reg-dup", RegistrationReviewRequest{Status: string(domain.TokenRegistrationApproved)}, "operator")
 	if !errors.Is(err, ErrInvalidCampaign) {
@@ -1215,7 +1215,7 @@ func TestSQLiteReadAdminServiceRegistrationApprovalRejectsDuplicateDynamicToken(
 	if err != nil {
 		t.Fatalf("CreateFaucetToken existing: %v", err)
 	}
-	_, err = store.CreateTokenRegistration(context.Background(), domain.FaucetTokenRegistration{ID: "reg-dup", TokenID: "dup-token", Symbol: "DUP2", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x4444444444444444444444444444444444444444"), Decimals: 18, AmountWei: big.NewInt(200), OwnerAddress: ownerB, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now})
+	_, err = store.CreateTokenRegistration(context.Background(), domain.FaucetTokenRegistration{ID: "reg-dup", TokenID: "dup-token", Symbol: "DUP2", Name: "Duplicate Token", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x4444444444444444444444444444444444444444"), Decimals: 18, AmountWei: big.NewInt(200), OwnerAddress: ownerB, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now})
 	if err != nil {
 		t.Fatalf("CreateTokenRegistration: %v", err)
 	}

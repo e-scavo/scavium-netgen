@@ -25,6 +25,17 @@ type UnresolvedPayoutSnapshot struct {
 // from an active sending claim in one consistent SQLite read snapshot. Missing,
 // ambiguous, or malformed evidence fails closed. No payout state is modified.
 func (s *Store) LoadUnresolvedSendingPayout(ctx context.Context, claimID string) (*UnresolvedPayoutSnapshot, error) {
+	// Iter1047: malformed recovery readers must fail closed before opening SQLite.
+	if s == nil || s.db == nil {
+		return nil, errors.New("unresolved payout snapshot requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, errors.New("recovery evidence requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	if claimID == "" || strings.TrimSpace(claimID) != claimID {
 		return nil, errors.New("invalid reconciliation claim ID")
 	}

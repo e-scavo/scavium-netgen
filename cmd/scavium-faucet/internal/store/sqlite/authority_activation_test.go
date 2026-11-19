@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"math/big"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
@@ -67,7 +69,7 @@ func setupActivationToken(t *testing.T, s *Store) (string, common.Address, commo
 	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
 	owner := common.HexToAddress("0x1111111111111111111111111111111111111111")
 	reg := domain.FaucetTokenRegistration{ID: "activation-reg", TokenID: "activation-token", Symbol: "EXM", Name: "Example", Type: domain.TokenTypeERC20, Address: contract, Decimals: 18, AmountWei: big.NewInt(100), OwnerAddress: owner, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
-	evidence := chain.AuthorityEvidence{ChainID: 31337, Block: 90, Contract: contract, Signer: owner, Owner: owner, Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now}
+	evidence := chain.AuthorityEvidence{ChainID: 31337, Block: 90, BlockHash: common.HexToHash("0x1016"), Contract: contract, Signer: owner, Owner: owner, Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now}
 	if _, err := s.CreateVerifiedTokenRegistration(ctx, reg, evidence); err != nil {
 		t.Fatal(err)
 	}
@@ -148,6 +150,10 @@ func TestRevalidateAndEnableCampaignRequiresEnabledToken(t *testing.T) {
 	var count int
 	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action = 'campaign_enable_authority_revalidated' AND target = ?`, campaign.ID).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("audit count=%d err=%v", count, err)
+	}
+	var canonicalAudit string
+	if err := s.db.QueryRowContext(ctx, `SELECT detail FROM admin_audit_logs WHERE action = 'campaign_enable_authority_revalidated' AND target = ?`, campaign.ID).Scan(&canonicalAudit); err != nil || !strings.Contains(canonicalAudit, "block_hash=") || strings.Contains(canonicalAudit, "block_hash="+(common.Hash{}).Hex()) {
+		t.Fatalf("campaign canonical audit missing: detail=%q err=%v", canonicalAudit, err)
 	}
 }
 
@@ -524,7 +530,7 @@ func TestVerifiedRegistrationCancelledBeforeWrite(t *testing.T) {
 		Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now,
 	}
 	evidence := chain.AuthorityEvidence{
-		ChainID: 31337, Block: 90, Contract: contract, Signer: owner, Owner: owner,
+		ChainID: 31337, Block: 90, BlockHash: common.HexToHash("0x1016"), Contract: contract, Signer: owner, Owner: owner,
 		Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now,
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -548,12 +554,12 @@ func TestVerifiedRegistrationCancelledBeforeWrite(t *testing.T) {
 }
 
 func TestActivationEvidenceRecheckedBeforeCommit(t *testing.T) {
-	fresh := chain.AuthorityEvidence{VerifiedAt: time.Now().UTC()}
+	fresh := chain.AuthorityEvidence{ChainID: 31337, Block: 90, BlockHash: common.HexToHash("0x1234"), VerifiedAt: time.Now().UTC()}
 	if err := validateActivationEvidence(context.Background(), fresh); err != nil {
 		t.Fatalf("fresh evidence rejected: %v", err)
 	}
 	for _, at := range []time.Time{time.Time{}, time.Now().Add(-31 * time.Second), time.Now().Add(6 * time.Second)} {
-		if err := validateActivationEvidence(context.Background(), chain.AuthorityEvidence{VerifiedAt: at}); err == nil {
+		if err := validateActivationEvidence(context.Background(), chain.AuthorityEvidence{ChainID: 31337, Block: 90, BlockHash: common.HexToHash("0x1234"), VerifiedAt: at}); err == nil {
 			t.Fatalf("invalid evidence accepted: %v", at)
 		}
 	}
@@ -710,4 +716,8 @@ func TestDirectTokenDisableCannotLeaveEnabledCampaign(t *testing.T) {
 	if err != nil || got.Enabled {
 		t.Fatalf("audited cascade failed: %+v %v", got, err)
 	}
+}
+
+func (m activationRPC) HeaderByNumber(_ context.Context, n *big.Int) (*types.Header, error) {
+	return &types.Header{Number: new(big.Int).Set(n)}, nil
 }

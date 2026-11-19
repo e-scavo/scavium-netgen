@@ -28,6 +28,17 @@ type ReconciliationObservationRecord struct {
 // CAST in the WHERE predicate is intentional: SQLite BLOB claim identifiers
 // must be included in the candidate page and rejected, not silently hidden.
 func (s *Store) ListReconciliationObservations(ctx context.Context, claimID string, afterID int64, limit int) ([]ReconciliationObservationRecord, error) {
+	// Iter1047: malformed recovery readers must fail closed before opening SQLite.
+	if s == nil || s.db == nil {
+		return nil, errors.New("reconciliation observation page requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, errors.New("recovery evidence requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	if claimID == "" || afterID < 0 || limit < 1 || limit > 100 {
 		return nil, errors.New("invalid reconciliation observation page")
 	}

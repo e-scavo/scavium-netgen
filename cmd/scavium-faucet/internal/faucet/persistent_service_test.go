@@ -15,6 +15,7 @@ import (
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 func TestPersistentReadServiceCreateClaimPersists(t *testing.T) {
@@ -1581,4 +1582,8 @@ func TestPersistentReadServiceIdempotencyKeyCannotRevealOtherAddress(t *testing.
 	if got.ID == first.ID {
 		t.Fatal("idempotency collision exposed another address claim")
 	}
+}
+
+func (failIfCalledAuthorityReader) HeaderByNumber(context.Context, *big.Int) (*types.Header, error) {
+	panic("unexpected authority RPC")
 }

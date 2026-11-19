@@ -59,6 +59,9 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 	if err != nil {
 		return fmt.Errorf("token authority revalidation failed: %w", err)
 	}
+	if err := validateActivationIdentity1044(evidence, chainID, token.Address, token.OwnerAddress); err != nil {
+		return err
+	}
 	if evidence.Name != token.Name || evidence.Symbol != token.Symbol || int(evidence.Decimals) != token.Decimals {
 		return errors.New("on-chain token identity changed")
 	}
@@ -92,7 +95,7 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 	if n != 1 {
 		return errors.New("token changed or is not eligible for verified activation")
 	}
-	detail := fmt.Sprintf("chain=%d block=%d contract=%s signer=%s mechanism=%s name=%q symbol=%q decimals=%d verified_at=%s", evidence.ChainID, evidence.Block, evidence.Contract.Hex(), evidence.Signer.Hex(), evidence.Mechanism, evidence.Name, evidence.Symbol, evidence.Decimals, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
+	detail := fmt.Sprintf("chain=%d block=%d block_hash=%s contract=%s signer=%s mechanism=%s name=%q symbol=%q decimals=%d verified_at=%s", evidence.ChainID, evidence.Block, evidence.BlockHash.Hex(), evidence.Contract.Hex(), evidence.Signer.Hex(), evidence.Mechanism, evidence.Name, evidence.Symbol, evidence.Decimals, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_enable_authority_revalidated", actor, id, detail, formatTime(time.Now().UTC()))
 	if err != nil {
 		return fmt.Errorf("activation audit: %w", err)
@@ -143,6 +146,9 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 	if err != nil {
 		return fmt.Errorf("campaign authority revalidation failed: %w", err)
 	}
+	if err := validateActivationIdentity1044(evidence, chainID, token.Address, token.OwnerAddress); err != nil {
+		return err
+	}
 	if evidence.Name != token.Name || evidence.Symbol != token.Symbol || int(evidence.Decimals) != token.Decimals {
 		return errors.New("on-chain token identity changed")
 	}
@@ -176,7 +182,7 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 	if n != 1 {
 		return errors.New("campaign changed or is not eligible for verified activation")
 	}
-	detail := fmt.Sprintf("token=%s chain=%d block=%d contract=%s signer=%s mechanism=%s verified_at=%s", token.ID, evidence.ChainID, evidence.Block, evidence.Contract.Hex(), evidence.Signer.Hex(), evidence.Mechanism, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
+	detail := fmt.Sprintf("token=%s chain=%d block=%d block_hash=%s contract=%s signer=%s mechanism=%s verified_at=%s", token.ID, evidence.ChainID, evidence.Block, evidence.BlockHash.Hex(), evidence.Contract.Hex(), evidence.Signer.Hex(), evidence.Mechanism, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_enable_authority_revalidated", actor, campaignID, detail, formatTime(time.Now().UTC()))
 	if err != nil {
 		return fmt.Errorf("campaign activation audit: %w", err)
@@ -185,7 +191,37 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 	if err := validateActivationEvidence(ctx, evidence); err != nil {
 		return err
 	}
+	// A campaign can expire while SQLite waits on an audit trigger or writer.
+	// Recheck the immutable schedule at the commit boundary, not just before RPC.
+	if err := validateCampaignActivationSchedule1017(campaign.StartsAt, campaign.EndsAt, time.Now()); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+// validateCampaignActivationSchedule1017 guards the final commit against an
+// expiration that occurred during RPC inspection or SQLite audit persistence.
+func validateCampaignActivationSchedule1017(start, end *time.Time, now time.Time) error {
+	if start != nil && end != nil && !start.Before(*end) {
+		return errors.New("invalid campaign schedule before commit")
+	}
+	if end != nil && !now.Before(*end) {
+		return errors.New("campaign expired before commit")
+	}
+	return nil
+}
+
+// validateActivationIdentity1044 binds the trusted-RPC evidence to the exact
+// requested chain, contract and signer before any privileged SQLite mutation.
+// This is a defense in depth boundary: RPC adapters and future verifier
+// implementations must not accidentally authorize a different asset.
+func validateActivationIdentity1044(evidence chain.AuthorityEvidence, chainID int64, contract, signer common.Address) error {
+	if chainID <= 0 || contract == (common.Address{}) || signer == (common.Address{}) ||
+		evidence.ChainID != chainID || evidence.Contract != contract || evidence.Signer != signer ||
+		strings.TrimSpace(evidence.Mechanism) == "" {
+		return errors.New("authority evidence does not match activation identity")
+	}
+	return nil
 }
 
 // validateActivationEvidence is deliberately called inside the transaction both
@@ -197,6 +233,9 @@ func validateActivationEvidence(ctx context.Context, evidence chain.AuthorityEvi
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if evidence.BlockHash == (common.Hash{}) || evidence.Block == 0 || evidence.ChainID <= 0 {
+		return errors.New("authority evidence missing canonical block identity")
 	}
 	age := time.Since(evidence.VerifiedAt)
 	if evidence.VerifiedAt.IsZero() || age < -5*time.Second || age > 30*time.Second {
@@ -410,10 +449,14 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	if err := validateOwnerCampaignSchedule985(campaign, time.Now()); err != nil {
 		return domain.Campaign{}, err
 	}
+	persisted, err := scanCampaign(tx.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, campaign.ID))
+	if err != nil {
+		return domain.Campaign{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return domain.Campaign{}, err
 	}
-	return s.GetCampaign(ctx, campaign.ID)
+	return persisted, nil
 }
 
 // CreateOwnerCampaignWithAudit binds token ownership to the INSERT itself and
@@ -479,10 +522,14 @@ func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	if err := validateOwnerCampaignSchedule985(campaign, time.Now()); err != nil {
 		return domain.Campaign{}, err
 	}
+	persisted, err := scanCampaign(tx.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, campaign.ID))
+	if err != nil {
+		return domain.Campaign{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return domain.Campaign{}, err
 	}
-	return campaign, nil
+	return persisted, nil
 }
 
 // CreateInvitationCodeWithAudit commits the invitation and audit together.
@@ -521,13 +568,17 @@ func (s *Store) CreateInvitationCodeWithAudit(ctx context.Context, code domain.I
 	if err != nil {
 		return domain.InvitationCode{}, err
 	}
+	persisted, err := scanInvitationCode(tx.QueryRowContext(ctx, `SELECT code, campaign_id, max_uses, uses, enabled, created_at, updated_at FROM invitation_codes WHERE code = ?`, code.Code))
+	if err != nil {
+		return domain.InvitationCode{}, err
+	}
 	if err := ctx.Err(); err != nil {
 		return domain.InvitationCode{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return domain.InvitationCode{}, err
 	}
-	return code, nil
+	return persisted, nil
 }
 
 // AddCampaignAllowlistEntryWithAudit records an audit only for a newly inserted entry.
@@ -735,7 +786,12 @@ func (s *Store) AdminRetryClaimWithAudit(ctx context.Context, id, actor string) 
 	if err != nil {
 		return false, err
 	}
-	defer tx.Rollback()
+	defer tx.Rollback() //nolint:errcheck
+	// Iter1048: audit and queue transition must be serialized with the
+	// reconciliation lease in the same database transaction.
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return false, fmt.Errorf("audited administrative claim transition blocked: %w", err)
+	}
 	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = '', next_attempt_at = NULL, updated_at = ? WHERE id = ? AND (status = ? OR (status = ? AND COALESCE(TRIM(reason), '') != ?)) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC()), id, string(domain.ClaimStatusFailed), string(domain.ClaimStatusRejected), "cancelled by admin")
 	if err != nil {
 		return false, err
@@ -774,7 +830,12 @@ func (s *Store) AdminCancelClaimWithAudit(ctx context.Context, id, actor string)
 	if err != nil {
 		return false, err
 	}
-	defer tx.Rollback()
+	defer tx.Rollback() //nolint:errcheck
+	// Iter1048: audit and queue transition must be serialized with the
+	// reconciliation lease in the same database transaction.
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return false, fmt.Errorf("audited administrative claim transition blocked: %w", err)
+	}
 	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = ?, next_attempt_at = NULL, updated_at = ? WHERE id = ? AND status IN (?, ?, ?, ?, ?) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)`, string(domain.ClaimStatusRejected), "cancelled by admin", formatTime(time.Now().UTC()), id, string(domain.ClaimStatusReceived), string(domain.ClaimStatusValidated), string(domain.ClaimStatusQueued), string(domain.ClaimStatusFailed), string(domain.ClaimStatusPaused))
 	if err != nil {
 		return false, err

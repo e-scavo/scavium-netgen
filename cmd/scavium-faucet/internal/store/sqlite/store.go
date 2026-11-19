@@ -815,7 +815,7 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	}
 
 	if challengeID != "" {
-		result, err := conn.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL AND expires_at > ?`, formatTime(now.UTC()), strings.TrimSpace(challengeID), claim.Address.Hex(), formatTime(now.UTC()))
+		result, err := conn.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL AND julianday(expires_at) > julianday(?) AND julianday(expires_at) > julianday(?) AND julianday(created_at) <= julianday(?) AND julianday(created_at) <= julianday(?) AND length(trim(nonce)) > 0 AND length(trim(message)) > 0`, formatTime(time.Now().UTC()), strings.TrimSpace(challengeID), claim.Address.Hex(), formatTime(time.Now().UTC()), formatTime(now.UTC()), formatTime(now.UTC()), formatTime(time.Now().UTC()))
 		if err != nil {
 			return domain.Claim{}, nil, "", err
 		}
@@ -854,11 +854,40 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		return domain.Claim{}, nil, "", err
 	}
 
+	// The caller's signature-verification timestamp is not commit authority.
+	// A slow budget/campaign write must not create a claim after its wallet
+	// challenge has expired. Check the durable expiry under the same write lock.
+	if challengeID != "" {
+		if err := validateClaimChallengeAtCommit1020(ctx, conn, challengeID, claim.Address); err != nil {
+			return domain.Claim{}, nil, "", err
+		}
+	}
 	if _, err := conn.ExecContext(ctx, `COMMIT`); err != nil {
 		return domain.Claim{}, nil, "", fmt.Errorf("commit budget claim create: %w", err)
 	}
 	committed = true
 	return claim, dailyUsed, "", nil
+}
+
+// validateClaimChallengeAtCommit1020 checks the consumed challenge on the
+// transaction's pinned connection; rejection rolls back claim and redemption.
+func validateClaimChallengeAtCommit1020(ctx context.Context, conn *sql.Conn, challengeID string, address common.Address) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	var expiry, created string
+	if err := conn.QueryRowContext(ctx, `SELECT expires_at, created_at FROM wallet_challenges WHERE id = ? AND address = ? AND consumed_at IS NOT NULL AND length(trim(nonce)) > 0 AND length(trim(message)) > 0`, strings.TrimSpace(challengeID), address.Hex()).Scan(&expiry, &created); err != nil {
+		return domain.ErrWalletChallengeInvalid
+	}
+	until, err := parseTime(expiry)
+	if err != nil {
+		return domain.ErrWalletChallengeInvalid
+	}
+	from, err := parseTime(created)
+	if err != nil || from.IsZero() || !until.After(from) || time.Now().UTC().Before(from) || !time.Now().UTC().Before(until) {
+		return domain.ErrWalletChallengeInvalid
+	}
+	return ctx.Err()
 }
 
 func (s *Store) createClaimWithBudget(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus) (domain.Claim, *big.Int, bool, error) {
@@ -1014,26 +1043,60 @@ func (s *Store) GetClaim(ctx context.Context, id string) (domain.Claim, error) {
 	return claim, nil
 }
 
+// UpdateClaimStatus is limited to rejecting an unsigned received or queued request.
+// Payout, queue and terminal transitions belong to their dedicated fenced
+// state machines; this legacy interface must not bypass the signed journal.
 func (s *Store) UpdateClaimStatus(ctx context.Context, id string, status domain.ClaimStatus, reason string) (domain.Claim, error) {
-	updatedAt := time.Now().UTC()
-	result, err := s.db.ExecContext(ctx, `
-		UPDATE requests
-		SET status = ?, reason = ?, updated_at = ?
-		WHERE id = ?
-	`, string(status), reason, formatTime(updatedAt), id)
+	if s == nil || s.db == nil || ctx == nil {
+		return domain.Claim{}, errors.New("claim status update requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Claim{}, err
+	}
+	if id == "" || status != domain.ClaimStatusRejected {
+		return domain.Claim{}, errors.New("direct claim status update only permits unsigned rejection")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Claim{}, err
 	}
-
-	rowsAffected, err := result.RowsAffected()
+	defer tx.Rollback() //nolint:errcheck
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return domain.Claim{}, fmt.Errorf("claim status update blocked: %w", err)
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE requests
+        SET status=?, reason=?, updated_at=?
+        WHERE id=? AND status IN (?, ?)
+          AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id=?)`,
+		string(status), reason, formatTime(time.Now().UTC()), id, string(domain.ClaimStatusReceived), string(domain.ClaimStatusQueued), id)
 	if err != nil {
 		return domain.Claim{}, err
 	}
-	if rowsAffected == 0 {
-		return domain.Claim{}, ErrNotFound
+	n, err := result.RowsAffected()
+	if err != nil {
+		return domain.Claim{}, err
 	}
-
-	return s.GetClaim(ctx, id)
+	if n != 1 {
+		var exists int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM requests WHERE id=?`, id).Scan(&exists); err != nil {
+			return domain.Claim{}, err
+		}
+		if exists == 0 {
+			return domain.Claim{}, ErrNotFound
+		}
+		return domain.Claim{}, errors.New("claim status update rejected: not an unsigned received or queued request")
+	}
+	claim, err := scanClaim(tx.QueryRowContext(ctx, `SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at FROM requests WHERE id=?`, id))
+	if err != nil {
+		return domain.Claim{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Claim{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Claim{}, err
+	}
+	return claim, nil
 }
 
 func (s *Store) ListClaimsByAddress(ctx context.Context, address common.Address, limit int) ([]domain.Claim, error) {
@@ -1255,8 +1318,19 @@ func (s *Store) AdminRetryClaim(ctx context.Context, id string) (bool, error) {
 	if id == "" {
 		return false, fmt.Errorf("admin retry claim requires claim id")
 	}
+	// Iter1048: administrative queue transitions share the same SQLite
+	// reconciliation fence as enqueue/dequeue/recovery. The fence inspection
+	// and mutation must be in one transaction to exclude TOCTOU races.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, fmt.Errorf("begin administrative claim transition: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return false, fmt.Errorf("administrative claim transition blocked: %w", err)
+	}
 	now := formatTime(time.Now().UTC())
-	result, err := s.db.ExecContext(ctx, `
+	result, err := tx.ExecContext(ctx, `
 		UPDATE requests
 		SET status = ?, reason = '', next_attempt_at = NULL, updated_at = ?
 		WHERE id = ? AND (status = ? OR (status = ? AND COALESCE(TRIM(reason), '') != ?))
@@ -1276,6 +1350,12 @@ func (s *Store) AdminRetryClaim(ctx context.Context, id string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("admin retry rows affected: %w", err)
 	}
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("commit administrative claim transition: %w", err)
+	}
 	return rows > 0, nil
 }
 
@@ -1293,8 +1373,19 @@ func (s *Store) AdminCancelClaim(ctx context.Context, id, reason string) (bool, 
 	// eligible for AdminRetryClaim, which recognizes the marker atomically.
 	_ = reason // retained for the existing interface; never persisted verbatim.
 	reason = "cancelled by admin"
+	// Iter1048: administrative queue transitions share the same SQLite
+	// reconciliation fence as enqueue/dequeue/recovery. The fence inspection
+	// and mutation must be in one transaction to exclude TOCTOU races.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, fmt.Errorf("begin administrative claim transition: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return false, fmt.Errorf("administrative claim transition blocked: %w", err)
+	}
 	now := formatTime(time.Now().UTC())
-	result, err := s.db.ExecContext(ctx, `
+	result, err := tx.ExecContext(ctx, `
 		UPDATE requests
 		SET status = ?, reason = ?, next_attempt_at = NULL, updated_at = ?
 		WHERE id = ? AND status IN (?, ?, ?, ?, ?)
@@ -1316,6 +1407,12 @@ func (s *Store) AdminCancelClaim(ctx context.Context, id, reason string) (bool, 
 	rows, err := result.RowsAffected()
 	if err != nil {
 		return false, fmt.Errorf("admin cancel rows affected: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("commit administrative claim transition: %w", err)
 	}
 	return rows > 0, nil
 }
@@ -2257,6 +2354,16 @@ var _ domain.WatcherStore = (*Store)(nil)
 // ListPendingTransactions returns up to limit claims in 'sent' state that have
 // an associated transaction row.
 func (s *Store) ListPendingTransactions(ctx context.Context, limit int) ([]domain.PendingTx, error) {
+	if s == nil || s.db == nil {
+		return nil, errors.New("pending inventory requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, errors.New("pending inventory requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	if limit <= 0 {
 		return nil, nil
 	}
@@ -2762,18 +2869,20 @@ func (s *Store) ListStuckSending(ctx context.Context, stuckAfter time.Duration, 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if stuckAfter < 0 {
+		return nil, errors.New("stuck sending requires nonnegative age")
+	}
 	if limit <= 0 {
 		return nil, nil
 	}
-	cutoff := formatTime(time.Now().UTC().Add(-stuckAfter))
+	cutoff := time.Now().UTC().Add(-stuckAfter)
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
-		WHERE status = ? AND julianday(updated_at) IS NOT NULL AND julianday(updated_at) <= julianday(?)
+		WHERE status = ? AND julianday(updated_at) IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts a WHERE a.claim_id = requests.id)
 		ORDER BY julianday(updated_at) ASC, id ASC
-		LIMIT ?
-	`, string(domain.ClaimStatusSending), cutoff, limit)
+	`, string(domain.ClaimStatusSending))
 	if err != nil {
 		return nil, fmt.Errorf("list stuck sending: %w", err)
 	}
@@ -2785,9 +2894,30 @@ func (s *Store) ListStuckSending(ctx context.Context, stuckAfter time.Duration, 
 		if err != nil {
 			return nil, err
 		}
+		// Iter1050: julianday rounds to milliseconds. A rounded-up future
+		// timestamp can appear older than the exact cutoff. Filter using the
+		// persisted full-precision time before exposing a recovery candidate.
+		if claim.UpdatedAt.After(cutoff) {
+			continue
+		}
 		claims = append(claims, claim)
 	}
-	return claims, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Iter1050: SQLite's rounded julianday ordering is not authoritative
+	// for submillisecond timestamps. Sort by exact parsed instants before
+	// applying the caller's limit so the oldest stranded payout wins.
+	sort.Slice(claims, func(i, j int) bool {
+		if claims[i].UpdatedAt.Equal(claims[j].UpdatedAt) {
+			return claims[i].ID < claims[j].ID
+		}
+		return claims[i].UpdatedAt.Before(claims[j].UpdatedAt)
+	})
+	if len(claims) > limit {
+		claims = claims[:limit]
+	}
+	return claims, nil
 }
 
 const (
@@ -2801,6 +2931,16 @@ const (
 // GetRuntimePolicy returns persisted runtime policy overrides. Unknown or
 // malformed values are ignored so env/default configuration remains the fallback.
 func (s *Store) GetRuntimePolicy(ctx context.Context) (domain.RuntimePolicy, error) {
+	if s == nil || s.db == nil {
+		return domain.RuntimePolicy{}, errors.New("runtime policy requires sqlite store")
+	}
+	if ctx == nil {
+		return domain.RuntimePolicy{}, errors.New("runtime policy requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.RuntimePolicy{}, err
+	}
+
 	return readRuntimePolicy(ctx, s.db)
 }
 
@@ -2959,8 +3099,31 @@ func parseRuntimePolicyBig(raw string) *big.Int {
 	return v
 }
 
+// validateCampaignWriteSchedule1034 prevents creating or editing an enabled
+// campaign whose activation window is already invalid. Disabled campaigns may
+// retain historical expiration dates, but never an inverted schedule.
+func validateCampaignWriteSchedule1034(c domain.Campaign) error {
+	if c.StartsAt != nil && c.EndsAt != nil && !c.StartsAt.Before(*c.EndsAt) {
+		return errors.New("invalid campaign schedule")
+	}
+	if c.Enabled && c.EndsAt != nil && !time.Now().Before(*c.EndsAt) {
+		return errors.New("cannot enable expired campaign")
+	}
+	return nil
+}
+
 // CreateCampaign inserts or replaces no existing campaign; ids are stable and unique.
 func (s *Store) CreateCampaign(ctx context.Context, campaign domain.Campaign) (domain.Campaign, error) {
+	if s == nil || s.db == nil {
+		return domain.Campaign{}, errors.New("campaign creation requires sqlite store")
+	}
+	if ctx == nil {
+		return domain.Campaign{}, errors.New("campaign creation requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+
 	campaign.ID = strings.TrimSpace(campaign.ID)
 	campaign.Name = strings.TrimSpace(campaign.Name)
 	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
@@ -2970,6 +3133,9 @@ func (s *Store) CreateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	now := time.Now().UTC()
 	if campaign.CreatedAt.IsZero() {
 		campaign.CreatedAt = now
+	}
+	if err := validateCampaignWriteSchedule1034(campaign); err != nil {
+		return domain.Campaign{}, err
 	}
 	if campaign.UpdatedAt.IsZero() {
 		campaign.UpdatedAt = campaign.CreatedAt
@@ -2984,8 +3150,8 @@ func (s *Store) CreateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	res, err := s.db.ExecContext(ctx, `
 		INSERT INTO campaigns (id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at)
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-		WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))
-	`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID)
+		WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 0 OR (? IS NULL OR julianday(?) > julianday('now'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0))
+	`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -2997,6 +3163,21 @@ func (s *Store) CreateCampaign(ctx context.Context, campaign domain.Campaign) (d
 
 // CreateCampaignWithAudit atomically creates an admin campaign and its audit record.
 func (s *Store) CreateCampaignWithAudit(ctx context.Context, campaign domain.Campaign, actor string) (domain.Campaign, error) {
+	// An audited mutation without an operator identity cannot be attributed.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.Campaign{}, errors.New("campaign audit actor required")
+	}
+	if ctx == nil {
+		return domain.Campaign{}, errors.New("campaign audit context required")
+	}
+	if s == nil || s.db == nil {
+		return domain.Campaign{}, errors.New("campaign audit store unavailable")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+
 	campaign.ID = strings.TrimSpace(campaign.ID)
 	campaign.Name = strings.TrimSpace(campaign.Name)
 	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
@@ -3009,6 +3190,9 @@ func (s *Store) CreateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	now := time.Now().UTC()
 	if campaign.CreatedAt.IsZero() {
 		campaign.CreatedAt = now
+	}
+	if err := validateCampaignWriteSchedule1034(campaign); err != nil {
+		return domain.Campaign{}, err
 	}
 	if campaign.UpdatedAt.IsZero() {
 		campaign.UpdatedAt = campaign.CreatedAt
@@ -3023,7 +3207,7 @@ func (s *Store) CreateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `INSERT INTO campaigns (id,name,token_id,scope,budget_wei,enabled,starts_at,ends_at,owner_address,created_at,updated_at)
- SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')))`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID)
+ SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain'))) AND (? = 0 OR (? IS NULL OR julianday(?) > julianday('now'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0))`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -3049,6 +3233,21 @@ func (s *Store) CreateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 
 // UpdateCampaignWithAudit atomically updates an admin campaign and its audit record.
 func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Campaign, actor string) (domain.Campaign, error) {
+	// An audited mutation without an operator identity cannot be attributed.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.Campaign{}, errors.New("campaign audit actor required")
+	}
+	if ctx == nil {
+		return domain.Campaign{}, errors.New("campaign audit context required")
+	}
+	if s == nil || s.db == nil {
+		return domain.Campaign{}, errors.New("campaign audit store unavailable")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+
 	campaign.ID = strings.TrimSpace(campaign.ID)
 	campaign.Name = strings.TrimSpace(campaign.Name)
 	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
@@ -3057,6 +3256,9 @@ func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	}
 	if campaign.BudgetWei != nil && campaign.BudgetWei.Sign() < 0 {
 		return domain.Campaign{}, fmt.Errorf("invalid campaign budget")
+	}
+	if err := validateCampaignWriteSchedule1034(campaign); err != nil {
+		return domain.Campaign{}, err
 	}
 	if campaign.UpdatedAt.IsZero() {
 		campaign.UpdatedAt = time.Now().UTC()
@@ -3071,7 +3273,7 @@ func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET name=?,token_id=?,scope=?,budget_wei=?,enabled=?,starts_at=?,ends_at=?,owner_address=?,updated_at=?
- WHERE id=? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain'))))`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID)
+ WHERE id=? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')))) AND (? = 0 OR (? IS NULL OR julianday(?) > julianday('now'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0))`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -3086,18 +3288,35 @@ func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	if err != nil {
 		return domain.Campaign{}, err
 	}
+	// Capture the exact row modified by this transaction. A post-commit
+	// GetCampaign can observe a concurrent update or fail after a successful
+	// commit when the caller context is canceled.
+	persisted, err := scanCampaign(tx.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, campaign.ID))
+	if err != nil {
+		return domain.Campaign{}, err
+	}
 	if err = ctx.Err(); err != nil {
 		return domain.Campaign{}, err
 	}
 	if err = tx.Commit(); err != nil {
 		return domain.Campaign{}, err
 	}
-	return s.GetCampaign(ctx, campaign.ID)
+	return persisted, nil
 }
 
 // UpdateCampaign replaces mutable campaign fields while preserving caller-provided
 // creation metadata. It is used by the admin plane for audited campaign edits.
 func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (domain.Campaign, error) {
+	if s == nil || s.db == nil {
+		return domain.Campaign{}, errors.New("campaign update requires sqlite store")
+	}
+	if ctx == nil {
+		return domain.Campaign{}, errors.New("campaign update requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+
 	campaign.ID = strings.TrimSpace(campaign.ID)
 	campaign.Name = strings.TrimSpace(campaign.Name)
 	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
@@ -3106,6 +3325,9 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	}
 	if campaign.CreatedAt.IsZero() {
 		return domain.Campaign{}, fmt.Errorf("invalid campaign created_at")
+	}
+	if err := validateCampaignWriteSchedule1034(campaign); err != nil {
+		return domain.Campaign{}, err
 	}
 	if campaign.UpdatedAt.IsZero() {
 		campaign.UpdatedAt = time.Now().UTC()
@@ -3117,18 +3339,24 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 		}
 		budget = campaign.BudgetWei.String()
 	}
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Campaign{}, fmt.Errorf("begin campaign update: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+	res, err := tx.ExecContext(ctx, `
 		UPDATE campaigns
-		SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, owner_address = ?, created_at = ?, updated_at = ?
-		WHERE id = ? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))))
-	`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID)
+		SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, owner_address = ?, updated_at = ?
+		WHERE id = ? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))) AND (? = 0 OR (? IS NULL OR julianday(?) > julianday('now'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0))
+	`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {
 		if campaign.Enabled {
-			blocked, checkErr := s.autoApprovedTokenActivationBlocked(ctx, campaign.TokenID)
+			var blocked bool
+			checkErr := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))`, campaign.TokenID).Scan(&blocked)
 			if checkErr != nil {
 				return domain.Campaign{}, checkErr
 			}
@@ -3138,15 +3366,43 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 		}
 		return domain.Campaign{}, ErrNotFound
 	}
-	return campaign, nil
+	// Capture the row before commit so concurrent writers cannot replace the response.
+	updated, err := scanCampaign(tx.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, campaign.ID))
+	if err != nil {
+		return domain.Campaign{}, fmt.Errorf("read updated campaign: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Campaign{}, fmt.Errorf("commit campaign update: %w", err)
+	}
+	return updated, nil
 }
 
 func (s *Store) GetCampaign(ctx context.Context, id string) (domain.Campaign, error) {
+	if s == nil || s.db == nil {
+		return domain.Campaign{}, errors.New("campaign lookup requires sqlite store")
+	}
+	if ctx == nil {
+		return domain.Campaign{}, errors.New("campaign lookup requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+
 	row := s.db.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, strings.TrimSpace(id))
 	return scanCampaign(row)
 }
 
 func (s *Store) ListCampaigns(ctx context.Context, limit, offset int) ([]domain.Campaign, error) {
+	if s == nil || s.db == nil {
+		return nil, errors.New("campaign listing requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, errors.New("campaign listing requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
@@ -3171,6 +3427,16 @@ func (s *Store) ListCampaigns(ctx context.Context, limit, offset int) ([]domain.
 
 // ListCampaignsByOwner filters by owner before applying pagination.
 func (s *Store) ListCampaignsByOwner(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
+	if s == nil || s.db == nil {
+		return nil, errors.New("owner campaign listing requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, errors.New("owner campaign listing requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
@@ -3193,7 +3459,23 @@ func (s *Store) ListCampaignsByOwner(ctx context.Context, owner common.Address, 
 	return out, rows.Err()
 }
 
+func (s *Store) requireLifecycleWrite1043(ctx context.Context) error {
+	if s == nil || s.db == nil {
+		return errors.New("lifecycle store unavailable")
+	}
+	if ctx == nil {
+		return errors.New("lifecycle context unavailable")
+	}
+	return ctx.Err()
+}
+
 func (s *Store) DisableCampaign(ctx context.Context, id string) error {
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return err
+	}
+	if strings.TrimSpace(id) == "" {
+		return ErrNotFound
+	}
 	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ?`, formatTime(time.Now().UTC()), strings.TrimSpace(id))
 	if err != nil {
 		return err
@@ -3209,7 +3491,14 @@ func (s *Store) DisableCampaign(ctx context.Context, id string) error {
 // admin service as a best-effort rollback primitive if durable audit writing
 // fails after a disable operation.
 func (s *Store) SetCampaignEnabled(ctx context.Context, id string, enabled bool) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled))
+	if err := s.requireAuditWriteContext844(ctx); err != nil {
+		return err
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return ErrNotFound
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR ((ends_at IS NULL OR julianday(ends_at) > julianday(?)) AND (starts_at IS NULL OR ends_at IS NULL OR julianday(starts_at) < julianday(ends_at)))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = campaigns.token_id AND enabled = 0))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled), formatTime(time.Now().UTC()), boolInt(enabled), boolInt(enabled))
 	if err != nil {
 		return err
 	}
@@ -3237,7 +3526,13 @@ func (s *Store) SetCampaignEnabled(ctx context.Context, id string, enabled bool)
 // DeleteCampaign removes a campaign that has no dependent rows. It is intended
 // for admin rollback after an audit failure immediately following creation.
 func (s *Store) DeleteCampaign(ctx context.Context, id string) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM campaigns WHERE id = ?`, strings.TrimSpace(id))
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return err
+	}
+	if strings.TrimSpace(id) == "" {
+		return ErrNotFound
+	}
+	res, err := s.db.ExecContext(ctx, `DELETE FROM campaigns WHERE id = ? AND NOT EXISTS (SELECT 1 FROM admin_audit_logs WHERE action = 'campaign_create' AND target = campaigns.id)`, strings.TrimSpace(id))
 	if err != nil {
 		return err
 	}
@@ -3249,6 +3544,9 @@ func (s *Store) DeleteCampaign(ctx context.Context, id string) error {
 }
 
 func (s *Store) CreateInvitationCode(ctx context.Context, code domain.InvitationCode) (domain.InvitationCode, error) {
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return domain.InvitationCode{}, err
+	}
 	code.Code = strings.TrimSpace(code.Code)
 	code.CampaignID = strings.TrimSpace(code.CampaignID)
 	if code.Code == "" || code.CampaignID == "" || code.MaxUses < 0 || code.Uses < 0 || (code.MaxUses > 0 && code.Uses > code.MaxUses) {
@@ -3272,11 +3570,20 @@ func (s *Store) CreateInvitationCode(ctx context.Context, code domain.Invitation
 }
 
 func (s *Store) GetInvitationCode(ctx context.Context, code string) (domain.InvitationCode, error) {
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return domain.InvitationCode{}, err
+	}
 	row := s.db.QueryRowContext(ctx, `SELECT code, campaign_id, max_uses, uses, enabled, created_at, updated_at FROM invitation_codes WHERE code = ?`, strings.TrimSpace(code))
 	return scanInvitationCode(row)
 }
 
 func (s *Store) ConsumeInvitationCode(ctx context.Context, code string) error {
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return err
+	}
+	if strings.TrimSpace(code) == "" {
+		return ErrNotFound
+	}
 	res, err := s.db.ExecContext(ctx, `UPDATE invitation_codes SET uses = uses + 1, updated_at = ? WHERE code = ? AND enabled = 1 AND (max_uses = 0 OR uses < max_uses)`, formatTime(time.Now().UTC()), strings.TrimSpace(code))
 	if err != nil {
 		return err
@@ -3291,7 +3598,10 @@ func (s *Store) ConsumeInvitationCode(ctx context.Context, code string) error {
 // DeleteInvitationCode removes an invitation created by an admin operation that
 // could not be durably audited.
 func (s *Store) DeleteInvitationCode(ctx context.Context, code string) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM invitation_codes WHERE code = ?`, strings.TrimSpace(code))
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return err
+	}
+	res, err := s.db.ExecContext(ctx, `DELETE FROM invitation_codes WHERE code = ? AND uses = 0 AND NOT EXISTS (SELECT 1 FROM requests WHERE invitation_code = invitation_codes.code)`, strings.TrimSpace(code))
 	if err != nil {
 		return err
 	}
@@ -3303,6 +3613,9 @@ func (s *Store) DeleteInvitationCode(ctx context.Context, code string) error {
 }
 
 func (s *Store) AddCampaignAllowlistEntry(ctx context.Context, entry domain.CampaignAllowlistEntry) error {
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return err
+	}
 	entry.CampaignID = strings.TrimSpace(entry.CampaignID)
 	if entry.CampaignID == "" || entry.Address == (common.Address{}) {
 		return fmt.Errorf("invalid allowlist entry")
@@ -3318,6 +3631,9 @@ func (s *Store) AddCampaignAllowlistEntry(ctx context.Context, entry domain.Camp
 }
 
 func (s *Store) IsAddressAllowlisted(ctx context.Context, campaignID string, address common.Address) (bool, error) {
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return false, err
+	}
 	var count int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaign_allowlist WHERE campaign_id = ? AND address = ?`, strings.TrimSpace(campaignID), address.Hex()).Scan(&count)
 	return count > 0, err
@@ -3325,6 +3641,9 @@ func (s *Store) IsAddressAllowlisted(ctx context.Context, campaignID string, add
 
 // RemoveCampaignAllowlistEntry removes one allowlist entry for admin rollback.
 func (s *Store) RemoveCampaignAllowlistEntry(ctx context.Context, campaignID string, address common.Address) error {
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return err
+	}
 	res, err := s.db.ExecContext(ctx, `DELETE FROM campaign_allowlist WHERE campaign_id = ? AND address = ?`, strings.TrimSpace(campaignID), address.Hex())
 	if err != nil {
 		return err
@@ -3487,6 +3806,21 @@ func nullableTime(t *time.Time) any {
 
 // CreateWalletChallenge stores a short-lived non-secret wallet challenge.
 func (s *Store) CreateWalletChallenge(ctx context.Context, challenge domain.WalletChallenge) (domain.WalletChallenge, error) {
+	if s == nil || s.db == nil || ctx == nil {
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.WalletChallenge{}, err
+	}
+	// Reject malformed or pre-consumed challenges at the persistence boundary.
+	// Expiration against wall time is enforced by the read/consume paths;
+	// historical fixtures may persist expired challenges for negative tests.
+	if strings.TrimSpace(challenge.ID) == "" || strings.TrimSpace(challenge.Nonce) == "" ||
+		strings.TrimSpace(challenge.Message) == "" || challenge.Address == (common.Address{}) ||
+		challenge.CreatedAt.IsZero() || challenge.ExpiresAt.IsZero() ||
+		!challenge.ExpiresAt.After(challenge.CreatedAt) || challenge.ConsumedAt != nil {
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
+	}
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO wallet_challenges (id, address, nonce, message, expires_at, consumed_at, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -3497,8 +3831,30 @@ func (s *Store) CreateWalletChallenge(ctx context.Context, challenge domain.Wall
 	return challenge, nil
 }
 
+// walletChallengeValidAt1025 rejects malformed persisted records and challenges
+// whose creation instant is in the future. The caller clock cannot override
+// the server clock; both must be inside the challenge validity interval.
+func walletChallengeValidAt1025(c domain.WalletChallenge, address common.Address, callerNow, serverNow time.Time) bool {
+	return strings.TrimSpace(c.ID) != "" && strings.TrimSpace(c.Nonce) != "" &&
+		strings.TrimSpace(c.Message) != "" && address != (common.Address{}) &&
+		c.Address == address && c.ConsumedAt == nil &&
+		!c.CreatedAt.IsZero() && !c.ExpiresAt.IsZero() &&
+		c.ExpiresAt.After(c.CreatedAt) &&
+		!callerNow.Before(c.CreatedAt) && callerNow.Before(c.ExpiresAt) &&
+		!serverNow.Before(c.CreatedAt) && serverNow.Before(c.ExpiresAt)
+}
+
 // GetWalletChallenge returns an unexpired, unconsumed challenge without consuming it.
 func (s *Store) GetWalletChallenge(ctx context.Context, id string, address common.Address, now time.Time) (domain.WalletChallenge, error) {
+	if s == nil || s.db == nil {
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
+	}
+	if ctx == nil {
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.WalletChallenge{}, err
+	}
 	var c domain.WalletChallenge
 	var addressText, expiresAt, consumedAt, createdAt string
 	err := s.db.QueryRowContext(ctx, `
@@ -3531,7 +3887,10 @@ func (s *Store) GetWalletChallenge(ctx context.Context, id string, address commo
 		}
 		c.ConsumedAt = &t
 	}
-	if c.Address != address || c.ConsumedAt != nil || !now.UTC().Before(c.ExpiresAt) {
+	if err := ctx.Err(); err != nil {
+		return domain.WalletChallenge{}, err
+	}
+	if !walletChallengeValidAt1025(c, address, now.UTC(), time.Now().UTC()) {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
 	return c, nil
@@ -3539,6 +3898,12 @@ func (s *Store) GetWalletChallenge(ctx context.Context, id string, address commo
 
 // ConsumeWalletChallenge atomically marks an unexpired challenge as consumed.
 func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address common.Address, now time.Time) (domain.WalletChallenge, error) {
+	if s == nil || s.db == nil || ctx == nil {
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.WalletChallenge{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.WalletChallenge{}, err
@@ -3577,15 +3942,16 @@ func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address c
 		}
 		c.ConsumedAt = &t
 	}
-	if c.Address != address || c.ConsumedAt != nil || !now.UTC().Before(c.ExpiresAt) {
+	if !walletChallengeValidAt1025(c, address, now.UTC(), time.Now().UTC()) {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
-	consumed := now.UTC()
+	// Persist the actual consumption instant, not a caller-controlled timestamp.
+	consumed := time.Now().UTC()
 	res, err := tx.ExecContext(ctx, `
 		UPDATE wallet_challenges
 		SET consumed_at = ?
 		WHERE id = ? AND consumed_at IS NULL AND expires_at > ?
-	`, formatTime(consumed), c.ID, formatTime(now.UTC()))
+	`, formatTime(consumed), c.ID, formatTime(consumed))
 	if err != nil {
 		return domain.WalletChallenge{}, err
 	}
@@ -3594,6 +3960,14 @@ func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address c
 		return domain.WalletChallenge{}, err
 	}
 	if n != 1 {
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
+	}
+	// The caller timestamp is not proof of current validity: a delayed
+	// transaction must not consume an already-expired wallet challenge.
+	if err := ctx.Err(); err != nil {
+		return domain.WalletChallenge{}, err
+	}
+	if !time.Now().UTC().Before(c.ExpiresAt) {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
 	if err := tx.Commit(); err != nil {
@@ -3623,6 +3997,17 @@ func (s *Store) CreateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 // CreateFaucetTokenWithAudit commits the catalog insertion and admin audit
 // together. An audit failure cannot leave an unaudited catalog token behind.
 func (s *Store) CreateFaucetTokenWithAudit(ctx context.Context, token domain.FaucetTokenCatalogEntry, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	// A privileged catalog mutation must have a live context and attributable operator.
+	if s == nil || s.db == nil || ctx == nil {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("token audit requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("token audit actor required")
+	}
 	if token.CreatedAt.IsZero() {
 		token.CreatedAt = time.Now().UTC()
 	}
@@ -3642,10 +4027,17 @@ func (s *Store) CreateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, fmt.Errorf("token create audit: %w", err)
 	}
+	persisted, err := scanFaucetToken(tx.QueryRowContext(ctx, `SELECT id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at FROM faucet_tokens WHERE id = ?`, strings.TrimSpace(token.ID)))
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
 	if err = tx.Commit(); err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
-	return s.GetFaucetToken(ctx, token.ID)
+	return persisted, nil
 }
 
 // autoApprovedTokenActivationBlocked checks the durable registration decision,
@@ -3719,6 +4111,17 @@ func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 
 // UpdateFaucetTokenWithAudit commits a token mutation and its audit entry together.
 func (s *Store) UpdateFaucetTokenWithAudit(ctx context.Context, token domain.FaucetTokenCatalogEntry, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	// A privileged catalog mutation must have a live context and attributable operator.
+	if s == nil || s.db == nil || ctx == nil {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("token audit requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("token audit actor required")
+	}
 	if token.Enabled {
 		blocked, err := s.autoApprovedTokenActivationBlocked(ctx, token.ID)
 		if err != nil {
@@ -3783,13 +4186,17 @@ func (s *Store) UpdateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, fmt.Errorf("token update audit: %w", err)
 	}
+	persisted, err := scanFaucetToken(tx.QueryRowContext(ctx, `SELECT id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at FROM faucet_tokens WHERE id = ?`, strings.TrimSpace(token.ID)))
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
 	if err := ctx.Err(); err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
-	return s.GetFaucetToken(ctx, token.ID)
+	return persisted, nil
 }
 
 func (s *Store) GetFaucetToken(ctx context.Context, id string) (domain.FaucetTokenCatalogEntry, error) {
@@ -3848,6 +4255,13 @@ func (s *Store) ListFaucetTokens(ctx context.Context, includeDisabled bool, limi
 }
 
 func (s *Store) SetFaucetTokenEnabled(ctx context.Context, id string, enabled bool) error {
+	if err := s.requireAuditWriteContext844(ctx); err != nil {
+		return err
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return ErrNotFound
+	}
 	if enabled {
 		blocked, err := s.autoApprovedTokenActivationBlocked(ctx, id)
 		if err != nil {
@@ -3882,11 +4296,44 @@ func (s *Store) SetFaucetTokenEnabled(ctx context.Context, id string, enabled bo
 }
 
 func (s *Store) DeleteFaucetToken(ctx context.Context, id string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM faucet_tokens WHERE id = ?`, strings.TrimSpace(id))
-	return err
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return err
+	}
+	if strings.TrimSpace(id) == "" {
+		return ErrNotFound
+	}
+	res, err := s.db.ExecContext(ctx, `DELETE FROM faucet_tokens WHERE id = ? AND NOT EXISTS (SELECT 1 FROM admin_audit_logs WHERE action = 'token_create' AND target = faucet_tokens.id) AND NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id)`, strings.TrimSpace(id))
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *Store) CreateTokenRegistration(ctx context.Context, registration domain.FaucetTokenRegistration) (domain.FaucetTokenRegistration, error) {
+	if s == nil || s.db == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("registration store unavailable")
+	}
+	if ctx == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("registration context unavailable")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	// Only an audited atomic review may transition a pending submission.
+	// Verified on-chain registration uses its separate evidence-checked writer.
+	if registration.Status != domain.TokenRegistrationPending {
+		return domain.FaucetTokenRegistration{}, errors.New("direct registration creation requires pending status")
+	}
+	if strings.TrimSpace(registration.ID) == "" || strings.TrimSpace(registration.TokenID) == "" {
+		return domain.FaucetTokenRegistration{}, errors.New("registration id and token id required")
+	}
 	if registration.CreatedAt.IsZero() {
 		registration.CreatedAt = time.Now().UTC()
 	}
@@ -3910,7 +4357,7 @@ func consumeRegistrationChallengeTx(ctx context.Context, tx *sql.Tx, reg domain.
 	if strings.TrimSpace(reg.WalletChallengeID) == "" || reg.OwnerAddress == (common.Address{}) {
 		return domain.ErrWalletChallengeInvalid
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL AND expires_at > ?`, formatTime(now.UTC()), strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex(), formatTime(now.UTC()))
+	result, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL AND julianday(expires_at) > julianday(?) AND julianday(expires_at) > julianday(?) AND julianday(created_at) <= julianday(?) AND julianday(created_at) <= julianday(?) AND length(trim(nonce)) > 0 AND length(trim(message)) > 0`, formatTime(time.Now().UTC()), strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex(), formatTime(time.Now().UTC()), formatTime(now.UTC()), formatTime(now.UTC()), formatTime(time.Now().UTC()))
 	if err != nil {
 		return err
 	}
@@ -3922,6 +4369,30 @@ func consumeRegistrationChallengeTx(ctx context.Context, tx *sql.Tx, reg domain.
 		return domain.ErrWalletChallengeInvalid
 	}
 	return nil
+}
+
+// validateConsumedChallengeAtCommit1019 prevents an expired wallet signature
+// challenge from authorizing a registration after a slow SQLite transaction.
+// The caller-supplied challenge timestamp is only suitable for the initial
+// consumption check; commit authority uses the actual current time.
+func validateConsumedChallengeAtCommit1019(ctx context.Context, tx *sql.Tx, reg domain.FaucetTokenRegistration) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	var expiry, created string
+	err := tx.QueryRowContext(ctx, `SELECT expires_at, created_at FROM wallet_challenges WHERE id = ? AND address = ? AND consumed_at IS NOT NULL AND length(trim(nonce)) > 0 AND length(trim(message)) > 0`, strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex()).Scan(&expiry, &created)
+	if err != nil {
+		return domain.ErrWalletChallengeInvalid
+	}
+	until, err := parseTime(expiry)
+	if err != nil {
+		return domain.ErrWalletChallengeInvalid
+	}
+	from, err := parseTime(created)
+	if err != nil || from.IsZero() || !until.After(from) || time.Now().Before(from) || !time.Now().Before(until) {
+		return domain.ErrWalletChallengeInvalid
+	}
+	return ctx.Err()
 }
 
 // CreateTokenRegistrationWithChallenge atomically consumes the verified wallet
@@ -3965,6 +4436,11 @@ func (s *Store) createTokenRegistrationWithAudit(ctx context.Context, registrati
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, fmt.Errorf("append registration audit: %w", err)
 	}
+	if challengeNow != nil {
+		if err := validateConsumedChallengeAtCommit1019(ctx, tx, registration); err != nil {
+			return domain.FaucetTokenRegistration{}, err
+		}
+	}
 	if err = tx.Commit(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
@@ -3983,11 +4459,24 @@ func (s *Store) CreateVerifiedTokenRegistration(ctx context.Context, reg domain.
 }
 
 func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.FaucetTokenRegistration, evidence chain.AuthorityEvidence, challengeNow *time.Time) (domain.FaucetTokenRegistration, error) {
+	// This privileged, auto-approval path must fail closed before touching a
+	// database handle, including a typed-nil Store or a nil/cancelled context.
+	// In particular, do not let a nil context reach database/sql's BeginTx.
+	if s == nil || s.db == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("verified registration requires sqlite store")
+	}
+	if ctx == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("verified registration requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	if reg.Type != domain.TokenTypeERC20 || reg.Status != domain.TokenRegistrationPending ||
 		reg.OwnerAddress != evidence.Signer || reg.OwnerAddress != evidence.Owner ||
 		reg.Address != evidence.Contract || reg.Symbol != evidence.Symbol || reg.Name != evidence.Name ||
 		reg.Decimals != int(evidence.Decimals) || (evidence.Mechanism != "owner()" && !validAuthorityRoleMechanism(evidence.Mechanism)) || evidence.ChainID <= 0 ||
 		reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || evidence.VerifiedAt.IsZero() ||
+		evidence.Block == 0 || evidence.BlockHash == (common.Hash{}) ||
 		(reg.DailyBudgetWei != nil && reg.DailyBudgetWei.Sign() < 0) ||
 		reg.Decimals < 0 || reg.Decimals > 36 {
 		return domain.FaucetTokenRegistration{}, errors.New("invalid verified token registration")
@@ -4037,7 +4526,9 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
-	detail := fmt.Sprintf("token=%s chain=%d block=%d contract=%s owner=%s mechanism=%s name=%q symbol=%q decimals=%d verified_at=%s", reg.TokenID, evidence.ChainID, evidence.Block, evidence.Contract.Hex(), evidence.Owner.Hex(), evidence.Mechanism, evidence.Name, evidence.Symbol, evidence.Decimals, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
+	// Preserve the canonical block identity in the durable audit record. A block
+	// number alone cannot distinguish competing forks at the same height.
+	detail := fmt.Sprintf("token=%s chain=%d block=%d block_hash=%s contract=%s owner=%s mechanism=%s name=%q symbol=%q decimals=%d verified_at=%s", reg.TokenID, evidence.ChainID, evidence.Block, evidence.BlockHash.Hex(), evidence.Contract.Hex(), evidence.Owner.Hex(), evidence.Mechanism, evidence.Name, evidence.Symbol, evidence.Decimals, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_registration_auto_approved", reg.OwnerAddress.Hex(), reg.ID, detail, reg.UpdatedAt.Format(time.RFC3339))
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
@@ -4049,6 +4540,14 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 	}
 	if age := time.Since(evidence.VerifiedAt); age < -30*time.Second || age > 2*time.Minute {
 		return domain.FaucetTokenRegistration{}, errors.New("stale verified token authority evidence before commit")
+	}
+	if challengeNow != nil {
+		if err := validateConsumedChallengeAtCommit1019(ctx, tx, reg); err != nil {
+			return domain.FaucetTokenRegistration{}, err
+		}
+	}
+	if err = ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
 	}
 	if err = tx.Commit(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
@@ -4092,23 +4591,41 @@ func (s *Store) ListTokenRegistrations(ctx context.Context, status domain.TokenR
 	return out, rows.Err()
 }
 
+// SetTokenRegistrationStatus must not bypass the audited, transactional review
+// path. In particular, a direct status flip cannot create a token, enforce
+// pending-only transitions, or durably record the reviewing operator.
 func (s *Store) SetTokenRegistrationStatus(ctx context.Context, id string, status domain.TokenRegistrationStatus, reason string) (domain.FaucetTokenRegistration, error) {
-	res, err := s.db.ExecContext(ctx, `UPDATE token_registrations SET status = ?, reason = ?, updated_at = ? WHERE id = ?`, string(status), strings.TrimSpace(reason), formatTime(time.Now().UTC()), strings.TrimSpace(id))
-	if err != nil {
-		return domain.FaucetTokenRegistration{}, err
-	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return domain.FaucetTokenRegistration{}, ErrNotFound
-	}
-	return s.GetTokenRegistration(ctx, id)
+	return domain.FaucetTokenRegistration{}, errors.New("direct registration status updates are disabled; use ReviewTokenRegistrationAtomic")
 }
 
 // ReviewTokenRegistrationAtomic applies a registration decision, optional token creation,
 // and its durable audit in one SQLite transaction. No partial approval is visible.
 func (s *Store) ReviewTokenRegistrationAtomic(ctx context.Context, id string, status domain.TokenRegistrationStatus, reason, actor string, now time.Time) (domain.FaucetTokenRegistration, error) {
+	if s == nil || s.db == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("registration review store unavailable")
+	}
+	if ctx == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("registration review context unavailable")
+	}
+	if strings.TrimSpace(id) == "" {
+		return domain.FaucetTokenRegistration{}, errors.New("registration review id required")
+	}
 	if status != domain.TokenRegistrationApproved && status != domain.TokenRegistrationRejected {
 		return domain.FaucetTokenRegistration{}, fmt.Errorf("invalid registration status: %s", status)
+	}
+	// Decisions must have a durable operator identity and a valid event time.
+	// An empty actor would otherwise create an unactionable audit trail.
+	actor = strings.TrimSpace(actor)
+	if actor == "" || now.IsZero() {
+		return domain.FaucetTokenRegistration{}, errors.New("registration review requires actor and timestamp")
+	}
+	// Never accept a caller-provided future event time as proof that a
+	// persisted registration is already eligible for review.
+	if now.After(time.Now().UTC().Add(2 * time.Minute)) {
+		return domain.FaucetTokenRegistration{}, errors.New("registration review timestamp is in the future")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -4136,8 +4653,41 @@ func (s *Store) ReviewTokenRegistrationAtomic(ctx context.Context, id string, st
 	if common.IsHexAddress(owner) {
 		reg.OwnerAddress = common.HexToAddress(owner)
 	}
-	reg.AmountWei, _ = new(big.Int).SetString(amount, 10)
-	reg.DailyBudgetWei, _ = new(big.Int).SetString(budget, 10)
+	var amountOK, budgetOK bool
+	reg.AmountWei, amountOK = new(big.Int).SetString(amount, 10)
+	if budget == "" {
+		reg.DailyBudgetWei = nil
+		budgetOK = true
+	} else {
+		reg.DailyBudgetWei, budgetOK = new(big.Int).SetString(budget, 10)
+	}
+	// A malformed persisted registration must never be promoted into an
+	// enabled faucet token. Rejection remains possible for operator cleanup.
+	// Validate the raw persisted address and timestamps rather than relying
+	// on HexToAddress, which silently maps malformed values to zero.
+	createdAt, createdErr := parseTime(created)
+	updatedAt, updatedErr := parseTime(updated)
+	validHistory := createdErr == nil && updatedErr == nil && !createdAt.IsZero() &&
+		!updatedAt.IsZero() && !updatedAt.Before(createdAt) && !createdAt.After(now) && !updatedAt.After(now)
+	// Approval must not normalize malformed identifiers or monetary encodings
+	// that were inserted by an older writer or modified outside this API.
+	validIdentity := reg.TokenID == strings.TrimSpace(reg.TokenID) && strings.TrimSpace(reg.TokenID) != "" &&
+		reg.Symbol == strings.TrimSpace(reg.Symbol) && strings.TrimSpace(reg.Symbol) != "" &&
+		reg.Name == strings.TrimSpace(reg.Name) && strings.TrimSpace(reg.Name) != "" &&
+		reg.ID == strings.TrimSpace(reg.ID) && strings.TrimSpace(reg.ID) != ""
+	validAmounts := amountOK && reg.AmountWei != nil && reg.AmountWei.Sign() > 0 && reg.AmountWei.String() == amount &&
+		budgetOK && (reg.DailyBudgetWei == nil || (reg.DailyBudgetWei.Sign() >= 0 && reg.DailyBudgetWei.String() == budget))
+	validAddresses := common.IsHexAddress(owner) && common.HexToAddress(owner) != (common.Address{}) &&
+		(reg.Type != domain.TokenTypeERC20 || (common.IsHexAddress(addr) && common.HexToAddress(addr) != (common.Address{}))) &&
+		(reg.Type != domain.TokenTypeNative || addr == "" || (common.IsHexAddress(addr) && common.HexToAddress(addr) == (common.Address{})))
+	if status == domain.TokenRegistrationApproved &&
+		(!validHistory || !validAddresses || !validIdentity || !validAmounts ||
+			reg.TokenID == "" || reg.Symbol == "" || reg.Name == "" ||
+			reg.OwnerAddress == (common.Address{}) || reg.Decimals < 0 || reg.Decimals > 36 ||
+			(reg.Type != domain.TokenTypeNative && reg.Type != domain.TokenTypeERC20) ||
+			(reg.Type == domain.TokenTypeERC20 && reg.Address == (common.Address{}))) {
+		return domain.FaucetTokenRegistration{}, errors.New("invalid persisted token registration for approval")
+	}
 	if status == domain.TokenRegistrationApproved {
 		_, err = tx.ExecContext(ctx, `INSERT INTO faucet_tokens (id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'wallet_registration', '', ?, ?)`, reg.TokenID, reg.Symbol, reg.Name, typ, addr, reg.Decimals, amount, budget, owner, formatTime(now), formatTime(now))
 		if err != nil {
@@ -4160,6 +4710,9 @@ func (s *Store) ReviewTokenRegistrationAtomic(ctx context.Context, id string, st
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
+	if err = ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	if err = tx.Commit(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
@@ -4167,8 +4720,30 @@ func (s *Store) ReviewTokenRegistrationAtomic(ctx context.Context, id string, st
 }
 
 func (s *Store) DeleteTokenRegistration(ctx context.Context, id string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM token_registrations WHERE id = ?`, strings.TrimSpace(id))
-	return err
+	if s == nil || s.db == nil {
+		return errors.New("registration store unavailable")
+	}
+	if ctx == nil {
+		return errors.New("registration context unavailable")
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return errors.New("registration id required")
+	}
+	// This operation exists for rollback of pending submissions only.
+	// Approved/rejected decisions must retain their audit provenance.
+	result, err := s.db.ExecContext(ctx, `DELETE FROM token_registrations WHERE id = ? AND status = 'pending'`, id)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 type faucetTokenScanner interface{ Scan(dest ...any) error }

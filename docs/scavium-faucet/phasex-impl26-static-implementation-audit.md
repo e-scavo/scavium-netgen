@@ -3574,3 +3574,223 @@ Added final context checks immediately before committing `AdminRetryClaimWithAud
 - Iter1004: solo prompt maestro, handoff, material histórico recuperado, auditoría y verificador documental; no se afirma nueva funcionalidad.
 - Pendiente: stress repetido bajo race, heartbeat/fence bajo contención, E2E simulado y aceptación X.1–X.7; EVM real diferido. Estimación histórica PhaseX 82%, no certificada.
 - Entorno Go 1.23.2 y dependencias offline del proyecto: `scavium-go123-dependencies-impl26-v2.zip` (166 módulos según usuario); buscar en Fuentes, verificar bytes/extracción, preparar proxy local y pruebas `GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`; no regenerar ni mezclar ZIPs.
+
+## Iteration 1006 — offline fence retry boundary verification
+
+Added `reconciliation_fence_retry_iter1006_test.go` to verify cancel-after-BUSY, timeout-after-callback-success, and terminal stale-fence errors. Retains iter1005 expiry boundary regression. Focused Go 1.23.2 offline tests PASS once and repeated three times; focused race build interrupted by execution limit, not PASS. No runtime modification or EVM real-network test. Remaining PhaseX acceptance unchanged.
+
+### Iter1007 - dos handles SQLite y transferencia de fence
+
+Se agregaron pruebas de adquisicion, renovacion, liberacion, transferencia y cancelacion sobre dos handles SQLite del mismo archivo. PASS local normal focalizado con `-count=5` (incluye 795); race interrumpida por limite externo, no PASS. No hay cambios productivos ni aceptacion EVM. Pendientes y porcentajes se mantienen sin cambio.
+
+### Iter1008 - integración del heartbeat ante contención SQLite
+
+Dos pruebas de integración con RPC simulado y segundo handle SQLite: pérdida del heartbeat cancela RPC y preserva claim firmado sin retransmisión; contención breve permite renovación y finalización. `go test -count=3` focalizado PASS. Suite global y race interrumpidas por límite de ejecución; no se atribuye PASS. Sin cambio de runtime ni pruebas EVM reales. Porcentajes históricos sin modificación.
+
+## Iter1009 — heartbeat + finality (cobertura, no cierre productivo)
+
+Se añadió `reconciliation_renewing_finality_iter1009_test.go`: prueba rechazo de regresión de altura canónica bajo reconciliación con renovación de lease, posterior confirmación estable con prueba durable única, ausencia de rebroadcast y cancelación antes de adquisición. PASS focalizado count=2 y combinado count=3 con Go 1.23.2 offline; race interrumpido, global no ejecutado. Sin cambios productivos. Pendientes X.5/X.7 y aceptación X.1–X.7 sin cambio porcentual.
+
+## Iteración 1010 — handoff tras cancelación
+
+Regresión de cuatro operadores cancelados y transferencias sucesivas con el API de reconciliación renovable, preservación de journal pendiente, ausencia de rebroadcast y resolución final única. Pruebas focalizadas normales PASS (`-count=3` y `-count=2`); race interrumpido y suite global no ejecutada. Sin modificación productiva ni incremento certificado de avance. Ver `impl26-iter1010-operator-handoff-audit.md`.
+
+## Iter1011 — X.7 authority network drift (2026-11-19)
+
+Production change: `internal/chain/token_authority.go` now rechecks trusted RPC ChainID and final confirmation depth before returning successful Ownable/AccessControl evidence. This closes a gap where the trusted endpoint could drift between initial snapshot selection and authority result. Owner and role regressions verify rejection on chain drift/head regression and acceptance on stable/advanced head. Existing fallback snapshot test now permits a final head check while asserting all contract calls remain at the original block. Local chain normal and race PASS; build PASS; global suite interrupted; EVM integration deferred. See `impl26-iter1011-authority-network-drift.md`. Global PhaseX percentage remains historical 82%, not recertified.
+
+
+## Iter1012 — Canonical block hash verification
+
+Owner and AccessControl authority now bind a confirmed header hash and compare it after successful authorization; mismatched hashes, malformed headers and cancellation fail closed. `AuthorityReader` gains `HeaderByNumber`; existing production ethclient supports it. Mock implementations updated. Chain tests x5 and race PASS; targeted activation x2 PASS; full suite interrupted. See `impl26-iter1012-canonical-authority.md`.
+
+
+## Iter1012 — Canonical block hash verification
+
+Owner and AccessControl authority now bind a confirmed header hash and compare it after successful authorization; mismatched hashes, malformed headers and cancellation fail closed. `AuthorityReader` gains `HeaderByNumber`; existing production ethclient supports it. Mock implementations updated. Chain tests x5 and race PASS; targeted activation x2 PASS; full suite interrupted. See `impl26-iter1012-canonical-authority.md`.
+
+## Iteration 1013 — AccessControl canonical verification and evidence timestamp
+
+The existing 1012 pinned block hash check is now regression-tested for positive role authorization and for the Ownable-to-role fallback path. Positive `VerifiedAt` is assigned only after the final canonical/network recheck. Normal chain package repeated tests and race passed locally; faucet and httpapi tests and faucet build passed. Global suite was interrupted and must not be counted as PASS. EVM live validation remains deferred. No change to the historical 82% PhaseX estimate.
+
+## Iteration 1014 — Canonical authority audit persistence
+
+The SQLite verified ERC20 auto-approval audit now includes the pinned `AuthorityEvidence.BlockHash` alongside its block height. Added a regression proving the hash survives atomic registration/audit persistence. Targeted SQLite tests x5, targeted race, chain/faucet/httpapi package suites, and faucet build PASS locally; global suite and full SQLite suite not executed. No change to the historical PhaseX 82% estimate; real EVM tests deferred. See `impl26-iter1014-canonical-audit.md`.
+
+## Iteration 1015 — activation canonical evidence gate
+
+Activation commit validation now requires nonzero chain, block number and canonical block hash; token/campaign activation audits persist that hash. Focused SQLite normal and race tests PASS; global suite not certified. See `impl26-iter1015-activation-canonical-gate.md`. Historical global PhaseX 82%/18% remains unchanged.
+
+
+## Iteration 1016 — X.7 canonical identity at verified registration commit
+
+Production correction: `Store.createVerifiedTokenRegistration` now rejects authority evidence lacking a positive confirmed block height or a nonzero canonical block hash, matching the stricter activation boundary. Previous behavior accepted such evidence and wrote a success audit with a zero block hash. Regression tests assert no registration, token, or approval audit persists on rejection. Historical valid test fixtures were updated to provide canonical hashes. The HTTP integration fixture was corrected after the first broader run exposed its missing hash. Focused SQLite regressions and chain/faucet/httpapi suites passed locally; the complete SQLite suite and global suite have not completed. No real EVM operations were performed. This is not full PhaseX.7 acceptance.
+
+### Iteration 1017 — campaign expiration before activation commit
+
+Productive correction: `RevalidateAndEnableCampaign` now rejects an expiration or invalid schedule at the final SQLite commit boundary after the audit write, rolling back the transaction on failure. Added deterministic schedule boundary regression, focused repeated tests, race validation and verifier `scripts/verify-impl26-iter1017.sh`. Full suite remains pending; global PhaseX completion estimate unchanged.
+
+### Iteration 1018 — verified registration preflight (implementation 26)
+
+Productive fail-closed correction: `createVerifiedTokenRegistration` checks store and context availability/cancellation before attempting automatic verified registration. Added regression coverage for typed-nil/zero stores, nil context, and cancelled context with no persisted side effects. Local targeted tests, related packages and targeted race PASS. Global acceptance remains pending; no real EVM test performed. The historical 82% PhaseX completion estimate is unchanged pending comprehensive acceptance.
+
+## Iteration 1019 — wallet challenge commit-boundary expiry
+- Fixed challenge consumption that could be committed after expiry using a historical caller timestamp. Both ordinary and auto-approved registration paths now check the durable challenge expiry against the actual clock before commit, rolling back on expiry.
+- Added `verified_challenge_commit_iter1019_test.go`, `verify-impl26-iter1019.sh`, and dedicated audit.
+- Focal five-pass and race tests PASS; related registration and chain/faucet/httpapi PASS. Broad SQLite/global suites remain unverified; EVM tests deferred.
+
+## Iteration 1020 — claim wallet challenge expiry at commit
+Productive fix: claim wallet writer now revalidates persisted challenge expiry on its pinned SQLite transaction immediately before commit, rejecting historical caller timestamps and rolling back claim/challenge consumption. Added `claim_challenge_commit_iter1020_test.go`, verifier and dedicated audit. Focal tests (5x), related tests (3x), chain/faucet/httpapi and focal race PASS. Full SQLite attempted but timed out; not certified. PhaseX estimate unchanged (82% complete / 18% pending).
+
+### Iteration 1021 — standalone wallet challenge consumption
+
+The standalone `ConsumeWalletChallenge` transaction now rechecks challenge expiry using the actual clock immediately before commit, preventing stale caller timestamps from consuming an expired challenge. Regression tests cover rollback, successful fresh consumption and replay; the historical fixed-time positive fixture was updated. Focused normal/race and chain/faucet/httpapi tests passed locally. Full SQLite suite was attempted but timed out and remains uncertified. EVM testing remains deferred.
+
+### Iteration 1022 — wallet challenge read-time expiry
+
+Productive fail-closed fix: `GetWalletChallenge` now requires real UTC clock validity in addition to the supplied verification timestamp, preventing a historical caller clock from exposing an expired challenge as valid. Nil store/context and cancellation are handled before SQLite access. New regression tests and repeated focal/related normal tests, focal race, and Faucet build PASS. Full SQLite/global suites remain unverified; no real EVM tests performed. Historic PhaseX estimate remains 82% / 18% pending.
+
+### Iteration 1023 — wallet challenge entry and actual consumption clock
+
+Productive corrections: Create/Consume fail closed for nil stores/contexts and canceled operations, Get rechecks cancellation before returning positive evidence, and Consume persists the actual UTC consumption instant rather than caller-controlled time. Regression covers all entry guards, rollback/no writes and durable timestamps. Five-pass focal, two-pass related, race, chain/faucet/httpapi and build PASS. Full SQLite/global suites remain uncertified; EVM tests deferred. Historic PhaseX estimate 82% / 18%.
+
+### Iter1024 — Wallet challenge creation contract
+
+The SQLite creation boundary now rejects blank challenge identity/proof fields,
+zero wallet address, missing/non-increasing validity timestamps and pre-consumed
+records without persistence. Regression `TestWalletChallenge1024RejectsMalformedCreationWithoutWrites`
+covers nine negative cases and a valid round trip. Focused and adjacent tests,
+focused race, chain/faucet/httpapi suites and Faucet build passed locally.
+Full SQLite/global acceptance remains pending; no real EVM validation.
+
+### Iteration 1025 — wallet challenge temporal and persisted-row validity
+
+Added shared fail-closed validity checks to wallet challenge read and consume, rejecting future-created challenges and malformed persisted fields, including caller-clock manipulation. Regression `wallet_challenge_validity_iter1025_test.go` and `scripts/verify-impl26-iter1025.sh`; see `impl26-iter1025-wallet-challenge-validity-audit.md`. PhaseX global completion estimate unchanged at 82% pending integral acceptance.
+
+### Iteration 1026 — transactional wallet challenge validity
+
+The claim and both token registration writers now enforce persisted challenge creation/expiration windows, nonblank nonce/message, and server-time consumption at the SQLite write boundary; commit guards reject malformed or future-dated records. SQLite `julianday` comparisons avoid RFC3339Nano lexical precision errors. Five repeated focused runs, focused race, chain/faucet/httpapi suites, and complete SQLite suite passed locally. Global `./...` and real EVM verification remain pending. See `impl26-iter1026-wallet-transaction-contract.md`.
+
+## Iter1027 — delegated bytecode and PUSH0 minimal proxy guard
+
+Added productive fail-closed rejection for EIP-7702 delegation code and PUSH0 minimal proxy runtime patterns in the shared ERC20 authority base, with owner/role/combined-policy regression coverage. Five `chain` runs and one `chain -race` run passed; faucet/httpapi passed. SQLite full test was attempted but timed out; no global certification or live EVM test. See `impl26-iter1027-delegation-proxy-audit.md`. PhaseX overall completion remains historical estimate 82%; no rollout recommendation.
+
+### Iter1028 — authority bytecode bounds
+- Production: reject oversized EIP-170 runtime code and malformed/truncated EIP-7702 delegation prefix on all authority paths; manual review.
+- Regression and verification: see `impl26-iter1028-authority-bytecode-audit.md`.
+
+### Iteration 1029 - ERC-1822 / legacy UUPS proxy slots
+- PhaseX.7 productive guard: reject nonzero ERC-1822 `PROXIABLE` and legacy EIP-1967 rollback storage at confirmed block, fail closed for malformed responses.
+- New tests cover Ownable, AccessControl, combined policy, and zero-slot positive compatibility.
+- `chain` 5x and `chain -race` PASS; global test timed out (not certified). No real EVM calls.
+- Remaining: full proxy architecture acceptance, X.1-X.7, SQLite multiprocess/finality, global and race suites. Overall historical 82% only.
+
+## Iter1030 — X.7 RPC code consistency
+
+- Base 1004 + incremental 1029; se incorporo relectura de runtime bytecode al bloque confirmado en rutas Ownable, AccessControl y combinada. Rechaza deriva, ausencia de codigo y error RPC sin emitir evidencia positiva.
+- Regresiones `token_authority_code_consistency_iter1030_test.go`: PASS (cinco repeticiones `chain`, tres adicionales y race focalizado).
+- Suite global intentada pero no certificada: interrumpida por limite externo. Sin pruebas EVM reales. Detalles en `impl26-iter1030-authority-code-consistency-audit.md`.
+
+## Iter1031 — X.7 final proxy and authority revalidation
+
+- Recheck all five guarded proxy storage slots at pinned block after positive authority checks; fail closed on populated/malformed/error RPC responses.
+- Recheck owner() or allowlisted AccessControl role before returning authority evidence, including combined-policy paths.
+- New regression coverage: proxy slot drift across owner/role/combined, malformed/error RPC, owner drift. Adjusted role test expectation to account for the second proof.
+- `chain` 5x, `chain -race`, `faucet`, `httpapi`: PASS. Global and SQLite full suites not certified this iteration. Historical PhaseX 82% complete / 18% pending; not ready to apply.
+
+## Iteration 1032 — ERC20 metadata recheck
+
+Added final name/symbol/decimals consistency verification before positive X.7 authority evidence in all three policy paths. Added regression cases for drift and RPC failures. Chain package five repetitions, chain race, faucet and httpapi passed locally. Global/SQLite/live-chain acceptance not certified; implementation 26 unchanged.
+
+
+## Iter1033 — Registration review transition integrity
+
+- Direct SetTokenRegistrationStatus is disabled to prevent unaudited approval/rejection outside the atomic review.
+- ReviewTokenRegistrationAtomic validates persisted financial, identity, type and ERC20 address fields before approval, while permitting rejection of corrupt requests for operator cleanup.
+- New regression: registration_review_integrity_iter1033_test.go. Five focused repetitions PASS; chain/httpapi PASS. Broader suites attempted but timed out, not certified.
+- X.7 transitions, multiprocess recovery and global acceptance remain open.
+
+### Iteration 1034 — campaign write schedule enforcement
+
+See `impl26-iter1034-campaign-schedule-audit.md`. Added shared validation across four campaign create/update paths and atomic time-window guard on direct enable. Regression tests PASS; global and full SQLite suites not certified.
+
+## Iteration 1035 — campaign commit-time and review provenance guards
+
+- ReviewTokenRegistrationAtomic rejects blank actor/zero timestamp and checks context before transaction and commit.
+- Four campaign create/update routes include SQLite-time expiration checks for enabled campaigns; pre-write checks remain.
+- New regression tests cover invalid review provenance, canceled context and expired campaign activation; five focused repetitions PASS.
+- chain/faucet/httpapi PASS; full SQLite suite timed out and global suite remains uncertified.
+- Completion percentages unchanged pending cross-phase acceptance.
+
+## Iteracion 1036 - revision transaccional de registros
+- La aprobacion comprueba integridad temporal de created_at/updated_at y direcciones raw persistidas antes de habilitar el token.
+- La cancelacion del contexto se comprueba antes de commit; se mantienen rechazos administrativos de registros corruptos.
+- Ver docs/scavium-faucet/impl26-iter1036-registration-history-audit.md para pruebas y limitaciones.
+
+### Iteration 1037 — registration lifecycle write boundaries
+
+The direct registration writer now accepts pending status only, preventing an unaudited terminal registration state. Review validates store/context, registration identifier and a future-dated caller review clock before beginning a transaction. Deletion is restricted to pending registrations to retain reviewed decision history; reviewed or absent records return ErrNotFound. Regression coverage is in `registration_lifecycle_iter1037_test.go`. Focused tests passed three repetitions. A wider multi-package test command timed out and is not certified. Global acceptance and live EVM remain pending; completion estimate unchanged pending comprehensive audit.
+
+### Iteration 1038 — registration canonicalization and campaign creation-history integrity
+
+- Approval rejects noncanonical persisted amount/budget encodings and whitespace-padded identifiers/metadata; malformed pending registrations remain rejectable for cleanup.
+- Direct campaign updates preserve the original persisted `created_at` and return the durable row rather than caller-forged metadata.
+- Focused tests passed three repetitions; chain and HTTP API passed. Broad test attempt exceeded execution limit; full SQLite/global suites remain uncertified.
+- See `impl26-iter1038-registration-campaign-integrity-audit.md`; completion estimate unchanged pending cross-phase acceptance.
+
+## Iteration 1039 — campaign audit and transactional return consistency
+- Require attributed actor, non-nil context and live store for audited campaign create/update.
+- Capture updated campaign snapshot inside transaction before commit rather than reading after commit.
+- New regression `campaign_audit_integrity_iter1039_test.go`; verification `scripts/verify-impl26-iter1039.sh`.
+- Focused regressions PASS (3 repetitions); expanded run timed out and is not certified.
+
+## Iteration 1040 — audited token catalog consistency
+
+Audited token catalog create/update now reject missing actor, unavailable store, nil/cancelled context, and return the exact persisted token snapshot from inside the audit transaction. Regression `TestTokenAuditBoundariesIter1040` passed five repetitions with adjacent token/catalog tests. An attempted campaign token-enabled SQL gate failed existing campaign fixtures and was fully reverted; this incompatibility is explicitly deferred. Full SQLite suite timed out and is not certified. Global completion remains a historical estimate of 82% pending 18%.
+
+## Iteration 1041 — catalog activation invariants
+
+Direct campaign enablement now checks that an existing catalog token is enabled in the same SQLite UPDATE. Direct token/campaign enablement rejects missing stores, contexts and identifiers. Focused regression group (3 repetitions), chain and admin suites passed. Full SQLite execution timed out and is not certified. See `impl26-iter1041-catalog-activation-guard-audit.md`.
+
+## Iteration 1042 — catalog activation consistency across campaign writes
+
+Direct and audited campaign create/update now atomically refuse enabling campaigns whose existing catalog token is disabled, matching iteration 1041 direct enablement. Native campaigns without a catalog row retain compatibility. Five focused repetitions and admin/chain/httpapi/faucet suites passed; full SQLite suite timed out and remains uncertified. See `impl26-iter1042-catalog-campaign-writes-audit.md`. Historical 82%/18% estimate unchanged.
+
+## Iteration 1043 — administrative rollback integrity
+
+Rollback-only direct deletes now reject previously audited campaign/token creation and tokens with dependent campaigns or registrations; token deletion reports missing rows explicitly. Lifecycle operations reject invalid contexts/stores. See `impl26-iter1043-lifecycle-rollback-audit.md`. Focused tests pass; expanded suite was interrupted and is not certified.
+
+## Iteration 1044 — authority identity and owner campaign transaction snapshots
+
+- Both verified activation paths bind positive evidence to the exact requested chain, contract and signer, and require a nonempty authority mechanism.
+- Owner campaign create/update return the campaign row read within their audit transaction, avoiding post-commit concurrency drift and caller-assumed persisted values.
+- New focused evidence identity regression and verification script. Focused SQLite regression PASS (3 repetitions); broader run timed out and is not certified.
+- PhaseX global remains an estimated 82% complete / 18% pending; no claim of acceptance closure or live EVM validation.
+
+## Iteration 1045 - invitation lifecycle and transactional audit
+- Invitation rollback deletion protects consumed/referenced invitations; direct invitation/allowlist routes validate store/context; audited invitation creation returns in-transaction persisted snapshot.
+- Regression: `invitation_lifecycle_iter1045_test.go`; focused verification 5x PASS. Global/race suites not certified.
+- Overall PhaseX remains historical estimate 82%; incremental not recommended for application yet.
+
+## Iteration 1046 — inventory reader preflight and direct campaign snapshot
+
+- Added nil-store, nil-context and cancelled-context guards on seven inventory/campaign read-write entry points.
+- Direct campaign update now reads the persisted row before committing its transaction, and checks authority within that same transaction on zero-row updates.
+- Regression coverage: `recovery_campaign_snapshot_iter1046_test.go`; verifier: `scripts/verify-impl26-iter1046.sh`.
+- Focused tests PASS; no global SQLite/race or EVM certification. Historical overall PhaseX completion estimate remains 82%.
+
+### Iteration 1047 — recovery evidence reader boundaries
+
+Five read-only recovery evidence entry points now reject nil SQLite stores, nil contexts, and pre-cancelled contexts before opening transactions. Regression coverage and five repeated focused verifier passes PASS. No claims of complete multi-process recovery, finality or global/race certification. See `impl26-iter1047-recovery-reader-boundaries.md`.
+
+## Iter1048 — administrative claim transitions fenced with reconciliation
+
+Direct and audited administrative retry/cancel now inspect the durable reconciliation fence and update claim state in the **same SQLite transaction**. This closes an unfenced administrative mutation lane during operator recovery. Active-lease, post-release, corrupt-fence and audit atomicity regression tests pass five repetitions. `admin`, `chain`, `httpapi`, `faucet` package tests pass. Full SQLite/global/race/EVM certification remains outstanding. See `impl26-iter1048-admin-claim-reconciliation-fence.md`.
+
+### Iteration 1049 — legacy claim status fencing
+
+`UpdateClaimStatus` previously allowed unrestricted status changes independent of payout/reconciliation state machines. It now only permits unsigned `received`/`queued` -> `rejected`, checks the reconciliation lease and signed history in the same SQLite transaction, and returns a pre-commit persisted snapshot. New cross-handle and corrupt-fence regression coverage passed five repetitions. Related SQLite queue/fence/admin tests and four non-SQLite package suites passed. Full SQLite/global/race/EVM certification remains outstanding. No change to historical overall 82% estimate.
+
+## Iteration 1050 — precise stranded recovery selection
+
+`ListStuckSending` no longer trusts SQLite `julianday` millisecond rounding to determine exact cutoff eligibility or oldest-first bounded results. It now validates full-precision persisted timestamps, sorts by exact time (ID tie-break), and rejects negative recovery ages. The existing signed-attempt exclusion remains in place. Focused regression and compatibility verification passed; this is not a certification of multiprocess recovery or reorg/finality. Global PhaseX completion remains an unrecertified historical estimate of 82%.

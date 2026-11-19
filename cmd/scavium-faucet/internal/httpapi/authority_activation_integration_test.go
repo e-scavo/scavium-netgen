@@ -18,6 +18,7 @@ import (
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
@@ -83,7 +84,7 @@ func TestVerifiedActivationHTTPWithSQLiteAndRPC(t *testing.T) {
 	owner := common.HexToAddress("0x1111111111111111111111111111111111111111")
 	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
 	reg := domain.FaucetTokenRegistration{ID: "http-reg", TokenID: "http-token", Symbol: "EXM", Name: "Example", Type: domain.TokenTypeERC20, Address: contract, Decimals: 18, AmountWei: big.NewInt(100), OwnerAddress: owner, Status: domain.TokenRegistrationPending, CreatedAt: now, UpdatedAt: now}
-	evidence := chain.AuthorityEvidence{ChainID: 31337, Block: 90, Contract: contract, Signer: owner, Owner: owner, Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now}
+	evidence := chain.AuthorityEvidence{ChainID: 31337, Block: 90, BlockHash: common.HexToHash("0x1016"), Contract: contract, Signer: owner, Owner: owner, Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now}
 	if _, err = store.CreateVerifiedTokenRegistration(ctx, reg, evidence); err != nil {
 		t.Fatal(err)
 	}
@@ -165,4 +166,8 @@ func TestVerifiedActivationHTTPWithSQLiteAndRPC(t *testing.T) {
 	if n := auditCount("campaign_enable_authority_revalidated"); n != 1 {
 		t.Fatalf("campaign success audit count=%d", n)
 	}
+}
+
+func (m httpAuthorityRPC) HeaderByNumber(_ context.Context, n *big.Int) (*types.Header, error) {
+	return &types.Header{Number: new(big.Int).Set(n)}, nil
 }

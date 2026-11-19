@@ -10,6 +10,7 @@ import (
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
@@ -18,6 +19,7 @@ import (
 type AuthorityReader interface {
 	ChainID(context.Context) (*big.Int, error)
 	BlockNumber(context.Context) (uint64, error)
+	HeaderByNumber(context.Context, *big.Int) (*types.Header, error)
 	CodeAt(context.Context, common.Address, *big.Int) ([]byte, error)
 	StorageAt(context.Context, common.Address, common.Hash, *big.Int) ([]byte, error)
 	CallContract(context.Context, ethereum.CallMsg, *big.Int) ([]byte, error)
@@ -33,7 +35,9 @@ type AuthorityEvidence struct {
 	Name       string
 	Symbol     string
 	Decimals   uint8
+	BlockHash  common.Hash
 	VerifiedAt time.Time
+	codeHash   common.Hash // pinned runtime code; never exported as authority evidence
 }
 
 // VerifyERC20Authority applies the operator's authority policy consistently.
@@ -51,10 +55,22 @@ func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int6
 	if ownerErr == nil {
 		base.Owner = owner
 		base.Mechanism = "owner()"
-		base.VerifiedAt = time.Now().UTC()
-		if err := ctx.Err(); err != nil {
+		if err := recheckAuthorityNetwork(ctx, rpc, chainID, base.Block, confirmations, base.BlockHash); err != nil {
 			return AuthorityEvidence{}, err
 		}
+		if err := recheckAuthorityCode(ctx, rpc, base, at); err != nil {
+			return AuthorityEvidence{}, err
+		}
+		if err := recheckAuthorityProxyStorage(ctx, rpc, base.Contract, at); err != nil {
+			return AuthorityEvidence{}, err
+		}
+		if err := recheckAuthorityMetadata(ctx, rpc, base, at); err != nil {
+			return AuthorityEvidence{}, err
+		}
+		if err := recheckAuthorityGrant(ctx, rpc, base, at, operatorRole); err != nil {
+			return AuthorityEvidence{}, err
+		}
+		base.VerifiedAt = time.Now().UTC()
 		return base, nil
 	}
 	if err := ctx.Err(); err != nil {
@@ -68,11 +84,186 @@ func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int6
 	}
 	base.Owner = signer
 	base.Mechanism = "access_control:" + operatorRole.Hex()
-	base.VerifiedAt = time.Now().UTC()
-	if err := ctx.Err(); err != nil {
+	if err := recheckAuthorityNetwork(ctx, rpc, chainID, base.Block, confirmations, base.BlockHash); err != nil {
 		return AuthorityEvidence{}, err
 	}
+	if err := recheckAuthorityCode(ctx, rpc, base, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	if err := recheckAuthorityProxyStorage(ctx, rpc, base.Contract, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	if err := recheckAuthorityMetadata(ctx, rpc, base, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	if err := recheckAuthorityGrant(ctx, rpc, base, at, operatorRole); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	base.VerifiedAt = time.Now().UTC()
 	return base, nil
+}
+
+// recheckAuthorityNetwork rejects RPC endpoint drift and head regression after
+// authority calls. A numeric block tag alone does not pin a chain snapshot.
+// The pinned header hash is rechecked after authority calls. This is a
+// point-in-time consistency guard, not a substitute for live-chain acceptance.
+func recheckAuthorityNetwork(ctx context.Context, rpc AuthorityReader, chainID int64, block, confirmations uint64, expected common.Hash) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	actual, err := rpc.ChainID(ctx)
+	if err != nil {
+		return fmt.Errorf("authority final chain id: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if actual == nil || !actual.IsInt64() || actual.Int64() != chainID {
+		return errors.New("authority RPC chain changed during verification")
+	}
+	head, err := rpc.BlockNumber(ctx)
+	if err != nil {
+		return fmt.Errorf("authority final block number: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if head < block || head-block < confirmations {
+		return errors.New("authority confirmation depth regressed during verification")
+	}
+	hash, err := authorityBlockHash(ctx, rpc, block)
+	if err != nil {
+		return fmt.Errorf("authority final canonical block: %w", err)
+	}
+	if hash != expected {
+		return errors.New("authority canonical block changed during verification")
+	}
+	return nil
+}
+
+// recheckAuthorityCode rejects inconsistent RPC responses at the pinned block.
+// A stable header hash does not by itself prove that a load-balanced or faulty
+// endpoint returned consistent code for all calls in a verification.
+func recheckAuthorityCode(ctx context.Context, rpc AuthorityReader, evidence AuthorityEvidence, at *big.Int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	code, err := rpc.CodeAt(ctx, evidence.Contract, at)
+	if err != nil {
+		return fmt.Errorf("authority final contract code: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if len(code) == 0 || crypto.Keccak256Hash(code) != evidence.codeHash {
+		return errors.New("authority contract code changed during verification")
+	}
+	return nil
+}
+
+// recheckAuthorityProxyStorage ensures an RPC endpoint cannot return empty proxy
+// slots during discovery and populated slots after authority has been proven.
+// Both reads use the same confirmed block; inconsistent responses fail closed.
+func recheckAuthorityProxyStorage(ctx context.Context, rpc AuthorityReader, contract common.Address, at *big.Int) error {
+	slots := []common.Hash{}
+	for _, name := range []string{"eip1967.proxy.implementation", "eip1967.proxy.beacon", "eip1967.proxy.admin", "eip1967.proxy.rollback"} {
+		key := new(big.Int).Sub(crypto.Keccak256Hash([]byte(name)).Big(), big.NewInt(1))
+		slots = append(slots, common.BigToHash(key))
+	}
+	slots = append(slots, crypto.Keccak256Hash([]byte("PROXIABLE")))
+	for _, slot := range slots {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		word, err := rpc.StorageAt(ctx, contract, slot, at)
+		if err != nil {
+			return fmt.Errorf("authority final proxy inspection: %w", err)
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if len(word) != 32 || new(big.Int).SetBytes(word).Sign() != 0 {
+			return errors.New("authority proxy storage changed or is malformed during verification")
+		}
+	}
+	return nil
+}
+
+// recheckAuthorityMetadata rejects inconsistent RPC metadata returned for the
+// same confirmed block. This complements the pinned code, storage and grant
+// checks: a stable code hash does not imply a consistent RPC call response.
+func recheckAuthorityMetadata(ctx context.Context, rpc AuthorityReader, ev AuthorityEvidence, at *big.Int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	name, err := readERC20String(ctx, rpc, ev.Contract, at, "name()")
+	if err != nil {
+		return fmt.Errorf("authority final token name: %w", err)
+	}
+	if name != ev.Name {
+		return errors.New("authority token name changed during verification")
+	}
+	symbol, err := readERC20String(ctx, rpc, ev.Contract, at, "symbol()")
+	if err != nil {
+		return fmt.Errorf("authority final token symbol: %w", err)
+	}
+	if symbol != ev.Symbol {
+		return errors.New("authority token symbol changed during verification")
+	}
+	decimals, err := readERC20Decimals(ctx, rpc, ev.Contract, at)
+	if err != nil {
+		return fmt.Errorf("authority final token decimals: %w", err)
+	}
+	if decimals != ev.Decimals {
+		return errors.New("authority token decimals changed during verification")
+	}
+	return ctx.Err()
+}
+
+// recheckAuthorityGrant requires the original positive owner/role evidence to
+// remain consistent at the pinned block before it can be returned to a caller.
+// This defends against inconsistent RPC backends, not future role revocation.
+func recheckAuthorityGrant(ctx context.Context, rpc AuthorityReader, ev AuthorityEvidence, at *big.Int, role common.Hash) error {
+	if ev.Mechanism == "owner()" {
+		owner, err := verifyOwnerAt(ctx, rpc, ev.Contract, ev.Signer, at)
+		if err != nil {
+			return fmt.Errorf("authority final owner verification: %w", err)
+		}
+		if owner != ev.Owner {
+			return errors.New("authority owner changed during verification")
+		}
+		return nil
+	}
+	if role == (common.Hash{}) || ev.Mechanism != "access_control:"+role.Hex() {
+		return errors.New("authority final role mechanism mismatch")
+	}
+	if err := verifyRoleAt(ctx, rpc, ev.Contract, ev.Signer, at, role); err != nil {
+		return fmt.Errorf("authority final role verification: %w", err)
+	}
+	return nil
+}
+
+// authorityBlockHash pins the confirmed block identity, not merely its height.
+// An absent/malformed header cannot establish positive authority.
+func authorityBlockHash(ctx context.Context, rpc AuthorityReader, block uint64) (common.Hash, error) {
+	if err := ctx.Err(); err != nil {
+		return common.Hash{}, err
+	}
+	header, err := rpc.HeaderByNumber(ctx, new(big.Int).SetUint64(block))
+	if err != nil {
+		return common.Hash{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return common.Hash{}, err
+	}
+	if header == nil || header.Number == nil || !header.Number.IsUint64() || header.Number.Uint64() != block {
+		return common.Hash{}, errors.New("missing or inconsistent authority block header")
+	}
+	hash := header.Hash()
+	if hash == (common.Hash{}) {
+		return common.Hash{}, errors.New("invalid authority block hash")
+	}
+	return hash, nil
 }
 
 // VerifyERC20Owner returns evidence only for a positive, unambiguous owner()
@@ -98,10 +289,22 @@ func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, c
 	}
 	base.Owner = owner
 	base.Mechanism = "owner()"
-	base.VerifiedAt = time.Now().UTC()
-	if err := ctx.Err(); err != nil {
+	if err := recheckAuthorityNetwork(ctx, rpc, chainID, base.Block, confirmations, base.BlockHash); err != nil {
 		return AuthorityEvidence{}, err
 	}
+	if err := recheckAuthorityCode(ctx, rpc, base, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	if err := recheckAuthorityProxyStorage(ctx, rpc, base.Contract, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	if err := recheckAuthorityMetadata(ctx, rpc, base, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	if err := recheckAuthorityGrant(ctx, rpc, base, at, common.Hash{}); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	base.VerifiedAt = time.Now().UTC()
 	return base, nil
 }
 
@@ -169,6 +372,10 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 	}
 	block := latest - confirmations
 	at := new(big.Int).SetUint64(block)
+	blockHash, err := authorityBlockHash(ctx, rpc, block)
+	if err != nil {
+		return AuthorityEvidence{}, nil, fmt.Errorf("authority initial canonical block: %w", err)
+	}
 	code, err := rpc.CodeAt(ctx, contract, at)
 	if err != nil {
 		return AuthorityEvidence{}, nil, fmt.Errorf("contract code: %w", err)
@@ -178,6 +385,12 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 	}
 	if len(code) == 0 {
 		return AuthorityEvidence{}, nil, errors.New("no contract bytecode")
+	}
+	// EIP-170 bounds deployed runtime code to 24,576 bytes. An oversized
+	// response is not safe evidence for automatic registration (including
+	// historical or nonconforming chains); require operator review.
+	if len(code) > 24576 {
+		return AuthorityEvidence{}, nil, errors.New("oversized contract bytecode requires manual review")
 	}
 	// Standard EIP-1967 implementation, beacon and admin slots. A populated slot means
 	// that the contract requires a separate, explicitly reviewed proxy policy.
@@ -199,6 +412,42 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 		}
 		if new(big.Int).SetBytes(raw).Sign() != 0 {
 			return AuthorityEvidence{}, nil, errors.New("proxy authority requires manual review")
+		}
+	}
+	// ERC-1822/UUPS implementations may use the original PROXIABLE slot
+	// (keccak256("PROXIABLE")), which is not an EIP-1967 slot. A populated
+	// slot indicates delegation/upgradeability and requires manual review.
+	// The EIP-1967 rollback slot is also inspected for legacy UUPS proxies.
+	for _, slot := range []common.Hash{
+		crypto.Keccak256Hash([]byte("PROXIABLE")),
+		common.BigToHash(new(big.Int).Sub(crypto.Keccak256Hash([]byte("eip1967.proxy.rollback")).Big(), big.NewInt(1))),
+	} {
+		raw, e := rpc.StorageAt(ctx, contract, slot, at)
+		if e != nil {
+			return AuthorityEvidence{}, nil, fmt.Errorf("legacy proxy inspection: %w", e)
+		}
+		if err := ctx.Err(); err != nil {
+			return AuthorityEvidence{}, nil, err
+		}
+		if len(raw) != 32 {
+			return AuthorityEvidence{}, nil, errors.New("invalid legacy proxy storage ABI response")
+		}
+		if new(big.Int).SetBytes(raw).Sign() != 0 {
+			return AuthorityEvidence{}, nil, errors.New("legacy proxy authority requires manual review")
+		}
+	}
+	// EIP-7702 delegated accounts expose a 23-byte delegation designator,
+	// not ordinary token bytecode. A wallet delegation cannot establish
+	// token ownership through this conservative auto-approval policy.
+	if len(code) >= 2 && code[0] == 0xef && code[1] == 0x01 {
+		return AuthorityEvidence{}, nil, errors.New("delegated account code requires manual review")
+	}
+	// PUSH0-based minimal proxies are a distinct runtime encoding from the
+	// classic EIP-1167 prefix. Neither may be auto-approved via owner/role.
+	push0ProxyPrefix := common.FromHex("0x365f5f375f5f365f73")
+	for i := 0; i+len(push0ProxyPrefix)+20 <= len(code); i++ {
+		if string(code[i:i+len(push0ProxyPrefix)]) == string(push0ProxyPrefix) {
+			return AuthorityEvidence{}, nil, errors.New("PUSH0 minimal proxy requires manual review")
 		}
 	}
 	// EIP-1167 minimal proxies delegate execution to another contract.
@@ -252,7 +501,7 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 	if err := ctx.Err(); err != nil {
 		return AuthorityEvidence{}, nil, err
 	}
-	return AuthorityEvidence{ChainID: chainID, Block: block, Contract: contract, Signer: signer, Name: name, Symbol: symbol, Decimals: decimals}, at, nil
+	return AuthorityEvidence{ChainID: chainID, Block: block, BlockHash: blockHash, Contract: contract, Signer: signer, Name: name, Symbol: symbol, Decimals: decimals, codeHash: crypto.Keccak256Hash(code)}, at, nil
 }
 
 // VerifyERC20Role verifies an operator-allowlisted, non-default AccessControl
@@ -271,10 +520,22 @@ func VerifyERC20Role(ctx context.Context, rpc AuthorityReader, chainID int64, co
 	}
 	base.Owner = signer
 	base.Mechanism = "access_control:" + role.Hex()
-	base.VerifiedAt = time.Now().UTC()
-	if err := ctx.Err(); err != nil {
+	if err := recheckAuthorityNetwork(ctx, rpc, chainID, base.Block, confirmations, base.BlockHash); err != nil {
 		return AuthorityEvidence{}, err
 	}
+	if err := recheckAuthorityCode(ctx, rpc, base, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	if err := recheckAuthorityProxyStorage(ctx, rpc, base.Contract, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	if err := recheckAuthorityMetadata(ctx, rpc, base, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	if err := recheckAuthorityGrant(ctx, rpc, base, at, role); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	base.VerifiedAt = time.Now().UTC()
 	return base, nil
 }
 

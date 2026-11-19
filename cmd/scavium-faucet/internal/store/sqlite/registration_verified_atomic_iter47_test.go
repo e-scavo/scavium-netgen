@@ -28,7 +28,7 @@ func TestVerifiedRegistrationChallengeRollbackAndReplayIter47(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg := domain.FaucetTokenRegistration{ID: "reg-iter47", TokenID: "token-iter47", Symbol: "EXM", Name: "Example", Type: domain.TokenTypeERC20, Address: contract, Decimals: 18, AmountWei: big.NewInt(100), OwnerAddress: owner, Status: domain.TokenRegistrationPending, WalletChallengeID: challenge.ID, CreatedAt: now, UpdatedAt: now}
-	ev := chain.AuthorityEvidence{ChainID: 31337, Block: 50, Contract: contract, Signer: owner, Owner: owner, Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now}
+	ev := chain.AuthorityEvidence{ChainID: 31337, Block: 50, BlockHash: common.HexToHash("0x1016"), Contract: contract, Signer: owner, Owner: owner, Mechanism: "owner()", Name: "Example", Symbol: "EXM", Decimals: 18, VerifiedAt: now}
 	if _, err := s.db.ExecContext(ctx, `CREATE TRIGGER reject_iter47_audit BEFORE INSERT ON admin_audit_logs BEGIN SELECT RAISE(ABORT,'audit failure'); END`); err != nil {
 		t.Fatal(err)
 	}

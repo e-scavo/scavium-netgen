@@ -28,6 +28,17 @@ type ReconciliationObservationAudit struct {
 // never a successful partial result. Historical observations can disagree due
 // to chain reorgs; no observation is treated as current chain authority.
 func (s *Store) AuditReconciliationObservations(ctx context.Context, claimID string, maxRecords int) (*ReconciliationObservationAudit, error) {
+	// Iter1047: malformed recovery readers must fail closed before opening SQLite.
+	if s == nil || s.db == nil {
+		return nil, errors.New("reconciliation audit requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, errors.New("recovery evidence requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	if ctx == nil {
 		return nil, errors.New("nil reconciliation audit context")
 	}

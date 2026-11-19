@@ -31,6 +31,17 @@ type FencedConfirmationProof struct {
 // single SQLite snapshot and fails closed if any linked row is missing or
 // inconsistent. A missing proof is reported as sql.ErrNoRows.
 func (s *Store) LoadFencedConfirmationProof(ctx context.Context, claimID string) (*FencedConfirmationProof, error) {
+	// Iter1047: malformed recovery readers must fail closed before opening SQLite.
+	if s == nil || s.db == nil {
+		return nil, errors.New("confirmation proof requires sqlite store")
+	}
+	if ctx == nil {
+		return nil, errors.New("recovery evidence requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	if claimID == "" {
 		return nil, errors.New("empty confirmation claim identity")
 	}
