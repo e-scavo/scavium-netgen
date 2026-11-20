@@ -4,8 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math/big"
+	"sort"
 	"strings"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // SendingRecoveryEvidence is read-only evidence for operator triage. None of
@@ -81,6 +85,23 @@ func (s *Store) inspectSendingRecoveryEvidenceWithCount886(ctx context.Context, 
 	}
 	if err := rejectMalformedUnresolvedPreparation880(ctx, tx); err != nil {
 		return nil, fmt.Errorf("sending recovery signed preparation: %w", err)
+	}
+	// Iter1068: include ASCII control whitespace (tabs/newlines/CR) in the
+	// ambiguous-status guard; SQLite default TRIM removes only ordinary spaces.
+	// Iter1060: malformed SQLite storage classes or padded status strings can
+	// conceal an active payout reservation from WHERE status='sending'. Reject
+	// such ambiguous rows before reporting an empty/safe inventory. This is
+	// read-only and shares the journal snapshot.
+	var ambiguousID string
+	err = tx.QueryRowContext(ctx, `SELECT CAST(id AS TEXT) FROM requests
+	 WHERE LOWER(TRIM(CAST(status AS TEXT), char(9)||char(10)||char(11)||char(12)||char(13)||' ')) = 'sending'
+	 AND (typeof(status) <> 'text' OR status <> 'sending')
+	 ORDER BY CAST(id AS TEXT) LIMIT 1`).Scan(&ambiguousID)
+	if err == nil {
+		return nil, fmt.Errorf("ambiguous sending reservation status for claim %q", ambiguousID)
+	}
+	if err != sql.ErrNoRows {
+		return nil, fmt.Errorf("inspect ambiguous sending reservation status: %w", err)
 	}
 	// The payout reservation contract permits at most one sending claim per
 	// database. Multiple rows indicate a legacy or out-of-band violation;
@@ -235,6 +256,42 @@ func (s *Store) inspectSendingRecoveryEvidenceWithCount886(ctx context.Context, 
 	if err := parentRows.Close(); err != nil {
 		return nil, fmt.Errorf("close signed journal parent chronology: %w", err)
 	}
+	// Iter1062: resolved journal rows are durable evidence even when their
+	// parent is no longer sending. Reject corrupt historical payout amounts
+	// and retry counters in the same snapshot before declaring startup safe.
+	historicalRows, err := tx.QueryContext(ctx, `SELECT DISTINCT r.id, r.address, r.amount_wei,
+		r.retry_count, typeof(r.address), typeof(r.amount_wei), typeof(r.retry_count)
+		FROM signed_transaction_attempts a JOIN requests r ON r.id=a.claim_id`)
+	if err != nil {
+		return nil, fmt.Errorf("read signed journal parent amounts: %w", err)
+	}
+	for historicalRows.Next() {
+		var id, recipient, amount, recipientType, amountType, retryType string
+		var retry int64
+		if err := historicalRows.Scan(&id, &recipient, &amount, &retry, &recipientType, &amountType, &retryType); err != nil {
+			historicalRows.Close()
+			return nil, fmt.Errorf("scan signed journal parent amounts: %w", err)
+		}
+		// Iter1064: a resolved signed journal is permanent payout evidence.
+		// Its recipient must remain a valid TEXT EVM address even when the
+		// parent is confirmed and no active sending reservation exists.
+		if recipientType != "text" || !common.IsHexAddress(recipient) || strings.TrimSpace(recipient) != recipient {
+			historicalRows.Close()
+			return nil, fmt.Errorf("invalid signed journal parent recipient for claim %q", id)
+		}
+		parsed, valid := new(big.Int).SetString(amount, 10)
+		if amountType != "text" || !valid || parsed.Sign() <= 0 || retryType != "integer" || retry < 0 {
+			historicalRows.Close()
+			return nil, fmt.Errorf("invalid signed journal parent amount or retry count for claim %q", id)
+		}
+	}
+	if err := historicalRows.Err(); err != nil {
+		historicalRows.Close()
+		return nil, fmt.Errorf("iterate signed journal parent amounts: %w", err)
+	}
+	if err := historicalRows.Close(); err != nil {
+		return nil, fmt.Errorf("close signed journal parent amounts: %w", err)
+	}
 	// An empty resolved_at is not a valid resolution marker, and more than
 	// one unresolved signed attempt for one claim violates the journal
 	// invariant. Neither condition may be reported as a recoverable case.
@@ -314,9 +371,10 @@ func (s *Store) inspectSendingRecoveryEvidenceWithCount886(ctx context.Context, 
 		return nil, fmt.Errorf("inspect signed journal uniqueness: %w", err)
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT r.id, r.created_at, r.updated_at, typeof(r.id), typeof(r.created_at), typeof(r.updated_at),
+ r.address, r.amount_wei, r.retry_count, typeof(r.address), typeof(r.amount_wei), typeof(r.retry_count),
  (SELECT COUNT(*) FROM signed_transaction_attempts a WHERE a.claim_id=r.id),
  (SELECT COUNT(*) FROM signed_transaction_attempts a WHERE a.claim_id=r.id AND a.resolved_at IS NULL)
- FROM requests r WHERE r.status='sending' ORDER BY julianday(r.updated_at) ASC, r.id ASC`)
+ FROM requests r WHERE r.status='sending' ORDER BY r.id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("query sending evidence: %w", err)
 	}
@@ -324,13 +382,32 @@ func (s *Store) inspectSendingRecoveryEvidenceWithCount886(ctx context.Context, 
 	for rows.Next() {
 		var item SendingRecoveryEvidence
 		var created, timestamp, idType, createdType, updatedType string
-		if err := rows.Scan(&item.ClaimID, &created, &timestamp, &idType, &createdType, &updatedType, &item.SignedAttemptCount, &item.UnresolvedSignedAttemptCount); err != nil {
+		var recipient, recipientType, amount, amountType, retryType string
+		var retryCount int64
+		if err := rows.Scan(&item.ClaimID, &created, &timestamp, &idType, &createdType, &updatedType, &recipient, &amount, &retryCount, &recipientType, &amountType, &retryType, &item.SignedAttemptCount, &item.UnresolvedSignedAttemptCount); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan sending evidence: %w", err)
 		}
 		if strings.TrimSpace(item.ClaimID) == "" || strings.TrimSpace(item.ClaimID) != item.ClaimID || item.SignedAttemptCount < 0 || item.UnresolvedSignedAttemptCount < 0 || item.UnresolvedSignedAttemptCount > item.SignedAttemptCount {
 			rows.Close()
 			return nil, fmt.Errorf("invalid sending evidence metadata")
+		}
+		// Iter1066: unsigned sending reservations have no historical journal
+		// parent to validate. Their recipient must nevertheless be a canonical
+		// TEXT EVM address before worker startup or operator triage.
+		if recipientType != "text" || !common.IsHexAddress(recipient) || strings.TrimSpace(recipient) != recipient {
+			rows.Close()
+			return nil, fmt.Errorf("invalid sending reservation recipient for claim %q", item.ClaimID)
+		}
+		// Iter1057: the operator and worker recovery preflight must reject
+		// malformed payout reservation values in the same committed snapshot
+		// used to classify journal evidence. An invalid unsigned reservation
+		// cannot be silently classified as safe for recovery.
+		parsedAmount, validAmount := new(big.Int).SetString(amount, 10)
+		if amountType != "text" || !validAmount || parsedAmount.Sign() <= 0 ||
+			retryType != "integer" || retryCount < 0 {
+			rows.Close()
+			return nil, fmt.Errorf("invalid sending reservation amount or retry count for claim %q", item.ClaimID)
 		}
 		// Iter211: do not classify an active reservation whose SQLite identity
 		// or clock fields have been replaced with binary values. Check the
@@ -370,6 +447,15 @@ func (s *Store) inspectSendingRecoveryEvidenceWithCount886(ctx context.Context, 
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("close sending evidence: %w", err)
 	}
+	// Iter1059: SQLite julianday rounds sub-millisecond instants. Operator
+	// triage and worker preflight must use the exact parsed RFC3339Nano
+	// chronology, with stable claim-ID ties, not an approximate SQL order.
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].UpdatedAt.Equal(result[j].UpdatedAt) {
+			return result[i].ClaimID < result[j].ClaimID
+		}
+		return result[i].UpdatedAt.Before(result[j].UpdatedAt)
+	})
 	// Iter223-226: expose the exact hash/chain/sender/nonce coordinates
 	// needed for a future RPC reconciliation, without returning signed bytes.
 	// Query inside the SAME snapshot as the classification; do not confuse

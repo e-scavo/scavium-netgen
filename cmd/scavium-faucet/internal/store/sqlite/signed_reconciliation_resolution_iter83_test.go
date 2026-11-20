@@ -5,11 +5,12 @@ import (
 	"crypto/ecdsa"
 	"testing"
 
+	"math/big"
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
-	"math/big"
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
 func TestResolveConfirmedSignedAttemptAtomicAndFailClosed(t *testing.T) {
@@ -33,7 +34,7 @@ func TestResolveConfirmedSignedAttemptAtomicAndFailClosed(t *testing.T) {
 	if err := s.PrepareSignedTransaction(ctx, "reconcile-83", signed.Hash(), payload, signed.Nonce(), from, 31337); err != nil {
 		t.Fatal(err)
 	}
-	invalid := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: false, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
+	invalid := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: false, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: 2}
 	if err := s.ResolveConfirmedSignedAttempt(ctx, "reconcile-83", invalid); err == nil {
 		t.Fatal("unconfirmed evidence accepted")
 	}
@@ -41,7 +42,7 @@ func TestResolveConfirmedSignedAttemptAtomicAndFailClosed(t *testing.T) {
 	if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id = 'reconcile-83'`).Scan(&status); err != nil || status != "sending" {
 		t.Fatalf("status %s: %v", status, err)
 	}
-	valid := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
+	valid := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: 2}
 	wrong := valid
 	wrong.Hash = common.HexToHash("0xbeef")
 	if err := s.ResolveConfirmedSignedAttempt(ctx, "reconcile-83", wrong); err == nil {

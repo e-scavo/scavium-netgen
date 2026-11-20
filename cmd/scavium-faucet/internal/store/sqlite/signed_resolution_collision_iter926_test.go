@@ -5,6 +5,8 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"testing"
 
+	"github.com/ethereum/go-ethereum/common"
+
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
@@ -78,7 +80,7 @@ func TestResolution926HistoricalJournalCollision(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
+			evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: 2}
 			if err := s.ResolveConfirmedSignedAttempt(ctx, "victim926", evidence); err == nil {
 				t.Fatal("accepted conflicting historical signed transfer")
 			}

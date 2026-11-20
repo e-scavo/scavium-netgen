@@ -43,8 +43,8 @@ func TestAuthority1012CanonicalHashStableAndDrift(t *testing.T) {
 			if (err != nil) != tc.reject {
 				t.Fatalf("evidence=%+v err=%v", ev, err)
 			}
-			if m.reads != 2 {
-				t.Fatalf("expected two canonical reads, got %d", m.reads)
+			if m.reads != map[bool]int{true: 2, false: 3}[tc.reject] {
+				t.Fatalf("unexpected canonical reads, got %d", m.reads)
 			}
 			if tc.reject && ev.Mechanism != "" {
 				t.Fatalf("positive evidence on drift: %+v", ev)

@@ -4,8 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Iter769: invalid operator inputs must fail before any SQLite writes.
@@ -43,7 +44,7 @@ func TestResolution771RejectsMissingJournalWithoutWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evidence := chain.SignedAttemptInspection{Hash: common.HexToHash("0x1234"), ReceiptFound: true, Confirmed: true, Confirmations: 2, BlockNumber: 100, GasUsed: 21000}
+	evidence := chain.SignedAttemptInspection{Hash: common.HexToHash("0x1234"), ReceiptFound: true, Confirmed: true, Confirmations: 2, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000}
 	if err := s.ResolveConfirmedSignedAttempt(ctx, "missing-771", evidence); err == nil {
 		t.Fatal("missing journal resolved")
 	}

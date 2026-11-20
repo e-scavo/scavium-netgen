@@ -6,8 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // Iter763-765: exercise the actual SQLite close/reopen boundary and prove
@@ -50,7 +53,7 @@ func TestSignedResolution765RestartAndEvidenceBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	good := chain.SignedAttemptInspection{Hash: tx.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
+	good := chain.SignedAttemptInspection{Hash: tx.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: 2}
 	for _, tc := range []struct {
 		name   string
 		mutate func(*chain.SignedAttemptInspection)

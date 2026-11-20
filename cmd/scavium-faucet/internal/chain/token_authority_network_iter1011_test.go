@@ -2,10 +2,11 @@ package chain
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum/common"
 	"math/big"
 	"strings"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 type authorityNetworkDrift1011 struct {
@@ -53,7 +54,11 @@ func TestAuthority1011RejectsNetworkDriftAfterPositiveOwner(t *testing.T) {
 			if tc.reject && ev.Mechanism != "" {
 				t.Fatalf("unexpected authority evidence: %+v", ev)
 			}
-			if m.chainCalls != 2 || (tc.chain == 31337 && m.headCalls != 2) {
+			expectedChain := 2
+			if !tc.reject {
+				expectedChain = 3
+			}
+			if m.chainCalls != expectedChain || (tc.chain == 31337 && m.headCalls != expectedChain) {
 				t.Fatalf("rechecks chain=%d head=%d", m.chainCalls, m.headCalls)
 			}
 		})

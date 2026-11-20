@@ -221,6 +221,9 @@ func FromEnv(lookup func(string) string) (Config, error) {
 	}
 	if raw := strings.TrimSpace(lookup(EnvTokensJSON)); raw != "" {
 		tokens, err := parseTokensJSON(raw)
+		if err == nil && len(tokens) == 0 {
+			err = errors.New("explicit token catalog must not be empty")
+		}
 		if err != nil {
 			return Config{}, fmt.Errorf("%s: %w", EnvTokensJSON, err)
 		}
@@ -637,6 +640,8 @@ func (c Config) validateTokens() error {
 		}
 		if token.Decimals < 0 {
 			errs = append(errs, fmt.Errorf("token %q decimals must be zero or positive", token.ID))
+		} else if token.Type == domain.TokenTypeERC20 && token.Decimals > 255 {
+			errs = append(errs, fmt.Errorf("token %q ERC20 decimals must fit uint8 (0..255)", token.ID))
 		}
 		if token.AmountWei == nil || token.AmountWei.Sign() <= 0 {
 			errs = append(errs, fmt.Errorf("token %q amount wei must be positive", token.ID))
@@ -664,7 +669,7 @@ func normalizeToken(token TokenConfig, cfg Config) TokenConfig {
 		token.Type = domain.TokenTypeNative
 	}
 	token.Type = domain.TokenType(strings.ToLower(strings.TrimSpace(string(token.Type))))
-	if token.Decimals == 0 {
+	if token.Decimals == 0 && token.Type == domain.TokenTypeNative {
 		token.Decimals = 18
 	}
 	if token.AmountWei == nil {

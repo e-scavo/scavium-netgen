@@ -34,7 +34,11 @@ func TestAuthority1013RoleCanonicalDriftAndStable(t *testing.T) {
 		t.Run(map[bool]string{false: "stable", true: "reorg"}[drift], func(t *testing.T) {
 			m := &roleCanonicalDrift1013{roleAuthorityMock: roleAuthorityMock{authorityMock: authorityMock{chain: 31337, latest: 100, code: []byte{0x60}, owner: contract}, interfaceResponse: roleBool(1), roleResponse: roleBool(1)}, drift: drift}
 			evidence, err := VerifyERC20Role(context.Background(), m, 31337, contract, signer, 12, role)
-			if m.reads != 2 {
+			expectedReads := 3
+			if drift {
+				expectedReads = 2
+			}
+			if m.reads != expectedReads {
 				t.Fatalf("canonical reads: %d", m.reads)
 			}
 			if drift {

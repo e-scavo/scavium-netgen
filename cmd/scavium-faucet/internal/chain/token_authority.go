@@ -26,18 +26,22 @@ type AuthorityReader interface {
 }
 
 type AuthorityEvidence struct {
-	ChainID    int64
-	Block      uint64
-	Contract   common.Address
-	Signer     common.Address
-	Owner      common.Address
-	Mechanism  string
-	Name       string
-	Symbol     string
-	Decimals   uint8
-	BlockHash  common.Hash
-	VerifiedAt time.Time
-	codeHash   common.Hash // pinned runtime code; never exported as authority evidence
+	ChainID              int64
+	Block                uint64
+	Contract             common.Address
+	Signer               common.Address
+	Owner                common.Address
+	Mechanism            string
+	Name                 string
+	Symbol               string
+	Decimals             uint8
+	BlockHash            common.Hash
+	VerifiedAt           time.Time
+	codeHash             common.Hash    // pinned runtime code; never exported as authority evidence
+	supplyWord           common.Hash    // initial totalSupply() ABI word at the pinned block
+	balanceWord          common.Hash    // initial balanceOf(signer) ABI word at the pinned block
+	fallbackOwner        common.Address // actual non-signer owner on initial role fallback
+	fallbackOwnerChecked bool           // only combined policy makes an initial owner decision
 }
 
 // VerifyERC20Authority applies the operator's authority policy consistently.
@@ -67,7 +71,16 @@ func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int6
 		if err := recheckAuthorityMetadata(ctx, rpc, base, at); err != nil {
 			return AuthorityEvidence{}, err
 		}
+		if err := recheckAuthorityERC20Interface(ctx, rpc, base, at); err != nil {
+			return AuthorityEvidence{}, err
+		}
 		if err := recheckAuthorityGrant(ctx, rpc, base, at, operatorRole); err != nil {
+			return AuthorityEvidence{}, err
+		}
+		// Iter1101: the final owner/role and metadata RPC calls can themselves
+		// straddle a same-height reorg. Recheck the pinned canonical block
+		// after ALL reads, not only before consistency checks.
+		if err := recheckAuthorityNetwork(ctx, rpc, chainID, base.Block, confirmations, base.BlockHash); err != nil {
 			return AuthorityEvidence{}, err
 		}
 		base.VerifiedAt = time.Now().UTC()
@@ -76,9 +89,13 @@ func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int6
 	if err := ctx.Err(); err != nil {
 		return AuthorityEvidence{}, err
 	}
-	if operatorRole == (common.Hash{}) {
+	// Iter1113: role fallback is authorized ONLY by a positively decoded
+	// non-owner decision, never by an unclassified owner verification error.
+	if operatorRole == (common.Hash{}) || !errors.Is(ownerErr, errAuthorityOwnerMismatch) {
 		return AuthorityEvidence{}, ownerErr
 	}
+	base.fallbackOwner = owner
+	base.fallbackOwnerChecked = true
 	if err := verifyRoleAt(ctx, rpc, contract, signer, at, operatorRole); err != nil {
 		return AuthorityEvidence{}, fmt.Errorf("owner authority: %v; configured role authority: %w", ownerErr, err)
 	}
@@ -96,7 +113,16 @@ func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int6
 	if err := recheckAuthorityMetadata(ctx, rpc, base, at); err != nil {
 		return AuthorityEvidence{}, err
 	}
+	if err := recheckAuthorityERC20Interface(ctx, rpc, base, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
 	if err := recheckAuthorityGrant(ctx, rpc, base, at, operatorRole); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	// Iter1101: the final owner/role and metadata RPC calls can themselves
+	// straddle a same-height reorg. Recheck the pinned canonical block
+	// after ALL reads, not only before consistency checks.
+	if err := recheckAuthorityNetwork(ctx, rpc, chainID, base.Block, confirmations, base.BlockHash); err != nil {
 		return AuthorityEvidence{}, err
 	}
 	base.VerifiedAt = time.Now().UTC()
@@ -138,7 +164,9 @@ func recheckAuthorityNetwork(ctx context.Context, rpc AuthorityReader, chainID i
 	if hash != expected {
 		return errors.New("authority canonical block changed during verification")
 	}
-	return nil
+	// Iter1117: an RPC implementation may ignore cancellation. Never return
+	// positive authority after the final canonical-header read is cancelled.
+	return ctx.Err()
 }
 
 // recheckAuthorityCode rejects inconsistent RPC responses at the pinned block.
@@ -220,6 +248,38 @@ func recheckAuthorityMetadata(ctx context.Context, rpc AuthorityReader, ev Autho
 	return ctx.Err()
 }
 
+// recheckAuthorityERC20Interface prevents inconsistent RPC backends from
+// returning a plausible ERC20 interface during discovery and a malformed one
+// later at the same confirmed block. It does not prove transfer semantics.
+func recheckAuthorityERC20Interface(ctx context.Context, rpc AuthorityReader, ev AuthorityEvidence, at *big.Int) error {
+	for _, method := range []struct {
+		name string
+		data []byte
+		want common.Hash
+	}{
+		{"totalSupply()", crypto.Keccak256([]byte("totalSupply()"))[:4], ev.supplyWord},
+		{"balanceOf(address)", append(append([]byte(nil), crypto.Keccak256([]byte("balanceOf(address)"))[:4]...), common.LeftPadBytes(ev.Signer.Bytes(), 32)...), ev.balanceWord},
+	} {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		output, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &ev.Contract, Data: method.data}, at)
+		if err != nil {
+			return fmt.Errorf("authority final ERC20 %s: %w", method.name, err)
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if len(output) != 32 {
+			return fmt.Errorf("authority final ERC20 %s: invalid uint256 ABI response", method.name)
+		}
+		if common.BytesToHash(output) != method.want {
+			return fmt.Errorf("authority final ERC20 %s: value changed at pinned block", method.name)
+		}
+	}
+	return ctx.Err()
+}
+
 // recheckAuthorityGrant requires the original positive owner/role evidence to
 // remain consistent at the pinned block before it can be returned to a caller.
 // This defends against inconsistent RPC backends, not future role revocation.
@@ -236,6 +296,21 @@ func recheckAuthorityGrant(ctx context.Context, rpc AuthorityReader, ev Authorit
 	}
 	if role == (common.Hash{}) || ev.Mechanism != "access_control:"+role.Hex() {
 		return errors.New("authority final role mechanism mismatch")
+	}
+	// Iter1115: a role fallback also relies on the initial negative Ownable
+	// decision. Recheck that decision at the pinned block before accepting
+	// the role; an RPC that changes owner() to a match, malformed ABI, or
+	// transport error must not yield positive combined authority evidence.
+	if ev.fallbackOwnerChecked {
+		currentOwner, ownerErr := verifyOwnerAt(ctx, rpc, ev.Contract, ev.Signer, at)
+		if !errors.Is(ownerErr, errAuthorityOwnerMismatch) {
+			if ownerErr == nil {
+				return errors.New("authority owner decision changed during role fallback")
+			}
+			return fmt.Errorf("authority final fallback owner verification: %w", ownerErr)
+		} else if currentOwner != ev.fallbackOwner {
+			return errors.New("authority fallback owner identity changed at pinned block")
+		}
 	}
 	if err := verifyRoleAt(ctx, rpc, ev.Contract, ev.Signer, at, role); err != nil {
 		return fmt.Errorf("authority final role verification: %w", err)
@@ -301,12 +376,34 @@ func VerifyERC20Owner(ctx context.Context, rpc AuthorityReader, chainID int64, c
 	if err := recheckAuthorityMetadata(ctx, rpc, base, at); err != nil {
 		return AuthorityEvidence{}, err
 	}
+	if err := recheckAuthorityERC20Interface(ctx, rpc, base, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
 	if err := recheckAuthorityGrant(ctx, rpc, base, at, common.Hash{}); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	// Iter1101: the final owner/role and metadata RPC calls can themselves
+	// straddle a same-height reorg. Recheck the pinned canonical block
+	// after ALL reads, not only before consistency checks.
+	if err := recheckAuthorityNetwork(ctx, rpc, chainID, base.Block, confirmations, base.BlockHash); err != nil {
 		return AuthorityEvidence{}, err
 	}
 	base.VerifiedAt = time.Now().UTC()
 	return base, nil
 }
+
+// errAuthorityOwnerRPC distinguishes an unavailable owner() RPC from a
+// negative or unsupported Ownable result. Only the latter permits a
+// configured AccessControl fallback.
+var errAuthorityOwnerRPC = errors.New("owner RPC unavailable")
+
+// A malformed owner() ABI word is ambiguous evidence, not a negative
+// ownership decision. Never grant authority through a role fallback.
+var errAuthorityOwnerMalformed = errors.New("malformed owner ABI")
+
+// errAuthorityOwnerMismatch is the sole negative decision that permits
+// an explicitly configured AccessControl role fallback.
+var errAuthorityOwnerMismatch = errors.New("signer is not verified contract owner")
 
 func verifyOwnerAt(ctx context.Context, rpc AuthorityReader, contract, signer common.Address, at *big.Int) (common.Address, error) {
 	if err := ctx.Err(); err != nil {
@@ -315,22 +412,22 @@ func verifyOwnerAt(ctx context.Context, rpc AuthorityReader, contract, signer co
 	selector := crypto.Keccak256([]byte("owner()"))[:4]
 	output, err := rpc.CallContract(ctx, ethereum.CallMsg{To: &contract, Data: selector}, at)
 	if err != nil {
-		return common.Address{}, fmt.Errorf("owner call: %w", err)
+		return common.Address{}, fmt.Errorf("%w: %w", errAuthorityOwnerRPC, err)
 	}
 	if err := ctx.Err(); err != nil {
 		return common.Address{}, err
 	}
 	if len(output) != 32 {
-		return common.Address{}, errors.New("invalid owner ABI response")
+		return common.Address{}, fmt.Errorf("%w: invalid response length", errAuthorityOwnerMalformed)
 	}
 	for _, b := range output[:12] {
 		if b != 0 {
-			return common.Address{}, errors.New("noncanonical owner ABI response")
+			return common.Address{}, fmt.Errorf("%w: noncanonical address padding", errAuthorityOwnerMalformed)
 		}
 	}
 	owner := common.BytesToAddress(output[12:])
 	if owner == (common.Address{}) || owner != signer {
-		return common.Address{}, errors.New("signer is not verified contract owner")
+		return owner, errAuthorityOwnerMismatch
 	}
 	if err := ctx.Err(); err != nil {
 		return common.Address{}, err
@@ -477,6 +574,7 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 	// Require the standard read-only supply and balance methods to return a
 	// canonical uint256 at the same confirmed block. This is a conservative
 	// interface check, not a proof of transfer semantics.
+	var supplyWord, balanceWord common.Hash
 	for _, call := range []struct {
 		method string
 		data   []byte
@@ -497,11 +595,16 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 		if len(output) != 32 {
 			return AuthorityEvidence{}, nil, fmt.Errorf("ERC20 %s: invalid uint256 ABI response", call.method)
 		}
+		if call.method == "totalSupply()" {
+			supplyWord = common.BytesToHash(output)
+		} else {
+			balanceWord = common.BytesToHash(output)
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return AuthorityEvidence{}, nil, err
 	}
-	return AuthorityEvidence{ChainID: chainID, Block: block, BlockHash: blockHash, Contract: contract, Signer: signer, Name: name, Symbol: symbol, Decimals: decimals, codeHash: crypto.Keccak256Hash(code)}, at, nil
+	return AuthorityEvidence{ChainID: chainID, Block: block, BlockHash: blockHash, Contract: contract, Signer: signer, Name: name, Symbol: symbol, Decimals: decimals, codeHash: crypto.Keccak256Hash(code), supplyWord: supplyWord, balanceWord: balanceWord}, at, nil
 }
 
 // VerifyERC20Role verifies an operator-allowlisted, non-default AccessControl
@@ -532,7 +635,16 @@ func VerifyERC20Role(ctx context.Context, rpc AuthorityReader, chainID int64, co
 	if err := recheckAuthorityMetadata(ctx, rpc, base, at); err != nil {
 		return AuthorityEvidence{}, err
 	}
+	if err := recheckAuthorityERC20Interface(ctx, rpc, base, at); err != nil {
+		return AuthorityEvidence{}, err
+	}
 	if err := recheckAuthorityGrant(ctx, rpc, base, at, role); err != nil {
+		return AuthorityEvidence{}, err
+	}
+	// Iter1101: the final owner/role and metadata RPC calls can themselves
+	// straddle a same-height reorg. Recheck the pinned canonical block
+	// after ALL reads, not only before consistency checks.
+	if err := recheckAuthorityNetwork(ctx, rpc, chainID, base.Block, confirmations, base.BlockHash); err != nil {
 		return AuthorityEvidence{}, err
 	}
 	base.VerifiedAt = time.Now().UTC()

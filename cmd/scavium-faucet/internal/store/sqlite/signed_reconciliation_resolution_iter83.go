@@ -31,7 +31,7 @@ func (s *Store) ResolveConfirmedSignedAttempt(ctx context.Context, claimID strin
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if claimID == "" || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Hash == (common.Hash{}) || evidence.Confirmations == 0 || evidence.BlockNumber == 0 || evidence.BlockNumber > math.MaxInt64 || evidence.GasUsed > math.MaxInt64 {
+	if claimID == "" || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) || (evidence.Confirmations == 0 || evidence.Confirmations > math.MaxInt64) || evidence.BlockNumber == 0 || evidence.BlockNumber > math.MaxInt64 || (evidence.GasUsed < 21000 || evidence.GasUsed > math.MaxInt64) {
 		return fmt.Errorf("confirmed on-chain evidence required")
 	}
 	dbTx, err := s.db.BeginTx(ctx, nil)
@@ -52,6 +52,20 @@ func (s *Store) ResolveConfirmedSignedAttempt(ctx context.Context, claimID strin
 // resolveConfirmedSignedAttemptTx is shared by legacy and fenced paths.
 // The caller owns the write transaction and must commit only after success.
 func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID string, evidence chain.SignedAttemptInspection) error {
+	// Iter1091: the shared helper is an internal transaction boundary, not
+	// an alternate path around canonical receipt validation. Reject absent,
+	// reverted, or unconfirmed evidence before any journal/claim writes.
+	if ctx == nil || dbTx == nil || claimID == "" || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) {
+		return errors.New("confirmed signed receipt evidence required")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Iter1090: enforce SQLite numeric bounds in the shared transactional
+	// helper too; callers must not rely solely on their outer preflight.
+	if evidence.Confirmations == 0 || evidence.Confirmations > math.MaxInt64 || evidence.BlockNumber == 0 || evidence.BlockNumber > math.MaxInt64 || (evidence.GasUsed < 21000 || evidence.GasUsed > math.MaxInt64) {
+		return errors.New("signed resolution evidence exceeds SQLite bounds")
+	}
 	// Iter770: an ambiguous multi-row journal cannot authorize a terminal
 	// transition. A single-row Scan would otherwise select an arbitrary entry.
 	// Iter775: an aliased claim identity stored as BLOB must not escape the
@@ -134,6 +148,46 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	}
 	if signedTx.Hash() != evidence.Hash || signedTx.Nonce() != uint64(nonce) || !signedTx.Protected() || signedTx.ChainId().Cmp(big.NewInt(chainID)) != 0 {
 		return fmt.Errorf("journal transaction integrity mismatch")
+	}
+	// Iter1097: the fixed 21000 floor is insufficient for calldata. Even
+	// with post-Istanbul discounted nonzero bytes, a receipt cannot use less
+	// than the base transaction cost plus calldata intrinsic gas. This lower
+	// bound deliberately excludes fork-dependent surcharges (access lists,
+	// initcode), so it cannot reject a valid receipt merely because a chain
+	// uses an older or newer gas schedule.
+	intrinsic := uint64(21000)
+	for _, b := range signedTx.Data() {
+		charge := uint64(16)
+		if b == 0 {
+			charge = 4
+		}
+		if intrinsic > math.MaxUint64-charge {
+			return fmt.Errorf("signed calldata intrinsic gas overflow")
+		}
+		intrinsic += charge
+	}
+	// Iter1099: contract creation has a larger mandatory intrinsic base
+	// under Homestead and later. A signed creation receipt cannot consume
+	// only the transfer base, even if its calldata is empty.
+	if signedTx.To() == nil {
+		intrinsic += 32000
+	}
+	// Iter1100: EIP-2930/EIP-1559 access lists carry mandatory intrinsic
+	// charges independently of calldata. Check overflow before each sum.
+	for _, tuple := range signedTx.AccessList() {
+		if intrinsic > math.MaxUint64-2400 {
+			return fmt.Errorf("signed access-list intrinsic gas overflow")
+		}
+		intrinsic += 2400
+		for range tuple.StorageKeys {
+			if intrinsic > math.MaxUint64-1900 {
+				return fmt.Errorf("signed access-list intrinsic gas overflow")
+			}
+			intrinsic += 1900
+		}
+	}
+	if evidence.GasUsed < intrinsic {
+		return fmt.Errorf("receipt gas usage below signed calldata intrinsic gas")
 	}
 	// Iter764: the receipt cannot consume more gas than the signed envelope
 	// authorized. Reject impossible receipt evidence before any state change.

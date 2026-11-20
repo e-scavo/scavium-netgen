@@ -278,7 +278,7 @@ func TestVerifyERC20AuthorityFallbackUsesOneConfirmedSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mock.blockReads != 2 || evidence.Block != 88 {
+	if mock.blockReads != 3 || evidence.Block != 88 {
 		t.Fatalf("mixed authority snapshots: block reads=%d evidence=%d", mock.blockReads, evidence.Block)
 	}
 	for _, block := range mock.observedBlocks {

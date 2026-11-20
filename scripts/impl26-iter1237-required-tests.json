@@ -1,0 +1,2278 @@
+[
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestAuditLogAppendAndRecent"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestAuditLogEvictsOldestWhenFull"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestAuditLogRecentLimitsResults"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestAuditLogRecentOnEmpty"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestAuthorityActivationFailsClosedWithoutTrustedRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestAuthorityActivationPolicySnapshotConcurrent"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestAuthorityPolicyReplacementWaitsForActivation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminPaginationBoundariesIter37"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceAllowlistAddIsIdempotent"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceBlocklist"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceCancelClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceCancelClaimNotCancellable"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceDashboard"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceGetClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceGetClaimNotFound"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceListClaims"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceListClaimsOffset"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServicePersistsCampaignControls"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServicePersistsRuntimePolicyView"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceQueue"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceQueueLimit"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceRecentAuditLog"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceRegistrationApprovalRejectsDuplicateDynamicToken"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceRejectsInvalidRuntimePolicyWithDedicatedError"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceRejectsMissingCampaignReferences"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceReservedRegistrationReviewRollsBackStatus"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceReservedTokenIDsCannotBeShadowed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceRetryClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceRetryClaimNotFound"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceRetryClaimNotRetryable"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceSetMode"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceSetModeDoesNotPropagateInvalidMode"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceSetModePropagatesToController"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceSetModeRejectsInvalidMode"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryAdminServiceUpdatesCampaign"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryListTokensLargeOffset"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestInMemoryOwnerCampaignRequiresOwnedToken"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestPhaseXInMemoryRegistrationSharedReviewAndDuplicate"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestRegistrationReviewRequiresAtomicStoreIter38"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestReservedPolicyRefreshWaitsForVerifiedActivation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestSQLiteReadAdminServiceReadsPersistedClaimsAndQueue"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestSQLiteReadAdminServiceRegistrationApprovalRejectsDuplicateDynamicToken"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestSQLiteReadAdminServiceRejectsDuplicateCampaignAndInvitationAsInvalid"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestSQLiteReadAdminServiceRollsBackCampaignCreateWhenAuditFails"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestSQLiteReadAdminServiceRollsBackCampaignDisableWhenAuditFails"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestSQLiteReadAdminServiceRollsBackCampaignUpdateWhenAuditFails"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestSQLiteReadAdminServiceRollsBackInvitationAndAllowlistWhenAuditFails"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestSQLiteReadAdminServiceRollsBackRuntimePolicyClearWhenAuditFails"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestSQLiteReadAdminServiceRollsBackRuntimePolicyWhenAuditFails"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestSQLiteReadAdminServiceUsesPersistedRetryCancel"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestSQLiteReservedTokenIDsConcurrentRefresh"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestTokenAuthMiddlewareDisabled"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestTokenAuthMiddlewarePasses"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestTokenAuthMiddlewareRejectsMissingToken"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestTokenAuthMiddlewareRejectsWrongToken"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+    "test": "TestVerifiedCampaignRejectsReservedTokenBeforeStoreActivation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1011NetworkDriftRejectsCombinedOwner"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1011RejectsNetworkDriftAfterPositiveOwner"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1011RoleRejectsFinalChainAndDepthDrift"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1012CanonicalHashStableAndDrift"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1013FallbackCanonicalDrift"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1013RoleCanonicalDriftAndStable"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1027RejectsDelegatedAndPush0ProxyBytecode"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1028RejectsOversizedAndMalformedDelegation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1029LegacyProxyRejectsBeforeRoleFallback"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1029RejectsLegacyProxySlots"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1030CombinedOwnerRejectsCodeDrift"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1030RejectsInconsistentPinnedCode"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1030RoleRejectsCodeDrift"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1031RejectsInconsistentOwner"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1031RejectsProxyStorageDrift"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1032MetadataRecheckedBeforeEvidence"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1102RejectsReorgAfterFinalGrant"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1103RejectsLateNetworkDriftAndOutage"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1104FinalERC20InterfaceDrift"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1105RoleAndCombinedInterfaceRecheck"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1106CombinedOwnerFinalInterfaceGuard"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1107RejectsWellFormedERC20ValueDrift"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1108NonzeroERC20ValueConsistency"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1109DoesNotFallbackAfterOwnerRPCFailure"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1109FallbackStillWorksForNonOwner"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1110PreservesOwnerRPCErrorIdentity"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1111MalformedOwnerCannotFallbackToRole"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1112CanonicalNonOwnerStillAllowsConfiguredRole"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1112MalformedOwnerWithoutRoleFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1113FallbackRequiresTypedOwnerMismatch"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1114OwnerDecisionMatrix"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1115RoleFallbackRechecksNegativeOwner"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1117CancellationDuringFinalCanonicalHeader"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority1118RoleFallbackCancelledDuringFinalCanonicalHeader"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority972CancelAtLastMetadataRPCFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority972NilContextFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority973CancelChainIdentityStopsRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority974StopsAfterFirstERC165Cancellation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority975CancelSupplyDoesNotCallBalance"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority976MetadataCancellationStopsNextRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority977OwnerCancellationCannotAuthorize"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority978RoleCancellationCannotAuthorize"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority979CanceledContextNeverProducesEvidence"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthority982TypedNilRPCFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestAuthorityRejectsZeroConfirmations"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch956CanceledContextRetainsAllAttempts"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch957NilContextRetainsAllAttempts"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch958RejectsInvalidClaimIDsWithoutRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch959FreezesLaterSignedEnvelopeBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch960DuplicateClaimIdentityFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch961RejectsInvalidIdentityBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch962CancellationDuringLastRPCInvalidatesReport"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch963CancellationDuringFirstRPCMarksAllSuccessorsUnresolved"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch964MissingEnvelopeFailsBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch965ZeroConfirmationThresholdFailsBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch966MalformedAndValidAttemptsKeepIndependentReports"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch967PreflightRejectsMalformedLaterEnvelopeWithoutRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch968PreflightRejectsMalformedEnvelopesWithoutProvider"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch969CancelledPreflightNeverContactsProvider"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch970NilContextPreservesAllDiagnostics"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch971MissingRPCPreservesJournalValidation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch980OversizedEnvelopePreservesDiagnostic"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBatch981CancellationDuringFreezePreservesAllClaimIDs"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestBroadcastUncertainErrorWrapsCauseAndHash"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestCandidateRPCURLsKeepsPrimaryFirstAndDeduplicates"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestChain556RejectsMissingDependenciesBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestChain557CancelledRPCResponseCannotAuthorize"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestChain558ValidAndWrongNetwork"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestDryRun539CopiesAmount"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestDryRun540RejectsCancelledAndInvalidInputs"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestDryRun542RejectsInvalidPaymentIntent"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestDryRun543ValidERC20AndNative"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestDryRunSenderDoesNotCallClient"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestDryRunSenderReturnsZeroHash"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSender501ERC20DecimalsBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSender501InvalidContextBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSender501MissingDependenciesFailWithoutPanic"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSender501OversizeGasPolicyBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSender501OversizeRPCGasPriceBeforeNonce"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSenderAcceptsProtectedSignatureFromConfiguredAccount"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSenderAppliesGasFloor"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSenderDoesNotRetryNonceAfterAmbiguousSendError"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSenderInsufficientBalance"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSenderPropagatesSendError"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSenderRejectsERC20AndConfigurationBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSenderRejectsMalformedClaimsBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSenderRejectsProtectedSignatureFromDifferentAccount"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSenderRejectsUnprotectedLegacySignature396"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestEthSenderSendSuccess"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectDurableAttemptsKeepsUnresolvedAndErrors"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectJournal800AllowsEmptyNonNilSource"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectJournal800RejectsNilSource"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectJournal800RejectsTypedNilSourceBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectJournal802ReadCancellationPrecedesStorageError"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectJournal802StorageFailurePreservedWithoutCancellation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectJournalValidatesSignedNonceAndSender"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectPersistedPayoutFinality229"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectPersistedPayoutRejectsJournalMismatch227"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectPersistedPayoutUnminedRemainsUnresolved228"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectRejectsZeroThresholdAndUnknownReceiptStatus86"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectSignedAttempt825ChainIDCancellationOverridesProviderFailure"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectSignedAttempt826MissingReceiptRecheckCancellation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectSignedAttemptRejectsCorruptionAndRPCErrors"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectSignedAttemptRequiresConfirmations"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspectSignedAttemptUnminedIsNotSafeToRetry"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspection562RejectsCancelledNotFound"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspection563RejectsCancelledHeight"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestInspection564RejectsNilAndCancelledInputs"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal526AmbiguousCommitLatchesSender"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal527CannotClearLatchByReplacingJournalOrReset"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal528SuccessfulWritePreservesNormalSend"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal705RejectsDuplicateSnapshotIdentities"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal705ValidDistinctPendingRecords"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal711CancellationDuringRPCRejectsPartialReports"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal711RejectsConflictingSignerNonceBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal720FreezesSignedBytesBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal720PreflightsAllEnvelopesBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal720SourceFailureDoesNotProduceReports"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal801AcceptsOpaqueNonASCIIClaimID"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal801CancellationWinsOverIdentityValidation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal801RejectsAmbiguousClaimIdentityBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal802CrossChainNonceIsNotCollision"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal803InvalidEnvelopeDoesNotRequireClient"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal803OversizedEnvelopeFailsBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal803RejectsNilClientForValidEnvelope"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal804MultipleOversizedEnvelopesRemainPerClaimErrors"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal804OversizedPayloadCannotMaskMissingClient"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal804OversizedPayloadPreservesClassification"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal805CanceledMalformedSnapshot"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestJournal805MalformedRecordsRemainLocalWithoutRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive508RejectsMissingJournalBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive509PendingNonceRequiredWithoutLatestFallback"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive510PendingNonceRequirementSurvivesReset"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive514PendingNonceAdvancesWithExternalWallet"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive515LaggingPendingNonceCannotReuseLocalReservation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive516ConcurrentNonceReservationsUnique"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive516PendingRefreshFailureDoesNotConsumeNonce"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive517ResetPreservesAllocatedNonceHighWater"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive518EnableStrictModePreservesAllocatedHighWater"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive519ResetRefreshFailureAndRecovery"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive523ReleaseUnbroadcastReusesSafeNonce"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive524ReleaseUnbroadcastCannotRollbackOlderReservation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive525ReleaseUnbroadcastNilAndReset"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive544NetworkSwitchDuringSigningCannotPersistOrBroadcast"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive545NetworkRestoredCanSafelyReuseUnbroadcastNonce"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive546NormalNetworkRecheckAllowsSend"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive547PostJournalNetworkSwitchBlocksWithoutBroadcast"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive548NetworkRestorationDoesNotClearDurableLatch"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestLive549StablePostJournalNetworkAllowsBroadcast"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNewPrivateKeySignerEmptyKey"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNewPrivateKeySignerErrorOmitsKey"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNewPrivateKeySignerInvalidHex"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNewPrivateKeySignerValidKey"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNewPrivateKeySignerWithPrefix"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNewValidatedClientFailsWhenAllCandidatesInvalid"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNewValidatedClientFallsBackAfterInvalidPrimary"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNonce502PrefersPendingOverLatest"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNonce503PendingFailureDoesNotFallbackToLatest"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNonce503RejectsOverflow"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNonce504InvalidContextAndNilReceiver"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNonceManagerConcurrency"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNonceManagerFirstCallFetchesFromNode"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNonceManagerIncrementsWithoutRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestNonceManagerResetRefetchesFromNode"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted565RejectsChangedReceipt"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted566RejectsMissingAndFailedRecheck"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted567StableAndCancelledRecheck"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted570ChangedGasExplicit"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted570FinalEvidenceFence"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted571FinalHeightEvidence"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted572FinalHeightErrorAndCancellation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted575FinalHeightOverflow"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted576CancelledBeforeInspection"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted579PostHeightFence"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted735RejectsPostInspectionReceiptMetadataDrift"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted735StableAdditionalReceiptChecks"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersisted741RejectsStableButDifferentPostInspectionEvidence"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersistedPayoutCanonicalRecheck246"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPersistedPayoutRejectsInvalidPayload251"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestPrivateKeySignerProducesSignedTx"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRPC559RejectsInvalidSelectionWithoutDial"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRPC560CancelledDialClosesConnectionAndStopsFailover"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRPC560FactoryErrorClosesPartialClientBeforeFallback"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRPC561AllNilClientsReportFailure"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRPC561TypedNilClientFallsBackWithoutPanic"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestReceiptEvidenceDigest741StableAndSensitive"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery699RejectsAliasedMutation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery699RejectsChangedEvidence"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery699StableCanonicalDoubleRead"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery702CanonicalPendingDepth"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery702JournalCancellationAfterRead"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery702JournalRejectsNilContext"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery702PostStateMutation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery717RejectsForgedJournalEnvelope"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery717RejectsUnrecoverableSignatureBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery744RejectsAliasedLogMutationDuringHead"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery744RejectsMutationDuringFirstHead"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery744SnapshotKeepsOriginalBlockNumber"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery744StableAliasedReceipt"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery747RejectsNetworkSwitchAfterCanonicalHead"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery747RejectsPendingNetworkDrift"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery747StableNetworkStillConfirms"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery750MissingReceiptRejectsNetworkSwitch"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery750MissingReceiptStableNetworkUnresolved"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestRecovery750RejectsReceiptTypeDifferentFromSignedEnvelope"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender505RequiresClaimIdentityBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender506RejectsNativeTotalCostOverflowBeforeNonce"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender507RejectsERC20GasCostOverflowBeforeNonce"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender511RejectsChangedSignerAccountBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender512RejectsImpossibleBalanceBeforeNonce"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender513StableSignerIdentityPreserved"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender521UsesCapturedAccountThroughoutSend"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender522StableAccountKeepsPayoutValue"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender529JournalFrozenAfterSuccessfulSend"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender530ConfigurationFrozenAfterFailedAttempt"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender531ConcurrentJournalReplacementCannotUnblock"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender533CancelAfterJournalCommitFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender534SuccessfulJournalStillBroadcasts"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender535AmountSnapshotAcrossRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender536GasPriceFloorDoesNotMutateRPCValue"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender537TypedNilJournalFailsClosedInLiveMode"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender537TypedNilJournalNonLiveDoesNotPanic"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender538GasPolicySnapshotBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender541PolicyDetachedFromCaller"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender892AmbiguousBroadcastCannotRetryAfterProviderRecovers"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender892CancellationAfterDurableCommitCannotRetry"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender892JournalCommitUnknownNeverBroadcastsOrReusesNonce"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender893ParallelClaimsCannotEscapeAmbiguousBroadcast"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender893ParallelClaimsCannotEscapeJournalFailure"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender940AcceptedButRPCResponseAmbiguousNeverRebroadcasts"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender940AcknowledgedAcceptancePreservesNormalPath"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender943ChildHelper"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSender943CrashInsideProductionSendAfterDurablePreparation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSenderBlockedErrorCanBeClassifiedThroughWrapping"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSenderBlocksFurtherBroadcastsAfterUncertainRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSenderRejectsRPCNetworkSwitchBeforeNonce"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSenderRejectsSignerPayloadAlterationsBeforeBroadcast"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSigned574GenesisConfirmationOverflow"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSigned708RequiresCanonicalClientForTerminalEvidence"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSignedAttemptRejectsOrphanReceipt87"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSignedRecovery714AcceptsStableValidEvents"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSignedRecovery714RejectsMalformedInitialEvents"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSignedRecovery714RejectsMalformedRecheckedEvents"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestSigningFailureReseedsNonceBeforeNextAttempt"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestValidateChainID825CancellationOverridesProviderFailure"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestValidateChainID825UncancelledProviderErrorPreserved"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestValidateChainID826DeadlineTakesPrecedenceOverMisleadingProvider"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestValidateChainIDMatch"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestValidateChainIDMismatch"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestValidateChainIDRejectsNil"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestValidateJournalEnvelopes729"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestValidateJournalIdentities726"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestVerifyERC20AuthorityFallbackUsesOneConfirmedSnapshot"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestVerifyERC20AuthorityPolicy"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestVerifyERC20Owner"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestVerifyERC20OwnerRejectsCanceledContext"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestVerifyERC20OwnerRejectsEIP1967AdminSlot"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestVerifyERC20Role"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher403CanceledContextDoesNotStartPolling"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher403RejectsInvalidConfiguration"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher407RechecksCanonicalHeadBeforeTerminalTransition"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher411RejectsReceiptForDifferentTransaction"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher415RejectsChangedReceiptMetadata"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher415RejectsZeroBlockHash"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher612FailsBeforePollingWhenOwnershipLost"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher612SafetyGuardCancellationAndNil"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher615OwnershipLossInsideReceiptBatchStopsRun"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher615OwnershipLossInsideStuckBatchStopsRun"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher618StoreReadFailuresStopRun"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher618TerminalWriteFailuresStopBatch"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher621RechecksOwnershipImmediatelyAfterStoreRead"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher621RejectsAmbiguousPendingInventoryBeforeRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher621RejectsAmbiguousStuckInventory"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher669HeadRPCFailureStopsCycle"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher669ReceiptRPCFailureIsNotNotFound"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher669RecheckRPCFailureStopsBeforeTerminalWrite"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher672LateRPCCancellationRejectsAllObservations"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher672NilReceiptWithoutNotFoundFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher672NilRecheckReceiptFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher675CancellationBeforeTerminalWrite"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher675CanonicalReorgRemainsNonterminal"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher675InvalidReceiptStatusFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher675MalformedCanonicalHeaderFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher675MalformedReceiptFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher675MissingCanonicalRPCFailsClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher678LegitimateUnconfirmedReceiptRemainsPending"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher678RejectsInvalidStatusBeforeConfirmationDepth"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher678RejectsMalformedSecondReceipt"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher681ChangedExecutionMetadataRemainsPending"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher681OptionalBigIntComparison"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher681StableExecutionMetadataConfirms"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher684ChangedReceiptEventEvidenceRemainsPending"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher684ReceiptLogComparatorRejectsNilEntries"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher684StableReceiptEventEvidenceConfirms"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher687MutableAliasedRPCReceiptCannotFinalize"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher687ReceiptSnapshotDeepCopy"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher687StableAliasedRPCReceiptCanConfirm"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher690AliasedPostStateMutationRemainsPending"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher690PostStateComparison"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher690StableAliasedPostStateCanConfirm"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher693CancellationAfterPendingInventory"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher693CancellationAfterStuckInventory"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher693InvalidLogsRejectedBeforeConfirmationDepth"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher693ValidLogsBeforeConfirmationDepthRemainPending"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher694RunCleanCancellationDuringInventory"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcher695RevertedMetricOnlyAfterPersistence"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherConfirmsReceiptAfterMinConfirmations"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherDoesNotAutoRequeueStuckClaims"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherEmptyPendingDoesNothing"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherFailsRevertedTransaction"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherMetrics"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherRechecksReceiptBeforeTerminalTransitionIter110"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherRejectsInvalidReceiptBlocksIter106"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherRejectsNoncanonicalReceiptsIter107"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherRevertedReceiptRequiresConfirmationsIter105"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherRunStopsOnContextCancel"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherSkipsTxBelowMinConfirmations"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+    "test": "TestWatcherSkipsTxNotYetMined"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestCampaignBudgetFailsClosedWithoutAtomicWriter"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestCampaignEligibilityFailsClosedWithoutAtomicWriter"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestIdempotencyOmittedTokenMustMatchConfiguredDefault"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestIdempotentClaimMatchesFullPayoutIdentityIter58"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryAddressHistoryPaginationBoundariesIter37"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryAddressStatusReportsCooldownParity"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryIdempotencyRejectsDifferentRequest"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryIdempotencyTrimsKey"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryInvalidTokenDoesNotConsumeWalletChallenge"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryReadServiceAddressHistoryPagination"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryReadServiceAddressStatus"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryReadServiceAddressStatusIncludesBudgetUse"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryReadServiceAddressStatusReflectsExhaustedDailyBudget"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryReadServiceConfig"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryReadServiceCreateAndGetClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryReadServiceIdempotency"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryReadServiceRejectsInvalidToken"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryReadServiceRejectsNativeWalletRegistrationBeforeProof"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryReadServiceStatus"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryWalletChallengeAllowsOptionalSignature"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestInMemoryWalletProofIsOptionalForLegacyClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentClaimIdempotencyPreflightIter43"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentClaimIdempotencyRequiresAtomicStoreIter42"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentClaimInvalidTokenPrecedesWalletProofIter41"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentOwnerWalletProofConsumesOnceIter51"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceAddressHistoryReturnsBoundedPage"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceAddressRateLimit"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceAddressStatusIncludesTokenAndBudgetState"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceAddressStatusReflectsBlockedAddress"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceAddressStatusReflectsCooldown"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceAddressStatusReflectsExhaustedDailyBudget"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceAppliesRuntimePolicyAfterRestart"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceCampaignAllowlistClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceCampaignAllowlistRejectsUnknownAddress"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceCampaignBudgetRejectsExhaustedCampaign"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceCampaignInviteClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceCampaignInviteIdempotencyDoesNotConsumeTwice"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceCampaignInviteRejectsInvalidCode"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceConfigReportsRuntimeTokenBudgets"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceCooldownBlocksRepeatedClaims"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceCooldownIsTokenScoped"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceCreateClaimPersists"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceDailyBudgetBlocksExceededClaims"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceDailyBudgetSurvivesRecreation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceDailyBudgetUsesCurrentUTCDay"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceDisabledCaptchaAllowsClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceDynamicTokenBudgetResolution"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceFailedCaptchaRejectsClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceFingerprintRateLimit"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceGetClaimAfterRecreation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceIPRateLimit"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceIdempotencyAfterRecreation"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceIdempotencyKeyCannotRevealOtherAddress"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServicePersistsManualReviewHints"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServicePreservesCommittedClaimWhenEnqueueFails"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceProgressiveAbuseEnforcementRejects"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServicePublicCampaignClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRateLimitIsTokenScoped"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRateLimitReasonDoesNotExposeKey"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRateLimitTrimsAndLowercasesFingerprint"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRecordsAbuseSignals"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRecordsFailedCaptchaSignal"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRecordsRateLimitSignal"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRejectsCreatedInviteClaimWhenConsumeFails"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRejectsInactiveMode"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRejectsInvalidTokenBeforeCaptcha"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRejectsNativeWalletRegistrationBeforeProof"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRejectsPersistedBlocklistedAddress"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRiskEngineRejectsClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceRuntimeTokenBudgetOverridesEnv"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceSetFaucetModeAffectsClaimsAndStatus"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceTokenRegistrationRejectsExistingDynamicTokenBeforeProof"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceTokenRegistrationRejectsNegativeBudgetBeforeProof"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentReadServiceTokensReportsRuntimePolicy"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestPersistentTokenRegistrationAuthenticatesBeforeAuthorityRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestRuntimeTokensFailsClosedOnLaterPageError"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestRuntimeTokensReadsBeyondFirstCatalogPage"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestTokenDailyBudgetFailsClosedWithoutAtomicWriter"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestTokenRegistrationRejectsUnsupportedDecimalsIter45"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+    "test": "TestTokenRegistrationRequiresWalletProofIter44"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAddressHistoryRejectsInvalidAddressAndPagination"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAddressHistoryReturnsPaginatedClaims"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAddressStatus"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAddressStatusRejectsInvalidAddress"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminAuditActorUsesTrustedProxyHeaders"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminAuditLimitIsCapped"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminAuditLog"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminBlocklistAddListRemove"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminBlocklistAuditLogDoesNotExposeValue"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminBlocklistRejectsInvalidKeyType"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminCampaignCSVExportIsBoundedAndFormulaSafe"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminCampaignCreateRejectsInvalidContentTypeAndJSON"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminCampaignDispatchRejectsUnsupportedMethods"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminCampaignEndpointsRequireAuth"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminCampaignUpdateEndpoint"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminCancelClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminClaimsLimitIsCapped"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminDashboard"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminDisabledWhenNoToken"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminGetClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminGetClaimNotFound"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminJSONWriteRejectsUnsupportedContentType"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminMetricsCountsBlocklistRejections"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminMetricsCountsInvalidTokenClaims"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminMetricsCountsRejectedClaimClasses"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminMetricsReportsRuntimeCounters"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminMetricsRequiresAdminToken"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminPrometheusMetricsReportsStableText"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminPrometheusMetricsRequiresAdminToken"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminQueueAllowsOnlyGET"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminQueueCancelClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminQueueControlAllowsOnlyPOST"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminQueueControlRequiresID"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminQueueLimit"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminQueueLimitIsCapped"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminQueueReportsQueueVisibility"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminQueueRetryClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminRequiresToken"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminRetryClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminRuntimeAllowsOnlyGET"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminRuntimePolicyLifecycle"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminRuntimePolicyRequiresAuthAndValidJSON"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminRuntimeReportsDashboardReadinessAndMetrics"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminSensitiveActionsEmitStructuredAuditLog"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminSetModePaused"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminSetModeRejectsInvalidMode"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminWalletRequiresAuth"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminWalletReturnsSafeRuntimeVisibility"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestAdminWrongToken"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCORSAllowsExactOrigin"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCORSDisabledByDefault"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCORSPreflightForAllowedOrigin"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCORSPreflightPreservesIncomingRequestID"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCORSRejectsNonExactOrigin"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCORSSkipsAdminPaths"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestClaimRejectedLogsDoNotContainRawMaliciousTokenID"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimAllowsJSONContentTypeWithParameters"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimErrorMappingWithCORS"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimIdempotency"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimLogsAcceptedClaimFlowWithCorrelationID"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimMapsServiceErrors"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimPassesSecuritySignals"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimRejectsInvalidAddress"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimRejectsInvalidJSON"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimRejectsUnsupportedContentType"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimRejectsUnsupportedMethod"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimResponseHasTxHashField"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimWalletAlias"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimWalletOriginPolicyPreservesLegacyClaims"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestCreateClaimWalletOriginPolicyProtectsProofClaims"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestGetClaim"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestGetClaimNotFound"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestGetClaimWalletAlias"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestHealth"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestHealthRejectsUnsupportedMethod"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestMetricsAcceptedClaimWithoutTokenIDUsesDefaultBucket"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestMetricsExplicitTokenIDPreservedForAccepted"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestMetricsRejectedClaimWithoutTokenIDUsesDefaultBucket"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestNotFoundUsesErrorEnvelope"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestObservedRequestTokenIDSanitizesControlChars"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestPhaseXHandlerWiresInMemoryRegistrationToAdmin"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestPublicConfig"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestPublicConfigRejectsUnsupportedMethod"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestPublicStatus"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestPublicTokens"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestPublicTokensRejectsUnsupportedMethod"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestReadyRejectsUnsupportedMethod"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestReadyReportsDegraded"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestReadyReportsOK"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestRequestBodyLimitDoesNotApplyToReadEndpoints"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestRequestBodyLimitRejectsOversizedClaimByContentLength"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestRequestIDMiddlewareDefaultsCorrelationIDToRequestID"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestRequestIDMiddlewareGeneratesMissingRequestID"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestRequestLoggingMiddlewareDoesNotLogClaimPayload"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestRequestLoggingMiddlewareRedactsAddressHistoryPath"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestRequestLoggingMiddlewareRedactsAddressStatusPath"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestRequestLoggingMiddlewareRedactsFaucetAddressHistoryPath"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestRequestLoggingMiddlewareRedactsFaucetEligibilityPath"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestRequestLoggingMiddlewareWritesSafeFields"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestSecurityHeadersMiddlewareAppliesToAPIResponses"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestSecurityHeadersMiddlewareAppliesToFrontendResponses"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestSecurityHeadersMiddlewareDoesNotSetHSTSBehindLoopbackHTTP"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestVerifiedActivationHTTPAuthorizationAndRouting"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestVerifiedActivationHTTPFailClosed"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestVerifiedActivationHTTPWithSQLiteAndRPC"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestVerifiedActivationInMemoryExplicitlyUnavailable"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestVerifiedActivationWithoutTokenCatalog"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestVersion"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestWalletChallengeEndpoint"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestWalletConfigAlias"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestWalletEligibilityAlias"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestWalletOriginPolicy"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestWalletStatusAlias"
+  },
+  {
+    "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+    "test": "TestWalletTokensAlias"
+  }
+]

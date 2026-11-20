@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 
 	"github.com/ethereum/go-ethereum/crypto"
@@ -57,7 +59,7 @@ func TestResolution762RejectsResolvedJournalCollisionWithoutTransactionRow(t *te
 				}
 				return
 			}
-			evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
+			evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: 2}
 			if err := s.ResolveConfirmedSignedAttempt(ctx, "current-762", evidence); err == nil || !strings.Contains(err.Error(), "conflicting resolved") {
 				t.Fatalf("expected resolved journal collision, got %v", err)
 			}

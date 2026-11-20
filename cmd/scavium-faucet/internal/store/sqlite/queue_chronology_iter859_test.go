@@ -56,6 +56,13 @@ func TestQueueChronology859StuckSendingAndBoundaries(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Iter1151: newer fail-closed inventory validation rejects malformed dates.
+	if _, err := s.ListStuckSending(ctx, time.Hour, 10); err == nil {
+		t.Fatal("malformed reservation timestamp must fail closed")
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET updated_at=? WHERE id='invalid'`, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		t.Fatal(err)
+	}
 	got, err := s.ListStuckSending(ctx, time.Hour, 10)
 	if err != nil {
 		t.Fatal(err)

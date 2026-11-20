@@ -78,7 +78,7 @@ func (s *Store) LoadFencedConfirmationProof(ctx context.Context, claimID string)
 	at, timeErr := time.Parse(time.RFC3339Nano, resolved)
 	observedTime, observedErr := time.Parse(time.RFC3339Nano, observationAt)
 	journalTime, journalErr := time.Parse(time.RFC3339Nano, journalResolved)
-	if types != expected || !validFenceInput(proof.FenceOwner, time.Second) || timeErr != nil || observedErr != nil || journalErr != nil || at.IsZero() || observedTime.IsZero() || journalTime.IsZero() || observedTime.After(at) || journalTime.After(time.Now().UTC()) || at.After(time.Now().UTC()) || proof.ClaimID != claimID || proof.ObservationID <= 0 || proof.FenceGeneration <= 0 || proof.Confirmations <= 0 || proof.BlockNumber < 0 || proof.GasUsed < 0 || proof.FenceOwner == "" ||
+	if types != expected || !validFenceInput(proof.FenceOwner, time.Second) || timeErr != nil || observedErr != nil || journalErr != nil || at.IsZero() || observedTime.IsZero() || journalTime.IsZero() || observedTime.After(at) || journalTime.Before(observedTime) || journalTime.Before(at) || journalTime.After(time.Now().UTC()) || at.After(time.Now().UTC()) || proof.ClaimID != claimID || proof.ObservationID <= 0 || proof.FenceGeneration <= 0 || proof.Confirmations <= 0 || proof.BlockNumber < 0 || proof.GasUsed < 0 || proof.FenceOwner == "" ||
 		common.HexToHash(proof.TxHash) == (common.Hash{}) || common.HexToHash(proof.BlockHash) == (common.Hash{}) ||
 		proof.TxHash != common.HexToHash(proof.TxHash).Hex() || proof.BlockHash != common.HexToHash(proof.BlockHash).Hex() ||
 		observationClaim != claimID || observationHash != proof.TxHash || observationGeneration != proof.FenceGeneration || observationOwner != proof.FenceOwner || receiptFound != 1 || confirmed != 1 || reverted != 0 ||

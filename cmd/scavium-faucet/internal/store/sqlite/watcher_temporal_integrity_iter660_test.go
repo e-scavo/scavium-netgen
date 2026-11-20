@@ -88,7 +88,15 @@ func TestWatcher660RejectsNullStatusOrphanAcrossRestart(t *testing.T) {
 	}
 	makeSentClaim624(t, s, "orphan-660")
 	if _, err = s.db.Exec(`UPDATE requests SET status=NULL WHERE id='orphan-660'`); err != nil {
-		t.Skipf("schema forbids NULL request status: %v", err)
+		// A NOT NULL constraint is an equally valid fail-closed defense.
+		var status string
+		if scanErr := s.db.QueryRow(`SELECT status FROM requests WHERE id='orphan-660'`).Scan(&status); scanErr != nil {
+			t.Fatal(scanErr)
+		}
+		if status != string(domain.ClaimStatusSent) {
+			t.Fatalf("rejected NULL update changed request status to %q: %v", status, err)
+		}
+		return
 	}
 	if err = s.Close(); err != nil {
 		t.Fatal(err)

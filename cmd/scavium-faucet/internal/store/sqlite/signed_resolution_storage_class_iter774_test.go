@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 
 	"github.com/ethereum/go-ethereum/crypto"
@@ -56,7 +58,7 @@ func TestResolution774RejectsBlobEncodedHistoricalIdentities(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
+			evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: 2}
 			err = s.ResolveConfirmedSignedAttempt(ctx, "primary-774", evidence)
 			if err == nil || !strings.Contains(err.Error(), "malformed") {
 				t.Fatalf("blob alias accepted or wrong rejection: %v", err)

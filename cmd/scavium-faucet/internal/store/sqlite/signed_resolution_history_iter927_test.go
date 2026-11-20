@@ -5,6 +5,8 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"testing"
 
+	"github.com/ethereum/go-ethereum/common"
+
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
@@ -43,7 +45,7 @@ func TestResolution927SameClaimResolvedHistory(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `PRAGMA foreign_keys=ON`); err != nil {
 		t.Fatal(err)
 	}
-	evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
+	evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: 2}
 	if err = s.ResolveConfirmedSignedAttempt(ctx, "claim927", evidence); err == nil {
 		t.Fatal("accepted second journal entry for same claim")
 	}
@@ -74,7 +76,7 @@ func TestResolution927BlobHistoricalPayout(t *testing.T) {
 	if _, err = s.db.ExecContext(ctx, `INSERT INTO transactions(request_id,tx_hash,from_address,to_address,value_wei,status,created_at,updated_at) VALUES (?,'0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',?,?,'1','confirmed','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')`, []byte("claim927"), from.Hex(), from.Hex()); err != nil {
 		t.Fatal(err)
 	}
-	evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
+	evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: 2}
 	if err = s.ResolveConfirmedSignedAttempt(ctx, "claim927", evidence); err == nil {
 		t.Fatal("accepted BLOB historical payout identity")
 	}

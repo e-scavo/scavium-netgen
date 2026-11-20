@@ -6,8 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // Iter766: a failed transaction insert must roll back the request update,
@@ -45,7 +48,7 @@ func TestResolution768RestartAfterTransactionInsertFailure(t *testing.T) {
 	if _, err = s.db.ExecContext(ctx, `CREATE TRIGGER reject_resolution_768 BEFORE INSERT ON transactions BEGIN SELECT RAISE(ABORT,'injected insert failure'); END`); err != nil {
 		t.Fatal(err)
 	}
-	evidence := chain.SignedAttemptInspection{Hash: tx.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
+	evidence := chain.SignedAttemptInspection{Hash: tx.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: 2}
 	if err = s.ResolveConfirmedSignedAttempt(ctx, "rollback-768", evidence); err == nil || !strings.Contains(err.Error(), "injected insert failure") {
 		t.Fatalf("expected SQL failure: %v", err)
 	}

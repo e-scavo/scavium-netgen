@@ -3794,3 +3794,625 @@ Direct and audited administrative retry/cancel now inspect the durable reconcili
 ## Iteration 1050 — precise stranded recovery selection
 
 `ListStuckSending` no longer trusts SQLite `julianday` millisecond rounding to determine exact cutoff eligibility or oldest-first bounded results. It now validates full-precision persisted timestamps, sorts by exact time (ID tie-break), and rejects negative recovery ages. The existing signed-attempt exclusion remains in place. Focused regression and compatibility verification passed; this is not a certification of multiprocess recovery or reorg/finality. Global PhaseX completion remains an unrecertified historical estimate of 82%.
+
+## Iteration 1051 — portable offline verification (partial block)
+
+- Removed assistant-only `/mnt/data/impl26-deps` default from verifier scripts 1043 and 1044. Both now honor the operator's standard Go module cache or explicitly configured `GOMODCACHE`; offline mode remains `GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`.
+- Script 1044 now changes to the repository root, like 1043, allowing execution from arbitrary working directories.
+- Added `scripts/verify-impl26-iter1051.sh` to check both scripts' shell syntax and sandbox-path portability and run their existing regression selections.
+- Both supplied ZIP archives passed `unzip -tq`. The offline dependencies ZIP extracted successfully and contains 166 cached module archives. Go 1.23.2 was observed locally.
+- The local verification attempt started but exceeded the available execution window during the first test run; no Go test PASS is claimed for 1051. The user's earlier full suite and race PASS at 1050 remain authoritative for that baseline.
+- This is a **partial infrastructure correction**, not closure of recovery multiprocess, signed journal, canonical finality, X.7 authority or PhaseX acceptance. Do not change historical completion percentages.
+
+## Iter1052 — exact received recovery chronology and transactional fail-closed
+
+- Production: `RecoverReceivedClaims` now validates all received claim `created_at` values as RFC3339Nano, sorts by exact instants with deterministic claim-ID ties, and updates selected claims inside the original fenced SQLite transaction. This removes millisecond `julianday` ordering ambiguity and rejects malformed chronology without partial recovery.
+- Tests: `TestReceivedRecovery1052ExactChronologyAcrossHandles` verifies nanosecond ordering across separate SQLite connections; `TestReceivedRecovery1052MalformedTimestampAtomicRollback` verifies rejection, no partial update, and recovery after repairing corruption.
+- PASS locally: `go test -count=1 -timeout 180s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestReceivedRecovery1052|TestRecoverReceived|TestQueueChronology859'` using Go 1.23.2 and offline modules.
+- Full `go test -count=1 -timeout 900s ./...` attempted locally but execution exceeded environment time budget; NOT marked PASS. Previous user-reported full and race suites remain PASS for base 1050 only.
+- Remaining: independent-process restart/lease handover, signed journal and canonical finality integration, X.7 authority acceptance, full X.1-X.7 acceptance, and later authorized real-chain testing. Historical PhaseX 82% estimate retained pending acceptance evidence.
+
+### Iter1053 — Legacy dequeue nanosecond chronology (local continuation)
+
+- Corrected `DequeueBatch` candidate selection: SQL `julianday(created_at)` is rounded, so scan all queued rows and select the earliest **exact parsed** `CreatedAt` among eligible claims, with deterministic ID tie-break. Existing full-inventory validation, transaction, reconciliation fence, signed-history and single-reservation gates are preserved.
+- Added `TestDequeue1053ExactOldestEligibleAcrossHandles` using a second SQLite handle and timestamps differing by 1ns. Regression command: `scripts/verify-impl26-iter1053.sh`.
+- Internal review also tested stricter stuck-sending malformed chronology handling; it conflicted with the established iter859 malformed-row exclusion contract. That experimental change was **reverted**, not delivered. The existing iter859 test and iter1052 received-recovery tests PASS after reverting.
+- Local targeted tests PASS (Go 1.23.2, offline module cache). Full suite and race not executed on this continuation. No real EVM tests performed. Global PhaseX estimate remains 82% pending acceptance.
+
+### Iter1054 (continuation after cumulative partial 1053) — received recovery update chronology
+
+- The received recovery transaction now reads and validates `updated_at` alongside `created_at` for every received record before promoting any claim. A malformed update timestamp blocks the entire transaction rather than silently allowing damaged recovery evidence into the queue.
+- Regression found during the first internal pass: requiring `updated_at >= created_at` broke the established 1052 repair scenario (legacy timestamps can be repaired independently). That additional restriction was removed, and the old test passed unchanged. This is a deliberate backward-compatibility boundary.
+- Added `TestReceivedRecovery1054RejectsMalformedUpdateAtomic` to cover invalid update timestamps, unchanged valid claims on failure, and successful repair. Added a portable focused verifier `scripts/verify-impl26-iter1054.sh`.
+- PASS locally (Go 1.23.2, offline GOMODCACHE): focused 1052/1053/1054 regressions and selected preexisting cross-process fencing/restart tests. The initial broader chronology condition FAILED and was corrected before packaging. Full suite and race suite on this cut remain PENDING; user PASS on full/race applies to the 1050 base, not this incremental.
+- No live EVM calls, deployments, dependency upgrades or Git operations. This does not close the larger multi-process journal/reorg/finality acceptance block; PhaseX global historical estimate remains 82%.
+
+### Iter1055 — unsigned sending recovery inventory fail-closed (2026-11-19)
+
+- `ListStuckSending` no longer applies SQLite `julianday(updated_at) IS NOT NULL` before scanning unsigned `sending` reservations. A malformed timestamp was previously silently excluded from the inventory; now the complete unsigned sending inventory is decoded and malformed evidence causes an explicit error, without mutating requests.
+- The existing exact RFC3339Nano cutoff, oldest-first ordering, signed-attempt exclusion, and caller limit remain intact.
+- New cross-handle SQLite regression `TestStuckSending1055CorruptChronologyFailsClosedAcrossHandles` exercises corrupted timestamp, failure without partial result, repair, and exact oldest-first selection.
+- Local offline Go 1.23.2 targeted `TestStuckSending1055|TestListStuckSending`: PASS. Targeted `-race` did not complete within execution limit; full suite and full race remain PENDING on this incremental. No EVM transactions executed.
+- This is a bounded recovery hardening, **not** certification of multiprocess/finality/PhaseX acceptance. Historical global estimate remains 82%.
+
+### Iter1056 — unsigned sending recovery inventory integrity (2026-11-19)
+
+- `ListStuckSending` now rejects unsigned `sending` reservations with blank/whitespace claim identifiers, non-positive amounts, negative retry counts or update times earlier than creation. Inspection precedes age filtering and limit application; corrupt records cannot disappear from the operator's recovery inventory merely because a smaller limit was requested. This is a read-only fail-closed check; no payout state is changed.
+- Added `stuck_sending_integrity_iter1056_test.go` with independent SQLite handles, three corruption cases and successful inventory recovery after repairing the fixtures. Added portable `scripts/verify-impl26-iter1056.sh`.
+- PASS locally (Go 1.23.2, offline modules): `go test -count=1 -timeout 120s ./cmd/scavium-faucet/internal/store/sqlite -run 'Test(StuckSending105|ListStuckSending|ReceivedRecovery105|Dequeue1053|FencedBatch321|Ack483)'`.
+- PENDING: full suite, race suite, multiprocess/journal/finality end-to-end acceptance and real EVM tests (intentionally deferred). A targeted `-race` run did not finish before execution timeout and is **not** counted as PASS.
+- This is a partial safety improvement, **not** a closure of the multiprocess reconciliation milestone. Percentages remain historical (PhaseX 82%).
+
+### Iter1057-1058 — recovery preflight payout reservation integrity (partial block)
+
+- Iter1057: `InspectSendingRecoveryEvidence` now validates positive decimal `amount_wei` (SQLite TEXT) and nonnegative INTEGER `retry_count` for every active `sending` reservation inside its existing read transaction. Previously an unsigned malformed payout reservation could receive a normal operator classification while `ListStuckSending` rejected the same record. No journal resolution, release or rebroadcast is authorized by this check.
+- Iter1057 tests: corruption and repair through separate SQLite handles (zero/negative/nondecimal amounts and negative retries), preserving the fail-closed result and read-only behavior.
+- Iter1058: end-to-end worker `ConfirmedRecoveryPreflight422` test confirms malformed unsigned reservations block the renewing preflight, do not broadcast and leave the claim `sending`.
+- Local Go 1.23.2 offline: targeted tests PASS; selected recovery/worker regressions PASS; targeted `-race` PASS. Full `go test ./...` and full `-race ./...` not run on this incremental. Real EVM tests remain deferred by user decision.
+- This does **not** close multiprocess recovery, journal, finality or X.7 acceptance. Keep historical global PhaseX estimate at 82%; no new completion milestone is claimed.
+
+### Iter1059 — exact operator recovery evidence chronology (partial)
+
+- Replaced rounded SQLite `julianday(updated_at)` ordering in the sending evidence inspector with full-precision Go RFC3339Nano ordering and deterministic claim-ID tie-break. The exclusive single-sending invariant remains enforced; this removes dependence on approximate SQL ordering without authorizing any payout transition.
+- Added `TestSendingEvidence1059ExactNanosecondOrderingAcrossHandles` and portable verifier `scripts/verify-impl26-iter1059.sh`.
+- Local Go 1.23.2 offline targeted regression (`TestSendingEvidence1059|TestRecoveryPreflight1057|TestWorkerPreflight1058`) PASS. Full suite and full race on this cumulative increment remain PENDING; no live EVM testing performed.
+- This is not closure of multi-process recovery, journal/finality or X.7 acceptance. Historical PhaseX 82% estimate unchanged.
+
+### Iterations 1060-1061 (cumulative partial, based on complete 1050)
+
+- 1060: `InspectSendingRecoveryEvidence` now rejects ambiguous SQLite sending statuses (case drift, padding, non-TEXT status) in its existing read transaction before returning a seemingly clean inventory. This closes a gap where exact `status='sending'` filters could conceal an outstanding reservation. No state changes or RPC operations are authorized by the inspector.
+- 1060: cross-handle SQLite regression covers padded, case-shifted, and BLOB status values; after repair the same secondary handle sees one unsigned sending reservation.
+- 1061: worker `ConfirmedRecoveryPreflight422` regression proves an ambiguous reservation fails closed without RPC send or state mutation.
+- Local validation: selected tests and selected `-race` tests PASS with Go 1.23.2 and offline modules; complete suite and complete race suite NOT RUN in this block. No real EVM testing. Do not treat this as end-to-end multiprocess recovery/journal/finality closure.
+- Status: PARTIAL; do not apply until a broader functional block is validated. Historical PhaseX global estimate remains 82% (18% pending).
+
+### Iter1062–1063 — Historical signed-parent integrity and worker startup barrier (2026-11-19)
+
+- Iter1062: `InspectSendingRecoveryEvidence` now validates `amount_wei` (TEXT positive base-10 integer) and `retry_count` (nonnegative INTEGER) for **all** claims with signed journal history, including resolved historical payouts outside `sending`. The validation executes inside the existing SQLite read transaction; a corrupt parent fails closed without publishing partial unresolved counts.
+- Iter1062 tests: independent SQLite handles; negative, zero and BLOB amounts; negative retry counter; repair and reinspection.
+- Iter1063: worker `ConfirmedRecoveryPreflight422` regression proves resolved historical corruption blocks startup even with no active sending reservation, without broadcasting or mutating confirmed state.
+- Local validation: targeted tests and selected historical recovery regressions PASS; selected `-race` PASS with Go 1.23.2 and offline module cache. Full suite and full race suite NOT run in this iteration. No real EVM tests performed.
+- This is a partial integrity milestone, NOT certification of multiprocess restart/fencing/journal/finality or PhaseX X.1–X.7 acceptance. Historical global estimate remains 82%.
+
+### Iter1064–1065 — Historical signed-parent recipient integrity (2026-11-19)
+- Iter1064: `InspectSendingRecoveryEvidence` now validates the physical SQLite TEXT class and EVM hexadecimal format of the recipient address on **all** signed-journal parent claims, including resolved/confirmed history. This closes a gap where corrupt historical recipients were not inspected when no `sending` claim existed. It remains read-only and fail-closed.
+- Iter1064: three adversarial cases (invalid, BLOB, padded recipient) exercised using independent SQLite handles; verify no inventory/count publication on failure and successful reinspection after repair. Targeted test PASS using local Go 1.23.2 and offline project proxy.
+- Iter1065: worker `ConfirmedRecoveryPreflight422` regression checks that a corrupt resolved historical recipient blocks startup without broadcasting or changing the confirmed claim. Targeted verifier PASS.
+- Selected `-race` command initiated but exceeded execution budget; **PENDING**, not PASS. Full suites and real EVM acceptance remain deferred/pending.
+- No changes to dependencies, deployments, Git, or live EVM operations. This is a partial security improvement, **not** a declaration that multiprocess recovery, journal, fencing, or PhaseX are closed.
+
+### Iter1066–1067 — Unsigned sending recipient integrity and worker preflight (2026-11-19)
+- Iter1066: inspect the SQLite storage class and hexadecimal EVM address of each active `sending` recipient within the same recovery evidence snapshot. Unlike signed historical parents, unsigned `sending` reservations were previously not covered by the recipient validation. Reject invalid, BLOB, and padded recipients before publishing inventory or unresolved counts; no mutation or broadcast.
+- Iter1066: independent SQLite handle regression tests validate fail-closed behavior and successful reinspection after repair.
+- Iter1067: worker `ConfirmedRecoveryPreflight422` regression confirms BLOB recipient blocks startup without broadcasting or changing `sending` state.
+- Local targeted tests and selected `-race` tests PASS with Go 1.23.2 and offline modules. Full suite and full race suite not yet completed for this block; no live EVM testing.
+- Status PARTIAL. Recovery multiprocess/restart, journal reconciliation, lease/fencing, canonical finality, X.7 authority and X.1–X.7 acceptance remain open. Historical PhaseX global estimate 82% (18% pending).
+
+## Impl26 iter1068–1069 — Ambiguous sending state with control whitespace
+
+- **1068 (production):** SQLite's default `TRIM()` only strips ASCII space. A manually corrupted `sending\n`, `\tsending`, `SENDING\r`, vertical tab, or form-feed could evade the existing ambiguous-status check and the exact `status='sending'` inventory, falsely suggesting no outstanding payout reservation. The read-only inspection now strips ASCII control whitespace for the ambiguity check while preserving the exact canonical `sending` requirement. It fails closed without changing payout state.
+- **1068 (regression):** two independent SQLite handles, five control-whitespace variants, unchanged output count on failure, repair and successful subsequent inventory.
+- **1069 (worker):** a separate SQLite handle runs the real confirmed recovery preflight against a newline-suffixed `sending` row. It rejects startup without broadcast or state mutation.
+- **Evidence:** focused normal tests PASS; selected tests under `-race` PASS. A local `go test -count=1 -timeout=600s ./...` was started but did not complete within the execution window; **not** a full-suite PASS. No real EVM tests performed.
+- **Status:** partial hardening, **not** closure of multiprocess recovery, signed-journal reconciliation, finality/reorg, X.7, or PhaseX acceptance. Historical overall estimate remains 82% (18% pending). Do not apply this partial incremental yet.
+
+### Iter1070–1071 — Crash lease takeover and concurrent successor contention (partial)
+
+- Iter1070: real child OS process acquires a durable reconciliation lease and exits without releasing it. A second process/handle cannot acquire the still-live lease. After controlled expiry, successor acquisition increments the generation and old owner cannot renew, release or validate ownership. Uses the existing subprocess helper from iter795; no live EVM activity.
+- Iter1071: six independent SQLite handles concurrently attempt takeover of an expired lease. Exactly one succeeds and the old generation cannot validate. This exercises the existing production lease API, not a mock.
+- These iterations add integration regression tests, **not a production algorithm change**. They do not close journal reconciliation, canonical finality, X.7 authority, or end-to-end PhaseX acceptance. Historical overall estimate remains 82% pending 18%.
+
+### Iter1072 - Cross-handle canonical observation transfer
+- Added `reconciliation_observation_transfer_iter1072_test.go`: the old owner persists a canonical RPC observation, loses the lease to an independent SQLite handle, cannot commit with the stale token, and the successor obtains fresh evidence and commits exactly one proof without broadcasting.
+- Added portable `scripts/verify-impl26-iter1072.sh`.
+
+### Iter1073 - Cross-handle takeover with canonical reorg
+- Added `reconciliation_transfer_reorg_iter1073_test.go`: a new lease owner rejects the old receipt after a reorg, preserves the unresolved signed claim, and confirms only after a new canonical receipt is inspected. The old owner cannot resolve with its pre-takeover observation; no rebroadcast occurs.
+- Added portable `scripts/verify-impl26-iter1073.sh`.
+- Three repetitions of the 1070-1073 integration selection PASS; selected race PASS. These are integration regression tests, not a claim that full multiprocess recovery or the complete PhaseX acceptance milestone is closed.
+
+### Iter1074–1075 — real subprocess termination after durable canonical observation
+- Iter1074 starts a separate Go test subprocess which acquires a reconciliation fence, records canonical RPC evidence for a persisted signed sending claim and exits before resolving or releasing the lease. A new process/SQLite handle rejects takeover before expiry, acquires the expired fence, reinspects canonical RPC evidence and persists exactly one confirmation without broadcasting.
+- Iter1075 repeats the crash boundary with a canonical-chain reorganization: the successor rejects the orphaned receipt, keeps the claim pending, and confirms only after fresh canonical evidence is available; no retransmission.
+- Verification: `go test -count=3 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestFence107(0|1|2|3|4|5)'` PASS; selected `-race` PASS. Full Go suite and full race suite not established by this block. This closes two specific crash/reorg test scenarios, not end-to-end production reconciliation or authority X.7.
+
+### Iter1076-1077: crashed observer race and stale resolution
+- Iter1076: real child-process exit after durable RPC observation, then five independent SQLite connections race for the expired lease; exactly one successor takes over and resolves a single confirmation without broadcasting.
+- Iter1077: old observer persists canonical evidence; after lease takeover and successor confirmation, the old observer's delayed resolution is rejected and the single confirmation remains unchanged.
+- Both are integration regression tests of existing fencing implementation, not new production fencing logic. No live EVM execution. Full suite and full race remain pending.
+
+### Iter1078 — crash with uncommitted SQLite resolution write
+
+A real subprocess acquires the reconciliation fence and opens a write transaction,
+changes the request to `confirmed`, verifies the uncommitted state, then exits
+without committing. A separate process verifies SQLite rollback (request remains
+`sending`, no confirmation proof), rejects premature lease takeover, takes over
+after expiry, re-inspects the signed transaction, and persists exactly one proof
+without resending. This is a transaction-boundary regression test, not a claim
+that all crash injection points or multiprocess recovery are complete.
+
+### Iter1079-1080 — production resolution atomicity and restart after injected SQLite fault
+
+- Iter1079: SQLite abort triggers at two actual production `ResolveConfirmedSignedAttemptFenced` write boundaries (transaction insert and signed-journal resolution). In both cases proof insertion, request transition, transaction insertion and journal resolution roll back atomically. Retrying after removing the trigger confirms exactly once with no broadcast.
+- Iter1080: a subprocess obtains the fence, records RPC evidence, encounters the injected journal-resolution failure inside production code and exits without releasing the lease. A fresh process verifies no partial confirmation, no transaction row, unresolved signed journal and durable observation, then takes over only after expiry and confirms after a new RPC inspection.
+- Selected 1074-1080 regression group passed three repetitions; 1079-1080 passed race detector. Full `go test ./...` was attempted but exceeded execution time; full race and live EVM remain pending. These are SQLite fault-injection tests, not an OS kill precisely inside production commit.
+
+### Iter1081 - first production-state write failure across a process boundary
+- Added `reconciliation_restart_fault_iter1081_test.go` and portable verifier. A subprocess acquires the fence, records canonical RPC evidence and encounters a SQLite trigger fault on the first production `requests.status='confirmed'` write, then exits without releasing its lease. A new process verifies no partial confirmation/journal resolution, live-lease exclusion and successful fenced recovery without rebroadcast after expiry. This is controlled SQLite failure followed by process exit, not an OS kill at COMMIT.
+
+### Iter1082 - contended recovery after failed production write
+- Added `reconciliation_restart_competition_iter1082_test.go` and portable verifier. Five independently opened SQLite stores compete for the expired fence after the 1081 child exits. Exactly one successor may acquire the lease and resolve the signed attempt; stale authority fails and exactly one transaction remains. The selected 1080-1082 suite passed three repetitions and race detection. Full suite and full race remain unverified; EVM execution remains deferred.
+
+### Iter1083 - simultaneous signed resolution with shared valid fence
+- Two independently opened SQLite stores race to resolve the same signed sending claim using the same valid reconciliation generation. Exactly one resolution succeeds and exactly one confirmed transaction persists. This checks terminal idempotence beyond lease acquisition contention.
+- `TestFence1083ParallelSameGenerationResolution` PASS, three repetitions; selected race PASS. No production algorithm change.
+
+### Iter1084 - cross-handle retry after journal write failure
+- An injected SQLite trigger aborts the production signed-journal resolution. A second connection verifies the request is still pending, the transaction table is empty, and the signed journal is unresolved; after removing the fault, the second connection confirms with the same live lease. Subsequent resolution fails without duplicating the confirmation.
+- `TestFence1084FailedResolutionThenOtherHandleRetry` PASS, three repetitions; selected race PASS. No production algorithm change. Full suite, full race, live EVM, end-to-end X.7 and PhaseX acceptance remain pending. Overall estimate unchanged at historical 82%.
+
+### Iter1085-1086 — forced process termination during open SQLite write transaction
+
+- Iter1085: a real child process acquires the reconciliation fence, starts a write transaction and updates a sending claim without committing. The parent waits for a readiness marker and sends SIGKILL, then checks durable rollback, non-stealable live lease, successor takeover after expiry and a single canonical resolution without retransmission.
+- Iter1086: after the same SIGKILL, five independent SQLite handles race for the expired fence. Exactly one successor may acquire the lease; only one terminal confirmation may persist.
+- These are integration regression tests, not a production algorithm change. SIGKILL occurs after a prepared uncommitted write, not inside the productive reconciliation function; the full process-crash/finality acceptance milestone remains open.
+
+### Iter1087-1088 - SIGKILL, canonical reorg, and successor lease authority
+
+- Iter1087: after real SIGKILL of a child holding an uncommitted SQLite write, the successor acquires the expired lease, rejects a receipt from an orphaned block without creating a transaction or resolving the signed journal, and confirms exactly once after receiving replacement canonical receipt evidence. No rebroadcast occurs.
+- Iter1088: independent SQLite handles verify that the killed owner's lease cannot be acquired early, the successor generation advances, a competing owner cannot acquire the active lease, and exactly one terminal confirmation is durable.
+- Tests `TestFence1087SIGKILLThenCanonicalReorg` and `TestFence1088SIGKILLStaleLeaseCannotResolve` PASS. Selected `TestFence1070-1088` regressions PASS with three repetitions; `TestFence1085-1088` selected race PASS.
+- Both changes are regression tests, not new production fencing logic. Full `go test ./...` was attempted but did not finish within the available execution window; full race and live EVM remain pending. No integral milestone closed; historical global estimate remains 82%.
+
+### Iter1089-1090 - signed-resolution SQLite confirmation-count overflow barrier
+
+- Iter1089: the direct `ResolveConfirmedSignedAttempt` path now rejects confirmation counts above SQLite's signed 64-bit integer range before opening a terminal write transaction. Regression verifies rejection leaves request and journal unresolved, and a subsequent representable proof can resolve once.
+- Iter1090: the shared `resolveConfirmedSignedAttemptTx` helper independently enforces the SQLite numeric bounds, preventing future internal callers from bypassing the public preflight. Regression directly invokes the helper under a transaction and verifies no partial writes and valid subsequent resolution.
+- Selected regression block repeated three times PASS; selected `-race` PASS. Whole-repository compile-only `go test -run '^$' ./...` PASS. Full test suite and full race remain pending. No EVM testing performed. No integral PhaseX milestone closed; historical global estimate remains 82%.
+
+### Iter1091-1092 — shared receipt boundary and fenced overflow preflight
+
+- 1091: `resolveConfirmedSignedAttemptTx` now independently rejects absent, reverted, unconfirmed, zero-hash receipts and canceled/nil contexts before any terminal writes. Four adversarial regression cases prove rollback and a later valid resolution.
+- 1092: `ResolveConfirmedSignedAttemptFenced` rejects unrepresentable confirmation counts at its input boundary, before acquiring a SQLite write transaction. Added direct fenced regression and verifier scripts 1091/1092.
+- Targeted verifier `verify-impl26-iter1092.sh` PASS (3 repetitions); selected `-race` PASS. No live EVM tests. Integral multiprocess recovery, X.7 authority, canonical reorg/finality and complete acceptance remain open.
+
+### Iterations 1093-1094: canonical block identity in signed resolution
+- 1093: the direct `ResolveConfirmedSignedAttempt` entry now rejects an otherwise successful receipt with a zero canonical `BlockHash`, before opening a transaction. Added `TestResolution1093DirectRequiresBlockIdentity` to verify rejection, unchanged journal and successful subsequent valid resolution.
+- 1094: the shared transactional helper independently rejects zero `BlockHash`, preventing internal callers from bypassing this requirement. Added `TestResolution1094HelperRequiresBlockIdentity` and aligned historical *positive* signed-resolution fixtures with a nonzero block hash. This is a receipt identity guard, **not** an independent chain canonicality check: callers must still inspect the chain.
+- Selected `TestResolution`, `TestSignedResolution`, `TestResolveConfirmed` and `TestFenced` tests PASS; selected race tests PASS. The unrestricted sqlite package suite was attempted but did not finish within the execution limit; full suite and full race remain pending. No live EVM tests.
+
+### Iter1095-1096 - EVM receipt gas floor at signed resolution boundaries
+
+- Iter1095: Reject zero-gas successful receipt evidence at direct, fenced and shared transactional signed-resolution boundaries before a terminal SQLite write. Added regression for both public and shared-helper paths, including valid recovery afterward.
+- Iter1096: Strengthened the check to reject all sub-intrinsic EVM gas usage (<21000), which cannot describe a successful mined Ethereum transaction. Added adversarial tests for 1 and 20999 gas, rollback/no partial resolution, and successful retry at 21000 gas.
+- Targeted 1093-1096 tests passed three repetitions; selected race tests passed. This is a **partial production integrity correction**, not evidence that the full recovery/journal/finality/X.7 acceptance milestones are closed. Full functional and full race suites remain unverified in this block. No live EVM tests. Keep historical global PhaseX estimate at 82%.
+
+### Iterations 1097-1098: signed calldata intrinsic gas and fenced rollback
+- 1097: signed resolution now checks a conservative calldata-dependent intrinsic gas floor (21000 + 4 per zero byte + 16 per nonzero byte) after verifying the signed transaction, before terminal writes. This is a lower bound, not a substitute for fork-specific gas accounting or canonical RPC verification.
+- 1098: regression verifies the same shared transactional boundary rejects sub-intrinsic evidence in fenced resolution and rolls back the inserted reconciliation confirmation, permitting a later valid resolution.
+- Tests: selected 1097-1098 repeated three times PASS; selected race PASS; all-package compilation PASS. Full functional/race suites remain pending; no live EVM test performed.
+- No integral PhaseX milestone declared closed. Historical overall completion estimate remains 82%.
+
+### Iterations 1099-1100: signed transaction intrinsic gas beyond calldata
+- 1099: signed receipt resolution now includes the 32000 additional intrinsic gas required for contract-creation transactions (Homestead-or-later assumption) rather than accepting the ordinary 21000 transfer floor. Adversarial test rejects gas=52999 and accepts gas=53000 without partial journal resolution.
+- 1100: signed receipt resolution now includes EIP-2930/EIP-1559 access-list charges (2400 per address, 1900 per storage key) with overflow checks, in addition to calldata and creation charges. Regression rejects gas=25299 and accepts gas=25300 for one access-list address and storage key.
+- The checks are enforced in the shared transactional helper used by direct and fenced resolution; selected 1097-1100 tests repeated three times PASS; selected resolution regressions PASS; targeted race PASS. These are intrinsic lower-bound checks only, not independent verification of RPC canonicality, fork configuration, or X.7 authority. Full suites and live EVM remain pending. No integral milestone closed; global historical estimate remains 82%.
+
+### Iterations 1101-1103: X.7 late-reorg authority boundary
+- Iter1101: four production ERC20 authority verification success paths (owner, role, combined-owner, combined-role) now perform a second final trusted-chain/head/canonical-block-hash recheck **after** the final code, proxy-storage, metadata and grant reads. This closes the window in which a same-height reorg during those reads could yield stale positive authority evidence. This remains a point-in-time RPC guard, not proof of immutable future authority.
+- Iter1102: adversarial tests simulate a same-height reorg only on the third canonical-header read, after the earlier recheck. All four authority paths fail closed; stable counterparts succeed. Updated historical call-count assertions to require the new final read, preserving original early-reorg rejection expectations.
+- Iter1103: additional tests inject trusted chain-ID drift and RPC failure exclusively on the final post-grant check; neither yields positive authority. Chain authority suite PASS (3 repetitions); full `internal/chain` suite PASS; targeted race PASS; all-package compile-only PASS. Full functional/race repository suites and live EVM remain pending. X.7 operational lifecycle and cross-phase X.1-X.7 acceptance are not closed. Historical overall PhaseX estimate remains 82%.
+
+### Iterations 1104-1106: X.7 final ERC20 interface consistency
+- Iter1104: the production owner, role and combined authority paths now re-read `totalSupply()` and `balanceOf(signer)` at the pinned block after initial ERC20 discovery. A malformed 32-byte uint256 ABI response or RPC error on the final read fails closed, before positive authority evidence. This closes a cross-read inconsistency gap in the operator-selected RPC backend; it does **not** prove ERC20 transfer semantics or future canonicality.
+- Iter1105: adversarial role and combined-role tests inject a malformed second `totalSupply()` response; stable counterparts succeed and malformed responses cannot authorize.
+- Iter1106: combined-owner path independently tested with late malformed `totalSupply()` and `balanceOf()` responses, plus stable positive case.
+- `internal/chain` complete suite PASS with three repetitions; selected 1104-1106 race PASS; all-package compile-only PASS. Full repository functional/race suites and live EVM remain pending. X.7 operational lifecycle, multiprocess reconciliation and cross-phase X.1-X.7 acceptance are open. Historical PhaseX global estimate remains 82%; do not apply partial cumulative ZIP yet.
+
+### Iterations 1107-1108: X.7 pinned-block ERC20 uint256 value consistency
+- Iter1107: production authority discovery now retains private 32-byte `totalSupply()` and `balanceOf(signer)` snapshots and the final interface recheck requires **identical values**, not merely two well-formed ABI responses. A load-balanced RPC returning different valid uint256 values at the same canonical block must not yield positive authority evidence. The values remain private to the evidence struct and are not exported as operator authority fields.
+- Iter1107 adversarial tests exercise stable, supply-drift and balance-drift cases for owner, configured role and combined policy paths. Initial role mock failure was corrected to use the existing positive AccessControl fixture; tests then passed three repetitions.
+- Iter1108: independent regression covers *nonzero* initial uint256 values, stable or changed on the second read, for both owner and role policies. The complete `internal/chain` suite passed three repetitions. The selected `-race` attempt exceeded the execution window; it is **not** recorded as PASS. Full repository functional/race suites and live EVM remain pending.
+- This closes a specific same-block ERC20 value-consistency gap, not the complete X.7 operational authorization lifecycle or X.1-X.7 acceptance. Historical overall PhaseX estimate remains 82%; no recommendation to apply the partial incremental yet.
+
+### Iter1109–1110: owner RPC error and role fallback safety
+
+- **1109 (production)**: combined ERC20 authority verification rejects `owner()` transport/RPC errors without attempting configured AccessControl role fallback. A verified negative Ownable result may still use the explicitly configured role.
+- **1110 (production)**: preserve both the owner-RPC classification sentinel and the underlying RPC error via Go multi-`%w` wrapping, for reliable caller diagnostics and `errors.Is` checks.
+- **Regressions**: `token_authority_fallback_iter1109_test.go` and `token_authority_fallback_iter1110_test.go`; full `internal/chain` suite `-count=3` PASS and focused `-race` PASS with offline module cache.
+- **Scope**: X.7 authority fallback integrity only; full X.7 operational acceptance, cross-process reconciliation, global functional/race suites and live EVM acceptance remain open.
+
+## Iterations 1111-1112 — malformed Ownable ABI must not authorize role fallback
+
+- **1111 (production):** `VerifyERC20Authority` now treats invalid `owner()` ABI length and noncanonical address padding as ambiguous/malformed evidence (`errAuthorityOwnerMalformed`) and refuses AccessControl fallback. The previous distinction for transport failures (`errAuthorityOwnerRPC`) remains intact. Canonical `owner()` responses identifying a different owner remain eligible for an explicitly operator-configured role.
+- **1111 (regression):** empty, 31-byte, 33-byte and noncanonical-padded owner responses cannot produce positive evidence or trigger a `hasRole` RPC, even if the role would approve.
+- **1112 (regression):** malformed owner response also fails closed without a configured role; a canonical non-owner response still permits authorized role fallback.
+- **Validation:** `internal/chain` suite `-count=3` PASS; targeted `-race` PASS; repository-wide compile-only `go test -run '^$' ./...` PASS. Full functional repository and full race suites not yet completed. No live EVM test performed.
+- **Milestone:** malformed owner ABI fallback gap closed by implementation and regression, **not** an integral X.7 acceptance certificate.
+
+## Iterations 1113-1114 — explicit typed Ownable fallback gate
+
+- **1113 (production):** combined `VerifyERC20Authority` permits the operator-configured AccessControl role fallback only when `verifyOwnerAt` returns the typed `errAuthorityOwnerMismatch`. RPC errors, malformed ABI and any future unclassified error cannot be converted into role authorization. Canonical owner matches continue to take precedence.
+- **1113 (regression):** canonical non-owner result is distinguishable via `errors.Is`, and configured role fallback still succeeds.
+- **1114 (regression):** decision matrix tests canonical matching owner, canonical different owner with configured role, and malformed ABI with a role that would otherwise approve; verifies which branches may call `hasRole`.
+- **Validation:** complete `internal/chain` suite `-count=3` PASS; focused 1113-1114 `-race` PASS; `internal/admin`, `internal/abuse`, `internal/captcha` PASS. Global functional/race suites and live EVM not certified. Historical PhaseX estimate remains 82%; this is a partial X.7 hardening milestone, not full operational acceptance.
+
+### Iter1115–1116 — Combined Ownable/AccessControl fallback consistency
+- Iter1115: revalidate the initial negative `owner()` decision before granting a configured AccessControl fallback; malformed ABI, RPC failures and a newly matching signer fail closed.
+- Iter1116: retain the initially decoded non-signer owner privately and reject a different non-signer owner returned at the pinned block. This applies **only** to the combined policy; role-only verification does not make an initial owner decision and must not be constrained by this check.
+- Regression: `TestAuthority1115RoleFallbackRechecksNegativeOwner` covers stable owner, changed-to-signer, different non-signer, malformed final ABI and final RPC error. `internal/chain` three repetitions PASS; targeted race PASS.
+- Not a complete PhaseX.7 acceptance: no live EVM verification, no cross-package end-to-end acceptance, no claim of reorg immunity after evidence is returned.
+
+### Iter1117–1118 — cancellation at the final canonical authority boundary
+- Iter1117 (production): `recheckAuthorityNetwork` checks `ctx.Err()` after the final canonical block hash comparison. A non-cooperative RPC may return a valid header while cancelling the request; this must not become positive X.7 authority evidence.
+- Iter1117 regression: owner policy with cancellation during the last header read fails closed with `context.Canceled`.
+- Iter1118 regression: the combined Ownable/AccessControl fallback also fails closed when cancellation occurs during the final canonical header read.
+- Validation: focused tests `-count=3` PASS; `internal/chain`, `internal/admin`, `internal/abuse`, `internal/captcha` PASS; focused `-race` PASS. Full repository functional and race suites and live EVM remain unverified. Historical global estimate stays 82% and X.7 operational acceptance remains open.
+
+### Iter1119–1120: approved registration identity at privileged activation boundary
+
+- Production: token and campaign activation now require the approved registration to match the current catalog token's `token_type`, `symbol`, `name` and `decimals`, in addition to the pre-existing token ID, contract address, signer and approved status. Budgets are intentionally not pinned to registration because they may be adjusted by authorized operators.
+- Iter1119: table-driven regression mutates each of the four registration identity fields, then verifies token activation fails without enabling the token or inserting an activation audit row.
+- Iter1120: campaign regression activates a valid token, mutates its approved registration decimals, then verifies campaign activation fails without enabling the campaign or inserting an activation audit row.
+- Focused activation regressions (three repetitions): PASS. New tests under race detector: PASS. Complete `internal/chain`, `internal/admin`, `internal/abuse` and `internal/captcha` suites: PASS.
+- Full SQLite suite attempted but exceeded the available execution window; full repository suite and full race suite remain pending. No live EVM testing performed.
+- Partial hardening milestone only. Full X.7 administrative lifecycle, multiprocess recovery, journal reconciliation and transversal X.1–X.7 acceptance remain open. Historical PhaseX global estimate stays 82% complete / 18% pending.
+
+### Iter1121–1122: conflicting approved registration fail-closed activation
+
+- **1121 (production):** privileged token and campaign activation require not only an approved registration matching the catalog identity, but also the absence of another approved on-chain registration for the same token ID with contradictory contract, owner, token type, symbol, name or decimals. A matching `EXISTS` row alone could previously hide a conflicting approval.
+- **1121 (integration):** duplicate contradictory approved registration blocks token and campaign activation without enabling the resource.
+- **1122 (regression):** all six conflicting identity fields reject activation; after revocation of the conflicting approval, a valid approval can activate normally. Existing 1119–1120 regressions retained.
+- **Validation:** focused 1119–1122 tests `-count=2` PASS; new tests `-race` PASS; full `internal/chain`, `internal/admin`, `internal/abuse`, `internal/captcha` PASS. Repository-wide functional/race acceptance and live EVM remain pending.
+- **Milestone:** conflicting-approval fail-closed activation is implemented and tested; full X.7 administrative lifecycle remains open. Historical PhaseX global estimate remains 82% complete / 18% pending.
+
+### Iter1123–1125: campaign activation SQL alias regression and positive recovery
+
+- **1123 (production):** discovered a regression introduced by the conflicting-approval check in 1121: the campaign `NOT EXISTS` predicate referenced `t.*` from a sibling `EXISTS` subquery, outside its SQL scope. The existing positive `TestRevalidateAndEnableCampaignRequiresEnabledToken` reproduced `SQL logic error: no such column: t.owner_address (1)`. Fixed the predicate with an explicit `JOIN faucet_tokens approved_token ON approved_token.id = conflicting.token_id` and references to `approved_token.*`. The negative-only 1121 test had not detected this failure because any SQL error caused rejection.
+- **1124 (integration):** a contradictory approval blocks campaign activation, revocation restores a successful campaign activation, and exactly one activation audit row is recorded.
+- **1125 (matrix):** six contradictory registration identity fields independently block campaign activation and permit valid activation after revocation.
+- **Validation:** selected activation tests including the preexisting positive campaign path, three repetitions PASS; targeted race PASS; full `internal/chain`, `internal/admin`, `internal/abuse`, `internal/captcha` PASS. Full SQLite suite attempted but exceeded the execution window. Full repository functional/race suites and live EVM remain pending.
+- **Milestone:** fixed the positive-path regression and tested fail-closed/recovery for campaigns. Full X.7 lifecycle and PhaseX acceptance remain open; historical global estimate remains 82% complete / 18% pending.
+
+### Iter1126–1127: approved contradictory identity cannot hide behind unrecognized reason
+
+- **1126 (production):** token and campaign activation now reject *every* contradictory approved registration for the same token, regardless of its `reason`. Previously the negative `NOT EXISTS` guard filtered only `verified_owner_onchain` and `verified_role_onchain`, so an approved imported/legacy registration with contradictory identity could be ignored while a separate matching approval permitted activation. The positive matching approval requirement remains restricted to verified on-chain reasons.
+- **1126 (integration):** `TestAuthority1126UnrecognizedReasonCannotHideApprovedConflict` confirms an approved conflicting registration with reason `legacy_import` blocks token and campaign activation without enabling either resource.
+- **1127 (lifecycle):** `TestAuthority1127UnrecognizedReasonConflictRevocationRecovery` verifies rejection without activation audit, revocation of the conflicting approved record, successful subsequent activation, and exactly one successful activation audit for token and campaign.
+- **Validation:** selected activation tests 1120–1127 and historical positive campaign activation three repetitions PASS; same selected tests with `-race` PASS. Full SQLite and repository suites and live EVM acceptance remain pending. X.7 operational lifecycle remains open. Historical global estimate remains 82% complete / 18% pending.
+
+### Iter1128–1129: economic approval snapshot consistency at token/campaign activation
+
+- **1128 (production):** the positive approved registration gate in both `RevalidateAndEnableToken` and `RevalidateAndEnableCampaign` now requires exact `amount_wei` and `daily_budget_wei` equality with the catalog. The contradictory approved-registration gate likewise rejects either economic mismatch, regardless of approval reason. Previously only ERC20 metadata/address/owner fields were compared, allowing a registration approved for different payout or daily budget values to authorize activation.
+- **1128 (integration):** `TestAuthority1128ApprovedPayoutSnapshotCannotAuthorizeChangedCatalog` rejects both mismatched economic fields for token and campaign without enabling either resource.
+- **1129 (lifecycle):** `TestAuthority1129ContradictoryPayoutApprovalRevocation` exercises contradictory approved economic snapshots with `legacy_import`, rejects activation, revokes the conflicting approval and verifies legitimate activation for token and campaign.
+- **Validation:** activation regressions 1120–1129 and historical positive campaign activation `-count=3` PASS; same tests with `-race` PASS; wider authority/activation/registration test selection PASS; `internal/chain`, `internal/admin`, `internal/abuse`, `internal/captcha` PASS; repository-wide package compilation PASS. Full `go test ./...` attempted but exceeded execution window (log `/mnt/data/scavium-impl26-full-1129.log`); full suite and full race not certified. Live EVM deferred.
+- **Milestone:** economic approval snapshot guards implemented and validated; full X.7 lifecycle remains open. Historical PhaseX estimate remains 82% complete / 18% pending.
+
+### Iter1130–1132: SIGKILL stale-generation and reorg recovery integration
+
+- **1130 (integration):** after a real SIGKILL of a process holding an uncommitted SQLite write transaction, reconstruct the durable pre-crash fencing token, expire its lease, elect a new owner, and attempt a canonical confirmed recovery with the old generation. The stale operation must fail without resolving the signed journal or creating a transaction; the successor can recover the same claim without rebroadcast.
+- **1131 (integration):** repeat the killed-writer takeover with an orphaned receipt and a canonical replacement block. Both the stale generation and the valid successor must reject the orphan; the stale generation must also reject the later canonical receipt, while the successor can confirm.
+- **1132 (validation):** portable verifier covers the two new SIGKILL scenarios, historical 1085–1088 recovery/fence regressions, 1120–1129 activation regressions, focused race detection, and core chain/admin/abuse/captcha suites.
+- **Scope:** these iterations add cross-cutting regression evidence but do not alter the recovery protocol, prove every process interleaving, or certify full X.1–X.7 acceptance. The global historical estimate remains 82% complete / 18% pending. Live EVM testing deferred.
+
+### Iter1133–1136: operator batch recovery after real SIGKILL
+
+- **1133 (integration):** a child process is SIGKILLed with an uncommitted SQLite write transaction. The surviving operator cannot steal an unexpired lease; after expiration and takeover, the *bounded batch recovery API* confirms exactly one signed attempt without rebroadcast.
+- **1134 (integration):** the pre-crash durable fencing generation is rejected by the batch recovery entrypoint; the successor can recover the same claim without creating duplicate payment history.
+- **1135 (integration):** the batch API must not resolve an orphaned receipt after a canonical block replacement. Once the receipt is canonical again, the legitimate owner can resolve the claim exactly once.
+- **1136 (verification):** a portable verifier combines SIGKILL batch scenarios, earlier single-claim SIGKILL scenarios, administrative regressions, focused race detection and core chain/admin/abuse/captcha suites.
+- **Scope:** the batch path now has additional real-process crash/recovery integration coverage. This does not prove every interleaving or constitute complete cross-package X.1–X.7 acceptance. Historical PhaseX estimate remains 82% complete / 18% pending. Live EVM tests deferred.
+
+### Iter1137–1139: concurrent SQLite connections and in-flight operator takeover
+
+- **1137 (integration):** two independently opened SQLite connections contend for the same recovery fence while the first operator is blocked in a receipt RPC. The second connection cannot steal the active lease, but can acquire ownership after the first operator completes and releases it. No payment broadcast is allowed.
+- **1138 (integration):** cancel the first operator while its RPC is blocked; its renewing reconciliation returns context cancellation and releases the lease, allowing another SQLite connection to acquire ownership. Signed attempts remain pending without payment retransmission.
+- **1139 (integration):** a bounded fenced reconciliation is blocked in a receipt RPC; a separate connection expires and takes over its generation. When the original RPC returns a confirmed receipt, the stale operator cannot commit it. The new owner subsequently resolves the same signed attempt exactly once, without broadcasting.
+- **Validation:** new tests three repetitions PASS; focused `-race` PASS. Repository-wide `go test -count=1 -timeout=220s ./...` was attempted but the command exceeded the external execution window; results for other packages were emitted, but full SQLite suite remains unverified. No production recovery protocol changes in this block. Historical PhaseX estimate remains 82% complete / 18% pending; EVM real tests deferred.
+
+### Iter1140–1143: uncooperative RPC cancellation and natural lease expiration
+
+- **1140 (integration):** an RPC implementation deliberately ignores the cancelled context until its caller releases the response. The renewing operator returns `context.Canceled`, releases its lease, and another SQLite connection can acquire it; the signed attempt remains unresolved and no payment is broadcast.
+- **1141 (integration):** the one-shot operator's short lease naturally expires while its receipt RPC is blocked. A second connection acquires the fence, the expired operator cannot confirm the successful receipt, and the successor confirms the durable attempt once without rebroadcast.
+- **1142 (integration):** an RPC ignores cancellation and returns a *successful confirmed receipt* after the operator context has been cancelled. The cancelled operator must not commit the receipt; a fresh owner subsequently recovers the claim.
+- **1143 (verification):** portable verifier runs new and earlier concurrent-connection scenarios with repetition, focused race detector, and core chain/admin/abuse/captcha suites. These are integration tests; no production recovery protocol was changed. Full SQLite/repository suites and live EVM acceptance remain pending. Historical global estimate remains 82% complete / 18% pending.
+
+### Iter1144-1145 — independent-process reconciliation ownership (partial)
+
+- Iter1144: a distinct OS process acquires the renewing reconciliation fence and blocks inside a receipt RPC; another process cannot acquire its live lease. After real SIGKILL and lease expiry, the surviving process acquires a new generation and resolves the durable signed attempt without broadcasting.
+- Iter1145: keep the child RPC blocked longer than its initial TTL to prove its heartbeat renews the lease across process boundaries. A competing process remains excluded; after SIGKILL and expiry, the survivor recovers.
+- These are real-process integration regressions, not production protocol changes. They do not establish full cross-package acceptance, SQLite full-suite completion, or production EVM validation.
+
+### Iter1146–1148 — competing independent reconciliation operators
+
+- **1146:** a second OS process calls the real renewing reconciliation API while a first OS process is blocked inside receipt RPC and holds the durable fence. The second operator must fail to acquire the lease; after SIGKILL and expiration, a successor recovers the signed payment without retransmission.
+- **1147:** the same real-process contention is tested after the original lease TTL has elapsed. The first process's heartbeat must still exclude the second operator; a successor can recover after termination and expiry.
+- **1148:** portable verifier combines repeated process contention, previous concurrent connection and SIGKILL batch regressions, focused race detection, core package tests and cross-package compilation.
+- **Limits:** the full SQLite suite exceeded the available execution window and is not certified. These iterations add integration coverage but no production changes. Multiple simultaneously pending claims, exhaustive interleavings and cross-package X.1–X.7 acceptance remain open. Historical overall estimate remains 82% complete / 18% pending; real EVM tests deferred.
+
+### Iter1149-1150: independent-process recovery under global unresolved-attempt singleton
+
+- Attempted a multi-pending-claim fixture against the current schema; SQLite correctly rejected the second unresolved signed attempt through `idx_signed_attempts_single_unresolved`. **Do not drop this index to simulate a supported production state.** Parallel unresolved signed payments are not permitted by the present journal architecture.
+- Added `reconciliation_process_iter1149_test.go` with independent child process, live lease, SIGKILL, lease expiry, successor generation and two **sequential** signed attempts. It checks that the second signed attempt is rejected before/during/after SIGKILL while the first remains unresolved, and accepted only after canonical confirmation of the first. Both are then resolved without broadcast or duplicate confirmation.
+- Iter1150 extends the same end-to-end regression to confirm the second signed attempt under the successor's fence.
+- Selected tests: three repetitions PASS; focused `-race` PASS; `chain`, `admin`, `abuse`, `captcha` PASS. SQLite full suite not yet certified; end-to-end acceptance remains open.
+- No productive changes to fencing, reconciliation, or schema in these iterations. Multi-claim simultaneous recovery would require an explicit architectural change and corresponding signed-journal invariant redesign.
+
+### Iter1151-1152: historical stuck-sending regressions aligned with fail-closed integrity
+
+- A full SQLite suite attempt revealed two historical test failures: `TestQueueChronology859StuckSendingAndBoundaries` assumed malformed dates would be silently excluded, and `TestStuckSendingExcludesResolvedSignedHistoryIter104` created an unsigned reservation with `updated_at` preceding `created_at`.
+- Updated both tests to assert the current production fail-closed behavior, repair the fixture, then validate chronological selection / exclusion of signed history. No production guard was weakened.
+- Both targeted tests and `TestFence1149` PASS. Full SQLite suite was attempted again but did not return a conclusive result within the available execution window; do not certify it as PASS.
+
+### Iter1153–1154: cross-process unresolved journal singleton and validation
+
+- **1153:** added an actual second OS-process test that opens the same SQLite database and attempts to insert a second unresolved signed attempt while the first remains pending. The child must observe a SQLite UNIQUE constraint violation; the parent verifies the original pending attempt remains intact and can subsequently resolve it under a valid reconciliation fence. This validates the database-wide invariant without weakening the production singleton index.
+- **1154:** added a portable cumulative verifier for real-process contention, the global unresolved singleton, historical fail-closed inventory regressions, race detection, core package tests and cross-package compilation. Full SQLite suite remains **unverified**: attempts exceeded the available execution window. Do not infer PASS from empty logs or successful selected tests.
+- No production code or schema changes. Cross-package X.1–X.7 acceptance and full-suite coverage remain pending. Historical global estimate remains 82% complete / 18% pending.
+
+### Iter1155–1156: complete SQLite test enumeration via deterministic shards
+
+- **1155:** replaced the uninformative long-running monolithic SQLite suite attempt with an opt-in deterministic 16-shard runner, `scripts/verify-impl26-iter1155-sharded-sqlite.sh`. It enumerates all `Test*` names via `go test -list`, assigns each name to exactly one shard using SHA-256, and saves one log per shard. `SCAVIUM_SQLITE_START`, `SCAVIUM_SQLITE_END`, `SCAVIUM_SQLITE_TIMEOUT`, and `SCAVIUM_SQLITE_LOGDIR` support bounded/restartable execution. This does not change production code or schema.
+- **Observed result:** all **850 enumerated SQLite top-level tests** were executed across 16 shards with `-count=1`, and all **16/16** shards returned PASS. The monolithic `go test ./...` invocation remains unverified; splitting tests may mask interactions that depend on a single shared test process, so do not claim monolithic equivalence.
+- **1156:** added `scripts/verify-impl26-iter1156.sh` to run the entire sharded SQLite inventory, all other Go packages, and a focused real-process race regression. Independently ran all **29 non-SQLite packages** with `-count=1`: PASS (including packages without test files). Focused `-race` for TestFence1153/TestFence1149: PASS. The comprehensive verifier can be rerun on the user's machine without requiring live EVM or dependency upgrades.
+- **Milestone:** SQLite **sharded-suite acceptance** complete; repository-wide monolithic suite, exhaustive `-race`, cross-package PhaseX X.1–X.7 acceptance, and real EVM checks remain pending. Historical global estimate 82% implemented / 18% pending is unchanged; these percentages are not measured test coverage.
+
+### Iter1157–1158: exact-once attestation for sharded SQLite acceptance
+
+- **1157:** introduced `scripts/verify-impl26-iter1157-shard-integrity.sh`, which executes the complete deterministic SQLite shard runner and then independently verifies the enumerated test inventory is nonempty, contains no duplicates, and is partitioned exactly once by the generated shard regexes. Every shard must have a real Go `ok` result; the verifier writes a coverage-summary artifact. This addresses an acceptance gap: a green shard runner alone did not attest that every enumerated test was selected exactly once.
+- **1158:** added `scripts/verify-impl26-iter1158.sh` combining exact-once shard acceptance, focused race regressions across multiprocess journal and campaign activation, and cross-package compilation. Verified the prior 1155 shard logs independently: 850 unique top-level tests, all 16 shards with Go PASS results and no omitted/duplicate test selectors. Focused race test for `TestFence1153`, `TestFence1149`, and `TestRevalidateAndEnableCampaignRequiresEnabledToken`: PASS.
+- **Limits:** previous log verification is not a new full-shard run. The new end-to-end verifier has not yet been certified as a complete execution; monolithic `go test ./...`, full race and live EVM remain pending. No production protocol changes in this block. Historical estimate remains 82% implemented / 18% pending.
+
+### Iter1159–1162: actual SQLite execution attestation, zero skipped tests
+
+- **1159:** added `scripts/verify-impl26-iter1159-json-sqlite.sh`, which executes deterministic SQLite shards with Go `-json` event logs, preserving the test inventory on resumed runs and validating shard bounds. The old selector-only attestation could not prove that individual tests actually executed.
+- **1160:** added `scripts/verify-impl26-iter1160-json-attestation.sh`. It requires every expected top-level test to emit exactly one `run` and one `pass`, rejects skips, failures, duplicates, omissions, non-JSON logs, and missing package-level PASS. Positive and deliberately corrupted synthetic evidence both validated the verifier.
+- **1161:** running the complete 16-shard JSON suite revealed two historically skipped tests: `TestWatcher660RejectsNullStatusOrphanAcrossRestart` and `TestSendingRecoveryEvidenceNullStatusDetached120`. Both skipped when current SQLite NOT NULL constraints rejected the deliberately invalid fixture. Updated the tests to assert that rejected NULL writes leave the persisted claim/request unchanged, rather than skipping. No production schema or fail-closed validation was relaxed. Targeted tests three repetitions PASS; reran affected shards 10 and 13; JSON attestation reports **850/850 top-level tests actually run and passed, zero skips, 16/16 shards PASS**.
+- **1162:** added `scripts/verify-impl26-iter1162.sh` to attest JSON SQLite execution, test all 29 non-SQLite Go packages, and run focused race tests for the two corrected integrity regressions. The complete verifier returned **PASS**, with all 29 non-SQLite packages PASS and focused `-race` PASS. It uses existing offline dependencies, no version changes or live EVM calls.
+- **Limits:** tests are still split into 16 separate Go processes; a single monolithic SQLite run and exhaustive repository-wide `-race` are not certified. A monolithic SQLite attempt was started but did not yield a complete result within the execution window. Cross-package PhaseX X.1–X.7 functional acceptance, real EVM and production deployment remain pending. Historical global estimate stays 82% implemented / 18% pending; this is not measured test coverage.
+
+### Iter1163–1166: administrative lifecycle cross-boundary integration
+
+- **1163:** added `TestLifecycle1163ReviewApprovalCampaignActivation`, which creates a pending registration, approves it via the atomic review API, creates a campaign, and verifies that a manual approval without verified on-chain registration evidence cannot enable that campaign. It checks persisted campaign state after rejection.
+- **1164:** added `TestLifecycle1164ReviewAuditFailureRollsBackApproval`, which forces the audit insert to fail using a SQLite trigger and verifies rollback of both the registration status and newly inserted token; removing the trigger permits a clean retry with exactly one review audit.
+- **1165:** added `TestLifecycle1165ConcurrentReviewExactlyOneDecision`, racing approved/rejected terminal reviews and asserting exactly one successful decision, exactly one review audit and token creation consistent with the winning decision.
+- **1166:** added `scripts/verify-impl26-iter1166.sh`; ten repetitions of all three tests PASS, focused race detector two repetitions PASS (including historical positive campaign activation), and all Go packages compile PASS. No production code or schema changes were necessary in this block.
+- **Limits:** these are selected lifecycle acceptance regressions, not complete X.7 acceptance. Prior 850 SQLite top-level tests in 16 JSON-attested shards and 29 non-SQLite package tests remain historical results from 1162; they were not rerun here. Monolithic full suite, exhaustive race, multi-process acceptance, and live EVM remain outstanding. Historical global estimate remains 82% implemented / 18% pending; not measured coverage.
+
+### Iter1167–1169: independent SQLite connection administrative lifecycle
+
+- **1167:** two independent Store handles concurrently attempt conflicting terminal registration reviews against one SQLite database. Exactly one may commit; the resulting token and audit must agree with the winning decision. Five initial repetitions PASS.
+- **1168:** an audit trigger aborts a review transaction; an independent Store handle must observe the original pending registration and no token/audit. After removing the trigger, the independent handle approves exactly once, and a late conflicting decision cannot overwrite it. Ten combined repetitions of 1163–1165 and 1167–1168 PASS.
+- **1169:** portable verifier adds focused race checks and repository-wide compilation. These are integration regressions; no production code or schema changes. Full X.1–X.7 acceptance and monolithic/full-race suites remain outstanding. Historical global estimate stays 82% implemented / 18% pending, not measured coverage.
+
+### Iter1170-1171 — X.7 campaign write authority bypass
+
+- **Productive fix**: `CreateCampaign`, `CreateCampaignWithAudit`, `UpdateCampaign`, `UpdateCampaignWithAudit` and `SetCampaignEnabled` now reject generic `enabled=true` mutations for catalog ERC20 tokens. The only intended privileged activation is `RevalidateAndEnableCampaign`, which verifies on-chain authority and atomically audits the grant.
+- **Regression**: `TestCampaign1170RejectUnverifiedERC20AcrossWriteRoutes` checks all five bypass routes, disabled-state preservation, and absence of spurious create/update audit records. Historical native campaign creation and disabled-token regressions remain green.
+- **Executed**: focused test set (10 repetitions) PASS; broad campaign/activation/review selection PASS; `go test -run '^$' ./...` PASS. A race run was started but did not finish within the execution window; **no race PASS claimed**.
+- **Remaining**: full SQLite functional and race suite, X.1–X.7 end-to-end acceptance, real-EVM deferred. No deployment or dependency upgrade.
+
+### Iter1172–1174 — ERC20 activation boundaries across connections
+
+- **1172:** `TestCampaign1172IndependentConnectionRejectsUnverifiedActivation` verifies that a second SQLite Store handle cannot enable an unverified ERC20 campaign through direct, audited or `SetCampaignEnabled` mutation, and that no successful activation audit is created. Five repetitions PASS.
+- **1173:** `TestCampaign1173DisabledERC20EditsRemainDisabled` verifies legitimate disabled-campaign metadata editing, one successful edit audit, and rejection of a subsequent enabled mutation without extra audit. Five repetitions PASS.
+- **1174:** `scripts/verify-impl26-iter1174.sh` consolidates ten focused repetitions and cross-package compilation. Initial selected tests and `go test -run '^$' ./...` PASS. A focused race run was attempted but timed out and is **not certified**. No production code changes in this block.
+- **Outstanding:** positive authorized ERC20 activation to reservations/payouts/reconciliation, full sharded SQLite rerun, full race, multi-process end-to-end and live EVM (deferred). Historical global estimate remains 82% implemented / 18% pending, not measured coverage. Do not apply until a broader acceptance milestone closes.
+
+### Iter1175–1177 — Positive ERC20 activation and cross-handle stale inspection
+
+- **1175:** `TestCampaign1175AuthorizedCrossHandleActivationAndRevocation` exercises independent SQLite connections, initially disabled token rejection, authorized token enablement, generic campaign enable rejection, verified campaign enablement, token disable cascade, failed reactivation, and exactly one activation/disable audit.
+- **1176:** `TestCampaign1176ConcurrentEditDuringAuthorityInspection` modifies the campaign through a second SQLite handle during mocked on-chain authority inspection. The stale activation must fail without audit or overwriting the edit, while fresh revalidation succeeds.
+- **1177:** focused repeat and cross-package compilation verifier. No production changes in this block. The authority RPC is a controlled mock, not live EVM. Payment/reservation/reconciliation cross-package acceptance and full race remain pending. Historical global estimate remains 82% implemented / 18% pending.
+
+### Iter1178–1179 — ERC20 verified campaign to claim admission and payout reservation
+
+- **1178:** `TestCampaign1178VerifiedActivationClaimAndRevocation` exercises two independent SQLite handles. It verifies that an unverified campaign rejects claim admission, authorized token and campaign revalidation permit an actual queued claim, and token revocation blocks subsequent claim admission without erasing the previously accepted claim.
+- **1179:** extends the same end-to-end SQLite scenario into exclusive payout reservation: one handle reserves the accepted claim and the other cannot reserve it again. `scripts/verify-impl26-iter1179.sh` runs ten focused repetitions, a focused `-race` pass, and repository-wide Go package compilation; all PASS in this execution.
+- **Limits:** this is a local SQLite lifecycle test with mocked on-chain authority, not live EVM, real transaction broadcast, receipt reconciliation, full multiprocess recovery, or exhaustive X.1–X.7 acceptance. No production code changes were needed in this block. The historical global estimate remains 82% implemented / 18% pending and is not measured coverage. Do not recommend applying this partial cumulative ZIP yet.
+
+### Iteraciones 1180-1182 — Journal firmado y recuperación entre conexiones
+
+- 1180: prueba de recuperación confirmada de journal firmado entre dos conexiones SQLite independientes, sin retransmisión y con observación del estado terminal desde la primera conexión.
+- 1181: prueba de profundidad mínima de confirmaciones entre conexiones, evitando resolución anticipada y permitiendo confirmación al alcanzar la altura requerida.
+- 1182: verificador acumulativo de ambas pruebas, regresiones históricas de journal y reserva 1178, compilación general; pruebas nuevas con `-race` PASS.
+- Las pruebas nuevas pasaron 10 repeticiones. Sin cambios productivos en este bloque; no se certifica aceptación completa X.1-X.7 ni suite SQLite monolítica ni EVM real.
+- Estimación global histórica conservada: 82% implementado / 18% pendiente. No recomendar aplicar aún; siguiente objetivo es integrar activación, reserva, journal y reconciliación en un mismo recorrido.
+
+### Iter1183-1185 — Integrated ERC20 campaign claim through durable signed reconciliation
+
+- **1183:** `TestCampaign1183AuthorizedClaimSignedJournalReconciliation` integrates verified ERC20 campaign activation, admission of an actual claim, token revocation, exclusive payout reservation, durable signed transaction preparation for that same claim, and receipt reconciliation from a separate SQLite connection. Confirms persistent terminal state, no unresolved journal and no rebroadcast by reconciliation. RPC authority and receipt are mocks, not live EVM.
+- **1184:** `TestCampaign1184AuthorizedClaimRequiresConfirmationDepth` extends the same flow to enforce two confirmations across connections, reject premature resolution and verify repeated reconciliation is idempotent. The first draft had Go variable naming errors; corrected before acceptance. Both tests passed ten repetitions.
+- **1185:** `scripts/verify-impl26-iter1185.sh` consolidates new and historical cross-handle integration regressions and repository compilation. Full multi-process SIGKILL/restart, complete SQLite suite, exhaustive race and live EVM remain outstanding. No production changes in this block. Historical estimate remains 82% / 18% and is not measured coverage.
+
+### Iter1186–1188 — ERC20 claim journal recovered by separate OS processes
+
+- **1186:** `TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess` extends the actual authorized ERC20 campaign -> queued claim -> exclusive reservation -> signed journal path to a separate OS child process. The child opens the same SQLite database, loads and decodes the persisted signed transaction, reconciles a simulated successful receipt and verifies the confirmed claim. The original process independently observes confirmation, zero unresolved attempts and no replay/broadcast. Two initial runs PASS.
+- **1187:** `TestCampaign1187PendingProcessThenConfirmedProcess` extends the same lifecycle to two sequential independent OS processes. The first sees no receipt and preserves the unresolved signed attempt; the next sees sufficient canonical receipt evidence and confirms. Both new tests passed ten repetitions together.
+- **1188:** `scripts/verify-impl26-iter1188.sh` runs the ten repetitions, earlier 1183–1184 cross-handle regressions and compile-only checks for every Go package; PASS. No production code changed. These are child-process lifecycle tests using mocked chain RPC, not SIGKILL, actual EVM broadcasting, complete SQLite sharded suite, exhaustive race or full X.1–X.7 acceptance. Historical estimate remains 82% implemented / 18% pending, not measured coverage. Do not apply this partial cumulative ZIP yet.
+
+### Iter1189-1192 — OS-process SIGKILL during durable signed-journal inspection
+
+- **1189:** `TestCampaign1189KilledRecoveryWorkerThenSuccessor` reuses the authorized ERC20 campaign -> admitted claim -> exclusive reservation -> persisted signed journal lifecycle. A separate OS process reads and decodes the exact signed attempt and signals readiness; the parent terminates it with SIGKILL before reconciliation writes, verifies the claim is not confirmed and the unresolved journal remains, then starts a successor process that confirms without rebroadcast. PASS.
+- **1190:** `TestCampaign1190PendingThenKilledThenConfirmed` extends the full lifecycle to pending receipt in an earlier process, SIGKILL during a later inspection and final confirmation by a successor process. PASS.
+- **1191:** `scripts/verify-impl26-iter1191.sh` runs ten repetitions of 1186/1187/1189/1190, focused `-race` on 1189/1190 and compile-only checks of all Go packages. PASS.
+- **1192:** cumulative ZIP consolidation and CRC verification. No production code modified in this block. SIGKILL occurs before reconciliation writes; this does not prove kill during DB commit, lease fencing expiry, actual EVM broadcast, complete SQLite suite or full X.1-X.7 acceptance. Historical estimate remains 82% implemented / 18% pending, not measured coverage. Do not apply yet.
+
+### Iter1193–1195 — Killed OS-process lease owner in integrated ERC20 journal recovery
+
+- **1193:** `TestCampaign1193AuthorizedJournalKilledLeaseOwnerThenSuccessor` uses the actual authorized ERC20 campaign -> accepted claim -> exclusive reservation -> durable signed journal lifecycle. A separate OS process acquires a 1200ms reconciliation lease and signals readiness; the parent verifies a live lease cannot be stolen, kills its owner with SIGKILL, confirms the unresolved journal and nonterminal claim persist, and verifies the killed owner does not implicitly release the durable lease. After expiry a successor acquires and releases the fence, then an independent recovery child confirms the signed journal. Two initial runs PASS.
+- **1194:** `TestCampaign1194PendingThenKilledLeaseOwnerThenConfirmed` adds a preceding independent process that observes a pending receipt before the lease-owning process is killed; a later independent process resolves the journal. Three joint repetitions PASS.
+- **1195:** `scripts/verify-impl26-iter1195.sh` runs five repetitions of 1193/1194, earlier 1186/1187/1189 regressions, and compile-only tests for all Go packages; PASS. Focused `-race` for 1193/1194 PASS. No production code changed in this block. SIGKILL happens while the child holds a lease but before any reconciliation writes; this is not evidence of atomicity when SIGKILL interrupts a critical SQLite write, nor live EVM confirmation or complete X.1–X.7 acceptance. Full SQLite suite not repeated. Historical estimate remains 82% / 18%; do not apply yet.
+
+### Iter1196–1198 — Critical uncommitted SQLite write crash in integrated ERC20 claim recovery
+
+- **1196:** `TestCampaign1196AuthorizedClaimCrashDuringSQLiteWriteThenRecover` extends the actual verified ERC20 campaign → accepted claim → exclusive reservation → durable signed journal → separate OS-process reconciliation flow. A subprocess obtains a durable reconciliation fence, changes the actual sending claim to confirmed inside an open SQLite write transaction, verifies its own uncommitted view and exits abruptly without commit/rollback. The parent verifies the claim is still sending, one unresolved signed attempt survives, and the crashed lease is not implicitly released; after test-controlled expiry, a successor takes over and independent recovery confirms without retransmission.
+- **1197:** `TestCampaign1197PendingThenCrashDuringSQLiteWriteThenRecover` repeats the same critical crash after an independent earlier process saw a pending receipt, then confirms via a later recovery process.
+- **1198:** Additional assertion verifies the successor fence generation is strictly newer than the crashed owner's generation. Ten repetitions PASS, focused `-race` PASS before the generation assertion was added, and repository-wide compile-only PASS. `scripts/verify-impl26-iter1198.sh` provides a combined rerun including historical campaign recovery. The child terminates with `os.Exit(0)` while holding an uncommitted transaction; this tests abrupt process exit and SQLite rollback, **not SIGKILL precisely during the commit syscall**. The scenario uses simulated chain evidence, not live EVM. Full SQLite suite and full X.1–X.7 acceptance remain pending. Historical estimate remains 82% implemented / 18% pending; do not apply yet.
+
+### Iterations 1199–1201 — stale fencing after critical SQLite crash
+- 1199: the interrupted campaign writer's previous fencing generation cannot renew or release its successor's lease; stale release must not make the successor lease available to a third writer.
+- 1200: the legitimate successor can still renew its lease with the same generation after the stale operations fail.
+- 1201: cumulative verifier repeats the crash/fencing regressions, runs focused race, prior SIGKILL scenarios and compilation across all Go packages.
+- Scope: test hardening only; no production code changes. No full monolithic SQLite or full race acceptance is claimed. X.1–X.7 acceptance remains open.
+
+### Iterations 1202-1204 — real SIGKILL during uncommitted SQLite write in integrated ERC20 recovery
+- **1202:** `TestCampaign1202AuthorizedClaimSIGKILLDuringSQLiteWriteThenRecover` exercises the authorized ERC20 campaign → claim → exclusive reservation → signed journal lifecycle. An independent OS process acquires the durable reconciliation fence, updates the real claim within an open SQLite write transaction and signals a checkpoint; the parent sends a real SIGKILL before commit. SQLite rollback preserves the sending claim and unresolved signed journal, while the lease survives until test-controlled expiry. The successor advances fencing generation, rejects stale release and independent recovery confirms the signed journal without rebroadcast.
+- **1203:** `TestCampaign1203PendingThenSIGKILLDuringSQLiteWriteThenRecover` adds a prior independent process that observed a pending receipt before the SIGKILL/write interruption, then confirms via a later process.
+- **1204:** `scripts/verify-impl26-iter1204.sh` repeats new and historical integration tests, runs focused race, prior lease-owner SIGKILL regression and compile-only all packages. These are simulated chain/RPC tests; they do **not** prove SIGKILL during the COMMIT syscall, live EVM broadcast, full SQLite suite or X.1–X.7 end-to-end acceptance. No production code changed. Historical estimate remains 82% implemented / 18% pending; do not apply yet.
+
+### Iterations 1205–1209 — stale fencing cannot resolve ERC20 signed journal after SIGKILL
+- **1205:** In the authorized ERC20 campaign → claim → reservation → signed journal lifecycle, a process killed by real SIGKILL while holding an uncommitted SQLite write cannot resolve the actual signed claim using its stale fencing generation after successor takeover, even with simulated canonical receipt evidence. The claim and journal remain pending and no rebroadcast occurs.
+- **1206:** Same stale critical-resolution rejection after an earlier independent recovery process observed a pending receipt.
+- **1207:** After the successor voluntarily releases its fence, the killed writer's old generation still cannot resolve the actual signed journal; legitimate independent recovery proceeds afterward.
+- **1208:** Same post-release stale fencing rejection after an earlier pending-receipt inspection.
+- **1209:** `scripts/verify-impl26-iter1209.sh` runs ten repetitions of 1205–1208, focused race, earlier 1202–1203 SIGKILL regressions, and compilation of all Go packages; PASS. This block adds regression assertions and verifier only, with no production changes. Simulated RPC, not live EVM. SIGKILL during the SQLite COMMIT syscall, full SQLite suite, full race suite and complete X.1–X.7 acceptance remain open. Historical estimated PhaseX completion 82% / 18% pending, not measured coverage. Do not apply this partial incremental yet.
+
+### Iteraciones 1210–1212 — Atomicidad final entre conexiones SQLite
+
+- **1210:** regresión de falla inyectada durante transición de `requests.status` a `confirmed` en la resolución de journal firmado. Dos conexiones independientes verifican rollback de prueba canónica, solicitud y journal; un sucesor recupera con nueva generación de fencing y sin retransmisión.
+- **1211:** misma aceptación ante falla durante actualización de `signed_transaction_attempts.resolved_at`; verifica ausencia de confirmaciones parciales y recuperación posterior.
+- **1212:** verificador acumulativo focalizado con repeticiones, `-race`, regresiones históricas de atomicidad y compilación general.
+- No se modificó código productivo en este bloque. La ejecución de `COMMIT` interrumpida exactamente en la llamada, la aceptación integral X.1–X.7 y EVM real permanecen fuera del alcance de estas pruebas.
+
+### Iteraciones 1213–1216 — límites de COMMIT y durabilidad del reconciliador
+
+- **1213:** proceso hijo termina antes de COMMIT con una actualización SQLite de solicitud sin confirmar. Tras reabrir, se conserva `sending` y el journal firmado pendiente.
+- **1214:** proceso hijo termina después de COMMIT de una actualización SQL aislada. El estado `confirmed` persiste, pero no existe prueba canónica: **este es un experimento adversarial de SQL directo, no una ruta del reconciliador productivo**. Documenta por qué el estado de la solicitud no constituye evidencia suficiente de confirmación.
+- **1215:** el reconciliador productivo (`InspectRecordAndResolveConfirmedFenced`) se ejecuta en un proceso hijo. Tras salir, una nueva conexión verifica confirmación persistente y journal resuelto.
+- **1216:** verificador de regresiones y consolidación. Tres pruebas repetidas 10 veces PASS; `-race` seleccionado PASS; compilación general PASS.
+- **Limitación explícita:** no se inyectó SIGKILL dentro de la llamada `COMMIT` del reconciliador; las pruebas distinguen los límites observables antes/después y la durabilidad de la ruta productiva. No equivalen a certificación integral X.1–X.7.
+- No se modificó código productivo en este bloque. Porcentajes históricos globales sin cambio: 82% implementado, 18% pendiente (estimaciones no medidas).
+
+### Iteraciones 1217–1219 — evidencia canónica frente a estados SQL adversariales
+
+- **1217:** `TestRecovery1217CommittedStatusWithoutProofFailsClosed` verifica que un estado `confirmed` introducido por SQL directo, sin prueba canónica, no produzca una confirmación válida en `LoadFencedConfirmationProof`; el journal firmado permanece sin resolver.
+- **1218:** `TestRecovery1218ProofRejectsPostCommitStatusCorruption` confirma una transacción mediante el reconciliador productivo con RPC simulado y verifica que una alteración SQL posterior del estado de solicitud invalide la lectura consistente de la prueba.
+- **1219:** `scripts/verify-impl26-iter1219.sh` consolida repetición, `-race`, regresiones de límites de COMMIT/atomicidad y compilación general. Estas pruebas documentan la resistencia del lector de evidencia frente a corrupción adversarial; **no** inyectan SIGKILL dentro del COMMIT ni equivalen a aceptación X.1–X.7 o EVM real.
+- No se modificó código productivo. Estimación histórica global: 82% implementado, 18% pendiente, no medida. No aplicar el acumulativo hasta completar aceptación integral.
+
+### Iteraciones 1220–1223 — Corrección productiva de cronología y regresión integral SQLite
+
+- **1220 (defecto reproducido y corregido):** `LoadFencedConfirmationProof` aceptaba una evidencia de confirmación cuyo `signed_transaction_attempts.resolved_at` era anterior al `reconciliation_observations.observed_at`, pese a que la observación debe existir antes de resolver el journal. Se reprodujo con una regresión que falló antes del cambio y pasó después. Se añadió el control `journalTime.Before(observedTime)` al lector de prueba canónica. No se altera la escritura del journal ni se autoriza una retransmisión.
+- **1221:** ejecución completa de los 16 shards determinísticos de SQLite, con inventario actual de 891 pruebas de nivel superior, todos los shards PASS. Ejecutados en tres tandas debido a límites del entorno. El inventario no equivale a cobertura de código y la salida no proporciona una atestación JSON individual de ausencia de `SKIP`.
+- **1222:** `scripts/verify-impl26-iter1222.sh`: nueva regresión 20 veces PASS, regresiones históricas de prueba canónica y límites transaccionales PASS, `-race` focalizado PASS y todos los demás paquetes Go PASS.
+- **1223:** consolidación del ZIP incremental acumulativo desde 1050. No se realizaron pruebas EVM reales ni inyección de SIGKILL dentro del syscall COMMIT. Tampoco se completó aceptación funcional X.1–X.7 como matriz independiente. Porcentajes históricos sin cambios: 82% implementado / 18% pendiente, estimación subjetiva, no cobertura medida. Mantener corte recuperable sin recomendar aplicación hasta cerrar aceptación integral.
+
+### Iterations 1224-1226 — canonical proof/journal ordering (production fix)
+
+- **1224 (reproduced production defect):** `LoadFencedConfirmationProof` accepted a signed journal resolution timestamp earlier than the fenced confirmation proof timestamp, despite the production writer inserting the proof before resolving the journal in one transaction. The regression `TestRecovery1224ProofRejectsResolutionBeforeProof` failed before the fix and passed after adding `journalTime.Before(at)` to the fail-closed reader. This complements iteration 1220's `journalTime.Before(observedTime)` guard. Adversarial direct-SQL timestamp mutation is not an authorized application workflow.
+- **1225 (positive production acceptance):** `TestRecovery1225FencedWriterProducesOrderedProofAndJournal` runs the real fenced reconciler with simulated RPC evidence, checks observation <= proof <= journal, and confirms the proof remains readable. Thirty combined repetitions of 1224/1225 passed.
+- **1226:** `scripts/verify-impl26-iter1226.sh` repeats both chronology regressions, historical proof/commit tests, focused race and compile-only for all Go packages. Full sharded SQLite suite, all-test race, live EVM and SIGKILL within the COMMIT call are **not** certified by this verifier. Global PhaseX estimate remains the historical subjective 82% implemented / 18% pending; do not apply this partial cumulative incremental yet.
+
+### Iterations 1227–1229 — X.1–X.7 traceability and cross-package acceptance
+
+- **1227:** created `phasex-impl26-iter1227-1229-crossphase-acceptance-matrix.md` from the 46 explicitly listed requirements in the prior impl25 audit. Historical PASS claims are **not** silently promoted to current impl26 certification; every row remains individually pending until matched to current evidence and acceptance criteria. X.1 documentary, frontend browser, Wallet integration and live EVM are not covered by a Go test alone.
+- **1228:** expanded the verification scope to four distinct functional packages (`admin`, `chain`, `faucet`, `httpapi`) and required Go JSON event attestation for each top-level test, including no SKIP/omissions and package-level success. The actual run executed **569 unique top-level tests, all PASS**, no SKIP, across four packages.
+- **1229:** `scripts/verify-impl26-iter1229.sh` additionally runs integrated authorized ERC20 campaign/journal/recovery/proof SQLite tests three times, canonical proof chronology with `-race`, and compile-only tests for all Go packages; PASS. No production code was modified in this block. This does not certify all 46 individual requirements, the full SQLite suite, full race suite, COMMIT-internal SIGKILL, or real EVM. Global historical subjective estimate remains 82% implemented / 18% pending. Do not apply the partial cumulative incremental yet.
+
+### Iterations 1230–1233 — Conservative individual requirement attestation
+
+- **1230:** reviewed the 46-requirement X.1–X.7 matrix against actual Go test declarations; identified exact evidence candidates in four functional packages without treating a passing package as proof of an individual requirement.
+- **1231:** added `scripts/attest-impl26-iter1231.py`, a strict JSON event auditor requiring exact package/test RUN and PASS, zero SKIP/fail, unique executions and all four package PASS events. Maps 10/46 requirements to narrow, executed evidence; leaves 36 unmapped and **zero** integrally certified. Emits explicit per-requirement Markdown; evidence does not certify all contract clauses.
+- **1232:** added `scripts/verify-impl26-iter1232.sh`: fresh four-package run (569 top-level tests PASS, no SKIP), focused `-race` for selected X.2/X.5/X.7 tests, compile all Go packages. PASS. No production code changed; this block is a traceability improvement, not closure of X.1–X.7.
+- **1233:** preserved the generated 46-row report under docs, updated this audit and packaged the cumulative delta from 1050. Still pending: full individual requirement acceptance, external browser/Wallet/EVM, full SQLite/race, SIGKILL within production COMMIT. Historical global estimate **82% / 18%**, subjective and unchanged. Do not apply the partial cumulative incremental yet.
+
+### Iteraciones 1234–1236 — Atestación individual ampliada y controles negativos
+
+- **1234:** se amplió la evidencia individual exacta de 10 a 16 requisitos de la matriz de 46 (PX4.3, PX4.4, PX5.3, PX5.4, PX7.2 y PX7.6), usando identidades concretas de pruebas Go. La evidencia es focalizada; **0/46** requisitos certificados integralmente.
+- **1235:** `scripts/verify-impl26-iter1235.sh` ejecuta cuatro paquetes con salida JSON, exige inventario completo (al menos 569 pruebas, paquetes exactos, RUN/PASS único y cero SKIP), verifica la atestación, corre regresiones focalizadas con `-race` y compila todos los paquetes Go. PASS: 569 pruebas, 16/46 evidencia, 30/46 sin mapeo.
+- **1236:** `scripts/test-attest-impl26-iter1234.py` añade seis pruebas adversariales del propio atestador: falta de RUN, falta de PASS de requisito vinculado, falta de PASS de paquete, RUN duplicado, SKIP y truncamiento del inventario. Los seis casos deben rechazarse; PASS. Se actualizó el informe de evidencia y se consolidó el incremental acumulativo.
+- **Limitación:** no hubo cambios de código productivo. Esta ampliación no sustituye aceptación integral X.1–X.7, SQLite completo con atestación individual, navegador/Wallet/EVM real ni SIGKILL dentro del COMMIT productivo. Porcentaje histórico global 82% / 18% pendiente, subjetivo. No aplicar aún.
+
+### Iteraciones 1237–1240 — Inventario exacto y evidencia X.1–X.7
+
+- **1237:** el atestador anterior solo exigía `>=569` pruebas. Se corrigió el riesgo de falso PASS si una prueba histórica desaparecía y otra nueva compensaba la cantidad. El manifiesto `scripts/impl26-iter1237-required-tests.json` conserva las 569 identidades exactas `Package/Test`; el atestador exige su presencia, además de RUN/PASS único y cero SKIP. Se permiten pruebas nuevas sin ocultar la ausencia de las anteriores.
+- **1238:** se amplió la evidencia individual de 16 a 22/46 requisitos mediante seis pruebas reales de catálogo, auditoría, registro, firma y autenticación antes de RPC. **0/46 certificados integralmente**; 24 sin mapeo individual. Se añadió el séptimo control negativo: omitir una prueba no vinculada e introducir otra de relleno debe ser rechazado.
+- **1239:** verificación `verify-impl26-iter1235.sh` PASS con 569 pruebas de cuatro paquetes, 7 controles negativos, `-race` focalizado y compilación general.
+- **1240:** `scripts/verify-impl26-iter1240.sh` PASS; incluye nuevo grupo de regresiones `-race` para los requisitos ampliados. No hubo cambios productivos, ni suite SQLite completa, ni navegador/Wallet/EVM real, ni SIGKILL dentro del COMMIT. Estimación histórica 82% implementado / 18% pendiente, no cobertura medida. No aplicar todavía.
+
+### Iteraciones 1241–1243 — SQLite JSON íntegro y ampliación de aceptación individual
+
+- **1241:** ejecución nueva de 16 shards SQLite mediante `scripts/verify-impl26-iter1159-json-sqlite.sh`, con atestación `scripts/verify-impl26-iter1160-json-attestation.sh`: **893/893 pruebas top-level RUN/PASS, cero SKIP, cero duplicados y cero omisiones**. Los logs de ejecución son externos al ZIP, y el certificador requiere que estén presentes; el inventario corresponde a este árbol de trabajo.
+- **1242:** ampliación de la evidencia exacta individual de 22 a **28/46** requisitos (PX4.5, PX7.3, PX7.4, PX7.12, PX7.17 y PX7.18). Son evidencias focalizadas, **0/46 certificaciones integrales**. Se mantiene el manifiesto de 569 pruebas funcionales y los siete controles negativos.
+- **1243:** `scripts/verify-impl26-iter1243.sh` verifica la atestación SQLite completa, ejecuta nuevamente las 569 pruebas funcionales con RUN/PASS individual, atesta 28 requisitos, ejecuta siete controles negativos, `-race` focalizado para autoridad ERC20 y evidencia canónica, y compila todos los paquetes Go. **PASS**.
+- **Pendiente:** 18/46 requisitos sin evidencia focalizada individual, aceptación contractual completa X.1–X.7, corrida `-race` integral, inyección dentro del COMMIT productivo, navegador/Wallet externa y EVM real. No hubo cambios de código productivo. Estimación histórica global 82% / 18%, subjetiva y sin variación. No aplicar todavía.
+
+### Iteraciones 1244–1247 — Evidencia SQLite contractual y controles adversariales
+
+- **1244:** nuevo atestador `scripts/attest-impl26-iter1244-sqlite-contracts.py` valida los 16 shards JSON existentes (893/893 pruebas, cero omisiones/SKIP) y enlaza cinco requisitos con pruebas SQLite concretas: PX3.1, PX5.5, PX6.4, PX7.9, PX7.13. Combinados con los 28 requisitos de evidencia funcional previa, **33/46** tienen evidencia focalizada, **13/46** no; **0/46 certificados integralmente**. Los logs SQLite son externos al ZIP y deben proporcionarse para repetir la atestación.
+- **1245:** cinco controles negativos del atestador SQLite: falta de inventario, duplicación, evento RUN ausente, evento duplicado y paquete incorrecto. Todos fueron rechazados (PASS). Se corrigió la propia prueba adversarial tras observar que eliminar un evento JSON de salida no significativo no debe fallar la atestación.
+- **1246:** `scripts/verify-impl26-iter1246.sh` PASS: atestación SQLite, cinco controles adversariales, 569 pruebas funcionales del log existente con 28 evidencias, tres regresiones SQLite con `-race` y compilación de todos los paquetes Go. No se reejecutaron aquí los 893 tests ni los 569 funcionales: se verificaron los logs previos, además de los tres tests de carrera ejecutados de nuevo.
+- **1247:** empaquetado acumulativo respecto de la base 1050 y auditoría actualizada. Sin cambios productivos; las estimaciones históricas se mantienen en 82% implementado / 18% pendiente. Sigue pendiente la aceptación integral X.1–X.7, la ejecución completa con `-race`, SIGKILL dentro de COMMIT, navegador/Wallet externa y EVM real. **No aplicar todavía**.
+
+### Iteraciones 1248–1251 — Atestación HTTP y carrera funcional completa
+
+- **1248:** se agregó evidencia exacta PX6.2 para `TestAdminRuntimePolicyRequiresAuthAndValidJSON`, ejecutada y atestada; 29/46 requisitos funcionales más cinco SQLite = **34/46 con evidencia focalizada**. Los 12 restantes carecen de mapeo individual. Se descartaron explícitamente asociaciones débiles entre pruebas y requisitos durante la revisión: no se infiere cobertura de CRUD o EIP-1271 a partir de pruebas no relacionadas.
+- **1249:** nuevo `scripts/verify-impl26-iter1250.sh` que ejecuta nuevamente cuatro paquetes funcionales con `-json`, comprueba identidad RUN/PASS y controles negativos, y corre `-race` para los **cuatro paquetes completos**. El primer borrador del verificador falló por un directorio de salida adversarial inexistente; se corrigió antes de aceptar resultados. No se alteró código productivo para superar las pruebas.
+- **1250:** verificador completo **PASS**: 569 pruebas funcionales ejecutadas nuevamente, pruebas adversariales PASS, `-race` de admin/chain/faucet/httpapi PASS, regresiones SQLite 1220/1224/1225 con `-race` PASS y compilación Go PASS. La ejecución SQLite integral anterior de 893 pruebas no se repitió en este bloque.
+- **1251:** consolidación del delta acumulativo, informe y auditoría. No se encontraron ni corrigieron defectos productivos nuevos. **0/46 certificados integralmente**; faltan 12 mapeos individuales y aceptación contractual, `-race` SQLite completo, SIGKILL durante COMMIT productivo, navegador/Wallet/EVM reales. Estimación histórica 82%/18% sin cambios. No aplicar todavía.
+
+### Iter1252–1253: SQLite race certification in progress
+
+- Introduced `scripts/attest-impl26-iter1252-race-shards.py` for identity-exact JSON event verification (run/pass/skip/package completion) and `scripts/verify-impl26-iter1253-race-shards.sh` for repeatable sharded `-race` runs.
+- Fresh `-race` shards 0 and 1 passed (plain output); shards 2, 3, 4 and 5 passed with individually attested JSON evidence: **213 distinct top-level tests, no skips**.
+- Shard 6 was interrupted by the execution environment timeout, not counted as PASS. Shards 7–15 have not been run with `-race` in this block. **Full SQLite race certification remains OPEN.**
+- No production source changes. No full X.1–X.7 acceptance claim. Historical 82% implementation estimate unchanged.
+
+### Iter1254–1256: Reanudación fail-closed de SQLite con `-race`
+
+- **1254:** se verificó que el shard 6 previamente interrumpido en la ejecución global había completado realmente su JSON; su atestación independiente pasó. Los shards 2–6 totalizan **277 pruebas SQLite distintas** con RUN/PASS exactos, sin SKIP ni duplicados. Los shards 0–1 conservan PASS histórico en texto, pero no se cuentan en esta cifra JSON.
+- **1254:** `scripts/verify-impl26-iter1254-race-resume.sh` incorpora reanudación: reutiliza únicamente logs JSON que superan el atestador individual; si el log falta, está truncado o es inválido, ejecuta de nuevo el shard con archivo temporal y solo publica el resultado al finalizar. El verificador no transforma un proceso interrumpido en PASS.
+- **1255:** `scripts/test-impl26-iter1255-race-resume.py` verifica cinco escenarios: evidencia válida aceptada; truncamiento, falta de RUN, RUN duplicado y falta de PASS de paquete rechazados. PASS.
+- **1256:** compilación general Go PASS, actualización de auditoría y empaquetado acumulativo. No hubo cambios productivos; shards 7–15 y certificación JSON de shards 0–1 permanecen pendientes. No se certificó la suite SQLite `-race` completa, ni aceptación integral X.1–X.7, ni SIGKILL dentro de COMMIT. Estimación histórica 82% implementado / 18% pendiente. No aplicar todavía.
+
+### Iter1257–1259: Certificación race de shard 7 y rechazo de eventos ajenos
+
+- **1257:** el shard 7, previamente interrumpido por límite de ejecución, se ejecutó nuevamente y se atestó con JSON completo: **51/51 pruebas PASS**, sin SKIP. Los shards 2–7 acumulan **328 pruebas distintas** con `-race` e identidades verificadas. El shard 8 quedó incompleto por timeout y no se cuenta.
+- **1258:** se corrigió `scripts/attest-impl26-iter1252-race-shards.py` para rechazar cualquier evento JSON de un paquete distinto del SQLite esperado y cualquier evento `fail`, incluso si los contadores de pruebas esperadas coinciden. Se agregaron tres casos adversariales en `scripts/test-impl26-iter1258-race-package.py`; PASS. Los cinco controles adversariales anteriores también PASS. Compilación Go general PASS.
+- **1259:** consolidación del incremental acumulativo. No hubo modificaciones del código productivo Go. Continúan pendientes los shards 0–1 con JSON y 8–15 con `-race`, los 12 contratos sin evidencia focalizada, la aceptación integral de 46 requisitos, SIGKILL durante COMMIT productivo y validaciones externas. Estimación histórica 82%/18% sin cambio. **No aplicar todavía**.
+
+### Iter1260–1263: SQLite `-race` shards 0–10, certificación JSON individual
+
+- **1260:** shards 8 (46 pruebas) y 9 (56 pruebas) ejecutados nuevamente con `-race`, salida JSON, RUN/PASS exactos, cero SKIP: **102 PASS**.
+- **1261:** shard 10 ejecutado y atestado: **60 PASS**. La ejecución del shard 11 fue interrumpida por límite de tiempo, por lo que **no se contabiliza**; su archivo `.partial` no constituye evidencia válida.
+- **1262:** shards 0 (63) y 1 (67) repetidos con `-race` y JSON completo, eliminando la diferencia de atestación histórica en texto: **130 PASS**.
+- **1263:** atestación combinada de shards 0–10: **620 pruebas SQLite distintas**, todas con RUN/PASS, cero SKIP, cero duplicados y PASS de paquete por shard. Controles adversariales anteriores y compilación general Go PASS. Se incorpora `scripts/verify-impl26-iter1263.sh`.
+- **Pendiente:** shards 11–15 (273 pruebas según inventario actual), certificación integral de contratos X.1–X.7, auditoría productiva, interrupción dentro de COMMIT y validaciones externas. **No se modificó código productivo en este bloque.** Estimación histórica global 82%/18% sin cambios; no aplicar todavía.
+
+### Iter1264–1269: Certificación completa de SQLite con detector de carreras
+
+- **1264–1265:** shards 11 y 12 ejecutados nuevamente con `go test -race -json`: 56 y 42 pruebas, respectivamente, RUN/PASS exactos, sin SKIP. El proceso global se interrumpió al iniciar el siguiente shard; no se contabilizaron resultados parciales.
+- **1266–1267:** shards 13 y 14 completados con `-race`: 52 y 56 pruebas, respectivamente. Cada resultado se verificó con el atestador de identidad; no se contaron ejecuciones interrumpidas.
+- **1268:** shard 15 completado con `-race`: 67 pruebas PASS, sin SKIP. La atestación combinada de los 16 shards devolvió **893 identidades distintas de pruebas SQLite**, todas con RUN/PASS y PASS de paquete, sin omisiones ni duplicados.
+- **1269:** nuevo `scripts/verify-impl26-iter1269.sh` para repetir la atestación global y controles adversariales y compilar todos los paquetes. El registro de ejecución `-race` se conserva fuera del ZIP; para repetir las pruebas desde cero se requiere el repositorio completo y ejecutar los shards nuevamente.
+- **Límites:** se completó la certificación SQLite `-race` en este entorno y revisión. No se certificó la interrupción dentro del `COMMIT` productivo, ni la aceptación integral X.1–X.7, ni las integraciones externas. 34/46 requisitos tienen evidencia focalizada; 12 no. No se modificó código productivo en este bloque. Estimación histórica global 82%/18% sin cambios. No aplicar todavía.
+
+### Iter1270–1273: ERC20 con cero decimales, corrección productiva
+
+- **1270:** defecto reproducido en `config.normalizeToken`: el campo `Decimals=0` de un ERC-20 se convertía incorrectamente a 18. Nueva regresión `TestERC20ZeroDecimalsPreserved1270` falló antes de la corrección y pasó después. Cambio productivo: solo aplicar el fallback de 18 decimales a tokens nativos; preservar ERC-20 de cero decimales.
+- **1271:** se verificó el rechazo existente de `DefaultTokenID` desconocido (`TestUnknownDefaultTokenRejected1271`); no fue necesario alterar ese contrato.
+- **1272:** se añadieron regresiones de `TOKENS_JSON` ERC-20 de cero decimales y compatibilidad nativa de 18 decimales. Paquetes `config`, `faucet`, `httpapi` PASS en ejecución normal y `-race`.
+- **1273:** compilación de todos los paquetes `go test -run '^$' ./...` PASS y empaquetado acumulativo. La corrección funcional X.3 no constituye certificación integral X.3; no se repitió la suite SQLite de 893 pruebas en este bloque. Siguen pendientes 12 requisitos sin evidencia individual, aceptación integral 46/46, SIGKILL dentro de COMMIT, navegador/Wallet/EVM reales. Estimación global histórica 82%/18% sin recalcular; no aplicar todavía.
+
+### Iter1274–1278: Reparaciones productivas de configuración y panel de tokens
+
+- **1274:** corrección productiva en `frontend/admin/admin.js`: `tokDecimals.value||18` convertía ERC-20 de cero decimales a 18. Ahora preserva `0` explícito; campo vacío conserva fallback heredado. Regresión de archivo JS.
+- **1275:** corrección productiva en `config.FromEnv`: `TOKENS_JSON=[]` y `null` activaban silenciosamente token nativo. Se rechazan catálogos explícitamente vacíos; test negativo antes de corregir y PASS posterior.
+- **1276:** `config`, `frontend`, `faucet`, `httpapi` PASS con `-race`.
+- **1277:** test Node VM de ejecución real del JS: create/update con 0 decimales, campo vacío y 6 decimales PASS; compilación general Go PASS.
+- **1278:** verificador reproducible y ZIP acumulativo. No se repitieron 893 SQLite `-race` sobre esta revisión. Aceptación integral X.1–X.7, SIGKILL dentro de COMMIT, Wallet/navegador/EVM real siguen abiertos. Estimación histórica 82%/18%; **no aplicar todavía**.
+
+## Iteraciones 1279–1281 — Rango ERC20 uint8 en configuración
+
+- Reproducción RED: ERC20 con 256 decimales superaba `Config.validateTokens` pese a ser rechazado en sender/worker.
+- Corrección productiva: validación `0..255` para ERC20, conservando 0 decimales y comportamiento nativo.
+- Pruebas directas y de parseo JSON de límites, paquetes `config/frontend/faucet/httpapi` con `-race` y compilación general. No se declara cobertura integral ni nueva corrida de los 893 SQLite.
+
+### Iterations 1282–1285 — Admin token decimal validation
+
+- **1282**: Productive admin JS fix: reject invalid, non-finite, fractional, unsafe and ERC-20 out-of-range decimals before create/update HTTP requests. Explicit zero and blank fallback preserved.
+- **1283**: Added Node VM behavioral negative controls (both create/update) and updated historical source-expression regression for the refactor.
+- **1284**: `scripts/verify-impl26-iter1284.sh` PASS, including Node VM tests, config/frontend package tests, four package race tests and all-package Go compilation.
+- **1285**: Cumulative incremental built from 1281. No SQLite 893-test race rerun or live EVM; acceptance still 34/46 focused mappings, 0/46 fully certified. Historical global estimate 82% implemented / 18% pending. Do not apply yet.

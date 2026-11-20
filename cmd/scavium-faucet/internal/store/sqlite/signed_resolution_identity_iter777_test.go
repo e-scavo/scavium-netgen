@@ -5,8 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // Iter777: an aliased claim identifier or malformed selected journal must
@@ -44,7 +47,7 @@ func TestResolution777RejectsAliasedIdentityAndMalformedJournal(t *testing.T) {
 			if _, err = s.db.ExecContext(ctx, tc.mutation); err != nil {
 				t.Fatal(err)
 			}
-			evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, GasUsed: 21000, Confirmations: 2}
+			evidence := chain.SignedAttemptInspection{Hash: signed.Hash(), ReceiptFound: true, Confirmed: true, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: 2}
 			err = s.ResolveConfirmedSignedAttempt(ctx, "primary-777", evidence)
 			if err == nil || !strings.Contains(err.Error(), "malformed") {
 				t.Fatalf("malformed identity accepted or wrong error: %v", err)

@@ -264,8 +264,12 @@ func TestSendingRecoveryEvidenceNullStatusDetached120(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET status=NULL WHERE id=?`, c.ID); err != nil {
-		// Some schemas enforce NOT NULL; in that case NULL is impossible.
-		t.Skipf("schema rejects NULL request status: %v", err)
+		// NOT NULL is a fail-closed outcome: assert the rejected write did not mutate the claim.
+		got, lookupErr := s.GetClaim(ctx, c.ID)
+		if lookupErr != nil || got.Status != c.Status {
+			t.Fatalf("rejected NULL update mutated claim: %+v lookup=%v update=%v", got, lookupErr, err)
+		}
+		return
 	}
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, c.ID, "0x120"); err != nil {
 		t.Fatal(err)

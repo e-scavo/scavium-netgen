@@ -74,6 +74,14 @@ func TestStuckSendingExcludesResolvedSignedHistoryIter104(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, "signed_stuck_104", hash.Hex(), signed, 104, sender.Hex()); err != nil {
 		t.Fatal(err)
 	}
+	// Iter1152: a reservation updated before its creation is corrupt, not
+	// an eligible unsigned retry. Repair the test fixture before listing.
+	if _, err := s.ListStuckSending(ctx, time.Hour, 10); err == nil {
+		t.Fatal("invalid unsigned sending reservation accepted")
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at='2024-01-01T00:00:00Z' WHERE id='unsigned_stuck_104'`); err != nil {
+		t.Fatal(err)
+	}
 	claims, err := s.ListStuckSending(ctx, time.Hour, 10)
 	if err != nil {
 		t.Fatal(err)
