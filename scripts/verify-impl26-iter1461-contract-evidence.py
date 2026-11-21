@@ -68,14 +68,25 @@ def validate_events(lines, witnesses, package):
             if action != 'output':
                 package_actions.append(action)
             continue
-        if test not in expected_tests or '/' in test:
+        # Go reports t.Run children as TestParent/child. They are admissible
+        # only beneath an explicitly selected root, and must complete their
+        # own RUN/PASS lifecycle. Never treat an arbitrary child as a root.
+        root = test.split('/', 1)[0]
+        if root not in expected_tests or (test != root and not test.split('/', 1)[1]):
             raise ValueError('unselected test or subtest')
         if action != 'output':
             lifecycle.setdefault(test, []).append(action)
     if package_actions not in (['pass'], ['run', 'pass'], ['start', 'pass'], ['start', 'run', 'pass']):
         raise ValueError('incomplete package lifecycle')
+    if any(actions != ['run', 'pass'] for actions in lifecycle.values()):
+        raise ValueError('incomplete or duplicated witness lifecycle')
     if any(lifecycle.get(name) != ['run', 'pass'] for name in expected_tests):
         raise ValueError('incomplete or duplicated witness lifecycle')
+    for name in lifecycle:
+        if '/' in name:
+            parent = name.rsplit('/', 1)[0]
+            if parent not in lifecycle:
+                raise ValueError('orphan subtest lifecycle')
     return True
 
 

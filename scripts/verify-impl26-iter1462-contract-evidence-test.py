@@ -23,3 +23,18 @@ for bad in [base.replace(event('pass', 'TestB'), event('skip', 'TestB')),
     except (ValueError, json.JSONDecodeError): continue
     raise AssertionError('malformed witness JSON accepted')
 print('PASS 7 adversarial witness cases')
+
+# Iter1470: genuine Go subtests must be accepted only under selected roots.
+sub = '\n'.join([event('run', 'TestA'), event('run', 'TestA/case'),
+                  event('pass', 'TestA/case'), event('pass', 'TestA'),
+                  event('run', 'TestB'), event('pass', 'TestB'), event('pass')])
+assert m.validate_events(sub, tests, m.PACKAGE)
+for bad in [sub.replace('TestA/case', 'TestC/case'),
+            sub.replace(event('pass', 'TestA/case'), ''),
+            sub.replace(event('run', 'TestA/case'), ''),
+            sub.replace(event('pass', 'TestA/case'), event('skip', 'TestA/case')),
+            sub.replace(event('run', 'TestA/case'), event('run', 'TestA/case/deep'))]:
+    try: m.validate_events(bad, tests, m.PACKAGE)
+    except (ValueError, json.JSONDecodeError): continue
+    raise AssertionError('invalid subtest evidence accepted')
+print('PASS iter1470 subtest lifecycle: 1 positive + 5 adversarial cases')
