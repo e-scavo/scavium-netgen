@@ -38,3 +38,19 @@ for bad in [sub.replace('TestA/case', 'TestC/case'),
     except (ValueError, json.JSONDecodeError): continue
     raise AssertionError('invalid subtest evidence accepted')
 print('PASS iter1470 subtest lifecycle: 1 positive + 5 adversarial cases')
+
+# Iter1471: t.Run names may contain literal slashes without intermediate events.
+slash = '\n'.join([event('run', 'TestA'), event('run', 'TestA/case/variant'),
+                   event('pass', 'TestA/case/variant'), event('pass', 'TestA'),
+                   event('run', 'TestB'), event('pass', 'TestB'), event('pass')])
+assert m.validate_events(slash, tests, m.PACKAGE)
+for bad in [slash.replace(event('run', 'TestA'), ''),
+            slash.replace(event('pass', 'TestA'), ''),
+            slash.replace(event('run', 'TestA/case/variant'), ''),
+            slash.replace(event('pass', 'TestA/case/variant'), ''),
+            slash.replace(event('pass', 'TestA/case/variant') + '\n' + event('pass', 'TestA'),
+                          event('pass', 'TestA') + '\n' + event('pass', 'TestA/case/variant'))]:
+    try: m.validate_events(bad, tests, m.PACKAGE)
+    except (ValueError, json.JSONDecodeError): continue
+    raise AssertionError('invalid slash-subtest evidence accepted')
+print('PASS iter1471 slash-label lifecycle: 1 positive + 5 adversarial cases')

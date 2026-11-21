@@ -53,6 +53,7 @@ def validate_events(lines, witnesses, package):
     events = [json.loads(line) for line in lines.splitlines() if line.strip()]
     lifecycle = {}
     package_actions = []
+    ordered = []
     for event in events:
         if not isinstance(event, dict):
             raise ValueError('malformed event')
@@ -76,17 +77,29 @@ def validate_events(lines, witnesses, package):
             raise ValueError('unselected test or subtest')
         if action != 'output':
             lifecycle.setdefault(test, []).append(action)
+            ordered.append((test, action))
     if package_actions not in (['pass'], ['run', 'pass'], ['start', 'pass'], ['start', 'run', 'pass']):
         raise ValueError('incomplete package lifecycle')
     if any(actions != ['run', 'pass'] for actions in lifecycle.values()):
         raise ValueError('incomplete or duplicated witness lifecycle')
     if any(lifecycle.get(name) != ['run', 'pass'] for name in expected_tests):
         raise ValueError('incomplete or duplicated witness lifecycle')
+    # A t.Run label may itself contain '/' (for example t.Run('case/variant')).
+    # Go does not emit an event for every textual slash component. Require
+    # an actually executed ancestor and correctly nested event chronology,
+    # rather than inventing synthetic intermediate test events.
+    positions = {}
+    for index, (name, action) in enumerate(ordered):
+        positions.setdefault(name, {})[action] = index
     for name in lifecycle:
-        if '/' in name:
-            parent = name.rsplit('/', 1)[0]
-            if parent not in lifecycle:
-                raise ValueError('orphan subtest lifecycle')
+        if '/' not in name:
+            continue
+        ancestors = [ancestor for ancestor in lifecycle if name.startswith(ancestor + '/')]
+        if not ancestors:
+            raise ValueError('orphan subtest lifecycle')
+        parent = max(ancestors, key=len)
+        if not (positions[parent]['run'] < positions[name]['run'] < positions[name]['pass'] < positions[parent]['pass']):
+            raise ValueError('invalid subtest chronology')
     return True
 
 
