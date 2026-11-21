@@ -45,3 +45,6 @@ No rehacer los incrementales 1–35 ni cambiar impl26. Abrir el ZIP completo act
 ## Límites de evidencia
 
 El prompt original literal del primer mensaje de esta conversación no se ha recuperado. No hay base para afirmar que todas las fases X.1–X.7 estén cerradas; la suite verde acredita solamente los tests existentes. Las referencias a cambios de iteraciones 1–35 proceden del historial documental del repositorio y de los mensajes de este chat; para tomar decisiones técnicas prevalece el código ZIP.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

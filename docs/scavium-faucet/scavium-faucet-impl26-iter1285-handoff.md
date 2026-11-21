@@ -51,3 +51,6 @@ Restaurar la caché de módulos en una ruta **escribible y local del entorno act
 ## Fuentes que deben leerse en el siguiente chat
 
 `docs/scavium-faucet/phasex-impl26-static-implementation-audit.md`, `phasex-extensions-roadmap.md`, `phasex7-onchain-authority.md`, `phasex-impl26-iter1227-1229-crossphase-acceptance-matrix.md`, documentos de estado 1274–1285, `.agent/rules.md`, `.agent/commands.md`, y el código productivo real. Verificar rutas exactas en ZIP; no inventar documentación ausente.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

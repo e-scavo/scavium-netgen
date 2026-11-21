@@ -41,6 +41,24 @@ with tempfile.TemporaryDirectory() as folder:
     empty = [event('start', pkg='empty/pkg'),
              {**event('output', pkg='empty/pkg'), 'Output': '?\tempty/pkg\t[no test files]\n'},
              event('skip', pkg='empty/pkg')]
+    # Impl26/1571: a single package with no test files is valid for a
+    # resumable shard, but not as the only evidence for full acceptance.
+    file.write_text(''.join(json.dumps(e)+'\n' for e in empty))
+    try:
+        module.verify(file, {'empty/pkg'})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('accepted test-free full-suite evidence')
+    assert module.verify(file, {'empty/pkg'}, allow_no_tests=True) == (1, 0)
+    malformed_empty = [empty[0], empty[-1]]
+    file.write_text(''.join(json.dumps(e)+'\n' for e in malformed_empty))
+    try:
+        module.verify(file, {'empty/pkg'}, allow_no_tests=True)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('accepted missing no-test-files marker')
     file.write_text(''.join(json.dumps(e)+'\n' for e in valid + empty))
     assert module.verify(file, {'example/pkg', 'empty/pkg'}) == (2, 2)
 

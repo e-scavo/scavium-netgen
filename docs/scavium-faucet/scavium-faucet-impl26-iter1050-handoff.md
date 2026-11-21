@@ -55,3 +55,6 @@ Estos son valores históricos, no una nueva medición. Cierre pendiente: recover
 ## Reglas de preservación
 
 Mantener implementación 26; no cambiar stack ni dependencias sin autorización; no Git, despliegue, claves ni transacciones EVM reales; fail-closed, no doble pago, fencing transaccional y autoridad canónica. Los documentos anteriores en el ZIP no se eliminan: conservan la historia de decisiones y pruebas.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

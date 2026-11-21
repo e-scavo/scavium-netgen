@@ -45,3 +45,6 @@ Comandos del usuario: `go test -count=1 ./... -timeout 300s && go test -race -co
 ## Documentación histórica que debe preservarse
 
 Este archivo se complementa con `impl26-iter421-original-prompt-and-history.md` (transcripción de material recuperable y maestro anterior) y `impl26-iter421-handoff.md` (corte operativo). No afirmar disponer del primer prompt literal original: la fuente histórica indica explícitamente que **no estaba disponible**.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

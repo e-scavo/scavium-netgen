@@ -4620,3 +4620,177 @@ certify mid-COMMIT SIGKILL, canonical X.7, or end-to-end finality.
 El usuario aplico acumulativos 1286–1465 y 1466–1468 sobre el repositorio completo. Los registros adjuntos de `go test -count=1 -timeout=900s ./...` y `go test -race -count=1 -timeout=900s ./...` muestran PASS en todos los paquetes. El orquestador manual >1050 no equivale a aceptacion completa: invoca utilidades Python que requieren argumentos y varias suites historicas fijan GOPROXY=off con caches de modulo no disponibles. Iter1286 requiere Go 1.23.x. No rebajar ninguna validacion ni certificar testigos sin evidencia.
 
 Se encontro una regresion concreta en el endurecimiento 1466–1468: `go test -json` emite un evento `start` de paquete que el parser rechazaba como accion inesperada. Iter1469 admite exactamente un `start` inicial de paquete y conserva rechazo de `start` de test, eventos duplicados, `fail`, `skip`, paquetes ajenos y tests no seleccionados. Regresiones adversariales offline PASS. La aceptacion completa 1396 y la generacion real de evidencia deben repetirse sobre el entorno con dependencias disponibles; no se declaran PASS aqui. Avance historico 82% sin nueva certificacion.
+
+### Iter1472–1474 — testigos adicionales PhaseX (2026-11-21)
+
+El operador informó PASS integral del verificador 1396 sobre el ZIP 1471 (full y race: 30 paquetes y 3102 tests/subtests cada uno; SIGKILL multiproceso y Owner COMMIT PASS). Se incorporaron tres mapeos focalizados, con pruebas existentes: PX7.16 (autenticación antes de RPC), PX4.6 (challenge single-use/concurrencia y expiración), PX5.5 (rechazo sin store atómico). Total 15/46 testigos offline mapeados, 0/46 certificados integralmente. No hubo cambios Go productivos; queda pendiente revalidación integral sobre esta revisión. 82%/18% sigue siendo estimación histórica, no medición.
+
+### Iteraciones 1475–1479 — evidencia transversal offline y entorno Go compartido (2026-11-21)
+
+- Base: ZIP completo 1471 más diferencial 1474. Se ampliaron mapeos individuales de 15 a 20/46: PX2.1, PX3.4, PX4.5, PX5.4 y PX6.4. Son testigos acotados, no certificados de contrato completo.
+- Pasadas: 1475 autenticación Bearer; 1476 catálogo público; 1477 rollback registro/auditoría; 1478 rollback auditoría Owner; 1479 rollback de ciclo de vida y extensión de pruebas de inventario. El validador histórico de 1474 acepta mapeos posteriores sin perder los originales.
+- Se verificó acceso real al ZIP compartido de dependencias Go 1.23.2, se restauró su caché offline y se ejecutaron 20 testigos Go PASS. Suites `httpapi`, `admin`, `config`, `faucet` PASS; race focalizado TIMEOUT de herramienta, no PASS. Aceptación completa 1396 sobre 1479 pendiente; sobre 1471 PASS reportado por usuario.
+- Handoff y prompt maestro actualizados con sección obligatoria «Entorno Go 1.23.2 y dependencias offline del proyecto». Sin cambios productivos Go, `go.mod` o `go.sum`. Global 82%/18% histórico sin cambio; 26 contratos sin mapeo individual, 0/46 completamente certificados.
+
+### Iteraciones 1480–1483 — IP confiable en HTTP/abuse (2026-11-21)
+
+Hallazgo productivo: `iputil.RealIP` aceptaba sin validación valores XFF/X-Real-IP del proxy confiable, que se propagaban a `RemoteIP` y logging. Se añadió validación sintáctica IP, fallback seguro al peer, regresiones de valores malformados, IPv6, confianza exacta y petición nula. Tests locales Go 1.23.2 offline `iputil`, `httpapi`, `abuse` PASS; mismas suites con `-race` PASS. No se certificó el comportamiento de un proxy real ni la aceptación completa 1396 sobre este corte. La configuración del reverse proxy debe eliminar encabezados XFF externos antes de establecer la identidad del cliente. El estimado global 82%/18%, 20/46 testigos offline y 0/46 certificados se mantiene sin cambio.
+
+## Iter1484–1487 — canonicalización de IP del cliente (2026-11-21)
+
+Base acumulativa 1483; cuatro pasadas productivas en `internal/iputil` para canonicalizar XFF y X-Real-IP, comparar equivalencias literales del proxy confiable y rechazar configuraciones no literales. Regresiones en `iputil_iter1484_1487_test.go`. `go test` y `go test -race` focalizados (`iputil`, `httpapi`, `abuse`): PASS con Go 1.23.2 y caché offline; `verify-impl26-iter1479-offline-coverage.sh`: PASS. Aceptación completa 1396 sobre esta nueva acumulación: PENDIENTE. Integración proxy real: PENDIENTE. Sin cambio de estimación global histórica (82%), testigos individuales (20/46) o certificaciones completas (0/46). Ver `phasex-impl26-iter1484-1487-realip-canonicalization.md`.
+
+## Iter1488–1491 — identidad del peer y cabeceras repetidas (2026-11-21)
+
+Partiendo del diferencial acumulativo 1487 sobre la base 1471, se incorporó la canonicalización del `RemoteAddr` cuando contiene una IP literal válida (IPv6 y IPv4 mapeada) y el rechazo fail-closed de múltiples campos HTTP `X-Forwarded-For` o `X-Real-IP` cuando el peer inmediato es el proxy confiable. El rechazo utiliza la IP del peer y evita elegir silenciosamente una de varias cabeceras potencialmente contradictorias. Se conserva la semántica de primera IP en una sola cabecera XFF con lista separada por comas. No se modificaron go.mod ni go.sum.
+
+Pruebas reales locales con Go 1.23.2, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local: PASS `go test -count=1` y `go test -race -count=1` en iputil, httpapi y abuse; PASS `verify-impl26-iter1479-offline-coverage.sh`. Aceptación completa 1396, proxy real, integración Wallet/EVM y certificación integral de contratos: PENDIENTES. Cobertura de testigos individuales: 20/46; contratos completamente certificados: 0/46. Estimación global histórica 82% sin recálculo justificable.
+
+## Iter1492–1495 — límite CORS administrativo (2026-11-21)
+
+A partir del acumulativo 1491 se corrigió `isCORSPublicPath`: el path exacto `/api/v1/admin` ya no hereda la política CORS pública; `/api/v1/admin/` y descendientes continúan privados. Se añadieron regresiones de namespace, delegación de OPTIONS/GET privados y compatibilidad de rutas públicas. `go test` y `go test -race` de httpapi/iputil/abuse: PASS con Go 1.23.2 y caché offline. No hay evidencia de bypass previo de autenticación; se trata de consistencia de política CORS. La aceptación integral 1396 del nuevo corte no fue ejecutada; el progreso global 82% sigue siendo estimación histórica.
+
+## Iter1496-1498 - Catalogo runtime: paginacion y cancelacion (2026-11-21)
+
+Se agrega guardia fail-closed ante paginas completas repetidas sin identidades dinamicas nuevas y control de cancelacion entre consultas en `faucet.PersistentReadService.runtimeTokens` (ruta fallback paginada). Pruebas unitarias de los tres hitos PASS con Go 1.23.2 offline; race focalizado PASS previo a la incorporacion de la tercera prueba de cancelacion. Aceptacion integral 1396 sobre el acumulativo: pendiente. No se incrementa el porcentaje global ni se certifican contratos adicionales por esta correccion.
+
+## Iter1499–1502 — catálogo: límites de paginación y cancelación
+
+Sobre el acumulativo 1498 se corrigieron dos brechas productivas en `PersistentReadService.runtimeTokens`: páginas mayores al tamaño solicitado (riesgo de omitir registros con offsets fijos) y adaptadores que retornan tras la cancelación del contexto. Se añadieron cuatro pruebas focalizadas y se verificaron `go test` y `go test -race` del paquete faucet con Go 1.23.2 y dependencias offline. El primer FAIL de dos tests se debió a un doble incompleto, corregido antes del PASS. No equivale a aceptación integral ni a certificación de contratos PhaseX.
+
+## Iter1503-1507 — historial persistente: overflow y cancelacion (2026-11-21)
+
+Base: acumulativo 1502 sobre repositorio 1471. En `PersistentReadService.AddressHistory`, la ruta legacy sumaba `offset + fetchLimit` sin verificar overflow de `int`. Iter1503 rechaza el desplazamiento fuera del rango representable antes de invocar el store; iter1504 comprueba cancelacion previa a cualquier lectura; iter1505 comprueba cancelacion al volver de la ruta legacy; iter1506 prueba el mismo contrato para el adaptador paginado; iter1507 verifica el limite representable sin overflow. Se conserva la paginacion normal. Se agregan pruebas en `history_pagination_iter1503_1505_test.go`.
+
+Evidencia local: PASS Go 1.23.2 offline (`GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`) suite faucet y race de faucet/httpapi/iputil/abuse. Aceptacion integral 1396 del acumulativo 1507: PENDIENTE. Progreso global historico 82%, testigos offline 20/46 y certificacion integral 0/46, sin cambio de estimacion. No se tocaron go.mod ni go.sum.
+
+## Iter1508-1512 - Cancelacion coherente en historial y catalogo (2026-11-21)
+
+Partiendo del ZIP diferencial acumulativo 1507, se corrigio la omision de `context.Context` en `InMemoryReadService.AddressHistory` (1508-1510): las cancelaciones y deadlines se devuelven como error, tambien durante el armado del resultado. Se preserva expresamente el contrato historico de clamping del offset en la implementacion en memoria (un test inicial detecto esa diferencia y fue ajustado, sin modificar la logica de paginacion). En `PersistentReadService.runtimeTokens` (1511-1512) se valida el contexto incluso si no existe adaptador de catalogo dinamico. Se agregaron pruebas de cancelacion, deadline y rutas normales de compatibilidad.
+
+Go 1.23.2 offline: cinco tests nuevos PASS; `go test -count=1` en faucet, httpapi y abuse PASS. `go test -race` de faucet no concluyo por timeout del ejecutor: **PENDIENTE, no PASS**. Aceptacion completa 1396 sobre 1512: PENDIENTE. No se modificaron go.mod/go.sum. No se reclaman nuevas certificaciones; 20/46 testigos offline individuales y 0/46 certificados, progreso global historico 82% estimado.
+
+## Iter1513-1519 - Cancelacion y ausencia de efectos secundarios en memoria (2026-11-21)
+
+Base: acumulativo 1512 sobre repositorio 1471. Se revisaron las rutas `InMemoryReadService` que ignoraban `context.Context`. Los hitos 1513-1516 incorporan comprobaciones de cancelacion en Status, Config, Tokens, AddressStatus, GetClaim, CreateClaim y CreateWalletChallenge; 1517-1519 amplian la defensa a cancelacion durante generacion de identificadores/desafios, VerifyWalletProof y deadlines. Se agregaron verificaciones antes de mutaciones bajo lock para evitar que una peticion cancelada cree reclamos, registre idempotencia o inserte desafios. No se altera el comportamiento de peticiones con contexto activo ni los esquemas de almacenamiento. La cancelacion simultanea al instante de la escritura no garantiza rollback de una mutacion ya iniciada; para eso se necesita transaccion durable en la ruta persistente.
+
+Evidencia real local: Go 1.23.2 offline (`GOPATH=/mnt/data/scavium-offline GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`), suite faucet PASS, `go test -race -count=1` faucet/httpapi/iputil/abuse PASS. Aceptacion completa 1396 del acumulativo 1519: PENDIENTE. Pruebas Wallet/navegador y EVM: PENDIENTES. Sin cambios en go.mod/go.sum. 20/46 testigos offline individuales, 0/46 certificados, 82% global historico estimado sin recalculo.
+
+## Iter1520-1523 - Cancelacion antes del commit de reclamos (2026-11-21)
+
+Base: acumulativo diferencial 1519 sobre repositorio 1471. Se reforzo `PersistentReadService.CreateClaim` con comprobaciones de contexto al ingresar (1520), despues de la generacion del identificador y antes de verificar la prueba de wallet (1521), y antes de delegar la insercion al escritor atomico (1522). En `InMemoryReadService.CreateClaim` se comprueba nuevamente el contexto tras obtener la hora y construir el reclamo, inmediatamente antes de mutar `claimsByID` y `claimIDsByIdem` (1523). Se preservan interfaces, reglas de idempotencia, transacciones y esquema de almacenamiento. Estas comprobaciones no sustituyen el rollback atomico si la cancelacion coincide con una escritura ya iniciada.
+
+Evidencia local: Go 1.23.2 offline con `GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`; regresiones 1520, 1521 y 1523 PASS; suites faucet/httpapi/abuse/iputil PASS y race de los cuatro paquetes PASS. Aceptacion integral 1396 del acumulativo 1523: PENDIENTE. Integracion Wallet/EVM: PENDIENTE. Testigos individuales 20/46, certificaciones completas 0/46; progreso global historico 82% estimado, no recalculado. `go.mod` y `go.sum` sin cambios.
+
+## Iter1524-1527 - Cancelacion en desafios Wallet e idempotencia persistente (2026-11-21)
+
+Base: acumulativo 1523 sin aplicar al repositorio del usuario, siempre implementacion 26. En `PersistentReadService.CreateWalletChallenge`, 1524 rechaza contextos ya cancelados antes de generar el desafio y 1525 comprueba cancelacion tras el reloj/generacion y antes de la escritura. En `CreateClaim`, 1526 comprueba cancelacion tras la lectura idempotente incluso si un adaptador devuelve una fila cacheada. En `GetClaim`, 1527 valida el contexto antes y despues de la consulta para evitar respuestas exitosas obsoletas. Las verificaciones son preventivas y no sustituyen transacciones de almacenamiento ni garantizan revertir una escritura ya confirmada.
+
+Evidencia ejecutada localmente: Go 1.23.2, GOPATH=/mnt/data/scavium-offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local. Regresiones 1524-1527 PASS; suites faucet/httpapi/abuse/iputil PASS; race de esos cuatro paquetes PASS. Aceptacion integral 1396 sobre 1527: PENDIENTE. Wallet/navegador y EVM: PENDIENTES. Sin modificaciones de go.mod/go.sum. Testigos offline individuales 20/46; certificaciones integrales 0/46; avance global 82% historico estimado, sin reevaluacion.
+
+
+## Iter1528-1531 — cancelacion en fronteras de persistencia (2026-11-21)
+
+- 1528: `createClaim` comprueba `ctx.Err()` despues del reloj transaccional y antes de resolver presupuestos. Regresion que cancela desde el reloj y verifica ausencia de escritura: PASS.
+- 1529: `createClaim` comprueba `ctx.Err()` despues de resolver el presupuesto y antes de elegir el escritor. Cubierto por la suite general, sin test focalizado que fuerce cancelacion desde el adaptador de presupuesto.
+- 1530: `GetClaim` no convierte un `ErrNotFound` obtenido despues de la cancelacion en ausencia exitosa. Regresion adversarial: PASS.
+- 1531: `CreateClaim` no continua creando tras `ErrNotFound` idempotente si el contexto fue cancelado durante la busqueda. Regresion adversarial: PASS.
+- Go 1.23.2, `GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`: PASS `go test -count=1` y `go test -race -count=1` para `faucet`, `httpapi`, `iputil`, `abuse`. Aceptacion completa 1396 sobre este acumulativo: PENDIENTE.
+- Se preserva la semantica de COMMIT: no se intenta deshacer una transaccion ya confirmada por cancelacion posterior.
+- Certificacion PhaseX: no cambia (20 testigos mapeados, 0/46 certificados); avance global historico estimado 82%, sin nueva medicion integral.
+
+## Iter1529-1533 - runtime policy cancellation (2026-11-21)
+
+Working cumulative baseline iter1531. Iter1529 closes the previously pending adversarial regression: a runtime budget-policy provider cancels the request while returning a successful policy, and the claim is not persisted. Iter1532 and iter1533 harden `PersistentReadService.runtimePolicy` at entry and after provider success. Focused tests and full focal `faucet/httpapi/iputil/abuse` plus race PASS offline on Go 1.23.2. Full 1396 acceptance on this cumulative cut remains NOT RUN. No PhaseX contract is declared fully certified by these tests. See `phasex-impl26-iter1529-1533-runtime-policy-cancellation.md`.
+
+## Iter1534-1537 — cancelacion de preflight persistente (2026-11-21)
+
+- Iter1534: `cooldown` comprueba `ctx.Err()` antes de devolver exito incluso con cooldown deshabilitado.
+- Iter1535: una consulta `LastClaimByAddress` que devuelve `ErrNotFound` tras cancelar no habilita una nueva solicitud.
+- Iter1536: la respuesta tardia `Passed=true` del verificador CAPTCHA no autoriza continuar despues de cancelar.
+- Iter1537: la respuesta tardia `Allowed=true` del motor de riesgo no autoriza continuar despues de cancelar.
+- Tests: `TestIter1534CooldownCanceledBeforeDisabledCheck`, `TestIter1535CooldownMissingRowCanceled`, `TestIter1536CaptchaLateSuccessCanceled`, `TestIter1537RiskLateSuccessCanceled`.
+- Verificacion local real: Go 1.23.2, `GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`; PASS suites faucet/httpapi/iputil/abuse; PASS race focalizado de cuatro regresiones. Aceptacion integral 1396 sobre este acumulativo: PENDIENTE. No hay certificacion nueva de los 46 contratos.
+- Mantener este ZIP diferencial acumulativo sin aplicar hasta instruccion del usuario. No altera go.mod, go.sum ni el cache offline.
+
+## Iter1538-1541 — controles de preflight cancelados (2026-11-21)
+
+Base: acumulativo diferencial iter1537 sobre repositorio completo iter1471. Se agregaron guardas de contexto en `PersistentReadService.enforceBlocklist`, `enforceRateLimits`, `allowRateLimit` y `enforceCampaign`, incluidos caminos opcionales sin adaptador, limites deshabilitados y ausencia de campana. En consultas al blocklist y rate limiter se comprueba de nuevo `ctx.Err()` despues de recibir la respuesta del adaptador para no aceptar un resultado tardio como autorizacion valida. No se alteraron esquemas ni transacciones.
+
+Regresiones `TestIter1538CanceledBlocklistWithoutAdapter`, `TestIter1539CanceledRateLimitsWithoutAdapter`, `TestIter1540CanceledDisabledRateLimit`, `TestIter1541CanceledCampaignWithoutCampaign`: PASS. Suite focalizada `faucet`, `httpapi`, `iputil`, `abuse`: PASS. Race de los cuatro paquetes: PASS. Go 1.23.2, `GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`. La aceptacion completa `verify-impl26-iter1396-full-acceptance.sh` sobre este acumulativo NO fue ejecutada; no se infiere certificacion de contratos PhaseX.
+
+
+## Iter1542-1544 — wallet proof cancellation boundaries (2026-11-21)
+
+- Iter1542: `verifyClaimWalletProof` checks `ctx.Err()` before optional-proof shortcut, avoiding successful acceptance of canceled requests.
+- Iter1543: challenge lookup cancellation is checked immediately after `GetWalletChallenge`, before mapping missing challenge or validating a signature; canceled adapters cannot authorize a stale proof.
+- Iter1544: `VerifyWalletProof` checks cancellation after clock evaluation and before the one-use `ConsumeWalletChallenge` operation. The check does not change atomic storage semantics or attempt to undo a committed consume.
+- Regression file: `persistent_wallet_cancel_iter1542_1544_test.go`; three targeted tests PASS. Existing package suites faucet/httpapi/iputil/abuse PASS and race of those four packages PASS using Go 1.23.2 with `GOPATH=/mnt/data/scavium-offline GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`.
+- Full acceptance 1396 on this cumulative snapshot: NOT RUN. External Wallet/browser/EVM integration: NOT RUN. 20/46 individually mapped offline witnesses, 0/46 fully certified, historical global 82% estimate unchanged.
+- ZIP is cumulative from baseline 1471; do not apply yet per operator preference. No `go.mod` or `go.sum` modifications.
+
+## Iter1545-1549 - cancelacion en registro persistente de tokens (2026-11-21)
+
+Se agregaron comprobaciones `ctx.Err()` al inicio de `SubmitTokenRegistration`, despues del reloj, despues de la consulta al catalogo, despues de recuperar el desafio de wallet y antes de despachar el escritor atomico. La hora de escritura se calcula una sola vez y se comprueba cancelacion despues del reloj. Estas comprobaciones evitan trabajo y autorizaciones con contextos cancelados; NO garantizan rollback cuando una cancelacion compite con COMMIT: la atomicidad continua siendo responsabilidad del adaptador transaccional.
+
+Evidencia local Go 1.23.2 offline: regresiones 1545 y 1546 PASS; suites faucet/httpapi/iputil/abuse PASS; race de los cuatro paquetes PASS. Aceptacion integral 1396 y pruebas con EVM real: PENDIENTE. No se declara certificacion adicional de contratos PhaseX.
+
+## Iter1547-1550 - adversarial token registration and cancellation precedence (2026-11-21)
+
+- Iter1547: SQLite catalog `ErrNotFound` returned after cancellation must not permit the registration to continue; dedicated canceling-adapter test verifies zero registration writes.
+- Iter1548: SQLite wallet challenge lookup canceled inside the adapter must not dispatch the registration writer. Adversarial test originally exposed that an invalid-challenge result could mask `context.Canceled`.
+- Iter1550: production `SubmitTokenRegistration` checks `ctx.Err()` immediately after `GetWalletChallenge`, BEFORE translating an invalid challenge into a domain rejection. This preserves cancellation precedence without changing the transaction or the validation contract of live requests.
+- Iter1549: signed real SQLite wallet challenge regression cancels on the final clock evaluation; asserts `context.Canceled`, zero atomic writer calls, and an unconsumed challenge available for retry. Uses current UTC to respect the SQLite dual-clock anti-replay contract.
+- Verification: Go 1.23.2 offline `TestIter154[5-9]` PASS; suites faucet/httpapi/abuse/iputil PASS and race of all four packages PASS. Full 1396 acceptance and real Wallet/EVM tests NOT RUN. No PhaseX contracts newly certified; 20/46 individually mapped witnesses, 26/46 without, historical 82% completion estimate unchanged.
+- Cumulative differential remains based on full repository 1471; operator should NOT apply until further milestones accumulate.
+
+## Iter1551–1554: post-COMMIT recovery integration
+
+Four SQLite-backed regression scenarios PASS: persisted received claim after enqueue failure, database reopen and exactly-once queue recovery, idempotent retry before/after recovery, conflicting replay rejection, and cancellation after COMMIT with subsequent recovery. See `phasex-impl26-iter1551-1554-postcommit-recovery.md`. No new PhaseX contract is certified. Full SQLite suite timed out in this execution environment; targeted recovery subset PASS.
+
+## Iter1555-1556: recovery cancellation and SIGKILL evidence
+- Iter1555 closes canceled reconciliation-fence deferral in worker, with adversarial cancellation test.
+- Iter1556 verifies successful recovery canceled before reservation cannot send.
+- The 1339 multiprocess script passed three SIGKILL scenarios, three repetitions each, on this cumulative worktree.
+- Worker/faucet/httpapi/iputil/abuse suites and worker/faucet race passed. Full 1396 acceptance is still pending.
+
+
+### Iter1557-1558: canceled payout reservation results (2026-11-21)
+Iter1557: canceled reservation returning reconciliation-fence contention is no longer treated as healthy deferral. Iter1558: canceled reservation returning an empty batch is no longer treated as idle success. Both use adversarial queue mocks; targeted regression and worker race PASS. Full acceptance 1396 initiated but did not complete within the execution window; its inventory and evidence stages PASS, full Go suite incomplete, no full certification.
+
+
+### Iter1559-1560: canceled reservation with malformed metadata
+
+The worker now releases a canceled single reservation *before* validating untrusted claim fields. This avoids stranding a durable sending lease when an adapter cancels while returning malformed metadata. A missing claim ID fails closed without guessing a release target. Regressions `TestIter1559CanceledMalformedReservationIsReleasedBeforeValidation` and `TestIter1560CanceledReservationWithoutIdentityFailsClosed` PASS; five-package suite and worker race PASS. The full iter1396 acceptance was attempted but not completed; its partial log is not certification. Historical 82% estimate and 20/46 individual witnesses unchanged.
+
+### Iter1561-1562: canceled multi-reservation cleanup and failure propagation
+
+A queue adapter violating the single-reservation contract may return multiple already-persisted leases during shutdown. The worker now attempts bounded `ReleaseUnsentClaim` cleanup for every identified reservation before returning the combined cancellation and contract-violation error. Cleanup failures remain visible rather than being discarded. No sender is invoked. `TestIter1561CanceledInvalidMultiReservationReleasesAll` and `TestIter1562CanceledMultiReservationReportsCleanupFailure` PASS, along with worker suite and worker race under offline Go 1.23.2. This does not authorize processing multi-reservation responses; it is defensive recovery only. Full 1396 acceptance remains unverified for this cumulative snapshot; 20/46 individually mapped offline witnesses and historical 82% global estimate unchanged.
+
+## Iter1563-1565: multi-reservation fail-closed cleanup
+
+Malformed multi-reservation response now attempts bounded cleanup of all identifiable unsent reservations even when the request was not canceled. Cleanup failures do not suppress later releases, and cancellation remains inspectable when cleanup fails. Worker suite and worker race PASS; full acceptance pending, no additional PhaseX contracts certified. See `phasex-impl26-iter1563-1565-reservation-contract.md`.
+
+## Iter1569-1570 — acceptance resumability
+Added source-fingerprinted, per-package verified resumable normal/race evidence and adversarial resume tests. Full acceptance remains pending; this does not change the historical 82% estimate.
+
+## Iter1580–1581 — full acceptance end-to-end integrity
+
+Added full-run source/toolchain/package snapshot checks across transversal/multiprocess stages, lock-before-stale-marker deletion, and adversarial coordinator tests. Snapshot and coordinator regression PASS; worker/faucet suite PASS. Complete 1396 acceptance still pending. Historical 82% and 20/46 offline witness coverage unchanged. See `phasex-impl26-iter1580-1581-full-acceptance-integrity.md`.
+
+## Iterations 1595–1597 — offline witness expansion
+
+Three individually mapped offline PhaseX witnesses added (PX4.2, PX5.2, PX5.3), reaching 23/46; actual JSON attestation PASS. This does not close any contract live or establish SQLite owner-transfer concurrency parity. See `phasex-impl26-iter1595-1597-offline-witnesses.md`.
+
+- **1602–1604:** se refuerza la cronología del atestador Go JSON y se agregan pruebas HTTP reales del registro firmado Wallet, replay y barreras HTTP. 27/46 testigos offline individuales, 19 pendientes, 0 certificados integralmente. Ver `phasex-impl26-iter1602-1604-http-registration.md`.
+
+### Iterations 1605–1607
+
+Added individual offline witnesses for PX3.2, PX4.3, PX5.1; attestation
+reports 30/46 mapped and 0 fully certified. See
+`phasex-impl26-iter1605-1607-contract-witnesses.md`. Full normal/race and
+live acceptance remain pending.
+
+## Iterations 1608-1610
+
+Three additional narrow offline witnesses mapped and executed: PX3.1 SQLite migrations, PX3.3 runtime token budget precedence, PX3.6 token audit/rollback. Attestor PASS 33/46 offline, 0/46 fully certified. Full normal/race/multiprocess and live acceptance still pending; no runtime implementation changes in these iterations. See `phasex-impl26-iter1608-1610-contract-witnesses.md`.

@@ -25,3 +25,6 @@
 ## Reglas de continuidad
 
 El ZIP completo más reciente es la única fuente de verdad. Mantener impl26. No mezclar proyectos. ZIP incremental únicamente con archivos nuevos/intervenidos. Múltiples rondas internas sustantivas antes de entregar. No debilitar seguridad ni ocultar aserciones. No comandos Git hasta cierre de implementación 26.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

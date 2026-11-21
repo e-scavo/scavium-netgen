@@ -36,3 +36,6 @@ El log de iter419 mostraba tests normales PASS y timeout a 300s bajo `-race` en 
 - `impl26-iter421-master-prompt.md`: instrucciones autocontenidas para el siguiente chat.
 - `impl26-iter421-original-prompt-and-history.md`: fuentes históricas recuperables, preservadas textualmente.
 - `impl26-iter113-master-prompt.md`, `impl26-iter113-handoff.md`, `phasex-impl26-static-implementation-audit.md`, `phasex-extensions-roadmap.md` y `.agent/*`: referencia adicional, no reemplazan código real.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

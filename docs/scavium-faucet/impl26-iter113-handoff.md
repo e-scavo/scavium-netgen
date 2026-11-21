@@ -53,3 +53,6 @@ Leer el ZIP completo actualizado, documentos de corte y código real. Auditar el
 ## Aplicación
 
 Aplicar el ZIP incremental 113 sobre el repositorio iter112 en **desarrollo**, preservando rutas. No modifica código ni esquemas. Guardar el ZIP completo resultante para el nuevo chat. El siguiente incremental de código será 114.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

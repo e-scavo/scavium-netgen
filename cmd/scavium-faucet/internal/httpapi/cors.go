@@ -54,7 +54,9 @@ func exactOriginSet(origins []string) map[string]struct{} {
 }
 
 func isCORSPublicPath(path string) bool {
-	if strings.HasPrefix(path, "/api/v1/admin/") {
+	// The bare admin collection path is also private. Without the exact
+	// boundary check it falls through the generic /api/ public rule.
+	if path == "/api/v1/admin" || strings.HasPrefix(path, "/api/v1/admin/") {
 		return false
 	}
 	return strings.HasPrefix(path, "/api/") ||

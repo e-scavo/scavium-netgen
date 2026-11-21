@@ -30,3 +30,6 @@ La prueba 944 ejecuta emisor y SQLite productivos con terminación real del subp
 ## Política de ZIP y pruebas
 
 Un solo ZIP incremental con archivos realmente cambiados respecto de la última base aplicada, iteraciones internas acumulativas múltiples, auditoría actualizada y PASS/FAIL/PENDIENTE distinguidos. Verificar formato, test, race, vet, módulos, integridad ZIP cuando sea posible. Si falta acceso a dependencias, solicitar archivo; no inventar PASS. No desplegar ni usar mainnet. Ver prompt maestro 945 y documentos históricos del repo.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

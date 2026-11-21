@@ -3005,3 +3005,70 @@ func TestPhaseXHandlerWiresInMemoryRegistrationToAdmin(t *testing.T) {
 		t.Fatalf("admin token ownership = %+v, err %v", tokens, err)
 	}
 }
+
+// Iter1613: known review resources must distinguish an unsupported method
+// from an unknown route; the store must not be called in either case.
+func TestAdminRegistrationReviewMethodAndRoute1613(t *testing.T) {
+	svc := admin.NewInMemoryAdminService()
+	handler := handleAdminTokenRegistrationDispatch(svc, nil, "", "/api/v1/admin/token-registrations/")
+	cases := []struct {
+		method, path string
+		want         int
+		allow        string
+	}{
+		{http.MethodGet, "/api/v1/admin/token-registrations/reg-1/review", http.StatusMethodNotAllowed, http.MethodPost},
+		{http.MethodDelete, "/api/v1/admin/token-registrations/reg-1/review", http.StatusMethodNotAllowed, http.MethodPost},
+		{http.MethodPost, "/api/v1/admin/token-registrations//review", http.StatusNotFound, ""},
+		{http.MethodPost, "/api/v1/admin/token-registrations/reg-1/unknown", http.StatusNotFound, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.method+tc.path, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
+			if rec.Code != tc.want || rec.Header().Get("Allow") != tc.allow {
+				t.Fatalf("status=%d allow=%q, want status=%d allow=%q", rec.Code, rec.Header().Get("Allow"), tc.want, tc.allow)
+			}
+		})
+	}
+}
+
+// Iter1614: method rejection precedes optional service capability checks.
+func TestAdminRegistrationListMethodPrecedesCapability1614(t *testing.T) {
+	handler := handleAdminTokenRegistrations(nil)
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete} {
+		t.Run(method, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, httptest.NewRequest(method, "/api/v1/admin/token-registrations", nil))
+			if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != http.MethodGet {
+				t.Fatalf("status=%d allow=%q", rec.Code, rec.Header().Get("Allow"))
+			}
+		})
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/token-registrations", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("GET without service=%d", rec.Code)
+	}
+}
+
+// Iter1615: absent optional review backend does not obscure route/method errors.
+func TestAdminRegistrationReviewCapabilityOrdering1615(t *testing.T) {
+	handler := handleAdminTokenRegistrationDispatch(nil, nil, "", "/api/v1/admin/token-registrations/")
+	cases := []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/api/v1/admin/token-registrations/id/review", http.StatusMethodNotAllowed},
+		{http.MethodPost, "/api/v1/admin/token-registrations/id/unknown", http.StatusNotFound},
+		{http.MethodPost, "/api/v1/admin/token-registrations/id/review", http.StatusServiceUnavailable},
+	}
+	for _, tc := range cases {
+		t.Run(tc.method+tc.path, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
+			if rec.Code != tc.want {
+				t.Fatalf("status=%d, want=%d", rec.Code, tc.want)
+			}
+		})
+	}
+}

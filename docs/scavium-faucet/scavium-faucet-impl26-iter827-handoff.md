@@ -46,3 +46,6 @@
 ## Invariantes de trabajo
 
 Implementación siempre 26; ZIP usuario fuente de verdad; cambios acumulativos dentro del bloque; seguridad fail-closed, no doble payout, no rebroadcast de transacción incierta, SQLite atómico, fencing durable; no ocultar errores; no Git ni producción; no mezclar con otros proyectos.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

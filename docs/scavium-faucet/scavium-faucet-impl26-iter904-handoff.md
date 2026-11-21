@@ -42,3 +42,6 @@
 - `scripts/verify-impl26-iter904.sh`
 
 **Recomendación:** aplicar 904 en entorno de desarrollo como corte documental y ejecutar verificador. No considerar aceptada producción hasta cerrar race y E2E.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

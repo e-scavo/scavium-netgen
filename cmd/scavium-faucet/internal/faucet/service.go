@@ -199,7 +199,10 @@ func (s *InMemoryReadService) SetClaimIDGenerator(generate func() (string, error
 	}
 }
 
-func (s *InMemoryReadService) Status(context.Context) (StatusResponse, error) {
+func (s *InMemoryReadService) Status(ctx context.Context) (StatusResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return StatusResponse{}, err
+	}
 	return StatusResponse{
 		Status:      domain.FaucetStatusActive,
 		NetworkName: s.cfg.NetworkName,
@@ -209,7 +212,10 @@ func (s *InMemoryReadService) Status(context.Context) (StatusResponse, error) {
 	}, nil
 }
 
-func (s *InMemoryReadService) Config(context.Context) (ConfigResponse, error) {
+func (s *InMemoryReadService) Config(ctx context.Context) (ConfigResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return ConfigResponse{}, err
+	}
 	amountWei := ""
 	if s.cfg.AmountWei != nil {
 		amountWei = s.cfg.AmountWei.String()
@@ -234,11 +240,17 @@ func (s *InMemoryReadService) Config(context.Context) (ConfigResponse, error) {
 
 // Tokens returns the public faucet token catalog. It intentionally exposes only
 // claim-safe metadata and never includes private keys or operational secrets.
-func (s *InMemoryReadService) Tokens(context.Context) ([]TokenResponse, error) {
+func (s *InMemoryReadService) Tokens(ctx context.Context) ([]TokenResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return tokenResponses(s.cfg.NormalizedTokens()), nil
 }
 
-func (s *InMemoryReadService) AddressStatus(_ context.Context, address common.Address) (AddressStatusResponse, error) {
+func (s *InMemoryReadService) AddressStatus(ctx context.Context, address common.Address) (AddressStatusResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return AddressStatusResponse{}, err
+	}
 	tokens := s.cfg.NormalizedTokens()
 	response := AddressStatusResponse{
 		Address:                  address.Hex(),
@@ -304,7 +316,12 @@ func (s *InMemoryReadService) AddressStatus(_ context.Context, address common.Ad
 	return response, nil
 }
 
-func (s *InMemoryReadService) AddressHistory(_ context.Context, address common.Address, limit, offset int) (AddressHistoryResponse, error) {
+func (s *InMemoryReadService) AddressHistory(ctx context.Context, address common.Address, limit, offset int) (AddressHistoryResponse, error) {
+	// Keep the in-memory implementation aligned with the persistent adapter:
+	// a canceled history request must not return a successful snapshot.
+	if err := ctx.Err(); err != nil {
+		return AddressHistoryResponse{}, err
+	}
 	limit = normalizeHistoryLimit(limit)
 	offset = normalizeHistoryOffset(offset)
 
@@ -318,6 +335,9 @@ func (s *InMemoryReadService) AddressHistory(_ context.Context, address common.A
 		}
 	}
 	sortClaimsForHistory(all)
+	if err := ctx.Err(); err != nil {
+		return AddressHistoryResponse{}, err
+	}
 
 	if offset >= len(all) {
 		offset = len(all)
@@ -329,7 +349,13 @@ func (s *InMemoryReadService) AddressHistory(_ context.Context, address common.A
 	selected := all[offset:end]
 	claims := make([]ClaimResponse, 0, len(selected))
 	for _, claim := range selected {
+		if err := ctx.Err(); err != nil {
+			return AddressHistoryResponse{}, err
+		}
 		claims = append(claims, claimResponse(claim, ""))
+	}
+	if err := ctx.Err(); err != nil {
+		return AddressHistoryResponse{}, err
 	}
 
 	return AddressHistoryResponse{
@@ -341,11 +367,17 @@ func (s *InMemoryReadService) AddressHistory(_ context.Context, address common.A
 	}, nil
 }
 
-func (s *InMemoryReadService) CreateClaim(_ context.Context, request ClaimRequest) (ClaimResponse, error) {
+func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequest) (ClaimResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
 	idempotencyKey := strings.TrimSpace(request.IdempotencyKey)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
 
 	if idempotencyKey != "" {
 		if claimID, ok := s.claimIDsByIdem[idempotencyKey]; ok {
@@ -365,6 +397,9 @@ func (s *InMemoryReadService) CreateClaim(_ context.Context, request ClaimReques
 	id, err := s.generateClaimID()
 	if err != nil {
 		return ClaimResponse{}, fmt.Errorf("generate claim id: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
 	}
 	if err := s.verifyOptionalWalletProofLocked(request); err != nil {
 		return ClaimResponse{}, err
@@ -386,6 +421,11 @@ func (s *InMemoryReadService) CreateClaim(_ context.Context, request ClaimReques
 		CreatedAt:      now,
 		UpdatedAt:      now,
 	}
+	// Iter1523: clock hooks and proof validation may cancel the request.
+	// Commit the claim and idempotency key only while the context is live.
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
 
 	s.claimsByID[id] = claim
 	if idempotencyKey != "" {
@@ -395,12 +435,19 @@ func (s *InMemoryReadService) CreateClaim(_ context.Context, request ClaimReques
 	return claimResponse(claim, idempotencyKey), nil
 }
 
-func (s *InMemoryReadService) CreateWalletChallenge(_ context.Context, request WalletChallengeRequest) (WalletChallengeResponse, error) {
+func (s *InMemoryReadService) CreateWalletChallenge(ctx context.Context, request WalletChallengeRequest) (WalletChallengeResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return WalletChallengeResponse{}, err
+	}
 	challenge, err := newWalletChallenge(request.Address, s.now())
 	if err != nil {
 		return WalletChallengeResponse{}, err
 	}
 	s.mu.Lock()
+	if err := ctx.Err(); err != nil {
+		s.mu.Unlock()
+		return WalletChallengeResponse{}, err
+	}
 	s.walletChallenges[challenge.ID] = challenge
 	s.mu.Unlock()
 	return walletChallengeResponse(challenge), nil
@@ -429,7 +476,10 @@ func (s *InMemoryReadService) consumeWalletChallenge(id string, address common.A
 	return c, nil
 }
 
-func (s *InMemoryReadService) GetClaim(_ context.Context, id string) (ClaimResponse, bool, error) {
+func (s *InMemoryReadService) GetClaim(ctx context.Context, id string) (ClaimResponse, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, false, err
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -697,9 +747,15 @@ type TokenRegistrationRequest struct {
 }
 
 // VerifyWalletProof verifies and consumes a wallet challenge for in-memory wallet APIs.
-func (s *InMemoryReadService) VerifyWalletProof(_ context.Context, address common.Address, challengeID, signature string) error {
+func (s *InMemoryReadService) VerifyWalletProof(ctx context.Context, address common.Address, challengeID, signature string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return s.verifyOptionalWalletProofLocked(ClaimRequest{Address: address, WalletChallengeID: challengeID, WalletSignature: signature})
 }
 

@@ -20,6 +20,51 @@ ledger_module = SourceFileLoader('phase_ledger', str(ROOT / 'scripts/verify-impl
 PACKAGE = './cmd/scavium-faucet/internal/chain'
 # Iter1464: cross-package witnesses are independently executed and attributed.
 EXTRA_WITNESSES = {
+    # Iter1611: legacy claims without wallet proof remain accepted for native-token
+    # backward compatibility. Narrow test: does not certify the full Phase30 UI.
+    'PX1.4': ('./cmd/scavium-faucet/internal/faucet', ('TestInMemoryWalletProofIsOptionalForLegacyClaim',)),
+    # Iter1612: canonical block evidence is required before an atomic verified
+    # registration can persist anything. This is a TOCTOU boundary witness,
+    # not a live-chain or full three-stage freshness certificate.
+    'PX7.11': ('./cmd/scavium-faucet/internal/store/sqlite', ('TestVerifiedRegistration1016RejectsMissingCanonicalBlockWithoutSideEffects',)),
+    # Iter1608-1610: independently exercised schema, runtime precedence and audit rollback.
+    # These are narrow offline witnesses, not complete contract certification.
+    'PX3.1': ('./cmd/scavium-faucet/internal/store/sqlite', ('TestMigrateCreatesRequiredTables', 'TestMigrateCreatesIndexes')),
+    'PX3.3': ('./cmd/scavium-faucet/internal/faucet', ('TestPersistentReadServiceRuntimeTokenBudgetOverridesEnv', 'TestPersistentReadServiceDynamicTokenBudgetResolution')),
+    'PX3.6': ('./cmd/scavium-faucet/internal/store/sqlite', ('TestTokenAuditBoundariesIter1040', 'TestLifecycleRollback1043TokenAuditAndReferences')),
+    # Iter1605-1607: named, independently executed contract witnesses.
+    # These remain focused offline evidence, not full CRUD/state/API certification.
+    'PX3.2': ('./cmd/scavium-faucet/internal/admin', ('TestInMemoryAdminServiceReservedTokenIDsCannotBeShadowed', 'TestInMemoryListTokensLargeOffset')),
+    'PX4.3': ('./cmd/scavium-faucet/internal/admin', ('TestPhaseXInMemoryRegistrationSharedReviewAndDuplicate', 'TestInMemoryAdminServiceReservedRegistrationReviewRollsBackStatus')),
+    'PX5.1': ('./cmd/scavium-faucet/internal/httpapi', ('TestAdminCampaignEndpointsRequireAuth', 'TestAdminCampaignUpdateEndpoint', 'TestAdminCampaignDispatchRejectsUnsupportedMethods')),
+    # Iter1603: real signed HTTP registration and single-use challenge replay.
+    'PX4.1': ('./cmd/scavium-faucet/internal/httpapi', ('TestWalletRegistrationHTTP1603', 'TestWalletRegistrationHTTPGuards1604')),
+    # Iter1598-1600: HTTP rejection semantics, registration review authorization,
+    # and disabled-token claim budget enforcement are separately witnessed.
+    'PX2.2': ('./cmd/scavium-faucet/internal/httpapi', ('TestAdminRequiresToken', 'TestAdminWrongToken', 'TestAdminGetClaimNotFound')),
+    'PX4.4': ('./cmd/scavium-faucet/internal/admin', ('TestRegistrationReviewRequiresAtomicStoreIter38', 'TestPhaseXInMemoryRegistrationSharedReviewAndDuplicate')),
+    'PX3.5': ('./cmd/scavium-faucet/internal/store/sqlite', ('TestDynamicBudgetRejectsDisabledTokenInsideClaimTransaction',)),
+    # Iter1595-1597: independent wallet registration proof, owner proof replay,
+    # and owner-scoped mutation authorization witnesses. Offline only.
+    'PX4.2': ('./cmd/scavium-faucet/internal/faucet', ('TestTokenRegistrationRequiresWalletProofIter44',)),
+    'PX5.2': ('./cmd/scavium-faucet/internal/faucet', ('TestPersistentOwnerWalletProofConsumesOnceIter51',)),
+    'PX5.3': ('./cmd/scavium-faucet/internal/admin', ('TestInMemoryOwnerCampaignRequiresOwnedToken', 'TestOwnerCampaignMutationsRequireAtomicStoreIter1287')),
+    # Iter1475: HTTP bearer policy is exercised with absent, incorrect and disabled credentials.
+    'PX2.1': ('./cmd/scavium-faucet/internal/httpapi', ('TestAdminRequiresToken', 'TestAdminWrongToken', 'TestAdminDisabledWhenNoToken')),
+    # Iter1476: public catalog handler and its wallet alias are exercised independently.
+    'PX3.4': ('./cmd/scavium-faucet/internal/httpapi', ('TestPublicTokens', 'TestWalletTokensAlias')),
+    # Iter1477: registration audit rollback is observed against the durable SQLite store.
+    'PX4.5': ('./cmd/scavium-faucet/internal/store/sqlite', ('TestCreateTokenRegistrationWithAuditRollback',)),
+    # Iter1478: campaign audit writes and rollback share a transactional boundary.
+    'PX5.4': ('./cmd/scavium-faucet/internal/store/sqlite', ('TestOwnerCampaign1295AuditFailureRollsBackCreateUpdateDisable',)),
+    # Iter1479: explicit rollback injection is covered by a named SQLite regression.
+    'PX6.4': ('./cmd/scavium-faucet/internal/store/sqlite', ('TestLifecycleRollback1043CampaignAuditBoundary', 'TestLifecycleRollback1043TokenAuditAndReferences')),
+    # Iter1472: wallet proof is verified before any trusted authority RPC.
+    'PX7.16': ('./cmd/scavium-faucet/internal/faucet', ('TestPersistentTokenRegistrationAuthenticatesBeforeAuthorityRPC',)),
+    # Iter1473: a wallet challenge is single-use even with concurrent submissions.
+    'PX4.6': ('./cmd/scavium-faucet/internal/store/sqlite', ('TestRegistrationChallengeConcurrentSingleUseIter48', 'TestRegistrationChallengeOwnerAndExpiryIter48')),
+    # Iter1474: owner mutations must fail closed without the atomic store capability.
+    'PX5.5': ('./cmd/scavium-faucet/internal/admin', ('TestOwnerCampaignMutationsRequireAtomicStoreIter1287',)),
     'PX7.9': ('./cmd/scavium-faucet/internal/store/sqlite', ('TestVerifiedTokenRegistrationAtomicAndDisabled', 'TestVerifiedRegistrationChallengeRollbackAndReplayIter47')),
     'PX7.10': ('./cmd/scavium-faucet/internal/store/sqlite', ('TestVerifiedTokenRegistrationAtomicAndDisabled', 'TestTokenAuditBoundariesIter1040')),
     'PX7.13': ('./cmd/scavium-faucet/internal/store/sqlite', ('TestVerifiedTokenRegistrationAtomicAndDisabled', 'TestAutoApprovedTokenCampaignCannotBeEnabledByCreateOrUpdate')),
@@ -84,6 +129,26 @@ def validate_events(lines, witnesses, package):
         raise ValueError('incomplete or duplicated witness lifecycle')
     if any(lifecycle.get(name) != ['run', 'pass'] for name in expected_tests):
         raise ValueError('incomplete or duplicated witness lifecycle')
+    # Iter1602: a package PASS must follow every selected test PASS, and
+    # no test may start after the package terminates. Checking only the
+    # per-test lifecycle allowed reordered or fabricated JSON transcripts.
+    package_terminal = [i for i, event in enumerate(events)
+                        if event.get('Test') is None and event.get('Action') == 'pass']
+    if len(package_terminal) != 1 or package_terminal[0] != len(events) - 1:
+        raise ValueError('package terminal PASS must be the final event')
+    package_start = [i for i, event in enumerate(events)
+                     if event.get('Test') is None and event.get('Action') in ('start', 'run')]
+    if package_start != sorted(package_start) or (package_start and package_start[-1] >= package_terminal[0]):
+        raise ValueError('invalid package lifecycle chronology')
+    for name in lifecycle:
+        test_events = [(i, event['Action']) for i, event in enumerate(events)
+                       if event.get('Test') == name and event.get('Action') != 'output']
+        if len(test_events) != 2 or test_events[0][0] >= test_events[1][0]:
+            raise ValueError('invalid witness lifecycle chronology')
+        if package_start and test_events[0][0] <= package_start[-1]:
+            raise ValueError('test began before package execution')
+        if test_events[-1][0] >= package_terminal[0]:
+            raise ValueError('test finished after package PASS')
     # A t.Run label may itself contain '/' (for example t.Run('case/variant')).
     # Go does not emit an event for every textual slash component. Require
     # an actually executed ancestor and correctly nested event chronology,

@@ -17,3 +17,6 @@ Se revisó el camino productivo `ReconcileConfirmedSignedTransactionsRenewing348
 ## Riesgos abiertos
 
 Falta evidencia de exclusión y recuperación entre procesos físicos bajo estrés, heartbeat durante finality y cancelaciones de SQLite, revisión integral X.7 y aceptación X.1–X.7. Los porcentajes históricos permanecen: journal 97%, concurrencia 96%, finality 95%, X.5 97%, PhaseX 82%. No recomendar aplicación productiva ni aplicación del parcial como cierre funcional.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

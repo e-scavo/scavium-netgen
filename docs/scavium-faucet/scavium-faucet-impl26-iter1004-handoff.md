@@ -50,3 +50,6 @@ Auditar transversalmente el mecanismo productivo de renovación del reconciliati
 | PhaseX global | 82% | 18% |
 
 **Recomendación:** aplicar el 1004 documental en desarrollo como corte de continuidad, no como cierre funcional ni autorización productiva. Después proporcionar ZIP completo con 1004 aplicado en el nuevo chat. Leer prompt maestro 1004, material histórico recuperado y auditoría antes de cualquier edición.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

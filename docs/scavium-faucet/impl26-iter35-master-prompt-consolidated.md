@@ -81,3 +81,6 @@ git status --short
 ## Precaución histórica
 
 No afirmar que este documento reproduce literalmente un «prompt maestro original» no disponible. El único prompt preexistente verificable en el ZIP es `.agent/current-prompt.md`, reproducido separadamente sin alteraciones. Este consolidado sí puede utilizarse como prompt maestro del siguiente chat y debe evolucionar incrementalmente en `docs/scavium-faucet/`.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

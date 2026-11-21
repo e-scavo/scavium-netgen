@@ -51,3 +51,6 @@ Priorizar un bloque verificable de **X.5 recuperación segura**: (1) inventariar
 ## Regla sobre el prompt original
 
 El texto literal del primer mensaje de este chat no está disponible. No inventarlo. `impl26-iter35-original-prompt-recovered.md` contiene la copia recuperada de `.agent/current-prompt.md` y está preservada íntegramente en el documento de historia adjunto. El maestro iter35 también se preserva íntegro. La instrucción de comandos Git del original es **histórica y está expresamente anulada** durante impl26.
+
+
+Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistentes; PASS focalizadas y race de cuatro paquetes; acceptance 1396 pendiente. Base acumulativa diferencial desde 1471. Dependencias offline Go 1.23.2 en ZIP separado.

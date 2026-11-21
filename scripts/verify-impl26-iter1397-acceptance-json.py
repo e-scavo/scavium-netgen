@@ -11,7 +11,7 @@ import pathlib
 import sys
 
 
-def verify(path, expected):
+def verify(path, expected, allow_no_tests=False):
     started = collections.Counter()
     terminal = collections.Counter()
     packages = collections.Counter()
@@ -63,7 +63,7 @@ def verify(path, expected):
             else packages[(pkg, 'skip')] != 1 or packages[(pkg, 'pass')] != 0)
            for pkg in seen):
         raise ValueError(f'incomplete or duplicate package terminals: {packages}')
-    if not started:
+    if not started and not (allow_no_tests and seen == no_test_files):
         raise ValueError('no tests executed')
     if any(pkg in no_test_files for pkg, _ in started):
         raise ValueError('no-test-files package unexpectedly ran tests')
@@ -78,6 +78,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('jsonl')
     parser.add_argument('--packages-file', help='go list ./... output; required for full-suite coverage')
+    parser.add_argument('--allow-no-tests', action='store_true', help='only for single-package validation of [no test files] packages')
     args = parser.parse_args()
     expected = None
     if args.packages_file:
@@ -85,7 +86,7 @@ def main():
         if not expected:
             parser.error('empty expected package list')
     try:
-        count, tests = verify(args.jsonl, expected)
+        count, tests = verify(args.jsonl, expected, allow_no_tests=args.allow_no_tests)
     except (OSError, ValueError) as exc:
         print(f'FAIL {args.jsonl}: {exc}', file=sys.stderr)
         return 1

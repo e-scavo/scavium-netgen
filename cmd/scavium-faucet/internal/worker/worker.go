@@ -199,6 +199,11 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			// against operator reconciliation. Treat a healthy lease as
 			// temporary contention, just like payout reservation below.
 			if errors.Is(err, domain.ErrReconciliationFenceActive) {
+				// Iter1555: a canceled recovery is not healthy lease contention.
+				// Never report a canceled batch as a successful deferral.
+				if cancelErr := ctx.Err(); cancelErr != nil {
+					return cancelErr
+				}
 				w.log.Debug("worker: received-claim recovery deferred for reconciliation")
 				return nil
 			}
@@ -265,11 +270,47 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		} else {
 			claims, err = w.queue.DequeueBatch(ctx, 1)
 		}
+		if err != nil && len(claims) > 0 {
+			// Iter1586: a broken reservation adapter may return a durable
+			// reservation together with an error. Never discard the returned
+			// identities: the claims could remain stuck in sending forever.
+			// Do not invoke the sender, even when the error resembles a healthy
+			// reconciliation fence. Preserve both the original error and every
+			// cleanup failure for operator reconciliation.
+			failures := []error{fmt.Errorf("payout reservation returned claims together with error: %w", err)}
+			// Iter1589: cancellation can race with an adapter error after a
+			// durable reservation. Preserve both causes so callers do not lose
+			// shutdown semantics while the unsent leases are being released.
+			if cancelErr := ctx.Err(); cancelErr != nil && !errors.Is(err, cancelErr) {
+				failures = append(failures, cancelErr)
+			}
+			seen := make(map[string]struct{}, len(claims))
+			for _, reserved := range claims {
+				if _, duplicate := seen[reserved.ID]; duplicate {
+					continue
+				}
+				seen[reserved.ID] = struct{}{}
+				if releaseErr := w.releaseCanceledReservation(ctx, reserved.ID, err); releaseErr != nil && releaseErr != err {
+					// releaseCanceledReservation returns the cause on success.
+					// Only append a distinct cleanup failure.
+					failures = append(failures, releaseErr)
+				}
+			}
+			if w.metrics != nil {
+				w.metrics.IncWorkerBatchFailed()
+			}
+			return errors.Join(failures...)
+		}
 		if err != nil {
 			// A healthy reconciliation lease is expected temporary contention.
 			// Stop this poll without stopping the worker or marking a claim failed.
 			// Corrupt fences and other database errors remain fatal.
 			if errors.Is(err, domain.ErrReconciliationFenceActive) {
+				// Iter1557: a reservation adapter may return a healthy fence
+				// after cancellation. A canceled poll is not a normal deferral.
+				if cancelErr := ctx.Err(); cancelErr != nil {
+					return cancelErr
+				}
 				w.log.Debug("worker: payout reservation deferred for reconciliation")
 				return nil
 			}
@@ -279,10 +320,45 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			return err
 		}
 		if len(claims) == 0 {
+			// Iter1558: a canceled dequeue must not report an idle batch.
+			if cancelErr := ctx.Err(); cancelErr != nil {
+				return cancelErr
+			}
 			break
 		}
 		if len(claims) != 1 {
-			return fmt.Errorf("worker queue returned %d claims for a single reservation", len(claims))
+			// Iter1563: an adapter can violate the single-reservation contract
+			// without canceling the request. A durable reservation may already
+			// exist; attempt to release every identifiable unsent claim before
+			// failing closed. Never send any member of a malformed batch.
+			contractErr := fmt.Errorf("worker queue returned %d claims for a single reservation", len(claims))
+			cancelErr := ctx.Err()
+			var failures []error
+			failures = append(failures, contractErr)
+			if cancelErr != nil {
+				failures = append(failures, cancelErr)
+			}
+			// Iter1566: a broken adapter can repeat the same durable lease in
+			// its response. Releasing the same ID twice may make a successful
+			// cleanup appear to have failed (or race a new reservation).
+			// Deduplicate cleanup by durable identity, not by list position.
+			seen := make(map[string]struct{}, len(claims))
+			for _, reserved := range claims {
+				if _, duplicate := seen[reserved.ID]; duplicate {
+					continue
+				}
+				seen[reserved.ID] = struct{}{}
+				if err := w.releaseCanceledReservation(ctx, reserved.ID, contractErr); err != nil && err != contractErr {
+					failures = append(failures, err)
+				}
+			}
+			return errors.Join(failures...)
+		}
+		// Iter1559: a reservation adapter may cancel after persisting the lease.
+		// Release it before inspecting untrusted claim metadata, otherwise a
+		// malformed claim can strand a reserved payout on shutdown.
+		if cancelErr := ctx.Err(); cancelErr != nil && len(claims) == 1 {
+			return w.releaseCanceledReservation(ctx, claims[0].ID, cancelErr)
 		}
 		if w.metrics != nil {
 			w.metrics.IncQueueDequeued(1)
@@ -306,22 +382,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			return fmt.Errorf("unsafe reserved payout claim: invalid identity, recipient or amount")
 		}
 		if err := ctx.Err(); err != nil {
-			// Reservation succeeded, but no send was attempted. Release only
-			// this unsent reservation using a bounded cleanup context; the
-			// caller's context is already cancelled.
-			releaser, ok := w.queue.(interface {
-				ReleaseUnsentClaim(context.Context, string) error
-			})
-			if !ok {
-				return fmt.Errorf("claim %s reserved without a send; queue cannot release: %w", claim.ID, err)
-			}
-			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-			releaseErr := releaser.ReleaseUnsentClaim(cleanupCtx, claim.ID)
-			cancel()
-			if releaseErr != nil {
-				return fmt.Errorf("release unsent claim %s after cancellation: %w", claim.ID, releaseErr)
-			}
-			return err
+			return w.releaseCanceledReservation(ctx, claim.ID, err)
 		}
 		tx, sendErr := w.sender.Send(ctx, claim)
 		if sendErr != nil {
@@ -341,6 +402,12 @@ func (w *Worker) processBatch(ctx context.Context) error {
 				// A timeout or cancellation returned by the sender does not
 				// establish whether the signed transaction reached the network.
 				// Do not call Fail: that could requeue and duplicate a payout.
+				// Iter1593: cancellation can arrive after the sender has returned
+				// an unrelated RPC error. Retain both causes while preserving the
+				// reserved claim for reconciliation; never requeue it.
+				if cancelErr := ctx.Err(); cancelErr != nil && !errors.Is(sendErr, cancelErr) {
+					return errors.Join(fmt.Errorf("claim %s requires on-chain reconciliation: %w", claim.ID, sendErr), cancelErr)
+				}
 				return fmt.Errorf("claim %s requires on-chain reconciliation: %w", claim.ID, sendErr)
 			}
 			// The sender has already returned. Persist the outcome even when
@@ -350,7 +417,11 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			persistCancel()
 			if failErr != nil {
 				w.log.Error("worker: fail claim", "claim_id", claim.ID, "error", failErr)
-				return fmt.Errorf("persist failure for claim %s: %w", claim.ID, failErr)
+				// Iter1592: both the sender failure and the failed durable
+				// transition matter for diagnosis and retry safety. Do not
+				// discard the originating RPC failure when persistence fails.
+				return errors.Join(fmt.Errorf("send claim %s: %w", claim.ID, sendErr),
+					fmt.Errorf("persist failure for claim %s: %w", claim.ID, failErr))
 			}
 			continue
 		}
@@ -370,6 +441,12 @@ func (w *Worker) processBatch(ctx context.Context) error {
 				w.metrics.IncQueueAckFailed()
 			}
 			w.log.Error("worker: ack claim", "claim_id", claim.ID, "error", ackErr)
+			// Iter1594: a shutdown can race with a successful send and a
+			// failed acknowledgement. Preserve the canceled lifecycle and
+			// the durable write failure without treating the payout as unsent.
+			if cancelErr := ctx.Err(); cancelErr != nil && !errors.Is(ackErr, cancelErr) {
+				return errors.Join(fmt.Errorf("persist acknowledgement for claim %s: %w", claim.ID, ackErr), cancelErr)
+			}
 			return fmt.Errorf("persist acknowledgement for claim %s: %w", claim.ID, ackErr)
 		}
 		if w.metrics != nil {
@@ -377,4 +454,26 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// releaseCanceledReservation uses a fresh bounded cleanup context because the
+// caller's canceled context cannot reliably release a persisted lease. Never
+// send a payout when a reservation was canceled before sender invocation.
+func (w *Worker) releaseCanceledReservation(ctx context.Context, id string, cancelErr error) error {
+	if id == "" {
+		return fmt.Errorf("canceled reservation has no claim ID; cannot release safely: %w", cancelErr)
+	}
+	releaser, ok := w.queue.(interface {
+		ReleaseUnsentClaim(context.Context, string) error
+	})
+	if !ok {
+		return fmt.Errorf("claim %s reserved without a send; queue cannot release: %w", id, cancelErr)
+	}
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	releaseErr := releaser.ReleaseUnsentClaim(cleanupCtx, id)
+	cancel()
+	if releaseErr != nil {
+		return errors.Join(cancelErr, fmt.Errorf("release unsent claim %s after cancellation: %w", id, releaseErr))
+	}
+	return cancelErr
 }

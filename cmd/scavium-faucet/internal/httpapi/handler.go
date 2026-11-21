@@ -1633,6 +1633,13 @@ func handleWalletTokenRegistration(read faucet.ReadService, trustedProxy string,
 
 func handleAdminTokens(svc admin.AdminService, logger *observability.Logger, trustedProxy string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Validate the HTTP method before resolving the optional token service.
+		// Otherwise an unsupported verb incorrectly becomes 503 when disabled.
+		if r.Method != http.MethodGet && r.Method != http.MethodPost {
+			w.Header().Set("Allow", "GET, POST")
+			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+			return
+		}
 		tokenSvc, ok := svc.(admin.TokenAdminService)
 		if !ok {
 			WriteError(w, r, http.StatusServiceUnavailable, "tokens_unavailable", "tokens unavailable", nil)
@@ -1673,7 +1680,7 @@ func handleAdminTokens(svc admin.AdminService, logger *observability.Logger, tru
 
 func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logger, trustedProxy, prefix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		tail := strings.Trim(strings.TrimPrefix(r.URL.Path, prefix), "/")
+		tail := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, prefix), "/")
 		parts := strings.Split(tail, "/")
 		if len(parts) == 2 && parts[0] != "" && parts[1] == "enable-verified" {
 			if r.Method != http.MethodPost {
@@ -1693,6 +1700,23 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 			}
 			logAdminAudit(logger, r, "token_enable_authority_revalidated", actor, parts[0], map[string]any{"result": "success"})
 			WriteJSON(w, http.StatusOK, map[string]string{"status": "enabled", "id": parts[0]})
+			return
+		}
+		// Distinguish malformed resources (404), unsupported verbs (405),
+		// and unavailable optional capabilities (503), in that order.
+		validUpdate := len(parts) == 1 && parts[0] != ""
+		validDisable := len(parts) == 2 && parts[0] != "" && parts[1] == "disable"
+		if !validUpdate && !validDisable {
+			handleNotFound(w, r)
+			return
+		}
+		allowedMethod := http.MethodPut
+		if validDisable {
+			allowedMethod = http.MethodPost
+		}
+		if r.Method != allowedMethod {
+			w.Header().Set("Allow", allowedMethod)
+			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
 			return
 		}
 		tokenSvc, ok := svc.(admin.TokenAdminService)
@@ -1735,14 +1759,16 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 
 func handleAdminTokenRegistrations(svc admin.AdminService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		tokenSvc, ok := svc.(admin.TokenAdminService)
-		if !ok {
-			WriteError(w, r, http.StatusServiceUnavailable, "token_registrations_unavailable", "token registrations unavailable", nil)
-			return
-		}
+		// The HTTP method contract is independent of optional backend support.
+		// A disabled registration service must not turn an invalid method into 503.
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", http.MethodGet)
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+			return
+		}
+		tokenSvc, ok := svc.(admin.TokenAdminService)
+		if !ok {
+			WriteError(w, r, http.StatusServiceUnavailable, "token_registrations_unavailable", "token registrations unavailable", nil)
 			return
 		}
 		regs, err := tokenSvc.ListTokenRegistrations(r.Context(), r.URL.Query().Get("status"), adminListLimitFromQuery(r, 100), 0)
@@ -1756,15 +1782,25 @@ func handleAdminTokenRegistrations(svc admin.AdminService) http.HandlerFunc {
 
 func handleAdminTokenRegistrationDispatch(svc admin.AdminService, logger *observability.Logger, trustedProxy, prefix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		tail := strings.Trim(strings.TrimPrefix(r.URL.Path, prefix), "/")
+		parts := strings.Split(tail, "/")
+		// A recognized review resource must report 405 for unsupported methods,
+		// rather than disguising a valid route as an unknown resource. Reject
+		// empty identifiers before reaching the store to avoid ambiguous writes.
+		if len(parts) != 2 || parts[0] == "" || parts[1] != "review" {
+			handleNotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+			return
+		}
+		// Resolve capability only after route and method validation: an absent
+		// optional store cannot mask a malformed URL or unsupported HTTP verb.
 		tokenSvc, ok := svc.(admin.TokenAdminService)
 		if !ok {
 			WriteError(w, r, http.StatusServiceUnavailable, "token_registrations_unavailable", "token registrations unavailable", nil)
-			return
-		}
-		tail := strings.Trim(strings.TrimPrefix(r.URL.Path, prefix), "/")
-		parts := strings.Split(tail, "/")
-		if len(parts) != 2 || parts[1] != "review" || r.Method != http.MethodPost {
-			handleNotFound(w, r)
 			return
 		}
 		if !requireJSONContentType(w, r) {

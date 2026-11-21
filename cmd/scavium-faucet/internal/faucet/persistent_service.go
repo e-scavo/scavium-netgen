@@ -171,6 +171,11 @@ func (s *PersistentReadService) SetCampaignStore(store domain.CampaignStore) {
 }
 
 func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.TokenConfig, error) {
+	// Even when no dynamic catalog is configured, a canceled request must
+	// not be reported as a successful catalog read.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	base := s.cfg.NormalizedTokens()
 	store, ok := s.claims.(faucetTokenCatalogStore)
 	if !ok {
@@ -186,8 +191,14 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 	// Prefer a single database statement: offset pages can skip or duplicate
 	// entries when administrators change the catalog between page reads.
 	if snapshot, ok := s.claims.(fullEnabledTokenCatalogStore); ok {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		dynamic, err := snapshot.ListEnabledFaucetTokens(ctx)
 		if err != nil {
+			return nil, err
+		}
+		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		for _, token := range dynamic {
@@ -202,12 +213,32 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 		}
 		return base, nil
 	}
+	// A broken catalog adapter can ignore offsets and return the same full
+	// page forever. Detect a page with no new dynamic identity and fail closed
+	// rather than hanging public catalog and claim-validation requests.
+	seenDynamic := make(map[string]struct{})
 	for offset := 0; ; offset += pageSize {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		dynamic, err := store.ListFaucetTokens(ctx, false, pageSize, offset)
 		if err != nil {
 			return nil, err
 		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		// A page larger than requested violates the offset contract. Continuing
+		// would silently skip entries because offsets advance by pageSize.
+		if len(dynamic) > pageSize {
+			return nil, fmt.Errorf("faucet token catalog returned %d entries for page size %d at offset %d", len(dynamic), pageSize, offset)
+		}
+		newDynamic := 0
 		for _, token := range dynamic {
+			if _, exists := seenDynamic[token.ID]; !exists {
+				seenDynamic[token.ID] = struct{}{}
+				newDynamic++
+			}
 			if !token.Enabled {
 				continue
 			}
@@ -216,6 +247,9 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 			}
 			seen[token.ID] = struct{}{}
 			base = append(base, dynamicTokenToConfig(token))
+		}
+		if len(dynamic) == pageSize && newDynamic == 0 {
+			return nil, fmt.Errorf("faucet token catalog pagination made no progress at offset %d", offset)
 		}
 		if len(dynamic) < pageSize {
 			break
@@ -393,6 +427,14 @@ func (s *PersistentReadService) AddressHistory(ctx context.Context, address comm
 	limit = normalizeHistoryLimit(limit)
 	offset = normalizeHistoryOffset(offset)
 	fetchLimit := limit + 1
+	// The legacy store takes an absolute fetch count (offset + fetchLimit).
+	// Reject overflow instead of wrapping it into a negative or tiny limit.
+	if offset > math.MaxInt-fetchLimit {
+		return AddressHistoryResponse{}, fmt.Errorf("address history offset %d exceeds supported pagination range", offset)
+	}
+	if err := ctx.Err(); err != nil {
+		return AddressHistoryResponse{}, err
+	}
 
 	var claims []domain.Claim
 	var err error
@@ -416,6 +458,11 @@ func (s *PersistentReadService) AddressHistory(ctx context.Context, address comm
 		}
 	}
 	if err != nil {
+		return AddressHistoryResponse{}, err
+	}
+	// Some store adapters may return success after a cancellation. Never
+	// expose a partial or stale history response for a canceled request.
+	if err := ctx.Err(); err != nil {
 		return AddressHistoryResponse{}, err
 	}
 
@@ -512,6 +559,10 @@ func (s *PersistentReadService) dailyBudgetStatus(ctx context.Context, tokenID s
 }
 
 func (s *PersistentReadService) CreateWalletChallenge(ctx context.Context, request WalletChallengeRequest) (WalletChallengeResponse, error) {
+	// Iter1524: do not generate a challenge for a request already canceled.
+	if err := ctx.Err(); err != nil {
+		return WalletChallengeResponse{}, err
+	}
 	challenge, err := newWalletChallenge(request.Address, s.now())
 	if err != nil {
 		return WalletChallengeResponse{}, err
@@ -519,6 +570,10 @@ func (s *PersistentReadService) CreateWalletChallenge(ctx context.Context, reque
 	store, ok := s.claims.(walletChallengeStore)
 	if !ok {
 		return WalletChallengeResponse{}, errors.New("wallet challenge store unavailable")
+	}
+	// Iter1525: clock/generation can cancel the request; avoid a storage write.
+	if err := ctx.Err(); err != nil {
+		return WalletChallengeResponse{}, err
 	}
 	created, err := store.CreateWalletChallenge(ctx, challenge)
 	if err != nil {
@@ -528,6 +583,10 @@ func (s *PersistentReadService) CreateWalletChallenge(ctx context.Context, reque
 }
 
 func (s *PersistentReadService) verifyClaimWalletProof(ctx context.Context, request ClaimRequest) (string, error) {
+	// Iter1542: never accept a proof on a canceled request, even when optional.
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	challengeID := strings.TrimSpace(request.WalletChallengeID)
 	sig := strings.TrimSpace(request.WalletSignature)
 	if challengeID == "" && sig == "" {
@@ -541,6 +600,10 @@ func (s *PersistentReadService) verifyClaimWalletProof(ctx context.Context, requ
 		return "", errors.New("wallet challenge store unavailable")
 	}
 	challenge, err := store.GetWalletChallenge(ctx, challengeID, request.Address, s.now())
+	// Iter1543: a storage adapter may return a challenge after cancellation.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return "", ctxErr
+	}
 	if err != nil {
 		if errors.Is(err, ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrNotFound) {
 			return "", claimError(ErrClaimRejected, "invalid_wallet_challenge")
@@ -550,9 +613,16 @@ func (s *PersistentReadService) verifyClaimWalletProof(ctx context.Context, requ
 	if err := verifyWalletSignature(request.Address, challenge.Message, sig); err != nil {
 		return "", err
 	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	return challengeID, nil
 }
 func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRequest) (ClaimResponse, error) {
+	// Iter1520: cancellation takes precedence over any lookup or side effect.
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
 	idempotencyKey := strings.TrimSpace(request.IdempotencyKey)
 	// Reject unsupported idempotency before any one-use Wallet proof can be
 	// consumed. The final writer still enforces this invariant at insertion.
@@ -565,6 +635,10 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		if store, ok := s.claims.(idempotentClaimStore); ok {
 			existing, err := store.GetClaimByIdempotencyKey(ctx, idempotencyKey)
 			if err == nil {
+				// Iter1526: an adapter may return a cached row after cancellation.
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return ClaimResponse{}, ctxErr
+				}
 				if !idempotentClaimMatchesRequest(existing, request, s.cfg.DefaultTokenID) {
 					return ClaimResponse{}, claimError(ErrClaimRejected, "idempotency_key_conflict")
 				}
@@ -572,6 +646,10 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 			}
 			if !errors.Is(err, domain.ErrNotFound) {
 				return ClaimResponse{}, err
+			}
+			// Iter1531: a canceled missing-key lookup must not start a new claim.
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ClaimResponse{}, ctxErr
 			}
 		}
 	}
@@ -629,6 +707,10 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 	if err != nil {
 		return ClaimResponse{}, fmt.Errorf("generate claim id: %w", err)
 	}
+	// Iter1521: a generator can outlive cancellation; never continue to proof validation.
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
 	challengeID, err := s.verifyClaimWalletProof(ctx, request)
 	if err != nil {
 		return ClaimResponse{}, err
@@ -656,6 +738,10 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		UpdatedAt:      now,
 	}
 
+	// Iter1522: prevent a canceled request from reaching the atomic writer.
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
 	created, err := s.createClaim(ctx, claim, idempotencyKey, campaign.BudgetWei, challengeID)
 	if err != nil {
 		if errors.Is(err, ErrDailyBudgetExceeded) {
@@ -721,11 +807,22 @@ func idempotentClaimMatchesClaim(existing, requested domain.Claim) bool {
 }
 
 func (s *PersistentReadService) GetClaim(ctx context.Context, id string) (ClaimResponse, bool, error) {
+	// Iter1527: avoid a canceled lookup and suppress stale success from adapters.
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, false, err
+	}
 	claim, err := s.claims.GetClaim(ctx, id)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
+			// Iter1530: a canceled lookup is not a successful absence.
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ClaimResponse{}, false, ctxErr
+			}
 			return ClaimResponse{}, false, nil
 		}
+		return ClaimResponse{}, false, err
+	}
+	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, false, err
 	}
 	return claimResponse(claim, ""), true, nil
@@ -733,8 +830,16 @@ func (s *PersistentReadService) GetClaim(ctx context.Context, id string) (ClaimR
 
 func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Claim, idempotencyKey string, campaignBudgetWei *big.Int, challengeID string) (domain.Claim, error) {
 	transactionNow := s.now().UTC()
+	// Iter1528: the clock may cancel a request; do not perform budget reads.
+	if err := ctx.Err(); err != nil {
+		return domain.Claim{}, err
+	}
 	dailyBudget, err := s.dailyBudgetForClaim(ctx, claim)
 	if err != nil {
+		return domain.Claim{}, err
+	}
+	// Iter1529: storage adapters can return a budget after cancellation.
+	if err := ctx.Err(); err != nil {
 		return domain.Claim{}, err
 	}
 	// Dynamic tokens must be checked under the claim write lock even when
@@ -973,12 +1078,20 @@ func dailyBudgetStatuses() []domain.ClaimStatus {
 }
 
 func (s *PersistentReadService) cooldown(ctx context.Context, address common.Address, tokenID ...string) (int, time.Time, error) {
+	// Iter1534: cancellation must take precedence even when cooldown is disabled.
+	if err := ctx.Err(); err != nil {
+		return 0, time.Time{}, err
+	}
 	cooldownSeconds := s.runtimeCooldownSecondsFromContext(ctx)
 	if cooldownSeconds <= 0 {
 		return 0, time.Time{}, nil
 	}
 
 	last, err := s.lastClaimForCooldown(ctx, address, firstTokenID(tokenID...))
+	// Iter1535: an adapter can report a cached claim (or not-found) after cancellation.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return 0, time.Time{}, ctxErr
+	}
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return 0, time.Time{}, nil
@@ -1004,10 +1117,17 @@ func (s *PersistentReadService) lastClaimForCooldown(ctx context.Context, addres
 }
 
 func (s *PersistentReadService) verifyCaptcha(ctx context.Context, request ClaimRequest) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if s.captchaVerifier == nil {
 		return nil
 	}
 	decision, err := s.captchaVerifier.Verify(ctx, strings.TrimSpace(request.CaptchaToken), strings.TrimSpace(request.RemoteIP))
+	// Iter1536: do not accept a late successful captcha decision.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
 	if err != nil {
 		return err
 	}
@@ -1024,6 +1144,9 @@ func (s *PersistentReadService) verifyCaptcha(ctx context.Context, request Claim
 }
 
 func (s *PersistentReadService) evaluateRisk(ctx context.Context, request ClaimRequest) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if s.riskEngine == nil {
 		return nil
 	}
@@ -1035,6 +1158,9 @@ func (s *PersistentReadService) evaluateRisk(ctx context.Context, request ClaimR
 		Honeypot:    strings.TrimSpace(request.Honeypot),
 		RequestedAt: s.now(),
 	})
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
 	if err != nil {
 		return err
 	}
@@ -1065,6 +1191,9 @@ func (s *PersistentReadService) evaluateRisk(ctx context.Context, request ClaimR
 }
 
 func (s *PersistentReadService) enforceBlocklist(ctx context.Context, request ClaimRequest) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	checker, ok := s.claims.(blocklistChecker)
 	if !ok {
 		return nil
@@ -1080,7 +1209,13 @@ func (s *PersistentReadService) enforceBlocklist(ctx context.Context, request Cl
 	}
 
 	for _, check := range checks {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		blocked, _, err := checker.IsBlocked(ctx, check.keyType, check.value)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
 		if err != nil {
 			return err
 		}
@@ -1095,6 +1230,9 @@ func (s *PersistentReadService) enforceBlocklist(ctx context.Context, request Cl
 }
 
 func (s *PersistentReadService) enforceRateLimits(ctx context.Context, request ClaimRequest, tokenID string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if s.rateLimiter == nil {
 		return nil
 	}
@@ -1155,10 +1293,16 @@ func (s *PersistentReadService) recordAbuseSignal(ctx context.Context, request C
 }
 
 func (s *PersistentReadService) allowRateLimit(ctx context.Context, key string, limit int, window time.Duration, fallbackReason string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if limit <= 0 || key == "" {
 		return nil
 	}
 	decision, err := s.rateLimiter.Allow(ctx, key, limit, window)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
 	if err != nil {
 		return err
 	}
@@ -1205,12 +1349,21 @@ func copyBigIntOrNil(v *big.Int) *big.Int {
 }
 
 func (s *PersistentReadService) runtimePolicy(ctx context.Context) (domain.RuntimePolicy, error) {
+	// Iter1532: cancellation also applies when there is no policy provider.
+	if err := ctx.Err(); err != nil {
+		return domain.RuntimePolicy{}, err
+	}
 	provider, ok := s.claims.(runtimePolicyProvider)
 	if !ok || provider == nil {
 		return domain.RuntimePolicy{}, nil
 	}
 	policy, err := provider.GetRuntimePolicy(ctx)
 	if err != nil {
+		return domain.RuntimePolicy{}, err
+	}
+	// Iter1533: a provider can return success after cancellation. Do not
+	// expose a stale policy to callers making budget or rate-limit decisions.
+	if err := ctx.Err(); err != nil {
 		return domain.RuntimePolicy{}, err
 	}
 	return domain.CopyRuntimePolicy(policy), nil
@@ -1262,6 +1415,9 @@ func (s *PersistentReadService) runtimeRateLimitAddrPerDayFromContext(ctx contex
 }
 
 func (s *PersistentReadService) enforceCampaign(ctx context.Context, request ClaimRequest, tokenID string, amountWei *big.Int) (domain.Campaign, string, error) {
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, "", err
+	}
 	campaignID := strings.TrimSpace(request.CampaignID)
 	inviteCode := strings.TrimSpace(request.InvitationCode)
 	if campaignID == "" && inviteCode == "" {
@@ -1328,6 +1484,9 @@ func (s *PersistentReadService) enforceCampaign(ctx context.Context, request Cla
 			return domain.Campaign{}, "", claimError(ErrDailyBudgetExceeded, "campaign_budget_exceeded")
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, "", err
+	}
 	return campaign, inviteCode, nil
 }
 
@@ -1357,7 +1516,12 @@ func (s *PersistentReadService) VerifyWalletProof(ctx context.Context, address c
 	if !ok {
 		return errors.New("wallet challenge store unavailable")
 	}
-	_, err = store.ConsumeWalletChallenge(ctx, verifiedID, address, s.now())
+	// Iter1544: cancellation during clock evaluation must not consume proof.
+	now := s.now()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	_, err = store.ConsumeWalletChallenge(ctx, verifiedID, address, now)
 	if errors.Is(err, ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrNotFound) {
 		return claimError(ErrClaimRejected, "invalid_wallet_challenge")
 	}
@@ -1366,11 +1530,19 @@ func (s *PersistentReadService) VerifyWalletProof(ctx context.Context, address c
 
 // SubmitTokenRegistration persists a pending wallet-authenticated token registration request.
 func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req TokenRegistrationRequest) (domain.FaucetTokenRegistration, error) {
+	// Iter1545: a canceled request must not start a wallet registration.
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	id, err := randomID("tokreg")
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
 	now := s.now().UTC()
+	// Iter1546: the clock can be user-supplied in tests and cancel the request.
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	reg := domain.FaucetTokenRegistration{ID: id, TokenID: strings.TrimSpace(req.TokenID), Symbol: strings.TrimSpace(req.Symbol), Name: strings.TrimSpace(req.Name), Type: req.Type, Address: req.Address, Decimals: req.Decimals, AmountWei: copyBigInt(req.AmountWei), DailyBudgetWei: copyBigIntOrNil(req.DailyBudgetWei), OwnerAddress: req.OwnerAddress, Status: domain.TokenRegistrationPending, WalletChallengeID: strings.TrimSpace(req.WalletChallengeID), RemoteIP: strings.TrimSpace(req.RemoteIP), Fingerprint: strings.TrimSpace(req.Fingerprint), CreatedAt: now, UpdatedAt: now}
 	if reg.TokenID == "" || reg.Symbol == "" || reg.Type != domain.TokenTypeERC20 || reg.AmountWei == nil || reg.AmountWei.Sign() <= 0 || reg.OwnerAddress == (common.Address{}) {
 		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_token_registration")
@@ -1398,6 +1570,10 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 			return domain.FaucetTokenRegistration{}, err
 		}
 	}
+	// Iter1547: a catalog adapter may return not-found after cancellation.
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	// Reject unsupported stores before consuming a one-time wallet challenge.
 	// A registration requires an atomic registration + audit writer; the legacy
 	// tokenRegistrationStore alone is insufficient to guarantee durability.
@@ -1413,10 +1589,18 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 		return domain.FaucetTokenRegistration{}, errors.New("wallet challenge store unavailable")
 	}
 	challenge, err := challengeStore.GetWalletChallenge(ctx, reg.WalletChallengeID, reg.OwnerAddress, now)
+	// Iter1550: cancellation takes precedence over a late invalid-challenge result.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return domain.FaucetTokenRegistration{}, ctxErr
+	}
 	if err != nil {
 		if errors.Is(err, ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrNotFound) {
 			return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "invalid_wallet_challenge")
 		}
+		return domain.FaucetTokenRegistration{}, err
+	}
+	// Iter1548: never treat a late successful challenge read as authorization.
+	if err := ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
 	if err := verifyWalletSignature(reg.OwnerAddress, challenge.Message, req.WalletSignature); err != nil {
@@ -1447,11 +1631,21 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 			}
 		}
 	}
+	// Iter1549: cancellation after RPC or during the final clock must not
+	// dispatch an atomic registration writer. A writer still owns transaction
+	// atomicity if cancellation races with the database COMMIT.
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	writeNow := s.now()
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	if evidence != nil {
-		return atomicRegistration.CreateVerifiedTokenRegistrationWithChallenge(ctx, reg, *evidence, s.now())
+		return atomicRegistration.CreateVerifiedTokenRegistrationWithChallenge(ctx, reg, *evidence, writeNow)
 	}
 	return atomicRegistration.CreateTokenRegistrationWithChallenge(ctx, reg, domain.AdminAuditEntry{
 		Action: "token_registration_submit", Actor: req.OwnerAddress.Hex(),
 		Target: reg.ID, Detail: reg.TokenID, CreatedAt: now.Format(time.RFC3339),
-	}, s.now())
+	}, writeNow)
 }
