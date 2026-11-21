@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-: "${GOMODCACHE:=/mnt/data/scavium-depcache}"
+: "${GOMODCACHE:=${HOME}/.cache/scavium-go-mod}"
 export GOMODCACHE
 PKG=./cmd/scavium-faucet/internal/store/sqlite
 printf '%s\n' '=== Iter1193-1194 killed lease-owner campaign recovery ==='

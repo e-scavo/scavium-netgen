@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-export GOMODCACHE="${GOMODCACHE:-/mnt/data/scavium-depcache}"
+export GOMODCACHE="${GOMODCACHE:-${HOME}/.cache/scavium-go-mod}"
 LOGDIR="${SCAVIUM_ITER1250_LOGDIR:-/mnt/data/scavium-impl26-1250}"
 mkdir -p "$LOGDIR"
 # Fresh execution: old JSON logs are not sufficient evidence for this revision.

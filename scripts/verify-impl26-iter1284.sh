@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-: "${GOMODCACHE:=/mnt/data/scavium-depcache}"
+: "${GOMODCACHE:=${HOME}/.cache/scavium-go-mod}"
 export GOMODCACHE
 node scripts/test-impl26-iter1277-admin-decimals.js
 node scripts/test-impl26-iter1282-admin-invalid-decimals.js

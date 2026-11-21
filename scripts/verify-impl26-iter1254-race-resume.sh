@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-export GOMODCACHE="${GOMODCACHE:-/mnt/data/scavium-depcache}"
+export GOMODCACHE="${GOMODCACHE:-${HOME}/.cache/scavium-go-mod}"
 OUT="${SCAVIUM_ITER1254_OUT:-/mnt/data/scavium-impl26-1252}"
 START="${SCAVIUM_ITER1254_START:-2}"
 END="${SCAVIUM_ITER1254_END:-16}"

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 
 	"math/big"
 
@@ -16,12 +17,13 @@ import (
 // UnresolvedSignedAttempt is immutable evidence for a read-only reconciliation
 // pass. The raw signed bytes are never rebroadcast by this API.
 type UnresolvedSignedAttempt struct {
-	ClaimID string
-	Hash    common.Hash
-	Signed  []byte
-	Nonce   uint64
-	Sender  common.Address
-	ChainID int64
+	ClaimID    string
+	Hash       common.Hash
+	Signed     []byte
+	Nonce      uint64
+	Sender     common.Address
+	ChainID    int64
+	PreparedAt time.Time
 }
 
 // ListUnresolvedSignedAttempts enumerates durable attempts in deterministic
@@ -60,7 +62,7 @@ func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limi
 	if err := rejectDuplicateSignedNonce884(ctx, tx); err != nil {
 		return nil, err
 	}
-	query := `SELECT claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id, typeof(claim_id), typeof(tx_hash), typeof(signed_tx), typeof(nonce), typeof(sender_address), typeof(chain_id) FROM signed_transaction_attempts WHERE resolved_at IS NULL ORDER BY julianday(prepared_at) ASC, claim_id ASC`
+	query := `SELECT claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id, prepared_at, typeof(prepared_at), typeof(claim_id), typeof(tx_hash), typeof(signed_tx), typeof(nonce), typeof(sender_address), typeof(chain_id) FROM signed_transaction_attempts WHERE resolved_at IS NULL ORDER BY julianday(prepared_at) ASC, claim_id ASC`
 	if limit > 0 {
 		query += fmt.Sprintf(" LIMIT %d", limit)
 	}
@@ -72,13 +74,13 @@ func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limi
 	var result []UnresolvedSignedAttempt
 	for rows.Next() {
 		var a UnresolvedSignedAttempt
-		var hash, sender string
+		var hash, sender, prepared, preparedType string
 		var nonce int64
 		var claimType, hashType, signedType, nonceType, senderType, chainType string
-		if err := rows.Scan(&a.ClaimID, &hash, &a.Signed, &nonce, &sender, &a.ChainID, &claimType, &hashType, &signedType, &nonceType, &senderType, &chainType); err != nil {
+		if err := rows.Scan(&a.ClaimID, &hash, &a.Signed, &nonce, &sender, &a.ChainID, &prepared, &preparedType, &claimType, &hashType, &signedType, &nonceType, &senderType, &chainType); err != nil {
 			return nil, err
 		}
-		if claimType != "text" || hashType != "text" || signedType != "blob" || nonceType != "integer" || senderType != "text" || chainType != "integer" {
+		if preparedType != "text" || claimType != "text" || hashType != "text" || signedType != "blob" || nonceType != "integer" || senderType != "text" || chainType != "integer" {
 			return nil, fmt.Errorf("invalid SQLite storage classes in signed attempt for claim %q", a.ClaimID)
 		}
 		if a.ClaimID == "" || strings.TrimSpace(a.ClaimID) != a.ClaimID || !common.IsHexAddress(sender) || !strings.HasPrefix(hash, "0x") || len(hash) != 66 || !isHexString(hash[2:]) || nonce < 0 || a.ChainID <= 0 || len(a.Signed) == 0 {
@@ -90,6 +92,10 @@ func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limi
 			return nil, fmt.Errorf("invalid durable signed attempt for claim %q", a.ClaimID)
 		}
 		a.Nonce = uint64(nonce)
+		a.PreparedAt, err = time.Parse(time.RFC3339Nano, prepared)
+		if err != nil || a.PreparedAt.IsZero() {
+			return nil, fmt.Errorf("invalid signed attempt preparation time for claim %q", a.ClaimID)
+		}
 		if err := validateStoredSignedAttempt(a); err != nil {
 			return nil, fmt.Errorf("invalid durable signed attempt for claim %q: %w", a.ClaimID, err)
 		}

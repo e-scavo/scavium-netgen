@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func setupConfirmedProof317(t *testing.T) (*Store, string) {
@@ -35,7 +37,7 @@ func setupConfirmedProof317(t *testing.T) (*Store, string) {
 		s.Close()
 		t.Fatal(err)
 	}
-	evidence := chain.SignedAttemptInspection{Hash: common.HexToHash(hash), BlockHash: common.HexToHash("0x1234"), ReceiptFound: true, Confirmed: true, Confirmations: 3, BlockNumber: 100, GasUsed: 21000}
+	evidence := chain.SignedAttemptInspection{Hash: common.HexToHash(hash), BlockHash: common.HexToHash("0x1234"), ReceiptFound: true, Confirmed: true, ReceiptStatus: 1, ReceiptEvidenceHash: common.HexToHash("0x1335"), Confirmations: 3, BlockNumber: 100, GasUsed: 21000}
 	if err := s.ResolveConfirmedSignedAttemptFenced(ctx, id, oid, *fence, evidence); err != nil {
 		s.Close()
 		t.Fatal(err)
@@ -72,7 +74,14 @@ func TestFencedConfirmationProofRejectsTampering317(t *testing.T) {
 			s, id := setupConfirmedProof317(t)
 			defer s.Close()
 			if _, err := s.db.ExecContext(context.Background(), tc.statement); err != nil {
-				t.Skipf("schema prevents corruption: %v", err)
+				// Iter1447: a schema constraint rejecting the adversarial UPDATE
+				// is a successful fail-closed outcome, not a skipped test.
+				// Other SQL errors must remain test failures.
+				if !strings.Contains(strings.ToLower(err.Error()), "constraint") && !strings.Contains(strings.ToLower(err.Error()), "datatype mismatch") {
+					t.Fatalf("unexpected corruption setup failure: %v", err)
+				}
+				t.Logf("schema rejected corrupt evidence: %v", err)
+				return
 			}
 			if _, err := s.LoadFencedConfirmationProof(context.Background(), id); err == nil {
 				t.Fatal("accepted inconsistent confirmation proof")
@@ -108,7 +117,14 @@ func TestFencedConfirmationProofRejectsChronology318(t *testing.T) {
 			s, id := setupConfirmedProof317(t)
 			defer s.Close()
 			if _, err := s.db.ExecContext(context.Background(), tc.query); err != nil {
-				t.Skipf("schema prevents corruption: %v", err)
+				// Iter1447: a schema constraint rejecting the adversarial UPDATE
+				// is a successful fail-closed outcome, not a skipped test.
+				// Other SQL errors must remain test failures.
+				if !strings.Contains(strings.ToLower(err.Error()), "constraint") && !strings.Contains(strings.ToLower(err.Error()), "datatype mismatch") {
+					t.Fatalf("unexpected corruption setup failure: %v", err)
+				}
+				t.Logf("schema rejected corrupt evidence: %v", err)
+				return
 			}
 			if _, err := s.LoadFencedConfirmationProof(context.Background(), id); err == nil {
 				t.Fatal("accepted invalid proof chronology or physical storage")
@@ -129,7 +145,14 @@ func TestFencedConfirmationProofRejectsNonTextLinkedIdentity319(t *testing.T) {
 			s, id := setupConfirmedProof317(t)
 			defer s.Close()
 			if _, err := s.db.ExecContext(context.Background(), tc.query); err != nil {
-				t.Skipf("schema prevents corruption: %v", err)
+				// Iter1447: a schema constraint rejecting the adversarial UPDATE
+				// is a successful fail-closed outcome, not a skipped test.
+				// Other SQL errors must remain test failures.
+				if !strings.Contains(strings.ToLower(err.Error()), "constraint") && !strings.Contains(strings.ToLower(err.Error()), "datatype mismatch") {
+					t.Fatalf("unexpected corruption setup failure: %v", err)
+				}
+				t.Logf("schema rejected corrupt evidence: %v", err)
+				return
 			}
 			if _, err := s.LoadFencedConfirmationProof(context.Background(), id); err == nil {
 				t.Fatal("accepted non-TEXT linked identity")

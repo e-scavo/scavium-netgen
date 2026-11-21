@@ -3254,15 +3254,14 @@ func (s *Store) CreateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	if campaign.BudgetWei != nil && campaign.BudgetWei.Sign() < 0 {
 		return domain.Campaign{}, fmt.Errorf("invalid campaign budget")
 	}
+	// Iter1402: operator-audited campaign creation uses server chronology.
+	// Schedule fields remain caller-controlled and independently validated;
+	// audit creation/update timestamps are never taken from a request body.
 	now := time.Now().UTC()
-	if campaign.CreatedAt.IsZero() {
-		campaign.CreatedAt = now
-	}
+	campaign.CreatedAt = now
+	campaign.UpdatedAt = now
 	if err := validateCampaignWriteSchedule1034(campaign); err != nil {
 		return domain.Campaign{}, err
-	}
-	if campaign.UpdatedAt.IsZero() {
-		campaign.UpdatedAt = campaign.CreatedAt
 	}
 	budget := ""
 	if campaign.BudgetWei != nil {
@@ -3327,9 +3326,9 @@ func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	if err := validateCampaignWriteSchedule1034(campaign); err != nil {
 		return domain.Campaign{}, err
 	}
-	if campaign.UpdatedAt.IsZero() {
-		campaign.UpdatedAt = time.Now().UTC()
-	}
+	// Iter1405: audit chronology is server-owned, even if an admin supplies
+	// a nonzero UpdatedAt. Creation metadata remains immutable in SQL.
+	campaign.UpdatedAt = time.Now().UTC()
 	budget := ""
 	if campaign.BudgetWei != nil {
 		budget = campaign.BudgetWei.String()
@@ -3351,7 +3350,7 @@ func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	if n != 1 {
 		return domain.Campaign{}, ErrNotFound
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action,actor,target,detail,created_at) VALUES (?,?,?,?,?)`, "campaign_update", actor, campaign.ID, "", formatTime(time.Now().UTC()))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action,actor,target,detail,created_at) VALUES (?,?,?,?,?)`, "campaign_update", actor, campaign.ID, "", formatTime(campaign.UpdatedAt))
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -3494,6 +3493,9 @@ func (s *Store) ListCampaigns(ctx context.Context, limit, offset int) ([]domain.
 
 // ListCampaignsByOwner filters by owner before applying pagination.
 func (s *Store) ListCampaignsByOwner(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
+	if owner == (common.Address{}) {
+		return nil, ErrNotFound
+	}
 	if s == nil || s.db == nil {
 		return nil, errors.New("owner campaign listing requires sqlite store")
 	}
@@ -3510,7 +3512,7 @@ func (s *Store) ListCampaignsByOwner(ctx context.Context, owner common.Address, 
 	if offset < 0 {
 		offset = 0
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE owner_address = ? ORDER BY julianday(created_at) DESC, id ASC LIMIT ? OFFSET ?`, owner.Hex(), limit, offset)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE lower(owner_address) = lower(?) AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?)) ORDER BY julianday(created_at) DESC, id ASC LIMIT ? OFFSET ?`, owner.Hex(), owner.Hex(), limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -4075,12 +4077,10 @@ func (s *Store) CreateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 	if actor == "" {
 		return domain.FaucetTokenCatalogEntry{}, errors.New("token audit actor required")
 	}
-	if token.CreatedAt.IsZero() {
-		token.CreatedAt = time.Now().UTC()
-	}
-	if token.UpdatedAt.IsZero() {
-		token.UpdatedAt = token.CreatedAt
-	}
+	// Privileged audit chronology is server-owned, regardless of caller timestamps.
+	now := time.Now().UTC()
+	token.CreatedAt = now
+	token.UpdatedAt = now
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
@@ -4090,7 +4090,7 @@ func (s *Store) CreateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_create", actor, token.ID, "", formatTime(time.Now().UTC()))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_create", actor, token.ID, "", formatTime(now))
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, fmt.Errorf("token create audit: %w", err)
 	}
@@ -4219,9 +4219,9 @@ func (s *Store) UpdateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 	if immutableMismatch {
 		return domain.FaucetTokenCatalogEntry{}, ErrVerifiedTokenIdentityImmutable
 	}
-	if token.UpdatedAt.IsZero() {
-		token.UpdatedAt = time.Now().UTC()
-	}
+	// The audited mutation and its audit record share a server-owned instant.
+	now := time.Now().UTC()
+	token.UpdatedAt = now
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
@@ -4249,7 +4249,7 @@ func (s *Store) UpdateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 		}
 		return domain.FaucetTokenCatalogEntry{}, ErrNotFound
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_update", actor, token.ID, "", formatTime(time.Now().UTC()))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_update", actor, token.ID, "", formatTime(now))
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, fmt.Errorf("token update audit: %w", err)
 	}

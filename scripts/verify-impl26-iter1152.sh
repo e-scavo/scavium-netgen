@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-: "${GOMODCACHE:=/mnt/data/scavium-depcache}"
+: "${GOMODCACHE:=${HOME}/.cache/scavium-go-mod}"
 export GOMODCACHE
 printf '%s\n' '=== Multi-process singleton and historical recovery regressions ==='
 go test -count=3 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^(TestFence1149|TestQueueChronology859StuckSendingAndBoundaries|TestStuckSendingExcludesResolvedSignedHistoryIter104)$'

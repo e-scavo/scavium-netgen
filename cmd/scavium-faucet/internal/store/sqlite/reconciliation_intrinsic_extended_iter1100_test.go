@@ -5,10 +5,11 @@ import (
 	"math/big"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
 func TestResolution1099ContractCreationIntrinsicFloor(t *testing.T) {
@@ -52,7 +53,7 @@ func testExtendedIntrinsic1100(t *testing.T, creation bool) {
 	if err = s.PrepareSignedTransaction(ctx, id, signed.Hash(), payload, signed.Nonce(), from, 31337); err != nil {
 		t.Fatal(err)
 	}
-	proof := chain.SignedAttemptInspection{Hash: signed.Hash(), BlockHash: common.HexToHash("0x1234"), ReceiptFound: true, Confirmed: true, BlockNumber: 100, Confirmations: 3, GasUsed: gasFloor - 1}
+	proof := chain.SignedAttemptInspection{Hash: signed.Hash(), BlockHash: common.HexToHash("0x1234"), ReceiptFound: true, Confirmed: true, ReceiptStatus: 1, ReceiptEvidenceHash: common.HexToHash("0x1335"), BlockNumber: 100, Confirmations: 3, GasUsed: gasFloor - 1}
 	if err = s.ResolveConfirmedSignedAttempt(ctx, id, proof); err == nil {
 		t.Fatalf("accepted impossible intrinsic gas %d", proof.GasUsed)
 	}

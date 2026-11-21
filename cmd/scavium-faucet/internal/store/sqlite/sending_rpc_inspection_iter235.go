@@ -104,5 +104,32 @@ func (s *Store) InspectUnresolvedSendingOnChain(ctx context.Context, client chai
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return &SendingRPCInspection{ClaimID: claimID, Evidence: inventory[0], Chain: result}, nil
+	// Iter1348: this exported diagnostic API must enforce the same receipt
+	// consistency contract as the fenced persistence entrypoint. A caller may
+	// inspect without recording; malformed RPC evidence is never a valid report.
+	report := &SendingRPCInspection{ClaimID: claimID, Evidence: inventory[0], Chain: result}
+	if err := validateInspectionBoundary1348(report, snapshot.Identity.TxHash); err != nil {
+		return nil, err
+	}
+	return report, nil
+}
+
+// validateInspectionBoundary1348 is shared by the exported diagnostic boundary
+// and adversarial tests. Neither a contradictory receipt nor an unrelated
+// transaction hash can escape as an apparently canonical inspection.
+func validateInspectionBoundary1348(report *SendingRPCInspection, expectedHash string) error {
+	if err := validateRecordedInspection1310(report); err != nil {
+		return fmt.Errorf("invalid canonical RPC inspection: %w", err)
+	}
+	if expectedHash == "" || report.Chain.Hash.Hex() != expectedHash {
+		return errors.New("canonical RPC inspection transaction hash mismatch")
+	}
+	// Iter1350: a successful report must bind its outer claim to the exact
+	// durable inventory claim, not merely to an arbitrary signed transaction.
+	if report.ClaimID == "" || report.Evidence.ClaimID != report.ClaimID ||
+		report.Evidence.UnresolvedAttempt == nil ||
+		report.Evidence.UnresolvedAttempt.TxHash != expectedHash {
+		return errors.New("canonical RPC inspection journal identity mismatch")
+	}
+	return nil
 }

@@ -6,10 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
 func TestResolution1098FencedCalldataIntrinsicRollback(t *testing.T) {
@@ -42,7 +43,7 @@ func TestResolution1098FencedCalldataIntrinsicRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proof := chain.SignedAttemptInspection{Hash: signed.Hash(), BlockHash: common.HexToHash("0x1234"), ReceiptFound: true, Confirmed: true, BlockNumber: 100, Confirmations: 3, GasUsed: 21035}
+	proof := chain.SignedAttemptInspection{Hash: signed.Hash(), BlockHash: common.HexToHash("0x1234"), ReceiptFound: true, Confirmed: true, ReceiptStatus: 1, ReceiptEvidenceHash: common.HexToHash("0x1335"), BlockNumber: 100, Confirmations: 3, GasUsed: 21035}
 	result, err := s.db.ExecContext(ctx, `INSERT INTO reconciliation_observations(claim_id,tx_hash,fence_generation,fence_owner,receipt_found,confirmed,reverted,observed_at) VALUES(?,?,?,?,1,1,0,?)`, id, proof.Hash.Hex(), fence.Generation, fence.Owner, time.Now().UTC().Format(time.RFC3339Nano))
 	if err != nil {
 		t.Fatal(err)

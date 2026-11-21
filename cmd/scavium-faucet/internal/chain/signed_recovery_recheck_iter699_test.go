@@ -73,7 +73,7 @@ func recoveryClient699(t *testing.T) (*recoveryRecheckClient699, []byte, common.
 func TestRecovery699StableCanonicalDoubleRead(t *testing.T) {
 	c, raw, h := recoveryClient699(t)
 	out, err := InspectSignedAttempt(context.Background(), c, 31337, h, raw, 2)
-	if err != nil || !out.Confirmed || out.Confirmations != 3 || c.receiptCalls != 2 || c.headerCalls != 2 || c.headCalls != 2 {
+	if err != nil || !out.Confirmed || out.Confirmations != 3 || c.receiptCalls != 2 || c.headerCalls != 3 || c.headCalls != 2 {
 		t.Fatalf("evidence=%+v err=%v calls=%d/%d/%d", out, err, c.receiptCalls, c.headerCalls, c.headCalls)
 	}
 }

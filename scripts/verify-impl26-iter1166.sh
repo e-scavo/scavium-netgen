@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-: "${GOMODCACHE:=/mnt/data/scavium-depcache}"
+: "${GOMODCACHE:=${HOME}/.cache/scavium-go-mod}"
 export GOMODCACHE
 printf '%s\n' '=== Iter1163-1165 complete registration lifecycle ==='
 go test -count=10 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestLifecycle116(3|4|5)'

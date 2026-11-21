@@ -30,7 +30,7 @@ func (s *Store) ResolveConfirmedSignedAttemptFenced(ctx context.Context, claimID
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if claimID == "" || observationID <= 0 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Confirmations == 0 || evidence.Confirmations > math.MaxInt64 || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) || evidence.BlockNumber == 0 || evidence.BlockNumber > math.MaxInt64 || (evidence.GasUsed < 21000 || evidence.GasUsed > math.MaxInt64) {
+	if claimID == "" || observationID <= 0 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Confirmations == 0 || evidence.Confirmations > math.MaxInt64 || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) || evidence.BlockNumber == 0 || evidence.BlockNumber > math.MaxInt64 || (evidence.GasUsed < 21000 || evidence.GasUsed > math.MaxInt64) || evidence.ReceiptStatus != 1 || evidence.ReceiptEvidenceHash == (common.Hash{}) {
 		return errors.New("invalid fenced confirmation input")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)

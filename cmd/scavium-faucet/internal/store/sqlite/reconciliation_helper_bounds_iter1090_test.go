@@ -2,10 +2,11 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum/common"
 	"math"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Iter1090: even a future internal caller bypassing the public preflight
@@ -22,7 +23,7 @@ func TestResolution1090SharedHelperRejectsOverflowBeforeWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proof := chain.SignedAttemptInspection{Hash: common.HexToHash(hash), ReceiptFound: true, Confirmed: true, BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: math.MaxUint64}
+	proof := chain.SignedAttemptInspection{Hash: common.HexToHash(hash), ReceiptFound: true, Confirmed: true, ReceiptStatus: 1, ReceiptEvidenceHash: common.HexToHash("0x1335"), BlockNumber: 100, BlockHash: common.HexToHash("0x1234"), GasUsed: 21000, Confirmations: math.MaxUint64}
 	if err = resolveConfirmedSignedAttemptTx(ctx, tx, id, proof); err == nil {
 		t.Fatal("helper accepted overflow")
 	}

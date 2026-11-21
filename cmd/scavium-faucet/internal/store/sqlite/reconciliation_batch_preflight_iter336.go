@@ -22,12 +22,6 @@ func (s *Store) validateExclusiveRecoverySnapshot336(ctx context.Context, attemp
 		return err
 	}
 
-	if ctx == nil {
-		return errors.New("nil exclusive recovery snapshot context")
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -94,11 +88,12 @@ func (s *Store) validateExclusiveRecoverySnapshot336(ctx context.Context, attemp
 				rows.Close()
 				return fmt.Errorf("invalid signed journal storage classes for claim %q", attempt.ClaimID)
 			}
-			if _, err := time.Parse(time.RFC3339Nano, prepared); err != nil {
+			preparedAt, err := time.Parse(time.RFC3339Nano, prepared)
+			if err != nil {
 				rows.Close()
 				return fmt.Errorf("invalid signed journal preparation time for claim %q: %w", attempt.ClaimID, err)
 			}
-			if hash != attempt.Hash.Hex() || string(signed) != string(attempt.Signed) || nonce < 0 || uint64(nonce) != attempt.Nonce || chainID != attempt.ChainID || sender != attempt.Sender.Hex() {
+			if attempt.PreparedAt.IsZero() || preparedAt.IsZero() || !preparedAt.Equal(attempt.PreparedAt) || hash != attempt.Hash.Hex() || string(signed) != string(attempt.Signed) || nonce < 0 || uint64(nonce) != attempt.Nonce || chainID != attempt.ChainID || sender != attempt.Sender.Hex() {
 				rows.Close()
 				return fmt.Errorf("signed journal changed for claim %q", attempt.ClaimID)
 			}

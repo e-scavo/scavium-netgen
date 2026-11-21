@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-: "${GOMODCACHE:=/mnt/data/scavium-depcache}"
+: "${GOMODCACHE:=${HOME}/.cache/scavium-go-mod}"
 export GOMODCACHE
 PKG=./cmd/scavium-faucet/internal/store/sqlite
 printf '%s\n' '=== Iter1189-1190 OS-process SIGKILL/restart (10 repetitions) ==='

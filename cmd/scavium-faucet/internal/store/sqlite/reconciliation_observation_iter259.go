@@ -8,6 +8,8 @@ import (
 	"math"
 	"time"
 
+	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
@@ -51,6 +53,21 @@ func (s *Store) inspectAndRecordSendingObservationWithID(ctx context.Context, cl
 	report, err := s.InspectUnresolvedSendingOnChain(ctx, client, claimID, minConfirmations)
 	if err != nil {
 		return nil, 0, err
+	}
+	if err := validateRecordedInspection1310(report); err != nil {
+		return nil, 0, err
+	}
+	// Iter1308: never persist an observation detached from its claim or
+	// signed journal snapshot, even if a future RPC adapter returns an
+	// incomplete diagnostic report without an error.
+	if report == nil || report.ClaimID != claimID || report.Evidence.ClaimID != claimID || report.Evidence.UnresolvedAttempt == nil ||
+		report.Evidence.UnresolvedAttempt.TxHash != before.Identity.TxHash ||
+		report.Evidence.UnresolvedAttempt.SenderAddress != before.Identity.SenderAddress ||
+		report.Evidence.UnresolvedAttempt.Nonce != before.Identity.Nonce ||
+		report.Evidence.UnresolvedAttempt.ChainID != before.Identity.ChainID ||
+		!report.Evidence.UnresolvedAttempt.PreparedAt.Equal(before.PreparedAt) ||
+		report.Chain.Hash.Hex() != before.Identity.TxHash {
+		return nil, 0, errors.New("RPC observation does not match signed claim identity")
 	}
 	snapshot, err := s.LoadUnresolvedSendingPayout(ctx, claimID)
 	if err != nil {
@@ -147,4 +164,73 @@ func (s *Store) inspectAndRecordSendingObservationWithID(ctx context.Context, cl
 		return nil, 0, err
 	}
 	return report, observationID, nil
+}
+
+// validateRecordedInspection1310 rejects contradictory diagnostics before a
+// durable observation is written; reverted receipts may still be confirmed.
+func validateRecordedInspection1310(report *SendingRPCInspection) error {
+	if report == nil || report.Evidence.Classification != SendingUnresolvedJournal ||
+		report.Evidence.SignedAttemptCount != 1 || report.Evidence.UnresolvedSignedAttemptCount != 1 ||
+		report.Evidence.UpdatedAt.IsZero() {
+		return errors.New("RPC observation has invalid sending inventory evidence")
+	}
+	// Iter1341: mutually exclusive terminal states cannot authorize recovery.
+	if report.Chain.Confirmed && report.Chain.Reverted {
+		return errors.New("RPC observation cannot be both confirmed and reverted")
+	}
+	if (report.Chain.Confirmed && !report.Chain.ReceiptFound) ||
+		(report.Chain.Reverted && !report.Chain.ReceiptFound) ||
+		(!report.Chain.ReceiptFound && report.Chain.Confirmations != 0) ||
+		(report.Chain.Confirmed && report.Chain.Confirmations == 0) {
+		return errors.New("RPC observation has contradictory receipt status")
+	}
+	// Iter1347: a receipt with a failed EVM execution cannot be marked
+	// confirmed as a successful payout, regardless of confirmation depth.
+	if report.Chain.Confirmed && report.Chain.ReceiptStatus != 1 {
+		return errors.New("RPC observation confirms a failed EVM execution")
+	}
+	// Iter1351: a confirmed payment must carry a cryptographic receipt
+	// fingerprint at the shared diagnostic boundary, not only at the final
+	// resolver. This prevents a caller from treating partial RPC evidence as
+	// a successful confirmation.
+	if report.Chain.Confirmed && report.Chain.ReceiptEvidenceHash == (common.Hash{}) {
+		return errors.New("confirmed RPC observation lacks receipt evidence fingerprint")
+	}
+	// Iter1352: a successful confirmed transfer must include its actual
+	// receipt gas consumption. Zero is not a mined EVM execution and must
+	// not be silently accepted as a valid final payment.
+	if report.Chain.Confirmed && report.Chain.GasUsed == 0 {
+		return errors.New("confirmed RPC observation lacks receipt gas consumption")
+	}
+	// Iter1344: a receipt status is an EVM execution outcome, not an
+	// arbitrary provider integer. Reject malformed RPC data before it is
+	// persisted as operator evidence, even when finality is insufficient.
+	if report.Chain.ReceiptFound && report.Chain.ReceiptStatus > 1 {
+		return errors.New("RPC observation has invalid EVM receipt execution status")
+	}
+	// Iter1345: receipt gas consumption must fit the SQLite integer domain.
+	// Otherwise a later persistence or confirmation path could interpret
+	// the same receipt differently due to integer conversion.
+	if report.Chain.ReceiptFound && report.Chain.GasUsed > math.MaxInt64 {
+		return errors.New("RPC observation receipt gas exceeds signed integer range")
+	}
+	// Iter1346: block height shares the same signed SQLite boundary as
+	// confirmation and recovery. Reject an overflow at evidence ingestion.
+	if report.Chain.ReceiptFound && report.Chain.BlockNumber > math.MaxInt64 {
+		return errors.New("RPC observation block number exceeds signed integer range")
+	}
+	// Iter1325: an unmined attempt has no receipt metadata. A provider
+	// reporting a phantom block or receipt fingerprint must fail closed.
+	if !report.Chain.ReceiptFound && (report.Chain.BlockHash != (common.Hash{}) ||
+		report.Chain.BlockNumber != 0 || report.Chain.GasUsed != 0 ||
+		report.Chain.ReceiptStatus != 0 || report.Chain.ReceiptEvidenceHash != (common.Hash{})) {
+		return errors.New("RPC observation without receipt has mined metadata")
+	}
+	// Iter1326: even an immature or reverted receipt must be associated with
+	// a concrete mined block. Do not persist a partial receipt as evidence.
+	if report.Chain.ReceiptFound && (report.Chain.BlockHash == (common.Hash{}) ||
+		report.Chain.BlockNumber == 0) {
+		return errors.New("RPC observation receipt lacks block identity")
+	}
+	return nil
 }

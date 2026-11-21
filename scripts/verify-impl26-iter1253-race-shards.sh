@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-export GOMODCACHE="${GOMODCACHE:-/mnt/data/scavium-depcache}"
+export GOMODCACHE="${GOMODCACHE:-${HOME}/.cache/scavium-go-mod}"
 OUT="${SCAVIUM_ITER1253_OUT:-/mnt/data/scavium-impl26-1253}"
 mkdir -p "$OUT/shards"
 SCAVIUM_SQLITE_START=0 SCAVIUM_SQLITE_END=0 SCAVIUM_SQLITE_LOGDIR="$OUT/shards" bash scripts/verify-impl26-iter1155-sharded-sqlite.sh

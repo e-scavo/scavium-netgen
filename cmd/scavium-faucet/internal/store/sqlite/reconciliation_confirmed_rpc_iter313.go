@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"time"
 
 	"github.com/ethereum/go-ethereum/common"
 
@@ -33,6 +34,12 @@ func (s *Store) InspectRecordAndResolveConfirmedFenced(ctx context.Context, clie
 	if nilChainClient328(client) || claimID == "" || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
 		return errors.New("invalid fenced RPC recovery input")
 	}
+	// Iter1316: an operator-confirmed payout requires canonical header RPC.
+	// A receipt-only provider cannot establish that a mined receipt belongs
+	// to the canonical chain, even if it reports enough confirmations.
+	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {
+		return errors.New("fenced confirmation requires canonical header RPC")
+	}
 	// This records only diagnostic evidence and revalidates the fence and
 	// journal under a SQLite writer transaction.
 	observed, observationID, err := s.inspectAndRecordSendingObservationWithID(ctx, client, claimID, minConfirmations, token)
@@ -56,6 +63,41 @@ func (s *Store) resolveRecordedConfirmedInspection322(ctx context.Context, clien
 	if nilChainClient328(client) || observed == nil || observationID <= 0 || observed.ClaimID != claimID || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
 		return errors.New("invalid recorded signed payout observation")
 	}
+	// Iter1317: batch and internal callers must not bypass the canonical
+	// header requirement by supplying an already-recorded observation.
+	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {
+		return errors.New("recorded confirmation requires canonical header RPC")
+	}
+	// Iter1318: a stale or malformed reconciliation worker must not issue
+	// the second canonical RPC inspection. A fresh fence is required at the
+	// start of this phase, not only at the eventual SQLite commit.
+	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
+		return errors.New("invalid recorded confirmation reconciliation fence")
+	}
+	if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
+		return fmt.Errorf("recorded confirmation fence preflight: %w", err)
+	}
+	// Iter1314: the resolver is an internal boundary used by single and batch
+	// recovery. Refuse detached or malformed evidence before another RPC read.
+	if err := validateRecordedInspection1310(observed); err != nil || observed.Evidence.ClaimID != claimID ||
+		observed.Evidence.UnresolvedAttempt == nil ||
+		observed.Chain.Hash.Hex() != observed.Evidence.UnresolvedAttempt.TxHash {
+		return errors.New("recorded confirmation is detached from signed journal evidence")
+	}
+	// Iter1320: a caller-supplied observation without a committed receipt
+	// fingerprint cannot authorize a second RPC pass, even if the receipt
+	// status flags claim success. The fingerprint is checked again after RPC.
+	if observed.Chain.ReceiptEvidenceHash == (common.Hash{}) {
+		return errors.New("recorded confirmation lacks canonical receipt fingerprint")
+	}
+	// Iter1321: reject incomplete or contradictory historical receipt
+	// metadata before performing remote work. Never normalize bad evidence
+	// by silently replacing it with the result of a second inspection.
+	if observed.Chain.BlockHash == (common.Hash{}) || observed.Chain.BlockNumber == 0 ||
+		observed.Chain.BlockNumber > math.MaxInt64 || observed.Chain.GasUsed < 21000 ||
+		observed.Chain.GasUsed > math.MaxInt64 || observed.Chain.ReceiptStatus != 1 {
+		return errors.New("recorded confirmation has invalid canonical receipt metadata")
+	}
 	if !observed.Chain.ReceiptFound || !observed.Chain.Confirmed || observed.Chain.Reverted || observed.Chain.Confirmations < minConfirmations {
 		return errors.New("signed payout has no final successful receipt")
 	}
@@ -67,6 +109,14 @@ func (s *Store) resolveRecordedConfirmedInspection322(ctx context.Context, clien
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	// Iter1315: the second inspection must still describe the exact signed
+	// attempt and request observed before RPC, not merely the same receipt.
+	if err := validateRecordedInspection1310(fresh); err != nil || fresh.ClaimID != claimID ||
+		fresh.Evidence.ClaimID != claimID || fresh.Evidence.UnresolvedAttempt == nil ||
+		*fresh.Evidence.UnresolvedAttempt != *observed.Evidence.UnresolvedAttempt ||
+		!fresh.Evidence.UpdatedAt.Equal(observed.Evidence.UpdatedAt) {
+		return errors.New("signed journal evidence changed between RPC inspections")
 	}
 	a, b := observed.Chain, fresh.Chain
 	if !b.ReceiptFound || !b.Confirmed || b.Reverted || b.Confirmations < minConfirmations ||

@@ -97,7 +97,7 @@ func TestPersistedPayoutCanonicalRecheck246(t *testing.T) {
 	base := &inspectionClient{fakeClient: fakeClient{chainID: 31337, blockNumber: 51}, receipt: &types.Receipt{TxHash: common.HexToHash(ref.TxHash), BlockHash: header.Hash(), BlockNumber: big.NewInt(50), Status: types.ReceiptStatusSuccessful}}
 	client := &changingCanonical246{inspectionClient: base, header: header}
 	out, err := InspectPersistedPayout(context.Background(), client, ref, raw, 2)
-	if err != nil || !out.Confirmed || client.reads != 5 {
+	if err != nil || !out.Confirmed || client.reads != 6 {
 		t.Fatalf("stable canonical receipt: %+v %v reads=%d", out, err, client.reads)
 	}
 	client.reads = 0

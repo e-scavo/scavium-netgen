@@ -4469,3 +4469,148 @@ El usuario indicó que luego ejecutó un `go test` general y un `-race`, pero **
 Restaurar la caché de módulos en una ruta **escribible y local del entorno activo** (por ejemplo `$HOME/.cache/scavium-go-mod`), sin asumir que `/mnt/data` existe en la máquina del usuario. Para un ZIP con raíz `cache/download`, extraerlo dentro de `$GOMODCACHE` de modo que quede `$GOMODCACHE/cache/download/...`; usar `GOPROXY=off`, `GOSUMDB=off`, `GOTOOLCHAIN=local` en verificaciones offline. Para Go 1.23.2 verificar `go version` y que `go.mod` declara `go 1.23.2`. No actualizar `go.mod`, `go.sum` ni dependencias innecesariamente. Si el ZIP no es accesible, pedir que se adjunte antes de pruebas con módulos faltantes. No volver a generar ni solicitar 166 módulos si funciona. Mantener el ZIP de dependencias separado de ZIPs incrementales. Distinguir PASS, FAIL, SKIP y no ejecutado, con comandos y evidencia.
 
 **Advertencia:** `GOPROXY=off` requiere que los módulos ya estén disponibles en la caché restaurada. No tratar un ZIP de caché como un servidor HTTP de proxy; no inventar un servidor local. El siguiente chat puede usar la caché Go offline sin tráfico de red.
+
+## Iteration 1286 — historical verifier portability (partial block; not PhaseX closure)
+
+Base: user-supplied cumulative 1285 ZIP. Fixed default `GOMODCACHE` paths in historical verification scripts that pointed to `/mnt/data/scavium-depcache`, replacing them with a writable per-user cache default `${HOME}/.cache/scavium-go-mod` while preserving explicitly supplied `GOMODCACHE`. Added `scripts/verify-impl26-iter1286-portable.sh` to execute the two unresolved critical-write verifiers with an explicit local cache and offline Go settings. The script intentionally does not treat historical Python attestors as standalone tests.
+
+Validation performed here: ZIP CRC PASS; Go 1.23.2 observed; `bash -n` PASS for modified 12xx scripts and new runner. **Not executed**: the two SIGKILL regression suites, general Go tests, race tests, EVM tests. Prior user's general and race suites PASS on unmodified 1285. Historical 1204/1209 failures remain open pending focused reruns. Other historical `/mnt/data` artifact paths are not replaced blindly because they represent missing evidence, not just a module-cache location. This incremental is a partial portability correction, not a production-code fix, and does not change the historical 82% estimate.
+
+## Iteration 1287 — Owner campaign capability fail-closed (cumulative after 1286)
+
+**Production correction:** `SQLiteReadAdminService` no longer falls back to separate owner reads followed by unrestricted generic campaign create/update/disable when its store lacks the owner-scoped transactional methods. Those fallback paths were subject to authorization TOCTOU and potentially non-atomic audit. Instead, all three return `ErrInvalidCampaign` without mutation. The concrete SQLite store implements the three required atomic methods and continues using them. Alternate read-store adapters must implement these capabilities to support owner campaign writes; this is an intentional fail-closed compatibility restriction.
+
+**Regression:** `owner_atomic_capability_iter1287_test.go` checks all three operations against a read-only adapter. Go 1.23.2 offline test `go test -count=1 ./cmd/scavium-faucet/internal/admin` PASS. `go test -count=1 -timeout=900s ./cmd/scavium-faucet/internal/admin ./cmd/scavium-faucet/internal/httpapi ./cmd/scavium-faucet/internal/store/sqlite`: admin PASS, httpapi PASS; SQLite did not complete within tool execution limit (NOT CERTIFIED). No EVM/live testing performed. PhaseX remains 82% historical estimate, 18% outstanding.
+
+## Iterations 1288–1289 — owner identity fail-closed and SQLite listing consistency
+
+**1288 production:** `InMemoryAdminService.ListOwnerCampaigns` and `DisableOwnerCampaign` now reject the zero EVM address before accessing ownerless campaign records. `SQLiteReadAdminService.ListOwnerCampaigns` and SQLite `Store.ListCampaignsByOwner` likewise reject zero owner. Previously an unowned campaign could be listed or disabled through an owner-scoped in-memory call with the zero address. This is a defensive boundary; HTTP authentication must continue rejecting unauthenticated callers independently.
+
+**1289 production:** SQLite owner-scoped listing now uses case-insensitive address comparison, consistent with owner-scoped transactional mutations. This prevents mixed-case address persistence from producing inconsistent authorization/listing results. Regression tests added for in-memory zero-owner disable/list, SQLite adapter zero-owner list and concrete SQLite zero-owner/case-insensitive listing.
+
+**Executed (Go 1.23.2, offline module cache):** `go test -count=1 ./cmd/scavium-faucet/internal/admin -run 'TestOwnerZeroIdentityCannotListOrDisableUnownedCampaignIter1288|TestOwnerCampaignMutationsRequireAtomicStoreIter1287'` PASS; `go test -count=1 ./cmd/scavium-faucet/internal/store/sqlite -run '^TestOwnerListingIter1289' -timeout=90s` PASS. **Not executed in this block:** full SQLite suite, global race, 1204/1209, live EVM/browser acceptance. The previously reported 1285 user general and race PASS do not certify the newly modified 1288–1289 tree. Historical PhaseX estimate remains 82%.
+
+**Regression integration:** full admin suite initially FAIL because the legacy pagination fixture used the zero owner to represent a valid owner. The fixture was corrected to use a nonzero owner and an owner-matched campaign; pagination assertions were preserved. Full admin and httpapi packages subsequently PASS. This is a test fixture alignment with the new authorization invariant, not a bypass of the new guard.
+
+### Iteration 1290 — SIGKILL child diagnostic transparency (partial)
+
+The 1202/1205 subprocess checkpoint helper now captures the child test's stdout/stderr
+in a temporary file and includes that output in the failure when the uncommitted
+checkpoint marker never appears. This is a test-harness diagnostic improvement,
+not a claimed production recovery fix. It preserves the existing 12-second
+checkpoint deadline and does not bypass assertions or mark failures successful.
+The Go focused test was attempted with the offline dependency archive, but the
+local command exceeded the execution window; the result is NOT CERTIFIED.
+The previously reported 1204/1209 failures remain open until their child logs
+are collected and the root cause is addressed.
+
+### Iter1291–1292 — SIGKILL checkpoint diagnostics and focused verification (2026-11-20)
+
+- 1291: The crash-writer parent now checks whether its child exited while awaiting the uncommitted SQLite checkpoint and immediately reports the child log instead of misreporting a generic 12-second timeout. This is test-harness diagnostics only, not a production-path correction.
+- 1292: Added portable `scripts/verify-impl26-iter1292-sigkill-fencing.sh` for the three related crash/fencing scenarios. Verified with Go 1.23.2 and offline restored module cache: `go test -count=3 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestCampaign(1202AuthorizedClaimSIGKILLDuringSQLiteWriteThenRecover|1205StaleKilledWriterCannotResolveAuthorizedClaim|1207StaleKilledWriterCannotResolveAfterSuccessorRelease)$'` => PASS (0.355s).
+- This does not certify full SQLite, race, X.1–X.7 acceptance, or live EVM. PhaseX global estimate remains 82% historical.
+
+### Iteration 1293 — zero-owner guard before owner-scoped store dispatch
+
+Production: both in-memory owner campaign creation/update and SQLite-read administrative create/update/disable now reject the zero EVM owner before calling any store capability. Concrete SQLite atomic owner methods already reject the zero address; this aligns the service boundary with those guarantees and protects alternate atomic store implementations. No EVM transactions or deployment performed.
+
+Regression: `owner_zero_mutations_iter1293_test.go` uses a deliberately permissive atomic adapter and asserts all three SQLite-read mutations fail before invoking it; in-memory create/update are also rejected. Offline Go 1.23.2 `go test -count=1 -timeout=120s ./cmd/scavium-faucet/internal/admin -run 'TestZeroOwnerMutationsFailBeforeAtomicStoreIter1293|TestOwnerZeroIdentityCannotListOrDisableUnownedCampaignIter1288|TestOwnerCampaignMutationsRequireAtomicStoreIter1287'` PASS. Full admin and httpapi suites PASS. Full SQLite, global race, acceptance X.1-X.7 and live EVM remain NOT RUN on 1293. Global PhaseX estimate remains historical 82% / 18%.
+
+### Iterations 1294–1295 — owner audit identity and transaction rollback (2026-11-20)
+
+- 1294 production: in-memory and SQLite-read owner campaign create/update/disable now reject blank or whitespace-only audit actors before mutating state or invoking an alternate atomic store. Nonempty actors are trimmed. This aligns the service boundary with SQLite's existing actor validation and prevents unauditable mutations via permissive adapters.
+- 1294 regression: `TestOwnerMutation1294RequiresNonBlankActor` checks both empty and whitespace actors against an intentionally permissive atomic adapter and in-memory service. PASS offline Go 1.23.2.
+- 1295 regression: `TestOwnerCampaign1295AuditFailureRollsBackCreateUpdateDisable` injects a SQLite trigger that aborts audit inserts and verifies create/update/disable cannot persist an unaudited owner campaign mutation. PASS offline Go 1.23.2. This is a controlled audit-insert failure, NOT proof of SIGKILL during COMMIT.
+- Executed: `go test ./cmd/scavium-faucet/internal/admin ./cmd/scavium-faucet/internal/httpapi -count=1` PASS; focused SQLite 1295 PASS. Full SQLite, full race, live EVM and X.1–X.7 certification NOT RUN on this revision.
+- Global PhaseX completion remains historical estimate 82% / 18%; do not treat these two iterations as full PhaseX acceptance.
+
+### Iterations 1296–1297 — owner campaign disable authorization and safety regression (2026-11-20)
+
+- 1296 production: `DisableOwnerCampaignWithAudit` now binds the current token owner's identity to the same SQL `UPDATE` that checks campaign ownership. This prevents a former token owner from disabling a campaign after the token owner has changed, without relying on a stale pre-read. Audit insertion and mutation remain in one SQLite transaction.
+- 1297 safety review: deliberately do **not** require the token to remain enabled to disable its campaign; an authorized owner must still be able to shut down a campaign for a disabled token. Regression checks transferred token rejection, unchanged campaign state, and authorized disable after token deactivation.
+- Focused tests: `TestOwnerCampaign1296DisableRejectsTransferredToken` and `TestOwnerCampaign1295AuditFailureRollsBackCreateUpdateDisable` PASS using Go 1.23.2 and the restored offline cache. This is not a global SQLite/race or live-chain certification.
+- Historical global PhaseX estimate remains 82% / 18%; X.1–X.7 and COMMIT SIGKILL remain open.
+
+### Iterations 1298–1299 — owner campaign update after token transfer (2026-11-20)
+
+- 1298 production: `UpdateOwnerCampaignWithAudit` now requires the owner to retain authority over the campaign's *current* token as well as the proposed destination token within the same SQL UPDATE. Previously a former token owner could repoint an existing campaign to a different token that they still owned after transferring the original token. This closes a stale-authorization path without relying on a separate pre-read.
+- 1298 adversarial regression: `TestOwnerCampaign1298UpdateCannotRepointTransferredCampaign` transfers the original token, tries to repoint its campaign to another token of the former owner, verifies no mutation, restores ownership and verifies a legitimate update succeeds.
+- 1299 verification hardening: the same regression now also verifies that a rejected update cannot append a misleading audit record. Focused 1296/1298 tests PASS with `-count=3`; `internal/admin` and `internal/httpapi` suites PASS with offline Go dependencies. Full SQLite/race, COMMIT interruption, X.1–X.7 acceptance and live EVM remain unverified on this revision.
+- Global PhaseX completion remains historical estimate 82% / 18%.
+
+### Iterations 1302-1303: process exit at owner campaign COMMIT boundary
+
+Added `owner_commit_crash_iter1302_test.go` with two subprocess checkpoints:
+1302 exits without committing an open SQLite transaction containing both a
+campaign mutation and its audit insert; 1303 exits immediately after COMMIT.
+After reopening the database, the parent asserts both values are rolled back
+or both are durable. These are process-exit boundary tests, **not** a fault
+injection into the COMMIT syscall, and do not certify SIGKILL during COMMIT.
+Targeted tests (`TestOwner130[23]` and `TestRecovery121[345]`) passed with
+`-count=3` on the offline Go toolchain. Full SQLite and race suites remain
+outstanding. Global PhaseX estimate remains 82% pending integral evidence.
+
+### Iter1304-1305: SIGKILL at owner campaign/audit transaction boundaries
+
+- Iter1304: child holds an uncommitted SQLite campaign UPDATE plus audit INSERT; parent waits for checkpoint and delivers SIGKILL, then reopens DB and verifies both changes absent.
+- Iter1305: child COMMITs the same pair, signals checkpoint, is SIGKILLed, then parent verifies both changes present after reopen.
+- These are raw SQLite transaction-boundary adversarial tests, not a claim of SIGKILL injected inside the COMMIT syscall, nor a full certification of the production Owner service.
+- Focal command: `go test -count=2 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestOwner130[2345]'` PASS (offline Go dependencies).
+
+### Iteration 1306 — fenced reconciliation completion accounting
+
+The fenced recovery batch now explicitly recalculates `Unresolved` from `Inspected - Resolved` if the final context or lease check fails. This is a conservative operator-summary consistency fix; it does not change payout state, receipts, or lease ownership. The expiration regression now checks the full summary. It does **not** establish SIGKILL inside SQLite COMMIT, end-to-end X.7 acceptance, or live-chain finality.
+
+### Iteration 1307 (incremental, pending full acceptance)
+
+The fenced batch reconciliation now rejects a missing, non-durable, or
+claim-mismatched observation immediately after the recording step. This is a
+defensive production fail-closed check: it prevents a nil dereference or an
+unbound observation from reaching receipt evaluation, and accounts for the
+inspected claim as unresolved on error. Focused completion/renewal regression
+tests passed; full SQLite and race suites remain outstanding. This does not
+certify mid-COMMIT SIGKILL, canonical X.7, or end-to-end finality.
+
+### Iterations 1310-1311 (cumulative since 1285)
+
+- 1310: fail closed before recording an RPC observation if the inspected sending inventory lacks its unique unresolved signed attempt, has an inconsistent count/classification, or lacks a valid update timestamp.
+- 1311: reject contradictory receipt flags (confirmed/reverted without a receipt), while preserving the valid possibility of a reverted but confirmed transaction. Added adversarial table-driven regression tests.
+- Focused SQLite reconciliation and guard tests: `go test -count=3 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestRecordedInspection|TestFencedBatch|TestSendingRPC|TestReconciliation'` PASS with offline Go dependencies. This does not certify the complete SQLite/race suite or X.7 acceptance.
+
+### Iterations 1316-1319 — canonical RPC authority and reconciliation lease preflight
+
+- 1316: `InspectRecordAndResolveConfirmedFenced` rejects receipt-only RPC adapters that lack a live `chain.CanonicalHeaderClient` before any diagnostic observation is recorded. Receipt existence and reported depth alone cannot prove canonical inclusion.
+- 1317: `resolveRecordedConfirmedInspection322` independently enforces the same canonical-header capability, closing the internal/batch entrypoint bypass. Both checks reject typed-nil canonical clients.
+- 1318: the resolver validates the current reconciliation fence **before** its second canonical RPC inspection, so a worker with a superseded generation does not continue a stale RPC phase. The final SQLite writer transaction still revalidates the fence.
+- 1319: malformed generation or owner is rejected at this preflight boundary. Adversarial tests verify receipt-only rejection, unchanged sending state, successful canonical recovery, stale-generation rejection, and malformed tokens.
+- Focal regressions `TestCanonicalHeaderRequiredFor.*131[67]` and `TestRecordedResolverRejects.*131[89]`: PASS `-count=2`. Expanded selected SQLite tests: PASS. No live EVM transfers. Full SQLite suite, full race, X.1-X.7 acceptance, and mid-COMMIT fault injection remain unverified. Historical global estimate remains 82%.
+
+### Iterations 1320-1321 — canonical receipt preflight before second RPC
+
+- 1320: reject a historical `SendingRPCInspection` with a zero `ReceiptEvidenceHash` before the second remote inspection; a confirmed flag alone is not a canonical receipt fingerprint.
+- 1321: reject historical receipt evidence with a missing block hash, zero/out-of-range block number, implausible gas usage, or unsuccessful receipt status before the second remote inspection. Existing canonical receipt and final SQLite fence validation remain mandatory.
+- New adversarial regression `TestRecordedResolverRejectsUnboundReceiptMetadata1320_1321` exercises five corrupted observations, verifies the claim stays `sending`, verifies no broadcast, then proves the unchanged valid observation still resolves.
+- Verified with offline Go dependencies: new test plus 1316-1319 regression `-count=2` PASS; `internal/admin` and `internal/httpapi` suites PASS; expanded selected SQLite reconciliation/confirmation tests PASS.
+- Not a claim of full SQLite or race certification, mid-COMMIT fault injection, or X.1-X.7 acceptance. Historical global completion estimate remains 82%.
+
+### Iterations 1322-1324 — batch evidence identity and unresolved persistence
+
+- 1322: fail closed before classifying any batch observation as unresolved or confirmed unless the claim and RPC hash match the immutable signed attempt from the batch snapshot. This also protects absent-receipt observations.
+- 1323: bind the observation's durable signed-attempt reference to the batch snapshot sender, nonce, chain ID, and nonzero preparation timestamp; do not accept detached RPC evidence even if it reports an unresolved receipt.
+- 1324: integration regression proves an unmined attempt produces exactly one claim-bound diagnostic row while the claim remains sending, the batch summary reports unresolved, and no transaction is broadcast.
+- Adversarial identity regression covers eight mismatches. Selected batch/reconciliation tests PASS with `-count=3`; new regressions and confirmed batch path PASS under `-race` (focused). Full SQLite suite, general race, mid-COMMIT interruption, and X.1-X.7 acceptance are not certified. Historical PhaseX estimate remains 82%.
+
+## Iter1325-1326 - RPC observation receipt metadata
+
+- Iter1325: reject unmined observations with phantom block hash/number, gas, status or receipt fingerprint.
+- Iter1326: reject mined observations lacking block hash or block number, including immature receipts.
+- Regression: `TestObservationMetadata1325_1326` (8 adversarial cases, valid unmined and immature receipt controls).
+- Updated legacy synthetic receipt fixtures for the stricter metadata contract; canonical resolver regression accepts the earlier fail-closed detached-evidence error.
+- Verified: selected SQLite observation/reconciliation/canonical/receipt suite PASS; focused race PASS. Full SQLite and global race remain pending.
+
+### Iterations 1327-1328 — immutable signed preparation timestamp (2026-11-20)
+
+- Iter1327: the bounded signed-attempt snapshot now captures `prepared_at` as a validated SQLite TEXT RFC3339Nano timestamp and carries it in `UnresolvedSignedAttempt.PreparedAt`. A malformed or zero timestamp fails closed before batch RPC.
+- Iter1328: exclusive recovery snapshot revalidation compares the current journal preparation timestamp to the original snapshot; batch RPC observations must also match this immutable preparation time. An adversarial regression mutates only `prepared_at` and proves that the original snapshot is rejected.
+- Evidence: `TestRecoverySnapshotRejectsPreparationTimeDrift1328` and `TestBatchObservationMustMatchSignedSnapshot1322_1323` PASS with `-count=3`; broader selected SQLite batch/snapshot/recovery suite PASS; `go test -run '^$' ./...` PASS (compilation only). Full SQLite suite, full Race and end-to-end X.7 acceptance remain unverified.
+- These changes are cumulative against the full applied iteration 1285, and do not constitute PhaseX final certification.

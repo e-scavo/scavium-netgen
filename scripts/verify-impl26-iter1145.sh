@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-: "${GOMODCACHE:=/mnt/data/scavium-depcache}"
+: "${GOMODCACHE:=${HOME}/.cache/scavium-go-mod}"
 export GOMODCACHE
 printf '%s\n' '=== Independent process lease ownership, SIGKILL, renewal and recovery ==='
 go test -count=3 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestFence114[45]'

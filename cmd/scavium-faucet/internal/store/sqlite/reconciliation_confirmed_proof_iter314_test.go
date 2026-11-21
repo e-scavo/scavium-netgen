@@ -2,10 +2,11 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestFencedConfirmationProofRollback314(t *testing.T) {
@@ -28,7 +29,7 @@ func TestFencedConfirmationProofRollback314(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evidence := chain.SignedAttemptInspection{Hash: common.HexToHash(hash), BlockHash: common.HexToHash("0xabc"), ReceiptFound: true, Confirmed: true, Confirmations: 3, BlockNumber: 100, GasUsed: 21000}
+	evidence := chain.SignedAttemptInspection{Hash: common.HexToHash(hash), BlockHash: common.HexToHash("0xabc"), ReceiptFound: true, Confirmed: true, ReceiptStatus: 1, ReceiptEvidenceHash: common.HexToHash("0x1335"), Confirmations: 3, BlockNumber: 100, GasUsed: 21000}
 	bad := evidence
 	bad.BlockHash = common.Hash{}
 	if err := s.ResolveConfirmedSignedAttemptFenced(ctx, id, oid, *fence, bad); err == nil {

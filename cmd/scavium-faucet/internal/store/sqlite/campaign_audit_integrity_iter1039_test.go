@@ -21,7 +21,8 @@ func TestCampaignAuditIntegrity1039(t *testing.T) {
 	if _, err := s.GetCampaign(ctx, c.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unaudited creation persisted: %v", err)
 	}
-	if _, err := s.CreateCampaignWithAudit(ctx, c, "admin"); err != nil {
+	createdPersisted, err := s.CreateCampaignWithAudit(ctx, c, "admin")
+	if err != nil {
 		t.Fatal(err)
 	}
 	c.Name = "Changed"
@@ -37,7 +38,9 @@ func TestCampaignAuditIntegrity1039(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.Name != "Changed" || !updated.CreatedAt.Equal(created) {
+	// Iter1408: creation metadata is server-owned since 1402; assert
+	// immutability against the committed creation, not the forged input.
+	if updated.Name != "Changed" || !updated.CreatedAt.Equal(createdPersisted.CreatedAt) {
 		t.Fatalf("returned non-persisted metadata: %+v", updated)
 	}
 	var n int

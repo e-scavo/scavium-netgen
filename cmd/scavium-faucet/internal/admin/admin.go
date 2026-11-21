@@ -2189,6 +2189,9 @@ func requireOwnerCampaignToken(req CampaignRequest, owner common.Address, allowe
 }
 
 func (s *InMemoryAdminService) ListOwnerCampaigns(_ context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
+	if owner == (common.Address{}) {
+		return nil, ErrNotFound
+	}
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
@@ -2219,6 +2222,15 @@ func (s *InMemoryAdminService) ListOwnerCampaigns(_ context.Context, owner commo
 	return campaigns[offset:end], nil
 }
 func (s *InMemoryAdminService) CreateOwnerCampaign(_ context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Owner mutations must never persist an audit entry without an actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
+
+	if owner == (common.Address{}) {
+		return domain.Campaign{}, ErrNotFound
+	}
 	req.OwnerAddress = owner.Hex()
 	campaign, err := campaignFromRequest(req, s.now().UTC())
 	if err != nil {
@@ -2237,6 +2249,15 @@ func (s *InMemoryAdminService) CreateOwnerCampaign(_ context.Context, owner comm
 	return copyCampaign(campaign), nil
 }
 func (s *InMemoryAdminService) UpdateOwnerCampaign(_ context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Owner mutations must never persist an audit entry without an actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
+
+	if owner == (common.Address{}) {
+		return domain.Campaign{}, ErrNotFound
+	}
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return domain.Campaign{}, ErrInvalidCampaign
@@ -2265,6 +2286,15 @@ func (s *InMemoryAdminService) UpdateOwnerCampaign(_ context.Context, owner comm
 	return copyCampaign(campaign), nil
 }
 func (s *InMemoryAdminService) DisableOwnerCampaign(_ context.Context, owner common.Address, id, actor string) error {
+	// Owner mutations must never persist an audit entry without an actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	if owner == (common.Address{}) {
+		return ErrNotFound
+	}
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return ErrInvalidCampaign
@@ -2283,6 +2313,9 @@ func (s *InMemoryAdminService) DisableOwnerCampaign(_ context.Context, owner com
 }
 
 func (s *SQLiteReadAdminService) ListOwnerCampaigns(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
+	if owner == (common.Address{}) {
+		return nil, ErrNotFound
+	}
 	if ownerStore, ok := s.reads.(interface {
 		ListCampaignsByOwner(context.Context, common.Address, int, int) ([]domain.Campaign, error)
 	}); ok {
@@ -2305,6 +2338,15 @@ func (s *SQLiteReadAdminService) ownerCanManageToken(ctx context.Context, owner 
 }
 
 func (s *SQLiteReadAdminService) CreateOwnerCampaign(ctx context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Owner mutations must never persist an audit entry without an actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
+
+	if owner == (common.Address{}) {
+		return domain.Campaign{}, ErrNotFound
+	}
 	if s.isReservedTokenID(req.TokenID) {
 		return domain.Campaign{}, ErrNotFound
 	}
@@ -2325,12 +2367,21 @@ func (s *SQLiteReadAdminService) CreateOwnerCampaign(ctx context.Context, owner 
 		}
 		return created, err
 	}
-	if !s.ownerCanManageToken(ctx, owner, req.TokenID) {
-		return domain.Campaign{}, ErrNotFound
-	}
-	return s.CreateCampaign(ctx, req, actor)
+	// A read-then-create fallback cannot enforce ownership at the SQL write
+	// boundary or commit its audit atomically. Fail closed for stores without
+	// the owner-scoped transactional capability.
+	return domain.Campaign{}, ErrInvalidCampaign
 }
 func (s *SQLiteReadAdminService) UpdateOwnerCampaign(ctx context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Owner mutations must never persist an audit entry without an actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
+
+	if owner == (common.Address{}) {
+		return domain.Campaign{}, ErrNotFound
+	}
 	if atomicStore, ok := s.reads.(interface {
 		UpdateOwnerCampaignWithAudit(context.Context, common.Address, domain.Campaign, string) (domain.Campaign, error)
 	}); ok {
@@ -2355,18 +2406,20 @@ func (s *SQLiteReadAdminService) UpdateOwnerCampaign(ctx context.Context, owner 
 		}
 		return updated, err
 	}
-	campaignStore, ok := s.reads.(CampaignStore)
-	if !ok {
-		return s.fallback.UpdateOwnerCampaign(ctx, owner, id, req, actor)
-	}
-	campaign, err := campaignStore.GetCampaign(ctx, id)
-	if err != nil || campaign.OwnerAddress != owner || !s.ownerCanManageToken(ctx, owner, req.TokenID) {
-		return domain.Campaign{}, ErrNotFound
-	}
-	req.OwnerAddress = owner.Hex()
-	return s.UpdateCampaign(ctx, id, req, actor)
+	// Do not authorize via a separate SELECT followed by an unrestricted
+	// UPDATE: a concurrent owner change could invalidate the authorization.
+	return domain.Campaign{}, ErrInvalidCampaign
 }
 func (s *SQLiteReadAdminService) DisableOwnerCampaign(ctx context.Context, owner common.Address, id, actor string) error {
+	// Owner mutations must never persist an audit entry without an actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	if owner == (common.Address{}) {
+		return ErrNotFound
+	}
 	if atomicStore, ok := s.reads.(interface {
 		DisableOwnerCampaignWithAudit(context.Context, common.Address, string, string) error
 	}); ok {
@@ -2376,13 +2429,6 @@ func (s *SQLiteReadAdminService) DisableOwnerCampaign(ctx context.Context, owner
 		}
 		return err
 	}
-	campaignStore, ok := s.reads.(CampaignStore)
-	if !ok {
-		return s.fallback.DisableOwnerCampaign(ctx, owner, id, actor)
-	}
-	campaign, err := campaignStore.GetCampaign(ctx, id)
-	if err != nil || campaign.OwnerAddress != owner {
-		return ErrNotFound
-	}
-	return s.DisableCampaign(ctx, id, actor)
+	// A non-atomic ownership check cannot authorize a subsequent disable.
+	return ErrInvalidCampaign
 }

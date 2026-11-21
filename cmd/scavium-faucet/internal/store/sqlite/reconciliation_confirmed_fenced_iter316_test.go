@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A malformed historical observation cannot disappear behind a later valid
@@ -36,7 +37,7 @@ func TestFencedConfirmationRejectsHiddenBlobObservation316(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `UPDATE reconciliation_observations SET claim_id=CAST(? AS BLOB) WHERE id=?`, id, first); err != nil {
 		t.Fatal(err)
 	}
-	evidence := chain.SignedAttemptInspection{Hash: common.HexToHash(hash), BlockHash: common.HexToHash("0x1234"), ReceiptFound: true, Confirmed: true, Confirmations: 3, BlockNumber: 100, GasUsed: 21000}
+	evidence := chain.SignedAttemptInspection{Hash: common.HexToHash(hash), BlockHash: common.HexToHash("0x1234"), ReceiptFound: true, Confirmed: true, ReceiptStatus: 1, ReceiptEvidenceHash: common.HexToHash("0x1335"), Confirmations: 3, BlockNumber: 100, GasUsed: 21000}
 	err = s.ResolveConfirmedSignedAttemptFenced(ctx, id, latest, *fence, evidence)
 	if err == nil || !strings.Contains(err.Error(), "non-text observation") {
 		t.Fatalf("hidden malformed observation accepted: %v", err)

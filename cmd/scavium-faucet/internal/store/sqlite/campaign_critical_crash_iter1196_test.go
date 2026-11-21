@@ -3,8 +3,6 @@ package sqlite
 import (
 	"context"
 	"fmt"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
 	"math/big"
 	"os"
 	"os/exec"
@@ -12,8 +10,12 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 // A separate OS process dies while holding an uncommitted SQLite write on the
@@ -143,8 +145,16 @@ func killCampaign1202UncommittedWriter(t *testing.T, s *Store, path, id string) 
 		t.Skip("SIGKILL requires Unix")
 	}
 	marker := filepath.Join(t.TempDir(), "writer-ready")
+	// Capture child failures instead of reporting every startup failure as a timeout.
+	childLog := filepath.Join(t.TempDir(), "writer-child.log")
+	logFile, err := os.Create(childLog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer logFile.Close()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestCampaign1196UncommittedWriterChild$", "-test.v")
 	cmd.Env = append(os.Environ(), "SCAVIUM_1196_CHILD=yes", "SCAVIUM_1196_DB="+path, "SCAVIUM_1196_CLAIM="+id, "SCAVIUM_1202_KILL_MARKER="+marker)
+	cmd.Stdout, cmd.Stderr = logFile, logFile
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -157,15 +167,27 @@ func killCampaign1202UncommittedWriter(t *testing.T, s *Store, path, id string) 
 	deadline := time.Now().Add(12 * time.Second)
 	var raw []byte
 	for time.Now().Before(deadline) {
-		var err error
-		raw, err = os.ReadFile(marker)
-		if err == nil {
+		var readErr error
+		raw, readErr = os.ReadFile(marker)
+		if readErr == nil && len(raw) > 0 {
 			break
+		}
+		// A child that has already exited cannot reach the checkpoint.
+		// Report its diagnostic output immediately rather than misclassifying
+		// the failure as a twelve-second scheduling timeout.
+		if signalErr := cmd.Process.Signal(syscall.Signal(0)); signalErr != nil {
+			_ = logFile.Sync()
+			output, _ := os.ReadFile(childLog)
+			t.Fatalf("writer exited before uncommitted checkpoint: signal=%v marker=%v output=%q", signalErr, readErr, string(output))
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	if len(raw) == 0 {
-		t.Fatal("writer never reached uncommitted checkpoint")
+		// Preserve the original failure and surface the child test diagnostics.
+		// A child may have failed before creating the marker (schema, fence, SQL).
+		_ = logFile.Sync()
+		output, _ := os.ReadFile(childLog)
+		t.Fatalf("writer never reached uncommitted checkpoint (child pid=%d, output=%q)", cmd.Process.Pid, string(output))
 	}
 	generation, err := strconv.ParseInt(string(raw), 10, 64)
 	if err != nil {

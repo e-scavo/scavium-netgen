@@ -1,11 +1,15 @@
 package sqlite
 
 import (
+	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"math"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
@@ -66,6 +70,7 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 		return result, fmt.Errorf("fenced recovery preflight: %w", err)
 	}
 	seen := make(map[string]struct{}, len(attempts))
+	resolvedProofs := make(map[string]int64, len(attempts))
 	for _, attempt := range attempts {
 		if attempt.ClaimID == "" {
 			return result, errors.New("empty claim identity in signed journal")
@@ -102,6 +107,12 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 			result.Unresolved = result.Inspected - result.Resolved
 			return result, err
 		}
+		// Iter1307: a successful observation call must return a durable,
+		// claim-bound observation. Never dereference or resolve absent evidence.
+		if observationID <= 0 || validateBatchObservation1322(inspected, attempt) != nil {
+			result.Unresolved = result.Inspected - result.Resolved
+			return result, fmt.Errorf("invalid recorded observation for claim %q", attempt.ClaimID)
+		}
 		if !inspected.Chain.ReceiptFound || !inspected.Chain.Confirmed || inspected.Chain.Reverted || inspected.Chain.Confirmations < minConfirmations {
 			result.Unresolved++
 			continue
@@ -117,14 +128,79 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 			return result, fmt.Errorf("resolve claim %q: %w", attempt.ClaimID, err)
 		}
 		result.Resolved++
+		resolvedProofs[attempt.ClaimID] = observationID
 	}
 	// Iter364: even an empty batch or a final unresolved receipt must not
 	// report success after the operator lease was lost during RPC activity.
 	if err := ctx.Err(); err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
 		return result, err
 	}
 	if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
 		return result, fmt.Errorf("fenced reconciliation lease lost at completion: %w", err)
+	}
+	// Iter1330: the last RPC can mutate the journal after the per-claim
+	// preflight. Even a wholly unresolved batch must not report a clean
+	// snapshot when the signed inventory changed during that final RPC.
+	remaining, err := s.listUnresolvedSignedAttemptsLimited323(ctx, maxClaims+1)
+	if err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
+		return result, fmt.Errorf("fenced recovery final journal read: %w", err)
+	}
+	if len(remaining) != result.Unresolved {
+		result.Unresolved = result.Inspected - result.Resolved
+		return result, errors.New("fenced recovery final journal cardinality changed")
+	}
+	original := make(map[string]UnresolvedSignedAttempt, len(attempts))
+	for _, attempt := range attempts {
+		original[attempt.ClaimID] = attempt
+	}
+	// Iter1375: the final unresolved journal must be a set, not merely a
+	// sequence with the expected length. A duplicate claim can otherwise
+	// hide a missing unresolved claim while passing the cardinality check.
+	remainingSeen := make(map[string]struct{}, len(remaining))
+	for _, attempt := range remaining {
+		if attempt.ClaimID == "" {
+			result.Unresolved = result.Inspected - result.Resolved
+			return result, errors.New("empty claim in final signed journal")
+		}
+		if _, duplicate := remainingSeen[attempt.ClaimID]; duplicate {
+			result.Unresolved = result.Inspected - result.Resolved
+			return result, fmt.Errorf("duplicate claim %q in final signed journal", attempt.ClaimID)
+		}
+		remainingSeen[attempt.ClaimID] = struct{}{}
+	}
+	for _, attempt := range remaining {
+		before, exists := original[attempt.ClaimID]
+		if !exists || before.Hash != attempt.Hash || before.Nonce != attempt.Nonce ||
+			before.Sender != attempt.Sender || before.ChainID != attempt.ChainID ||
+			!before.PreparedAt.Equal(attempt.PreparedAt) || !bytes.Equal(before.Signed, attempt.Signed) {
+			result.Unresolved = result.Inspected - result.Resolved
+			return result, errors.New("fenced recovery final signed journal identity changed")
+		}
+	}
+	if err := s.validateExclusiveRecoverySnapshot336(ctx, remaining); err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
+		return result, fmt.Errorf("fenced recovery snapshot changed at completion: %w", err)
+	}
+	// Iter1353: a resolved claim disappearing from the pending journal is not
+	// sufficient evidence of a successful payout. Require its exact durable
+	// confirmation proof and terminal request state before reporting success.
+	if err := s.validateResolvedBatchProofs1372(ctx, token, resolvedProofs, minConfirmations); err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
+		return result, fmt.Errorf("fenced recovery final confirmation proofs: %w", err)
+	}
+	// Iter1331: final snapshot validation opens its own SQLite read transaction.
+	// A lease can be revoked or expire while that transaction runs; do not
+	// report operator success without checking the authority once more.
+	if err := ctx.Err(); err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
+		return result, err
+	}
+	if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
+		return result, fmt.Errorf("fenced reconciliation lease lost after final snapshot: %w", err)
 	}
 	return result, nil
 }
@@ -150,4 +226,301 @@ func (s *Store) validateReconciliationFenceRead321(ctx context.Context, token Re
 	}
 	defer tx.Rollback()
 	return ValidateReconciliationFenceTx(ctx, tx, token)
+}
+
+// validateBatchObservation1322 binds every durable diagnostic to the exact
+// signed attempt in the batch snapshot. This check also applies when the RPC
+// reports no receipt: unresolved evidence must never be silently attributed
+// to a different transaction or network.
+func validateBatchObservation1322(report *SendingRPCInspection, attempt UnresolvedSignedAttempt) error {
+	if err := validateRecordedInspection1310(report); err != nil {
+		return err
+	}
+	if report.ClaimID != attempt.ClaimID || report.Evidence.ClaimID != attempt.ClaimID ||
+		report.Evidence.UnresolvedAttempt == nil || report.Chain.Hash != attempt.Hash ||
+		common.HexToHash(report.Evidence.UnresolvedAttempt.TxHash) != attempt.Hash ||
+		report.Evidence.UnresolvedAttempt.TxHash != attempt.Hash.Hex() {
+		return errors.New("batch observation does not match signed claim and transaction")
+	}
+	// Iter1323: require the sender, nonce and chain ID to match the immutable
+	// signed batch snapshot, including for unmined/reverted observations.
+	ref := report.Evidence.UnresolvedAttempt
+	if ref.SenderAddress != attempt.Sender.Hex() || ref.Nonce < 0 ||
+		uint64(ref.Nonce) != attempt.Nonce || ref.ChainID != attempt.ChainID ||
+		ref.PreparedAt.IsZero() ||
+		(attempt.PreparedAt.IsZero() || !ref.PreparedAt.Equal(attempt.PreparedAt)) {
+		return errors.New("batch observation does not match signed sender or network")
+	}
+	return nil
+}
+
+// validateResolvedBatchProofs1354 checks the committed state of each payout
+// resolved by this batch. It rejects deleted, substituted, duplicate or
+// mismatched proofs; it never changes the database or rebroadcasts payments.
+// validateResolvedBatchProofs1354 retains the historical one-confirmation
+// contract for direct diagnostic callers. Production batch recovery must use
+// validateResolvedBatchProofs1372 with its actual finality threshold.
+func (s *Store) validateResolvedBatchProofs1354(ctx context.Context, token ReconciliationFence, proofs map[string]int64) error {
+	return s.validateResolvedBatchProofs1372(ctx, token, proofs, 1)
+}
+
+// Iter1372: finality is part of the durable success contract. The final
+// certification must not accept a proof whose recorded confirmation depth
+// was reduced after the RPC inspection and before the batch returned.
+func (s *Store) validateResolvedBatchProofs1372(ctx context.Context, token ReconciliationFence, proofs map[string]int64, minConfirmations uint64) error {
+	if minConfirmations == 0 || minConfirmations > math.MaxInt64 {
+		return errors.New("invalid final confirmation depth")
+	}
+	if s == nil || s.db == nil || ctx == nil {
+		return errors.New("confirmation proof validation requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
+		return errors.New("invalid confirmation proof fence")
+	}
+	// Iter1359: inspect all proofs and the operator fence in one SQLite read
+	// transaction. Independent SELECTs could otherwise observe different
+	// committed generations while another process revokes the lease or
+	// changes confirmation evidence between claims.
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := ValidateReconciliationFenceTx(ctx, tx, token); err != nil {
+		return fmt.Errorf("confirmation proof lease changed: %w", err)
+	}
+	// Iter1376: the same persisted RPC observation cannot certify two
+	// different claims in a single batch. Reject aliased proof identifiers
+	// before issuing any SQL, independently of database constraints.
+	proofObservations := make(map[int64]string, len(proofs))
+	for claimID, observationID := range proofs {
+		if previous, exists := proofObservations[observationID]; exists && previous != claimID {
+			return fmt.Errorf("observation %d reused by claims %q and %q", observationID, previous, claimID)
+		}
+		proofObservations[observationID] = claimID
+		if claimID == "" || observationID <= 0 {
+			return errors.New("invalid resolved proof identity")
+		}
+	}
+	// Iter1454-1455: the final proof/fence snapshot must reject global
+	// ownership ambiguity, not only conflicts involving the claim being
+	// certified. A historical duplicate elsewhere in either ledger makes
+	// the payout inventory non-authoritative. These are authorization-only
+	// checks; diagnostic readers intentionally remain unchanged.
+	var conflicting int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions a
+		JOIN transactions b ON a.rowid < b.rowid
+		WHERE lower(CAST(a.tx_hash AS TEXT))=lower(CAST(b.tx_hash AS TEXT))
+		AND CAST(a.request_id AS TEXT)<>CAST(b.request_id AS TEXT)`).Scan(&conflicting); err != nil {
+		return fmt.Errorf("inspect historical transfer ownership: %w", err)
+	}
+	if conflicting != 0 {
+		return errors.New("ambiguous historical transfer hash ownership")
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions t
+		JOIN signed_transaction_attempts a
+		ON lower(CAST(t.tx_hash AS TEXT))=lower(CAST(a.tx_hash AS TEXT))
+		WHERE CAST(t.request_id AS TEXT)<>CAST(a.claim_id AS TEXT)`).Scan(&conflicting); err != nil {
+		return fmt.Errorf("inspect cross-ledger ownership: %w", err)
+	}
+	if conflicting != 0 {
+		return errors.New("ambiguous historical cross-ledger hash ownership")
+	}
+	for claimID, observationID := range proofs {
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_confirmations p
+			JOIN requests r ON r.id=p.claim_id
+			JOIN reconciliation_observations o ON o.id=p.observation_id
+			WHERE p.claim_id=? AND p.observation_id=? AND r.status='confirmed'
+			AND o.claim_id=p.claim_id AND o.tx_hash=p.tx_hash
+            -- Iter1366: refuse an ambiguous terminal inventory. EXISTS alone
+            -- could certify one valid row while another payout row for the
+            -- same request remained pending or had a different hash.
+            AND (SELECT COUNT(*) FROM transactions t2 WHERE t2.request_id=p.claim_id)=1
+            -- Iter1367: likewise reject multiple signed journal rows for one
+            -- claim even when one of them happens to match the proof.
+            AND (SELECT COUNT(*) FROM signed_transaction_attempts a2 WHERE a2.claim_id=p.claim_id)=1
+            -- Iter1430: a confirmation must not certify a transfer whose
+            -- signed EVM identity is also assigned to another claim. Keep
+            -- diagnostic readers permissive; only durable authorization
+            -- rejects a reused hash or a competing chain/sender/nonce.
+            -- Compare storage classes explicitly to avoid SQLite affinity
+            -- coercion hiding a conflicting historical row.
+            AND NOT EXISTS (
+              SELECT 1 FROM signed_transaction_attempts own
+              JOIN signed_transaction_attempts other ON other.claim_id!=own.claim_id
+              WHERE own.claim_id=p.claim_id
+                AND typeof(own.claim_id)='text'
+                AND typeof(other.claim_id)='text'
+                AND (
+                  (typeof(own.tx_hash)='text' AND typeof(other.tx_hash)='text'
+                   AND lower(own.tx_hash)=lower(other.tx_hash))
+                  OR (typeof(own.chain_id)='integer' AND typeof(other.chain_id)='integer'
+                      AND typeof(own.sender_address)='text' AND typeof(other.sender_address)='text'
+                      AND typeof(own.nonce)='integer' AND typeof(other.nonce)='integer'
+                      AND own.chain_id=other.chain_id
+                      AND lower(own.sender_address)=lower(other.sender_address)
+                      AND own.nonce=other.nonce)
+                ))
+            -- Iter1452: an otherwise valid confirmation must not certify a
+            -- payout whose EVM hash is attributed to a second claim in the
+            -- historical transfer ledger. The preparation-time integrity
+            -- gate does not protect legacy or externally damaged evidence
+            -- that appears after the transfer was committed. Keep this
+            -- authorization check in the proof/fence snapshot, without
+            -- changing diagnostic readers.
+            AND NOT EXISTS (
+              SELECT 1 FROM transactions conflicting
+              WHERE CAST(conflicting.request_id AS TEXT)<>p.claim_id
+                AND lower(CAST(conflicting.tx_hash AS TEXT))=lower(p.tx_hash))
+            -- Iter1453: the transfer and signed journals must agree on the
+            -- claim owning the EVM hash. Reject a conflicting historical
+            -- signed attempt even if its hash differs only by case.
+            AND NOT EXISTS (
+              SELECT 1 FROM signed_transaction_attempts conflicting
+              WHERE CAST(conflicting.claim_id AS TEXT)<>p.claim_id
+                AND lower(CAST(conflicting.tx_hash AS TEXT))=lower(p.tx_hash))
+            -- Iter1368: the durable proof must not outlive a mismatched
+            -- transaction identity on the request itself.
+            AND typeof(r.id)='text' AND typeof(r.status)='text'
+            AND EXISTS (SELECT 1 FROM signed_transaction_attempts ai WHERE ai.claim_id=p.claim_id AND typeof(ai.claim_id)='text')
+            AND EXISTS (SELECT 1 FROM transactions ti WHERE ti.request_id=p.claim_id AND typeof(ti.request_id)='text')
+            -- Iter1361: a confirmed proof must still match the immutable
+            -- signed attempt, not only a mutable observation and proof pair.
+            AND EXISTS (SELECT 1 FROM signed_transaction_attempts a
+              WHERE a.claim_id=p.claim_id AND a.tx_hash=p.tx_hash
+              AND typeof(a.resolved_at)='text' AND length(a.resolved_at)>0)
+            -- Iter1362: the terminal payout row must agree with the durable
+            -- proof; a confirmed request alone cannot certify its transfer.
+            AND EXISTS (SELECT 1 FROM transactions t WHERE t.request_id=p.claim_id
+              AND t.tx_hash=p.tx_hash AND t.status='confirmed'
+              -- Iter1365: SQLite's dynamic affinity must not allow a forged
+              -- terminal row with coerced numeric or textual metadata.
+              AND typeof(t.tx_hash)='text' AND typeof(t.status)='text'
+              AND typeof(t.block_number)='integer' AND typeof(t.gas_used)='integer'
+              AND t.block_number=p.block_number AND t.gas_used=p.gas_used)
+            -- Iter1356: the original observation must itself prove a successful
+            -- receipt; a substituted pending/reverted observation is not proof.
+            AND typeof(o.receipt_found)='integer' AND o.receipt_found=1
+            AND typeof(o.confirmed)='integer' AND o.confirmed=1
+            AND typeof(o.reverted)='integer' AND o.reverted=0
+            -- Iter1357: the persisted fence and observation identities must be
+            -- structurally sound, not just SQLite-coercible equalities.
+            AND typeof(p.claim_id)='text' AND typeof(p.observation_id)='integer'
+            AND typeof(p.fence_generation)='integer' AND p.fence_generation>0
+            AND typeof(p.fence_owner)='text' AND length(p.fence_owner)>0
+            AND typeof(o.claim_id)='text' AND typeof(o.tx_hash)='text'
+            AND typeof(o.fence_generation)='integer' AND o.fence_generation>0
+            AND typeof(o.fence_owner)='text' AND length(o.fence_owner)>0
+            -- Iter1358: a proof must have a durable, non-empty completion
+            -- timestamp; empty or non-text audit timestamps are not evidence.
+            AND typeof(p.resolved_at)='text' AND length(trim(p.resolved_at))>0
+            -- Iter1369: require canonical full-width EVM hashes. SQLite text
+            -- equality alone permits identical forged non-hash identifiers.
+            AND length(p.tx_hash)=66 AND substr(p.tx_hash,1,2)='0x'
+            AND length(p.block_hash)=66 AND substr(p.block_hash,1,2)='0x'
+            AND length(o.tx_hash)=66 AND substr(o.tx_hash,1,2)='0x'
+            -- Iter1371: length and prefix alone do not establish an EVM hash.
+            -- Reject non-hexadecimal characters even when all three persisted
+            -- identities agree textually; malformed hashes cannot certify funds.
+            AND substr(p.tx_hash,3) NOT GLOB '*[^0-9a-fA-F]*'
+            AND substr(p.block_hash,3) NOT GLOB '*[^0-9a-fA-F]*'
+            AND substr(o.tx_hash,3) NOT GLOB '*[^0-9a-fA-F]*'
+            -- Iter1372: the terminal observation and confirmation must have
+            -- the same exact claim and transaction identity as the persisted
+            -- payout. A matching proof hash alone is not sufficient when a
+            -- second durable observation has been substituted.
+            AND typeof(p.tx_hash)='text' AND typeof(p.block_hash)='text'
+            AND o.tx_hash=p.tx_hash AND o.claim_id=p.claim_id
+            -- Iter1373: a durable confirmation is never authoritative if
+            -- its observation belongs to a different operator lease, even
+            -- when the same transaction hash was observed by both owners.
+            AND o.fence_generation=p.fence_generation
+            AND o.fence_owner=p.fence_owner
+            -- Iter1374: reject structurally invalid or whitespace-only
+            -- claim identifiers and audit owners, not only empty strings.
+            AND length(trim(p.claim_id))>0
+            AND length(trim(p.fence_owner))>0
+            AND length(trim(o.fence_owner))>0
+            -- Iter1370: reject missing signed-attempt audit chronology and
+            -- terminal rows whose timestamps are not meaningful text.
+            AND EXISTS (SELECT 1 FROM signed_transaction_attempts a3
+              WHERE a3.claim_id=p.claim_id AND typeof(a3.resolved_at)='text'
+              AND length(trim(a3.resolved_at))>0)
+            AND EXISTS (SELECT 1 FROM transactions t3
+              WHERE t3.request_id=p.claim_id AND typeof(t3.created_at)='text'
+              AND length(trim(t3.created_at))>0 AND typeof(t3.updated_at)='text'
+              AND length(trim(t3.updated_at))>0)
+            -- Iter1364: an observation without an audit timestamp cannot
+            -- serve as the recorded source of a terminal confirmation.
+            AND typeof(o.observed_at)='text' AND length(trim(o.observed_at))>0
+			AND o.fence_generation=p.fence_generation AND o.fence_owner=p.fence_owner
+			AND p.fence_generation=? AND p.fence_owner=?
+			AND typeof(p.tx_hash)='text' AND typeof(p.block_hash)='text'
+			AND typeof(p.block_number)='integer' AND p.block_number>0
+			AND typeof(p.gas_used)='integer' AND p.gas_used>=21000
+			AND typeof(p.confirmations)='integer' AND p.confirmations>=?
+			AND p.block_hash!=? AND p.tx_hash!=?`, claimID, observationID, token.Generation, token.Owner, minConfirmations, (common.Hash{}).Hex(), (common.Hash{}).Hex()).Scan(&n); err != nil {
+			return err
+		}
+		if n != 1 {
+			return fmt.Errorf("missing or inconsistent committed confirmation for claim %q", claimID)
+		}
+		// Iter1380: non-empty SQLite TEXT is not necessarily a timestamp.
+		// Reject malformed audit chronology before reporting a durable payout;
+		// all reads remain inside the same proof/fence snapshot transaction.
+		var resolvedAt, observedAt, signedResolvedAt, createdAt, updatedAt, preparedAt string
+		if err := tx.QueryRowContext(ctx, `SELECT p.resolved_at,o.observed_at,a.resolved_at,t.created_at,t.updated_at,a.prepared_at
+			FROM reconciliation_confirmations p
+			JOIN reconciliation_observations o ON o.id=p.observation_id
+			JOIN signed_transaction_attempts a ON a.claim_id=p.claim_id
+			JOIN transactions t ON t.request_id=p.claim_id
+			WHERE p.claim_id=? AND p.observation_id=?`, claimID, observationID).
+			Scan(&resolvedAt, &observedAt, &signedResolvedAt, &createdAt, &updatedAt, &preparedAt); err != nil {
+			return fmt.Errorf("confirmation audit chronology for claim %q: %w", claimID, err)
+		}
+		var auditTimes [5]time.Time
+		for i, timestamp := range []string{resolvedAt, observedAt, signedResolvedAt, createdAt, updatedAt} {
+			parsed, err := time.Parse(time.RFC3339Nano, timestamp)
+			if err != nil || parsed.IsZero() {
+				return fmt.Errorf("invalid confirmation audit timestamp for claim %q", claimID)
+			}
+			auditTimes[i] = parsed
+		}
+		// Iter1381: audit rows must preserve their causal order. An earlier
+		// resolution than its RPC observation, or an update predating creation,
+		// cannot be used to certify a completed transfer.
+		// Iter1393: preparation of the signed EVM payload must precede the
+		// observation that claims to have inspected it. The proof reader checks
+		// this too, but a batch certificate must independently enforce it.
+		preparedTime, preparedErr := time.Parse(time.RFC3339Nano, preparedAt)
+		if preparedErr != nil || preparedTime.IsZero() || preparedTime.After(auditTimes[1]) {
+			return fmt.Errorf("invalid signed preparation chronology for claim %q", claimID)
+		}
+		// Iter1392: the historical reader already rejects future-dated audit
+		// rows, but the batch completion path must enforce the same invariant.
+		// Use one reference instant per batch certification so a writer cannot
+		// fabricate a future completion or observation timestamp.
+		certificationNow := time.Now().UTC()
+		for _, auditTime := range append(auditTimes[:], preparedTime) {
+			if auditTime.After(certificationNow) {
+				return fmt.Errorf("future-dated confirmation audit for claim %q", claimID)
+			}
+		}
+		if auditTimes[0].Before(auditTimes[1]) || auditTimes[2].Before(auditTimes[1]) || auditTimes[4].Before(auditTimes[3]) {
+			return fmt.Errorf("inconsistent confirmation audit chronology for claim %q", claimID)
+		}
+	}
+	// Iter1360: the read transaction may span many claims. A lease that
+	// expires during proof inspection cannot authorize a successful return.
+	if err := ValidateReconciliationFenceTx(ctx, tx, token); err != nil {
+		return fmt.Errorf("confirmation proof lease expired during inspection: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

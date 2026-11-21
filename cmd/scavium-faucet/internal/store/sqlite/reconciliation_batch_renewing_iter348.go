@@ -83,15 +83,17 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 	// Iter424: a preflight must validate the complete durable inventory under
 	// the acquired fence before allowing reconciliation to mutate any claim.
 	// The public 348 API retains its existing behavior.
-	if check != nil {
-		if inspectErr := s.inspectRecoveryPreflightInventory424(runCtx); inspectErr != nil {
-			err = fmt.Errorf("renewing reconciliation initial inspection: %w", inspectErr)
-		}
+	// Iter1418: the public renewing operator must not bypass the durable
+	// inventory preflight merely because it has no optional final callback.
+	// Resolved historical nonce collisions are outside the bounded pending
+	// batch and must still block every operator recovery mode.
+	if inspectErr := s.inspectRecoveryPreflightInventory424(runCtx); inspectErr != nil {
+		err = fmt.Errorf("renewing reconciliation initial inspection: %w", inspectErr)
 	}
 	// Iter426: the initial inventory may require several SQLite reads. Verify
 	// ownership again before issuing any canonical RPC observations; a lease
 	// that expired during inspection must not start a reconciliation batch.
-	if err == nil && check != nil {
+	if err == nil {
 		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
 			err = fmt.Errorf("renewing reconciliation fence lost during initial inspection: %w", fenceErr)
 		}
@@ -102,7 +104,33 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 	if err == nil {
 		summary, err = s.ReconcileConfirmedSignedTransactionsFenced(runCtx, client, minConfirmations, *token, maxClaims)
 	}
-	if err == nil && check != nil && runCtx.Err() == nil {
+	// Iter1427: verify the heartbeat still owns this generation before the
+	// potentially lengthy postflight scan. A stale operator must not spend
+	// additional time inspecting history under a lease it no longer owns.
+	if err == nil {
+		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
+			err = fmt.Errorf("renewing reconciliation lease lost before postflight: %w", fenceErr)
+		}
+	}
+	// Iter1420: always re-inspect the persisted inventory after the bounded
+	// batch, even for direct public API callers without an optional callback.
+	// The heartbeat continues during this read and the fence is checked again.
+	if err == nil {
+		if postErr := s.inspectRecoveryPreflightInventory424(runCtx); postErr != nil {
+			err = fmt.Errorf("renewing reconciliation inventory postflight: %w", postErr)
+		}
+	}
+	if err == nil {
+		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
+			err = fmt.Errorf("renewing reconciliation lease lost after postflight: %w", fenceErr)
+		}
+	}
+	// Iter1423: a cancelled heartbeat context must not silently skip the
+	// mandatory final callback and turn the pass into a success.
+	if err == nil && runCtx.Err() != nil {
+		err = runCtx.Err()
+	}
+	if err == nil && check != nil {
 		if checkErr := check(runCtx); checkErr != nil {
 			err = fmt.Errorf("renewing reconciliation final inspection: %w", checkErr)
 		}
@@ -112,6 +140,20 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 	if err == nil && check != nil {
 		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
 			err = fmt.Errorf("renewing reconciliation fence lost during final inspection: %w", fenceErr)
+		}
+	}
+	// Iter1424: the optional final callback is allowed to run arbitrary
+	// read-only checks, but a concurrent SQLite writer can change durable
+	// history while that callback runs. Re-inspect the complete inventory
+	// after it returns; a valid lease alone cannot certify the snapshot.
+	if err == nil && check != nil {
+		if postErr := s.inspectRecoveryPreflightInventory424(runCtx); postErr != nil {
+			err = fmt.Errorf("renewing reconciliation inventory changed during final inspection: %w", postErr)
+		}
+	}
+	if err == nil && check != nil {
+		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
+			err = fmt.Errorf("renewing reconciliation lease lost after final inventory recheck: %w", fenceErr)
 		}
 	}
 	// Iter381: stop heartbeat and join it before releasing the lease.

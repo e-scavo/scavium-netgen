@@ -3,9 +3,10 @@ package chain
 import (
 	"context"
 	"errors"
-	"github.com/ethereum/go-ethereum/core/types"
 	"strings"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 // Iter700: a canonical receipt with fewer confirmations is evidence of mining,
@@ -18,7 +19,7 @@ func TestRecovery702CanonicalPendingDepth(t *testing.T) {
 	if err != nil || !out.ReceiptFound || out.Confirmed || out.Reverted || out.Confirmations != 1 {
 		t.Fatalf("pending canonical evidence: %+v, %v", out, err)
 	}
-	if c.receiptCalls != 2 || c.headerCalls != 2 || c.headCalls != 2 {
+	if c.receiptCalls != 2 || c.headerCalls != 3 || c.headCalls != 2 {
 		t.Fatalf("canonical evidence was not rechecked: %d/%d/%d", c.receiptCalls, c.headerCalls, c.headCalls)
 	}
 }

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-: "${GOMODCACHE:=/mnt/data/scavium-depcache}"
+: "${GOMODCACHE:=${HOME}/.cache/scavium-go-mod}"
 export GOMODCACHE
 printf '%s\n' '=== Iter1224-1225 chronology, 30 repeats ==='
 go test -count=30 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestRecovery122[45]'

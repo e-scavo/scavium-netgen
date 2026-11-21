@@ -13,7 +13,8 @@ import (
 func TestInMemoryAdminPaginationBoundariesIter37(t *testing.T) {
 	s := NewInMemoryAdminService()
 	s.AddClaim(domain.Claim{ID: "one"})
-	s.campaigns["one"] = domain.Campaign{ID: "one"}
+	owner := common.HexToAddress("0x0000000000000000000000000000000000000123")
+	s.campaigns["one"] = domain.Campaign{ID: "one", OwnerAddress: owner}
 	s.tokenRegistrations["one"] = domain.FaucetTokenRegistration{ID: "one"}
 	ctx := context.Background()
 	for _, offset := range []int{-1, 0, 1, math.MaxInt - 1, math.MaxInt} {
@@ -29,7 +30,7 @@ func TestInMemoryAdminPaginationBoundariesIter37(t *testing.T) {
 		if err != nil {
 			t.Fatalf("registrations offset %d: %v", offset, err)
 		}
-		owners, err := s.ListOwnerCampaigns(ctx, common.Address{}, 500, offset)
+		owners, err := s.ListOwnerCampaigns(ctx, owner, 500, offset)
 		if err != nil {
 			t.Fatalf("owner campaigns offset %d: %v", offset, err)
 		}

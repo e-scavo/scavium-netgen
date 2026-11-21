@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"strings"
 	"time"
@@ -45,7 +46,7 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 		return err
 	}
 	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
-	if id == "" || actor == "" || invalidActivationRPC984(rpc) || chainID <= 0 || confirmations == 0 {
+	if id == "" || actor == "" || invalidActivationRPC984(rpc) || chainID <= 0 || confirmations == 0 || confirmations > math.MaxInt64 {
 		return errors.New("missing activation inputs")
 	}
 	token, err := s.GetFaucetToken(ctx, id)
@@ -84,7 +85,8 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 	if err := validateActivationEvidence(ctx, evidence); err != nil {
 		return err
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 1, updated_at = ? WHERE id = ? AND enabled = 0 AND updated_at = ? AND amount_wei = ? AND daily_budget_wei = ? AND source = ? AND metadata = ? AND token_type = 'erc20' AND lower(token_address) = lower(?) AND lower(owner_address) = lower(?) AND symbol = ? AND name = ? AND decimals = ? AND EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(owner_address) = lower(?) AND lower(token_address) = lower(?) AND token_type = faucet_tokens.token_type AND symbol = faucet_tokens.symbol AND name = faucet_tokens.name AND decimals = faucet_tokens.decimals AND amount_wei = faucet_tokens.amount_wei AND daily_budget_wei = faucet_tokens.daily_budget_wei) AND NOT EXISTS (SELECT 1 FROM token_registrations conflicting WHERE conflicting.token_id = faucet_tokens.id AND conflicting.status = 'approved' AND (lower(conflicting.owner_address) != lower(faucet_tokens.owner_address) OR lower(conflicting.token_address) != lower(faucet_tokens.token_address) OR conflicting.token_type != faucet_tokens.token_type OR conflicting.symbol != faucet_tokens.symbol OR conflicting.name != faucet_tokens.name OR conflicting.decimals != faucet_tokens.decimals OR conflicting.amount_wei != faucet_tokens.amount_wei OR conflicting.daily_budget_wei != faucet_tokens.daily_budget_wei))`, formatTime(time.Now().UTC()), id, formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.OwnerAddress.Hex(), token.Address.Hex())
+	activationAt := formatTime(time.Now().UTC())
+	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 1, updated_at = ? WHERE id = ? AND enabled = 0 AND updated_at = ? AND amount_wei = ? AND daily_budget_wei = ? AND source = ? AND metadata = ? AND token_type = 'erc20' AND lower(token_address) = lower(?) AND lower(owner_address) = lower(?) AND symbol = ? AND name = ? AND decimals = ? AND EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(owner_address) = lower(?) AND lower(token_address) = lower(?) AND token_type = faucet_tokens.token_type AND symbol = faucet_tokens.symbol AND name = faucet_tokens.name AND decimals = faucet_tokens.decimals AND amount_wei = faucet_tokens.amount_wei AND daily_budget_wei = faucet_tokens.daily_budget_wei) AND NOT EXISTS (SELECT 1 FROM token_registrations conflicting WHERE conflicting.token_id = faucet_tokens.id AND conflicting.status = 'approved' AND (lower(conflicting.owner_address) != lower(faucet_tokens.owner_address) OR lower(conflicting.token_address) != lower(faucet_tokens.token_address) OR conflicting.token_type != faucet_tokens.token_type OR conflicting.symbol != faucet_tokens.symbol OR conflicting.name != faucet_tokens.name OR conflicting.decimals != faucet_tokens.decimals OR conflicting.amount_wei != faucet_tokens.amount_wei OR conflicting.daily_budget_wei != faucet_tokens.daily_budget_wei))`, activationAt, id, formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.OwnerAddress.Hex(), token.Address.Hex())
 	if err != nil {
 		return err
 	}
@@ -96,7 +98,7 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 		return errors.New("token changed or is not eligible for verified activation")
 	}
 	detail := fmt.Sprintf("chain=%d block=%d block_hash=%s contract=%s signer=%s mechanism=%s name=%q symbol=%q decimals=%d verified_at=%s", evidence.ChainID, evidence.Block, evidence.BlockHash.Hex(), evidence.Contract.Hex(), evidence.Signer.Hex(), evidence.Mechanism, evidence.Name, evidence.Symbol, evidence.Decimals, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_enable_authority_revalidated", actor, id, detail, formatTime(time.Now().UTC()))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_enable_authority_revalidated", actor, id, detail, activationAt)
 	if err != nil {
 		return fmt.Errorf("activation audit: %w", err)
 	}
@@ -122,7 +124,7 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 		return err
 	}
 	campaignID, actor = strings.TrimSpace(campaignID), strings.TrimSpace(actor)
-	if campaignID == "" || actor == "" || invalidActivationRPC984(rpc) || chainID <= 0 || confirmations == 0 {
+	if campaignID == "" || actor == "" || invalidActivationRPC984(rpc) || chainID <= 0 || confirmations == 0 || confirmations > math.MaxInt64 {
 		return errors.New("missing campaign activation inputs")
 	}
 	campaign, err := s.GetCampaign(ctx, campaignID)
@@ -141,6 +143,11 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 	}
 	if !token.Enabled || token.Address == (common.Address{}) || token.OwnerAddress == (common.Address{}) {
 		return errors.New("token is not eligible for campaign activation")
+	}
+	// Owner-bound campaigns must never be activated using authority for a
+	// different token owner, including after ownership changes in the catalog.
+	if campaign.OwnerAddress != (common.Address{}) && campaign.OwnerAddress != token.OwnerAddress {
+		return errors.New("campaign owner does not match token authority")
 	}
 	evidence, err := chain.VerifyERC20Authority(ctx, rpc, chainID, token.Address, token.OwnerAddress, confirmations, role)
 	if err != nil {
@@ -171,7 +178,10 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 	if err := validateActivationEvidence(ctx, evidence); err != nil {
 		return err
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 1, updated_at = ? WHERE id = ? AND token_id = ? AND enabled = 0 AND updated_at = ? AND name = ? AND scope = ? AND budget_wei = ? AND owner_address = ? AND starts_at IS ? AND ends_at IS ? AND (ends_at IS NULL OR julianday(ends_at) > julianday(?)) AND (starts_at IS NULL OR ends_at IS NULL OR julianday(starts_at) < julianday(ends_at)) AND EXISTS (SELECT 1 FROM faucet_tokens t JOIN token_registrations r ON r.token_id = t.id WHERE t.id = campaigns.token_id AND t.enabled = 1 AND t.updated_at = ? AND t.amount_wei = ? AND t.daily_budget_wei = ? AND t.source = ? AND t.metadata = ? AND t.token_type = 'erc20' AND lower(t.token_address) = lower(?) AND lower(t.owner_address) = lower(?) AND t.symbol = ? AND t.name = ? AND t.decimals = ? AND r.status = 'approved' AND r.reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(r.token_address) = lower(?) AND lower(r.owner_address) = lower(?) AND r.token_type = t.token_type AND r.symbol = t.symbol AND r.name = t.name AND r.decimals = t.decimals AND r.amount_wei = t.amount_wei AND r.daily_budget_wei = t.daily_budget_wei) AND NOT EXISTS (SELECT 1 FROM token_registrations conflicting JOIN faucet_tokens approved_token ON approved_token.id = conflicting.token_id WHERE conflicting.token_id = campaigns.token_id AND conflicting.status = 'approved' AND (lower(conflicting.owner_address) != lower(approved_token.owner_address) OR lower(conflicting.token_address) != lower(approved_token.token_address) OR conflicting.token_type != approved_token.token_type OR conflicting.symbol != approved_token.symbol OR conflicting.name != approved_token.name OR conflicting.decimals != approved_token.decimals OR conflicting.amount_wei != approved_token.amount_wei OR conflicting.daily_budget_wei != approved_token.daily_budget_wei))`, formatTime(time.Now().UTC()), campaignID, campaign.TokenID, formatTime(campaign.UpdatedAt), campaign.Name, string(campaign.Scope), bigString(campaign.BudgetWei), tokenAddressHex(campaign.OwnerAddress), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), formatTime(time.Now().UTC()), formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.Address.Hex(), token.OwnerAddress.Hex())
+	// Iter1407: the authority grant and its audit must identify the same
+	// server-side mutation instant inside this atomic transaction.
+	activationAt := formatTime(time.Now().UTC())
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 1, updated_at = ? WHERE id = ? AND token_id = ? AND enabled = 0 AND updated_at = ? AND name = ? AND scope = ? AND budget_wei = ? AND owner_address = ? AND (owner_address = '' OR lower(owner_address) = lower(?)) AND starts_at IS ? AND ends_at IS ? AND (ends_at IS NULL OR julianday(ends_at) > julianday(?)) AND (starts_at IS NULL OR ends_at IS NULL OR julianday(starts_at) < julianday(ends_at)) AND EXISTS (SELECT 1 FROM faucet_tokens t JOIN token_registrations r ON r.token_id = t.id WHERE t.id = campaigns.token_id AND t.enabled = 1 AND t.updated_at = ? AND t.amount_wei = ? AND t.daily_budget_wei = ? AND t.source = ? AND t.metadata = ? AND t.token_type = 'erc20' AND lower(t.token_address) = lower(?) AND lower(t.owner_address) = lower(?) AND t.symbol = ? AND t.name = ? AND t.decimals = ? AND r.status = 'approved' AND r.reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(r.token_address) = lower(?) AND lower(r.owner_address) = lower(?) AND r.token_type = t.token_type AND r.symbol = t.symbol AND r.name = t.name AND r.decimals = t.decimals AND r.amount_wei = t.amount_wei AND r.daily_budget_wei = t.daily_budget_wei) AND NOT EXISTS (SELECT 1 FROM token_registrations conflicting JOIN faucet_tokens approved_token ON approved_token.id = conflicting.token_id WHERE conflicting.token_id = campaigns.token_id AND conflicting.status = 'approved' AND (lower(conflicting.owner_address) != lower(approved_token.owner_address) OR lower(conflicting.token_address) != lower(approved_token.token_address) OR conflicting.token_type != approved_token.token_type OR conflicting.symbol != approved_token.symbol OR conflicting.name != approved_token.name OR conflicting.decimals != approved_token.decimals OR conflicting.amount_wei != approved_token.amount_wei OR conflicting.daily_budget_wei != approved_token.daily_budget_wei))`, activationAt, campaignID, campaign.TokenID, formatTime(campaign.UpdatedAt), campaign.Name, string(campaign.Scope), bigString(campaign.BudgetWei), tokenAddressHex(campaign.OwnerAddress), token.OwnerAddress.Hex(), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), formatTime(time.Now().UTC()), formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.Address.Hex(), token.OwnerAddress.Hex())
 	if err != nil {
 		return err
 	}
@@ -183,7 +193,7 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 		return errors.New("campaign changed or is not eligible for verified activation")
 	}
 	detail := fmt.Sprintf("token=%s chain=%d block=%d block_hash=%s contract=%s signer=%s mechanism=%s verified_at=%s", token.ID, evidence.ChainID, evidence.Block, evidence.BlockHash.Hex(), evidence.Contract.Hex(), evidence.Signer.Hex(), evidence.Mechanism, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_enable_authority_revalidated", actor, campaignID, detail, formatTime(time.Now().UTC()))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_enable_authority_revalidated", actor, campaignID, detail, activationAt)
 	if err != nil {
 		return fmt.Errorf("campaign activation audit: %w", err)
 	}
@@ -272,9 +282,11 @@ func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) err
 		return err
 	}
 	defer tx.Rollback()
+	// Iter1413: token, dependent campaigns and audit share the same server timestamp.
+	disableAt := formatTime(time.Now().UTC())
 	// Only an actual enabled -> disabled transition is auditable. A repeated
 	// request must not manufacture another successful disable event.
-	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 0, updated_at = ? WHERE id = ? AND enabled = 1`, formatTime(time.Now().UTC()), id)
+	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 0, updated_at = ? WHERE id = ? AND enabled = 1`, disableAt, id)
 	if err != nil {
 		return err
 	}
@@ -287,7 +299,7 @@ func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) err
 	}
 	// An enabled campaign must never outlive the enabled token on which it
 	// depends. Keep the cascade and its audit in the same transaction.
-	campaigns, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE token_id = ? AND enabled = 1`, formatTime(time.Now().UTC()), id)
+	campaigns, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE token_id = ? AND enabled = 1`, disableAt, id)
 	if err != nil {
 		return fmt.Errorf("disable dependent campaigns: %w", err)
 	}
@@ -295,7 +307,7 @@ func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) err
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_disable", actor, id, fmt.Sprintf("dependent_campaigns_disabled=%d", disabledCampaigns), formatTime(time.Now().UTC()))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_disable", actor, id, fmt.Sprintf("dependent_campaigns_disabled=%d", disabledCampaigns), disableAt)
 	if err != nil {
 		return fmt.Errorf("token disable audit: %w", err)
 	}
@@ -320,7 +332,9 @@ func (s *Store) DisableCampaignWithAudit(ctx context.Context, id, actor string) 
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND enabled = 1`, formatTime(time.Now().UTC()), id)
+	// Iter1404: the mutation and its audit must share one server timestamp.
+	now := formatTime(time.Now().UTC())
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND enabled = 1`, now, id)
 	if err != nil {
 		return err
 	}
@@ -331,7 +345,7 @@ func (s *Store) DisableCampaignWithAudit(ctx context.Context, id, actor string) 
 	if n != 1 {
 		return ErrNotFound
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_disable", actor, id, "", formatTime(time.Now().UTC()))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_disable", actor, id, "", now)
 	if err != nil {
 		return fmt.Errorf("campaign disable audit: %w", err)
 	}
@@ -357,7 +371,9 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1`, formatTime(time.Now().UTC()), id, owner.Hex())
+	// Iter1404: the mutation and its audit must share one server timestamp.
+	now := formatTime(time.Now().UTC())
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?))`, now, id, owner.Hex(), owner.Hex())
 	if err != nil {
 		return err
 	}
@@ -368,7 +384,7 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 	if n != 1 {
 		return ErrNotFound
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_disable", actor, id, "owner_authorized", formatTime(time.Now().UTC()))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_disable", actor, id, "owner_authorized", now)
 	if err != nil {
 		return fmt.Errorf("owner campaign disable audit: %w", err)
 	}
@@ -417,6 +433,8 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 		}
 		budget = campaign.BudgetWei.String()
 	}
+	// Iter1406: use a single server timestamp for the owner mutation and audit.
+	mutationAt := formatTime(time.Now().UTC())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Campaign{}, err
@@ -424,11 +442,12 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, updated_at = ?
 		WHERE id = ? AND lower(owner_address) = lower(?)
+		AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?))
 		AND EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND lower(owner_address) = lower(?))
 		AND (? = 0 OR ? IS NULL OR julianday(?) > julianday(?))
 		AND (? IS NULL OR ? IS NULL OR julianday(?) < julianday(?))
 		AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))))`,
-		campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), formatTime(time.Now().UTC()), campaign.ID, owner.Hex(), campaign.TokenID, owner.Hex(), boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), formatTime(time.Now().UTC()), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID)
+		campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), mutationAt, campaign.ID, owner.Hex(), owner.Hex(), campaign.TokenID, owner.Hex(), boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), mutationAt, nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -439,7 +458,7 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	if n != 1 {
 		return domain.Campaign{}, ErrNotFound
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_update", actor, campaign.ID, "owner_authorized", formatTime(time.Now().UTC()))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_update", actor, campaign.ID, "owner_authorized", mutationAt)
 	if err != nil {
 		return domain.Campaign{}, fmt.Errorf("owner campaign update audit: %w", err)
 	}
@@ -482,13 +501,13 @@ func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 		}
 		budget = campaign.BudgetWei.String()
 	}
+	// Iter1400: owner-facing creation must never trust caller-supplied audit
+	// chronology. Persist server timestamps so a request cannot backdate or
+	// future-date a campaign to defeat historical ownership investigations.
+	// Update paths preserve the existing created_at in SQLite.
 	now := time.Now().UTC()
-	if campaign.CreatedAt.IsZero() {
-		campaign.CreatedAt = now
-	}
-	if campaign.UpdatedAt.IsZero() {
-		campaign.UpdatedAt = campaign.CreatedAt
-	}
+	campaign.CreatedAt = now
+	campaign.UpdatedAt = now
 	campaign.OwnerAddress = owner
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -541,13 +560,11 @@ func (s *Store) CreateInvitationCodeWithAudit(ctx context.Context, code domain.I
 	if code.Code == "" || code.CampaignID == "" || actor == "" || code.MaxUses < 0 || code.Uses < 0 || (code.MaxUses > 0 && code.Uses > code.MaxUses) {
 		return domain.InvitationCode{}, errors.New("invalid invitation inputs")
 	}
+	// Iter1401: invitation creation is an audited privileged operation.
+	// Do not accept client-supplied historical or future creation timestamps.
 	now := time.Now().UTC()
-	if code.CreatedAt.IsZero() {
-		code.CreatedAt = now
-	}
-	if code.UpdatedAt.IsZero() {
-		code.UpdatedAt = code.CreatedAt
-	}
+	code.CreatedAt = now
+	code.UpdatedAt = now
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.InvitationCode{}, err
@@ -592,9 +609,9 @@ func (s *Store) AddCampaignAllowlistEntryWithAudit(ctx context.Context, entry do
 	if entry.CampaignID == "" || entry.Address == (common.Address{}) || actor == "" {
 		return errors.New("invalid allowlist inputs")
 	}
-	if entry.CreatedAt.IsZero() {
-		entry.CreatedAt = time.Now().UTC()
-	}
+	// Iter1403: audited allowlist creation is server-timestamped even when
+	// callers supply a nonzero time; client chronology must not be trusted.
+	entry.CreatedAt = time.Now().UTC()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -609,7 +626,7 @@ func (s *Store) AddCampaignAllowlistEntryWithAudit(ctx context.Context, entry do
 		return err
 	}
 	if n == 1 {
-		_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_allowlist_add", actor, entry.CampaignID, "", formatTime(time.Now().UTC()))
+		_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_allowlist_add", actor, entry.CampaignID, "", formatTime(entry.CreatedAt))
 		if err != nil {
 			return err
 		}
@@ -792,7 +809,9 @@ func (s *Store) AdminRetryClaimWithAudit(ctx context.Context, id, actor string) 
 	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
 		return false, fmt.Errorf("audited administrative claim transition blocked: %w", err)
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = '', next_attempt_at = NULL, updated_at = ? WHERE id = ? AND (status = ? OR (status = ? AND COALESCE(TRIM(reason), '') != ?)) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC()), id, string(domain.ClaimStatusFailed), string(domain.ClaimStatusRejected), "cancelled by admin")
+	// Iter1409-1410: one server timestamp binds the claim transition to its audit.
+	now := formatTime(time.Now().UTC())
+	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = '', next_attempt_at = NULL, updated_at = ? WHERE id = ? AND (status = ? OR (status = ? AND COALESCE(TRIM(reason), '') != ?)) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)`, string(domain.ClaimStatusQueued), now, id, string(domain.ClaimStatusFailed), string(domain.ClaimStatusRejected), "cancelled by admin")
 	if err != nil {
 		return false, err
 	}
@@ -803,7 +822,7 @@ func (s *Store) AdminRetryClaimWithAudit(ctx context.Context, id, actor string) 
 	if n == 0 {
 		return false, nil
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "retry_claim", actor, id, "", formatTime(time.Now().UTC()))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "retry_claim", actor, id, "", now)
 	if err != nil {
 		return false, err
 	}
@@ -836,7 +855,9 @@ func (s *Store) AdminCancelClaimWithAudit(ctx context.Context, id, actor string)
 	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
 		return false, fmt.Errorf("audited administrative claim transition blocked: %w", err)
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = ?, next_attempt_at = NULL, updated_at = ? WHERE id = ? AND status IN (?, ?, ?, ?, ?) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)`, string(domain.ClaimStatusRejected), "cancelled by admin", formatTime(time.Now().UTC()), id, string(domain.ClaimStatusReceived), string(domain.ClaimStatusValidated), string(domain.ClaimStatusQueued), string(domain.ClaimStatusFailed), string(domain.ClaimStatusPaused))
+	// Iter1409-1410: one server timestamp binds the claim transition to its audit.
+	now := formatTime(time.Now().UTC())
+	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = ?, next_attempt_at = NULL, updated_at = ? WHERE id = ? AND status IN (?, ?, ?, ?, ?) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)`, string(domain.ClaimStatusRejected), "cancelled by admin", now, id, string(domain.ClaimStatusReceived), string(domain.ClaimStatusValidated), string(domain.ClaimStatusQueued), string(domain.ClaimStatusFailed), string(domain.ClaimStatusPaused))
 	if err != nil {
 		return false, err
 	}
@@ -847,7 +868,7 @@ func (s *Store) AdminCancelClaimWithAudit(ctx context.Context, id, actor string)
 	if n == 0 {
 		return false, nil
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "cancel_claim", actor, id, "", formatTime(time.Now().UTC()))
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "cancel_claim", actor, id, "", now)
 	if err != nil {
 		return false, err
 	}

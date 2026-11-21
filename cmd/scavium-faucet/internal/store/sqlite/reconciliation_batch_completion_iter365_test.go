@@ -23,8 +23,8 @@ func TestFencedBatch365RejectsExpiredLeaseAtCompletion(t *testing.T) {
 	if err == nil || !(strings.Contains(err.Error(), "lease lost at completion") || strings.Contains(err.Error(), "reconciliation fence expired during RPC")) {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
-	if result.Resolved != 0 {
-		t.Fatalf("unexpected confirmation: %+v", result)
+	if result.Inspected != 1 || result.Resolved != 0 || result.Unresolved != 1 {
+		t.Fatalf("expired authority must report inspected claim as unresolved: %+v", result)
 	}
 	assertPendingWithoutProof320(t, s, id)
 	if rpc.sends != 0 {

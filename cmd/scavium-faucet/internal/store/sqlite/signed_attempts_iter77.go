@@ -89,6 +89,12 @@ func (s *Store) PrepareSignedTransaction(ctx context.Context, claimID string, ha
 	if err := rejectDuplicateSignedNonce884(ctx, tx); err != nil {
 		return err
 	}
+	// Iter1445: two historical claims cannot own the same signed payload.
+	// Reject this corrupt state before a new payout is prepared, even if the
+	// candidate has an unrelated hash/nonce. Do not alter diagnostic readers.
+	if err := rejectDuplicateSignedHash1445(ctx, tx); err != nil {
+		return err
+	}
 	// Iter872: a resolved journal row still consumes its sender/chain nonce.
 	// A different claim must not prepare a conflicting transaction with it.
 	var nonceOwner string
@@ -98,6 +104,81 @@ func (s *Store) PrepareSignedTransaction(ctx context.Context, claimID string, ha
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("inspect signed nonce history: %w", err)
+	}
+	// Iter1443: a transaction hash identifies one exact signed EVM payload.
+	// Historical rows can be resolved and therefore invisible to the
+	// unresolved-journal gate. Even when their stored nonce or sender differs
+	// (for example after legacy data damage), reusing their hash for another
+	// claim must not be authorized. Keep this check in the INSERT transaction;
+	// observational journal readers retain their established contracts.
+	var journalHashOwner string
+	err = tx.QueryRowContext(ctx, `SELECT claim_id FROM signed_transaction_attempts
+		WHERE lower(CAST(tx_hash AS TEXT)) = lower(?) LIMIT 1`, hash.Hex()).Scan(&journalHashOwner)
+	if err == nil {
+		return fmt.Errorf("signed transaction hash already journaled for claim %s", journalHashOwner)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("inspect signed journal hash history: %w", err)
+	}
+	// Iter1448: two historical transfer rows cannot assign one EVM hash to
+	// distinct claims. SQLite's UNIQUE constraint is bytewise, so uppercase
+	// variants may coexist. Do not authorize a new signature while this
+	// historical ambiguity exists, even for an unrelated candidate hash.
+	// This is an authorization gate, not a change to diagnostic readers.
+	var firstTransferOwner, secondTransferOwner string
+	err = tx.QueryRowContext(ctx, `SELECT a.request_id, b.request_id
+		FROM transactions a JOIN transactions b ON a.rowid < b.rowid
+		AND lower(CAST(a.tx_hash AS TEXT)) = lower(CAST(b.tx_hash AS TEXT))
+		AND CAST(a.request_id AS TEXT) <> CAST(b.request_id AS TEXT)
+		LIMIT 1`).Scan(&firstTransferOwner, &secondTransferOwner)
+	if err == nil {
+		return fmt.Errorf("historical transfer hash assigned to multiple claims %q and %q", firstTransferOwner, secondTransferOwner)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("inspect duplicate historical transfer hashes: %w", err)
+	}
+	// Iter1450: the transfer ledger and signed journal must agree on who owns
+	// a signed EVM hash. A legacy transfer can disagree with a resolved journal
+	// without violating either table's individual UNIQUE constraints. Reject
+	// new signatures while that cross-ledger ambiguity exists. The check shares
+	// the write transaction and does not alter diagnostic readers.
+	var ledgerOwner, signedOwner string
+	err = tx.QueryRowContext(ctx, `SELECT CAST(t.request_id AS TEXT), CAST(j.claim_id AS TEXT)
+		FROM transactions t JOIN signed_transaction_attempts j
+		ON lower(CAST(t.tx_hash AS TEXT)) = lower(CAST(j.tx_hash AS TEXT))
+		WHERE CAST(t.request_id AS TEXT) <> CAST(j.claim_id AS TEXT)
+		LIMIT 1`).Scan(&ledgerOwner, &signedOwner)
+	if err == nil {
+		return fmt.Errorf("historical transfer and signed journal disagree on hash ownership: transfer claim %q, signed claim %q", ledgerOwner, signedOwner)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("inspect cross-ledger hash ownership: %w", err)
+	}
+	// Iter1433: a historical transfer for this claim is itself durable payout
+	// evidence, even when its signed journal was lost. The earlier journal-only
+	// claim replay gate cannot cover legacy sent/confirmed transfer rows. Never
+	// authorize a new signature for an already-paid claim merely because the
+	// new hash differs. This read and the signed INSERT share one transaction.
+	var priorTransfer int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE CAST(request_id AS TEXT) = ?`, claimID).Scan(&priorTransfer); err != nil {
+		return fmt.Errorf("inspect claim historical payout: %w", err)
+	}
+	if priorTransfer != 0 {
+		return fmt.Errorf("claim %s already has historical payout transfer", claimID)
+	}
+	// Iter1432: a previously recorded payout hash must not be signed for a
+	// different claim, even if that historical transfer has no journal row.
+	// Check in the same write transaction as INSERT to avoid a TOCTOU gap.
+	// Hex hashes are case-insensitive; SQLite text equality is not.
+	var historicalHashOwner string
+	err = tx.QueryRowContext(ctx, `SELECT CAST(request_id AS TEXT) FROM transactions
+		WHERE lower(CAST(tx_hash AS TEXT))=lower(?) AND CAST(request_id AS TEXT)<>?
+		LIMIT 1`, hash.Hex(), claimID).Scan(&historicalHashOwner)
+	if err == nil {
+		return fmt.Errorf("signed transaction hash already attributed to historical claim %s", historicalHashOwner)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("inspect historical transaction hash: %w", err)
 	}
 	result, err := tx.ExecContext(ctx, `INSERT INTO signed_transaction_attempts (claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id, prepared_at) SELECT id, ?, ?, ?, ?, ?, ? FROM requests WHERE id = ? AND status = 'sending'`, hash.Hex(), signed, int64(nonce), sender.Hex(), chainID, formatTime(time.Now().UTC()), claimID)
 	if err != nil {
@@ -344,6 +425,26 @@ func rejectDuplicateSignedNonce884(ctx context.Context, q signedResolutionQuerie
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("inspect duplicate signed nonce history: %w", err)
+	}
+	return nil
+}
+
+// rejectDuplicateSignedHash1445 is an authorization-only historical integrity
+// gate. A pair of resolved rows can share a hash while having different
+// sender/nonce metadata; nonce validation alone does not detect this. We keep
+// observational readers unchanged for backward-compatible diagnostics.
+func rejectDuplicateSignedHash1445(ctx context.Context, q signedResolutionQuerier878) error {
+	var first, second string
+	err := q.QueryRowContext(ctx, `SELECT a.claim_id, b.claim_id
+        FROM signed_transaction_attempts AS a
+        JOIN signed_transaction_attempts AS b ON a.rowid < b.rowid
+          AND lower(CAST(a.tx_hash AS TEXT)) = lower(CAST(b.tx_hash AS TEXT))
+        LIMIT 1`).Scan(&first, &second)
+	if err == nil {
+		return fmt.Errorf("signed journal has duplicate transaction hash history for claims %q and %q", first, second)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("inspect duplicate signed hash history: %w", err)
 	}
 	return nil
 }

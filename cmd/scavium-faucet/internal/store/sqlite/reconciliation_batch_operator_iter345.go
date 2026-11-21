@@ -48,5 +48,41 @@ func (s *Store) ReconcileConfirmedSignedTransactionsOnce345(ctx context.Context,
 			err = errors.Join(err, fmt.Errorf("release reconciliation fence: %w", releaseErr))
 		}
 	}()
-	return s.ReconcileConfirmedSignedTransactionsFenced(ctx, client, minConfirmations, *token, maxClaims)
+	// Iter1416: the one-shot entry point must apply the same complete durable
+	// inventory preflight as the renewing operator. The bounded batch validates
+	// unresolved attempts, but a resolved historical nonce collision can exist
+	// outside its snapshot. Reject it before issuing any canonical RPC calls.
+	if preflightErr := s.inspectRecoveryPreflightInventory424(ctx); preflightErr != nil {
+		return summary, fmt.Errorf("one-shot recovery inventory preflight: %w", preflightErr)
+	}
+	// Iter1417: a long inventory inspection must not authorize a batch under
+	// an expired or replaced lease. The fenced batch checks again independently.
+	if fenceErr := s.validateReconciliationFenceRead321(ctx, *token); fenceErr != nil {
+		return summary, fmt.Errorf("one-shot recovery lease lost after preflight: %w", fenceErr)
+	}
+	summary, err = s.ReconcileConfirmedSignedTransactionsFenced(ctx, client, minConfirmations, *token, maxClaims)
+	if err != nil {
+		return summary, err
+	}
+	// Iter1426: a slow canonical RPC pass can outlive the one-shot lease.
+	// Reject lost ownership before starting the potentially expensive postflight
+	// inventory scan; the scan is not authorization to renew an expired lease.
+	if fenceErr := s.validateReconciliationFenceRead321(ctx, *token); fenceErr != nil {
+		return summary, fmt.Errorf("one-shot recovery lease lost before postflight: %w", fenceErr)
+	}
+	// Iter1419: inspect the durable inventory after the bounded batch, while
+	// the same fence remains owned. A successful batch alone does not certify
+	// unrelated historical evidence or concurrently changed reservations.
+	if postErr := s.inspectRecoveryPreflightInventory424(ctx); postErr != nil {
+		return summary, fmt.Errorf("one-shot recovery inventory postflight: %w", postErr)
+	}
+	if fenceErr := s.validateReconciliationFenceRead321(ctx, *token); fenceErr != nil {
+		return summary, fmt.Errorf("one-shot recovery lease lost after postflight: %w", fenceErr)
+	}
+	// Iter1422: a cancellation racing the final read must never be
+	// acknowledged as a successful operator recovery.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return summary, ctxErr
+	}
+	return summary, nil
 }

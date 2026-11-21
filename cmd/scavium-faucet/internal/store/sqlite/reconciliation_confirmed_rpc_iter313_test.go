@@ -2,15 +2,17 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum"
-	"github.com/ethereum/go-ethereum/core/types"
 	"math"
 	"math/big"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/core/types"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestFencedRPCRecoveryRejectsInvalidInput313(t *testing.T) {
@@ -41,7 +43,7 @@ func TestFencedConfirmationRejectsOverflow313(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evidence := chain.SignedAttemptInspection{Hash: common.HexToHash("0x1234"), BlockHash: common.HexToHash("0x5678"), ReceiptFound: true, Confirmed: true, Confirmations: 3, BlockNumber: math.MaxUint64}
+	evidence := chain.SignedAttemptInspection{Hash: common.HexToHash("0x1234"), BlockHash: common.HexToHash("0x5678"), ReceiptFound: true, Confirmed: true, ReceiptStatus: 1, ReceiptEvidenceHash: common.HexToHash("0x1335"), Confirmations: 3, BlockNumber: math.MaxUint64}
 	if err := s.ResolveConfirmedSignedAttemptFenced(ctx, id, 1, *fence, evidence); err == nil {
 		t.Fatal("accepted block number exceeding SQLite int64")
 	}

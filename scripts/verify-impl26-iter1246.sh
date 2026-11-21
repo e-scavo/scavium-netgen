@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-export GOMODCACHE="${GOMODCACHE:-/mnt/data/scavium-depcache}"
+export GOMODCACHE="${GOMODCACHE:-${HOME}/.cache/scavium-go-mod}"
 : "${SCAVIUM_SQLITE_LOGDIR:=/mnt/data/scavium-sqlite-1241}"
 python3 scripts/attest-impl26-iter1244-sqlite-contracts.py "$SCAVIUM_SQLITE_LOGDIR" docs/scavium-faucet/phasex-impl26-iter1244-sqlite-contracts.md
 python3 scripts/test-attest-impl26-iter1245.py "$SCAVIUM_SQLITE_LOGDIR"

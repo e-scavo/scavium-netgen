@@ -179,6 +179,20 @@ func InspectSignedAttempt(ctx context.Context, client ChainClient, expectedChain
 		if err := ValidateChainID(ctx, client, expectedChainID); err != nil {
 			return SignedAttemptInspection{Hash: recordedHash}, fmt.Errorf("recheck durable recovery network: %w", err)
 		}
+		// Iter1456: the canonical block can change while the final head and
+		// network identity are read. A second header check before those calls
+		// does not fence a reorg that occurs during them. Re-anchor the exact
+		// receipt block after both RPC operations before publishing finality.
+		lastHeader, lastErr := canonical.HeaderByNumber(ctx, new(big.Int).Set(initial.BlockNumber))
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return out, ctxErr
+		}
+		if lastErr != nil {
+			return out, fmt.Errorf("post-head durable canonical header: %w", lastErr)
+		}
+		if lastHeader == nil || lastHeader.Number == nil || lastHeader.Number.Cmp(initial.BlockNumber) != 0 || lastHeader.Hash() != initial.BlockHash {
+			return out, errors.New("durable canonical header changed after final head and chain identity")
+		}
 		// Iter700: an honest pending receipt must remain inspectable. Lack of
 		// confirmations is not an RPC inconsistency or retry permission.
 		currentBlock = freshHead

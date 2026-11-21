@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
-: "${GOMODCACHE:=/mnt/data/scavium-depcache}"
+: "${GOMODCACHE:=${HOME}/.cache/scavium-go-mod}"
 export GOMODCACHE
 : "${SCAVIUM_SQLITE_LOGDIR:=/mnt/data/scavium-sqlite-1241}"
 printf '%s\n' '=== SQLite 16-shard exact JSON attestation ==='
