@@ -20,8 +20,12 @@ def check(events, expected=True, names=(name,)):
     if not expected: raise AssertionError('forged transcript accepted: '+repr(events))
     assert result
 check(base)
+check([ev('start')] + base)  # Go test -json emits package-level start
 check([e for e in base if e['Action']!='output'])
 variants = [
+    [ev('start'), ev('start')] + base,
+    base + [ev('start')],
+    [ev('start',name)] + base,
     [dict(e,Package='evil/'+full) for e in base],
     base + [ev('run','TestUnselected'),ev('pass','TestUnselected')],
     base + [ev('skip','TestUnselected')],

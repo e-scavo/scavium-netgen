@@ -57,11 +57,13 @@ def validate_events(lines, witnesses, package):
         if not isinstance(event, dict):
             raise ValueError('malformed event')
         action = event.get('Action')
-        if action not in ('run', 'pass', 'output'):
+        if action not in ('start', 'run', 'pass', 'output'):
             raise ValueError('unexpected or failing action')
         if event.get('Package') != expected_package:
             raise ValueError('foreign or spoofed package')
         test = event.get('Test')
+        if action == 'start' and test is not None:
+            raise ValueError('test-level start event')
         if test is None:
             if action != 'output':
                 package_actions.append(action)
@@ -70,7 +72,7 @@ def validate_events(lines, witnesses, package):
             raise ValueError('unselected test or subtest')
         if action != 'output':
             lifecycle.setdefault(test, []).append(action)
-    if package_actions not in (['pass'], ['run', 'pass']):
+    if package_actions not in (['pass'], ['run', 'pass'], ['start', 'pass'], ['start', 'run', 'pass']):
         raise ValueError('incomplete package lifecycle')
     if any(lifecycle.get(name) != ['run', 'pass'] for name in expected_tests):
         raise ValueError('incomplete or duplicated witness lifecycle')
