@@ -39,25 +39,41 @@ WITNESSES = {
 
 
 def validate_events(lines, witnesses, package):
-    """Iter1465: only exact package/test events may attest a contract.
+    """Fail closed on exact Go JSON test/package identity and lifecycle.
 
-    A package PASS with an unrelated test, duplicate event, skipped subtest,
-    or a different package must never be promoted to contract evidence.
+    Iter1466: suffix matching allowed a forged module prefix to impersonate
+    the intended package. An unrelated passing test or a package PASS without
+    its RUN could also contaminate an otherwise valid witness transcript.
+    Only the expected module path and explicitly selected tests are admissible.
     """
+    expected_package = 'scavium-netgen/' + package.removeprefix('./')
+    expected_tests = set(witnesses)
+    if not expected_tests or len(expected_tests) != len(witnesses):
+        raise ValueError('empty or duplicate witness selection')
     events = [json.loads(line) for line in lines.splitlines() if line.strip()]
-    package_suffix = package.removeprefix('./')
-    scoped = [e for e in events if e.get('Package', '').endswith(package_suffix)]
-    packages = [e for e in scoped if not e.get('Test')]
-    if len([e for e in packages if e.get('Action') == 'pass']) != 1:
-        raise ValueError('expected exactly one successful package: ' + package)
-    if any(e.get('Action') in ('fail', 'skip') for e in events):
-        raise ValueError('failed or skipped test/package')
-    if any(e.get('Test') and not e.get('Package', '').endswith(package_suffix) for e in events):
-        raise ValueError('foreign package test in witness log')
-    for test in witnesses:
-        matching = [e for e in scoped if e.get('Test') == test]
-        if len([e for e in matching if e.get('Action') == 'run']) != 1 or len([e for e in matching if e.get('Action') == 'pass']) != 1:
-            raise ValueError(f'absent, incomplete or duplicated witness: {test}')
+    lifecycle = {}
+    package_actions = []
+    for event in events:
+        if not isinstance(event, dict):
+            raise ValueError('malformed event')
+        action = event.get('Action')
+        if action not in ('run', 'pass', 'output'):
+            raise ValueError('unexpected or failing action')
+        if event.get('Package') != expected_package:
+            raise ValueError('foreign or spoofed package')
+        test = event.get('Test')
+        if test is None:
+            if action != 'output':
+                package_actions.append(action)
+            continue
+        if test not in expected_tests or '/' in test:
+            raise ValueError('unselected test or subtest')
+        if action != 'output':
+            lifecycle.setdefault(test, []).append(action)
+    if package_actions not in (['pass'], ['run', 'pass']):
+        raise ValueError('incomplete package lifecycle')
+    if any(lifecycle.get(name) != ['run', 'pass'] for name in expected_tests):
+        raise ValueError('incomplete or duplicated witness lifecycle')
     return True
 
 
