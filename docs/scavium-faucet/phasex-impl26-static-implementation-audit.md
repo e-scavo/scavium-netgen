@@ -6843,3 +6843,8 @@ SetCampaignEnabled: nanosecond-accurate Go schedule validation and SQL compare-a
 - Added scripts/verify-impl26-iter1947-1952-recovery-integrated.sh: six separately invoked groups, 28 explicitly selected existing tests. All groups PASS on offline Go 1.23.2. Six representative scenarios PASS with -race. No production code changes in this block.
 - Limitations: not full repository test, not live chain, not 46 formally certified contractual witnesses. The six groups are regression gates, not an X.1–X.7 signoff.
 - Historical estimate remains 82% / 18%; NO APLICAR.
+
+
+## Iteraciones 1953–1955 — reparación de lectores SQLite del journal firmado
+
+Corregida la omisión de `prepared_at` en lookup directo y validación sent/terminal, preservando validación criptográfica y cronología fail-closed. Actualizado el test de diagnóstico de cronología y añadida regresión de paridad de lectores. Pruebas focalizadas PASS (incluido race); suite integral no certificada. Véase `phasex-impl26-iter1953-1955-sqlite-signed-journal-regression.md`.

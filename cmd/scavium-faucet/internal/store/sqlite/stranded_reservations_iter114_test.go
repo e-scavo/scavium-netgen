@@ -295,7 +295,7 @@ func TestSendingRecoveryEvidenceResolutionBeforePreparation121(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.InspectSendingRecoveryEvidence(ctx)
-	if err == nil || got != nil || !strings.Contains(err.Error(), "resolution timestamp") {
+	if err == nil || got != nil || !strings.Contains(err.Error(), "resolution chronology") {
 		t.Fatalf("invalid chronology accepted: %+v %v", got, err)
 	}
 	claim, err := s.GetClaim(ctx, c.ID)

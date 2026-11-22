@@ -258,22 +258,22 @@ func (s *Store) SignedTransactionAttempt(ctx context.Context, claimID string) (c
 	if err := rejectDuplicateSignedNonce884(ctx, tx); err != nil {
 		return common.Hash{}, nil, err
 	}
-	var hashString, senderString string
+	var hashString, senderString, preparedString, preparedType string
 	var payload []byte
 	var nonce, chainID int64
 	var hashType, payloadType, nonceType, senderType, chainType string
 	err = tx.QueryRowContext(ctx, `
-		SELECT tx_hash, signed_tx, nonce, sender_address, chain_id,
+		SELECT tx_hash, signed_tx, nonce, sender_address, chain_id, prepared_at, typeof(prepared_at),
 		       typeof(tx_hash), typeof(signed_tx), typeof(nonce),
 		       typeof(sender_address), typeof(chain_id)
 		FROM signed_transaction_attempts
 		WHERE claim_id = ? AND resolved_at IS NULL
-	`, claimID).Scan(&hashString, &payload, &nonce, &senderString, &chainID,
+	`, claimID).Scan(&hashString, &payload, &nonce, &senderString, &chainID, &preparedString, &preparedType,
 		&hashType, &payloadType, &nonceType, &senderType, &chainType)
 	if err != nil {
 		return common.Hash{}, nil, err
 	}
-	if hashType != "text" || payloadType != "blob" || nonceType != "integer" || senderType != "text" || chainType != "integer" ||
+	if preparedType != "text" || hashType != "text" || payloadType != "blob" || nonceType != "integer" || senderType != "text" || chainType != "integer" ||
 		len(hashString) != 66 || !strings.HasPrefix(hashString, "0x") || !isHexString(hashString[2:]) ||
 		!common.IsHexAddress(senderString) || nonce < 0 || chainID <= 0 || len(payload) == 0 {
 		return common.Hash{}, nil, fmt.Errorf("invalid stored signed attempt metadata for claim %q", claimID)
@@ -288,6 +288,13 @@ func (s *Store) SignedTransactionAttempt(ctx context.Context, claimID string) (c
 	}
 	if a.Hash == (common.Hash{}) || a.Sender == (common.Address{}) {
 		return common.Hash{}, nil, fmt.Errorf("invalid stored signed attempt identity for claim %q", claimID)
+	}
+	// Iter1953: the cryptographic validator also authenticates the durable
+	// preparation chronology. A direct lookup must hydrate it, exactly as
+	// the bulk journal reader does; a zero-value time rejects valid payouts.
+	a.PreparedAt, err = time.Parse(time.RFC3339Nano, preparedString)
+	if err != nil {
+		return common.Hash{}, nil, fmt.Errorf("invalid signed preparation timestamp for claim %q: %w", claimID, err)
 	}
 	if err := validateStoredSignedAttempt(a); err != nil {
 		return common.Hash{}, nil, fmt.Errorf("invalid stored signed attempt for claim %q: %w", claimID, err)
