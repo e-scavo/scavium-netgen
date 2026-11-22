@@ -4794,3 +4794,1540 @@ live acceptance remain pending.
 ## Iterations 1608-1610
 
 Three additional narrow offline witnesses mapped and executed: PX3.1 SQLite migrations, PX3.3 runtime token budget precedence, PX3.6 token audit/rollback. Attestor PASS 33/46 offline, 0/46 fully certified. Full normal/race/multiprocess and live acceptance still pending; no runtime implementation changes in these iterations. See `phasex-impl26-iter1608-1610-contract-witnesses.md`.
+
+
+---
+
+# Actualización retrospectiva de la auditoría estática — iteraciones 1620–1801 (corte 2026-11-22)
+
+> **Corrección documental, no modificación funcional.** Se detectó que la auditoría estática histórica, aunque preservada íntegramente, dejó de recibir anexos a partir del corte 1619. Esta reconstrucción **no borra ni reescribe los 638.209 bytes anteriores**: añade al final las 59 fuentes de implementación contemporáneas de 1620–1801, transcritas sin resumir, para que no se pierdan decisiones, pruebas, límites ni pendientes. Cada fuente se identifica con su ruta original. La fuente primaria de los cambios es el ZIP incremental acumulativo 1620–1801 y el ZIP completo actualizado por el operador.
+
+## Trazabilidad y criterios de interpretación
+
+- **Base instalada:** implementación 26, iteración 1801; ZIP completo `scavium-netgen-phaseX.impl26.iter1620-1801.zip`.
+- **Integridad del documento original:** se compararon byte a byte las versiones de la auditoría del ZIP 1619 y del ZIP completo 1801; son idénticas (638.209 bytes). No hubo eliminación del historial: hubo falta de actualización.
+- **Cobertura de reconstrucción:** 59 documentos originales de iteraciones 1620–1801 incluidos literalmente más abajo. Los hitos sin documento individual se reconstruyen únicamente hasta donde los documentos vecinos y las fuentes permiten; no se inventan cambios ni PASS.
+- **Evidencia posterior de aceptación entregada por el operador:** `verify-impl26-iter1726-package-matrix-regression.sh` PASS; `verify-impl26-iter1722-package-matrix.sh normal` PASS 30/30 paquetes; modalidad `race` PASS 30/30; `verify-impl26-iter1576-resumable-full-acceptance.sh` PASS, 30 paquetes y 3.707 tests/subtests por modalidad, escenarios multiproceso SIGKILL PASS. Estos resultados son **reportados por el operador**, no reproducidos por esta corrección documental.
+- **Inventario de contratos:** 46 contratos PhaseX; 42 testigos offline individuales; 0 certificados integralmente. La aceptación offline PASS no debe confundirse con certificación funcional integral ni con pruebas live Wallet/RPC/EVM.
+- **Estimación funcional histórica:** 82 % implementado / 18 % pendiente, sin auditoría porcentual nueva.
+- **Pendientes prioritarios:** fencing y recuperación multiproceso; paridad SQLite/in-memory; finality/reorg; autoridad on-chain; cuatro testigos individuales pendientes (PX1.1, PX1.2, PX1.3, PX6.1); aceptación funcional extremo a extremo con infraestructura real.
+- **Go y dependencias:** preservar Go 1.23.2, `go.mod` y `go.sum`; buscar primero `scavium-go123-dependencies-impl26-v2.zip` (166 módulos y metadatos) en Fuentes del proyecto; verificar acceso real a los bytes; restaurar proxy local y ejecutar offline con `GOPROXY=off`, `GOSUMDB=off`, `GOTOOLCHAIN=local`; solicitar adjunto si los bytes no son accesibles; no regenerar módulos ni incorporar dependencias al incremental.
+- **Continuidad:** el próximo trabajo productivo comienza en iteración 1802; conservar implementación 26 y ZIP acumulativo respecto de la nueva base 1801; iterar internamente y entregar acumulados cuando haya hitos sustanciales, sin exigir aplicación de cada uno.
+
+## Registro fuente reconstruido (documentos originales completos)
+
+Las secciones siguientes se conservan como evidencia documental histórica de cada tramo. Las afirmaciones de pruebas contenidas en ellas describen **el estado de ese tramo**, no necesariamente el estado final; prevalece el resultado de aceptación final 1801 indicado arriba.
+
+
+---
+
+### Fuente 01/59 — `docs/scavium-faucet/phasex-impl26-iter1620-1621-handoff.md`
+
+# SCAVIUM Faucet PhaseX — implementación 26, iteraciones 1620–1621
+
+Base: ZIP completo 1619 con prompts proporcionado por el usuario. Este diferencial no incluye dependencias.
+
+## Cambios
+- 1620: revisión administrativa de registros de tokens: preservar segmentos vacíos iniciales de URL; normalizar como máximo una barra final. Evita interpretar `//abc/review` como `abc/review`. Regresión `TestRegistrationReviewPath1620`.
+- 1621: despacho administrativo de campañas: misma protección de identificadores. Regresión `TestAdminCampaignPath1621`.
+
+## Verificación local
+- Go 1.23.2: confirmado.
+- Archivo offline de dependencias: extraído; `go mod download` PASS con GOPROXY local.
+- `go test -count=1 ./cmd/scavium-faucet/internal/httpapi`: PASS después de ambas modificaciones.
+- Comando conjunto de race y verificadores de inventario/evidencia: INTERRUMPIDO por timeout del entorno; NO atribuir PASS.
+- Suite global normal/race y aceptación 1576: NO EJECUTADO sobre este diferencial.
+
+## Pendientes
+- Auditoría y cierre de 11 contratos sin testigo individual; no confundir testigo offline con certificación integral.
+- Revisar otras rutas de owner campaigns y consistencia HTTP bajo servicio ausente, sin introducir cambios no probados.
+- Reconciliación, fencing, journal, finality/reorg y autoridad on-chain; pruebas EVM/Wallet/navegador reales diferidas.
+- Mantener estimación histórica 82%/18% hasta auditoría funcional completa.
+
+Aplicación: diferencial respecto al ZIP 1619 recibido; no incluye archivos inalterados. No se ha aplicado al entorno del usuario.
+
+
+---
+
+### Fuente 02/59 — `docs/scavium-faucet/phasex-impl26-iter1622-1624-handoff.md`
+
+# PhaseX implementation 26 — internal iterations 1622–1624
+
+Base: user-provided full `scavium-netgen-phaseX.impl26.iter1619.prompts.zip` plus unapplied differential 1620–1621. This is a cumulative differential; **do not apply yet**.
+
+- 1622: Admin queue action dispatch now strips at most one trailing slash; malformed double/leading empty path segments remain 404, valid resource with unsupported verb remains 405 with `Allow: POST`.
+- 1623: Wallet owner campaign dispatch now parses route before optional service capability checks. Invalid route is 404, valid resource with incorrect method is 405 with resource-specific Allow (`PUT` or `POST`), and capability unavailability remains 503 for valid methods. A single trailing slash remains supported.
+- 1624: Additional capability-ordering regression tests; corrected fixture path to actual `/api/v1/wallet/campaigns/` route.
+
+Validation (local Go 1.23.2, offline cached dependencies):
+- `go mod download` with file:// proxy: PASS.
+- `go test -count=1 -timeout=180s ./cmd/scavium-faucet/internal/httpapi`: PASS after 1622–1623.
+- `go test -race -count=1 -timeout=180s ./cmd/scavium-faucet/internal/httpapi`: PASS after 1624.
+- `go test -count=1 -timeout=900s ./...`: INTERRUPTED by external execution timeout, not a PASS; partial log had passing packages including httpapi; do not infer completion.
+- Full acceptance 1576, full race, real EVM/browser: NOT RUN.
+
+No on-chain or financial operations were executed. Historical functional estimate remains 82% implemented, 18% pending (not certified). 35/46 offline individual witnesses, 11 missing, zero fully certified contracts: inherited, not recalculated.
+
+Remaining: audit 46-contract matrix, remaining 11 individual witnesses, admin and wallet integration, reconciliation/leases/finality/reorg, complete full and race suites, offline acceptance, and real EVM/browser/testnet validation when explicitly authorized.
+
+
+---
+
+### Fuente 03/59 — `docs/scavium-faucet/phasex-impl26-iter1625-1626-handoff.md`
+
+# SCAVIUM Faucet PhaseX impl26 — cumulative checkpoint 1620–1626
+
+Base: user-provided complete iter1619 ZIP with prompts. Apply unapplied 1620–1624 overlay before 1625–1626. The deliverable is a **single cumulative differential against iter1619**, not a patch on top of a separately applied 1620–1624. Do not apply until instructed by the user.
+
+## Iterations
+- 1620–1624: preserve prior handoffs and changes; admin token-registration, admin campaigns/queue, owner campaign route/method/capability ordering.
+- 1625: admin claim dispatch now checks recognized `retry`/`cancel` actions before HTTP verb. Unknown action, empty action and extra separators return 404 instead of misleading 405; known action retains 405 with `Allow: POST` on wrong method. Regression matrix added.
+- 1626: public address status/history handlers check path structure before HTTP verb. Invalid route returns 404, recognized route with wrong verb returns 405 `Allow: GET`. Regression matrix added.
+
+## Local verification (Go 1.23.2, offline)
+- Offline `go mod download` with local file proxy: PASS.
+- `go test -count=1 -timeout=180s ./cmd/scavium-faucet/internal/httpapi`: PASS.
+- `go test -race -count=1 -timeout=180s ./cmd/scavium-faucet/internal/httpapi`: PASS.
+- `go test -count=1 -timeout=180s ./cmd/scavium-faucet/internal/admin ./cmd/scavium-faucet/internal/faucet ./cmd/scavium-faucet/internal/chain`: PASS.
+- Full `go test ./...`, full race, acceptance 1576: NOT RUN in this checkpoint.
+- Real EVM, browser, testnet and funds: NOT RUN; no authorization inferred.
+
+## Remaining and scope
+Historical functional estimate: 82% implemented / 18% remaining, **not recalculated or certified**. Inventory 46 PhaseX contracts; 35 individual offline witnesses and 11 missing inherited from prior handoff, not recounted; 0 fully certified. Audit outstanding contracts, SQLite/in-memory parity, recovery/fencing, restart/reorg/finality, authority on-chain, full acceptance and real integration under explicit authorization. Do not infer closure from targeted HTTP tests.
+
+No Go dependency/toolchain changes, commits, deployments or on-chain transactions.
+
+
+---
+
+### Fuente 04/59 — `docs/scavium-faucet/phasex-impl26-iter1627-1628-handoff.md`
+
+# SCAVIUM Faucet PhaseX implementation 26 — checkpoint 1627–1628
+
+Source: user complete 1619 ZIP with prompts, overlaid with the single cumulative 1620–1626 differential. All changes in this checkpoint are cumulative relative to complete 1619. **Do not apply yet.**
+
+## 1627 — token administrative dispatch regression
+
+Audited `handleAdminTokenDispatch` for path / verb / optional capability precedence. Added `token_dispatch_iter1627_test.go`, covering invalid/empty ID, extra separators, unknown actions, `405`/`Allow` for update/disable/enable-verified and `503` for valid requests when the corresponding optional service is absent. No production defect was reproduced; therefore no production code was changed in this checkpoint. An initial test compilation failure (unused import) was corrected before PASS.
+
+## 1628 — PhaseX evidence inventory audit
+
+Executed `scripts/verify-impl26-iter1461-contract-evidence.py` using the restored offline module cache. PASS: 35 individual offline witnesses, 11 missing, 0 fully certified. The 11 entries with no individual evidence are:
+
+- PX1.1 roadmap defined
+- PX1.2 X.1–X.7 scopes documented
+- PX1.3 no runtime behavior changes
+- PX2.3 no secret editing
+- PX6.1 all prior phases tested
+- PX6.2 HTTP semantics validated
+- PX6.3 SQLite/in-memory parity
+- PX7.1 trusted RPC config
+- PX7.7 no EIP-1271/deployer auto-approve
+- PX7.14 admin override available
+- PX7.17 bounded RPC timeouts
+
+These entries are not necessarily unimplemented features; the ledger reports missing **individual evidence**, not functional failure. Do not mark any as certified based on this inventory alone.
+
+## Local commands and results
+
+- `go version`: go1.23.2 linux/amd64 — PASS.
+- Offline `go mod download` using the provided dependency ZIP as a local file proxy — PASS.
+- `go test -count=1 -timeout=180s ./cmd/scavium-faucet/internal/httpapi` — PASS.
+- `go test -race -count=1 -timeout=180s ./cmd/scavium-faucet/internal/httpapi` — PASS.
+- `python3 scripts/verify-impl26-iter1461-contract-evidence.py --root . --output ...` — initial run FAIL because environment omitted GOMODCACHE; rerun with offline GOMODCACHE and GOPROXY=off PASS.
+- Full global normal/race and acceptance 1576 — NOT RUN for this checkpoint.
+- Real Wallet/browser/EVM/testnet — NOT RUN; require explicit authorization.
+
+## Remaining
+
+Historical estimate 82% implemented / 18% pending remains **unverified**. Prioritize real defect reproduction in SQLite/in-memory parity, reconciliation/fencing and finality/reorg; provide individual evidence for the 11 contracts, then full offline acceptance and authorized real integration. Preserve Go 1.23.2, no commits, deployments, funds or dependency updates.
+
+
+---
+
+### Fuente 05/59 — `docs/scavium-faucet/phasex-impl26-iter1629-1631-handoff.md`
+
+# SCAVIUM Faucet PhaseX implementation 26 — cumulative checkpoint 1629–1631
+
+Base: complete user 1619 ZIP with prompts, plus cumulative 1620–1628 overlay. **Do not apply yet**. The resulting differential is cumulative relative to complete 1619, not a standalone repository.
+
+## Iteration 1629 — operator RPC endpoint trust-boundary validation
+
+A real configuration gap was identified: `Config.Validate` previously required only a nonempty primary RPC URL and checked secondary URLs for emptiness/duplicates. It accepted malformed schemes, missing hosts, credentials in URL authority, and fragments. Added `validateRPCURL` for primary and secondary endpoints; require absolute HTTP(S), nonempty hostname, no URL userinfo/fragment/opaque form. This is syntax hardening, **not** proof of RPC trust, chain identity, or on-chain authority. Existing environment parsing intentionally trims whitespace; initial test expectations were corrected to reflect that established contract, rather than changing production parsing.
+
+## Iteration 1630 — independent PX7.1 witness
+
+Added `TestRPCURL1629RejectsAmbiguousEndpoints` as a narrowly scoped offline witness to `scripts/verify-impl26-iter1461-contract-evidence.py`. Verifier PASS: **36/46 individually mapped offline witnesses**, 10 without individual witness, **0/46 fully certified**. No assertion of real-chain validation.
+
+## Iteration 1631 — focused regression and cumulative packaging
+
+Go 1.23.2, offline dependencies. Local PASS: config normal and race; httpapi, chain, faucet normal and race; evidence verifier; evidence verifier adversarial unit script. Global normal/race and complete acceptance 1576 **NOT RUN**. Wallet/browser and live RPC/EVM **NOT RUN**. Preserve 82%/18% historical functional estimate, not certified.
+
+## Next priorities
+
+Remaining missing witnesses: PX1.1, PX1.2, PX1.3, PX2.3, PX6.1, PX6.2, PX6.3, PX7.7, PX7.14, PX7.17. Continue real defect reproduction in SQLite/in-memory parity, recovery/fencing, finality/reorg and bounded authority RPC; do not substitute witnesses for full certification. Preserve no-deploy/no-funds/no-git rule and Go 1.23.2.
+
+
+---
+
+### Fuente 06/59 — `docs/scavium-faucet/phasex-impl26-iter1632-1634-handoff.md`
+
+# SCAVIUM Faucet PhaseX — implementation 26, cumulative 1632–1634
+
+Base: complete 1619 ZIP with prompts + differential 1620–1631. Do not apply yet.
+
+## Iteration 1632 — RPC endpoint port validation
+
+A concrete config defect was reproduced by code inspection: net/url accepts zero and out-of-range numeric TCP ports in otherwise valid HTTP(S) URLs. The existing RPC URL validator only checked scheme/host/userinfo/fragment. `validateRPCURL` now rejects explicit port 0 and ports above 65535. Added `TestRPCURL1632RejectsInvalidTCPPorts`, including IPv6 loopback and default-port positives. No changes to RPC chain identity, authority, journal, or runtime transaction semantics.
+
+## Iteration 1633 — individual PX6.2 offline witness
+
+Mapped existing HTTP route/method/Allow regression tests to PX6.2 in the contract-evidence verifier. These test route precedence; they do not certify all HTTP responses or browser interactions.
+
+## Iteration 1634 — individual PX7.14 offline witness
+
+Mapped existing in-memory administrative registration approval and atomic-store requirement tests to PX7.14. The witness covers a narrow manual approval pathway, not every on-chain activation/override path. Do not confuse it with full authority certification.
+
+## Actual local validation
+
+- Go 1.23.2 and offline dependency ZIP available.
+- `go test -count=1 ./cmd/scavium-faucet/internal/config ./cmd/scavium-faucet/internal/httpapi ./cmd/scavium-faucet/internal/admin`: PASS.
+- Focused PX6.2 and PX7.14 witness tests: PASS.
+- Config port test with `-race`: PASS.
+- Full combined package race: INTERRUPTED by external timeout (config race PASS before interruption).
+- Full 46-contract verifier: NOT EXECUTED; expected mapped witness count is 38/46 only if verifier passes. No increase in certified contracts (0/46).
+- Global suites, 1576 acceptance, live RPC, EVM, Wallet/browser: NOT EXECUTED.
+
+Historical functional estimate remains 82% implemented / 18% pending, not certified. Priorities: parity SQLite/in-memory, recovery/fencing, finality/reorg, bounded authority RPC and remaining witness/acceptance gaps. Next iteration 1635. Keep Go 1.23.2, no Git/deploy/funds, differential ZIP only.
+
+
+---
+
+### Fuente 07/59 — `docs/scavium-faucet/phasex-impl26-iter1635-1639-handoff.md`
+
+# SCAVIUM Faucet PhaseX — implementation 26, cumulative 1635–1639
+
+Base: user-supplied full 1619 repository ZIP with prompts, overlaid with cumulative differential 1620–1634. **Do not apply yet**. Next iteration 1640.
+
+## Actual iterations
+
+- **1635 — cross-backend regression:** `TestParity1635AddressCooldownAcrossBackends` creates claims in both SQLite and in-memory backends and compares cooldown eligibility, reason, remaining seconds and next eligible time after a controlled clock advance. PASS. This is a narrow runtime parity check, not full database parity.
+- **1636 — PX6.3 individual witness:** linked that independently executed regression to the PhaseX contract-evidence verifier. Full verifier PASS: 39/46 individually mapped offline witnesses, 0 fully certified.
+- **1637 — trusted RPC deadline regression:** `TestAuthority1637DeadlineDuringTrustedChainIDFailsClosed` blocks a cooperative trusted ChainID RPC until its caller's deadline and asserts deadline error and no authority evidence. PASS. This does not prove timeout enforcement against non-cooperative transports or live nodes.
+- **1638 — PX7.17 individual witness:** linked the deadline regression to the contract-evidence verifier. Full verifier PASS: **40/46** individual offline witnesses, **0/46** fully certified. The witness covers only one cooperative RPC deadline path.
+- **1639 — focused integration regression and packaging:** full normal test runs for faucet, chain, config and httpapi PASS; cumulative differential inventory and ZIP CRC checked. Combined race invocation INTERRUPTED by external timeout, not PASS. Global suites, full 1576 acceptance and live EVM/Wallet NOT EXECUTED.
+
+## Remaining six without individual offline witnesses
+
+PX1.1, PX1.2, PX1.3, PX2.3, PX6.1 and PX7.7. Missing witness is not proof of missing implementation. In particular, documentation-only PX1.* must not be misrepresented as production tests. PX7.7 needs explicit fail-closed unsupported EIP-1271/deployer evidence.
+
+## Risks and follow-up
+
+Continue inspecting SQLite/in-memory transaction parity, cross-process fencing, restart and cancellation, finality/reorg and authority RPC transport behavior. Changes to production only for reproducible defects. Run interrupted race and full acceptance before recommending application. No changes to production runtime in 1635–1639. No Git/deploy/funds; preserve Go 1.23.2. Historical estimate 82% implemented / 18% pending is not certified and is unchanged.
+
+
+---
+
+### Fuente 08/59 — `docs/scavium-faucet/phasex-impl26-iter1640-1642-handoff.md`
+
+# SCAVIUM Faucet PhaseX — implementation 26, offline handoff 1640–1642
+
+Base: user-applied 1619 plus accumulated differential 1620–1639. No deploy, Git operation, live RPC, or funds action.
+
+- 1640: add a focused fail-closed regression for a signer without current `owner()` rights. Labels represent unsupported deployer-only and EIP-1271-wallet-only claims; no EIP-1271 cryptographic signature is simulated. Existing production behavior passes; no production patch justified.
+- 1641: register PX7.7 as an individually mapped offline witness. The witness is intentionally narrow and is **not** integral certification of PX7.7.
+- 1642: restore module dependencies from the separate shared Go 1.23 offline ZIP, run the focused test (normal and race), contract attestor and chain/config package suites.
+
+## Local validation
+
+- `go test -count=1 -run TestAuthority1640 ./cmd/scavium-faucet/internal/chain`: PASS.
+- `go test -race -count=1 -run TestAuthority1640 ./cmd/scavium-faucet/internal/chain`: PASS.
+- `python3 scripts/verify-impl26-iter1461-contract-evidence.py --output ...`: PASS, 41/46 individual offline witnesses, 0/46 fully certified. Initial attempt before dependency restore failed because the attestor forces GOPROXY=off; after `go mod download` from local file proxy, rerun PASS.
+- `go test -count=1 ./cmd/scavium-faucet/internal/chain ./cmd/scavium-faucet/internal/config`: PASS.
+- Full `go test ./...`, full race, acceptance 1576 and real EVM/Wallet: NOT EXECUTED in this batch.
+
+## Open
+
+Five contracts without individually mapped witnesses: PX1.1, PX1.2, PX1.3, PX2.3, PX6.1. Priorities remain SQLite/in-memory transactional parity, recovery/fencing, finality/reorg, complete acceptance and controlled real EVM/Wallet validation. The 82%/18% historical estimate remains unverified. Do not apply the cumulative incremental yet.
+
+
+---
+
+### Fuente 09/59 — `docs/scavium-faucet/phasex-impl26-iter1643-1645-admin-embedded-ui.md`
+
+# Impl26 iterations 1643–1645: embedded admin UI and PX2.3 evidence
+
+## Reproducible defect (1643)
+
+The frontend embeds `all:web`, whereas the operator HTML and JavaScript live in
+`internal/frontend/admin`. Consequently `/admin/` was routed through the public
+SPA fallback instead of serving the operator entry point. A new regression
+initially failed against the existing code and passed after the fix.
+
+The handler now embeds both trees, routes `/admin` and `/admin/` to the operator
+entry, serves `/admin/admin.js` from the operator tree, and does not substitute
+the public index for missing operator assets. `/admin/index.html` retains the
+standard `http.FileServer` canonical redirect to `/admin/`.
+
+## Evidence (1644–1645)
+
+`TestAdmin1643NoSecretEditing` exercises the embedded operator HTML and JS and
+checks that there are no obvious server-secret editing controls or endpoints.
+`TestAdmin1644StaticDispatch` exercises both operator entry routes, the JS
+asset, canonical redirect, and unknown asset handling. Both are mapped to
+PX2.3 as **narrow offline witnesses**; this is not a browser security audit,
+CSP review, or full PhaseX certification. Session-scoped bearer entry remains
+an authentication mechanism, not a server configuration editor.
+
+## Verification commands
+
+```sh
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go test -count=1 ./cmd/scavium-faucet/internal/frontend
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go test -race -count=1 ./cmd/scavium-faucet/internal/frontend
+python3 scripts/verify-impl26-iter1461-contract-evidence.py --output /tmp/impl26-1645-evidence.json
+```
+
+No live RPC, browser, funds or deployment was exercised.
+
+
+---
+
+### Fuente 10/59 — `docs/scavium-faucet/phasex-impl26-iter1646-handoff.md`
+
+# SCAVIUM Faucet implementation 26 — cumulative 1620–1646
+
+Base applied by operator: complete 1619. All 1620–1646 changes remain unapplied.
+
+## New milestones
+- 1643: reproduced and fixed operator UI embedding/routing defect (`/admin/` returned public SPA).
+- 1644: exercised both admin entry routes, JS asset, missing assets and canonical redirect; normal and race PASS.
+- 1645: PX2.3 narrow evidence mapping; complete contract witness runner PASS **42/46** individually mapped, **0/46** fully certified.
+- 1646: targeted normal tests for `frontend`, `httpapi`, `config`, `chain` PASS. Differential cumulative ZIP prepared against full 1619.
+
+## Remaining witness gaps
+PX1.1, PX1.2, PX1.3, PX6.1. Historical functional completion estimate remains 82% / 18% pending; do not conflate with witness coverage.
+
+## Unexecuted
+Global `go test ./...`, global race, complete 1576 offline acceptance, live wallet/browser/RPC/EVM and funds. Previous full acceptance PASS is operator evidence on 1619, not on this cumulative delta.
+
+## Next priorities
+- Audit SQLite/in-memory transactional parity beyond cooldown.
+- Multi-process recovery, leases/fences, finality/reorg.
+- Close documentation witness gaps with meaningful independent checks; do not manufacture runtime changes for a counter.
+- Repeat global normal/race and 1576 acceptance before requesting application.
+
+Do not apply yet. Do not commit or deploy. Go module compatibility remains 1.23.2; keep dependency ZIP separate.
+
+
+---
+
+### Fuente 11/59 — `docs/scavium-faucet/phasex-impl26-iter1647-1649-handoff.md`
+
+# SCAVIUM Faucet impl26 — iter1647–1649 (unapplied)
+
+Base: complete iter1619; cumulative differential includes 1620–1649.
+
+- 1647: SQLite canceled claim transaction rejects mutation and does not consume idempotency key. New test `TestIter1647CanceledIdempotentClaimDoesNotPersist`, PASS.
+- 1648: SQLite idempotency conflict rolls back without changing original payout or blocking subsequent writes. New test `TestIter1648IdempotencyConflictRollbackPreservesOriginal`, PASS under `-race` alongside 1647.
+- 1649: cumulative packaging and targeted verification. No production runtime change in these iterations: both tests verify existing behavior.
+
+A global `go test -count=1 -timeout=900s ./...` was attempted but the execution process exceeded the external command timeout; its incomplete log is NOT a global PASS. No global race or full iter1576 acceptance was completed. Live EVM and browser checks remain deferred.
+
+Contract witnesses: last fully verified count 42/46, zero fully certified. The two new SQLite tests are NOT silently mapped to missing documentary contracts.
+
+Functional progress remains the historical 82% implemented / 18% pending estimate, not a certified metric. Priorities: SQLite/in-memory parity across transactional operations; recovery/fencing; finality/reorg; full normal/race and acceptance. Operator should NOT apply this incremental yet.
+
+
+---
+
+### Fuente 12/59 — `docs/scavium-faucet/phasex-impl26-iter1650-1652-handoff.md`
+
+# SCAVIUM Faucet impl26 — iter1650–1652 (unapplied)
+
+Base: complete iter1619 plus cumulative differential iter1620–1649. This patch is cumulative through iter1652.
+
+## 1650 — SQLite idempotency zero normalization
+
+Reproduced an actual regression: a persisted zero-amount claim could not be idempotently replayed when the caller omitted AmountWei (nil), despite insert normalizing nil to zero. Changed `sameIdempotentClaimIdentity` in `internal/store/sqlite/store.go` to treat nil and zero as the same amount, preserving strict comparisons for nonzero amounts. Added `TestIter1650NilAmountIdempotentReplay` covering both directions. Reproduced failing test before production fix; test PASS after fix.
+
+## 1651 — Distinct payouts remain rejected
+
+Added `TestIter1651NilAmountDoesNotMatchNonzeroReplay`: a nonzero replay using a previously zero-valued idempotency key is rejected and does not persist. Regression set including iter1647/1648/1650/1651 PASS with `-race`.
+
+## 1652 — Packaging and verification
+
+Generated cumulative differential ZIP from iter1620–1649, adding changed production file, new tests and this handoff. The package is intended to overlay the complete iter1619 tree, not a partial previous incremental. ZIP CRC and inventory checked.
+
+A combined full normal run of SQLite and faucet exceeded the command timeout, so no global PASS is claimed. Global race, acceptance 1576, real EVM and browser checks remain pending. Contract witnesses remain at last verified 42/46; no documentary witness has been newly certified. Functional percentage remains historical 82%/18%, unverified as an objective completion metric. Do NOT apply yet.
+
+
+---
+
+### Fuente 13/59 — `docs/scavium-faucet/phasex-impl26-iter1653-1655-handoff.md`
+
+# PhaseX Impl26 iterations 1653-1655
+
+Baseline: full 1619 with cumulative differential 1620-1652. This is a cumulative incremental patch, not a deployable full repository.
+
+## 1653: SQLite budget idempotency nil/zero parity
+
+Added `claim_budget_replay_iter1653_test.go`: checks nil/zero replay in both directions for daily-budget and combined-budget claim paths. Initial fixture omitted a required token ID and failed with `invalid_token`; fixed the fixture and reran PASS. No production defect established.
+
+## 1654: concurrent SQLite idempotency
+
+Added `claim_concurrent_iter1654_test.go`: 12 concurrent requests with the same idempotency key must resolve to one claim ID. PASS. This is in-process concurrency, not multiprocess restart/fencing certification.
+
+## 1655: daily budget replay accounting
+
+Added `claim_budget_iter1655_test.go`: the original claim exhausts the daily budget; its idempotent replay succeeds without another debit, while a distinct key is rejected and no second claim persists. PASS.
+
+## Evidence
+
+- `go test -count=1 -run TestIter1653BudgetReplayNormalizesNilAndZero ./cmd/scavium-faucet/internal/store/sqlite`: PASS.
+- `go test -count=1 -run TestIter1654ConcurrentIdempotencySingleWinner ...`: PASS.
+- `go test -count=1 -run TestIter1655ReplayDoesNotDoubleChargeDailyBudget ...`: PASS.
+- `go test -race -count=1 -timeout=120s -run 'TestIter165[345]' ./cmd/scavium-faucet/internal/store/sqlite`: PASS.
+- The attempt to run the full SQLite package timed out; NOT PASS.
+- No global normal/race suite, acceptance1576, real EVM, or multiprocess acceptance was completed in this pass.
+
+## Scope and remaining work
+
+Only regression tests and documentation were added in these three iterations; production runtime was unchanged. Functional completion estimate remains historical 82% / 18% pending, not certified. Last verified individual PhaseX witnesses: 42/46. Focus next on multi-process recovery/fencing, rollback parity, reorg/finality, full suite and acceptance. Do not apply until further cumulative milestones are complete.
+
+
+---
+
+### Fuente 14/59 — `docs/scavium-faucet/phasex-impl26-iter1656-1658-handoff.md`
+
+# Impl26 iter1656-1658: SQLite durable concurrency evidence
+
+Base: full impl26 iter1619 plus cumulative differential 1620-1655.
+
+- Iter1656: independent SQLite handles concurrently reuse one idempotency key; require one durable claim.
+- Iter1657: independent SQLite handles concurrently admit distinct claims against a shared daily budget; require exactly one admission.
+- Iter1658: close/reopen SQLite and replay idempotency key; require original claim.
+
+Validation: `go test -race -count=3 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestIter165[678]'` PASS using Go 1.23.2 and offline modules. No production code changed in this tranche.
+
+Limitations: independent database handles within one process, not separate OS processes; clean close/reopen, not forced crash; no full suite, acceptance1576, or EVM validation. Contract witnesses remain last confirmed 42/46. Overall 82%/18% is the prior rough estimate, not a fresh audit. Do not apply this patch yet.
+
+
+---
+
+### Fuente 15/59 — `docs/scavium-faucet/phasex-impl26-iter1659-1661-process-claims.md`
+
+# PhaseX impl26: iterations 1659-1661 (OS-process claim persistence)
+
+Baseline: complete iter1619 plus cumulative differential 1620-1658.
+
+## 1659: cross-process idempotency after restart
+
+A child process opens the SQLite file independently of the original process, replays the idempotency key and returns the original claim ID. The parent reopens the file and verifies durable identity. This does not share Go mutexes or in-memory caches.
+
+## 1660: cross-process daily budget
+
+Two separate child processes race with distinct keys against a daily allowance admitting only one claim. The test asserts both child responses (one admitted, one rejected) and SQLite persisted state (exactly one claim). This checks the DB serialization boundary, not a distributed network filesystem.
+
+## 1661: killed worker after durable commit
+
+The child writes a claim, signals completion through a local file, and blocks. The parent forcibly kills the process, opens the SQLite file independently and replays the key. The successor must retrieve the committed claim. A crash *before* commit, lease takeover and transaction-broadcast reconciliation are not established by this test.
+
+## Verification
+
+`GOMODCACHE=/mnt/data/gooffline/cache GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go test -race -count=2 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestIter1659|TestIter1660|TestIter1661'` — PASS.
+
+No runtime code changes. Global suite, global race, acceptance1576 and real EVM remain unexecuted in this batch. Functional progress estimate unchanged at 82%/18%; 42/46 offline individual witnesses remains last verified count.
+
+
+---
+
+### Fuente 16/59 — `docs/scavium-faucet/phasex-impl26-iter1662-1664-crash-recovery.md`
+
+# PhaseX impl26 — iterations 1662–1664: process-crash SQLite recovery
+
+Baseline: complete 1619 with cumulative incremental 1620–1661. All tests are offline, Go 1.23.2 compatible.
+
+## 1662 — SIGKILL while SQLite transaction is uncommitted
+
+An OS child process opens a real SQLite transaction, creates and writes a test-only table, signals that its write is pending (without committing), then blocks. The parent kills it with SIGKILL, opens the database from another process, verifies the uncommitted table is absent, and creates/replays a real faucet claim. This establishes SQLite journal recovery and post-crash claim admission. It does **not** inject a crash inside the production claim admission SQL transaction or exercise RPC transaction broadcasts.
+
+## 1663 — SIGKILL after daily budget commit
+
+The existing process helper now supports remaining alive after a budget-admission commit. A parent kills it and independently attempts a different idempotency key with the same daily budget. The successor must be denied. This establishes persistence of the budget accounting across a killed process, not distributed fencing guarantees.
+
+## 1664 — verification
+
+- `go test -count=2 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestIter166[123]|TestIter1659|TestIter1660'`: PASS.
+- Same command with `-race -timeout=150s`: PASS (two repetitions).
+- `python3 scripts/verify-impl26-iter1461-contract-evidence.py --output ...`: PASS; 42/46 individually witnessed, four without individual witnesses, zero fully certified.
+
+No production runtime files changed in 1662–1664. Still pending: crash during production claim transaction, worker leases/fencing takeover, on-chain finality/reorg, global normal/race and offline acceptance 1576. No real EVM calls were made.
+
+
+---
+
+### Fuente 17/59 — `docs/scavium-faucet/phasex-impl26-iter1665-1667-received-recovery-chronology.md`
+
+# Implementation 26 — iterations 1665–1667: received recovery chronology
+
+Baseline: complete implementation 1619 plus cumulative 1620–1664.
+
+## 1665: inverted timestamps (production defect)
+
+`RecoverReceivedClaims` parsed `updated_at` but failed to compare it with `created_at`. A received claim with `updated_at < created_at` was promoted to queued. A new regression first reproduced this (FAIL: n=2, err=nil). Production now rejects the entire recovery transaction if any received row has inverted timestamps. Existing iter1052 fixture was repaired to restore *both* timestamps consistently; previously it only repaired `created_at` and left an impossible chronology.
+
+## 1666: future creation (production defect)
+
+A received row with future `created_at` and matching future `updated_at` passed the previous check, then recovery wrote current `updated_at`, introducing an inverted chronology. A new test reproduced the defect (FAIL: n=1, err=nil). Recovery now rejects rows created after the captured recovery clock. This is deliberately fail-closed rather than silently rewriting evidence. Operator correction of corrupt timestamps is required.
+
+## 1667: batch atomicity
+
+A valid received row paired with a future-dated received row must not be partially promoted even with `limit=1`. Added a dedicated regression; PASS.
+
+## Validation performed locally
+
+- Go 1.23.2 / offline module cache, `GOPROXY=off`.
+- `go test -race -count=2 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestReceivedRecovery166[567]|TestReceivedRecovery1052|TestRecoverReceivedClaimsIter60'`: PASS.
+- Complete SQLite package `go test -count=1 -timeout=600s ...`: INTERRUPTED by external execution timeout after 300 seconds; no PASS asserted.
+- Full global normal/race, acceptance 1576 and real EVM: NOT RUN.
+
+No chain, wallet, payments, Git operations, deployments or dependency updates performed.
+
+Historical functional estimate remains 82% implemented / 18% pending, not certified. Last verified contract evidence count remains 42/46 with individual witnesses, 0 certified. Prioritize broader SQLite and worker recovery, fencing, finality/reorg, and complete offline acceptance before applying the cumulative ZIP.
+
+
+---
+
+### Fuente 18/59 — `docs/scavium-faucet/phasex-impl26-iter1668-1670-received-recovery-future-update.md`
+
+# Implementation 26 — iterations 1668–1670
+
+Baseline: complete iter1619 plus cumulative incremental 1620–1667. This handoff is differential and cumulative.
+
+## 1668 — Future `updated_at` fail-closed
+
+`RecoverReceivedClaims` previously checked parseability, `updated_at >= created_at`, and `created_at <= recoveryNow`, but did not check `updated_at <= recoveryNow`. A received claim with a future last-update timestamp was promoted to queued and its update timestamp was silently moved backwards. `TestReceivedRecovery1668RejectsFutureUpdatedAt` reproduced this failure before the fix. The recovery validation now rejects `updated_at > recoveryNow` before any mutation. The old iter1052 repair fixture was updated to use an actual current timestamp rather than an artificial future last-update.
+
+## 1669 — Atomic rejection across a bounded batch
+
+`TestReceivedRecovery1669FutureUpdateBlocksHealthyPeer` verifies that an invalid future-updated received claim blocks the entire recovery, even when the requested batch limit is one and a healthy peer exists. No partial promotion is permitted.
+
+## 1670 — Verification
+
+- Targeted recovery tests including 1052 and 1665–1669: PASS, three normal runs and two race runs.
+- Recovery-focused SQLite test selection (`RecoverReceived|ReceivedRecovery`): PASS.
+- `config`, `chain`, `frontend` package normal tests: PASS.
+- Full SQLite package test attempted but exceeded execution time; NOT PASS/NOT CERTIFIED.
+- Full repo, full race, offline acceptance 1576, real EVM: not run.
+
+No change to Go version, dependency list, deployment, keys or real-chain behavior. The known 82% functional estimate and 42/46 offline contract witness count are unchanged.
+
+
+---
+
+### Fuente 19/59 — `docs/scavium-faucet/phasex-impl26-iter1671-1673-queued-chronology.md`
+
+# Impl26 1671-1673: queued reservation chronology
+
+- 1671: Reproduced an invalid queued claim with future `created_at` and `updated_at` being ignored while another claim was reserved. Corrected `validateLegacyQueuedClaim869` to fail closed on future lifecycle timestamps, validating every queued row before reservation.
+- 1672: Added future `updated_at` with valid past creation regression. The rejection is atomic. The future `next_attempt_at` retry schedule remains a distinct, permitted field.
+- 1673: Focused `Dequeue` regressions PASS under normal and race Go 1.23.2 offline testing. Full SQLite suite attempted but did not finish within the available execution time; it is NOT marked PASS. No on-chain tests run.
+
+The new check uses the process wall clock; it does not establish trusted time synchronization across hosts. No changes to Go version or dependencies.
+
+
+---
+
+### Fuente 20/59 — `docs/scavium-faucet/phasex-impl26-iter1674-1676-handoff.md`
+
+# PhaseX Impl26 — iterations 1674–1676
+
+Base: complete 1619 plus cumulative differential 1620–1673. Do not apply yet.
+
+## 1674 — Stable dequeue reservation clock
+
+`DequeueBatch` previously used a fixed `now` for scheduling but called `time.Now()` for each queued row's lifecycle chronology. Under a slow inventory scan, a timestamp later than the reservation instant could become accepted. `validateLegacyQueuedClaim869` now receives the exact reservation instant and uses it for both checks. `TestDequeue1674FixedReservationClock` checks nanosecond boundaries. Production change: `internal/store/sqlite/store.go`.
+
+## 1675 — Invalid received identity (reproduced before fix)
+
+`RecoverReceivedClaims` validated timestamps but did not reject noncanonical IDs before promoting received claims. `TestRecovery1675RejectsNoncanonicalReceivedIdentityAtomically` initially FAILED: the operation returned one promoted claim. Added full-inventory identity validation before mutations. After fix: PASS.
+
+## 1676 — Blank identity and race
+
+`TestRecovery1676RejectsBlankReceivedIdentity` confirms blank durable IDs fail closed without status mutation. Focused recovery/dequeue tests ran twice with `-race` and passed. `config`, `chain`, `frontend` normal package tests passed.
+
+## Verification and limitations
+
+Command (offline):
+
+`GOMODCACHE=/mnt/data/gooffline/cache GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go test -race -count=2 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestRecovery167[56]|TestRecoverReceived|TestReceivedRecovery|TestDequeue167[124]|TestLegacyDequeue869'`
+
+PASS. No full SQLite/global suite, 1576 acceptance, or real EVM test performed in this batch. Contract witness count remains last confirmed 42/46; 0 certified. Functional progress remains historical estimate 82%, 18% pending. Next priorities: full-suite diagnosis, recovery/fencing multiprocess, finality/reorg, parity, four missing individual contract witnesses.
+
+
+---
+
+### Fuente 21/59 — `docs/scavium-faucet/phasex-impl26-iter1677-1680-handoff.md`
+
+# SCAVIUM Faucet Impl26 — iterations 1677–1680
+
+Baseline: complete 1619 plus cumulative differential 1620–1676. This handoff is additive; do not apply yet.
+
+- **1677:** `RecoverReceivedClaims` uses one `recoveryNow` timestamp for both validation and all resulting `updated_at` writes. Regression `TestRecovery1677BatchUsesSingleTransitionInstant` PASS.
+- **1678:** reproduced before fix: received rows with `amount_wei` equal to `0`, `-1`, or nonnumeric text were promoted to `queued`, even when only one candidate was requested. Recovery now validates canonical, strictly positive decimal amounts across all received rows before any mutation. Regression `TestRecovery1678RejectsInvalidAmountAtomically` PASS.
+- **1679:** reproduced before fix: a received row with negative `retry_count` was promoted. Recovery now rejects negative retry counts before mutation. Regression `TestRecovery1679RejectsNegativeRetryCountAtomically` PASS.
+- **1680:** expanded amount regression to noncanonical `001`, `+1`, and leading whitespace. Focalized recovery/dequeue tests normal PASS and race PASS (two repeated runs of focalized suite).
+
+## Limits and outstanding work
+
+No global `go test ./...` or full SQLite suite was completed in this tranche. Real EVM integration, finality/reorg, fencing multiprocess, and full acceptance remain pending. Contract evidence remains last confirmed 42/46 individual witnesses; no integral certification. Functional progress estimate remains historical 82% / 18% and is not a measurement. No Git/deploy/real funds actions performed.
+
+
+---
+
+### Fuente 22/59 — `docs/scavium-faucet/phasex-impl26-iter1681-1682-handoff.md`
+
+# Implementation 26: iterations 1681-1682
+
+Base: complete iter1619 plus cumulative iter1620-1680. Differential ZIP contains all cumulative changes relative to 1619.
+
+## 1681 - canonical payout amount decoding
+
+A regression demonstrated that `DequeueBatch` accepted SQLite `amount_wei` TEXT `001` and `+1`, silently interpreting both as 1 wei. The `DequeueBatch` transaction now inspects the original SQLite TEXT representation for every queued amount, rejecting noncanonical decimal spellings, zero and negative amounts before any payout reservation can commit. The general `scanClaim` reader remains unchanged to preserve historical nil/zero idempotent replay and unsigned-reservation error semantics. Tests verify that neither the corrupt row nor an otherwise valid row is transitioned on failure.
+
+## 1682 - focused validation
+
+`go test` selected dequeue/recovery regressions PASS, and the selected matrix with `-race -count=2` PASS. The first full SQLite package run exposed regressions caused by an overly broad scanClaim validation; that change was reverted and the guard scoped to DequeueBatch. The focused old/new regression matrix passed, including -race -count=2. A subsequent full SQLite run did not yield a final result before the execution limit; do not claim full-suite PASS. Full global normal/race and acceptance1576 remain outstanding. No real chain operations were run.
+
+Remaining: SQLite/in-memory parity, recovery/fencing, finality/reorg, global acceptance, four individual contract witnesses, EVM integration. Historical functional estimate 82%/18% is not recertified.
+
+
+---
+
+### Fuente 23/59 — `docs/scavium-faucet/phasex-impl26-iter1683-1684-handoff.md`
+
+# Implementation 26: iterations 1683-1684 (cumulative after 1682)
+
+## 1683 - Direct Enqueue safety
+
+A failing regression reproduced a real bypass: Enqueue promoted a `received` claim with `updated_at` in the future, although RecoverReceivedClaims rejects it. The direct path now validates the target received record inside the same fenced SQLite transaction before transitioning it. Validation includes canonical claim identity, positive canonical amount, nonnegative retry count, parseable chronology, `created_at <= updated_at`, and no timestamps after the single captured `now`.
+
+## 1684 - Additional regression coverage
+
+Added tests for zero and noncanonical amount, negative retry count, malformed identity, valid Enqueue, and idempotent repeat Enqueue. These cases passed. Focused recovery, enqueue, dequeue, and nil/zero replay tests passed under `-race`.
+
+## Limitations
+
+Full SQLite package test was attempted but did not finish within the execution limit; it is NOT a PASS. Global normal/race and acceptance1576 remain pending. No real chain transactions or deployment were performed. The overall historical estimate remains 82% implementation / 18% outstanding and 42/46 individual offline contract witnesses (not a new certification).
+
+## Application
+
+Do not apply yet. This ZIP is a differential cumulative patch relative to full base iteration 1619 and supersedes cumulative 1620-1682.
+
+
+---
+
+### Fuente 24/59 — `docs/scavium-faucet/phasex-impl26-iter1685-1688-sending-exit-integrity.md`
+
+# Impl26 1685-1688: integrity of unsigned sending exits
+
+Baseline: complete 1619 + cumulative differential 1620-1684. This handoff is cumulative; do not apply until instructed.
+
+## 1685: ReleaseUnsentClaim
+
+A new regression first demonstrated that a sending request with future updated_at, non-positive or noncanonical amount_wei, negative retry_count or a whitespace-padded ID was requeued. The release path now inspects the durable sending row in its existing reconciliation-fenced SQLite transaction, and rejects invalid identity, amount, retries, or chronology before mutation.
+
+## 1686: chronology and race
+
+Extended the release regression to future created_at, malformed updated_at and updated_at preceding created_at. The targeted release/dequeue/recovery regression group passed with Go race instrumentation twice.
+
+## 1687: Fail
+
+A new regression first demonstrated the same five corrupt sending cases being accepted by Fail (retry/dead-letter). Both unsigned exit paths now call one shared `validateSendingEvidence1685` helper inside their own fenced transaction. This prevents a malformed reservation from being laundered into queued or failed status. Signed-attempt exclusion remains in each original conditional UPDATE.
+
+## 1688: verification
+
+PASS: targeted release/fail/recovery/dequeue/enqueue SQLite tests, including `-race`; config, chain and frontend normal suites. The full SQLite package did not finish within the available execution window; do not claim it passed. Global normal/race and offline acceptance 1576 remain outstanding. No EVM/network/funds operations performed.
+
+Estimate retained at 82% functional / 18% pending, not certified. Last witnessed PhaseX tally 42/46. Pending: cross-process recovery/fencing, SQLite/in-memory parity, finality/reorg, on-chain authority, four missing witnesses, full normal/race and acceptance. Installed baseline remains 1619.
+
+
+---
+
+### Fuente 25/59 — `docs/scavium-faucet/phasex-impl26-iter1689-1691-terminal-invalid-callers.md`
+
+# Impl26 iterations 1689-1691: terminal transition invalid callers
+
+Baseline: complete installed iteration 1619; cumulative overlay 1620-1688.
+
+## 1689 — terminal caller guards
+
+Added store/context/cancellation validation to `terminalObserved642`, `ConfirmTransaction`, and `FailTransaction` before database access. `Ack` already had equivalent guards and remains unchanged. New `TestTerminal1689RejectsInvalidCallers` exercises four public terminal methods against nil/zero stores, nil contexts and cancelled contexts. Existing watcher receipt/hash regressions passed.
+
+## 1690 — atomic cancellation regression
+
+`TestTerminal1690CancelledContextPreservesSentPayment` creates a real sent claim and transaction and verifies all four terminal operations reject a cancelled context without changing either persisted status.
+
+## 1691 — verification and cumulative packaging
+
+Offline Go tests passed: targeted SQLite watcher/terminal and recent release/fail regressions with `-race`; terminal 1689-1690 and watcher 642 with `-race -count=2`; normal config, chain, frontend package suites. Full SQLite package attempted, but execution exceeded the available wall-clock timeout; no full-package PASS claimed. Global normal/race and acceptance 1576 are not certified.
+
+This is a focused defensive correction, not a claim that on-chain finality/reorg or all multiprocess fencing contracts are complete. Keep the cumulative incremental unapplied pending further milestones.
+
+
+---
+
+### Fuente 26/59 — `docs/scavium-faucet/phasex-impl26-iter1692-1694-terminal-hash-integrity.md`
+
+# Implementation 26 — iterations 1692–1694: terminal hash integrity
+
+## Baseline and scope
+
+Full installed baseline remains iteration 1619. This cumulative patch includes iterations 1620–1694; do not apply yet. Offline-only SQLite production fix, no blockchain calls.
+
+## 1692 — reproduced production bug
+
+The pending-transaction watcher validates canonical persisted hashes globally, but terminal confirmation APIs could bypass that inventory and finalize a sent request with a persisted hash containing uppercase `0X`, an all-zero hash, or non-hex characters. `TestTerminal1692RejectsMalformedPersistedHash` failed on all three examples before the fix.
+
+`validateTerminalEvidence637` now validates the persisted transaction hash within the same terminal write transaction. It rejects missing/non-text, non-66-character, non-`0x`, non-hex, and zero hashes. Because the validator runs before commit, a rejection rolls back the request and transaction updates. The existing signed journal validation remains in force.
+
+## 1693 — four-route atomicity
+
+`TestTerminal1693AllRoutesRejectCorruptHashAtomically` checks receipt-bound confirmation, receipt-bound failure, legacy confirmation, and legacy failure. All reject corrupt hash evidence and preserve request and transaction in `sent`.
+
+## 1694 — offline verification
+
+PASS: `go test -race -count=2 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestTerminal169[023]|TestWatcher624|TestTerminal1689'`.
+
+PASS: normal `go test -count=1 -timeout=120s` for `internal/config`, `internal/chain`, and `internal/frontend`.
+
+Not certified in this iteration: full SQLite suite, global normal/race suite, offline acceptance 1576, real EVM/testnet. Historic estimate 82% implemented / 18% pending, 42/46 offline witnesses (not independently re-audited).
+
+## Next priorities
+
+Recovery/fencing across processes, SQLite/in-memory transactional parity, reorg/finality and on-chain authority, four remaining individual contract witnesses, global acceptance and complete suites.
+
+
+---
+
+### Fuente 27/59 — `docs/scavium-faucet/phasex-impl26-iter1695-1697-terminal-request-integrity.md`
+
+# Impl26 iterations 1695-1697: terminal request integrity
+
+## Scope
+
+The receipt/terminal transition now verifies persisted request identity, positive canonical decimal `amount_wei`, nonnegative retry count and valid nonfuture `created_at` inside the same SQL transaction that updates the request and transaction. A failed check rolls back both terminal writes.
+
+The check intentionally uses the original `created_at` and immutable payout fields, not the `updated_at` that the terminal transition itself just rewrites. Additional prewrite chronology validation remains a separate potential hardening task.
+
+## Regression evidence
+
+- `TestTerminal1695RejectsCorruptSentClaim`: invalid amount, retries, creation time and ID.
+- `TestTerminal1696AllRoutesRollbackOnCorruptAmount`: observed and compatibility confirm/fail paths.
+- Focused terminal, observed, receipt and signed-journal tests PASS.
+- Focused `-race -count=2` PASS.
+- `config`, `chain`, `frontend` packages PASS.
+
+## Remaining acceptance
+
+Full SQLite, global `go test ./...`, global race and offline 1576 acceptance are not certified by these focused tests. The installed baseline remains iteration 1619; this ZIP is cumulative and not yet recommended for deployment.
+
+
+---
+
+### Fuente 28/59 — `docs/scavium-faucet/phasex-impl26-iter1698-1700-terminal-chronology.md`
+
+# Impl26 iterations 1698-1700: terminal chronology fences
+
+Base installed by operator: complete 1619. This cumulative differential ZIP includes 1620-1700; do not apply until instructed.
+
+## 1698: sent request chronology
+
+Terminal operations overwrote `requests.updated_at` before validating immutable claim evidence. The pre-update `validateTerminalChronology1698` now rejects unparsable, inverted, or future `created_at`/`updated_at` values, using a single timestamp for validation and the terminal write. This runs inside the same transaction for observed confirm/fail and compatibility confirm/fail, before any status changes.
+
+## 1699: sent transaction chronology
+
+The same pre-update fence now also checks `transactions.created_at` and `transactions.updated_at`, which terminal operations otherwise overwrite. A missing sent transaction fails closed. Both request and transaction evidence must be valid before either can transition.
+
+## 1700: regression and verification
+
+New 1698 and 1699 tests exercise four terminal routes times four corruption variants each (32 subtests), and assert claim and transaction remain `sent` on rejection. Focused terminal tests passed twice under Go race detector; config, chain and frontend packages passed normal Go tests. The full SQLite suite, global suites and offline acceptance 1576 are not certified by this iteration. No real chain or wallet operations performed.
+
+Remaining priorities: multiprocess fencing/recovery, finality/reorg, authority, SQLite/in-memory parity, four PhaseX witness gaps and complete acceptance.
+
+
+---
+
+### Fuente 29/59 — `docs/scavium-faucet/phasex-impl26-iter1701-1704-terminal-cross-chronology.md`
+
+# Impl26 iterations 1701-1704: terminal reference and cross-record chronology
+
+Operator-installed baseline remains complete 1619. The cumulative differential artifact includes all 1620-1704 changes and is **not** approved for application yet.
+
+## 1701: one terminal reference instant
+
+`validateTerminalEvidence637` formerly called `time.Now()` independently after the terminal mutation, despite `validateTerminalChronology1698` already capturing the operation's reference time. The evidence helper now accepts that same `terminalNow` argument from all three call sites (observed terminal, compatibility confirm, compatibility fail). A direct helper regression asserts that evidence future relative to the supplied reference cannot pass simply because wall-clock time subsequently advanced.
+
+## 1702: cross-record chronology
+
+A sent transaction's creation timestamp must not predate its parent claim's creation. The earlier validations independently checked both records' timestamps, allowing mutually contradictory records. `validateTerminalChronology1698` now rejects `txCreated.Before(created)` within the same transaction. Four route-specific regressions verify rejection and atomic preservation of `sent` statuses for observed confirm/fail and legacy confirm/fail.
+
+## 1703: focused regression and race
+
+`Test(Terminal|Watcher624|Watcher627|Watcher630|Watcher648|Watcher666)` passed with Go race detector (`-count=2`). Config, chain, and frontend normal tests passed. The complete SQLite package was attempted but did not finish before the tool timeout; do **not** infer full package PASS. Global normal/race and offline acceptance 1576 remain unverified.
+
+## 1704: cumulative handoff
+
+The cumulative ZIP contains only modified/new paths relative to 1619. Do not apply until a later, broader milestone gate. Remaining: multi-process recovery/fencing, in-memory/SQLite parity, reorg/finality, on-chain authority, four individual PhaseX witness gaps, full package/global suites, and offline acceptance.
+
+
+---
+
+### Fuente 30/59 — `docs/scavium-faucet/phasex-impl26-iter1705-1708-watcher-chronology.md`
+
+# Implementation 26 — Iterations 1705–1708
+
+## 1705 — Watcher sent chronology
+
+Reproduced a production gap: `ListPendingTransactions` returned a sent claim with a future `requests.updated_at` timestamp. The regression failed before the fix. Added a full-inventory, single-snapshot chronology check prior to selecting the watcher page.
+
+## 1706 — Cross-record and global chronology
+
+The same read transaction now rejects malformed timestamps, future creation/update timestamps, reversed request/transaction chronology, and transactions created before their requests. Tests cover corrupt entries outside the selected `LIMIT` page. The test fixture uses an actual earlier-than-claim date for inverted chronology scenarios.
+
+## 1707 — Signed journal fence precedence
+
+Expanded watcher regression exposed an existing failure: `FailTransaction` evaluated sent chronology before the unresolved-signed fence, returning a chronology/no-row error for a `sending` claim with an unresolved signed attempt. The unresolved-signed fence now runs first, preserving the explicit `ErrUnresolvedSignedTransaction` fail-stop contract. No payout is finalized.
+
+## 1708 — Validation and remaining limitations
+
+Offline focused watcher/terminal regression suite passed under `-race`; selected watcher suites passed twice under `-race`; config, chain, and frontend passed normal tests. These results do not certify the full SQLite package, the global normal/race suite, or offline acceptance 1576. Further work remains on multiprocess fencing, reorg/finality, on-chain authority, in-memory parity and full acceptance.
+
+The ZIP remains cumulative relative to the complete 1619 baseline; it must not be applied until the user explicitly chooses to apply the accumulated changes.
+
+
+---
+
+### Fuente 31/59 — `docs/scavium-faucet/phasex-impl26-iter1709-1710-stuck-sending-future-chronology.md`
+
+# PhaseX / Impl26 — iterations 1709–1710
+
+Baseline: complete 1619 plus cumulative differential 1620–1708. Output remains cumulative relative to 1619; do not apply yet.
+
+## 1709: unsigned sending inventory chronology
+
+`ListStuckSending` previously checked `updated_at < created_at` but did not reject future `created_at` or `updated_at`. A future update could be silently skipped by the cutoff and therefore disappear from the operator's unsigned recovery inventory. A future creation with an old update would be rejected by inversion, but future creation and update together could also disappear. Both timestamps are now compared against one captured inventory instant, before age filtering and pagination. Zero instants are rejected.
+
+Regression `TestStuckSending1709RejectsFutureChronologyGlobally` covers future creation, future update, malformed creation and malformed update with a healthy peer and a page limit of one. Parsing failures are expected to return their original error; no partial results may be returned.
+
+## 1710: compatibility and offline verification
+
+- Focused unsigned sending inventory and historical regression selection: PASS.
+- `-race -count=2` for the inventory tests and 1705/1706 watcher chronology: PASS.
+- Normal `config`, `chain`, and `frontend` package suites: PASS.
+- Full SQLite suite, global normal/race suite, and offline 1576 acceptance: NOT certified in this iteration.
+
+## Outstanding
+
+Do not mistake these inventory safeguards for end-to-end multiprocess fencing, on-chain finality/reorg, SQLite/in-memory parity, or full PhaseX acceptance. Remaining test evidence: historical estimate 42/46 individual witnesses, not re-audited here. Next priority is broader integrated verification and the other unsigned recovery invariants.
+
+
+---
+
+### Fuente 32/59 — `docs/scavium-faucet/phasex-impl26-iter1711-1713-stuck-amount-snapshot.md`
+
+# Impl26 / 1711-1713: unsigned sending inventory, canonical amounts and snapshot
+
+Base installed: 1619. Cumulative incremental: 1620-1713; do not apply until broader acceptance.
+
+## 1711: fail-closed persisted amount inspection
+
+`ListStuckSending` previously used `scanClaim`, which parses the persisted decimal
+amount into `big.Int`. This erases noncanonical spellings (`001`, `+1`, spaces).
+The recovery inventory now checks every unsigned `sending` amount as raw decimal
+text, rejecting nonpositive and noncanonical values before returning any page.
+The inspection and returned page use a single SQLite read transaction.
+
+## 1712: historical compatibility and positive regression
+
+Historical 1056 tests require the established `invalid unsigned sending reservation`
+error category; the new check preserves it. A new positive regression verifies
+that a canonical amount much larger than 64-bit remains recoverable.
+
+## 1713: verification and limitations
+
+The new tests and selected historical stuck-sending regressions passed twice
+with the Go race detector. Config, chain and frontend package tests passed.
+Full SQLite and global normal/race acceptance remain unverified; this is not
+an end-to-end or chain acceptance claim. No external chain was contacted.
+
+## 1714-1715: integration findings and repairs
+
+A completed full SQLite package run reported two historical failures:
+`TestFailTransactionCannotCloseUnsentReservationIter106` and
+`TestStuckPrecision1050ExcludesFutureSubmillisecond`.
+
+1714 restores the sent-only `ErrNotFound` contract in `FailTransaction`
+after checking unresolved signed attempts and before sent chronology.
+1715 updates the historical future-timestamp fixture to assert the current
+fail-closed recovery contract, then repairs it to test deterministic selection.
+Both selected regressions passed twice under `-race`. A second full package
+run did not yield a verified PASS in the available execution window.
+
+
+---
+
+### Fuente 33/59 — `docs/scavium-faucet/phasex-impl26-iter1716-1719-watcher-global-evidence.md`
+
+# Impl26 iterations 1716-1719 — SQLite and global sent watcher evidence
+
+## Baseline
+
+Installed baseline remains iteration 1619. This handoff accompanies a cumulative overlay starting at 1620; do not apply without an explicit deployment decision.
+
+## Iter1716 — complete SQLite verification
+
+On the cumulative 1620-1715 tree, `go test -count=1 -timeout=115s ./cmd/scavium-faucet/internal/store/sqlite` completed successfully in 53.176s with offline modules. This confirms historical fixes 1714-1715 against the entire SQLite package at that point.
+
+## Iter1717 — global immutable amount validation
+
+A new test `TestWatcher1717RejectsGlobalCorruptSentAmounts` reproduced six failures before the fix: a corrupt sent claim outside LIMIT did not prevent the watcher from returning a healthy page. `ListPendingTransactions` now checks the canonical positive decimal amount of every sent claim inside its existing read transaction before returning a page.
+
+## Iter1718 — identity and retry integrity
+
+`TestWatcher1718RejectsCorruptSentIdentityAndRetries` reproduced a negative retry counter accepted by the watcher. The same snapshot check now rejects empty/noncanonical IDs and negative retries, in addition to malformed amounts. Malformed IDs were already caught by other inventory consistency checks in some fixtures.
+
+## Iter1719 — verification and limits
+
+Focused watcher regression suite including iterations 1705-1706 and 1717-1718 passed twice with `-race`. A subsequent full SQLite run after 1717-1718 did not return a conclusive result within the tool execution budget. Do not claim full-package or global race acceptance for the final overlay. No EVM/testnet/deployment tests performed.
+
+## Next
+
+Obtain a full SQLite and global Go normal/race result for the final cumulative tree; run acceptance 1576; address outstanding PX1.1/PX1.2/PX1.3/PX6.1 witnesses and multiprocess fencing, SQLite/memory parity, finality/reorg and on-chain authority.
+
+
+---
+
+### Fuente 34/59 — `docs/scavium-faucet/phasex-impl26-iter1720-1722-sqlite-global-acceptance.md`
+
+# Impl26 1720–1722: complete SQLite suite and resumable package acceptance
+
+## Verified evidence
+
+- 1720: `go test -json -count=1 -timeout=70s ./cmd/scavium-faucet/internal/store/sqlite` finished with package-level `pass`, elapsed 52.761 seconds, on the accumulated 1620–1719 tree. Individual events are recorded in `sqlite1720-json.log` in the verification environment. The normal full SQLite suite is **PASS**.
+- 1721: The non-JSON SQLite run did not yield a conclusive captured result; it is not evidence of failure or success.
+- 1722: `go test -count=1 -timeout=180s ./...` produced successful output for many packages, but no final command exit result was captured and the SQLite package did not appear in the captured output. This is **NOT** global PASS.
+
+## Reproducible follow-up
+
+`scripts/verify-impl26-iter1722-package-matrix.sh normal` runs every package discovered by `go list ./...` sequentially and writes one log and one `.pass` marker per successfully completed package. Rerun resumes completed packages. Run `... race` separately for race detection. Use a stable `SCAVIUM_VERIFY_LOG_DIR`, with enough disk and time. The script stops on the first failed package and never reports a global PASS while a package remains unverified.
+
+Offline environment: `GOMODCACHE=/path/to/cache GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local`.
+
+The markers are valid only for an unchanged source tree, dependencies, toolchain and test settings. Delete the log directory after any source or environment change. This script is an acceptance aid, not a certification of PhaseX, EVM/testnet, or on-chain finality.
+
+
+---
+
+### Fuente 35/59 — `docs/scavium-faucet/phasex-impl26-iter1723-1724-package-matrix-fingerprint.md`
+
+# Impl26 iterations 1723-1724: acceptance marker invalidation
+
+## Reproduced risk
+
+The iteration-1722 resumable package matrix previously considered the presence of
+`<package>.pass` sufficient to skip a package. Reusing the log directory after
+applying another incremental could therefore produce a misleading repository-wide
+PASS based on tests executed against older source files.
+
+## Fix (1723)
+
+Each `.pass` now contains a source fingerprint, the `go list ./...` package
+inventory fingerprint, and the mode (`normal` or `race`). A marker is reused only
+when all three agree. The fingerprint covers Go sources, go.mod/go.sum, SQL,
+embedded HTML/JS/CSS/JSON and shell verification scripts. Empty package lists
+are rejected. On a mismatch, the package is rerun and the marker replaced only
+on a successful test execution.
+
+## Evidence (1724)
+
+- `bash -n scripts/verify-impl26-iter1722-package-matrix.sh`: PASS.
+- Isolated fake-Go harness: two packages executed on first invocation;
+  second invocation skipped unchanged markers; editing a Go source invalidated
+  both markers; race mode ran both packages separately: PASS.
+- Real `go test` for `config`, `chain`, `frontend`: PASS.
+- Real selected SQLite regressions 1698/1699/1705/1706/1717/1718: PASS.
+- A full `go test -count=1 -timeout=900s ./...` was attempted, but the
+  execution wrapper timed out without a conclusive global result. Do not
+  interpret the partial output as global PASS.
+
+## Scope and limitations
+
+This is an acceptance tooling fix, not a new production payout feature.
+It does not certify a complete normal/race global run or offline acceptance
+1576. A file outside the fingerprinted extensions that affects compilation
+must be added to the source fingerprint list if introduced later.
+
+
+---
+
+### Fuente 36/59 — `docs/scavium-faucet/phasex-impl26-iter1725-1728-acceptance-snapshot-hardening.md`
+
+# Impl26 iterations 1725-1728: package acceptance snapshot hardening
+
+Base: installed 1619; cumulative differential 1620-1724 applied in isolated worktree.
+
+## 1725: global normal test attempt
+
+`GOMODCACHE=/mnt/data/gooffline/cache GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go test -count=1 -timeout=900s ./...` exceeded the execution budget without a global exit status. Individual package PASS lines do not constitute a global PASS. The long-running SQLite package is the main obstacle to a single-call acceptance in this environment.
+
+## 1726-1727: resumable verifier safety
+
+Updated `scripts/verify-impl26-iter1722-package-matrix.sh` to reject concurrent verifiers sharing a log directory; bind markers to the source tree, package inventory, execution mode and Go environment; recheck the snapshot before and after every package; and write a complete acceptance marker only after every package passed on the same snapshot. These changes prevent false acceptance on mixed revisions and concurrent log corruption.
+
+Added `scripts/verify-impl26-iter1726-package-matrix-regression.sh`, an isolated fake-Go harness covering unchanged resume, mid-test mutation rejection and concurrent-run rejection. All three scenarios passed. The real config, chain and frontend package tests also passed.
+
+## Scope and limitations
+
+No payout production logic changed in these iterations. No full global normal/race PASS and no offline acceptance 1576 PASS were obtained. Previously reported SQLite complete PASS on 1620-1719 is historical and does not certify this cumulative revision.
+
+Do not apply the incremental yet. Continue from 1729 with package-matrix normal/race completion, 1576 acceptance and substantive multiprocess/finality coverage.
+
+
+---
+
+### Fuente 37/59 — `docs/scavium-faucet/phasex-impl26-iter1729-1730-ack-sending-integrity.md`
+
+# Impl26 iterations 1729-1730: Ack sending evidence
+
+- Ack now validates persisted sending claim ID, canonical positive amount, nonnegative retry count, and creation/update chronology before transitioning sending to sent.
+- Signed-attempt hash guard and reconciliation fence remain prior to evidence validation.
+- A failed validation rolls back the acknowledgement and cannot write a transaction row.
+- Added TestAck1729RejectsCorruptSendingEvidenceAtomically (six corruption scenarios).
+- PASS: selected Ack and signed-attempt tests with -race -count=2; config, chain, frontend.
+- Full SQLite suite attempted but exceeded execution limit; no PASS claimed. Global normal/race and offline 1576 remain unverified.
+- ZIP is cumulative relative to baseline 1619; do not apply yet.
+
+
+---
+
+### Fuente 38/59 — `docs/scavium-faucet/phasex-impl26-iter1731-1733-ack-transaction-evidence.md`
+
+# Implementation 26, iterations 1731-1733: Ack transaction evidence
+
+## Scope
+
+`Ack` already validates persisted `sending` claim evidence (iteration 1729). These iterations add a separate validation of the incoming transaction metadata before the claim is committed as `sent`.
+
+- Iter1731: reject negative `ValueWei` and nonzero reversed transaction timestamps.
+- Iter1732: reject nonzero `CreatedAt` and `UpdatedAt` in the future.
+- Iter1733: add four atomicity regressions for these cases and run focused normal/race checks.
+
+A transaction with no hash remains the existing dry-run path. For signed attempts with a hash, omitted (`zero`) timestamp fields and nil `ValueWei` retain historical compatibility. No chain submission or production database migration was performed.
+
+## Validation
+
+- Focused Ack and watcher regression selection: PASS.
+- Focused selection `go test -race -count=2`: PASS.
+- `config`, `chain`, `frontend`: PASS.
+- Full SQLite package attempt: timed out at execution level; **not certified**.
+- Global normal/race and offline acceptance 1576: **not certified**.
+
+## Remaining work
+
+Verify the full SQLite package and global test matrix under a sufficiently long execution window, then audit the other persistence transitions and PhaseX acceptance contracts. Do not apply this cumulative ZIP until an explicit application recommendation is issued.
+
+
+---
+
+### Fuente 39/59 — `docs/scavium-faucet/phasex-impl26-iter1734-1736-ack-evm-metadata.md`
+
+# Impl26 — iterations 1734–1736: Ack EVM metadata integrity
+
+Baseline: installed 1619; cumulative differential ZIP 1620–1736. Do not apply yet.
+
+## Production changes
+
+- Iter1734: reject nonnegative transaction values exceeding 256 bits; reject token decimals outside 0..255. Ethereum amounts are uint256 and ERC-20 decimals use uint8. Preserve nil/zero legacy transaction metadata.
+- Iter1735: reject explicit transaction statuses other than `sent` at Ack; preserve empty legacy status for signed-attempt replay.
+- Iter1736: broaden the atomicity regression matrix for invalid metadata (oversized amount, invalid decimals, failed/confirmed status). Invalid metadata must not transition the request or insert a transaction row.
+
+## Evidence
+
+- Focused Ack and watcher regressions PASS with `go test -race -count=2`.
+- Config, chain and frontend package tests PASS.
+- Full SQLite package attempted but timed out in this execution environment; no full-suite PASS is claimed for this cumulative version.
+- Global normal/race and offline acceptance 1576 remain unverified.
+
+## Outstanding
+
+Multiprocess recovery/fencing, SQLite/in-memory parity, finality/reorg, on-chain authority, four individual PhaseX witnesses, and comprehensive acceptance remain open. Functional estimate remains 82% implemented / 18% pending, not certified.
+
+
+---
+
+### Fuente 40/59 — `docs/scavium-faucet/phasex-impl26-iter1737-1738-watcher-transaction-metadata.md`
+
+# PhaseX Impl26 — iterations 1737–1738
+
+## Production correction (1737)
+
+`ListPendingTransactions` now inspects the `value_wei` and `token_decimals` columns for every `sent` transaction in the same SQLite read snapshot used to select the watcher page. The inspection runs before the RPC-facing result is returned, including evidence beyond `LIMIT`. Amounts must be canonical base-10 integers, nonnegative and within the EVM uint256 bound; decimals must fit uint8. A corrupt row fails the entire inventory rather than returning a partial page.
+
+## Regression and validation (1738)
+
+`TestWatcher1737RejectsGlobalCorruptTransactionMetadata` covers negative, noncanonical, nonnumeric and oversized amounts, plus negative and oversized decimals, always placing the corrupt record outside a `LIMIT 1` page.
+
+- Targeted watcher regressions: PASS.
+- Targeted watcher and Ack regressions with `-race -count=2`: PASS.
+- Config, chain and frontend tests: PASS.
+- Complete SQLite package was attempted but exceeded the execution time available; **not certified** on this accumulation.
+- Global normal/race and offline 1576 acceptance: not certified.
+
+## Deployment
+
+This file belongs to the cumulative differential overlay on the full installed 1619 baseline. Do not apply until the user requests the consolidated application.
+
+
+---
+
+### Fuente 41/59 — `docs/scavium-faucet/phasex-impl26-iter1739-1741-watcher-storage-types-and-chain-counters.md`
+
+# Implementation 26 — Iterations 1739–1741
+
+## Production hardening
+
+The SQLite watcher now checks durable storage classes for sent claim amount/retry count and transaction value/token decimals globally, within the same read snapshot and before paginated RPC work. Go's Scan may normalize malformed BLOB values, so numeric checks alone cannot establish persisted evidence integrity.
+
+It also validates the SQLite types and nonnegative ranges of transaction block number and gas used globally, including sent transactions outside the requested page. Existing zero values remain permitted.
+
+## Regression evidence
+
+- `TestWatcher1739RejectsOffPageStorageTypeCorruption`: four BLOB storage-class variants beyond LIMIT.
+- `TestWatcher1740RejectsOffPageInvalidChainCounters`: negative and BLOB block/gas values beyond LIMIT.
+- Focused watcher tests: PASS.
+- `go test -race -count=2` on watcher regressions: PASS.
+- config, chain, frontend: PASS.
+- Full SQLite package: attempted; process timed out externally without PASS. Not certified.
+- Global suite and offline acceptance 1576: not certified.
+
+## Installation
+
+Differential cumulative ZIP is relative to the user's installed implementation 1619. Do not apply until additional milestones and acceptance evidence accumulate.
+
+
+---
+
+### Fuente 42/59 — `docs/scavium-faucet/phasex-impl26-iter1742-1743-acceptance-source-coverage.md`
+
+# Impl26 iterations 1742-1743 — Acceptance source coverage
+
+The resumable package acceptance script previously fingerprinted Go, SQL, web and shell inputs, but omitted Python contract checks and YAML schemas. A source change in these files could incorrectly reuse a prior package PASS. Iter1742 extends the fingerprint to Python, YAML, Dart, SVG, TypeScript, JSX, Proto, TOML and template sources. Iter1743 adds isolated regression cases that create Python and YAML files between invocations and assert that a previous PASS is not reused.
+
+Verification: `bash scripts/verify-impl26-iter1726-package-matrix-regression.sh` PASS; `bash -n` for both scripts PASS. A complete SQLite suite was attempted but exceeded the execution window; it is not certified on this cumulative version. No production Go logic changed in these iterations.
+
+
+---
+
+### Fuente 43/59 — `docs/scavium-faucet/phasex-impl26-iter1744-1746-watcher-uint256.md`
+
+# Impl26 iterations 1744-1746: sent claim uint256 inventory boundary
+
+## Production change
+
+`ListPendingTransactions` now rejects persisted sent-claim amounts whose bit length exceeds 256. This check runs against the full sent inventory in the existing read snapshot before selecting the limited watcher page, so off-page corrupt amounts cannot be hidden.
+
+## Regression coverage
+
+- `TestWatcher1744RejectsOffPageOversizedClaimAmount`: a second sent claim stores 2^256 and the watcher requests a single result; the entire inventory must fail closed.
+- `TestWatcher1745AcceptsMaximumUint256`: 2^256-1 remains valid and is returned.
+- Selected watcher chronology, transaction metadata, and storage-type regressions passed twice with the race detector.
+- Config, chain and frontend package tests passed.
+
+## Acceptance limits
+
+The full SQLite package test was attempted but did not finish within the tool's execution time. No full SQLite, global normal/race or offline 1576 certification is asserted for this increment. Installed baseline remains iteration 1619; this is an unapplied cumulative delta.
+
+
+---
+
+### Fuente 44/59 — `docs/scavium-faucet/phasex-impl26-iter1747-1749-sqlite-chain-counter-bounds.md`
+
+# Implementation 26 — Iterations 1747–1749: SQLite chain counter bounds
+
+## Production invariant
+
+The domain exposes `Transaction.BlockNumber` and `Transaction.GasUsed` as `uint64`, whereas SQLite INTEGER persists a signed 64-bit integer. `Ack` and `ConfirmTransaction` now reject values greater than `math.MaxInt64` before changing the durable payout state. This prevents an unrepresentable chain observation from being silently normalized or rejected by a driver only after a mutation is attempted.
+
+## Regression evidence
+
+`chain_counter_bounds_iter1747_test.go` verifies both counters independently at each transition. Invalid Ack leaves the claim `sending` and does not insert a transaction. Invalid confirmation leaves both claim and transaction `sent`. Selected historical Ack/Confirm tests and these new cases passed twice with the race detector. Config, chain, and frontend tests passed.
+
+## Remaining acceptance
+
+The full SQLite package was attempted but exceeded the execution budget, so it is not certified on this cumulative build. Global normal/race and offline acceptance 1576 remain outstanding. No real-chain or deployment test was performed. Keep installed baseline 1619 until acceptance is completed and the user explicitly applies a cumulative patch.
+
+
+---
+
+### Fuente 45/59 — `docs/scavium-faucet/phasex-impl26-iter1750-1753-recovery-inventory.md`
+
+# Implementation 26 — Iterations 1750–1753
+
+## Recovery inventory hardening
+
+`ListStuckSending` now rejects unsigned `sending` reservations whose canonical amount exceeds the EVM `uint256` limit. The validation scans the full unsigned inventory within a single SQLite read snapshot, before age filtering and pagination. This prevents an off-page corrupted reservation from being silently excluded.
+
+The same inventory now validates SQLite storage classes of `amount_wei`, `retry_count`, and `token_decimals`, because driver scans can coerce BLOB data to Go strings or numbers. Signed attempts remain excluded from the unsigned recovery path and must use the signed reconciliation workflow.
+
+## Regression reliability
+
+`TestStuckPrecision1050ExcludesFutureSubmillisecond` used a 2ms future timestamp, which can expire under race instrumentation before the function executes. Its future-time check now uses a 2s margin. The independent submillisecond sorting test remains intact.
+
+## Evidence
+
+- Focused unsigned recovery and watcher regression matrix: `go test -race -count=2 ... -run 'TestStuck|TestListStuck|TestWatcher1740|TestWatcher1744'`: PASS.
+- Full SQLite package: attempted, timed out; no complete PASS claimed.
+- Global normal/race and offline acceptance 1576: not certified by this increment.
+
+## Deployment
+
+Cumulative differential patch relative to installed iteration 1619; do not apply until further milestones and acceptance evidence have accumulated.
+
+
+---
+
+### Fuente 46/59 — `docs/scavium-faucet/phasex-impl26-iter1754-1756-received-recovery-integrity.md`
+
+# Implementation 26, iterations 1754-1756: received recovery evidence
+
+## Production changes
+
+`RecoverReceivedClaims` now rejects noncanonical SQLite storage classes for `amount_wei` and `retry_count`, and rejects amounts above EVM uint256. Checks apply to the entire `received` inventory before any transition, including records outside the requested limit. Existing transaction fencing and rollback remain in force.
+
+## Regression evidence
+
+`TestRecovery1754RejectsStorageAndEVMOverflowAtomically` covers oversized amounts and BLOB-typed amount/retry values, including an unaffected healthy peer. `TestRecovery1755AcceptsMaximumUint256` confirms the upper boundary is accepted.
+
+Focused Go SQLite recovery/fence tests passed twice under `-race`. Config, chain and frontend tests passed normally. Full SQLite package, global normal/race and offline acceptance 1576 are **not certified** by this iteration.
+
+## Deployment
+
+This is part of the cumulative 1620-1756 incremental relative to installed baseline 1619. Do not apply until the project-wide cumulative acceptance decision.
+
+
+---
+
+### Fuente 47/59 — `docs/scavium-faucet/phasex-impl26-iter1757-1760-sending-received-decimals.md`
+
+# PhaseX Impl26 — iterations 1757–1760
+
+## Durable payout evidence parity
+
+- 1757: the shared `validateSendingEvidence1685` guard now rejects amounts exceeding EVM uint256, token decimals outside uint8, and SQLite storage-class corruption of amount/retries/decimals. Both `Ack` and `ReleaseUnsentClaim` use this guard before committing their state changes. The regression covers six corruptions in both mutations and checks atomic rollback.
+- 1758: `RecoverReceivedClaims` validates `token_decimals` value and SQLite storage class for every received claim, including candidates outside LIMIT, before changing any claim to queued. Three corruptions are tested with a healthy peer and atomicity checks.
+- 1759: `ListStuckSending` validates the uint8 decimals range globally before applying the recovery page limit. Two off-page corruptions are tested.
+- 1760: regression runs with `-race -count=2` passed for the new tests and selected historical recovery tests; config/chain/frontend packages passed. A complete SQLite package run was attempted with a 180-second timeout but did not complete, so **no full-suite PASS is claimed**. The global suite and offline acceptance 1576 remain unverified.
+
+The ZIP is cumulative relative to installed baseline 1619; do not apply until an explicit subsequent recommendation. No live blockchain, funds, or deployment operations were performed.
+
+
+---
+
+### Fuente 48/59 — `docs/scavium-faucet/phasex-impl26-iter1761-1763-transaction-history-replay-fence.md`
+
+# Implementation 26 — Iterations 1761–1763: transaction-history replay fence
+
+## Scope
+
+An unsigned-looking claim is not necessarily safe to requeue. Durable `transactions` rows can survive a missing signed-attempt journal. The old checks only joined `signed_transaction_attempts`, allowing corrupted `received` and `queued` states with existing payout transaction history to be re-authorized.
+
+- **1761:** `RecoverReceivedClaims` rejects the entire received inventory if any received claim has a transaction record, before changing any status. This applies beyond the requested `limit`.
+- **1762:** `DequeueBatch` rejects queueable claims (`received`, `validated`, `queued`, `paused`) with any transaction record, before reserving a new payout. This also applies beyond the requested batch size.
+- **1763:** New atomicity regressions and race-enabled selected recovery/dequeue tests. Both guards run inside the existing SQLite transactions, preserving the reconciliation and signed-attempt fences.
+
+## Verification
+
+- Selected recovery and dequeue regression suite: PASS.
+- Selected suite under `-race -count=2`: PASS.
+- `config`, `chain`, `frontend` packages: PASS.
+- Full SQLite package attempted but did not complete within available execution time; no full PASS claimed.
+- Full repository and offline acceptance remain unverified for this cumulative revision.
+
+## Operational impact
+
+These are fail-closed safeguards. A damaged claim with conflicting transaction history requires investigation rather than automatic requeue. No migration, schema change, or production deployment was performed.
+
+
+---
+
+### Fuente 49/59 — `docs/scavium-faucet/phasex-impl26-iter1764-1767-queued-evm-storage.md`
+
+# Implementation 26: iterations 1764-1767 — queued reservation EVM/storage integrity
+
+## Production change
+
+`DequeueBatch` validates the entire queued inventory inside its reservation transaction before selecting or mutating a claim. The validation now rejects amounts exceeding EVM `uint256`, token decimals outside the `uint8` range, negative retries, and SQLite storage-class mismatches for `amount_wei`, `token_decimals`, and `retry_count`. Previously the original TEXT amount was checked for canonical positive representation, but its EVM bound and the other persisted storage classes were not verified in the global preflight.
+
+This is deliberately global: corrupt deferred queued entries cannot be hidden by the caller's single-claim reservation limit. An invalid inventory rolls back without changing any claim to `sending`.
+
+## Evidence
+
+- `TestDequeue1764RejectsEVMAndStorageCorruptionGlobally`: six invalid persisted variants and unchanged status for both the healthy and corrupt claims.
+- `TestDequeue1765AcceptsMaximumUint256`: valid boundary retained.
+- Focused tests and historical dequeue tests: PASS.
+- Selected SQLite tests with `-race -count=2`: PASS.
+- Config, chain, frontend packages: PASS.
+- Full SQLite suite attempted but exceeded execution time; no full PASS is claimed.
+
+## Scope and remaining acceptance
+
+No schema changes. No changes to deployed funds, keys, RPC endpoints, or network configuration. This change does not certify multi-process fencing, on-chain finality/reorg, SQLite/in-memory parity, global `go test ./...`, global race, or offline acceptance 1576.
+
+The incremental ZIP remains cumulative relative to installed baseline 1619 and must not be applied until a broader set of milestones is ready.
+
+
+---
+
+### Fuente 50/59 — `docs/scavium-faucet/phasex-impl26-iter1768-1771-enqueue-payout-history-evm-evidence.md`
+
+# Impl26 iterations 1768-1771: direct enqueue durable payout evidence
+
+## Production changes
+
+- Iter1768: `Enqueue` now refuses a `received` claim whose `transactions` journal exists even if the signed-attempt journal is absent. It also rejects a `queued` idempotent replay when transaction history exists. The conditional update and history inspection run in the same SQLite transaction, preserving state on rejection. Existing signed-attempt precedence is retained.
+- Iter1769: before `received -> queued`, validate the persisted `amount_wei` representation and `uint256` range, `token_decimals` range `0..255`, retry count, and the actual SQLite storage types. This closes the difference between direct enqueue and the guarded dequeue/recovery paths.
+- Iter1770: regression verifies the maximum `uint256` and `uint8` decimals remain admissible. Additional cases cover transaction history in both statuses and six forms of corrupted durable evidence.
+- Iter1771: run selected historical and new enqueue/dequeue regressions twice with the race detector and consolidate the cumulative differential.
+
+## Validation
+
+PASS: `go test -race -count=2 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestEnqueue176|TestEnqueue1770|TestEnqueue168|TestReplayQueueBarrier457Enqueue|TestDequeue1762'`.
+
+PASS: `go test -count=1 -timeout=90s` for `internal/config`, `internal/chain`, and `internal/frontend`.
+
+NOT CERTIFIED: full SQLite package (execution exceeded available command time); global normal/race suites and offline acceptance 1576. No live blockchain or funds involved.
+
+## Installation policy
+
+This differential is relative to the installed complete impl26 iteration 1619 baseline and includes all cumulative changes 1620 through 1771. Do not apply until a later combined acceptance checkpoint is requested.
+
+
+---
+
+### Fuente 51/59 — `docs/scavium-faucet/phasex-impl26-iter1772-1774-queued-replay-integrity.md`
+
+# Implementation 26: iterations 1772-1774
+
+## Iteration 1772: queued replay validation
+
+`Enqueue` previously inspected canonical EVM evidence only when a request was `received`. An already `queued` request with malformed `amount_wei`, `token_decimals`, `retry_count` or chronology could return successful idempotent replay without validation. The read now covers both `received` and `queued` statuses, inside the same fenced transaction. Terminal/in-flight states continue to be rejected by the existing state guard.
+
+Regression `TestEnqueue1772RejectsCorruptQueuedReplay` covers eight invalid storage and chronology cases. The request remains queued and no transition is committed.
+
+## Iteration 1773: valid replay compatibility
+
+`TestEnqueue1773ValidQueuedReplayRemainsIdempotent` verifies that a valid queued claim can be replayed twice without changing state. Focused `-race -count=2` matrix including historical enqueue and fence tests: PASS.
+
+## Iteration 1774: cumulative packaging and verification
+
+This incremental ZIP is cumulative relative to installed implementation 1619 and includes the prior 1620-1771 changes. It is not a complete repository replacement. Do not apply before the user requests deployment. Global normal/race and offline acceptance remain uncertified until independently verified.
+
+
+---
+
+### Fuente 52/59 — `docs/scavium-faucet/phasex-impl26-iter1775-1777-unsigned-transaction-history.md`
+
+# Impl26 — iterations 1775–1777: unsigned cleanup transaction-history barrier
+
+## Root cause
+
+`ReleaseUnsentClaim` and `Fail` checked `signed_transaction_attempts` before
+moving a `sending` reservation back to `queued` or into `failed`. A durable
+`transactions` record without a corresponding signed attempt was not checked.
+Such historical/partially migrated data is already treated as payout evidence
+by `RecoverReceivedClaims`, `Enqueue`, and `DequeueBatch`; unsigned cleanup must
+not erase the sending reservation in that situation.
+
+## Implementation
+
+Both conditional UPDATE statements now require the absence of any
+`transactions` row for the claim, in addition to the existing signed-attempt
+barrier. This condition is evaluated inside the same SQLite transaction as
+fencing, evidence validation, and mutation. The failure leaves the reservation
+and retry counter unchanged.
+
+## Regression witnesses
+
+- `TestUnsignedCleanup1775RejectsTransactionHistory`: release, retry and
+  terminal failure paths with transaction-only evidence.
+- `TestUnsignedCleanup1776CrossConnectionHistory`: independent SQLite
+  connections to the same file, with the evidence inserted by one connection
+  and cleanup attempted by another.
+- Selected historical release, failure, recovery and dequeue regressions run
+  twice under the race detector.
+
+## Remaining work
+
+Full SQLite suite, global normal/race suite and offline acceptance require
+conclusive independent certification. PhaseX multiprocess fencing, in-memory
+parity, finality/reorg, on-chain authority and missing contract witnesses are
+not closed by these changes.
+
+
+---
+
+### Fuente 53/59 — `docs/scavium-faucet/phasex-impl26-iter1778-1781-rate-limiter-integrity.md`
+
+# Implementation 26 — iterations 1778–1781: durable rate-limiter integrity
+
+## Changes
+
+- **1778:** Reject invalid rate-limiter callers before touching SQLite: nil store/context, cancelled context, empty or noncanonical keys, nonpositive limits, zero/negative/subsecond/nonintegral-second windows. Previous subsecond windows could divide by zero when truncated to integer seconds.
+- **1779:** Guard SQLite rate-limit counter increments by storage class and signed-int64 range. Reject negative counts, BLOB/TEXT/REAL values and `MaxInt64` before arithmetic; roll back the transaction rather than allowing SQLite coercion/overflow.
+- **1780:** Regression tests exercise independent SQLite connections sharing one durable counter and cross-connection corruption rejection.
+- **1781:** Consolidate these changes with cumulative incremental 1620–1777. No migrations required.
+
+## Verified locally
+
+- `go test -race -count=2 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestRateLimiter17|TestAllow|TestCooldownViaRateLimiter'` — PASS.
+- `go test -count=1 -timeout=600s ./...` — started; all completed non-SQLite packages reported PASS or no tests, but command exceeded runner wall-clock limit before SQLite completed; **not a global PASS**.
+
+## Remaining acceptance
+
+Complete SQLite package, global normal/race, offline acceptance 1576, cross-process payout fencing, SQLite/in-memory parity, finality/reorg and on-chain authority. The historical 82% estimate is not a new audited percentage. Installed baseline remains 1619; do not apply this incremental yet.
+
+
+---
+
+### Fuente 54/59 — `docs/scavium-faucet/phasex-impl26-iter1782-1784-rate-limit-chronology.md`
+
+# Impl26 iterations 1782-1784: rate-limit chronology and exact windows
+
+- Iter1782: derive epoch window seconds with integer duration arithmetic rather than float64 conversion.
+- Iter1783: validate the persisted rate-limit bucket timestamps before changing the counter; reject invalid/future/reversed timestamps and SQLite non-text types. Keep the entire transaction rolled back on invalid evidence.
+- Iter1784: regression tests for exact windows and corrupted chronology; focused normal and race matrix PASS.
+
+Validation: `go test -race -count=2 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestRateLimiter17|TestCooldownViaRateLimiter'` PASS. Full SQLite suite attempted but timed out without a conclusive result. Global normal/race and offline acceptance remain pending.
+
+This is an incremental overlay on baseline 1619, accumulating 1620-1784. Do not apply until instructed.
+
+
+---
+
+### Fuente 55/59 — `docs/scavium-faucet/phasex-impl26-iter1785-1788-invitation-counter.md`
+
+# Impl26 1785–1788: atomic invitation consumption integrity
+
+- 1785: `ConsumeInvitationCode` now enforces SQLite INTEGER storage for `uses`, `max_uses`, and `enabled`, nonnegative counters, and `uses < MaxInt64` within the same conditional UPDATE. This prevents malformed persisted values from being coerced by SQLite and prevents overflow for unlimited invitations (`max_uses=0`).
+- 1786: regression tests cover eight corruption variants, no partial mutation, and the valid `MaxInt64-1` to `MaxInt64` boundary.
+- 1787: two independent SQLite handles consuming a one-use invitation concurrently yield exactly one success and one exhaustion; the persisted counter remains one.
+- 1788: focused normal/race regression and cumulative packaging. These checks do not substitute for full acceptance, finality/reorg, on-chain authority, or PhaseX contractual witnesses.
+
+The guarded UPDATE remains atomic and preserves the existing `ErrNotFound` behavior for disabled, exhausted, missing, or malformed invitations. Existing rows are not automatically repaired: corruption is deliberately fail-closed pending operator intervention.
+
+
+---
+
+### Fuente 56/59 — `docs/scavium-faucet/phasex-impl26-iter1789-1791-invitation-read-consume.md`
+
+# Impl26 iterations 1789-1791: invitation integrity
+
+Baseline: installed 1619; differential cumulative archive 1620-1791.
+
+- 1789: ConsumeInvitationCode rejects noncanonical `enabled` values and invalid SQLite storage classes for campaign identity and timestamps, in the atomic UPDATE. This prevents accepting SQLite truthy values such as `2` and coerced BLOB metadata.
+- 1790: scanInvitationCode rejects invalid counter ranges, enabled values outside {0,1}, and reversed chronology. The read path no longer silently translates corrupted rows into apparently valid domain invitation objects.
+- 1791: regression coverage for corrupt read and consume paths, including preservation of rejected records and historical invitation tests. The focused race suite and config/chain/frontend packages passed. A full SQLite run exposed an older test that deliberately advances a supplied clock for wallet-claim rollback; the initial future-timestamp rejection was removed to preserve that supported behavior.
+
+Caveats: SQLite numeric affinity can normalize REAL 1.0 into INTEGER 1, so regression cases use nonintegral REAL 1.5. This hardening does not certify the entire PhaseX contract matrix, finality/reorg, multiprocess fencing, or global acceptance. Do not apply the differential archive until instructed.
+
+
+---
+
+### Fuente 57/59 — `docs/scavium-faucet/phasex-impl26-iter1792-1794-invitation-claim-atomic.md`
+
+# Impl26 iterations 1792–1794: atomic claim/invitation redemption
+
+Baseline: installed iteration 1619, cumulative differential 1620–1791. This increment is cumulative, not a new installed baseline.
+
+## 1792: Combined claim writer validation
+
+`CreateClaimWithWalletChallenge` redeems an invitation inside its claim transaction, independently of `ConsumeInvitationCode`. Its SQL predicate previously lacked integer storage-class and bounds checks on `uses`/`max_uses`, allowing corrupted unlimited counters to overflow. The guarded UPDATE now enforces nonnegative integer counters, `uses < MaxInt64`, canonical enabled flag, text storage for identifying/timestamp columns, and the existing finite-use and campaign checks. A failed predicate returns `invalid_invitation_code` without inserting the claim or spending the wallet challenge.
+
+`TestInvitation1792ClaimWriterRejectsCorruptCounter` exercises ten corrupt cases and verifies invitation and claim rollback. Historical `TestWalletClaimInsertRollbackRestoresInvitationIter57` remains green.
+
+## 1793: Positive boundary
+
+`TestInvitation1793ClaimWriterUnlimitedBoundary` verifies that an unlimited code at `MaxInt64-1` can be consumed exactly once more, then refuses the next claim without counter wraparound or claim persistence.
+
+## 1794: Verification and limitations
+
+Focused matrix passed with `-race -count=2`, including historical rollback and invitation integrity tests. An attempted complete SQLite package run did not finish before the execution environment timeout; therefore the full SQLite, global normal/race and offline acceptance suites are NOT certified by this increment. The earlier estimated completion remains 82%, with four individual PhaseX witnesses still unclosed; no claim is made that this patch closes one of those contracts.
+
+Do not apply until more accumulated milestones are ready; installed baseline remains 1619.
+
+
+---
+
+### Fuente 58/59 — `docs/scavium-faucet/phasex-impl26-iter1795-1797-admin-transaction-history.md`
+
+# Impl26 1795-1797: transaction history fences on administrative claim transitions
+
+## Baseline and scope
+
+The installed baseline remains iteration 1619. This document accompanies the cumulative 1620-1797 differential and is not a request to deploy it yet.
+
+## 1795: administrative retry and cancellation
+
+`AdminRetryClaim`, `AdminCancelClaim`, and the audited equivalents in `authority_activation.go` previously excluded `signed_transaction_attempts` but did not exclude `transactions`. A partially reconstructed database could therefore contain durable payout evidence without a signed journal entry, permitting an unsafe administrative status transition. All four SQL UPDATE predicates now reject a matching `transactions.request_id` in the same SQLite transaction. Existing no-history semantics are unchanged.
+
+`admin_tx_history_iter1795_test.go` covers the four paths and verifies that the original status remains unchanged.
+
+## 1796: legacy status rejection
+
+`UpdateClaimStatus` previously permitted rejecting an unsigned `received` or `queued` claim even when `transactions` already contained payout evidence. The conditional UPDATE now checks both journals atomically. `claim_status_tx_history_iter1796_test.go` covers both source states.
+
+## 1797: validation and limits
+
+Focused tests passed with `go test -count=1` for the new regressions and selected historical administrative tests. The full SQLite package run and a separate focused `-race` run exceeded the execution window, so neither is certified here. Global suites and offline acceptance are also outstanding. These changes are safety fences, not a complete resolution of multiprocess recovery, chain finality/reorg, or on-chain authority.
+
+## Remaining scope
+
+Cross-process payout fencing and recovery, SQLite/in-memory contract parity, chain finality/reorg and on-chain authority, missing PhaseX witnesses, and full normal/race/offline acceptance. Historical completion estimate remains 82%, pending 18%, without a refreshed contract audit.
+
+
+---
+
+### Fuente 59/59 — `docs/scavium-faucet/phasex-impl26-iter1798-1801-watcher-inventory.md`
+
+# Impl26 iterations 1798-1801 — sent watcher inventory
+
+Base: cumulative 1620-1797 over installed 1619. Do not apply until a broader release is requested.
+
+## 1798 — SQLite chronology storage classes
+
+`ListPendingTransactions` validates the original SQLite storage classes of request and transaction creation/update timestamps for the *entire* sent inventory before paging or receipt RPC. `database/sql` can coerce BLOB timestamp data to Go strings, so chronology parsing alone is insufficient. Four off-page regression cases cover the request/transaction timestamp fields.
+
+## 1799 — Request token decimals
+
+Sent request token decimals must have SQLite integer storage and lie within the EVM uint8 range [0,255]. The check is global and complements existing transaction-side decimals validation. Three off-page regressions cover negative, overflow and BLOB values.
+
+## 1800 — Positive compatibility and race matrix
+
+A positive regression ensures a sent request with 255 decimals remains accepted. `go test -race -count=2` on new and selected historical watcher cases passed. An attempt at the full SQLite suite timed out without a conclusive result; do not record it as passing.
+
+## 1801 — Accumulation
+
+Differential ZIP retains all 1620-1797 entries and overwrites `store.go`, adds the regression file and this documentation. Full repository acceptance, race, offline acceptance, and the four outstanding PhaseX witnesses remain pending.
+
+
+---
+
+## Estado consolidado al corte 1801 y próxima auditoría
+
+1. Se restauró la continuidad de la auditoría sin reemplazar ni abreviar el registro previo a 1620.
+2. El historial 1620–1801 queda respaldado por 59 documentos de implementación originales, que distinguen implementación, regresiones y límites de verificación por hito.
+3. El operador reportó PASS en la matriz normal, `race`, aceptación offline y escenarios multiproceso; no hay FAIL reportado en esa ejecución final.
+4. Continúa pendiente la **certificación integral de los 46 contratos**, aun con 42 testigos offline individualmente mapeados; los cuatro testigos restantes no deben declararse PASS por inferencia.
+5. El siguiente chat debe mantener **actualizado este mismo archivo** en cada entrega acumulativa, con trazabilidad por iteración, pruebas efectivamente ejecutadas, límites y pendientes; no sustituirlo por un resumen corto.
+6. La presente entrega contiene **solo este archivo Markdown**; no se han modificado código, scripts, dependencias ni el ZIP de implementación 1801.
