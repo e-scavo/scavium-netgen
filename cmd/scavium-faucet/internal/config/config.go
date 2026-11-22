@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -466,10 +467,14 @@ func (c Config) Validate() error {
 	}
 	if strings.TrimSpace(c.RPCURL) == "" {
 		errs = append(errs, errors.New("RPC URL is required"))
+	} else if err := validateRPCURL(c.RPCURL); err != nil {
+		errs = append(errs, fmt.Errorf("primary RPC URL: %w", err))
 	}
 	for _, rpcURL := range c.RPCSecondaryURLs {
 		if strings.TrimSpace(rpcURL) == "" {
 			errs = append(errs, errors.New("secondary RPC URLs must not be empty"))
+		} else if err := validateRPCURL(rpcURL); err != nil {
+			errs = append(errs, fmt.Errorf("secondary RPC URL: %w", err))
 		}
 		if strings.TrimSpace(rpcURL) == strings.TrimSpace(c.RPCURL) {
 			errs = append(errs, errors.New("secondary RPC URLs must not duplicate primary RPC URL"))
@@ -793,4 +798,30 @@ func isAuthorityRoleHex(raw string) bool {
 		}
 	}
 	return true
+}
+
+// validateRPCURL rejects ambiguous endpoints before an operator-configured RPC
+// client can interpret them. This validates syntax, not chain identity or trust:
+// runtime ChainID and canonical evidence checks remain mandatory.
+func validateRPCURL(raw string) error {
+	if raw != strings.TrimSpace(raw) {
+		return errors.New("leading or trailing whitespace is not allowed")
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed == nil {
+		return errors.New("invalid URL")
+	}
+	if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" || parsed.Opaque != "" {
+		return errors.New("expected absolute HTTP(S) URL with host, without credentials or fragment")
+	}
+	// Iter1632: url.Parse accepts port zero and ports beyond the TCP range.
+	// Reject these at configuration time rather than deferring failure to an
+	// RPC dial (which may happen after other startup side effects).
+	if port := parsed.Port(); port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > 65535 {
+			return errors.New("RPC URL port must be between 1 and 65535")
+		}
+	}
+	return nil
 }

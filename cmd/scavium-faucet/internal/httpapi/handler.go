@@ -334,15 +334,16 @@ func handleAddressDispatch(readService faucet.ReadService, prefix, statusSuffix 
 
 func handleAddressHistory(readService faucet.ReadService, prefix, suffix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
-			w.Header().Set("Allow", http.MethodGet)
-			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
-			return
-		}
-
+		// Reject malformed resources before checking the verb, so an invalid
+		// address route cannot advertise an available operation via 405.
 		addressText, ok := pathMiddle(r.URL.Path, prefix, suffix)
 		if !ok {
 			handleNotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", http.MethodGet)
+			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
 			return
 		}
 
@@ -399,15 +400,16 @@ func intQueryParam(r *http.Request, key string, fallback int) (int, error) {
 
 func handleAddressStatus(readService faucet.ReadService, prefix, suffix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
-			w.Header().Set("Allow", http.MethodGet)
-			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
-			return
-		}
-
+		// Reject malformed resources before checking the verb, so an invalid
+		// address route cannot advertise an available operation via 405.
 		addressText, ok := pathMiddle(r.URL.Path, prefix, suffix)
 		if !ok {
 			handleNotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", http.MethodGet)
+			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
 			return
 		}
 
@@ -996,7 +998,8 @@ func handleAdminDashboard(svc admin.AdminService) http.HandlerFunc {
 //   - POST /api/v1/admin/queue/cancel {"id":"<claim_id>"}
 func handleAdminQueueDispatch(svc admin.AdminService, logger *observability.Logger, trustedProxy, prefix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		action := strings.Trim(strings.TrimPrefix(r.URL.Path, prefix), "/")
+		// Preserve empty path segments: //retry is not the retry resource.
+		action := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, prefix), "/")
 		switch action {
 		case "retry", "cancel":
 		default:
@@ -1103,6 +1106,12 @@ func handleAdminClaimDispatch(svc admin.AdminService, logger *observability.Logg
 		}
 
 		action := parts[1]
+		// Validate the resource before its method. Unknown actions and empty
+		// segments must not be advertised as actionable endpoints via 405.
+		if action != "retry" && action != "cancel" {
+			handleNotFound(w, r)
+			return
+		}
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
@@ -1341,7 +1350,8 @@ func handleAdminCampaigns(svc admin.AdminService, logger *observability.Logger, 
 
 func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.Logger, trustedProxy, prefix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		tail := strings.Trim(strings.TrimPrefix(r.URL.Path, prefix), "/")
+		// Reject empty leading campaign ID segments rather than normalizing them.
+		tail := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, prefix), "/")
 		parts := strings.Split(tail, "/")
 		if len(parts) == 1 && parts[0] != "" {
 			if r.Method != http.MethodPut {
@@ -1782,7 +1792,8 @@ func handleAdminTokenRegistrations(svc admin.AdminService) http.HandlerFunc {
 
 func handleAdminTokenRegistrationDispatch(svc admin.AdminService, logger *observability.Logger, trustedProxy, prefix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		tail := strings.Trim(strings.TrimPrefix(r.URL.Path, prefix), "/")
+		// Keep empty leading path segments invalid; trim at most one trailing slash.
+		tail := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, prefix), "/")
 		parts := strings.Split(tail, "/")
 		// A recognized review resource must report 405 for unsupported methods,
 		// rather than disguising a valid route as an unknown resource. Reject
@@ -1878,15 +1889,29 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 
 func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminService, trustedProxy string, allowedOrigins []string, prefix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Parse the resource before resolving optional service capabilities or
+		// verifying a wallet proof. A malformed URL must remain 404, and a
+		// valid resource with the wrong verb must remain 405 even offline.
+		tail := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, prefix), "/")
+		parts := strings.Split(tail, "/")
+		validUpdate := len(parts) == 1 && parts[0] != ""
+		validDisable := len(parts) == 2 && parts[0] != "" && parts[1] == "disable"
+		if !validUpdate && !validDisable {
+			handleNotFound(w, r)
+			return
+		}
+		allowedMethod := http.MethodPut
+		if validDisable {
+			allowedMethod = http.MethodPost
+		}
+		if r.Method != allowedMethod {
+			w.Header().Set("Allow", allowedMethod)
+			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+			return
+		}
 		ownerSvc, ok := svc.(admin.OwnerCampaignService)
 		if !ok {
 			WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
-			return
-		}
-		tail := strings.Trim(strings.TrimPrefix(r.URL.Path, prefix), "/")
-		parts := strings.Split(tail, "/")
-		if len(parts) < 1 || parts[0] == "" || len(parts) > 2 || (len(parts) == 2 && parts[1] != "disable") {
-			handleNotFound(w, r)
 			return
 		}
 		if !allowWalletOrigin(w, r, allowedOrigins) || !requireJSONContentType(w, r) {

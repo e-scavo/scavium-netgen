@@ -20,6 +20,30 @@ ledger_module = SourceFileLoader('phase_ledger', str(ROOT / 'scripts/verify-impl
 PACKAGE = './cmd/scavium-faucet/internal/chain'
 # Iter1464: cross-package witnesses are independently executed and attributed.
 EXTRA_WITNESSES = {
+    # Iter1645: actual embedded admin UI and JS are served, with no server-secret editor.
+    # Browser isolation and all possible secrets are not certified by this witness.
+    'PX2.3': ('./cmd/scavium-faucet/internal/frontend', ('TestAdmin1643NoSecretEditing', 'TestAdmin1644StaticDispatch')),
+    # Iter1641: no deployer-history or EIP-1271 wallet-only auto-approval.
+    # Narrow unsupported-mechanism witness, not a live EIP-1271 integration.
+    'PX7.7': ('./cmd/scavium-faucet/internal/chain', ('TestAuthority1640RejectsDeployerAndContractWalletWithoutOwnerGrant',)),
+    # Iter1638: cooperative trusted RPC obeys deadline and produces no authority.
+    # Does not certify transport timeout or a live provider.
+    'PX7.17': ('./cmd/scavium-faucet/internal/chain', ('TestAuthority1637DeadlineDuringTrustedChainIDFailsClosed',)),
+    # Iter1636: both backends execute the same cooldown contract in one test.
+    # This is one narrow parity witness, not a blanket storage parity certificate.
+    'PX6.3': ('./cmd/scavium-faucet/internal/faucet', ('TestParity1635AddressCooldownAcrossBackends',)),
+    # Iter1633: independently execute route/method/Allow precedence against
+    # malformed and valid HTTP resources. This is an offline semantics witness,
+    # not a browser or full API acceptance certificate.
+    'PX6.2': ('./cmd/scavium-faucet/internal/httpapi', ('TestAdminQueueDispatchPath1622', 'TestAdminClaimDispatchInvalidActions1625', 'TestAdminTokenDispatchRoutePrecedence1627')),
+    # Iter1634: a human administrator can approve a pending registration and
+    # repeated approval is rejected; this is NOT an on-chain authority override
+    # or a certificate for every admin activation path.
+    'PX7.14': ('./cmd/scavium-faucet/internal/admin', ('TestPhaseXInMemoryRegistrationSharedReviewAndDuplicate', 'TestRegistrationReviewRequiresAtomicStoreIter38')),
+    # Iter1629: both primary and secondary operator RPC endpoints reject
+    # malformed schemes, missing hosts, embedded credentials and fragments.
+    # This does not certify the remote RPC provider or on-chain authority.
+    'PX7.1': ('./cmd/scavium-faucet/internal/config', ('TestRPCURL1629RejectsAmbiguousEndpoints',)),
     # Iter1611: legacy claims without wallet proof remain accepted for native-token
     # backward compatibility. Narrow test: does not certify the full Phase30 UI.
     'PX1.4': ('./cmd/scavium-faucet/internal/faucet', ('TestInMemoryWalletProofIsOptionalForLegacyClaim',)),

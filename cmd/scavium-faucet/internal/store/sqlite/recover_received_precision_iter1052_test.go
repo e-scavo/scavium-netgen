@@ -75,7 +75,8 @@ func TestReceivedRecovery1052MalformedTimestampAtomicRollback(t *testing.T) {
 	if err != nil || c.Status != domain.ClaimStatusReceived {
 		t.Fatalf("valid claim mutated: %+v %v", c, err)
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at=? WHERE id='corrupt-1052'`, formatTime(time.Now().UTC())); err != nil {
+	repairedAt := formatTime(time.Now().UTC())
+	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at=?, updated_at=? WHERE id='corrupt-1052'`, repairedAt, repairedAt); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := s.RecoverReceivedClaims(ctx, 2); n != 2 || err != nil {

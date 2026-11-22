@@ -811,7 +811,7 @@ func (s *Store) AdminRetryClaimWithAudit(ctx context.Context, id, actor string) 
 	}
 	// Iter1409-1410: one server timestamp binds the claim transition to its audit.
 	now := formatTime(time.Now().UTC())
-	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = '', next_attempt_at = NULL, updated_at = ? WHERE id = ? AND (status = ? OR (status = ? AND COALESCE(TRIM(reason), '') != ?)) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)`, string(domain.ClaimStatusQueued), now, id, string(domain.ClaimStatusFailed), string(domain.ClaimStatusRejected), "cancelled by admin")
+	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = '', next_attempt_at = NULL, updated_at = ? WHERE id = ? AND (status = ? OR (status = ? AND COALESCE(TRIM(reason), '') != ?)) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id) AND NOT EXISTS (SELECT 1 FROM transactions WHERE request_id = requests.id)`, string(domain.ClaimStatusQueued), now, id, string(domain.ClaimStatusFailed), string(domain.ClaimStatusRejected), "cancelled by admin")
 	if err != nil {
 		return false, err
 	}
@@ -857,7 +857,7 @@ func (s *Store) AdminCancelClaimWithAudit(ctx context.Context, id, actor string)
 	}
 	// Iter1409-1410: one server timestamp binds the claim transition to its audit.
 	now := formatTime(time.Now().UTC())
-	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = ?, next_attempt_at = NULL, updated_at = ? WHERE id = ? AND status IN (?, ?, ?, ?, ?) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)`, string(domain.ClaimStatusRejected), "cancelled by admin", now, id, string(domain.ClaimStatusReceived), string(domain.ClaimStatusValidated), string(domain.ClaimStatusQueued), string(domain.ClaimStatusFailed), string(domain.ClaimStatusPaused))
+	result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, reason = ?, next_attempt_at = NULL, updated_at = ? WHERE id = ? AND status IN (?, ?, ?, ?, ?) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id) AND NOT EXISTS (SELECT 1 FROM transactions WHERE request_id = requests.id)`, string(domain.ClaimStatusRejected), "cancelled by admin", now, id, string(domain.ClaimStatusReceived), string(domain.ClaimStatusValidated), string(domain.ClaimStatusQueued), string(domain.ClaimStatusFailed), string(domain.ClaimStatusPaused))
 	if err != nil {
 		return false, err
 	}

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"math/big"
 	"net/url"
 	"sort"
@@ -452,8 +453,14 @@ func sameIdempotentClaimIdentity(existing, requested domain.Claim) bool {
 		existing.TokenDecimals != requested.TokenDecimals {
 		return false
 	}
-	if existing.AmountWei == nil || requested.AmountWei == nil {
-		return existing.AmountWei == nil && requested.AmountWei == nil
+	// Insert normalizes a missing amount to zero. Apply the same normalization
+	// to idempotent replays so an omitted zero cannot spuriously conflict.
+	// Nonzero amounts remain strictly distinguished.
+	if existing.AmountWei == nil {
+		return requested.AmountWei == nil || requested.AmountWei.Sign() == 0
+	}
+	if requested.AmountWei == nil {
+		return existing.AmountWei.Sign() == 0
 	}
 	return existing.AmountWei.Cmp(requested.AmountWei) == 0
 }
@@ -789,9 +796,18 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		res, err := conn.ExecContext(ctx, `
 			UPDATE invitation_codes SET uses = uses + 1, updated_at = ?
 			WHERE code = ? AND campaign_id = ? AND enabled = 1
+			  -- Iter1792: the atomic claim writer must enforce the same counter and
+			  -- SQLite storage invariants as standalone invitation redemption.
+			  -- Without this, a corrupted unlimited counter can overflow, or a
+			  -- malformed finite counter can be coerced into an extra claim.
+			  AND typeof(uses) = 'integer' AND uses >= 0 AND uses < ?
+			  AND typeof(max_uses) = 'integer' AND max_uses >= 0
 			  AND (max_uses = 0 OR uses < max_uses)
+			  AND typeof(enabled) = 'integer' AND enabled = 1
+			  AND typeof(code) = 'text' AND typeof(campaign_id) = 'text'
+			  AND typeof(created_at) = 'text' AND typeof(updated_at) = 'text'
 			  AND EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND enabled = 1 AND scope = 'invite')
-		`, formatTime(transactionNow), code, strings.TrimSpace(claim.CampaignID), strings.TrimSpace(claim.CampaignID))
+		`, formatTime(transactionNow), code, strings.TrimSpace(claim.CampaignID), int64(math.MaxInt64), strings.TrimSpace(claim.CampaignID))
 		if err != nil {
 			return domain.Claim{}, nil, "", err
 		}
@@ -1067,8 +1083,9 @@ func (s *Store) UpdateClaimStatus(ctx context.Context, id string, status domain.
 	result, err := tx.ExecContext(ctx, `UPDATE requests
         SET status=?, reason=?, updated_at=?
         WHERE id=? AND status IN (?, ?)
-          AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id=?)`,
-		string(status), reason, formatTime(time.Now().UTC()), id, string(domain.ClaimStatusReceived), string(domain.ClaimStatusQueued), id)
+          AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id=?)
+          AND NOT EXISTS (SELECT 1 FROM transactions WHERE request_id=?)`,
+		string(status), reason, formatTime(time.Now().UTC()), id, string(domain.ClaimStatusReceived), string(domain.ClaimStatusQueued), id, id)
 	if err != nil {
 		return domain.Claim{}, err
 	}
@@ -1335,6 +1352,7 @@ func (s *Store) AdminRetryClaim(ctx context.Context, id string) (bool, error) {
 		SET status = ?, reason = '', next_attempt_at = NULL, updated_at = ?
 		WHERE id = ? AND (status = ? OR (status = ? AND COALESCE(TRIM(reason), '') != ?))
           AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)
+          AND NOT EXISTS (SELECT 1 FROM transactions WHERE request_id = requests.id)
 	`,
 		string(domain.ClaimStatusQueued),
 		now,
@@ -1390,6 +1408,7 @@ func (s *Store) AdminCancelClaim(ctx context.Context, id, reason string) (bool, 
 		SET status = ?, reason = ?, next_attempt_at = NULL, updated_at = ?
 		WHERE id = ? AND status IN (?, ?, ?, ?, ?)
           AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)
+          AND NOT EXISTS (SELECT 1 FROM transactions WHERE request_id = requests.id)
 	`,
 		string(domain.ClaimStatusRejected),
 		reason,
@@ -1814,12 +1833,38 @@ func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
 		return fmt.Errorf("enqueue blocked: %w", err)
 	}
-	now := formatTime(time.Now().UTC())
+	// Iter1772: validate queued idempotent replays as well as received->queued.
+	// Iter1683: direct enqueue is another received->queued authorization path.
+	// Validate the target's durable evidence in the same fenced transaction;
+	// otherwise malformed received rows bypass recovery's chronology checks.
+	var rawID, rawCreated, rawUpdated, rawAmount string
+	var amountType, decimalsType, retryType string
+	var retries, decimals int
+	inspectErr := tx.QueryRowContext(ctx, `SELECT id, created_at, updated_at, amount_wei, retry_count, token_decimals, typeof(amount_wei), typeof(token_decimals), typeof(retry_count)
+		FROM requests WHERE id = ? AND status IN (?, ?)`, claimID, string(domain.ClaimStatusReceived), string(domain.ClaimStatusQueued)).
+		Scan(&rawID, &rawCreated, &rawUpdated, &rawAmount, &retries, &decimals, &amountType, &decimalsType, &retryType)
+	if inspectErr != nil && !errors.Is(inspectErr, sql.ErrNoRows) {
+		return fmt.Errorf("inspect received claim before enqueue: %w", inspectErr)
+	}
+	nowTime := time.Now().UTC()
+	if inspectErr == nil {
+		amount, ok := new(big.Int).SetString(rawAmount, 10)
+		if rawID == "" || rawID != strings.TrimSpace(rawID) || !ok || amount.Sign() <= 0 || rawAmount != amount.String() || amount.BitLen() > 256 || retries < 0 || decimals < 0 || decimals > 255 || amountType != "text" || decimalsType != "integer" || retryType != "integer" {
+			return fmt.Errorf("invalid queueable claim evidence before enqueue for %q", claimID)
+		}
+		created, createdErr := parseTime(rawCreated)
+		updated, updatedErr := parseTime(rawUpdated)
+		if createdErr != nil || updatedErr != nil || updated.Before(created) || created.After(nowTime) || updated.After(nowTime) {
+			return fmt.Errorf("invalid queueable chronology before enqueue for %q", claimID)
+		}
+	}
+	now := formatTime(nowTime)
 	result, err := tx.ExecContext(ctx, `
   UPDATE requests SET status = ?, updated_at = ?
   WHERE id = ? AND status = ?
     AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = ?)
- `, string(domain.ClaimStatusQueued), now, claimID, string(domain.ClaimStatusReceived), claimID)
+    AND NOT EXISTS (SELECT 1 FROM transactions WHERE request_id = ?)
+ `, string(domain.ClaimStatusQueued), now, claimID, string(domain.ClaimStatusReceived), claimID, claimID)
 	if err != nil {
 		return err
 	}
@@ -1844,6 +1889,15 @@ func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 	}
 	if signedHistory != 0 {
 		return fmt.Errorf("claim %s cannot be enqueued: signed payout history requires manual review", claimID)
+	}
+	// Iter1768: a durable transaction is payout evidence even if its signed
+	// attempt journal is missing. Check idempotent queued replay as well.
+	var transactionHistory int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE request_id = ?`, claimID).Scan(&transactionHistory); err != nil {
+		return fmt.Errorf("inspect transaction history before enqueue: %w", err)
+	}
+	if transactionHistory != 0 {
+		return fmt.Errorf("claim %s cannot be enqueued: transaction history requires manual review", claimID)
 	}
 	if status == string(domain.ClaimStatusQueued) {
 		return tx.Commit()
@@ -1891,11 +1945,26 @@ func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, erro
 	if !errors.Is(err, sql.ErrNoRows) {
 		return 0, fmt.Errorf("inspect signed history before received recovery: %w", err)
 	}
+	// Iter1761: a received claim with an existing transaction journal is not
+	// an unsigned startup orphan. Even if its signed-attempt journal was
+	// deleted or never written, requeueing it could authorize a second payout.
+	// Reject the entire inventory before any state mutation, including claims
+	// that would fall outside the caller's LIMIT.
+	var journalClaim string
+	journalErr := tx.QueryRowContext(ctx, `SELECT r.id FROM requests r
+		JOIN transactions t ON t.request_id = r.id
+		WHERE r.status = ? LIMIT 1`, string(domain.ClaimStatusReceived)).Scan(&journalClaim)
+	if journalErr == nil {
+		return 0, fmt.Errorf("received recovery blocked by transaction history for claim %s", journalClaim)
+	}
+	if !errors.Is(journalErr, sql.ErrNoRows) {
+		return 0, fmt.Errorf("inspect transaction history before received recovery: %w", journalErr)
+	}
 	// Iter1052: select candidates by exact RFC3339Nano instants, not
 	// julianday (millisecond precision). Validate all received timestamps
 	// before any mutation: malformed chronology must not silently reorder
 	// or skip a stranded claim during startup recovery.
-	rows, err := tx.QueryContext(ctx, `SELECT id, created_at, updated_at FROM requests WHERE status = ?`, string(domain.ClaimStatusReceived))
+	rows, err := tx.QueryContext(ctx, `SELECT id, created_at, updated_at, amount_wei, retry_count, token_decimals, typeof(amount_wei), typeof(retry_count), typeof(token_decimals) FROM requests WHERE status = ?`, string(domain.ClaimStatusReceived))
 	if err != nil {
 		return 0, fmt.Errorf("inspect received chronology: %w", err)
 	}
@@ -1903,12 +1972,49 @@ func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, erro
 		id      string
 		created time.Time
 	}
+	// Iter1666: recovery writes updated_at using the current clock. Never
+	// promote a received row whose creation lies in the future, because
+	// that would manufacture an inverted lifecycle chronology.
+	recoveryNow := time.Now().UTC()
 	var candidates []receivedCandidate
 	for rows.Next() {
-		var id, raw, updatedRaw string
-		if err := rows.Scan(&id, &raw, &updatedRaw); err != nil {
+		var id, raw, updatedRaw, amountRaw, amountType, retryType, decimalsType string
+		var retryCount, decimals int
+		if err := rows.Scan(&id, &raw, &updatedRaw, &amountRaw, &retryCount, &decimals, &amountType, &retryType, &decimalsType); err != nil {
 			rows.Close()
 			return 0, err
+		}
+		// Iter1675: a malformed durable claim identity must not be promoted
+		// into the payout queue. Validate the full inventory before mutation.
+		if id == "" || id != strings.TrimSpace(id) {
+			rows.Close()
+			return 0, fmt.Errorf("invalid received claim identity %q", id)
+		}
+		// Iter1754: reject corrupt storage classes before Go Scan coercion can
+		// turn BLOB or other SQLite values into payout authorization.
+		if amountType != "text" || retryType != "integer" || decimalsType != "integer" {
+			rows.Close()
+			return 0, fmt.Errorf("invalid received storage types for claim %s: amount=%s retry=%s decimals=%s", id, amountType, retryType, decimalsType)
+		}
+		// Iter1678: received recovery is a payout-queue authorization.
+		// A corrupted or non-positive durable amount must block the entire
+		// recovery transaction, not merely fail on a later dequeue attempt.
+		amount, validAmount := new(big.Int).SetString(amountRaw, 10)
+		if !validAmount || amount.Sign() <= 0 || amount.BitLen() > 256 || amountRaw != amount.String() {
+			rows.Close()
+			return 0, fmt.Errorf("invalid received amount for claim %s: %q", id, amountRaw)
+		}
+		// Iter1679: negative retry counts indicate corrupt durable state.
+		// Fail the entire batch before any queued transition.
+		// Iter1758: received claims must also carry EVM-representable token
+		// decimals before recovery can authorize a new payout attempt.
+		if decimals < 0 || decimals > 255 {
+			rows.Close()
+			return 0, fmt.Errorf("invalid received token decimals for claim %s: %d", id, decimals)
+		}
+		if retryCount < 0 {
+			rows.Close()
+			return 0, fmt.Errorf("invalid received retry count for claim %s: %d", id, retryCount)
 		}
 		created, err := parseTime(raw)
 		if err != nil {
@@ -1918,8 +2024,8 @@ func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, erro
 		// Iter1054: a received record whose last update precedes creation
 		// cannot safely be promoted into the payout queue. Validate the
 		// entire inventory before performing any recovery transition.
-		_, err = parseTime(updatedRaw)
-		if err != nil {
+		updated, err := parseTime(updatedRaw)
+		if err != nil || updated.Before(created) || created.After(recoveryNow) || updated.After(recoveryNow) {
 			rows.Close()
 			return 0, fmt.Errorf("invalid received update chronology for claim %s: created=%q updated=%q", id, raw, updatedRaw)
 		}
@@ -1946,7 +2052,7 @@ func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, erro
 		result, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, updated_at = ?
 			WHERE id = ? AND status = ? AND NOT EXISTS
 			(SELECT 1 FROM signed_transaction_attempts WHERE claim_id = requests.id)`,
-			string(domain.ClaimStatusQueued), formatTime(time.Now().UTC()), candidate.id, string(domain.ClaimStatusReceived))
+			string(domain.ClaimStatusQueued), formatTime(recoveryNow), candidate.id, string(domain.ClaimStatusReceived))
 		if err != nil {
 			return 0, err
 		}
@@ -2029,6 +2135,19 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("inspect signed history before dequeue: %w", err)
 	}
+	// Iter1762: a durable transaction row is payout history even when its
+	// signed-attempt record is missing. A queueable claim with such history
+	// must never receive another reservation; inspect globally before LIMIT.
+	var transactionReplayClaim string
+	transactionReplayErr := tx.QueryRowContext(ctx, `SELECT r.id FROM requests r
+		JOIN transactions t ON t.request_id = r.id
+		WHERE r.status IN ('received', 'validated', 'queued', 'paused') LIMIT 1`).Scan(&transactionReplayClaim)
+	if transactionReplayErr == nil {
+		return nil, fmt.Errorf("dequeue blocked by transaction history in queueable claim %s", transactionReplayClaim)
+	}
+	if !errors.Is(transactionReplayErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("inspect transaction history before dequeue: %w", transactionReplayErr)
+	}
 	// Legacy batch callers must not bypass the exclusive worker's safety
 	// barrier. A pre-existing sending reservation may represent an unknown
 	// broadcast even if its journal is absent or already marked resolved.
@@ -2039,6 +2158,37 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("inspect sending reservations before dequeue: %w", err)
+	}
+
+	// Iter1681: scanClaim intentionally preserves historical zero/nil read
+	// semantics for idempotent replay and unsigned-reservation diagnostics.
+	// Payout reservation is stricter: inspect the entire queued inventory
+	// using its original TEXT representation before selecting any claim.
+	amountRows, err := tx.QueryContext(ctx, `SELECT id, amount_wei, token_decimals, retry_count, typeof(amount_wei), typeof(token_decimals), typeof(retry_count) FROM requests WHERE status = ?`, string(domain.ClaimStatusQueued))
+	if err != nil {
+		return nil, fmt.Errorf("inspect queued amounts: %w", err)
+	}
+	for amountRows.Next() {
+		var id, raw, amountType, decimalsType, retryType string
+		var decimals, retries int
+		if err := amountRows.Scan(&id, &raw, &decimals, &retries, &amountType, &decimalsType, &retryType); err != nil {
+			amountRows.Close()
+			return nil, err
+		}
+		amount, ok := new(big.Int).SetString(raw, 10)
+		if !ok || amount.Sign() <= 0 || amount.BitLen() > 256 || raw != amount.String() ||
+			decimals < 0 || decimals > 255 || retries < 0 ||
+			amountType != "text" || decimalsType != "integer" || retryType != "integer" {
+			amountRows.Close()
+			return nil, fmt.Errorf("invalid queued amount for claim %q: %q", id, raw)
+		}
+	}
+	if err := amountRows.Err(); err != nil {
+		amountRows.Close()
+		return nil, err
+	}
+	if err := amountRows.Close(); err != nil {
+		return nil, err
 	}
 
 	// Iter866: SQLite julianday has millisecond precision. Do not LIMIT 1
@@ -2064,7 +2214,7 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 		// Iter869: legacy reservations must not authorize malformed queued
 		// evidence merely because scanClaim can decode its scalar fields.
 		// Validate every row, including deferred ones, before any mutation.
-		if err := validateLegacyQueuedClaim869(claim); err != nil {
+		if err := validateLegacyQueuedClaim869(claim, now); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -2112,7 +2262,7 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 
 // validateLegacyQueuedClaim869 fails closed on corrupt queued evidence even
 // when the record is not the selected payout candidate.
-func validateLegacyQueuedClaim869(claim domain.Claim) error {
+func validateLegacyQueuedClaim869(claim domain.Claim, now time.Time) error {
 	if claim.ID == "" || claim.ID != strings.TrimSpace(claim.ID) {
 		return fmt.Errorf("invalid queued claim id %q", claim.ID)
 	}
@@ -2124,6 +2274,16 @@ func validateLegacyQueuedClaim869(claim domain.Claim) error {
 	}
 	if claim.UpdatedAt.Before(claim.CreatedAt) {
 		return fmt.Errorf("invalid queued claim chronology for %q", claim.ID)
+	}
+	// Iter1674: use the same fixed reservation instant for chronology and
+	// retry eligibility. Reading the clock again per row can admit a future
+	// lifecycle observation that became current during a slow inventory scan.
+	// Iter1671: queued lifecycle timestamps are durable observations, not
+	// scheduling hints. Future retry eligibility belongs to next_attempt_at.
+	// Reject future lifecycle evidence even when another row is eligible:
+	// otherwise the legacy dequeue silently ignores corrupted inventory.
+	if claim.CreatedAt.After(now) || claim.UpdatedAt.After(now) {
+		return fmt.Errorf("invalid queued claim chronology in future for %q", claim.ID)
 	}
 	return nil
 }
@@ -2142,6 +2302,36 @@ func validateLegacyDequeueSchedule865(claim domain.Claim, now time.Time) error {
 // a previous broadcast and must not be treated as permission to resend.
 // Callers must never invoke this after calling Sender.Send: the network may
 // have accepted a transaction even when the sender returned an error.
+// validateSendingEvidence1685 is shared by both unsigned sending exits.
+// Fail closed before any sending->queued/failed mutation, under the same fence.
+func validateSendingEvidence1685(ctx context.Context, tx *sql.Tx, claimID string, nowTime time.Time) error {
+	var rawID, rawCreated, rawUpdated, rawAmount, amountType, retryType, decimalsType string
+	var retries, decimals int
+	inspectErr := tx.QueryRowContext(ctx, `SELECT id, created_at, updated_at, amount_wei, retry_count, token_decimals,
+		       typeof(amount_wei), typeof(retry_count), typeof(token_decimals)
+		FROM requests WHERE id = ? AND status = ?`, claimID, string(domain.ClaimStatusSending)).
+		Scan(&rawID, &rawCreated, &rawUpdated, &rawAmount, &retries, &decimals, &amountType, &retryType, &decimalsType)
+	if inspectErr != nil && !errors.Is(inspectErr, sql.ErrNoRows) {
+		return fmt.Errorf("inspect sending claim before release: %w", inspectErr)
+	}
+	// Iter1757: every sending-state mutation must enforce the same EVM
+	// numeric bounds and durable SQLite storage classes as the recovery
+	// inventory; Scan coercion must not authorize a corrupted payout.
+	if inspectErr == nil {
+		amount, ok := new(big.Int).SetString(rawAmount, 10)
+		if rawID == "" || rawID != strings.TrimSpace(rawID) || !ok || amount.Sign() <= 0 || amount.BitLen() > 256 || rawAmount != amount.String() || retries < 0 ||
+			decimals < 0 || decimals > 255 || amountType != "text" || retryType != "integer" || decimalsType != "integer" {
+			return fmt.Errorf("invalid sending claim evidence before release for %q", claimID)
+		}
+		created, createdErr := parseTime(rawCreated)
+		updated, updatedErr := parseTime(rawUpdated)
+		if createdErr != nil || updatedErr != nil || updated.Before(created) || created.After(nowTime) || updated.After(nowTime) {
+			return fmt.Errorf("invalid sending chronology before release for %q", claimID)
+		}
+	}
+	return nil
+}
+
 func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
 	// Iter467: never release a payout reservation on malformed input.
 	if s == nil || s.db == nil {
@@ -2161,12 +2351,17 @@ func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
 	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
 		return err
 	}
+	nowTime := time.Now().UTC()
+	if err := validateSendingEvidence1685(ctx, tx, claimID, nowTime); err != nil {
+		return err
+	}
 	result, err := tx.ExecContext(ctx, `
 		UPDATE requests SET status = ?, updated_at = ?
 		WHERE id = ? AND status = ?
           AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = ?)
-	`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC()),
-		claimID, string(domain.ClaimStatusSending), claimID)
+          AND NOT EXISTS (SELECT 1 FROM transactions WHERE request_id = ?)
+	`, string(domain.ClaimStatusQueued), formatTime(nowTime),
+		claimID, string(domain.ClaimStatusSending), claimID, claimID)
 	if err != nil {
 		return err
 	}
@@ -2219,6 +2414,12 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 		return journalErr
 	}
 
+	// Iter1729: an acknowledgement is irreversible payout evidence. The
+	// sending reservation must be as trustworthy as one being released or
+	// failed; never turn malformed persisted evidence into a sent claim.
+	if err := validateSendingEvidence1685(ctx, dbTx, claimID, time.Now().UTC()); err != nil {
+		return err
+	}
 	result, err := dbTx.ExecContext(ctx, `
 		UPDATE requests
 		SET status = ?, updated_at = ?
@@ -2233,6 +2434,49 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 	}
 	if n == 0 {
 		return ErrNotFound
+	}
+
+	// Iter1731: validate the supplied chain evidence before persisting a sent
+	// transaction. A negative amount cannot represent an EVM transfer, and
+	// contradictory timestamps must not be written into the watcher journal.
+	// Preserve legacy signed-attempt acknowledgements with omitted metadata.
+	if tx.Hash != (common.Hash{}) {
+		if tx.ValueWei != nil && tx.ValueWei.Sign() < 0 {
+			return fmt.Errorf("ack transaction value must not be negative")
+		}
+		// Iter1734: Ethereum transfers encode amounts as uint256. A value
+		// larger than 256 bits is not chain-representable, even if positive.
+		// Keep nil and zero for historical signed-attempt acknowledgements.
+		if tx.ValueWei != nil && tx.ValueWei.BitLen() > 256 {
+			return fmt.Errorf("ack transaction value exceeds uint256")
+		}
+		// Token decimals are encoded as uint8 on ERC-20 contracts. Prevent
+		// malformed metadata from entering the durable watcher journal.
+		// Iter1747: SQLite INTEGER is signed int64 even though the domain
+		// exposes unsigned EVM counters. Reject values that cannot survive
+		// persistence without conversion, before changing the reservation.
+		if tx.BlockNumber > math.MaxInt64 || tx.GasUsed > math.MaxInt64 {
+			return fmt.Errorf("ack transaction block or gas counter exceeds SQLite int64")
+		}
+		if tx.TokenDecimals < 0 || tx.TokenDecimals > 255 {
+			return fmt.Errorf("ack transaction token decimals outside uint8")
+		}
+		// Iter1735: the watcher only processes sent transactions. A failed or
+		// confirmed transaction at initial acknowledgement is contradictory
+		// evidence; the empty status remains supported for legacy replay.
+		if tx.Status != "" && tx.Status != domain.ClaimStatusSent {
+			return fmt.Errorf("ack transaction status must be sent")
+		}
+		if !tx.CreatedAt.IsZero() && !tx.UpdatedAt.IsZero() && tx.UpdatedAt.Before(tx.CreatedAt) {
+			return fmt.Errorf("ack transaction updated_at precedes created_at")
+		}
+		// Iter1732: reject future-dated chain evidence; a later watcher must
+		// never inherit a timestamp that was impossible at acknowledgement.
+		ackNow := time.Now().UTC()
+		if (!tx.CreatedAt.IsZero() && tx.CreatedAt.After(ackNow)) ||
+			(!tx.UpdatedAt.IsZero() && tx.UpdatedAt.After(ackNow)) {
+			return fmt.Errorf("ack transaction timestamps must not be in the future")
+		}
 	}
 
 	// Only record a transaction row when a real hash is present (skip dry-run).
@@ -2290,6 +2534,14 @@ func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetr
 		return err
 	}
 	now := time.Now().UTC()
+	// Iter1775: even without a signed-attempt journal, an existing transaction
+	// is durable payout evidence and forbids an unsigned release or retry.
+	// The conditional UPDATE checks this inside the same SQLite transaction.
+	// Iter1687: failed-send cleanup must enforce the same durable evidence
+	// gate as unsigned release before retry/dead-letter transitions.
+	if err := validateSendingEvidence1685(ctx, tx, claimID, now); err != nil {
+		return err
+	}
 	// A single conditional UPDATE owns the sending -> queued/failed transition.
 	// Never read retry_count separately: concurrent callers must not overwrite
 	// another transition or resurrect a terminal claim. Any signed history,
@@ -2303,8 +2555,9 @@ func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetr
 			updated_at = ?
 		WHERE id = ? AND status = ?
           AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id = ?)
+          AND NOT EXISTS (SELECT 1 FROM transactions WHERE request_id = ?)
 	`, maxRetries, string(domain.ClaimStatusFailed), string(domain.ClaimStatusQueued),
-		reason, maxRetries, formatTime(now), formatTime(now), claimID, string(domain.ClaimStatusSending), claimID)
+		reason, maxRetries, formatTime(now), formatTime(now), claimID, string(domain.ClaimStatusSending), claimID, claimID)
 	if err != nil {
 		return err
 	}
@@ -2331,8 +2584,21 @@ func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetr
 // It counts requests for a given key within a fixed time window.
 // Window boundaries are aligned to the epoch (e.g. for 1h windows: 00:00, 01:00, ...).
 func (s *Store) Allow(ctx context.Context, key string, limit int, window time.Duration) (domain.RateLimitDecision, error) {
+	// Iter1778: invalid caller input must never panic or create an unbounded
+	// counter bucket. Truncating subsecond windows to zero previously caused
+	// division by zero, while nonintegral windows silently changed semantics.
+	if s == nil || s.db == nil || ctx == nil {
+		return domain.RateLimitDecision{}, errors.New("rate limiter requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.RateLimitDecision{}, err
+	}
+	if strings.TrimSpace(key) == "" || key != strings.TrimSpace(key) || limit <= 0 || window < time.Second || window%time.Second != 0 {
+		return domain.RateLimitDecision{}, errors.New("invalid rate limit key, limit or window")
+	}
 	now := time.Now().UTC()
-	windowSecs := int64(window.Seconds())
+	// Iter1782: integer duration arithmetic preserves exact epoch bucket sizes.
+	windowSecs := int64(window / time.Second)
 
 	// Align window start to epoch boundary.
 	windowStartUnix := (now.Unix() / windowSecs) * windowSecs
@@ -2356,14 +2622,42 @@ func (s *Store) Allow(ctx context.Context, key string, limit int, window time.Du
 		return domain.RateLimitDecision{}, fmt.Errorf("insert rate limit row: %w", err)
 	}
 
-	// Increment count.
-	_, err = tx.ExecContext(ctx, `
+	// Iter1783: an externally corrupted bucket timestamp must not be
+	// accepted merely because the counter is numeric. Validate the bucket
+	// identity and chronology before committing the increment.
+	var persistedStart, createdRaw, updatedRaw string
+	if err := tx.QueryRowContext(ctx, `SELECT window_start, created_at, updated_at
+		FROM rate_limits WHERE limit_key=? AND window_start=? AND window_seconds=?`,
+		key, windowStartStr, windowSecs).Scan(&persistedStart, &createdRaw, &updatedRaw); err != nil {
+		return domain.RateLimitDecision{}, fmt.Errorf("read rate limit chronology: %w", err)
+	}
+	created, createdErr := parseTime(createdRaw)
+	updated, updatedErr := parseTime(updatedRaw)
+	if createdErr != nil || updatedErr != nil || persistedStart != windowStartStr ||
+		created.After(now) || updated.Before(created) || updated.After(now) {
+		return domain.RateLimitDecision{}, errors.New("invalid rate limit bucket chronology")
+	}
+	// Iter1779: do not increment malformed SQLite counters. SQLite can
+	// coerce a BLOB/REAL/TEXT value during arithmetic, and an int64 at its
+	// maximum would overflow into a REAL, allowing an unsafe decision.
+	result, err := tx.ExecContext(ctx, `
 		UPDATE rate_limits
 		SET count = count + 1, updated_at = ?
 		WHERE limit_key = ? AND window_start = ? AND window_seconds = ?
-	`, nowStr, key, windowStartStr, windowSecs)
+		  AND typeof(count) = 'integer' AND count >= 0 AND count < ?
+		  AND typeof(limit_key) = 'text' AND typeof(window_start) = 'text'
+		  AND typeof(window_seconds) = 'integer'
+		  AND typeof(created_at) = 'text' AND typeof(updated_at) = 'text'
+	`, nowStr, key, windowStartStr, windowSecs, int64(math.MaxInt64))
 	if err != nil {
 		return domain.RateLimitDecision{}, fmt.Errorf("increment rate limit: %w", err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return domain.RateLimitDecision{}, err
+	}
+	if rows != 1 {
+		return domain.RateLimitDecision{}, errors.New("invalid rate limit counter evidence")
 	}
 
 	// Read current count.
@@ -2465,6 +2759,163 @@ func (s *Store) ListPendingTransactions(ctx context.Context, limit int) ([]domai
 	}
 	if !errors.Is(orphanErr, sql.ErrNoRows) {
 		return nil, fmt.Errorf("validate orphaned sent transactions: %w", orphanErr)
+	}
+
+	// Iter1717: the watcher must validate immutable payout amounts across the
+	// entire sent inventory, including rows hidden by LIMIT. Terminal checks
+	// cannot protect an RPC query that happens before the terminal transition.
+	amountRows1717, err := readTx.QueryContext(ctx, `SELECT id, amount_wei, retry_count FROM requests WHERE status='sent'`)
+	if err != nil {
+		return nil, fmt.Errorf("inspect global sent amounts: %w", err)
+	}
+	for amountRows1717.Next() {
+		var id, rawAmount string
+		var retries int
+		if err := amountRows1717.Scan(&id, &rawAmount, &retries); err != nil {
+			amountRows1717.Close()
+			return nil, fmt.Errorf("scan global sent amount: %w", err)
+		}
+		amount, ok := new(big.Int).SetString(rawAmount, 10)
+		if id == "" || id != strings.TrimSpace(id) || retries < 0 || !ok || amount.Sign() <= 0 || amount.BitLen() > 256 || rawAmount != amount.String() {
+			amountRows1717.Close()
+			return nil, fmt.Errorf("sent claim %q has invalid persisted identity, retries, or amount", id)
+		}
+	}
+	if err := amountRows1717.Err(); err != nil {
+		amountRows1717.Close()
+		return nil, fmt.Errorf("iterate global sent amounts: %w", err)
+	}
+	if err := amountRows1717.Close(); err != nil {
+		return nil, fmt.Errorf("close global sent amounts: %w", err)
+	}
+
+	// Iter1739: SQLite can coerce a BLOB/INTEGER value into a Go string
+	// during Scan, concealing a corrupted storage class. A signed payout
+	// watcher must inspect the original SQLite types across *all* sent rows,
+	// not only the page about to be returned. Reject before any RPC.
+	var malformedTypeClaim string
+	typeErr := readTx.QueryRowContext(ctx, `
+		SELECT r.id FROM requests r
+		JOIN transactions t ON t.request_id = r.id
+		WHERE r.status='sent' AND t.status='sent' AND (
+			typeof(r.amount_wei) <> 'text' OR
+			typeof(r.retry_count) <> 'integer' OR
+            typeof(r.token_decimals) <> 'integer' OR
+            r.token_decimals < 0 OR r.token_decimals > 255 OR
+			typeof(t.value_wei) <> 'text' OR
+			typeof(t.token_decimals) <> 'integer'
+		) LIMIT 1
+	`).Scan(&malformedTypeClaim)
+	if typeErr == nil {
+		return nil, fmt.Errorf("sent claim %q has invalid SQLite payout storage types", malformedTypeClaim)
+	}
+	if !errors.Is(typeErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate global sent payout storage types: %w", typeErr)
+	}
+
+	// Iter1737: Ack validates transaction metadata at insertion, but an older
+	// database or external writer can corrupt a sent row afterwards. The
+	// watcher must reject such evidence globally, before issuing any RPC,
+	// including transactions beyond the requested LIMIT page.
+	metadataRows1737, err := readTx.QueryContext(ctx, `SELECT t.request_id, t.value_wei, t.token_decimals
+		FROM transactions t JOIN requests r ON r.id=t.request_id
+		WHERE r.status='sent' AND t.status='sent'`)
+	if err != nil {
+		return nil, fmt.Errorf("inspect global sent transaction metadata: %w", err)
+	}
+	for metadataRows1737.Next() {
+		var id, rawValue string
+		var decimals int
+		if err := metadataRows1737.Scan(&id, &rawValue, &decimals); err != nil {
+			metadataRows1737.Close()
+			return nil, fmt.Errorf("scan global sent transaction metadata: %w", err)
+		}
+		value, ok := new(big.Int).SetString(rawValue, 10)
+		if !ok || value.Sign() < 0 || value.BitLen() > 256 || rawValue != value.String() || decimals < 0 || decimals > 255 {
+			metadataRows1737.Close()
+			return nil, fmt.Errorf("sent claim %q has invalid transaction amount or decimals", id)
+		}
+	}
+	if err := metadataRows1737.Err(); err != nil {
+		metadataRows1737.Close()
+		return nil, fmt.Errorf("iterate global sent transaction metadata: %w", err)
+	}
+	if err := metadataRows1737.Close(); err != nil {
+		return nil, fmt.Errorf("close global sent transaction metadata: %w", err)
+	}
+
+	// Iter1740: block and gas counters are unsigned chain observations.
+	// Corrupt values outside the selected page must not reach RPC or be
+	// silently normalized by scanning into Go integer fields.
+	var invalidChainCountersClaim string
+	counterErr := readTx.QueryRowContext(ctx, `
+		SELECT r.id FROM requests r JOIN transactions t ON t.request_id=r.id
+		WHERE r.status='sent' AND t.status='sent' AND (
+			typeof(t.block_number) <> 'integer' OR t.block_number < 0 OR
+			typeof(t.gas_used) <> 'integer' OR t.gas_used < 0
+		) LIMIT 1
+	`).Scan(&invalidChainCountersClaim)
+	if counterErr == nil {
+		return nil, fmt.Errorf("sent claim %q has invalid persisted block or gas counters", invalidChainCountersClaim)
+	}
+	if !errors.Is(counterErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate global sent chain counters: %w", counterErr)
+	}
+
+	// Iter1798: chronology parsing through database/sql can coerce SQLite BLOB
+	// values into Go strings. Inspect the original storage classes for every
+	// sent pair, including rows beyond LIMIT, before any receipt RPC.
+	var malformedChronologyClaim1798 string
+	chronologyTypeErr1798 := readTx.QueryRowContext(ctx, `
+        SELECT r.id FROM requests r JOIN transactions t ON t.request_id=r.id
+        WHERE r.status='sent' AND t.status='sent' AND (
+            typeof(r.created_at) <> 'text' OR typeof(r.updated_at) <> 'text' OR
+            typeof(t.created_at) <> 'text' OR typeof(t.updated_at) <> 'text'
+        ) LIMIT 1
+    `).Scan(&malformedChronologyClaim1798)
+	if chronologyTypeErr1798 == nil {
+		return nil, fmt.Errorf("sent claim %q has invalid SQLite chronology storage types", malformedChronologyClaim1798)
+	}
+	if !errors.Is(chronologyTypeErr1798, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate global sent chronology storage types: %w", chronologyTypeErr1798)
+	}
+
+	// Iter1705: inspect every sent pair inside the same read snapshot, not
+	// only the LIMIT page. Terminal writes already enforce these chronology
+	// invariants; the watcher must not hand corrupt evidence to RPC first.
+	chronologyRows, chronologyErr := readTx.QueryContext(ctx, `
+		SELECT r.id, r.created_at, r.updated_at, t.created_at, t.updated_at
+		FROM requests r JOIN transactions t ON t.request_id=r.id
+		WHERE r.status='sent' AND t.status='sent'`)
+	if chronologyErr != nil {
+		return nil, fmt.Errorf("inspect global sent chronology: %w", chronologyErr)
+	}
+	inventoryNow := time.Now().UTC()
+	for chronologyRows.Next() {
+		var id, rc, ru, tc, tu string
+		if err := chronologyRows.Scan(&id, &rc, &ru, &tc, &tu); err != nil {
+			chronologyRows.Close()
+			return nil, fmt.Errorf("scan sent chronology: %w", err)
+		}
+		requestCreated, e1 := parseTime(rc)
+		requestUpdated, e2 := parseTime(ru)
+		txCreated, e3 := parseTime(tc)
+		txUpdated, e4 := parseTime(tu)
+		if e1 != nil || e2 != nil || e3 != nil || e4 != nil ||
+			requestCreated.After(inventoryNow) || requestUpdated.After(inventoryNow) ||
+			txCreated.After(inventoryNow) || txUpdated.After(inventoryNow) ||
+			requestUpdated.Before(requestCreated) || txUpdated.Before(txCreated) ||
+			txCreated.Before(requestCreated) {
+			chronologyRows.Close()
+			return nil, fmt.Errorf("sent claim %q has invalid persisted chronology", id)
+		}
+	}
+	if err := chronologyRows.Err(); err != nil {
+		chronologyRows.Close()
+		return nil, fmt.Errorf("iterate sent chronology: %w", err)
+	}
+	if err := chronologyRows.Close(); err != nil {
+		return nil, fmt.Errorf("close sent chronology rows: %w", err)
 	}
 
 	// Iteration 632: reject malformed hashes anywhere in the sent inventory,
@@ -2649,11 +3100,77 @@ func (s *Store) ListPendingTransactions(ctx context.Context, limit int) ([]domai
 	return out, nil
 }
 
+// validateTerminalChronology1698 must run before the terminal UPDATE: that
+// UPDATE replaces updated_at and would otherwise erase evidence of a corrupt
+// sent record. The reference instant is shared with the terminal write.
+func validateTerminalChronology1698(ctx context.Context, tx *sql.Tx, claimID string, terminalNow time.Time) error {
+	var rawCreated, rawUpdated string
+	if err := tx.QueryRowContext(ctx, `SELECT created_at, updated_at FROM requests WHERE id=? AND status='sent'`, claimID).Scan(&rawCreated, &rawUpdated); err != nil {
+		return fmt.Errorf("inspect sent terminal chronology %q: %w", claimID, err)
+	}
+	created, createdErr := parseTime(rawCreated)
+	updated, updatedErr := parseTime(rawUpdated)
+	if createdErr != nil || updatedErr != nil || created.After(terminalNow) || updated.After(terminalNow) || updated.Before(created) {
+		return fmt.Errorf("invalid sent terminal chronology for %q", claimID)
+	}
+	// Iter1699: the matching sent transaction has its own chronology. A
+	// terminal UPDATE also replaces its updated_at; reject bad persisted
+	// timestamps before that evidence can be erased.
+	var txCreatedRaw, txUpdatedRaw string
+	if err := tx.QueryRowContext(ctx, `SELECT created_at, updated_at FROM transactions WHERE request_id=? AND status='sent'`, claimID).Scan(&txCreatedRaw, &txUpdatedRaw); err != nil {
+		return fmt.Errorf("inspect sent transaction chronology %q: %w", claimID, err)
+	}
+	txCreated, txCreatedErr := parseTime(txCreatedRaw)
+	txUpdated, txUpdatedErr := parseTime(txUpdatedRaw)
+	// Iter1702: a transaction cannot predate the claim it settles. Checking
+	// each row in isolation misses a cross-record chronology inversion.
+	if txCreatedErr != nil || txUpdatedErr != nil || txCreated.After(terminalNow) || txUpdated.After(terminalNow) || txUpdated.Before(txCreated) || txCreated.Before(created) {
+		return fmt.Errorf("invalid sent transaction chronology for %q", claimID)
+	}
+	return nil
+}
+
 // validateTerminalEvidence637 runs inside the same write transaction that
 // finalizes a claim. A watcher read snapshot may be stale by the time an RPC
 // receipt is accepted; recheck the authoritative signed journal at commit.
 // Legacy sent records without a journal remain supported.
-func validateTerminalEvidence637(ctx context.Context, tx *sql.Tx, claimID string) error {
+func validateTerminalEvidence637(ctx context.Context, tx *sql.Tx, claimID string, terminalNow time.Time) error {
+	// Iter1701: terminal chronology and immutable claim validation must use the
+	// same captured instant. Re-reading the clock after the UPDATE can admit
+	// evidence that was still future at the start of this terminal operation.
+	// Iter1695: a terminal receipt must not legitimize a corrupt persisted
+	// request. Validate the sent claim in the same transaction as the terminal
+	// status change; the caller has already changed status to confirmed/failed.
+	// Do not inspect the newly-written updated_at: use created_at and immutable
+	// payout fields here, and enforce updated_at chronology before the write.
+	var rawID, rawAmount, rawCreated string
+	var retries int
+	if err := tx.QueryRowContext(ctx, `SELECT id, amount_wei, created_at, retry_count
+		FROM requests WHERE id=?`, claimID).Scan(&rawID, &rawAmount, &rawCreated, &retries); err != nil {
+		return fmt.Errorf("inspect terminal claim evidence %q: %w", claimID, err)
+	}
+	amount, amountOK := new(big.Int).SetString(rawAmount, 10)
+	created, createdErr := parseTime(rawCreated)
+	if rawID == "" || rawID != strings.TrimSpace(rawID) || !amountOK || amount.Sign() <= 0 || rawAmount != amount.String() || retries < 0 || createdErr != nil || created.After(terminalNow) {
+		return fmt.Errorf("invalid terminal claim evidence for %q", claimID)
+	}
+	// Iter1692: direct terminal callers must enforce the same canonical,
+	// nonzero persisted hash rules as the pending receipt inventory. The
+	// transaction may have been corrupted after a watcher snapshot, and
+	// legacy terminal entrypoints do not necessarily use that inventory.
+	var invalidHash int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM transactions WHERE request_id=? AND (
+			tx_hash IS NULL OR typeof(tx_hash) <> 'text' OR
+			length(tx_hash) <> 66 OR substr(tx_hash,1,2) <> '0x' OR
+			substr(tx_hash,3) GLOB '*[^0-9a-fA-F]*' OR
+			substr(tx_hash,3) = '0000000000000000000000000000000000000000000000000000000000000000'
+		)`, claimID).Scan(&invalidHash); err != nil {
+		return fmt.Errorf("validate terminal transaction hash for %q: %w", claimID, err)
+	}
+	if invalidHash != 0 {
+		return fmt.Errorf("terminal transaction hash invalid for claim %q", claimID)
+	}
 	// Iteration 650: even a byte-for-byte matching journal is not
 	// terminal evidence until Ack has durably marked the signed attempt
 	// resolved. Check in the terminal write transaction, for both legacy
@@ -2734,6 +3251,17 @@ func (s *Store) FailObservedTransaction642(ctx context.Context, claimID string, 
 }
 
 func (s *Store) terminalObserved642(ctx context.Context, claimID string, observedHash common.Hash, confirmed bool, blockNumber, gasUsed uint64, reason string) error {
+	// Iter1689: terminal payout mutations must reject invalid callers before
+	// dereferencing the store or opening a database transaction.
+	if s == nil || s.db == nil {
+		return errors.New("terminal payout transition requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("terminal payout transition requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin observed terminal transition: %w", err)
@@ -2765,7 +3293,11 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 			return fmt.Errorf("%w: claim %s", ErrUnresolvedSignedTransaction, claimID)
 		}
 	}
-	now := formatTime(time.Now().UTC())
+	terminalNow := time.Now().UTC()
+	if err := validateTerminalChronology1698(ctx, tx, claimID, terminalNow); err != nil {
+		return err
+	}
+	now := formatTime(terminalNow)
 	var result sql.Result
 	if confirmed {
 		result, err = tx.ExecContext(ctx, `UPDATE requests SET status='confirmed', updated_at=? WHERE id=? AND status='sent'`, now, claimID)
@@ -2797,7 +3329,7 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 	if n != 1 {
 		return fmt.Errorf("observed terminal transaction update affected %d rows", n)
 	}
-	if err := validateTerminalEvidence637(ctx, tx, claimID); err != nil {
+	if err := validateTerminalEvidence637(ctx, tx, claimID, terminalNow); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -2806,13 +3338,33 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 // ConfirmTransaction marks the claim as 'confirmed' and updates the transaction
 // record with blockNumber and gasUsed.  Both writes are atomic.
 func (s *Store) ConfirmTransaction(ctx context.Context, claimID string, blockNumber, gasUsed uint64) error {
-	now := formatTime(time.Now().UTC())
+	// Iter1689: terminal payout mutations must reject invalid callers before
+	// dereferencing the store or opening a database transaction.
+	if s == nil || s.db == nil {
+		return errors.New("terminal payout transition requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("terminal payout transition requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Iter1748: a receipt's unsigned counters must be representable by
+	// SQLite's signed INTEGER. Reject before any terminal state transition.
+	if blockNumber > math.MaxInt64 || gasUsed > math.MaxInt64 {
+		return fmt.Errorf("confirm transaction block or gas counter exceeds SQLite int64")
+	}
+	terminalNow := time.Now().UTC()
+	now := formatTime(terminalNow)
 
 	dbTx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin confirm tx: %w", err)
 	}
 	defer dbTx.Rollback() //nolint:errcheck
+	if err := validateTerminalChronology1698(ctx, dbTx, claimID, terminalNow); err != nil {
+		return err
+	}
 
 	result, err := dbTx.ExecContext(ctx, `
 		UPDATE requests SET status = ?, updated_at = ? WHERE id = ? AND status = ?
@@ -2851,7 +3403,7 @@ func (s *Store) ConfirmTransaction(ctx context.Context, claimID string, blockNum
 		return fmt.Errorf("terminal transition requires exactly one total transaction for claim %q: %d", claimID, totalTransactions)
 	}
 
-	if err := validateTerminalEvidence637(ctx, dbTx, claimID); err != nil {
+	if err := validateTerminalEvidence637(ctx, dbTx, claimID, terminalNow); err != nil {
 		return err
 	}
 	return dbTx.Commit()
@@ -2859,12 +3411,25 @@ func (s *Store) ConfirmTransaction(ctx context.Context, claimID string, blockNum
 
 // FailTransaction marks the claim and its transaction record as 'failed'.
 func (s *Store) FailTransaction(ctx context.Context, claimID string, reason string) error {
-	now := formatTime(time.Now().UTC())
+	// Iter1689: terminal payout mutations must reject invalid callers before
+	// dereferencing the store or opening a database transaction.
+	if s == nil || s.db == nil {
+		return errors.New("terminal payout transition requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("terminal payout transition requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	terminalNow := time.Now().UTC()
+	now := formatTime(terminalNow)
 	dbTx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin fail tx: %w", err)
 	}
 	defer dbTx.Rollback() //nolint:errcheck
+
 	// Never mark a claim failed while a signed transaction might already have
 	// been accepted by the network. A receipt is required to resolve it.
 	var pending int
@@ -2873,6 +3438,23 @@ func (s *Store) FailTransaction(ctx context.Context, claimID string, reason stri
 	}
 	if pending != 0 {
 		return fmt.Errorf("%w: claim %s", ErrUnresolvedSignedTransaction, claimID)
+	}
+	// Iter1714: after the unresolved-signature fence, preserve the historical
+	// sent-only ErrNotFound contract before reading terminal chronology.
+	var currentStatus string
+	if err := dbTx.QueryRowContext(ctx, `SELECT status FROM requests WHERE id = ?`, claimID).Scan(&currentStatus); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return fmt.Errorf("inspect terminal claim status: %w", err)
+	}
+	if currentStatus != string(domain.ClaimStatusSent) {
+		return ErrNotFound
+	}
+	// Iter1707: preserve the unresolved-signed fence even for a sending
+	// reservation; only then validate chronology of a sent record.
+	if err := validateTerminalChronology1698(ctx, dbTx, claimID, terminalNow); err != nil {
+		return err
 	}
 	// A reverted on-chain transaction must already have a persisted sent
 	// record. Never let the watcher convert an unsigned sending reservation
@@ -2906,7 +3488,7 @@ func (s *Store) FailTransaction(ctx context.Context, claimID string, reason stri
 	if totalTransactions != 1 {
 		return fmt.Errorf("terminal transition requires exactly one total transaction for claim %q: %d", claimID, totalTransactions)
 	}
-	if err := validateTerminalEvidence637(ctx, dbTx, claimID); err != nil {
+	if err := validateTerminalEvidence637(ctx, dbTx, claimID, terminalNow); err != nil {
 		return err
 	}
 	return dbTx.Commit()
@@ -2931,8 +3513,62 @@ func (s *Store) ListStuckSending(ctx context.Context, stuckAfter time.Duration, 
 	if limit <= 0 {
 		return nil, nil
 	}
-	cutoff := time.Now().UTC().Add(-stuckAfter)
-	rows, err := s.db.QueryContext(ctx, `
+	inventoryNow := time.Now().UTC()
+	cutoff := inventoryNow.Add(-stuckAfter)
+	// Iter1711: validate the persisted decimal text, not only scanClaim's
+	// parsed big.Int. A noncanonical amount must never be offered for release.
+	// Use one read transaction so validation and returned rows share a snapshot.
+	readTx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("begin stuck sending snapshot: %w", err)
+	}
+	defer readTx.Rollback() //nolint:errcheck
+	amountRows, err := readTx.QueryContext(ctx, `
+		SELECT id, amount_wei FROM requests
+		WHERE status = ? AND NOT EXISTS
+		(SELECT 1 FROM signed_transaction_attempts a WHERE a.claim_id = requests.id)
+	`, string(domain.ClaimStatusSending))
+	if err != nil {
+		return nil, fmt.Errorf("inspect stuck sending amounts: %w", err)
+	}
+	for amountRows.Next() {
+		var id, rawAmount string
+		if err := amountRows.Scan(&id, &rawAmount); err != nil {
+			amountRows.Close()
+			return nil, fmt.Errorf("scan stuck sending amount: %w", err)
+		}
+		amount, ok := new(big.Int).SetString(rawAmount, 10)
+		// Iter1750: a reservation outside the recovery page is still payout
+		// evidence. It must fit EVM uint256 before an operator can retry it.
+		if !ok || amount.Sign() <= 0 || amount.BitLen() > 256 || rawAmount != amount.String() {
+			amountRows.Close()
+			return nil, fmt.Errorf("invalid unsigned sending reservation amount for claim %q", id)
+		}
+	}
+	if err := amountRows.Err(); err != nil {
+		amountRows.Close()
+		return nil, fmt.Errorf("iterate stuck sending amounts: %w", err)
+	}
+	if err := amountRows.Close(); err != nil {
+		return nil, fmt.Errorf("close stuck sending amounts: %w", err)
+	}
+	// Iter1751: Go's SQLite driver can coerce BLOB storage into a string
+	// or integer on Scan. Verify the original storage classes globally,
+	// including candidates outside the recovery cutoff or LIMIT.
+	var invalidTypeID string
+	typeErr := readTx.QueryRowContext(ctx, `
+		SELECT id FROM requests WHERE status = ?
+		AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts a WHERE a.claim_id = requests.id)
+		AND (typeof(amount_wei) <> 'text' OR typeof(retry_count) <> 'integer'
+		OR typeof(token_decimals) <> 'integer') LIMIT 1
+	`, string(domain.ClaimStatusSending)).Scan(&invalidTypeID)
+	if typeErr == nil {
+		return nil, fmt.Errorf("unsigned sending reservation %q has invalid SQLite storage types", invalidTypeID)
+	}
+	if !errors.Is(typeErr, sql.ErrNoRows) {
+		return nil, fmt.Errorf("validate unsigned sending storage types: %w", typeErr)
+	}
+	rows, err := readTx.QueryContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE status = ?
@@ -2956,7 +3592,10 @@ func (s *Store) ListStuckSending(ctx context.Context, stuckAfter time.Duration, 
 		// requested limit or newer than the cutoff.
 		if claim.ID == "" || claim.ID != strings.TrimSpace(claim.ID) ||
 			claim.AmountWei == nil || claim.AmountWei.Sign() <= 0 || claim.RetryCount < 0 ||
-			claim.UpdatedAt.Before(claim.CreatedAt) {
+			claim.TokenDecimals < 0 || claim.TokenDecimals > 255 ||
+			claim.UpdatedAt.Before(claim.CreatedAt) ||
+			claim.CreatedAt.IsZero() || claim.UpdatedAt.IsZero() ||
+			claim.CreatedAt.After(inventoryNow) || claim.UpdatedAt.After(inventoryNow) {
 			return nil, fmt.Errorf("invalid unsigned sending reservation for claim %q", claim.ID)
 		}
 		// Iter1055: inspect every unsigned sending reservation, including
@@ -3653,7 +4292,17 @@ func (s *Store) ConsumeInvitationCode(ctx context.Context, code string) error {
 	if strings.TrimSpace(code) == "" {
 		return ErrNotFound
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE invitation_codes SET uses = uses + 1, updated_at = ? WHERE code = ? AND enabled = 1 AND (max_uses = 0 OR uses < max_uses)`, formatTime(time.Now().UTC()), strings.TrimSpace(code))
+	// Iter1785: a malformed SQLite counter must never be coerced by arithmetic,
+	// and unlimited invitation codes must not overflow int64 after repeated use.
+	// Keep the guard in the atomic UPDATE so separate processes cannot race it.
+	res, err := s.db.ExecContext(ctx, `UPDATE invitation_codes SET uses = uses + 1, updated_at = ?
+		WHERE code = ? AND enabled = 1
+		  AND typeof(uses) = 'integer' AND uses >= 0 AND uses < ?
+		  AND typeof(max_uses) = 'integer' AND max_uses >= 0
+		  AND typeof(enabled) = 'integer' AND enabled = 1
+		  AND typeof(code) = 'text' AND typeof(campaign_id) = 'text'
+		  AND typeof(created_at) = 'text' AND typeof(updated_at) = 'text'
+		  AND (max_uses = 0 OR uses < max_uses)`, formatTime(time.Now().UTC()), strings.TrimSpace(code), int64(math.MaxInt64))
 	if err != nil {
 		return err
 	}
@@ -3846,6 +4495,12 @@ func scanInvitationCode(scanner campaignScanner) (domain.InvitationCode, error) 
 		}
 		return domain.InvitationCode{}, err
 	}
+	// Iter1790: reading an invitation must not normalize corrupt counters or
+	// non-boolean enabled flags into an apparently valid domain object.
+	if c.Code == "" || c.CampaignID == "" || c.MaxUses < 0 || c.Uses < 0 ||
+		(c.MaxUses > 0 && c.Uses > c.MaxUses) || (enabled != 0 && enabled != 1) {
+		return domain.InvitationCode{}, errors.New("invalid persisted invitation code")
+	}
 	created, err := parseTime(createdAt)
 	if err != nil {
 		return domain.InvitationCode{}, err
@@ -3853,6 +4508,9 @@ func scanInvitationCode(scanner campaignScanner) (domain.InvitationCode, error) 
 	updated, err := parseTime(updatedAt)
 	if err != nil {
 		return domain.InvitationCode{}, err
+	}
+	if created.After(updated) {
+		return domain.InvitationCode{}, errors.New("invalid persisted invitation chronology")
 	}
 	c.Enabled = enabled != 0
 	c.CreatedAt = created
