@@ -70,8 +70,23 @@ func (s *Store) AcquireReconciliationFence(ctx context.Context, owner string, tt
 	if !validFenceInput(owner, ttl) {
 		return nil, errors.New("invalid reconciliation fence owner or TTL")
 	}
-	now := time.Now().UTC()
-	expires := now.Add(ttl)
+	// Iter1851: an unrelated SQLite writer may temporarily hold the database.
+	// Retry only BUSY failures, with the same bounded policy used by heartbeat
+	// renewal. Each attempt starts a fresh transaction and rereads the epoch;
+	// a competing owner is never overwritten or retried as BUSY.
+	var acquired *ReconciliationFence
+	err := retryBusyFenceOperation791(ctx, func() error {
+		var attemptErr error
+		acquired, attemptErr = s.acquireReconciliationFenceOnce1851(ctx, owner, ttl)
+		return attemptErr
+	})
+	if err != nil {
+		return nil, err
+	}
+	return acquired, nil
+}
+
+func (s *Store) acquireReconciliationFenceOnce1851(ctx context.Context, owner string, ttl time.Duration) (*ReconciliationFence, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -84,6 +99,11 @@ func (s *Store) AcquireReconciliationFence(ctx context.Context, owner string, tt
 	if err != nil {
 		return nil, fmt.Errorf("read reconciliation fence: %w", err)
 	}
+	// Iter1847: measure the lease boundary after reading the persisted owner.
+	// Beginning a transaction can wait behind another SQLite writer; a clock
+	// captured before that wait could reject an already-expired predecessor.
+	now := time.Now().UTC()
+	expires := now.Add(ttl)
 	oldExpiry, err := parseStoredFenceExpiry916(existingExpiry)
 	if err != nil || generation < 0 || generationType != "integer" || ownerType != "text" || expiryType != "text" || (existingOwner != "" && (generation == 0 || !validFenceInput(existingOwner, time.Second))) || (!validUnownedFence918(existingOwner, existingExpiry)) {
 		return nil, errors.New("corrupt reconciliation fence")
@@ -129,6 +149,22 @@ func (s *Store) RenewReconciliationFence(ctx context.Context, token Reconciliati
 	if !validFenceInput(token.Owner, ttl) || token.Generation <= 0 {
 		return nil, errors.New("invalid reconciliation fence token")
 	}
+	// Iter1854: retry transient SQLite contention with a fresh transaction.
+	// Every attempt rechecks the durable owner, epoch and expiry; stale
+	// authority errors remain terminal and cannot be retried into success.
+	var renewed *ReconciliationFence
+	err := retryBusyFenceOperation791(ctx, func() error {
+		var attemptErr error
+		renewed, attemptErr = s.renewReconciliationFenceOnce1854(ctx, token, ttl)
+		return attemptErr
+	})
+	if err != nil {
+		return nil, err
+	}
+	return renewed, nil
+}
+
+func (s *Store) renewReconciliationFenceOnce1854(ctx context.Context, token ReconciliationFence, ttl time.Duration) (*ReconciliationFence, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -184,6 +220,13 @@ func (s *Store) ReleaseReconciliationFence(ctx context.Context, token Reconcilia
 	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
 		return errors.New("invalid reconciliation fence token")
 	}
+	// Iter1855: retry only BUSY; every attempt rereads the durable token.
+	return retryBusyFenceOperation791(ctx, func() error {
+		return s.releaseReconciliationFenceOnce1855(ctx, token)
+	})
+}
+
+func (s *Store) releaseReconciliationFenceOnce1855(ctx context.Context, token ReconciliationFence) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -237,6 +280,13 @@ func ValidateReconciliationFenceTx(ctx context.Context, tx *sql.Tx, token Reconc
 	until, err := parseStoredFenceExpiry916(expiry)
 	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || !until.After(time.Now().UTC()) {
 		return errors.New("reconciliation fence stale or expired")
+	}
+	// Iter1849: a read-only preflight is advisory, but it must not return
+	// success when the caller was cancelled while SQLite was reading the
+	// authority row. State-changing callers still recheck in their own write
+	// transaction; this check only prevents a false successful preflight.
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	return nil
 }

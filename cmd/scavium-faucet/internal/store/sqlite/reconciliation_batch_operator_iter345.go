@@ -41,9 +41,9 @@ func (s *Store) ReconcileConfirmedSignedTransactionsOnce345(ctx context.Context,
 		// independent context is used only to release this exact token.
 		releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		releaseErr := retryBusyFenceOperation791(releaseCtx, func() error {
-			return s.ReleaseReconciliationFence(releaseCtx, *token)
-		})
+		// Iter1857: ReleaseReconciliationFence owns the bounded BUSY retry.
+		// Avoid nesting two 25-attempt retry loops during cleanup.
+		releaseErr := s.ReleaseReconciliationFence(releaseCtx, *token)
 		if releaseErr != nil {
 			err = errors.Join(err, fmt.Errorf("release reconciliation fence: %w", releaseErr))
 		}

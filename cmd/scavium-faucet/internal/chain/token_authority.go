@@ -468,6 +468,13 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 		return AuthorityEvidence{}, nil, errors.New("insufficient confirmed blocks")
 	}
 	block := latest - confirmations
+	// A genesis-height snapshot cannot be used as activation evidence: the
+	// durable activation boundary requires a nonzero canonical block number.
+	// Reject it here for owner, role and combined verification alike, rather
+	// than returning evidence that the SQLite activation layer must discard.
+	if block == 0 {
+		return AuthorityEvidence{}, nil, errors.New("authority requires a non-genesis confirmed block")
+	}
 	at := new(big.Int).SetUint64(block)
 	blockHash, err := authorityBlockHash(ctx, rpc, block)
 	if err != nil {

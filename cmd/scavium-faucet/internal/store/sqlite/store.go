@@ -109,13 +109,16 @@ func (s *Store) Ping(ctx context.Context) error {
 
 // PingQueue verifies that queue-related request columns are accessible.
 func (s *Store) PingQueue(ctx context.Context) error {
-	var count int
-	return s.db.QueryRowContext(ctx, `
-		SELECT COUNT(*)
-		FROM requests
-		WHERE status = ? AND (next_attempt_at IS NULL OR julianday(next_attempt_at) <= julianday(?))
-		LIMIT 1
-	`, string(domain.ClaimStatusQueued), formatTime(time.Now().UTC())).Scan(&count)
+	// Iter1820: readiness is a schema/accessibility probe, not a scheduler.
+	// Comparing next_attempt_at via julianday() could silently misclassify
+	// nanosecond deadlines; COUNT(*) also scans the queue unnecessarily.
+	// This zero-row query verifies both required columns even for an empty queue
+	// without changing claim eligibility or consuming a reservation.
+	rows, err := s.db.QueryContext(ctx, `SELECT status, next_attempt_at FROM requests LIMIT 0`)
+	if err != nil {
+		return err
+	}
+	return rows.Close()
 }
 
 // Migrate applies pending embedded schema migrations in lexical order.
@@ -831,7 +834,21 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	}
 
 	if challengeID != "" {
-		result, err := conn.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL AND julianday(expires_at) > julianday(?) AND julianday(expires_at) > julianday(?) AND julianday(created_at) <= julianday(?) AND julianday(created_at) <= julianday(?) AND length(trim(nonce)) > 0 AND length(trim(message)) > 0`, formatTime(time.Now().UTC()), strings.TrimSpace(challengeID), claim.Address.Hex(), formatTime(time.Now().UTC()), formatTime(now.UTC()), formatTime(now.UTC()), formatTime(time.Now().UTC()))
+		// Iter1815: compare exact RFC3339 instants before consuming. SQLite
+		// julianday() rounds to milliseconds and cannot enforce nanosecond expiry.
+		var expiryText, createdText, nonce, message string
+		if err := conn.QueryRowContext(ctx, `SELECT expires_at, created_at, nonce, message FROM wallet_challenges WHERE id = ? AND address = ? AND consumed_at IS NULL`, strings.TrimSpace(challengeID), claim.Address.Hex()).Scan(&expiryText, &createdText, &nonce, &message); err != nil {
+			return domain.Claim{}, nil, "", domain.ErrWalletChallengeInvalid
+		}
+		expiry, expiryErr := parseTime(expiryText)
+		created, createdErr := parseTime(createdText)
+		serverNow := time.Now().UTC()
+		if expiryErr != nil || createdErr != nil || strings.TrimSpace(nonce) == "" || strings.TrimSpace(message) == "" ||
+			created.IsZero() || !expiry.After(created) || created.After(now) || created.After(serverNow) ||
+			!expiry.After(now) || !expiry.After(serverNow) {
+			return domain.Claim{}, nil, "", domain.ErrWalletChallengeInvalid
+		}
+		result, err := conn.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL`, formatTime(serverNow), strings.TrimSpace(challengeID), claim.Address.Hex())
 		if err != nil {
 			return domain.Claim{}, nil, "", err
 		}
@@ -1134,7 +1151,7 @@ func (s *Store) ListClaimsByAddressPage(ctx context.Context, address common.Addr
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE address = ?
-		ORDER BY julianday(created_at) DESC, id DESC
+		ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id DESC
 		LIMIT ? OFFSET ?
 	`, address.Hex(), limit, offset)
 	if err != nil {
@@ -1178,7 +1195,7 @@ func (s *Store) ListAdminClaims(ctx context.Context, limit, offset int) ([]domai
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
-		ORDER BY julianday(created_at) DESC, id DESC
+		ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id DESC
 		LIMIT ? OFFSET ?
 	`, limit, offset)
 	if err != nil {
@@ -1239,23 +1256,11 @@ func (s *Store) AdminQueueCounts(ctx context.Context, now time.Time) (map[string
 		return nil, 0, 0, 0, 0, 0, err
 	}
 
-	// Read status totals and queue readiness in one SQLite statement so concurrent
-	// workers cannot produce a dashboard assembled from different snapshots.
-	// Invalid non-NULL schedule timestamps are conservatively classified as
-	// delayed: they must never be reported ready for a payout.
-	nowStr := formatTime(now.UTC())
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT status, COUNT(*),
-			SUM(CASE WHEN status = ? AND
-				(next_attempt_at IS NULL OR
-				 (julianday(next_attempt_at) IS NOT NULL AND julianday(next_attempt_at) <= julianday(?)))
-				THEN 1 ELSE 0 END),
-			SUM(CASE WHEN status = ? AND next_attempt_at IS NOT NULL AND
-				(julianday(next_attempt_at) IS NULL OR julianday(next_attempt_at) > julianday(?))
-				THEN 1 ELSE 0 END)
-		FROM requests
-		GROUP BY status
-	`, string(domain.ClaimStatusQueued), nowStr, string(domain.ClaimStatusQueued), nowStr)
+	// Iter1816: evaluate queue readiness using Go instants, not julianday().
+	// SQLite rounds submillisecond values and can classify a future retry as
+	// ready. Reading all rows through one SELECT retains one statement snapshot.
+	// Malformed non-NULL retry timestamps remain delayed (fail closed).
+	rows, err := s.db.QueryContext(ctx, `SELECT status, next_attempt_at FROM requests`)
 	if err != nil {
 		return nil, 0, 0, 0, 0, 0, fmt.Errorf("admin queue snapshot: %w", err)
 	}
@@ -1264,13 +1269,24 @@ func (s *Store) AdminQueueCounts(ctx context.Context, now time.Time) (map[string
 	var ready, delayed int
 	for rows.Next() {
 		var status string
-		var count, statusReady, statusDelayed int
-		if err := rows.Scan(&status, &count, &statusReady, &statusDelayed); err != nil {
+		var next sql.NullString
+		if err := rows.Scan(&status, &next); err != nil {
 			return nil, 0, 0, 0, 0, 0, fmt.Errorf("scan admin queue snapshot: %w", err)
 		}
-		counts[status] = count
-		ready += statusReady
-		delayed += statusDelayed
+		counts[status]++
+		if status != string(domain.ClaimStatusQueued) {
+			continue
+		}
+		if !next.Valid {
+			ready++
+			continue
+		}
+		instant, parseErr := time.Parse(time.RFC3339Nano, next.String)
+		if parseErr == nil && !instant.After(now) {
+			ready++
+		} else {
+			delayed++
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, 0, 0, 0, 0, 0, fmt.Errorf("iterate admin queue snapshot: %w", err)
@@ -1296,7 +1312,8 @@ func (s *Store) ListAdminQueueClaims(ctx context.Context, limit int) ([]domain.C
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE status IN (?, ?, ?, ?)
-		ORDER BY julianday(updated_at) DESC, id ASC
+		-- Iter1804: preserve submillisecond update ordering for the bounded queue snapshot.
+		ORDER BY unixepoch(substr(updated_at, 1, 19) || CASE WHEN substr(updated_at, -1) = 'Z' THEN 'Z' ELSE substr(updated_at, -6) END) DESC, CASE WHEN instr(updated_at, '.') = 0 THEN '000000000' ELSE substr(substr(updated_at, instr(updated_at, '.') + 1, length(updated_at) - instr(updated_at, '.') - CASE WHEN substr(updated_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id ASC
 		LIMIT ?
 	`,
 		string(domain.ClaimStatusQueued),
@@ -1486,10 +1503,10 @@ func (s *Store) ListAdminAudit(ctx context.Context, limit int) ([]domain.AdminAu
 			FROM admin_audit_logs
 			-- Historical rows may contain RFC3339 offsets; lexical ordering
 			-- is not chronological. Invalid legacy dates sort last.
-			ORDER BY julianday(created_at) DESC, id DESC
+			ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id DESC
 			LIMIT ?
 		)
-		ORDER BY julianday(created_at) ASC, id ASC
+		ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) ASC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END ASC, id ASC
 	`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list admin audit: %w", err)
@@ -1501,6 +1518,13 @@ func (s *Store) ListAdminAudit(ctx context.Context, limit int) ([]domain.AdminAu
 		var entry domain.AdminAuditEntry
 		if err := rows.Scan(&entry.Action, &entry.Actor, &entry.Target, &entry.Detail, &entry.CreatedAt); err != nil {
 			return nil, err
+		}
+		// Iter1841: a malformed persisted timestamp must not be presented
+		// as trustworthy administrator audit evidence. Historical RFC3339
+		// offsets are accepted; this read does not rewrite their bytes.
+		parsedAt, parseErr := time.Parse(time.RFC3339Nano, entry.CreatedAt)
+		if parseErr != nil || parsedAt.IsZero() {
+			return nil, fmt.Errorf("invalid persisted admin audit timestamp for action %q", entry.Action)
 		}
 		entries = append(entries, entry)
 	}
@@ -1519,7 +1543,7 @@ func (s *Store) ListAdminBlocklist(ctx context.Context) ([]abuse.BlocklistEntry,
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT key_type, key_value, reason, blocked_at
 		FROM admin_blocklist
-		ORDER BY blocked_at DESC, id DESC
+		ORDER BY unixepoch(substr(blocked_at, 1, 19) || CASE WHEN substr(blocked_at, -1) = 'Z' THEN 'Z' ELSE substr(blocked_at, -6) END) DESC, CASE WHEN instr(blocked_at, '.') = 0 THEN '000000000' ELSE substr(substr(blocked_at, instr(blocked_at, '.') + 1, length(blocked_at) - instr(blocked_at, '.') - CASE WHEN substr(blocked_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id DESC
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("list admin blocklist: %w", err)
@@ -1538,8 +1562,8 @@ func (s *Store) ListAdminBlocklist(ctx context.Context) ([]abuse.BlocklistEntry,
 		}
 		entry.KeyType = abuse.KeyType(keyType)
 		blockedAt, err := parseTime(atText)
-		if err != nil {
-			return nil, fmt.Errorf("invalid admin blocklist blocked_at: %w", err)
+		if err != nil || blockedAt.IsZero() {
+			return nil, fmt.Errorf("invalid admin blocklist blocked_at for key %q", entry.Key)
 		}
 		entry.BlockedAt = blockedAt
 		entries = append(entries, entry)
@@ -1622,7 +1646,7 @@ func (s *Store) LastClaimByAddressAndToken(ctx context.Context, address common.A
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE address = ? AND token_id = ?
-		ORDER BY julianday(created_at) DESC, id DESC
+		ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id DESC
 		LIMIT 1
 	`, address.Hex(), strings.TrimSpace(tokenID))
 
@@ -1638,7 +1662,7 @@ func (s *Store) LastClaimByAddress(ctx context.Context, address common.Address) 
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE address = ?
-		ORDER BY julianday(created_at) DESC, id DESC
+		ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id DESC
 		LIMIT 1
 	`, address.Hex())
 
@@ -2199,7 +2223,11 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE status = ?
-		ORDER BY julianday(created_at) ASC, id ASC
+		-- Iter1831: every queued row is validated and the oldest eligible
+		-- instant is chosen in Go below. SQLite julianday() has millisecond
+		-- rounding and its ordering is neither needed nor authoritative.
+		-- A stable primary-key scan avoids misleading chronological SQL.
+		ORDER BY id ASC
 	`, string(domain.ClaimStatusQueued))
 	if err != nil {
 		return nil, fmt.Errorf("query queued claims: %w", err)
@@ -3853,16 +3881,32 @@ func (s *Store) CreateCampaign(ctx context.Context, campaign domain.Campaign) (d
 		}
 		budget = campaign.BudgetWei.String()
 	}
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
 		INSERT INTO campaigns (id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at)
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-		WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 0 OR (? IS NULL OR julianday(?) > julianday('now'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))
-	`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
+		WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))
+	`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
 	if n, err := res.RowsAffected(); err != nil || n != 1 {
 		return domain.Campaign{}, errors.New("campaign activation requires fresh on-chain authority verification")
+	}
+	// Iter1827: close the gap between pre-write schedule validation and
+	// commit. The check must run while the transaction is still active.
+	if err := validateCampaignWriteSchedule1034(campaign); err != nil {
+		return domain.Campaign{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Campaign{}, err
 	}
 	return campaign, nil
 }
@@ -3912,7 +3956,7 @@ func (s *Store) CreateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `INSERT INTO campaigns (id,name,token_id,scope,budget_wei,enabled,starts_at,ends_at,owner_address,created_at,updated_at)
- SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain'))) AND (? = 0 OR (? IS NULL OR julianday(?) > julianday('now'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
+ SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -3928,6 +3972,11 @@ func (s *Store) CreateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 		return domain.Campaign{}, err
 	}
 	if err = ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+	// Iter1826: do not use julianday() for enabled-campaign expiry. Recheck
+	// the nanosecond-precise deadline while the write transaction is held.
+	if err := validateCampaignWriteSchedule1034(campaign); err != nil {
 		return domain.Campaign{}, err
 	}
 	if err = tx.Commit(); err != nil {
@@ -3978,7 +4027,7 @@ func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET name=?,token_id=?,scope=?,budget_wei=?,enabled=?,starts_at=?,ends_at=?,owner_address=?,updated_at=?
- WHERE id=? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')))) AND (? = 0 OR (? IS NULL OR julianday(?) > julianday('now'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
+ WHERE id=? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -4001,6 +4050,11 @@ func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 		return domain.Campaign{}, err
 	}
 	if err = ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+	// Iter1826: do not use julianday() for enabled-campaign expiry. Recheck
+	// the nanosecond-precise deadline while the write transaction is held.
+	if err := validateCampaignWriteSchedule1034(campaign); err != nil {
 		return domain.Campaign{}, err
 	}
 	if err = tx.Commit(); err != nil {
@@ -4052,8 +4106,8 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	res, err := tx.ExecContext(ctx, `
 		UPDATE campaigns
 		SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, owner_address = ?, updated_at = ?
-		WHERE id = ? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))) AND (? = 0 OR (? IS NULL OR julianday(?) > julianday('now'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))
-	`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), nullableTime(campaign.EndsAt), nullableTime(campaign.EndsAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
+		WHERE id = ? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))
+	`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -4075,6 +4129,10 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	updated, err := scanCampaign(tx.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, campaign.ID))
 	if err != nil {
 		return domain.Campaign{}, fmt.Errorf("read updated campaign: %w", err)
+	}
+	// Iter1826: fail closed if the activation deadline elapsed during this transaction.
+	if err := validateCampaignWriteSchedule1034(campaign); err != nil {
+		return domain.Campaign{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return domain.Campaign{}, fmt.Errorf("commit campaign update: %w", err)
@@ -4114,7 +4172,7 @@ func (s *Store) ListCampaigns(ctx context.Context, limit, offset int) ([]domain.
 	if offset < 0 {
 		offset = 0
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns ORDER BY julianday(created_at) DESC, id ASC LIMIT ? OFFSET ?`, limit, offset)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id ASC LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -4151,7 +4209,7 @@ func (s *Store) ListCampaignsByOwner(ctx context.Context, owner common.Address, 
 	if offset < 0 {
 		offset = 0
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE lower(owner_address) = lower(?) AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?)) ORDER BY julianday(created_at) DESC, id ASC LIMIT ? OFFSET ?`, owner.Hex(), owner.Hex(), limit, offset)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE lower(owner_address) = lower(?) AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?)) ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id ASC LIMIT ? OFFSET ?`, owner.Hex(), owner.Hex(), limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -4206,7 +4264,50 @@ func (s *Store) SetCampaignEnabled(ctx context.Context, id string, enabled bool)
 	if id == "" {
 		return ErrNotFound
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR ((ends_at IS NULL OR julianday(ends_at) > julianday(?)) AND (starts_at IS NULL OR ends_at IS NULL OR julianday(starts_at) < julianday(ends_at)))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = campaigns.token_id AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = campaigns.token_id AND token_type = 'erc20'))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled), formatTime(time.Now().UTC()), boolInt(enabled), boolInt(enabled), boolInt(enabled))
+	// Iter1824: The rollback activation path must validate the stored schedule
+	// against the persisted window. julianday() rounds nanoseconds and can
+	// misclassify a one-nanosecond valid interval. This is a compare-and-swap
+	// over the schedule fields, NOT a transaction-wide time lock: concurrent
+	// changes to those fields cannot silently bypass the validation.
+	var starts, ends sql.NullString
+	if enabled {
+		err := s.db.QueryRowContext(ctx, `SELECT starts_at, ends_at FROM campaigns WHERE id = ?`, id).Scan(&starts, &ends)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		var begin, finish *time.Time
+		if starts.Valid {
+			t, err := parseTime(starts.String)
+			if err != nil {
+				return err
+			}
+			begin = &t
+		}
+		if ends.Valid {
+			t, err := parseTime(ends.String)
+			if err != nil {
+				return err
+			}
+			finish = &t
+		}
+		if err := validateCampaignWriteSchedule1034(domain.Campaign{Enabled: true, StartsAt: begin, EndsAt: finish}); err != nil {
+			return err
+		}
+	}
+	// Compare schedule columns against the snapshot: a concurrent edit cannot
+	// silently change the window between the Go validation and this UPDATE.
+	query := `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR ((starts_at IS ? OR starts_at = ?) AND (ends_at IS ? OR ends_at = ?))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = campaigns.token_id AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = campaigns.token_id AND token_type = 'erc20'))`
+	var startValue, endValue interface{}
+	if starts.Valid {
+		startValue = starts.String
+	}
+	if ends.Valid {
+		endValue = ends.String
+	}
+	res, err := s.db.ExecContext(ctx, query, boolInt(enabled), formatTime(time.Now().UTC()), id, boolInt(enabled), startValue, startValue, endValue, endValue, boolInt(enabled), boolInt(enabled), boolInt(enabled))
 	if err != nil {
 		return err
 	}
@@ -4455,6 +4556,12 @@ func scanCampaign(scanner campaignScanner) (domain.Campaign, error) {
 	if err != nil {
 		return domain.Campaign{}, err
 	}
+	// Iter1843: never normalize corrupt persisted lifecycle state into a
+	// seemingly valid campaign. The audit/recovery consumer must inspect it.
+	if created.IsZero() || updated.IsZero() || created.After(updated) ||
+		(enabled != 0 && enabled != 1) {
+		return domain.Campaign{}, fmt.Errorf("invalid persisted campaign lifecycle for %q", id)
+	}
 	var starts, ends *time.Time
 	if startsAt.Valid {
 		t, err := parseTime(startsAt.String)
@@ -4672,13 +4779,19 @@ func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address c
 	if !walletChallengeValidAt1025(c, address, now.UTC(), time.Now().UTC()) {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
+	// Iter1813: compare RFC3339 instants in Go rather than lexicographically
+	// comparing stored expiry text against UTC SQL parameters. A valid legacy
+	// expiry with a non-UTC offset may sort before UTC text despite representing
+	// a later instant. The read-side walletChallengeValidAt1025 check and the
+	// post-UPDATE commit-time check below enforce the actual expiry; the
+	// conditional UPDATE preserves atomic single-use consumption under races.
 	// Persist the actual consumption instant, not a caller-controlled timestamp.
 	consumed := time.Now().UTC()
 	res, err := tx.ExecContext(ctx, `
 		UPDATE wallet_challenges
 		SET consumed_at = ?
-		WHERE id = ? AND consumed_at IS NULL AND expires_at > ?
-	`, formatTime(consumed), c.ID, formatTime(consumed))
+		WHERE id = ? AND consumed_at IS NULL
+	`, formatTime(consumed), c.ID)
 	if err != nil {
 		return domain.WalletChallenge{}, err
 	}
@@ -5082,7 +5195,24 @@ func consumeRegistrationChallengeTx(ctx context.Context, tx *sql.Tx, reg domain.
 	if strings.TrimSpace(reg.WalletChallengeID) == "" || reg.OwnerAddress == (common.Address{}) {
 		return domain.ErrWalletChallengeInvalid
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL AND julianday(expires_at) > julianday(?) AND julianday(expires_at) > julianday(?) AND julianday(created_at) <= julianday(?) AND julianday(created_at) <= julianday(?) AND length(trim(nonce)) > 0 AND length(trim(message)) > 0`, formatTime(time.Now().UTC()), strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex(), formatTime(time.Now().UTC()), formatTime(now.UTC()), formatTime(now.UTC()), formatTime(time.Now().UTC()))
+	// Iter1814: the registration writer must use the same instant-aware
+	// validation as ConsumeWalletChallenge. julianday() rounds to milliseconds
+	// and can accept an already-expired challenge at a sub-millisecond edge.
+	// The conditional UPDATE remains single-use within the registration tx.
+	var expiryText, createdText, nonce, message string
+	err := tx.QueryRowContext(ctx, `SELECT expires_at, created_at, nonce, message FROM wallet_challenges WHERE id = ? AND address = ? AND consumed_at IS NULL`, strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex()).Scan(&expiryText, &createdText, &nonce, &message)
+	if err != nil {
+		return domain.ErrWalletChallengeInvalid
+	}
+	expiry, expiryErr := parseTime(expiryText)
+	created, createdErr := parseTime(createdText)
+	serverNow := time.Now().UTC()
+	if expiryErr != nil || createdErr != nil || strings.TrimSpace(nonce) == "" || strings.TrimSpace(message) == "" ||
+		created.IsZero() || !expiry.After(created) || created.After(now) || created.After(serverNow) ||
+		!expiry.After(now) || !expiry.After(serverNow) {
+		return domain.ErrWalletChallengeInvalid
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL`, formatTime(serverNow), strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex())
 	if err != nil {
 		return err
 	}
@@ -5298,7 +5428,7 @@ func (s *Store) ListTokenRegistrations(ctx context.Context, status domain.TokenR
 		query += ` WHERE status = ?`
 		args = append(args, string(status))
 	}
-	query += ` ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?`
+	query += ` ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id ASC LIMIT ? OFFSET ?`
 	args = append(args, limit, offset)
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {

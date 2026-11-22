@@ -181,7 +181,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			if w.metrics != nil {
 				w.metrics.IncWorkerBatchFailed()
 			}
-			return fmt.Errorf("confirmed signed recovery preflight: %w", err)
+			return joinWorkerCancellation1934(ctx, fmt.Errorf("confirmed signed recovery preflight: %w", err))
 		}
 		if err := ctx.Err(); err != nil {
 			return err
@@ -210,12 +210,15 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			if w.metrics != nil {
 				w.metrics.IncWorkerBatchFailed()
 			}
-			return err
+			return joinWorkerCancellation1934(ctx, err)
 		}
 		// A recovery implementation must not report an impossible count.
 		// Treat a broken queue contract as fatal before reserving a payout.
 		if recovered < 0 || recovered > w.cfg.BatchSize {
-			return fmt.Errorf("received-claim recovery returned invalid count %d (limit %d)", recovered, w.cfg.BatchSize)
+			if w.metrics != nil {
+				w.metrics.IncWorkerBatchFailed()
+			}
+			return joinWorkerCancellation1934(ctx, fmt.Errorf("received-claim recovery returned invalid count %d (limit %d)", recovered, w.cfg.BatchSize))
 		}
 		if err := ctx.Err(); err != nil {
 			return err
@@ -228,7 +231,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 				if w.metrics != nil {
 					w.metrics.IncWorkerBatchFailed()
 				}
-				return fmt.Errorf("confirmed signed recovery after received-claim repair: %w", err)
+				return joinWorkerCancellation1934(ctx, fmt.Errorf("confirmed signed recovery after received-claim repair: %w", err))
 			}
 			if err := ctx.Err(); err != nil {
 				return err
@@ -253,7 +256,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 				if w.metrics != nil {
 					w.metrics.IncWorkerBatchFailed()
 				}
-				return fmt.Errorf("confirmed signed recovery before subsequent reservation: %w", err)
+				return joinWorkerCancellation1934(ctx, fmt.Errorf("confirmed signed recovery before subsequent reservation: %w", err))
 			}
 			if err := ctx.Err(); err != nil {
 				return err
@@ -299,7 +302,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			if w.metrics != nil {
 				w.metrics.IncWorkerBatchFailed()
 			}
-			return errors.Join(failures...)
+			return joinWorkerCancellation1934(ctx, errors.Join(failures...))
 		}
 		if err != nil {
 			// A healthy reconciliation lease is expected temporary contention.
@@ -317,7 +320,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			if w.metrics != nil {
 				w.metrics.IncWorkerBatchFailed()
 			}
-			return err
+			return joinWorkerCancellation1934(ctx, err)
 		}
 		if len(claims) == 0 {
 			// Iter1558: a canceled dequeue must not report an idle batch.
@@ -352,7 +355,10 @@ func (w *Worker) processBatch(ctx context.Context) error {
 					failures = append(failures, err)
 				}
 			}
-			return errors.Join(failures...)
+			if w.metrics != nil {
+				w.metrics.IncWorkerBatchFailed()
+			}
+			return joinWorkerCancellation1934(ctx, errors.Join(failures...))
 		}
 		// Iter1559: a reservation adapter may cancel after persisting the lease.
 		// Release it before inspecting untrusted claim metadata, otherwise a
@@ -420,8 +426,21 @@ func (w *Worker) processBatch(ctx context.Context) error {
 				// Iter1592: both the sender failure and the failed durable
 				// transition matter for diagnosis and retry safety. Do not
 				// discard the originating RPC failure when persistence fails.
-				return errors.Join(fmt.Errorf("send claim %s: %w", claim.ID, sendErr),
-					fmt.Errorf("persist failure for claim %s: %w", claim.ID, failErr))
+				// Iter1933: persistence may cancel the parent after reporting its
+				// own failure. Keep shutdown, send and write errors together.
+				causes := []error{fmt.Errorf("send claim %s: %w", claim.ID, sendErr),
+					fmt.Errorf("persist failure for claim %s: %w", claim.ID, failErr)}
+				if cancelErr := ctx.Err(); cancelErr != nil && !errors.Is(sendErr, cancelErr) && !errors.Is(failErr, cancelErr) {
+					causes = append(causes, cancelErr)
+				}
+				return errors.Join(causes...)
+			}
+			// Iter1931: a queue may cancel the parent immediately after its
+			// successful durable Fail transition. Even when this was the final
+			// reservation, propagate shutdown instead of reporting a healthy poll.
+			// The already persisted retry/dead-letter decision must not be undone.
+			if cancelErr := ctx.Err(); cancelErr != nil {
+				return cancelErr
 			}
 			continue
 		}
@@ -452,8 +471,34 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		if w.metrics != nil {
 			w.metrics.IncQueueSendSucceeded()
 		}
+		// Iter1929: Ack is already durable. Cancellation after Ack must be
+		// reported even when this was the last claim in the batch. Never
+		// release/requeue the already sent payout.
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	// Iter1932: cancellation may arrive between the last successful queue
+	// operation and the end of a poll. Never return a successful batch when
+	// the caller has already canceled it.
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	return nil
+}
+
+// joinWorkerCancellation1934 preserves a storage/recovery failure and a
+// concurrently canceled lifecycle as distinct causes. Neither the durable
+// failure nor shutdown may be hidden by whichever happened to return last.
+// The helper does not turn an adapter failure into a healthy shutdown.
+func joinWorkerCancellation1934(ctx context.Context, cause error) error {
+	if cause == nil || ctx == nil {
+		return cause
+	}
+	if cancelErr := ctx.Err(); cancelErr != nil && !errors.Is(cause, cancelErr) {
+		return errors.Join(cause, cancelErr)
+	}
+	return cause
 }
 
 // releaseCanceledReservation uses a fresh bounded cleanup context because the
@@ -461,19 +506,19 @@ func (w *Worker) processBatch(ctx context.Context) error {
 // send a payout when a reservation was canceled before sender invocation.
 func (w *Worker) releaseCanceledReservation(ctx context.Context, id string, cancelErr error) error {
 	if id == "" {
-		return fmt.Errorf("canceled reservation has no claim ID; cannot release safely: %w", cancelErr)
+		return joinWorkerCancellation1934(ctx, fmt.Errorf("canceled reservation has no claim ID; cannot release safely: %w", cancelErr))
 	}
 	releaser, ok := w.queue.(interface {
 		ReleaseUnsentClaim(context.Context, string) error
 	})
 	if !ok {
-		return fmt.Errorf("claim %s reserved without a send; queue cannot release: %w", id, cancelErr)
+		return joinWorkerCancellation1934(ctx, fmt.Errorf("claim %s reserved without a send; queue cannot release: %w", id, cancelErr))
 	}
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	releaseErr := releaser.ReleaseUnsentClaim(cleanupCtx, id)
 	cancel()
 	if releaseErr != nil {
-		return errors.Join(cancelErr, fmt.Errorf("release unsent claim %s after cancellation: %w", id, releaseErr))
+		return joinWorkerCancellation1934(ctx, errors.Join(cancelErr, fmt.Errorf("release unsent claim %s after cancellation: %w", id, releaseErr)))
 	}
-	return cancelErr
+	return joinWorkerCancellation1934(ctx, cancelErr)
 }

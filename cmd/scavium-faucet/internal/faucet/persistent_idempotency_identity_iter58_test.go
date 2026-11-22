@@ -48,3 +48,23 @@ func TestIdempotentClaimMatchesFullPayoutIdentityIter58(t *testing.T) {
 		t.Fatal("identical nil amounts rejected")
 	}
 }
+
+// Iter1888: match the SQLite writer's normalized nil/zero identity without
+// weakening the strict comparison for nonzero payouts.
+func TestIdempotentClaimMatchesNormalizedZero1888(t *testing.T) {
+	base := domain.Claim{Address: common.HexToAddress("0x1111111111111111111111111111111111111111"), TokenID: "SCV"}
+	zero := base
+	zero.AmountWei = big.NewInt(0)
+	positive := base
+	positive.AmountWei = big.NewInt(1)
+	for _, pair := range [][2]domain.Claim{{base, zero}, {zero, base}, {base, base}, {zero, zero}} {
+		if !idempotentClaimMatchesClaim(pair[0], pair[1]) {
+			t.Fatalf("zero payout representation mismatch: %+v", pair)
+		}
+	}
+	for _, pair := range [][2]domain.Claim{{base, positive}, {positive, base}, {zero, positive}, {positive, zero}} {
+		if idempotentClaimMatchesClaim(pair[0], pair[1]) {
+			t.Fatalf("nonzero payout identity conflated: %+v", pair)
+		}
+	}
+}

@@ -203,12 +203,17 @@ func (s *InMemoryReadService) Status(ctx context.Context) (StatusResponse, error
 	if err := ctx.Err(); err != nil {
 		return StatusResponse{}, err
 	}
+	// Iter1912: an injected clock can cancel a request during status assembly.
+	now := s.now()
+	if err := ctx.Err(); err != nil {
+		return StatusResponse{}, err
+	}
 	return StatusResponse{
 		Status:      domain.FaucetStatusActive,
 		NetworkName: s.cfg.NetworkName,
 		Symbol:      s.cfg.Symbol,
 		DryRun:      s.cfg.DryRun,
-		UpdatedAt:   s.now().Format(time.RFC3339),
+		UpdatedAt:   now.Format(time.RFC3339),
 	}, nil
 }
 
@@ -222,6 +227,9 @@ func (s *InMemoryReadService) Config(ctx context.Context) (ConfigResponse, error
 	}
 
 	tokens := tokenResponses(s.cfg.NormalizedTokens())
+	if err := ctx.Err(); err != nil {
+		return ConfigResponse{}, err
+	}
 	return ConfigResponse{
 		NetworkName:         s.cfg.NetworkName,
 		ChainID:             s.cfg.ChainID,
@@ -244,7 +252,12 @@ func (s *InMemoryReadService) Tokens(ctx context.Context) ([]TokenResponse, erro
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return tokenResponses(s.cfg.NormalizedTokens()), nil
+	out := tokenResponses(s.cfg.NormalizedTokens())
+	// Iter1913: do not publish a canceled catalog snapshot after conversion.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (s *InMemoryReadService) AddressStatus(ctx context.Context, address common.Address) (AddressStatusResponse, error) {
@@ -267,9 +280,17 @@ func (s *InMemoryReadService) AddressStatus(ctx context.Context, address common.
 	s.mu.RLock()
 	claims := make([]domain.Claim, 0, len(s.claimsByID))
 	for _, claim := range s.claimsByID {
+		// Iter1914: a large claim index should stop scanning after cancellation.
+		if err := ctx.Err(); err != nil {
+			s.mu.RUnlock()
+			return AddressStatusResponse{}, err
+		}
 		claims = append(claims, claim)
 	}
 	s.mu.RUnlock()
+	if err := ctx.Err(); err != nil {
+		return AddressStatusResponse{}, err
+	}
 
 	remaining, nextEligible := inMemoryCooldown(s.cfg.CooldownSeconds, claims, address, "", s.now())
 	if remaining > 0 {
@@ -313,6 +334,10 @@ func (s *InMemoryReadService) AddressStatus(ctx context.Context, address common.
 			AmountWei: amountWei, DailyBudget: budget, CooldownRemainingSeconds: tokenRemaining, NextEligibleTime: next,
 		})
 	}
+	// Match the persistent adapter if cancellation arrives during computation.
+	if err := ctx.Err(); err != nil {
+		return AddressStatusResponse{}, err
+	}
 	return response, nil
 }
 
@@ -330,6 +355,11 @@ func (s *InMemoryReadService) AddressHistory(ctx context.Context, address common
 
 	all := make([]domain.Claim, 0)
 	for _, claim := range s.claimsByID {
+		// Iter1903: a large in-memory claim index may take time to scan.
+		// Honor cancellation during the scan, not only after sorting.
+		if err := ctx.Err(); err != nil {
+			return AddressHistoryResponse{}, err
+		}
 		if claim.Address == address {
 			all = append(all, claim)
 		}
@@ -385,7 +415,16 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 			if !found || !idempotentClaimMatchesRequest(existing, request, s.cfg.DefaultTokenID) {
 				return ClaimResponse{}, claimError(ErrClaimRejected, "idempotency_key_conflict")
 			}
-			return claimResponse(existing, idempotencyKey), nil
+			// A replay is still a request: do not return a successful response
+			// if its context was canceled while the identity was checked.
+			if err := ctx.Err(); err != nil {
+				return ClaimResponse{}, err
+			}
+			response := claimResponse(existing, idempotencyKey)
+			if err := ctx.Err(); err != nil {
+				return ClaimResponse{}, err
+			}
+			return response, nil
 		}
 	}
 	// Validate all deterministic claim inputs before consuming a one-use wallet
@@ -431,8 +470,16 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 	if idempotencyKey != "" {
 		s.claimIDsByIdem[idempotencyKey] = id
 	}
-
-	return claimResponse(claim, idempotencyKey), nil
+	// Iter1908: once committed, the claim must remain discoverable via its
+	// idempotency key, even if cancellation races with response creation.
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
+	response := claimResponse(claim, idempotencyKey)
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
+	return response, nil
 }
 
 func (s *InMemoryReadService) CreateWalletChallenge(ctx context.Context, request WalletChallengeRequest) (WalletChallengeResponse, error) {
@@ -450,7 +497,16 @@ func (s *InMemoryReadService) CreateWalletChallenge(ctx context.Context, request
 	}
 	s.walletChallenges[challenge.ID] = challenge
 	s.mu.Unlock()
-	return walletChallengeResponse(challenge), nil
+	// Iter1907: a canceled caller must not receive a success after insertion.
+	// Keep the challenge stored; do not roll back a committed state transition.
+	if err := ctx.Err(); err != nil {
+		return WalletChallengeResponse{}, err
+	}
+	response := walletChallengeResponse(challenge)
+	if err := ctx.Err(); err != nil {
+		return WalletChallengeResponse{}, err
+	}
+	return response, nil
 }
 
 func (s *InMemoryReadService) getWalletChallenge(id string, address common.Address) (WalletChallenge, error) {
@@ -484,11 +540,22 @@ func (s *InMemoryReadService) GetClaim(ctx context.Context, id string) (ClaimRes
 	defer s.mu.RUnlock()
 
 	claim, ok := s.claimsByID[id]
+	// Iter1898: a request may be canceled while waiting for the read lock.
+	// Do not expose either a stale success or a successful absence.
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, false, err
+	}
 	if !ok {
 		return ClaimResponse{}, false, nil
 	}
 
-	return claimResponse(claim, ""), true, nil
+	response := claimResponse(claim, "")
+	// Iter1904: response materialization can outlive a request cancellation.
+	// Match the persistent GetClaim contract before publishing success.
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, false, err
+	}
+	return response, true, nil
 }
 
 func claimResponse(claim domain.Claim, idempotencyKey string) ClaimResponse {
@@ -756,7 +823,13 @@ func (s *InMemoryReadService) VerifyWalletProof(ctx context.Context, address com
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return s.verifyOptionalWalletProofLocked(ClaimRequest{Address: address, WalletChallengeID: challengeID, WalletSignature: signature})
+	// Iter1921: consumption can succeed before a cancellation is observed.
+	// Preserve the consumed proof but do not report a stale success.
+	err := s.verifyOptionalWalletProofLocked(ClaimRequest{Address: address, WalletChallengeID: challengeID, WalletSignature: signature})
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	return err
 }
 
 // TokenRegistrationSink shares pending registrations with the administrative review
@@ -776,11 +849,19 @@ func (s *InMemoryReadService) SetTokenRegistrationSink(sink TokenRegistrationSin
 // SubmitTokenRegistration validates metadata and wallet proof before publishing a
 // pending registration to the same registry used by admin review.
 func (s *InMemoryReadService) SubmitTokenRegistration(ctx context.Context, req TokenRegistrationRequest) (domain.FaucetTokenRegistration, error) {
+	// Iter1916: never allocate an ID or evaluate a clock for a canceled submission.
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	id, err := randomID("tokreg")
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
 	now := s.now().UTC()
+	// Iter1917: an injected clock may cancel the submission.
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	reg := domain.FaucetTokenRegistration{
 		ID: id, TokenID: strings.TrimSpace(req.TokenID), Symbol: strings.TrimSpace(req.Symbol),
 		Name: strings.TrimSpace(req.Name), Type: req.Type, Address: req.Address,
@@ -815,5 +896,11 @@ func (s *InMemoryReadService) SubmitTokenRegistration(ctx context.Context, req T
 	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
-	return sink.CreatePendingTokenRegistration(ctx, reg)
+	// Iter1918: a sink may commit and then the caller may cancel; retain
+	// the committed registration but never return a stale success.
+	created, err := sink.CreatePendingTokenRegistration(ctx, reg)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return domain.FaucetTokenRegistration{}, ctxErr
+	}
+	return created, err
 }

@@ -6331,3 +6331,515 @@ Differential ZIP retains all 1620-1797 entries and overwrites `store.go`, adds t
 4. Continúa pendiente la **certificación integral de los 46 contratos**, aun con 42 testigos offline individualmente mapeados; los cuatro testigos restantes no deben declararse PASS por inferencia.
 5. El siguiente chat debe mantener **actualizado este mismo archivo** en cada entrega acumulativa, con trazabilidad por iteración, pruebas efectivamente ejecutadas, límites y pendientes; no sustituirlo por un resumen corto.
 6. La presente entrega contiene **solo este archivo Markdown**; no se han modificado código, scripts, dependencias ni el ZIP de implementación 1801.
+
+## Iter1802 — cronologia nanosegundo de consultas de claims (en curso)
+
+- Hallazgo: `julianday(created_at)` en cuatro lecturas de claims pierde
+  precision submilisegundo; un desempate por ID puede seleccionar el claim
+  equivocado. Ver `phasex-impl26-iter1802-claim-nanosecond-chronology.md`.
+- Cambio productivo: ordenar por segundo absoluto `unixepoch`, fraccion
+  decimal y desempate ID. Test adversarial con timestamps RFC3339Nano y offset.
+- Validacion local: PENDIENTE; la preparacion offline excedio el tiempo de
+  ejecucion disponible. No declarar PASS ni cierre contractual por este cambio.
+- PhaseX: permanecen 82%/18% historicos y 0/46 contratos E2E certificados.
+
+### Iteracion 1803 - cronologia submilisegundo de ventana de auditoria
+
+- Hallazgo: `ListAdminAudit` aplicaba `LIMIT` tras `julianday(created_at)` con precision de milisegundos; el desempate por ID podia seleccionar un conjunto equivocado para eventos del mismo milisegundo.
+- Correccion: ordenar por segundo absoluto (`unixepoch`), fraccion RFC3339 y finalmente ID, tanto en seleccion DESC como en presentacion ASC. Se conservan offsets historicos.
+- Prueba nueva `TestAdminAudit1803NanosecondRecentWindow`: PASS local offline Go 1.23.2. Regresiones focalizadas 857 y 1802 PASS.
+- Suite SQLite completa: INTERRUMPIDA por timeout externo; aceptacion global/race PENDIENTE. Sin cambios de porcentaje historico 82/18 ni certificacion de los 46 contratos.
+
+### Iteraciones 1804-1805 - orden temporal de cola y campanas (WIP)
+
+- 1804: `ListAdminQueueClaims` elimina el redondeo de `julianday(updated_at)` previo al `LIMIT`, con desempate por fraccion RFC3339 y prueba adversarial de ventana acotada.
+- 1805: `ListCampaigns` y `ListCampaignsByOwner` eliminan el redondeo de `julianday(created_at)` previo a paginacion; prueba nueva del listado general.
+- Correccion transversal: fraccion ausente (`instr(...,'.')=0`) equivale a cero, sin interpretar la fecha completa como REAL.
+- Pruebas Go 1804-1805: INTERRUMPIDAS por timeout de herramienta, no PASS. Suite completa/race y aceptacion integral: PENDIENTES.
+- No cierre contractual ni variacion del porcentaje historico 82%/18%. Incremental NO APLICAR.
+
+### Iter1806 - Owner campaign nanosecond chronology (WIP, no aplicar)
+
+Se incorpora una regresion adversarial para `ListCampaignsByOwner`: tres campanas del mismo propietario con timestamps RFC3339Nano equivalentes en zona horaria y separados por nanosegundos, una campana de otro propietario con instante posterior, y verificacion de `LIMIT`/`OFFSET` tras filtrar el propietario vigente del token. No se modifica el contrato productivo. La compilacion y ejecucion de esta prueba permanecen pendientes hasta completar la validacion Go offline; no inferir PASS del formato.
+
+#### Verificacion posterior del bloque 1802-1806
+
+En entorno local Go 1.23.2, con dependencias del archivo offline del proyecto restauradas, se ejecuto `go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run 'Test(ClaimChronology1802|AdminAudit1803|AdminQueue1804|Campaign1805|OwnerCampaign1806)' -v`: PASS (5 tests principales y subtests de cronologia de claims). La ejecucion focalizada con `-race` se interrumpio por timeout de la herramienta y NO constituye PASS. Suite completa y aceptacion integral: PENDIENTES. Sin pruebas EVM reales.
+
+### Iteraciones 1807-1808 (trabajo acumulativo, NO APLICAR)
+- 1807: inventario de reservas `sending` usa orden por segundo Unix y fracción subsegundo, en lugar de `julianday` que redondea. Prueba adversarial con nanosegundos y zona horaria. Es diagnóstico de solo lectura, no habilita retransmisiones.
+- 1808: inventario de intentos firmados pendientes usa el mismo orden de precisión antes de `LIMIT`; evita seleccionar el subconjunto equivocado durante reconciliación acotada. Prueba adversarial con tres transacciones firmadas y límite dos.
+- Las verificaciones Go focalizadas se iniciaron pero no concluyeron antes del timeout de ejecución. Estado: INTERRUMPIDO, no PASS. Race e integral pendientes. No se afirma cierre de recuperación multiproceso, finality/reorg ni autoridad X.7.
+
+#### Verificacion y reparacion del fixture 1808 (continuidad sin nueva iteracion productiva)
+
+La primera ejecucion local de `TestSignedRecovery1808NanosecondBoundedOrdering` detecto que el fixture pretendia llamar tres veces a `PrepareSignedTransaction` con intentos pendientes. La segunda llamada fue correctamente rechazada por `ErrUnresolvedSignedTransaction`. Una insercion directa posterior tambien fue correctamente rechazada por el indice productivo `idx_signed_attempts_single_unresolved`. Se reparo exclusivamente el fixture de test: se elimina ese indice SOLO en la base efimera de prueba y se insertan tres intentos validos para simular evidencia historica anomala. No se modifican ni debilitan la API productiva ni las restricciones de SQLite. Validacion local Go 1.23.2 offline: `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'Test.*180[2-8]' -count=1 -timeout=120s` PASS. La variante `-race` se interrumpio por timeout de herramienta; no se declara PASS. Suite completa y aceptacion integral pendientes. No hay cierre nuevo de subsistema ni incremento del 82% historico.
+
+
+## Iteration 1809 — token registration listing chronology (2026-11-22)
+
+- Updated `ListTokenRegistrations` to sort RFC3339 timestamps by epoch and fractional seconds rather than lexical timestamp strings; retained stable id and status filters.
+- Added `TestTokenRegistration1809NanosecondOffsetPagination`; offline focused PASS.
+- Selected recovery/chronology regression PASS; expanded race attempt timed out, NOT PASS.
+- Functional estimate remains 82% / 18% pending; no new contractual witness or live E2E certification.
+
+### Iteraciones 1810-1812 — segundo entero sin redondeo SQLite (2026-11-22)
+
+- Hallazgo reproducible: `unixepoch('2026-11-22T10:00:00.999999999Z')` devuelve el segundo siguiente por redondeo interno de SQLite. La comparación de fracciones de las iteraciones 1802-1809 no bastaba en el límite entre segundos.
+- Corrección en `store.go`, `stranded_reservations_iter99.go` y `signed_attempt_listing_iter81.go`: se calcula el segundo UTC mediante `unixepoch(substr(ts,1,19) || CASE WHEN substr(ts,-1)='Z' THEN 'Z' ELSE substr(ts,-6) END)`; la fracción se compara por separado. Se conservan offsets RFC3339 y desempates deterministas.
+- Test 1810: orden de claims a ambos lados del segundo, incluyendo offset `+01:00`.
+- Test 1811: inventario de reservas `sending` en límite de segundo.
+- Test 1812: journal firmado con límite de lote; fixture adversarial elimina el índice UNIQUE solamente dentro de la DB temporal de test. La restricción productiva permanece intacta.
+- Verificación local: `go test -count=1 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run 'Test.*(1802|1803|1804|1805|1806|1807|1808|1809|1810|1811|1812)'` PASS.
+- Pendiente: suite completa, race integral y cierre funcional multiproceso/finality/X.7. No contabilizar nuevo porcentaje contractual ni ejecutar RPC real.
+
+### Iter1813 — wallet challenge expiry with RFC3339 offset
+
+- Defect: `ConsumeWalletChallenge` compared `expires_at > formatTime(consumed)` as SQLite text, although RFC3339 offset representations do not preserve instant order under lexical comparison. Valid unconsumed challenges with negative timezone offsets could be rejected despite being unexpired.
+- Fix: preserve `WHERE id=? AND consumed_at IS NULL` as atomic replay guard; rely on existing `walletChallengeValidAt1025` instant validation and post-update actual wall-clock expiry check before transaction commit. No bypass of expiry or replay restrictions.
+- Witness: `TestWalletChallenge1813OffsetExpiryAtomicSingleUse` covers valid -05:00 offset, expired -05:00 offset and replay rejection.
+- Evidence: focused offline `go test -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'Test.*(1813|1021|1025|1026)'` PASS. Integration/race/EVM not claimed.
+- Overall PhaseX historical completion remains 82%; full fencing, finality, authority X.7 and acceptance are open.
+
+
+## Iterations 1814–1815 — Wallet challenge transactional consumption
+- Iter1814: replaced SQLite `julianday()` expiration checks in token registration challenge consumption with RFC3339 instant validation at both caller and server time, retaining conditional single-use UPDATE and commit-time validation.
+- Iter1815: same fix in claim creation under the pinned SQLite transaction; preserves atomic budget rollback and post-write expiry validation.
+- Witness 1814: `TestRegistrationChallenge1814OffsetAndReplay` PASS (valid offset, expired offset, replay).
+- Focused Wallet regressions 1813/1814 and 1020/1021/1025/1026 selectors PASS.
+- Full SQLite suite attempted; tool timeout, NOT PASS. Race and real EVM not executed for this incremental.
+- Contract status unchanged: 82% historical / 18% remaining; 0/46 E2E certified.
+
+## Iterations 1816–1817 — Administrative queue retry readiness at nanosecond precision
+- Iter1816: `AdminQueueCounts` no longer relies on rounded SQLite `julianday()` for queued retry readiness. It evaluates persisted RFC3339Nano timestamps using Go instants from a single-statement SQLite snapshot; NULL remains ready, malformed non-NULL schedules are delayed (fail closed).
+- Iter1817: added rollover and status-isolation adversarial witness; `sending` records do not inflate queued ready/delayed totals.
+- `TestAdminQueue1816NanosecondRetryBoundaryAndOffsets`, `TestAdminQueue1817SecondRolloverAndStatusIsolation`, `TestAdminQueueCountsAndListAdminQueueClaims`: focused normal PASS.
+- Focused `-race` attempt timed out; NOT PASS. Full SQLite, full repository, and real EVM tests not executed for this block.
+- Reporting only: does not change payout authorization. Contract status remains historical 82%/18%; 0/46 formally E2E certified. Do not apply this WIP incremental yet.
+
+
+## Iteration 1818 — Exclusive payout reconciliation fence precision
+- Removed duplicate rounded `julianday` reconciliation-fence expiry guard from `DequeueOneForPayout` conditional UPDATE. The transaction-scoped canonical fence validation and WAL snapshot retry remain authoritative; signed journal and sending blockers unchanged.
+- Witness `TestReservation1818CanonicalFenceExpiryAndExclusivePayout`: live lease rejected; expired lease accepted; second sending reservation rejected.
+- Focused normal and `-race` PASS (including selected 95/358/359/362 regressions). Full suite not run; real EVM deferred.
+- Historical 82%/18% and 0/46 formal E2E unchanged. WIP NO APLICAR.
+
+
+## Iteración 1819 — Admin blocklist chronology
+
+Se corrigió `ListAdminBlocklist` para ordenar `blocked_at` por instante UTC y nanosegundos en vez de orden textual, conservando desempate por id. Prueba adversarial `TestAdminBlocklist1819ChronologyAcrossOffsetsAndSecondBoundary`: PASS local. Sin pruebas reales blockchain; no se modifica la estimación contractual 82%/18%.
+
+## Iter1820–1821 — Queue readiness isolation (2026-11-22)
+
+`PingQueue` no longer evaluates `julianday(next_attempt_at)` or scans queue counts. It probes the existence and accessibility of `requests.status` and `requests.next_attempt_at` with a zero-row SELECT; malformed/missing schema fails closed. The health check does not influence eligibility or payout state. Adversarial regression covers empty queue, missing scheduling column, and canceled context. Focused tests PASS; wider SQLite/ready suite interrupted by tool timeout. No additional PX requirement certified. Historical estimate remains 82%/18%; EVM real tests deferred.
+
+
+## Iteraciones 1822–1823 — Campañas y autoridad: precisión temporal
+
+- 1822: eliminados los predicados `julianday` redundantes de creación/actualización de campañas de propietario; preservadas validaciones Go preescritura/precommit, ownership y auditoría atómica. Prueba adversarial de intervalo de 1 ns y offset: PASS.
+- 1823: eliminados los predicados `julianday` redundantes de `RevalidateAndEnableCampaign`; preservados RPC, evidencia, CAS, restricciones y comprobación final antes de COMMIT. Selección ampliada de regresiones PASS.
+- Prueba focalizada `-race` de campañas de propietario: PASS. Pruebas reales diferidas. Suite integral no ejecutada. Estado histórico 82% / 18%; cierre contractual X.7 NO acreditado.
+
+
+## Iter1824–1825 — Campaign activation rollback precision and expiry
+
+SetCampaignEnabled: nanosecond-accurate Go schedule validation and SQL compare-and-swap for starts_at/ends_at, preserving authority guards. Tests TestCampaignRollback1824NanosecondScheduleAndOffsets and TestCampaignRollback1825ExpiredOffsetFailsClosed PASS; focused race PASS. No X.7 certification; no change to 82% historical estimate. See phasex-impl26-iter1824-1825-campaign-rollback.md.
+
+## Iteraciones 1826–1827 — Campañas administrativas, guarda temporal y transacción
+
+- 1826: se corrigieron las cuatro rutas administrativas `CreateCampaign`, `CreateCampaignWithAudit`, `UpdateCampaign`, `UpdateCampaignWithAudit`, eliminando únicamente la guarda `julianday()` de expiración que contradice la comparación de instantes Go con precisión de nanosegundos. Se conservaron las guardas SQL de autoridad/token y se añadió revalidación temporal antes de commit en rutas transaccionales.
+- 1827: `CreateCampaign` pasa a transacción con revalidación temporal antes de commit; rollback en error.
+- Nuevo test `TestCampaignAdmin1826OneNanosecondWindowAcrossWritePaths` cubre las cuatro rutas, offset horario e intervalo invertido.
+- Evidencia: selección ampliada de campañas/autoridad PASS; race focalizado 1822/1824/1825/1826 PASS. No se declara suite integral ni E2E como PASS.
+- Estado: 82% histórico / 18% pendiente; sin nuevo requisito contractual certificado. **NO APLICAR**.
+
+## Iter1828 — Signed resolution nanosecond chronology
+
+- Removed the redundant `julianday(resolved_at) < julianday(prepared_at)` SQL comparison from `rejectMalformedSignedResolution878`. SQLite still checks type, emptiness, trimming and parseability; the existing Go `rejectNonCanonicalSignedTimestamps896` performs exact RFC3339Nano instant comparison, including offset and nanosecond inversions, in the same journal inspection path.
+- New `TestSignedResolution1828NanosecondChronology`: sub-nanosecond inversion rejected; equality and cross-second offset valid. Focal tests PASS. Full SQLite suite attempted, interrupted by timeout; no full-suite PASS claimed.
+- No EVM/Wallet real test. 82% historic / 18% pending; no new contract closure. NO APLICAR.
+
+## Iteraciones 1829–1830 — Reserva exclusiva y journal firmado (2026-11-22)
+
+- Iter1829: se retiran exclusivamente las dos comprobaciones temporales redundantes `julianday(prepared_at/resolved_at)` del UPDATE condicional de `DequeueOneForPayout`. La lectura transaccional previa `inspectPayoutReservationBlockers` ya valida todas las fechas y su orden RFC3339Nano, con proteccion WAL ante cambios concurrentes. No se retiran restricciones de estado, exclusividad, identidad, nonce ni hash.
+- Iter1830: cobertura adversarial de historial resuelto con timestamps equivalentes y offsets diferentes; no se debe bloquear una reserva nueva por redondeo temporal.
+- Tests `TestExclusivePayout1829HistoricalNanosecondInversionFailsClosed` y `TestExclusivePayout1830ResolvedOffsetHistoryAllowsReservation`: PASS; regresiones focalizadas de reserva exclusiva, journal y dequeue: PASS; `-race` focalizado: PASS.
+- Suite SQLite completa: intento interrumpido por timeout, no PASS. EVM/Wallet reales diferidos.
+- No se incrementa el avance historico 82%/18%; siguen abiertos cierre multiproceso, journal integral, finality/reorg, paridad SQLite/memory, autoridad X.7 y testigos contractuales.
+
+
+## Iter1831–1832 — Legacy payout dequeue: authoritative chronology and fail-closed inventory
+
+- Iter1831: `DequeueBatch` no longer orders queued rows using SQLite `julianday(created_at)`, which rounds at millisecond precision. Its existing Go full-inventory scan and nanosecond-precision comparison remain authoritative; the SQL scan now uses stable `ORDER BY id ASC`. No payout permission, transaction, fence, or journal constraint was relaxed.
+- Iter1831 witness: `TestLegacyDequeue1831OldestAcrossSecondAndOffset` exercises RFC3339Nano timestamps straddling a second boundary, offsets and nanosecond ties. The oldest eligible claim is selected, and the others remain queued.
+- Iter1832 witness: `TestLegacyDequeue1832MalformedLaterInventoryBlocksReservation` verifies a later corrupt queued record blocks the entire reservation without mutating an earlier eligible claim.
+- Offline Go 1.23.2, module cache isolated: `go test -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestLegacyDequeue183[12]|TestDequeue1053|TestLegacyDequeue866'` PASS (5 tests); same selection with `-race` PASS.
+- Full SQLite suite, complete crossphase acceptance and real EVM/Wallet remain unverified/differed; no change to historical 82% / 18% estimate, no new contractual closure claimed. NO APLICAR.
+
+
+## Iter1833–1834 — Recovery inventory authoritative chronology and corrupt-row refusal
+
+- Iter1833: `ListStrandedSendingReservations` reads the full `sending` inventory in stable ID order, parses every timestamp as `time.RFC3339Nano`, and only then sorts with Go `time.Time.Before` plus claim-ID tie-break. SQLite date arithmetic is no longer used to determine recovery inventory order. The operation remains read-only and never authorizes rebroadcast.
+- Iter1834: adversarial corrupt later timestamp rejects the entire inventory without returning a partial list or changing the valid sending claim.
+- Offline focal Go 1.23.2 tests: `TestStrandedInventory1833ChronologyAndTieBreak`, `TestStrandedInventory1834CorruptLaterRowFailsClosed`, and recovery regressions 1807/1811/99 PASS, normal and `-race`.
+- Full suite, integrated crossphase acceptance and real EVM/Wallet remain pending; 82%/18% historical estimate unchanged; NO APLICAR.
+
+
+## Iter1835–1836 — Bounded signed journal chronology without floating-point precision loss
+
+- Iter1835: `listUnresolvedSignedAttemptsLimited323` no longer converts fractional timestamps to SQLite `REAL` for bounded recovery ordering. It compares nine-digit zero-padded fractional text after timezone-normalized whole-second ordering. Prevents adjacent-nanosecond signed evidence from being selected in the wrong bounded batch.
+- Iter1836: mixed timestamp fraction widths (no fraction, one digit, nine digits), offset-equivalent instants, and second boundary are verified for correct bounded ordering. No changes to signed payload validation, journal mutation, or rebroadcast authorization.
+- Focused offline Go 1.23.2 `TestSignedRecovery1835BoundedAdjacentNanoseconds`, `TestSignedRecovery1836MixedFractionWidthsAndOffsets`, `TestSignedRecovery1808NanosecondBoundedOrdering`: PASS normal and `-race`.
+- Integrated full suite, crossphase acceptance and real EVM/Wallet remain pending; 82%/18% historical estimate unchanged; NO APLICAR.
+
+
+## Iter1837–1838 — Precision-safe bounded SQLite listings
+
+- Iter1837: replaced eleven `CAST(... AS REAL)` fractional-second sorting expressions in `store.go` with nine-character zero-padded decimal fractions. The unixepoch whole-second normalization and original stable ID tie-breakers remain unchanged. This covers bounded claim, admin queue, blocklist, campaign, and other listings; only targeted claim and admin queue paths are tested here.
+- Iter1837: adversarial claim pagination by address and administrator, with adjacent nanoseconds and timezone offsets, PASS.
+- Iter1838: bounded admin queue LIMIT 1 adversarial timestamp tie-break PASS.
+- Offline Go 1.23.2 selected tests Iter1835–1838 PASS normal and -race. No full package/integration certification; historical estimate 82% implemented, 18% pending. NO APLICAR.
+
+
+## Iter1839–1841 — Admin audit and blocklist chronology plus selected audit evidence integrity
+
+- Iter1839: adversarial bounded `ListAdminAudit` with adjacent nanoseconds, reversed ID ordering and timezone offsets. PASS.
+- Iter1840: adversarial `ListAdminBlocklist` with adjacent nanoseconds and timezone offsets. PASS.
+- Iter1841: `ListAdminAudit` rejects selected persisted audit rows whose timestamps are not valid nonzero RFC3339Nano instants, returning no partial list and preserving corrupt source evidence for inspection. Legacy valid offsets remain accepted. PASS. This check is limited to selected rows; it is not a whole-table audit.
+- Go 1.23.2 offline selected normal tests PASS; selected `-race` tests PASS (1.877s). Full repository and contract X.1-X.7 remain unverified. Historical 82% implemented / 18% pending, no new contractual closure. NO APLICAR.
+
+
+## Iter1842–1843 — Persisted administrative blocklist and campaign lifecycle fail-closed reads
+
+- Iter1842: `ListAdminBlocklist` rejects persisted RFC3339 zero instants and does not return a partial inventory; valid timezone offsets retain support.
+- Iter1843: `scanCampaign` rejects zero created/updated instants, reversed created/updated chronology at nanosecond precision and non-boolean enabled flags, without normalizing corrupt rows into valid domain campaigns. Applied to all campaign read callers through the shared scanner.
+- New adversarial tests `TestBlocklist1842RejectsZeroTimestampWithoutPartialInventory` and `TestCampaign1843RejectsCorruptLifecycleWithoutPartialPage` PASS, plus selected prior regression tests. Focused `-race` PASS. No contractual closure; 82% historical implemented / 18% pending. Full suite, multiprocess recovery, signed journal E2E, finality/reorg, on-chain authority X.7 and contract X.1-X.7 remain open. NO APLICAR.
+
+
+## Iter1844–1845 — Pre-EVM signed journal chronology fails closed
+
+- Iter1844: `rejectNonCanonicalSignedTimestamps896` rejects parsed RFC3339Nano journal preparation/resolution with year < 2000. The parser accepts year zero; an impossible historical date must not be considered trusted recovery evidence.
+- Iter1845: `inspectPayoutReservationBlockers` applies the same pre-EVM check within the reservation transaction before a queued claim can become `sending`.
+- New `TestSignedJournal1844PreEVMTimestampsFailClosed` covers year zero and pre-EVM preparation, and year-zero resolution; existing 1828 chronology and 935 review tests PASS. Focused race PASS.
+- This is a defensive correction, not an E2E contractual closure. Historical progress remains 82%/18%; multiprocess recovery, fencing, finality/reorg, on-chain authority X.7 and X.1–X.7 acceptance remain open. NO APLICAR.
+
+
+## Iter1846 — Direct signed attempt validator chronology
+
+- `validateStoredSignedAttempt` now rejects zero/pre-2000 `PreparedAt` even when called outside the full-journal preflight. This is defense-in-depth for direct signed-attempt consumers, not a new recovery protocol.
+- Adversarial `TestSignedAttempt1846DirectValidatorRejectsPreEVM` covers year zero and 1999; selected journal, fencing and chronology regressions PASS; focused `-race` PASS.
+- A proposed change to enforce expiry-bearing tokens on renewal/release/validation was REVERTED after two legacy fencing regressions failed: existing lease semantics intentionally retain generation/owner across renewal and require a broader contract change. No untested fencing change included.
+- Historical completion 82%/18%; multiprocess recovery, X.7, finality/reorg, full suite and X.1-X.7 acceptance still open. NO APLICAR.
+
+
+## Iter1847–1848 — Fencing acquisition wait and takeover
+
+- 1847: AcquireReconciliationFence samples current time after the transaction reads the persisted lease, not before a potentially delayed BeginTx. A waited acquisition no longer rejects an already-expired predecessor based on a stale pre-wait timestamp. Test1847 uses a single SQLite connection and a held transaction to reproduce a real connection wait; PASS.
+- 1848: Adversarial successor generation test confirms old token cannot renew, release or validate successor after takeover; PASS.
+- Selected multi-process/crash/fencing regressions PASS; focused race PASS. No change to the documented generation/owner renewal semantics and no claim of full recovery completion.
+- Completion estimate remains 82% / 18%; X.1–X.7 certification, full suite, real Wallet/EVM testing remain pending. NO APLICAR.
+
+
+## Iter1849–1850 — Fencing read cancellation and successor validation
+
+- 1849: ValidateReconciliationFenceTx checks context cancellation after reading the persisted fence, so an operator preflight does not acknowledge a cancelled read as successful. TestFence1849CancelledReadCannotCertifyOwnership PASS. This is advisory; all writes continue validating in their own transaction.
+- 1850: TestFence1850TakeoverRejectsPredecessorRead verifies the previous generation cannot pass read validation or release the successor and the successor remains valid. PASS.
+- Selected fencing regressions PASS; focused race PASS. No change to lease renewal semantics, no full SIGKILL certification.
+- Historical estimate remains 82% implemented / 18% pending. No additional X.1–X.7 requirement certified. NO APLICAR.
+
+
+## Iter1851–1853 — Bounded SQLite contention retry for fence acquisition
+
+- 1851: AcquireReconciliationFence retries transient SQLite BUSY using retryBusyFenceOperation791. Each attempt creates a fresh transaction and rereads the persisted generation and owner. No retry for live lease or corruption. TestFence1851AcquireAfterTemporaryWriterContention PASS.
+- 1852: TestFence1852ContendingSuccessorCannotBeOverwritten PASS. The losing acquirer cannot replace the winning live owner after writer contention resolves.
+- 1853: TestFence1853CancelledContenderNeverAcquires PASS. Context cancellation under writer contention leaves generation and owner unchanged.
+- Selected fencing regressions PASS, focused race for 1851/1852 PASS. These changes do not certify SIGKILL payout recovery or X.1–X.7. Historical 82%/18%; NO APLICAR.
+
+
+## Iter1854–1856 — SQLite lease lifecycle under writer contention
+
+- 1854: RenewReconciliationFence now retries transient SQLITE_BUSY with fresh transactions, rereading owner/generation/expiry and rejecting stale or expired authority without retrying those errors. TestFence1854RenewAfterWriterContention PASS.
+- 1855: ReleaseReconciliationFence likewise retries only transient SQLite contention and preserves token checks on each attempt. TestFence1855ReleaseAfterWriterContention PASS; successor generation increases.
+- 1856: TestFence1856RenewReleaseCancellationUnderContention PASS; cancellation leaves original token authorized, no state change.
+- Focused regressions and -race including cross-process fencing PASS. Full SQLite suite and E2E X.1–X.7 remain pending. Historical 82%/18%; NO APLICAR.
+
+
+## Iter1857–1858 — Single bounded retry policy for reconciliation operators
+
+- 1857: one-shot operator release delegates SQLITE_BUSY retries to ReleaseReconciliationFence rather than wrapping its 25-attempt policy in another 25-attempt loop. The bounded independent release context is retained.
+- 1858: renewing operator heartbeat delegates retries to RenewReconciliationFence; final cleanup delegates retries to ReleaseReconciliationFence. This removes nested retry budgets without changing persisted epoch, owner, expiry, or fail-closed behavior.
+- Selected operator/lease tests PASS (17.258s). Focused -race for lease lifecycle and contention PASS (1.906s). A broader -race attempt exceeded execution time and is NOT certified. Full SQLite suite, SIGKILL integration and X.1-X.7 acceptance remain pending. Historical 82%/18%; NO APLICAR.
+
+
+## Iter1859 — Actual SIGKILL, durable fencing takeover and stale-token rejection
+
+- New subprocess regression: child acquires a 900ms durable lease, serializes its token, and is killed by OS SIGKILL. Independent SQLite connection cannot acquire before expiry, then acquires generation+1; stale token cannot renew, release, or validate successor; successor remains valid and releases normally.
+- Initial test incorrectly assumed SIGKILL invalidates a still-live bearer token. Corrected test to enforce actual contract: process death does not auto-release lease; generation changes on takeover. This distinction is documented to prevent false security claims.
+- New SIGKILL regression and existing campaign 1193/1194 process journal tests PASS. Focused -race including 1859, 1193, 1194 and 255 PASS (9.928s). Additional 1202/1203 and 1662/1663 SIGKILL tests PASS (3.116s). No production code change in this iteration; multiprocess acceptance and double-payout E2E remain OPEN. Historical 82%/18%, NO APLICAR.
+
+
+## Iter1860-1861 — SIGKILL pending signed payout recovery and no double confirmation
+
+- Iter1860: a real subprocess acquires a durable lease while a signed payout remains `sending`; SIGKILL does not release the lease. A successor acquires generation+1 after expiry and confirms the persisted signed transaction using a mocked RPC receipt, without rebroadcasting.
+- Iter1861: the killed owner's stale token cannot confirm before or after the successor commits. Exactly one confirmation proof and one signed journal entry remain.
+- New integrated test TestIter1860SIGKILLPendingSignedPayoutSuccessor PASS. Race-focused test with existing 812, 1076 and 1077 PASS (6.994s). No production changes in this iteration; acceptance for other crash windows and live EVM remains open. Historical 82%/18%; NO APLICAR.
+
+
+## Iter1862-1863 — Concurrent successor commit and absent receipt durability
+
+- Iter1862: two independent SQLite connections race to confirm one signed payout using the same valid fencing generation; exactly one commits, one confirmation proof and one signed journal row remain. Focused test PASS.
+- Iter1863: missing canonical transaction receipt leaves claim `sending`, journal unresolved, zero confirmation proofs and zero broadcasts. The initial test had an incorrect table name; corrected before verification. Focused test PASS.
+- Focused -race on 1860, 1862 and 1863 PASS (3.186s). No production changes; additional crash windows and end-to-end acceptance remain open. Historical 82%/18%; NO APLICAR.
+
+
+## Iter1864–1868 — Ambiguous signed payout through canonical recovery
+
+- 1864–1866: new integration regression tests two successive missing receipts against the same unresolved signed attempt, then canonical resolution, then idempotent empty replay. The journal stays unresolved and the request stays sending while receipt is absent; no broadcast occurs; a single confirmation is durable after canonical recovery.
+- 1867–1868: new public one-shot operator regression confirms lease cleanup after ambiguous pass, successor lease acquisition, recovery of original signed transaction, and empty replay. No broadcast or duplicate confirmation.
+- Both focused tests PASS. Focused -race for 1860, 1862, 1863, 1864 and 1867 PASS (4.562s). No production changes in this pass; full acceptance and live-chain verification remain open. Historical progress remains 82%/18%; NO APLICAR.
+
+
+## Iter1869–1874 — Public operators under reorg and finality adversarial transitions
+
+- 1869–1870: one-shot public operator rejects an orphaned receipt (canonical header mismatch); independently leased successor confirms only a canonical replacement receipt, with no rebroadcast and exactly one durable confirmation.
+- 1871–1872: one-shot operator rejects an immature canonical receipt and a later invocation resolves only after sufficient finality.
+- 1873–1874: renewing/heartbeat public operator rejects orphaned and immature receipts and accepts later mature canonical evidence without rebroadcast.
+- New tests PASS. Focused race suite (1869,1871,1873,1867,1864,1862) PASS in 4.801s. No production code changes in this pass; broader contractual acceptance and live-chain tests remain pending. Historical progress 82%/18%; NO APLICAR.
+
+
+## Iter1875–1878 — Reverted receipts and public operator successor isolation
+
+- 1875: the one-shot public recovery operator must not confirm a canonical EVM receipt whose execution status is reverted; repeated inspection preserves signed journal and no-broadcast behavior.
+- 1876: renewing operator must not confirm a deeply finalized reverted receipt; signed journal remains unresolved.
+- 1877: public one-shot operator is rejected while a distinct owner holds an unexpired lease, with no payout confirmation or broadcast.
+- 1878: after the owner explicitly releases its lease, a new public operator resolves the original signed attempt once; subsequent pass is idempotent and no broadcasts occur.
+- New tests and selected 1869/1871/1873 regressions PASS; focused race PASS (2.296s). No production code changes; these are additional adversarial witnesses, not X.1-X.7 acceptance. Historical estimate remains 82%/18%. NO APLICAR.
+
+
+## Iter1879–1880 — X.7 authority canonical-height boundary
+
+- Iter1879 (production): `verifyERC20AuthorityBase` rejects genesis-height evidence (latest == required confirmations), aligning the chain verifier with the SQLite activation requirement that authority evidence has a nonzero canonical block. This is a fail-closed cross-layer contract correction; the first post-genesis block remains eligible.
+- Iter1880 (regression): verify direct owner, AccessControl role and combined owner/role public entrypoints cannot authorize a genesis snapshot, and role/combined checks do not proceed to contract calls after the invalid height is detected.
+- Full `internal/chain` and `internal/admin` packages PASS in normal and race mode. Contract inventory adversarial tests PASS; contract evidence adversarial tests PASS. Global normal/race and complete X.1–X.7 acceptance not executed. Historical 82%/18% remains provisional. NO APLICAR.
+
+
+## Iter1881–1882 — SQLite/in-memory history parity and cancellation
+
+- Iter1881: direct backend comparison of public AddressHistory pagination (first page, beyond end, default and negative limits), matching stable claim fields and cancellation behavior. The test exposed an unresolved UpdatedAt discrepancy: durable status transition stamps wall-clock update time while in-memory service retains injected clock. Explicitly excluded UpdatedAt from stable-field comparison and documented this parity debt rather than claiming full parity.
+- Iter1882 (production): persistent AddressHistory now rechecks ctx.Err after converting the page and before returning success, matching in-memory cancellation semantics.
+- Focused tests TestParity1881 and TestParity1635 PASS, including -race. Full repository suite and acceptance X.1–X.7 not executed. Historical 82%/18% estimate unchanged. NO APLICAR.
+
+
+## Iter1883–1884 — Status cancellation parity (SQLite / memory)
+
+- Iter1883 (production): PersistentReadService.Status now checks context cancellation before returning a successful status, matching InMemoryReadService.Status. Previously the persistent route ignored context.Context entirely.
+- Iter1884: new direct parity test compares both public Status responses under identical injected clocks and confirms context.Canceled for both adapters. TestParity1883StatusAndCancellation and TestParity1881HistoryPaginationAndCancellation PASS; selected -race PASS.
+- Unresolved: historical AddressHistory UpdatedAt mismatch remains; no timestamp rewriting or silent normalization was introduced. Full repo suite and acceptance X.1–X.7 not executed. Historical estimate 82% implemented /18% pending; NO APLICAR.
+
+
+## Iter1885–1887 — Public adapter cancellation parity
+
+- Iter1885–1886: PersistentReadService.AddressStatus checks canceled context before work and before successful response; InMemoryReadService.AddressStatus checks before returning after calculations. Both fail closed on canceled context. New TestParity1885AddressStatusCancellation PASS.
+- Iter1887: PersistentReadService.Tokens checks cancellation before reading runtime policy and after loading token catalog. New TestParity1887TokensCancellation PASS.
+- Focused parity tests 1881, 1883, 1885, 1887 PASS under race detector. No change to persisted timestamps: historical AddressHistory UpdatedAt parity remains unresolved, and no semantic rewrite of queued transitions was attempted. Full repository suite and contractual X.1–X.7 remain pending. Historical estimate 82% implemented /18% pending. NO APLICAR.
+
+
+## Iter1888–1889 — Normalized payout identity and public idempotency parity
+
+- Iter1888: Persistent service payout-identity helper now treats nil and zero amount as equivalent, matching SQLite sameIdempotentClaimIdentity normalization. Nonzero payouts remain strictly distinct. Added TestIdempotentClaimMatchesNormalizedZero1888.
+- Iter1889: New cross-adapter public replay test verifies identical idempotency key returns same payout identity and only one claim in AddressHistory for both SQLite and in-memory.
+- Focused TestParity188* and TestIdempotentClaimMatches* PASS with -race (2.439s). Historical timestamp difference in queued UpdatedAt remains unresolved because SQLite Enqueue uses real wall-clock transition while memory uses injected clock. Do not normalize timestamps by hiding or rewriting persisted chronology. Full repo suite and X.1-X.7 acceptance remain pending. Estimate 82% / 18%; NO APLICAR.
+
+
+## Iter1890–1891 — Public Config parity and cancellation
+
+- Iter1890: PersistentReadService.Config now checks context cancellation before dynamic policy reads and again after catalog/policy assembly before returning a successful snapshot. The in-memory Config adapter also rechecks cancellation after materializing tokens.
+- Iter1891: TestParity1890ConfigAndCancellation compares complete public configuration responses for both adapters under matching default policy, and checks canceled requests. Focused TestParity(1881|1883|1885|1887|1889|1890) PASS and PASS -race (2.743s).
+- Known outstanding: queued history UpdatedAt differs because SQLite Enqueue persists wall-clock transition time whereas memory retains injected clock; avoid rewriting persisted chronology solely to satisfy a test. Full repository suite and contractual X.1-X.7 acceptance not certified. Estimate unchanged 82% / 18%. NO APLICAR.
+
+
+## Iter1892 — Cancellation during dynamic token catalog assembly
+
+- Production: `PersistentReadService.runtimeTokens` now checks context cancellation during materialization of each dynamic token in both snapshot and paginated adapter branches, and again before returning a successfully assembled catalog. This prevents returning an apparently valid partial policy snapshot if cancellation occurs after a store read.
+- Verification: full `internal/faucet` package PASS (1.672s), including prior catalog pagination/cancellation tests and public parity tests. No new test fixture in this iteration.
+- Still open: persisted queue transition `UpdatedAt` reflects durable wall-clock time, while memory uses injected clock; changing this requires a deliberate clock/persistence contract, not rewriting historical timestamps. Full repository and X.1–X.7 contractual acceptance not certified. Estimate remains 82% / 18%. NO APLICAR.
+
+
+## Iter1893 — Durable queue transition timestamp contract
+
+- Regression: `TestParity1893DurableQueueTimestampContract` verifies that the public persisted claim and history expose the same `UpdatedAt` and that the received-to-queued transition timestamp falls within the actual wall-clock enqueue interval.
+- Finding: the in-memory adapter deliberately uses the injected service clock, whereas SQLite enqueuing is a separate durable queue transition using real UTC time. Artificially overriding the persisted transition timestamp to match the mock clock could invalidate chronological recovery guards; no production timestamp change was made.
+- Focused verification PASS: TestParity1893, TestParity1881, TestParity1883. Remaining: define an explicit clock injection/transition contract for both adapters, full repo tests, X.1–X.7 acceptance. Historical estimate 82%/18%. NO APLICAR.
+
+
+## Iter1894-1895 — Durable queue recovery and idempotent timestamp invariants
+
+- Iter1894: `TestParity1894RecoveryPreservesDurableQueueClock` reproduces an actual SQLite post-commit/pre-enqueue failure, then verifies that received recovery changes status and records a real transition timestamp while preserving CreatedAt.
+- Iter1895: `TestParity1895IdempotentReplayDoesNotRewriteQueueClock` verifies that replay with a different injected clock preserves durable CreatedAt/UpdatedAt and original response identity.
+- Verification PASS: TestParity1893, 1894, 1895; focused -race PASS (1.881s). No production changes. The unresolved discrepancy is intentional clock ownership: durable SQLite enqueue uses real UTC time, while in-memory CreateClaim uses its injected clock. Full repo tests and contractual X.1-X.7 remain pending; historical estimate 82%/18%; NO APLICAR.
+
+
+## Iter1896 — Clock contract: public SQLite versus in-memory queue transition
+
+- Added `TestParity1896WallClockQueueTransitionWindow` to compare both public CreateClaim adapters under a shared wall-clock fixture, assert durable queue transition lies within the real operation window, and preserve the in-memory injected clock.
+- The durable queue timestamp is intentionally generated at SQLite enqueue, not by the service clock; this is necessary for recovery chronology and was independently protected by iterations 1893–1895. Exact UpdatedAt parity remains unresolved and must not be falsely certified.
+- Verified: `go test ./cmd/scavium-faucet/internal/faucet ./cmd/scavium-faucet/internal/chain ./cmd/scavium-faucet/internal/admin` PASS; focused parity `-race` PASS (3.267s). No production changes.
+- Contractual X.1–X.7 acceptance, full repository suite and the four missing witnesses remain pending. Historical 82%/18% unchanged. NO APLICAR.
+
+
+## Iter1897 — Cancellation parity for idempotent claim replay
+
+- Production: in-memory replay checks context immediately before successful replay return; persistent replay after atomic writer's existing-row return checks context before success. Existing early persistent replay already checked context.
+- Added TestParity1897CanceledIdempotentReplayDoesNotMutate, exercising both public adapters, canceled replay and single-claim idempotent recovery.
+- PASS full faucet, chain, admin package suites; PASS focused race parity tests.
+- UpdatedAt SQLite/in-memory difference remains open; no timestamp mutation was made. Contractual witnesses and X.1–X.7 remain pending. 82% historical estimate, NO APLICAR.
+
+
+## Iter1898–1899 — Read cancellation after synchronization and post-enqueue
+
+- Iter1898: InMemoryReadService.GetClaim checks context after acquiring its read lock and before reporting either found or absent, preventing stale success after cancellation during contention. New concurrent regression TestParity1898InMemoryGetClaimCanceledWhileWaiting.
+- Iter1899: PersistentReadService.CreateClaim checks context after the post-enqueue GetClaim returns and before returning successful HTTP response. Committed claim remains durable and recoverable even when caller is canceled.
+- PASS focused parity and race; PASS complete internal/faucet package suite. No full ./... run and no contractual X.1–X.7 certification. Timestamp parity and X.7 still open. Historical estimate 82%; NO APLICAR.
+
+
+## Iter1900–1902 — Persistent read cancellation hardening
+
+- Iter1900: nil claim-store AddressHistory fast path checks context before returning an empty successful response.
+- Iter1901: persistent AddressHistory checks context for every claim converted in a potentially large history page, in addition to the final check.
+- Iter1902: persistent GetClaim checks context after response materialization before returning success.
+- Regression tests: TestParity1900PersistentNilHistoryCanceled and TestParity1902PersistentGetClaimCanceled.
+- PASS complete internal/faucet package, including -race. No full ./... run; no contractual X.1–X.7 certification. Historical estimate 82%; NO APLICAR.
+
+
+## Iter1903–1905 — In-memory scan cancellation, lookup response cancellation, nil-store safety
+
+- Iter1903: InMemoryReadService.AddressHistory checks ctx.Err() during index traversal to avoid scanning a large claim map after cancellation.
+- Iter1904: InMemoryReadService.GetClaim checks ctx.Err() after claimResponse materialization, matching the persistent adapter's no-stale-success contract.
+- Iter1905: PersistentReadService.GetClaim handles nil claims storage as an absent claim rather than panicking; cancellation retains priority.
+- Regression tests: TestParity1903InMemoryCanceledHistory, TestParity1905PersistentNilStoreGetClaim.
+- Verified: full internal/faucet package PASS; full internal/faucet with -race PASS; internal/chain and internal/admin PASS. Full ./... and contractual X.1–X.7 not run/certified. Historical estimate 82%; NO APLICAR.
+
+
+## Iter1906–1908 — Post-commit cancellation for Wallet and claims
+
+- Iter1906: PersistentReadService.CreateWalletChallenge now checks ctx.Err() after the durable store returns a committed challenge. Cancellation never becomes an acknowledged success; committed data is not rolled back.
+- Iter1907: InMemoryReadService.CreateWalletChallenge checks ctx.Err() after insertion and mutex unlock, preserving committed challenge state.
+- Iter1908: InMemoryReadService.CreateClaim checks ctx.Err() after committing claim and idempotency mapping, preserving replay discoverability while preventing stale success.
+- New regression TestParity1906WalletCommitCancellation uses a store that commits and cancels before returning.
+- Verified: internal/faucet suite PASS; internal/faucet, internal/chain, internal/admin -race PASS. Full repository ./... and X.1–X.7 acceptance not certified. Historical estimate remains 82%; NO APLICAR.
+
+
+## Iter1909–1911 — Token status and budget cancellation
+
+- Iter1909: PersistentReadService.tokenStatuses checks cancellation during each token materialization and before returning a successful result.
+- Iter1910: dailyBudgetStatus honors cancellation on the nil-store fast path.
+- Iter1911: dailyBudgetStatus checks cancellation after the storage adapter returns a daily usage amount, before producing budget results.
+- New tests: parity_budget_iter1909_1911_test.go validates canceled token status and nil-store budget.
+- Verified: internal/faucet, internal/chain and internal/admin PASS with -race. A full go test ./... run was attempted but timed out and is NOT certified. No acceptance witnesses certified. Historical estimate 82%; NO APLICAR.
+
+
+## Iter1912–1915 — Public read cancellation parity
+
+- Iter1912: both in-memory and persistent Status endpoints check cancellation after the injected clock callback, preserving parity even if a clock callback cancels the request.
+- Iter1913: in-memory Tokens checks cancellation after materializing the public token catalog.
+- Iter1914: in-memory AddressStatus checks cancellation while scanning the claim index under the read lock, releasing the lock on cancellation.
+- Iter1915: persistent Tokens checks cancellation after applying runtime policy to public token responses.
+- Regression coverage: parity_cancellation_iter1912_1915_test.go tests clock-triggered cancellation in both adapters and canceled catalog queries.
+- Verification: full internal/faucet package PASS; internal/faucet, internal/chain, internal/admin PASS with -race. Full repository suite and contractual X.1–X.7 acceptance NOT certified.
+- Remaining: timestamp contract UpdatedAt, multiprocess recovery/fencing, signed journal/double payout, finality/reorg, on-chain X.7, witnesses PX1.1/PX1.2/PX1.3/PX6.1. Historical estimate 82% and 18% pending. NO APLICAR.
+
+
+## Iter1916–1920 — Wallet registration post-commit cancellation
+
+- 1916: in-memory registration checks cancellation before allocating ID.
+- 1917: in-memory registration checks cancellation after injected clock evaluation.
+- 1918: in-memory registration checks cancellation after pending-registration sink returns; committed sink state is not rolled back.
+- 1919: persistent VerifyWalletProof checks cancellation after challenge consumption; committed consumption is not undone.
+- 1920: persistent registration checks cancellation after either verified or manual-review atomic writer; transaction responsibility remains with the store.
+- Regression tests: pre-canceled registration and clock-triggered cancellation (registration_cancellation_iter1916_1920_test.go). Post-commit cancellation behavior is implemented but no deterministic writer-interposition regression was added in this pass.
+- Verification: full internal/faucet PASS, and internal/faucet, internal/chain, internal/admin PASS under -race. Full repository suite and contractual X.1–X.7 acceptance not certified.
+- Remaining: timestamp contract UpdatedAt, multiprocess recovery/fencing, signed journal/double payout, finality/reorg, on-chain X.7, witnesses PX1.1/PX1.2/PX1.3/PX6.1. Historical estimate 82% and 18% pending. NO APLICAR.
+
+
+## Iter1921–1925 — Deterministic post-commit cancellation acceptance
+
+- 1921: InMemoryReadService.VerifyWalletProof rechecks cancellation after consuming a challenge. The consumed proof is not restored and a canceled call never reports success.
+- 1922: deterministic in-memory token-registration sink cancellation after commit; registration persists and proof cannot be replayed.
+- 1923: deterministic in-memory challenge consumption cancellation via injected clock; proof cannot be replayed.
+- 1924: real SQLite atomic registration/challenge/audit writer interposition cancels after commit; registration transaction remains committed and challenge consumed.
+- 1925: real SQLite ConsumeWalletChallenge interposition cancels after commit; proof remains consumed.
+- Verification: focused 1922–1925 PASS, complete internal/faucet PASS. Full repository and formal X.1–X.7 acceptance not run.
+- Remaining: timestamp UpdatedAt contract, multiprocess recovery/fencing, signed journal/double payout, finality/reorg, authority on-chain X.7, PX1.1/PX1.2/PX1.3/PX6.1. Historical estimate 82% /18% remaining. NO APLICAR.
+
+
+## Iter1926–1928 — Response materialization cancellation boundaries
+
+- 1926: in-memory and persistent idempotent claim replay now recheck context after response materialization. A canceled replay does not return stale success.
+- 1927: both adapters recheck context after claim response materialization on newly created/queued claims. Durable writes remain committed.
+- 1928: both adapters recheck context after Wallet challenge response materialization. Challenges committed before cancellation remain stored.
+- Verification: internal/faucet, internal/chain, internal/admin all PASS (regular and -race). The wider internal/... attempt did not finish before timeout; other packages shown as PASS in partial output do not certify the whole run.
+- These are incremental correctness hardenings, not contractual closure. Outstanding: SQLite/in-memory UpdatedAt semantics; multiprocess recovery and fencing; signed journal/double payout; finality/reorg; on-chain authority X.7; PX1.1, PX1.2, PX1.3, PX6.1; formal X.1–X.7 acceptance. Historical estimate 82% /18% pending. NO APLICAR.
+
+
+## Iter1929–1930 — Worker post-Ack cancellation and confirmed recovery
+
+- 1929: worker `processBatch` now returns `ctx.Err()` after successful durable Ack, even when this was the last reservation of a poll. Ack remains committed and the payout is never released or requeued. Added deterministic cancel-on-Ack regression.
+- 1930: confirmed-recovery signed payout mode has a separate deterministic cancel-on-Ack regression; preflight, one send, durable Ack, no second send or Fail are asserted. Added failed-batch metrics for invalid received recovery counts and malformed multi-claim reservations.
+- Verification: worker, faucet, chain, admin full package suites PASS with `-race`; worker race suite re-run after adding second regression PASS. No full-repository `go test ./...` or contractual X.1–X.7 acceptance certified.
+- Historical completion estimate remains 82% / 18% pending. Remaining: SQLite/in-memory UpdatedAt; multiprocess fencing and recovery closure; signed journal/double payout; finality/reorg; X.7 authority; PX1.1/PX1.2/PX1.3/PX6.1 witnesses; formal offline X.1–X.7 acceptance and later live chain/Wallet. NO APLICAR.
+
+
+## Iter1931–1933 — Worker durable Fail cancellation and joined errors
+
+- 1931: after a successful durable queue.Fail, processBatch checks the parent context before continuing or returning a healthy final poll; cancellation is propagated without undoing the retry/dead-letter transition. Deterministic cancel-on-Fail regression verifies only one send and no Ack.
+- 1932: final batch return checks context; cancellation cannot silently become success after the final iteration.
+- 1933: if queue.Fail reports a persistence error while also canceling the parent, processBatch preserves sender, persistence and cancellation causes in errors.Join. A deterministic regression initially failed and passed after the production fix.
+- Verification: complete internal/worker package PASS; complete internal/worker with -race PASS. Full repository and contractual X.1–X.7 acceptance NOT executed or certified in this iteration.
+- Historical completion estimate remains 82% / 18% pending. Remaining: SQLite/in-memory UpdatedAt; multiprocess fencing and recovery closure; signed journal/double payout; finality/reorg; X.7 authority; PX1.1/PX1.2/PX1.3/PX6.1 witnesses; formal offline X.1–X.7 acceptance and later live chain/Wallet. NO APLICAR.
+
+
+## Iter1934–1938 — Worker concurrent failure and cancellation, signed recovery revalidation
+
+- 1934: recovery adapter error and concurrent shutdown preserve both causes, no reservation or payout.
+- 1935: dequeue adapter error with no returned claims and concurrent shutdown preserves both causes, no sender invocation.
+- 1936: signed journal preflight error with concurrent cancellation preserves both causes and stops before reservation.
+- 1937: signed journal revalidation after received-claim repair preserves error and cancellation, never reserves a payout.
+- 1938: signed journal revalidation between payouts preserves error and cancellation; the first signed payout remains durably acknowledged and the second is never sent.
+- Implementation: joinWorkerCancellation1934 for independent adapter errors and lifecycle cancellation; applied to preflight, recovery and dequeue error paths. No requeue or rollback of committed payouts.
+- Verification: internal/worker complete suite PASS and internal/worker complete -race PASS. Full repository suite and contractual X.1–X.7 acceptance NOT certified.
+- Historical estimate remains 82% / 18% pending; NO APLICAR. Remaining: multiprocess fencing/journal integrated closure; finality/reorg and on-chain authority X.7; SQLite/in-memory UpdatedAt; PX1.1/PX1.2/PX1.3/PX6.1 witnesses; complete offline acceptance and later live blockchain/Wallet tests.
+
+
+## Iter1939–1941 — Worker malformed recovery/reservation cancellation preservation
+
+- 1939: invalid recovered claim count with simultaneous cancellation preserves contract violation and shutdown; no payout reserved or sent.
+- 1940: partial reservation adapter error with cancellation during lease release preserves original adapter error and shutdown; unsent claim release attempted.
+- 1941: malformed multiple-claim reservation with cancellation and cleanup failure preserves contract violation, cancellation and cleanup error; all unique unsent reservations receive release attempts.
+- Production: joinWorkerCancellation1934 now wraps invalid recovery count and malformed reservation cleanup paths; releaseCanceledReservation also preserves cancellation that occurs during cleanup, including when the original cause was an independent adapter error.
+- Verification: complete internal/worker PASS and complete internal/worker -race PASS. No certification of real multi-process SIGKILL/fencing, full repository suite, or contractual X.1–X.7.
+- Historical estimate remains 82% / 18% pending. NO APLICAR.
+
+
+## Iter1942–1946 — Offline multiprocess SQLite recovery acceptance harness
+
+- 1942: real child-process stale-owner fencing and restart (iter812).
+- 1943: simultaneous child-process signed reconciliation and exactly-once durable confirmation (iter813).
+- 1944: SIGKILL before uncommitted SQLite transaction and after committed budget (iter1662/1663).
+- 1945: commit acknowledgment loss and crash lease takeover with exactly-once recovery (iter815/939).
+- 1946: production resolution failure injection and safe restart (iter1080).
+- Added scripts/verify-impl26-iter1942-1946-multiprocess.sh to run seven real OS subprocess regression tests as a single offline gate; no changes to production Go code in this block.
+- Verification: seven tests PASS; the same seven tests PASS with -race. No claim of full repo pass, live blockchain, or all 46 formal contractual witnesses.
+- Historical estimate 82% / 18% pending; NO APLICAR.
+
+
+## Iter1947–1952 — Extended integrated recovery/finality acceptance gate
+
+- 1947: SIGKILL, lease takeover and stale-owner fencing: 6 existing tests.
+- 1948: signed journal durable commit/crash boundaries: 4 existing tests.
+- 1949: canonical finality and reorg across restarts: 5 existing tests.
+- 1950: no-rebroadcast signed payout, successor, batch SIGKILL: 5 existing tests.
+- 1951: finality regression and renewed lease: 4 existing tests.
+- 1952: sender/reorg recovery: 4 existing tests.
+- Added scripts/verify-impl26-iter1947-1952-recovery-integrated.sh: six separately invoked groups, 28 explicitly selected existing tests. All groups PASS on offline Go 1.23.2. Six representative scenarios PASS with -race. No production code changes in this block.
+- Limitations: not full repository test, not live chain, not 46 formally certified contractual witnesses. The six groups are regression gates, not an X.1–X.7 signoff.
+- Historical estimate remains 82% / 18%; NO APLICAR.

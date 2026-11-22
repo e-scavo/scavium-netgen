@@ -312,8 +312,10 @@ func rejectMalformedSignedResolution878(ctx context.Context, q signedResolutionQ
 		 (typeof(resolved_at) <> 'text' OR trim(resolved_at) = ''
 		  OR resolved_at <> trim(resolved_at) OR julianday(resolved_at) IS NULL
           OR typeof(prepared_at) <> 'text' OR trim(prepared_at) = ''
-          OR prepared_at <> trim(prepared_at) OR julianday(prepared_at) IS NULL
-          OR julianday(resolved_at) < julianday(prepared_at))
+          OR prepared_at <> trim(prepared_at) OR julianday(prepared_at) IS NULL)
+        -- Iter1828: the canonical Go RFC3339Nano comparison below is the
+        -- authoritative chronology check. SQLite julianday() rounds to
+        -- milliseconds and cannot distinguish submillisecond inversions.
 		LIMIT 1`).Scan(&claimID)
 	if err == nil {
 		return fmt.Errorf("signed journal has malformed resolution timestamp for claim %q", claimID)
@@ -345,10 +347,18 @@ func rejectNonCanonicalSignedTimestamps896(ctx context.Context, q signedResoluti
 		if err != nil {
 			return fmt.Errorf("signed journal has malformed preparation timestamp for claim %q: %w", claimID, err)
 		}
+		// Iter1844: RFC3339Nano accepts year zero and pre-EVM dates.
+		// Such values cannot be credible signed transaction evidence.
+		if preparedAt.Year() < 2000 {
+			return fmt.Errorf("signed journal has pre-EVM preparation timestamp for claim %q", claimID)
+		}
 		if resolved.Valid {
 			resolvedAt, err := time.Parse(time.RFC3339Nano, resolved.String)
 			if err != nil {
 				return fmt.Errorf("signed journal has malformed resolution timestamp for claim %q: %w", claimID, err)
+			}
+			if resolvedAt.Year() < 2000 {
+				return fmt.Errorf("signed journal has pre-EVM resolution timestamp for claim %q", claimID)
 			}
 			if resolvedAt.Before(preparedAt) {
 				return fmt.Errorf("signed journal has malformed resolution chronology for claim %q", claimID)

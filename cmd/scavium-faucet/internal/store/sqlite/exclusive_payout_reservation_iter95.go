@@ -113,7 +113,13 @@ func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim,
  UPDATE requests SET status = ?, updated_at = ?
  WHERE id = ? AND status = ?
  AND NOT EXISTS (SELECT 1 FROM requests WHERE status = ?)
- AND NOT EXISTS (SELECT 1 FROM reconciliation_fence WHERE id=1 AND owner<>'' AND julianday(expires_at)>julianday('now'))
+ -- Iter1818: the reconciliation fence was validated in this same SQLite
+ -- snapshot by rejectLiveReconciliationFence356 using canonical UTC timestamps
+ -- and nanosecond-precision Go instants. Repeating its expiry predicate
+ -- with julianday('now') rounds near expiry and can contradict that decision.
+ -- WAL snapshot promotion rejects competing lease writers (SQLITE_BUSY),
+ -- causing the entire reservation transaction to restart and revalidate.
+ -- No SQL time-based authorization is permitted here.
  AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE resolved_at IS NULL)
  AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts a JOIN requests r ON r.id=a.claim_id WHERE r.status=?)
  AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts a LEFT JOIN requests r ON r.id=a.claim_id WHERE r.id IS NULL)
@@ -136,15 +142,12 @@ func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim,
      OR prepared_at IS NULL OR TRIM(prepared_at) = ''
      OR resolved_at = '' OR nonce IS NULL OR nonce < 0
      OR chain_id IS NULL OR chain_id <= 0)
- -- Iter142: a non-empty timestamp can still be unparseable; never reserve
- -- while historical signed evidence has an invalid SQLite date value.
- AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts
-   WHERE julianday(prepared_at) IS NULL
-      OR (resolved_at IS NOT NULL AND julianday(resolved_at) IS NULL))
- -- Iter143: a resolution cannot predate the signed attempt preparation.
- AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts
-   WHERE resolved_at IS NOT NULL
-     AND julianday(resolved_at) < julianday(prepared_at))
+ -- Iter1829: inspectPayoutReservationBlockers above has already parsed
+ -- every historical preparation/resolution as RFC3339Nano Go instants and
+ -- rejected malformed or reversed chronology in this same transaction.
+ -- Do not repeat the check using SQLite julianday(): its millisecond rounding
+ -- can contradict valid nanosecond evidence. WAL snapshot promotion fails
+ -- on competing writes, so the validated snapshot cannot silently change.
  RETURNING id
  `, string(domain.ClaimStatusSending), now, candidateID,
 		string(domain.ClaimStatusQueued), string(domain.ClaimStatusSending), string(domain.ClaimStatusQueued)).Scan(&reservedID)
@@ -259,10 +262,18 @@ func inspectPayoutReservationBlockers(ctx context.Context, tx *sql.Tx) error {
 		if err != nil {
 			return fmt.Errorf("exclusive payout blocked by non-RFC3339 signed journal preparation for claim %q: %w", claimID, err)
 		}
+		// Iter1845: do not authorize a new payout using impossible historical
+		// journal timestamps merely because Go can parse year zero.
+		if p.Year() < 2000 {
+			return fmt.Errorf("exclusive payout blocked by pre-EVM journal preparation for claim %q", claimID)
+		}
 		if resolved.Valid {
 			r, err := time.Parse(time.RFC3339Nano, resolved.String)
 			if err != nil {
 				return fmt.Errorf("exclusive payout blocked by non-RFC3339 signed journal resolution for claim %q: %w", claimID, err)
+			}
+			if r.Year() < 2000 {
+				return fmt.Errorf("exclusive payout blocked by pre-EVM journal resolution for claim %q", claimID)
 			}
 			if r.Before(p) {
 				return fmt.Errorf("exclusive payout blocked by subsecond signed journal resolution before preparation for claim %q", claimID)

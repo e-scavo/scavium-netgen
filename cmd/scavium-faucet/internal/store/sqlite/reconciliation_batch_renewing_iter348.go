@@ -60,10 +60,9 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 				return
 			case <-ticker.C:
 				renewalCtx, cancel := context.WithTimeout(runCtx, ttl/2)
-				renewErr := retryBusyFenceRenewal790(renewalCtx, func() error {
-					_, e := s.RenewReconciliationFence(renewalCtx, *token, ttl)
-					return e
-				})
+				// Iter1858: renewal already retries BUSY with fresh transactions.
+				// A second outer retry can multiply attempts and obscure latency.
+				_, renewErr := s.RenewReconciliationFence(renewalCtx, *token, ttl)
 				cancel()
 				if renewErr != nil {
 					// Iter380: shutdown may cancel a renewal in flight. The
@@ -169,9 +168,9 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 		err = errors.Join(err, heartbeatErr)
 	}
 	releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	releaseErr := retryBusyFenceOperation791(releaseCtx, func() error {
-		return s.ReleaseReconciliationFence(releaseCtx, *token)
-	})
+	// Iter1858: cleanup likewise delegates its single bounded retry budget
+	// to ReleaseReconciliationFence.
+	releaseErr := s.ReleaseReconciliationFence(releaseCtx, *token)
 	cancel()
 	if releaseErr != nil {
 		err = errors.Join(err, fmt.Errorf("release reconciliation fence: %w", releaseErr))

@@ -202,6 +202,9 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 			return nil, err
 		}
 		for _, token := range dynamic {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if !token.Enabled {
 				continue
 			}
@@ -210,6 +213,9 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 			}
 			seen[token.ID] = struct{}{}
 			base = append(base, dynamicTokenToConfig(token))
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
 		return base, nil
 	}
@@ -235,6 +241,9 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 		}
 		newDynamic := 0
 		for _, token := range dynamic {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if _, exists := seenDynamic[token.ID]; !exists {
 				seenDynamic[token.ID] = struct{}{}
 				newDynamic++
@@ -254,6 +263,11 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 		if len(dynamic) < pageSize {
 			break
 		}
+	}
+	// Iter1892: cancellation during dynamic catalog materialization must
+	// never be reported as a successful policy snapshot.
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return base, nil
 }
@@ -281,17 +295,31 @@ func (s *PersistentReadService) faucetMode() string {
 	return s.cfg.FaucetMode
 }
 
-func (s *PersistentReadService) Status(context.Context) (StatusResponse, error) {
+func (s *PersistentReadService) Status(ctx context.Context) (StatusResponse, error) {
+	// Iter1883: match the in-memory read contract; a canceled request
+	// cannot return an apparently successful operational status.
+	if err := ctx.Err(); err != nil {
+		return StatusResponse{}, err
+	}
+	// Iter1912: preserve cancellation parity if the clock callback cancels.
+	now := s.now()
+	if err := ctx.Err(); err != nil {
+		return StatusResponse{}, err
+	}
 	return StatusResponse{
 		Status:      configuredStatus(s.faucetMode()),
 		NetworkName: s.cfg.NetworkName,
 		Symbol:      s.cfg.Symbol,
 		DryRun:      s.cfg.DryRun,
-		UpdatedAt:   s.now().Format(time.RFC3339),
+		UpdatedAt:   now.Format(time.RFC3339),
 	}, nil
 }
 
 func (s *PersistentReadService) Config(ctx context.Context) (ConfigResponse, error) {
+	// A canceled request must not report a successful configuration snapshot.
+	if err := ctx.Err(); err != nil {
+		return ConfigResponse{}, err
+	}
 	policy, err := s.runtimePolicy(ctx)
 	if err != nil {
 		return ConfigResponse{}, err
@@ -306,6 +334,11 @@ func (s *PersistentReadService) Config(ctx context.Context) (ConfigResponse, err
 		return ConfigResponse{}, err
 	}
 	tokens := tokenResponsesWithRuntimePolicy(runtimeTokens, policy)
+	// Policy/catalog adapters may finish while the caller cancels. Recheck
+	// before publishing a success response, matching in-memory semantics.
+	if err := ctx.Err(); err != nil {
+		return ConfigResponse{}, err
+	}
 	return ConfigResponse{
 		NetworkName:         s.cfg.NetworkName,
 		ChainID:             s.cfg.ChainID,
@@ -339,6 +372,9 @@ func tokenResponsesWithRuntimePolicy(tokens []config.TokenConfig, policy domain.
 // Tokens returns the public faucet token catalog. It intentionally exposes only
 // claim-safe metadata and never includes private keys or operational secrets.
 func (s *PersistentReadService) Tokens(ctx context.Context) ([]TokenResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	policy, err := s.runtimePolicy(ctx)
 	if err != nil {
 		return nil, err
@@ -347,10 +383,22 @@ func (s *PersistentReadService) Tokens(ctx context.Context) ([]TokenResponse, er
 	if err != nil {
 		return nil, err
 	}
-	return tokenResponsesWithRuntimePolicy(tokens, policy), nil
+	// Runtime policy and catalog may be supplied by adapters that return after cancellation.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	out := tokenResponsesWithRuntimePolicy(tokens, policy)
+	// Iter1915: policy materialization may finish after a cancellation.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (s *PersistentReadService) AddressStatus(ctx context.Context, address common.Address) (AddressStatusResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return AddressStatusResponse{}, err
+	}
 	remaining, nextEligible, err := s.cooldown(ctx, address)
 	if err != nil {
 		return AddressStatusResponse{}, err
@@ -411,6 +459,10 @@ func (s *PersistentReadService) AddressStatus(ctx context.Context, address commo
 			break
 		}
 	}
+	// A storage adapter may complete successfully after cancellation.
+	if err := ctx.Err(); err != nil {
+		return AddressStatusResponse{}, err
+	}
 	return response, nil
 }
 
@@ -439,6 +491,11 @@ func (s *PersistentReadService) AddressHistory(ctx context.Context, address comm
 	var claims []domain.Claim
 	var err error
 	if s.claims == nil {
+		// Iter1900: even an empty store is a read operation; do not
+		// acknowledge a request canceled during pagination normalization.
+		if err := ctx.Err(); err != nil {
+			return AddressHistoryResponse{}, err
+		}
 		return AddressHistoryResponse{
 			Address:    address.Hex(),
 			Claims:     []ClaimResponse{},
@@ -472,7 +529,17 @@ func (s *PersistentReadService) AddressHistory(ctx context.Context, address comm
 	}
 	out := make([]ClaimResponse, 0, len(claims))
 	for _, claim := range claims {
+		// Iter1901: large pages must not keep materializing responses after
+		// cancellation; the final check below also covers the last row.
+		if err := ctx.Err(); err != nil {
+			return AddressHistoryResponse{}, err
+		}
 		out = append(out, claimResponse(claim, ""))
+	}
+	// Iter1882: cancellation may arrive while a large page is converted.
+	// Match the in-memory adapter: never publish a successful snapshot then.
+	if err := ctx.Err(); err != nil {
+		return AddressHistoryResponse{}, err
 	}
 	return AddressHistoryResponse{
 		Address: address.Hex(),
@@ -490,6 +557,10 @@ func (s *PersistentReadService) tokenStatuses(ctx context.Context, address commo
 	}
 	out := make([]TokenStatus, 0, len(tokens))
 	for _, token := range tokens {
+		// Iter1909: large catalogs must stop status materialization promptly.
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		remaining, nextEligible, err := s.cooldown(ctx, address, token.ID)
 		if err != nil {
 			return nil, err
@@ -520,10 +591,18 @@ func (s *PersistentReadService) tokenStatuses(ctx context.Context, address commo
 			CooldownRemainingSeconds: remaining, NextEligibleTime: next,
 		})
 	}
+	// Iter1909: a cancellation during the final token conversion wins.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
 func (s *PersistentReadService) dailyBudgetStatus(ctx context.Context, tokenID string) (*BudgetStatus, error) {
+	// Iter1910: absence of storage is not a reason to acknowledge a canceled read.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if s.claims == nil {
 		return nil, nil
 	}
@@ -546,6 +625,10 @@ func (s *PersistentReadService) dailyBudgetStatus(ctx context.Context, tokenID s
 		used, err = store.DailyClaimAmountWei(ctx, dayStart, dayEnd, dailyBudgetStatuses())
 	}
 	if err != nil {
+		return nil, err
+	}
+	// Iter1911: an adapter may report successful usage after cancellation.
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if used == nil {
@@ -579,7 +662,17 @@ func (s *PersistentReadService) CreateWalletChallenge(ctx context.Context, reque
 	if err != nil {
 		return WalletChallengeResponse{}, err
 	}
-	return walletChallengeResponse(created), nil
+	// Iter1906: a store may commit a challenge and cancel the context before
+	// returning. Preserve the durable write, but never acknowledge a canceled
+	// request as successful. The client may request another challenge.
+	if err := ctx.Err(); err != nil {
+		return WalletChallengeResponse{}, err
+	}
+	response := walletChallengeResponse(created)
+	if err := ctx.Err(); err != nil {
+		return WalletChallengeResponse{}, err
+	}
+	return response, nil
 }
 
 func (s *PersistentReadService) verifyClaimWalletProof(ctx context.Context, request ClaimRequest) (string, error) {
@@ -642,7 +735,11 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 				if !idempotentClaimMatchesRequest(existing, request, s.cfg.DefaultTokenID) {
 					return ClaimResponse{}, claimError(ErrClaimRejected, "idempotency_key_conflict")
 				}
-				return claimResponse(existing, idempotencyKey), nil
+				response := claimResponse(existing, idempotencyKey)
+				if err := ctx.Err(); err != nil {
+					return ClaimResponse{}, err
+				}
+				return response, nil
 			}
 			if !errors.Is(err, domain.ErrNotFound) {
 				return ClaimResponse{}, err
@@ -758,7 +855,14 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		if !idempotentClaimMatchesClaim(created, claim) {
 			return ClaimResponse{}, claimError(ErrClaimRejected, "idempotency_key_conflict")
 		}
-		return claimResponse(created, idempotencyKey), nil
+		if err := ctx.Err(); err != nil {
+			return ClaimResponse{}, err
+		}
+		response := claimResponse(created, idempotencyKey)
+		if err := ctx.Err(); err != nil {
+			return ClaimResponse{}, err
+		}
+		return response, nil
 	}
 
 	s.recordAbuseSignal(ctx, request, domain.AbuseSignalClaimAccepted, created.ID, "", 0)
@@ -774,7 +878,16 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 	if err != nil {
 		return ClaimResponse{}, err
 	}
-	return claimResponse(queued, idempotencyKey), nil
+	// Iter1899: an adapter can return a committed row after cancellation.
+	// The durable claim remains recoverable; only the HTTP success is suppressed.
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
+	response := claimResponse(queued, idempotencyKey)
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
+	return response, nil
 }
 
 // Idempotency keys are only reusable for the original claim identity.
@@ -798,10 +911,14 @@ func idempotentClaimMatchesClaim(existing, requested domain.Claim) bool {
 		existing.TokenDecimals != requested.TokenDecimals {
 		return false
 	}
-	// Match the SQLite writer's identity check: a key must never authorize a
-	// different payout amount or token contract on a concurrent retry.
-	if existing.AmountWei == nil || requested.AmountWei == nil {
-		return existing.AmountWei == nil && requested.AmountWei == nil
+	// SQLite persists an omitted amount as zero. An idempotent replay must
+	// compare the normalized payout identity, not the representation of zero.
+	// A nonzero amount must never match nil or zero.
+	if existing.AmountWei == nil {
+		return requested.AmountWei == nil || requested.AmountWei.Sign() == 0
+	}
+	if requested.AmountWei == nil {
+		return existing.AmountWei.Sign() == 0
 	}
 	return existing.AmountWei.Cmp(requested.AmountWei) == 0
 }
@@ -810,6 +927,14 @@ func (s *PersistentReadService) GetClaim(ctx context.Context, id string) (ClaimR
 	// Iter1527: avoid a canceled lookup and suppress stale success from adapters.
 	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, false, err
+	}
+	// Iter1905: optional claim storage may be absent in a read-only setup.
+	// An uncanceled lookup must return absence rather than dereference nil.
+	if s.claims == nil {
+		if err := ctx.Err(); err != nil {
+			return ClaimResponse{}, false, err
+		}
+		return ClaimResponse{}, false, nil
 	}
 	claim, err := s.claims.GetClaim(ctx, id)
 	if err != nil {
@@ -825,7 +950,13 @@ func (s *PersistentReadService) GetClaim(ctx context.Context, id string) (ClaimR
 	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, false, err
 	}
-	return claimResponse(claim, ""), true, nil
+	response := claimResponse(claim, "")
+	// Iter1902: a context may be canceled while the claim is converted
+	// (including large token metadata). Do not publish a stale success.
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, false, err
+	}
+	return response, true, nil
 }
 
 func (s *PersistentReadService) createClaim(ctx context.Context, claim domain.Claim, idempotencyKey string, campaignBudgetWei *big.Int, challengeID string) (domain.Claim, error) {
@@ -1522,6 +1653,11 @@ func (s *PersistentReadService) VerifyWalletProof(ctx context.Context, address c
 		return err
 	}
 	_, err = store.ConsumeWalletChallenge(ctx, verifiedID, address, now)
+	// Iter1919: consumption may commit before the caller cancels.
+	// Do not report success after cancellation or undo the consumed proof.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
 	if errors.Is(err, ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrNotFound) {
 		return claimError(ErrClaimRejected, "invalid_wallet_challenge")
 	}
@@ -1641,11 +1777,19 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	if err := ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
+	var created domain.FaucetTokenRegistration
 	if evidence != nil {
-		return atomicRegistration.CreateVerifiedTokenRegistrationWithChallenge(ctx, reg, *evidence, writeNow)
+		created, err = atomicRegistration.CreateVerifiedTokenRegistrationWithChallenge(ctx, reg, *evidence, writeNow)
+	} else {
+		created, err = atomicRegistration.CreateTokenRegistrationWithChallenge(ctx, reg, domain.AdminAuditEntry{
+			Action: "token_registration_submit", Actor: req.OwnerAddress.Hex(),
+			Target: reg.ID, Detail: reg.TokenID, CreatedAt: now.Format(time.RFC3339),
+		}, writeNow)
 	}
-	return atomicRegistration.CreateTokenRegistrationWithChallenge(ctx, reg, domain.AdminAuditEntry{
-		Action: "token_registration_submit", Actor: req.OwnerAddress.Hex(),
-		Target: reg.ID, Detail: reg.TokenID, CreatedAt: now.Format(time.RFC3339),
-	}, writeNow)
+	// Iter1920: transaction ownership belongs to the store; cancellation
+	// after commit must not be misreported as successful registration.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return domain.FaucetTokenRegistration{}, ctxErr
+	}
+	return created, err
 }

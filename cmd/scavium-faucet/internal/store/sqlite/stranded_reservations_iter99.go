@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"fmt"
+	"sort"
 	"time"
 )
 
@@ -32,7 +33,7 @@ func (s *Store) ListStrandedSendingReservations(ctx context.Context) ([]Stranded
 	rows, err := s.db.QueryContext(ctx, `
  SELECT r.id, r.updated_at,
         EXISTS(SELECT 1 FROM signed_transaction_attempts a WHERE a.claim_id = r.id)
- FROM requests r WHERE r.status = 'sending' ORDER BY julianday(r.updated_at) ASC, r.id ASC`)
+ FROM requests r WHERE r.status = 'sending' ORDER BY r.id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("inspect sending reservations: %w", err)
 	}
@@ -57,6 +58,18 @@ func (s *Store) ListStrandedSendingReservations(ctx context.Context) ([]Stranded
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate sending reservations: %w", err)
+	}
+	// Iter1833: sort only after validating the complete inventory. SQLite date
+	// arithmetic rounds fractional seconds and cannot be authoritative for
+	// recovery chronology. The stable claim-ID tie break is intentional.
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].UpdatedAt.Equal(result[j].UpdatedAt) {
+			return result[i].ClaimID < result[j].ClaimID
+		}
+		return result[i].UpdatedAt.Before(result[j].UpdatedAt)
+	})
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return result, nil
 }

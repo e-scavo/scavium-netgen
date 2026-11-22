@@ -62,7 +62,10 @@ func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limi
 	if err := rejectDuplicateSignedNonce884(ctx, tx); err != nil {
 		return nil, err
 	}
-	query := `SELECT claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id, prepared_at, typeof(prepared_at), typeof(claim_id), typeof(tx_hash), typeof(signed_tx), typeof(nonce), typeof(sender_address), typeof(chain_id) FROM signed_transaction_attempts WHERE resolved_at IS NULL ORDER BY julianday(prepared_at) ASC, claim_id ASC`
+	// Iter1835: fractional seconds are compared as zero-padded decimal text,
+	// not SQLite REAL (which collapses adjacent nanoseconds). The preceding
+	// unixepoch expression normalizes timezone offsets and whole seconds.
+	query := `SELECT claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id, prepared_at, typeof(prepared_at), typeof(claim_id), typeof(tx_hash), typeof(signed_tx), typeof(nonce), typeof(sender_address), typeof(chain_id) FROM signed_transaction_attempts WHERE resolved_at IS NULL ORDER BY unixepoch(substr(prepared_at, 1, 19) || CASE WHEN substr(prepared_at, -1) = 'Z' THEN 'Z' ELSE substr(prepared_at, -6) END) ASC, CASE WHEN instr(prepared_at, '.') = 0 THEN '000000000' ELSE substr(substr(prepared_at, instr(prepared_at, '.') + 1, length(prepared_at) - instr(prepared_at, '.') - CASE WHEN substr(prepared_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END ASC, claim_id ASC`
 	if limit > 0 {
 		query += fmt.Sprintf(" LIMIT %d", limit)
 	}
@@ -130,6 +133,11 @@ func isHexString(s string) bool {
 // validateStoredSignedAttempt prevents corrupted journal rows from reaching
 // RPC inspection or being presented as trustworthy recovery evidence.
 func validateStoredSignedAttempt(a UnresolvedSignedAttempt) error {
+	// Iter1846: this validator is also called outside the full-journal scan.
+	// Never let a direct lookup trust pre-EVM or zero preparation evidence.
+	if a.PreparedAt.IsZero() || a.PreparedAt.Year() < 2000 {
+		return fmt.Errorf("invalid signed attempt preparation chronology")
+	}
 	var signedTx types.Transaction
 	if err := signedTx.UnmarshalBinary(a.Signed); err != nil {
 		return fmt.Errorf("decode signed bytes: %w", err)
