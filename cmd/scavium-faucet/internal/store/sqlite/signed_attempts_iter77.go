@@ -11,6 +11,8 @@ import (
 
 	"github.com/ethereum/go-ethereum/core/types"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum/common"
 )
 
@@ -462,6 +464,48 @@ func rejectDuplicateSignedHash1445(ctx context.Context, q signedResolutionQuerie
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("inspect duplicate signed hash history: %w", err)
+	}
+	return nil
+}
+
+// validateAckSignedPayload2009 verifies that persisted signed bytes still bind
+// the same immutable transaction, nonce, chain and signer at acknowledgement.
+// This runs inside Ack's SQLite snapshot; a competing writer cannot replace
+// evidence between validation and the status transition.
+func validateAckSignedPayload2009(ctx context.Context, tx *sql.Tx, claimID, expectedHash string, evidence domain.Transaction) error {
+	var payload []byte
+	var nonce, chainID int64
+	var senderText string
+	if err := tx.QueryRowContext(ctx, `SELECT signed_tx, nonce, chain_id, sender_address FROM signed_transaction_attempts WHERE claim_id=?`, claimID).Scan(&payload, &nonce, &chainID, &senderText); err != nil {
+		return fmt.Errorf("%w: read signed payload: %v", ErrUnresolvedSignedTransaction, err)
+	}
+	var signedTx types.Transaction
+	if err := signedTx.UnmarshalBinary(payload); err != nil {
+		return fmt.Errorf("%w: malformed signed payload: %v", ErrUnresolvedSignedTransaction, err)
+	}
+	if nonce < 0 || chainID <= 0 || !strings.EqualFold(signedTx.Hash().Hex(), expectedHash) || signedTx.Nonce() != uint64(nonce) || signedTx.ChainId().Cmp(big.NewInt(chainID)) != 0 || !signedTx.Protected() {
+		return fmt.Errorf("%w: signed payload identity mismatch", ErrUnresolvedSignedTransaction)
+	}
+	signer := types.LatestSignerForChainID(big.NewInt(chainID))
+	recovered, err := types.Sender(signer, &signedTx)
+	if err != nil || !strings.EqualFold(recovered.Hex(), senderText) {
+		return fmt.Errorf("%w: signed payload sender mismatch", ErrUnresolvedSignedTransaction)
+	}
+	// Iter2023: a caller may supply optional transfer metadata with Ack. If it
+	// does, never persist a contradictory sender, recipient or value beside a
+	// cryptographically verified signed payload. Zero addresses and nil value
+	// retain the established legacy hash-only acknowledgement contract.
+	if evidence.From != (common.Address{}) && evidence.From != recovered {
+		return fmt.Errorf("%w: acknowledgement sender differs from signed payload", ErrUnresolvedSignedTransaction)
+	}
+	if evidence.To != (common.Address{}) {
+		to := signedTx.To()
+		if to == nil || *to != evidence.To {
+			return fmt.Errorf("%w: acknowledgement recipient differs from signed payload", ErrUnresolvedSignedTransaction)
+		}
+	}
+	if evidence.ValueWei != nil && evidence.ValueWei.Cmp(signedTx.Value()) != 0 {
+		return fmt.Errorf("%w: acknowledgement value differs from signed payload", ErrUnresolvedSignedTransaction)
 	}
 	return nil
 }

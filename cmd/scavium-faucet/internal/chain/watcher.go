@@ -7,6 +7,7 @@ import (
 
 	"fmt"
 	"log/slog"
+	"math"
 	"math/big"
 
 	"github.com/ethereum/go-ethereum"
@@ -78,19 +79,42 @@ func (w *Watcher) WithSafetyGuard612(guard func(context.Context) error) *Watcher
 }
 
 func (w *Watcher) verifySafety612(ctx context.Context) error {
+	// Iter2128: direct ownership checks must not dereference an absent watcher.
+	if w == nil {
+		return errors.New("watcher ownership check requires an instance")
+	}
+	if ctx == nil {
+		return errors.New("watcher ownership check requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if w.safetyGuard == nil {
 		return nil
 	}
 	if err := w.safetyGuard(ctx); err != nil {
 		return fmt.Errorf("watcher live ownership lost: %w", err)
 	}
-	return nil
+	// Iter2121: guards may return nil after a concurrent cancellation.
+	// Never interpret that response as continuing ownership.
+	return ctx.Err()
 }
 
 // Run blocks until ctx is cancelled. It calls watchReceipts and inspectStuck
 // on every PollInterval tick and returns nil on clean shutdown.
 func (w *Watcher) Run(ctx context.Context) error {
-	if w.client == nil || w.chain == nil {
+	// Iter2127: direct calls on a nil watcher must fail closed before
+	// accessing configuration, stores or chain clients.
+	if w == nil {
+		return errors.New("watcher instance is nil")
+	}
+	// Iter2118: a missing execution context is never valid ownership evidence.
+	// Fail closed before store/RPC access instead of panicking on ctx.Err().
+	if ctx == nil {
+		return errors.New("watcher requires non-nil context")
+	}
+
+	if nilSenderDependency499(w.client) || nilSenderDependency499(w.chain) {
 		return fmt.Errorf("watcher requires a store and chain client")
 	}
 	if w.cfg.PollInterval <= 0 || w.cfg.BatchSize <= 0 || w.cfg.StuckTimeout < 0 {
@@ -100,6 +124,9 @@ func (w *Watcher) Run(ctx context.Context) error {
 		return nil
 	}
 	if err := w.verifySafety612(ctx); err != nil {
+		return err
+	}
+	if err := w.requireReceiptStore2074(); err != nil {
 		return err
 	}
 	ticker := time.NewTicker(w.cfg.PollInterval)
@@ -137,9 +164,47 @@ func (w *Watcher) Run(ctx context.Context) error {
 
 // watchReceipts fetches receipts for pending transactions and confirms or fails them.
 func (w *Watcher) watchReceipts(ctx context.Context) error {
+	// Iter2127: direct calls on a nil watcher must fail closed before
+	// accessing configuration, stores or chain clients.
+	if w == nil {
+		return errors.New("watcher instance is nil")
+	}
+	// Iter2122: direct invocations must reject absent or typed-nil dependencies.
+	if nilSenderDependency499(w.client) || nilSenderDependency499(w.chain) {
+		return errors.New("watcher requires a store and chain client")
+	}
+
+	// Iter2118: a missing execution context is never valid ownership evidence.
+	// Fail closed before store/RPC access instead of panicking on ctx.Err().
+	if ctx == nil {
+		return errors.New("watcher requires non-nil context")
+	}
+
+	// Iter2074: a production watcher requiring receipt-bound writes must reject
+	// a legacy store before reading RPC or processing any pending inventory.
+	// Deferring this check until a terminal receipt leaves an invalid deployment
+	// apparently healthy for hours, and may perform unnecessary RPC work.
+	if err := w.requireReceiptStore2074(); err != nil {
+		return err
+	}
+	// Iter2077: direct polling must verify live ownership before the first
+	// store read. A revoked lease must not permit even diagnostic inventory
+	// access, and a nil/cancelled context must fail before touching the store.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := w.verifySafety612(ctx); err != nil {
+		return err
+	}
 	pending, err := w.client.ListPendingTransactions(ctx, w.cfg.BatchSize)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
+	}
+	// Iter2094: an inventory read may revoke the lease and return a store
+	// error. Report lost ownership first, for both successful and failed
+	// reads; a generic store error must not mask the fencing failure.
+	if guardErr := w.verifySafety612(ctx); guardErr != nil {
+		return guardErr
 	}
 	if err != nil {
 		if w.metrics != nil {
@@ -157,6 +222,12 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 	seenClaims := make(map[string]struct{}, len(pending))
 	seenHashes := make(map[common.Hash]string, len(pending))
 	for _, pt := range pending {
+		// Iter2131: validating a large, already-fetched inventory is still
+		// ownership-sensitive work. A revoked lease or cancelled request
+		// must stop validation before any subsequent chain RPC.
+		if err := w.verifySafety612(ctx); err != nil {
+			return err
+		}
 		if pt.ClaimID == "" || pt.TxHash == (common.Hash{}) {
 			return fmt.Errorf("watcher pending inventory has empty claim ID or transaction hash")
 		}
@@ -180,6 +251,12 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
 	}
+	// Iter2099: the initial head RPC can revoke ownership and fail in the
+	// same call. Never mask a lost lease behind a transport error or let a
+	// successful but stale head be used to authorize later receipt checks.
+	if guardErr := w.verifySafety612(ctx); guardErr != nil {
+		return guardErr
+	}
 	if err != nil {
 		if w.metrics != nil {
 			w.metrics.IncWatcherRPCFailed()
@@ -188,6 +265,13 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		return fmt.Errorf("watcher block number RPC failed: %w", err)
 	}
 
+	// Iter2081: a slow head RPC can outlive the exclusive lease. Recheck
+	// ownership before beginning any per-claim receipt RPC; the check at
+	// the start of the next iteration alone is insufficient for an empty
+	// or malformed inventory and does not fence the first receipt promptly.
+	if err := w.verifySafety612(ctx); err != nil {
+		return err
+	}
 	for _, pt := range pending {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -198,6 +282,12 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		receipt, err := w.chain.TransactionReceipt(ctx, pt.TxHash)
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
+		}
+		// Iter2090: a NotFound response is not permission to silently complete
+		// this poll after the lease was revoked during the RPC. Fence every
+		// outcome, including NotFound, transport failure and nil receipts.
+		if err := w.verifySafety612(ctx); err != nil {
+			return err
 		}
 		if err != nil {
 			// Only a genuine not-found response means the transaction is
@@ -217,6 +307,9 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		if receipt == nil {
 			return fmt.Errorf("watcher receipt RPC returned nil without error for claim %q", pt.ClaimID)
 		}
+		// Iter2082: the receipt RPC may block while another process takes
+		// ownership. Do not continue with canonical-header RPC or any other
+		// processing once the live guard reports a revoked lease.
 		// A reverted receipt is not final until the same confirmation depth as
 		// a successful receipt. Never fail a claim on an unconfirmed fork.
 		if receipt.BlockNumber == nil || receipt.BlockNumber.Sign() < 0 || !receipt.BlockNumber.IsUint64() {
@@ -251,6 +344,10 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
+		// Iter2085: a canonical-header RPC may outlive the lease. Fence before issuing the second receipt RPC.
+		if err := w.verifySafety612(ctx); err != nil {
+			return err
+		}
 		if headerErr != nil {
 			if w.metrics != nil {
 				w.metrics.IncWatcherRPCFailed()
@@ -270,6 +367,10 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		freshReceipt, freshErr := w.chain.TransactionReceipt(ctx, pt.TxHash)
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
+		}
+		// Iter2086: revalidate ownership after the second receipt before querying the header again.
+		if err := w.verifySafety612(ctx); err != nil {
+			return err
 		}
 		if freshErr == nil && freshReceipt == nil {
 			return fmt.Errorf("watcher receipt recheck RPC returned nil without error for claim %q", pt.ClaimID)
@@ -301,6 +402,10 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
+		// Iter2087: a second canonical-header RPC may outlive the lease. Fence before querying the head.
+		if err := w.verifySafety612(ctx); err != nil {
+			return err
+		}
 		if freshHeaderErr != nil {
 			if w.metrics != nil {
 				w.metrics.IncWatcherRPCFailed()
@@ -320,6 +425,12 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		freshHead, headErr := w.chain.BlockNumber(ctx)
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
+		}
+		// Iter2091: a revoked lease must be reported even when the head
+		// recheck indicates a reorg or its RPC returns an error. Otherwise
+		// the watcher may report a healthy cycle after losing authority.
+		if err := w.verifySafety612(ctx); err != nil {
+			return err
 		}
 		if headErr != nil {
 			if w.metrics != nil {
@@ -462,9 +573,66 @@ func validateReceiptEvidence676(r *types.Receipt, claimID string) error {
 	if r.Status != types.ReceiptStatusFailed && r.Status != types.ReceiptStatusSuccessful {
 		return fmt.Errorf("watcher receipt has invalid status %d for claim %q", r.Status, claimID)
 	}
+	// Iter2050: the observed SQLite terminal writer persists these EVM
+	// uint64 values in signed INTEGER columns. Fail closed at the RPC boundary
+	// for both successful and reverted receipts; otherwise an out-of-range
+	// receipt could be mistaken for pending when depth is not yet sufficient.
+	if r.BlockNumber != nil && r.BlockNumber.Sign() >= 0 && r.BlockNumber.IsUint64() && r.BlockNumber.Uint64() > math.MaxInt64 {
+		return fmt.Errorf("watcher receipt block number exceeds SQLite signed integer range for claim %q", claimID)
+	}
+	if r.GasUsed > math.MaxInt64 {
+		return fmt.Errorf("watcher receipt gas used exceeds SQLite signed integer range for claim %q", claimID)
+	}
+	// Iter2053: cumulative gas is monotonically allocated within a block.
+	// A receipt whose per-transaction gas exceeds its cumulative total is
+	// internally contradictory RPC evidence, regardless of confirmation depth.
+	// Some legacy RPC fixtures omit cumulative gas (zero); only compare when
+	// the provider actually supplies a nonzero cumulative value.
+	if r.CumulativeGasUsed != 0 && r.GasUsed > r.CumulativeGasUsed {
+		return fmt.Errorf("watcher receipt gas used exceeds cumulative gas for claim %q", claimID)
+	}
+	// Iter2064: execution gas prices are nonnegative EVM quantities. A
+	// negative big.Int is impossible on-chain but can be supplied by a broken
+	// or adversarial RPC adapter. Check both canonical reads before a terminal
+	// transition, including receipts below the required confirmation depth.
+	if (r.EffectiveGasPrice != nil && r.EffectiveGasPrice.Sign() < 0) ||
+		(r.BlobGasPrice != nil && r.BlobGasPrice.Sign() < 0) {
+		return fmt.Errorf("watcher receipt has negative gas price for claim %q", claimID)
+	}
+	// Iter2067: RPC adapters expose gas prices as arbitrary-precision signed
+	// big.Int values, but Ethereum quantities are bounded to uint256. A
+	// nonnegative value with more than 256 bits cannot be valid on-chain.
+	// Enforce this on both independent receipt observations before finality.
+	if (r.EffectiveGasPrice != nil && r.EffectiveGasPrice.BitLen() > 256) ||
+		(r.BlobGasPrice != nil && r.BlobGasPrice.BitLen() > 256) {
+		return fmt.Errorf("watcher receipt gas price exceeds EVM uint256 range for claim %q", claimID)
+	}
+	// Iter2059: populated EVM log indices identify a unique position in the
+	// canonical block and must increase within a single receipt. Providers and
+	// historical fixtures may omit the index (zero); do not infer an index
+	// from those absent values, but never accept two contradictory populated
+	// indices or a backwards sequence. This check precedes depth shortcuts.
+	var previousPopulatedLogIndex uint
+	var havePopulatedLogIndex bool
 	for i, event := range r.Logs {
 		if event == nil || event.Removed {
 			return fmt.Errorf("watcher receipt has nil or removed log %d for claim %q", i, claimID)
+		}
+		if event.Index != 0 {
+			if havePopulatedLogIndex && event.Index <= previousPopulatedLogIndex {
+				return fmt.Errorf("watcher receipt log indices are not strictly increasing for claim %q", claimID)
+			}
+			previousPopulatedLogIndex = event.Index
+			havePopulatedLogIndex = true
+		}
+		// Iter2055: an RPC log that explicitly identifies another transaction
+		// or block cannot be evidence for this receipt. Legacy fixtures may
+		// omit placement metadata (zero values); validate populated fields.
+		if (event.TxHash != (common.Hash{}) && event.TxHash != r.TxHash) ||
+			(event.BlockHash != (common.Hash{}) && event.BlockHash != r.BlockHash) ||
+			(event.BlockNumber != 0 && r.BlockNumber != nil && r.BlockNumber.IsUint64() && event.BlockNumber != r.BlockNumber.Uint64()) ||
+			(event.TxIndex != 0 && event.TxIndex != r.TransactionIndex) {
+			return fmt.Errorf("watcher receipt log %d contradicts receipt placement for claim %q", i, claimID)
 		}
 	}
 	return nil
@@ -475,9 +643,39 @@ func validateReceiptEvidence676(r *types.Receipt, claimID string) error {
 // absent. Automatic retries or terminal transitions can duplicate payouts.
 // Operators must inspect the durable journal and chain before manual recovery.
 func (w *Watcher) reconcileStuck(ctx context.Context) error {
+	// Iter2127: direct calls on a nil watcher must fail closed before
+	// accessing configuration, stores or chain clients.
+	if w == nil {
+		return errors.New("watcher instance is nil")
+	}
+	// Iter2122: direct invocations must reject absent or typed-nil dependencies.
+	if nilSenderDependency499(w.client) || nilSenderDependency499(w.chain) {
+		return errors.New("watcher requires a store and chain client")
+	}
+
+	// Iter2118: a missing execution context is never valid ownership evidence.
+	// Fail closed before store/RPC access instead of panicking on ctx.Err().
+	if ctx == nil {
+		return errors.New("watcher requires non-nil context")
+	}
+
+	// Iter2078: diagnostic-only recovery still requires live ownership before
+	// reading durable reservations. Never query after lease revocation.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := w.verifySafety612(ctx); err != nil {
+		return err
+	}
 	stuck, err := w.client.ListStuckSending(ctx, w.cfg.StuckTimeout, w.cfg.BatchSize)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
+	}
+	// Iter2094: an inventory read may revoke the lease and return a store
+	// error. Report lost ownership first, for both successful and failed
+	// reads; a generic store error must not mask the fencing failure.
+	if guardErr := w.verifySafety612(ctx); guardErr != nil {
+		return guardErr
 	}
 	if err != nil {
 		if w.metrics != nil {
@@ -491,6 +689,11 @@ func (w *Watcher) reconcileStuck(ctx context.Context) error {
 	}
 	seenStuck := make(map[string]struct{}, len(stuck))
 	for _, claim := range stuck {
+		// Iter2134: a fetched stuck batch remains ownership-sensitive while
+		// its rows are validated, not only while they are logged.
+		if err := w.verifySafety612(ctx); err != nil {
+			return err
+		}
 		if claim.ID == "" {
 			return fmt.Errorf("watcher stuck inventory has empty claim ID")
 		}
@@ -516,23 +719,101 @@ func (w *Watcher) reconcileStuck(ctx context.Context) error {
 
 // Production SQLite supports the receipt-bound contract. Legacy test stores
 // retain the old methods; the application must explicitly require the fence.
+// Iter2095: a terminal store call may return after the watcher has lost its
+// exclusive lease. Recheck authority regardless of the write outcome, so
+// callers never report a healthy cycle or mask a takeover with a generic
+// persistence error. The durable store's own hash-bound CAS remains the
+// definitive authorization for the write itself.
 func (w *Watcher) confirmObserved642(ctx context.Context, id string, hash common.Hash, block, gas uint64) error {
+	// Iter2118: a missing execution context is never valid ownership evidence.
+	// Fail closed before store/RPC access instead of panicking on ctx.Err().
+	if ctx == nil {
+		return errors.New("watcher requires non-nil context")
+	}
+
+	// Iter2124: terminal helpers are also invoked directly by recovery tests.
+	// Reject absent and typed-nil stores before a method dispatch; a typed-nil
+	// interface can otherwise pass a receipt-bound assertion and panic.
+	if w == nil || nilSenderDependency499(w.client) {
+		return errors.New("watcher terminal transition requires a store")
+	}
+
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := w.verifySafety612(ctx); err != nil {
+		return err
+	}
+	var err error
 	if store, ok := w.client.(domain.ReceiptBoundWatcherStore642); ok {
-		return store.ConfirmObservedTransaction642(ctx, id, hash, block, gas)
+		err = store.ConfirmObservedTransaction642(ctx, id, hash, block, gas)
+	} else {
+		if w.requireReceiptFence642 {
+			return fmt.Errorf("watcher store lacks receipt-bound terminal transitions")
+		}
+		err = w.client.ConfirmTransaction(ctx, id, block, gas)
 	}
-	if w.requireReceiptFence642 {
-		return fmt.Errorf("watcher store lacks receipt-bound terminal transitions")
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
 	}
-	return w.client.ConfirmTransaction(ctx, id, block, gas)
+	if guardErr := w.verifySafety612(ctx); guardErr != nil {
+		return guardErr
+	}
+	return err
 }
 func (w *Watcher) failObserved642(ctx context.Context, id string, hash common.Hash, reason string) error {
+	// Iter2118: a missing execution context is never valid ownership evidence.
+	// Fail closed before store/RPC access instead of panicking on ctx.Err().
+	if ctx == nil {
+		return errors.New("watcher requires non-nil context")
+	}
+
+	// Iter2124: terminal helpers are also invoked directly by recovery tests.
+	// Reject absent and typed-nil stores before a method dispatch; a typed-nil
+	// interface can otherwise pass a receipt-bound assertion and panic.
+	if w == nil || nilSenderDependency499(w.client) {
+		return errors.New("watcher terminal transition requires a store")
+	}
+
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := w.verifySafety612(ctx); err != nil {
+		return err
+	}
+	var err error
 	if store, ok := w.client.(domain.ReceiptBoundWatcherStore642); ok {
-		return store.FailObservedTransaction642(ctx, id, hash, reason)
+		err = store.FailObservedTransaction642(ctx, id, hash, reason)
+	} else {
+		if w.requireReceiptFence642 {
+			return fmt.Errorf("watcher store lacks receipt-bound terminal transitions")
+		}
+		err = w.client.FailTransaction(ctx, id, reason)
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	if guardErr := w.verifySafety612(ctx); guardErr != nil {
+		return guardErr
+	}
+	return err
+}
+
+// requireReceiptStore2074 verifies the production receipt-bound contract at
+// startup and at direct polling entry, rather than only at terminal write time.
+func (w *Watcher) requireReceiptStore2074() error {
+	// Iter2129: the receipt-fence contract is an authority prerequisite,
+	// not merely an interface assertion. Typed-nil implementations must
+	// never be accepted as a usable receipt-bound store.
+	if w == nil || nilSenderDependency499(w.client) {
+		return errors.New("watcher receipt fence requires a store")
 	}
 	if w.requireReceiptFence642 {
-		return fmt.Errorf("watcher store lacks receipt-bound terminal transitions")
+		if _, ok := w.client.(domain.ReceiptBoundWatcherStore642); !ok {
+			return fmt.Errorf("watcher store lacks receipt-bound terminal transitions")
+		}
 	}
-	return w.client.FailTransaction(ctx, id, reason)
+	return nil
 }
 
 // RequireReceiptFence642 fails closed if a production store lacks the hash-bound API.

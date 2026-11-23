@@ -6848,3 +6848,455 @@ SetCampaignEnabled: nanosecond-accurate Go schedule validation and SQL compare-a
 ## Iteraciones 1953–1955 — reparación de lectores SQLite del journal firmado
 
 Corregida la omisión de `prepared_at` en lookup directo y validación sent/terminal, preservando validación criptográfica y cronología fail-closed. Actualizado el test de diagnóstico de cronología y añadida regresión de paridad de lectores. Pruebas focalizadas PASS (incluido race); suite integral no certificada. Véase `phasex-impl26-iter1953-1955-sqlite-signed-journal-regression.md`.
+
+## Iter1956–1957 — trazabilidad documental X.1 (corte interno, NO APLICAR)
+
+- 1956: verificador offline explícito para PX1.1 (existencia/estructura del roadmap) y PX1.2 (alcances ordenados X.1–X.7 y invariantes). Verifica inventario histórico PX1.1–PX1.3 sin transformar PASS histórico en certificación.
+- 1957: regresiones adversariales con documentos aislados: fases faltantes, duplicadas, invariantes ausentes y contrato duplicado deben fallar. No modifica el código Go productivo.
+- PX1.3 continúa pendiente de reconstrucción de diferencias históricas de la fase documental; PX6.1 requiere aceptación completa efectivamente ejecutada. Formal E2E: 0/46.
+- Evidencia local: scripts Python 1956 y 1957 PASS. No se ejecutaron suites Go, race ni aceptación integral en este corte.
+- Este avance documental NO cierra los pendientes productivos de recuperación, fencing, journal, finality/reorg, X.7 y paridad SQLite/in-memory. Estimación histórica 82%/18%, sin incremento.
+- **NO APLICAR:** acumular iteraciones productivas adicionales antes de una entrega de bloque.
+
+### Iter1958–1960 — PhaseX inventory witness hardening (offline, not E2E)
+
+- Iter1958: replaced ambiguous heading-title splitting with position-bounded PhaseX.1–X.7 section parsing. Enforced preceding invariants and explicit `Goal:` for X.1–X.6; X.7 historically uses a different section layout and is checked for nonempty content.
+- Iter1959: the witness now checks every contract inventory row, 46 unique identifiers, correct phase membership, nonempty evidence columns and the documented 4/3/6/6/5/4/18 phase distribution. This does **not** establish semantic correctness or certify any contract.
+- Iter1960: six adversarial fixtures reject missing/duplicate/misassigned/malformed/empty-evidence contract rows and absent X.1 goal. The earlier 1957 fixtures remain passing.
+- Local Python witnesses: `verify-impl26-iter1956-phasex1-documentation.py` PASS, `verify-impl26-iter1957-phasex1-documentation-test.py` PASS, `verify-impl26-iter1960-inventory-mutations.py` PASS. No Go/race tests or RPC tests executed in this block; no productive Go code changed.
+- Status: **WIP / NO APLICAR**. Functional completion estimate remains historically 82% / 18% outstanding; 0/46 formal E2E certifications. Prioritize demonstrated productive defects in recovery/fencing/finality/X.7 instead of treating inventory test counts as completion.
+
+### Iter1961–1964 — canonical UTC recovery inventory hardening (WIP / NO APLICAR)
+
+- **1961, production:** `ListStuckSending` now verifies that both persisted `created_at` and `updated_at` of every unsigned `sending` reservation are canonical RFC3339Nano UTC text (`formatTime(parseTime(value)) == value`), before page selection. Previously an offset timestamp or padded fractional timestamp parsed to a valid instant but could disagree with text-based persisted queries. This is a deliberate fail-closed change for noncanonical legacy/corrupt reservations; operators must repair the underlying data rather than automatically release it.
+- **1962, regression:** four adversarial cases for offset and padded-fraction timestamps outside the requested recovery page; a repaired reservation becomes eligible again. PASS locally.
+- **1963, production and regression:** original SQLite storage classes of `created_at`/`updated_at` must be TEXT, not BLOB coerced by the driver. Two adversarial BLOB cases PASS locally.
+- **1964, cross-handle regression:** committed timestamp corruption written through one SQLite connection blocks recovery inventory on another connection; after repair it becomes available. PASS locally. This does not establish SIGKILL/multiprocess E2E certification.
+- **Validation (assistant local, Go 1.23.2, offline):** focused 1962/1963/1964 PASS; existing stuck-sending and sending-recipient regression selection PASS; `-race` focused 1962/1963 PASS. Full `go test ./...`, full `-race ./...`, complete 1576 acceptance and live RPC/Wallet E2E **PENDING** on this WIP.
+- **Status:** 1956–1964 accumulated on the 1955 full base; NO APLICAR until a broader functional closure. Historical estimate remains 82% implemented / 18% outstanding, 0/46 formally E2E certified. No evidence to increase the estimate.
+
+## Iterations 1965–1968 — unsigned sending retry deadline integrity (WIP / NO APLICAR)
+
+Production: `ListStuckSending` now validates canonical UTC RFC3339Nano representation of non-NULL `next_attempt_at` across the entire unsigned sending snapshot, and rejects non-TEXT SQLite storage for populated retry deadlines. NULL remains permitted. Adversarial tests cover offset/fraction encodings, BLOB storage and repair, plus NULL compatibility. Focused offline Go 1.23.2 test PASS. General, race and full acceptance PENDING. No real RPC/Wallet execution. Historical functional estimate remains 82% / 18% pending; no contract E2E certification claimed.
+
+## Iter1969 — unsigned sending token-type integrity (pending Go regression)
+
+- Added fail-closed validation of nonempty unsupported `token_type` across the complete unsigned sending inventory, before cutoff/pagination. Empty legacy type remains accepted.
+- Added `TestStuckSending1969RejectsUnknownTokenTypeOutsidePage`, including repair-and-retry assertion.
+- **Validation status:** Go test execution unavailable within this run timeout; not certified PASS. Full suite and race remain pending.
+
+## Iter1970 — SQLite unsigned sending token_type storage class
+
+- Productive change: `ListStuckSending` now rejects unsigned `sending` reservations whose `token_type` SQLite storage class is not `text`, including records outside the recovery page. This complements the Iter1969 semantic enum validation and avoids SQLite BLOB-to-string scan coercion masking corruption.
+- Regression: `TestStuckSending1970RejectsBlobTokenTypeOutsidePage` introduces `CAST('native' AS BLOB)` and checks fail-closed rejection, then repairs the row and checks recovery inventory.
+- Execution status: **NOT VERIFIED**. Attempted focused Iter1969 Go test timed out in the execution environment; Iter1970 test has not completed. Do not claim PASS or deploy this cumulative differential until tests complete.
+- No live RPC, blockchain, wallet, or funds were used.
+
+## Iter1971–1974 — verified recovery identity integrity (2026-11-23)
+
+- **Iter1971 review, no productive change:** `scanClaim` already rejects malformed EVM recipient strings (Iter868). A proposed duplicate guard was discarded before delivery; no redundant validation was retained.
+- **Iter1972:** `ListStuckSending` now rejects non-TEXT SQLite storage of `requests.address` across the entire unsigned sending inventory, including rows outside the requested page. Regression `TestStuckSending1972RejectsBlobRecipientOutsidePage` checks rejection and repair.
+- **Iter1973:** the same global storage-class validation now protects `requests.token_address`. Regression `TestStuckSending1973RejectsBlobTokenAddressOutsidePage` checks ERC20 contract BLOB rejection and repair.
+- **Iter1974:** the global unsigned sending inventory rejects malformed ERC20 contract strings before `scanClaim` can normalize them via `common.HexToAddress`. Regression `TestStuckSending1974RejectsMalformedERC20ContractOutsidePage` checks rejection and repair.
+- **Previously pending 1969–1970:** both focused regressions now **PASS** under Go 1.23.2 using the supplied offline module cache.
+- **Executed PASS:** `go test -count=1 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run TestStuckSending`; `go test -count=1 ./cmd/scavium-faucet/internal/domain ./cmd/scavium-faucet/internal/abuse ./cmd/scavium-faucet/internal/captcha` (with offline environment, `-p 4`).
+- **Not certified:** full `go test ./...`, full race, PhaseX 46/46 E2E, real blockchain/Wallet. Focused race attempt timed out during build and produced no conclusive test result.
+- This is a recovery-integrity hardening slice, **not** a full recovery/finality/authority closure. No on-chain transactions were initiated.
+
+- **Iter1975:** unsigned `sending` recovery rejects a syntactically valid but zero ERC20 contract address globally, matching the sender fail-closed invariant. Regression `TestStuckSending1975And1976RejectZeroAddressesOutsidePage/zero_ERC20_contract` PASS offline.
+- **Iter1976:** unsigned `sending` recovery rejects zero payout recipients globally before returning any page. Regression `TestStuckSending1975And1976RejectZeroAddressesOutsidePage/zero_recipient` PASS offline. `go test -run TestStuckSending` PASS; full and race suites remain pending.
+
+## Iter1977-1979 — Unsigned recovery metadata storage-class integrity
+
+- **Iter1977:** SQLite `ListStuckSending` now rejects non-TEXT storage for `token_id`, `token_symbol`, `campaign_id`, and `invitation_code` across the complete unsigned `sending` inventory. SQLite string scans can silently coerce BLOB bytes; the storage class is part of durable evidence.
+- **Iter1978:** `TestStuckSending1978RejectsBlobMetadataOutsidePage` checks all four fields with corrupted rows outside LIMIT, followed by committed repair. PASS offline Go 1.23.2.
+- **Iter1979:** `TestStuckSending1979CommittedMetadataCorruptionCrossHandle` checks corruption written by another SQLite connection and subsequent repair. PASS offline. `TestStuckSending` PASS. General `go test ./...` attempted but timed out; full race and E2E remain pending. No blockchain/Wallet live execution.
+
+## Iter1980–1982 — Unsigned recovery identity and hidden status storage integrity
+
+- **Iter1980:** `ListStuckSending` rejects non-TEXT SQLite storage for `id` and `reason` on every unsigned `sending` reservation, including rows outside the requested recovery page. This closes BLOB-to-string coercion ambiguity for durable reservation identity and reason.
+- **Iter1981:** A pre-inventory check in the same read transaction rejects non-TEXT `status` values whose `CAST(status AS TEXT)` is `sending`. SQLite's type-sensitive equality would otherwise silently omit these rows from the ordinary `status = 'sending'` inventory. This check is read-only and fails closed; it does not authorize a retry.
+- **Iter1982:** A committed BLOB-status mutation from a separate SQLite connection is rejected; a committed repair restores recovery inventory visibility.
+- **Executed offline:** Go 1.23.2 with local module cache, `TestStuckSending(198[012]|197[589])` PASS and full `TestStuckSending` PASS. No full package suite, full race suite, real RPC, Wallet, or formal E2E certification is claimed.
+- **Remaining:** multiprocess lease/fencing, signed journal transitions, finality/reorg, X.7 on-chain authority, store parity, and formal X.1–X.7 acceptance.
+
+
+## Iter1983–1985 — direct unsigned sending exit evidence (offline)
+
+- **1983**: `validateSendingEvidence1685` now rejects noncanonical UTC `created_at`/`updated_at` and non-TEXT SQLite storage before direct `ReleaseUnsentClaim`, without relying on a preceding inventory call. Two adversarial cases (offset and BLOB), repaired retry PASS.
+- **1984**: the shared gate is exercised through `Fail`, proving corrupted chronology cannot transition `sending` to queued/failed; repaired retry PASS.
+- **1985**: the shared gate validates nullable `next_attempt_at`: NULL accepted, noncanonical offset and BLOB rejected, repaired release PASS.
+- Targeted `go test` and `TestStuckSending` PASS offline on Go 1.23.2. Full SQLite package run did not complete before tool timeout; **not PASS**. General/race/E2E remain pending. No live chain/Wallet tests.
+
+
+## Iter1994–1996 — unsigned direct-exit metadata parity and historical retry contract
+
+- **1994 (production + adversarial tests):** `validateSendingEvidence1685` now checks SQLite storage classes for `reason`, `token_id`, `token_symbol`, `campaign_id`, `invitation_code`, `id` and `status` before `ReleaseUnsentClaim` or `Fail` may change an unsigned `sending` reservation. Five BLOB mutations, both transition refusals, unchanged state, and repair were verified (`TestDirectUnsigned1994RejectsMetadataBlob`: PASS).
+- **1995 (cross-connection persistence):** a distinct SQLite connection commits BLOB metadata; both unsigned exits reject the committed corruption, and repair restores the legal transition (`TestDirectUnsigned1995CommittedMetadataCorruption`: PASS).
+- **1996 (regression repair):** broader existing tests exposed a regression in Iter1991: `Fail` returned a wrapped `sql.ErrNoRows` instead of `ErrNotFound` for a missing claim. Restored the historical missing-claim contract while preserving non-sending state protection. `TestFailRequiresSendingAndIncrementsOnceIter62` and focused recovery suite: PASS; focused `-race`: PASS.
+- **Limitations:** full SQLite suite, `go test ./...`, full race and 46 formal E2E contracts remain unverified for this cut. No real chain/Wallet RPC was used. No new percentage claimed.
+
+## Iter1997–1999 — Signed journal acknowledgement hash storage and syntax
+
+- **1997 (production):** `Ack` reads `typeof(tx_hash)` in the same SQLite transaction and rejects non-TEXT prepared hashes, incomplete hexadecimal representations, and non-roundtripping hashes before changing the claim or resolving a signed attempt. Historical case-insensitive hash matching is preserved.
+- **1998 (adversarial):** `TestAck1998RejectsBlobJournalHashAndRecoversAfterRepair` verifies a committed BLOB journal hash fails closed, preserves `sending` and unresolved journal, and accepts a repaired TEXT hash. PASS offline.
+- **1999 (adversarial):** `TestAck1999RejectsMalformedJournalHashWithoutMutation` checks shortened, nonhex, mismatched and noncanonical prefix variants without changing claim state. PASS offline.
+- Existing `TestSignedAttemptDurableFailClosedAndAck`, `TestFailRequiresSendingAndIncrementsOnceIter62`, and focused Ack regression: PASS offline with Go 1.23.2 and offline dependencies.
+- **Limitations:** no full SQLite suite, general Go/race suite, blockchain/Wallet E2E, or 46-contract formal certification is claimed. No change to historical 82% estimate.
+
+
+## Iter2000–2003 — signed acknowledgement journal timestamp integrity
+
+- **2000 (production):** `Ack` now validates `prepared_at` as canonical UTC RFC3339Nano TEXT in the same SQLite transaction that reads the signed hash. Rejects malformed, offset-equivalent, or BLOB-coerced evidence before marking a claim sent.
+- **2001 (production):** `Ack` also validates nullable `resolved_at`: NULL remains legitimate; non-NULL values require canonical UTC TEXT and must not precede the preparation instant. The mutation remains fail-closed and atomic.
+- **2002 (adversarial regression):** six mutations across both timestamp columns (BLOB, offset, malformed) are rejected without claim mutation; repairing the journal permits acknowledgement. `TestAck2002RejectsCorruptSignedJournalTimestamps`: PASS offline.
+- **2003 (chronology regression):** a resolved timestamp before preparation is rejected, with successful acknowledgement after repair. `TestAck2003RejectsResolutionBeforePreparation`: PASS offline.
+- **Validation:** focused `TestAck2002|TestAck1998|TestAck1999` PASS; focused `-race` covering `TestAck200[23]|TestAck199[89]` PASS. General `go test ./...` was attempted but exceeded execution time after other packages passed; SQLite suite not certified. Full general race, blockchain/Wallet E2E, and 46-contract formal certification remain pending. Historical 82% functional estimate unchanged.
+
+
+## Iter2004-2005 — Ack signed-journal future chronology (offline)
+
+- Iter2004: `Ack` rejects a canonical `prepared_at` or `resolved_at` in the future, using one UTC bound for both comparisons; rejects before updating request or resolving the signed attempt.
+- Iter2005: a second SQLite connection commits a future `prepared_at`; `Ack` rejects it and succeeds only after the durable journal is repaired.
+- Evidence: `TestAck2004RejectsFutureSignedJournalEvidence` (2 cases), `TestAck2005RejectsCommittedFutureJournalFromOtherConnection`, prior Ack 1998-2003 regressions, focused Go and race PASS.
+- Scope: no live RPC/Wallet, no general SQLite/full Go suite claim, no formal PhaseX E2E certification.
+
+
+## Iter2009–2012 — Ack signed payload integrity (offline)
+
+- **Iter2009:** Ack now decodes the persisted signed transaction and checks its cryptographic hash, nonce, protected chain ID and recovered signer against the immutable journal evidence inside the same SQLite transaction. This closes the gap where a nonempty BLOB with valid storage type but altered bytes could authorize `sending -> sent`.
+- **Iter2010:** regression proves replacement with another valid signed transaction (different nonce) fails closed, preserves `sending`, and succeeds only after repair.
+- **Iter2011:** regression proves replacement with another valid signature on the same nonce and chain fails closed, with repair recovery.
+- **Iter2012:** regression proves a replacement committed by another SQLite connection is rejected and repaired evidence is accepted.
+- **Executed:** targeted Go tests for 2004–2008 and 2010–2012 PASS; targeted race 2007–2008 and 2010–2012 PASS (Go 1.23.2, offline dependencies).
+- **Limitations:** complete SQLite suite, full `go test ./...`, full race and E2E certification remain pending. No blockchain or Wallet RPC was used.
+
+## Iter2013–2014 — Ack signed hash canonical representation compatibility (offline)
+
+- **Iter2013 (production and regression):** `validateAckSignedPayload2009` previously compared the recovered cryptographic transaction hash with the journal's `tx_hash` using case-sensitive string equality. The enclosing `Ack` contract already accepted both uppercase and lowercase hexadecimal spellings via `EqualFold`; the stricter internal comparison was an accidental regression. Compare the complete hash case-insensitively while preserving all cryptographic, nonce, chain ID and signer checks. `TestAck2013AcceptsLowercaseSignedJournalHash` PASS.
+- **Iter2014 (adversarial regression):** lowercase journal spelling does not allow replacing the signed BLOB with a different valid transaction; acknowledgement fails closed and leaves `sending` intact until bytes are restored. `TestAck2014LowercaseHashRejectsReplacedSignedBytes` PASS.
+- **Executed:** focused Go and focused race on `TestAck201[0-4]|TestAck200[4-8]` PASS, Go 1.23.2 offline cache. No full SQLite/general Go/race suite or live chain/Wallet E2E certification performed. The historic 82%/18% estimate remains unchanged.
+
+## Iter2015 — bounded SQLite regression batching (offline)
+
+- **Subsystem:** PhaseX SQLite store / signed journal verification infrastructure; no production payout transition changed.
+- Added `scripts/verify-impl26-sqlite-batches-iter2015.sh` to enumerate `Test*` names and run them in bounded batches, with configurable `BATCH_SIZE` and `TEST_TIMEOUT`, fail-fast behavior, and per-batch results. The script avoids an uninformative monolithic test execution when the environment limits runtime.
+- Focused `Ack|DirectUnsigned|Fail|StuckSending|ReleaseUnsent` tests: PASS.
+- The complete SQLite suite was attempted but interrupted by the execution environment without a verdict. A bounded run enumerated **1193** top-level SQLite tests and passed batches **1–400** (20 per batch); batch 401–420 did not complete within the session window. **This is partial evidence only, not a full SQLite suite PASS.**
+- Remaining: complete batches 401–1193, rerun race and general suites, close signed journal/fencing/finality/X.7 subsystems. No production subsystem closure claimed.
+
+## Iter2016-2017 — SQLite resumable batch verification
+
+- Iter2016: extended `scripts/verify-impl26-sqlite-batches-iter2015.sh` with `START_INDEX` (1-based) and `END_INDEX` (inclusive, 0 means all), validated bounds, and correct truncated final batches. This allows independently verifying portions of the 1,193 discovered SQLite top-level tests without repeating previously completed groups.
+- Iter2017: offline Go 1.23.2 execution passed indices 401–420 (20 tests), 421–520 (100 tests), 521–720 (200 tests). Indices 1–400 were reported PASS in the previous cut. Thus 1–720 are reported PASS across the two cuts. An additional 721–745 batch PASS was observed before the encompassing 721–1000 command timed out; the remaining 746–1193 are **not** certified. No production behavior changed in these iterations.
+- Remaining: finish 746–1193; full cross-package and race validation; journal, multiprocess fencing, finality/reorg, X.7 and E2E closure. Do not treat independently executed batches as a full-suite PASS.
+
+## Iter2018-2019 — SQLite batch verification integrity
+
+- Iter2018: `scripts/verify-impl26-sqlite-batches-iter2015.sh` now captures `go test -list` output and exit status explicitly. The previous process substitution could hide test-discovery failure and misleadingly continue with partial test names.
+- Iter2019: each completed batch prints `PASS batch START-END` only after `go test` returns success. An interrupted or timed-out batch must never be counted as passed.
+- Validation: `bash -n` PASS; batch 1 PASS; batch 2 interrupted by external execution timeout (not certified). Attempted batch 746-760 interrupted by external execution timeout (not certified). No changes to payout production logic; broad Go/race suites remain outstanding.
+
+## Iter2020-2022 — SQLite batches resumed; historical error-contract regression repaired
+
+- **Subsystem:** PhaseX SQLite persistence, unsigned sending exits (`ReleaseUnsentClaim` / `Fail`) and regression infrastructure. No new live-chain operations.
+- **Iter2020:** resumed the interrupted SQLite inventory at 746–750 with individual bounded runs. All five top-level tests PASS.
+- **Iter2021 (production compatibility fix):** running 751–950 exposed five assertions in historical `TestSendingExit1989RejectsBlobMetadata` and `TestSendingExit1990DetectsCommittedCrossHandleCorruption`: the code correctly rejected BLOB metadata, but the `validateSendingEvidence1685` error had lost the expected `evidence` substring. Restored the established diagnostic contract (`invalid sending metadata evidence storage before release`) without weakening fail-closed checks. Focused historical tests PASS.
+- **Iter2022:** reran SQLite indices 791–1193 in 20-test batches, all 403 top-level tests PASS. Indices 751–790 PASS before the initial failure. Together with earlier recorded 1–745 PASS, all 1,193 indices have now passed in **separate bounded runs**, not in one monolithic suite. A new 1–790 repeat reached 1–325 PASS before external interruption; 326 onward was not retested in that repeat. Tests are indexed from `go test -list '^Test'` (1193 tests), not subtest count.
+- **Limitations:** full monolithic SQLite suite, full cross-package `go test ./...`, full race suite, live blockchain/Wallet tests, and formal 46-case E2E acceptance remain unverified. Historical functional estimate 82% complete / 18% pending is unchanged. Do not apply this WIP cumulative patch as a certified production release.
+
+## Iter2023–2025 — Ack signed transfer metadata binding
+
+- **Iter2023 (production):** `Ack` now compares optional nonzero `From`, nonzero `To`, and non-nil `ValueWei` supplied by the caller against the cryptographically decoded signed transaction before transitioning `sending` to `sent`. Hash-only legacy acknowledgement remains supported. Contradictions fail closed with `ErrUnresolvedSignedTransaction`.
+- **Iter2024 (adversarial regression):** three independent sender, recipient and value mismatches are rejected; claim stays `sending`.
+- **Iter2025 (recovery regression):** each rejected mismatch is followed by acknowledgement with complete matching evidence; success verifies no irreversible mutation occurred during rejection.
+- **Verification:** `go test -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestAck2024|TestAck201[0-4]|TestAck200[4-8]'` PASS; corresponding `go test -race -count=1 -timeout=180s` PASS with Go 1.23.2 offline dependencies. Full general Go and race suites NOT run.
+- **Scope:** signed journal / SQLite Ack, not multiprocess fencing or chain finality. Formal E2E 0/46.
+
+
+## Iter2026 — durable SQLite batch evidence (verification infrastructure)
+
+- **Subsystem:** PhaseX SQLite regression harness; no production payout transition changed.
+- Added optional `BATCH_LOG_DIR` to `scripts/verify-impl26-sqlite-batches-iter2015.sh`. Each executed range writes a `.log`; a `.pass` marker is created only after `go test` exits successfully. Existing marker for the same range is removed before retry; failures retain logs but never mark PASS.
+- Positive test: `BATCH_SIZE=2 START_INDEX=1 END_INDEX=2` completed PASS and wrote marker. Negative test: `TEST_TIMEOUT=1ns` returned exit 1 and left only `.log`, no `.pass`. Bash syntax check PASS.
+- Discovery now lists **1194** SQLite top-level tests in this working tree; the older 1193-index coverage cannot be assumed to certify an unchanged inventory.
+- Focused Ack regression tests PASS. A broader internal Go test invocation yielded PASS in the packages reporting before SQLite exceeded the command timeout; the overall invocation did **not** finish and must not be reported PASS.
+- **Unclosed:** full SQLite suite, full Go/race suite, multiprocess fencing, finality/reorg, X.7 authority, X.1–X.7 E2E. No application recommended.
+
+## Iter2027–2028 — committed cross-handle Ack journal integrity
+
+- **Subsystem:** PhaseX signed journal, SQLite Ack and independent-connection evidence.
+- **Iter2027:** committed mutation of signed sender from a second SQLite handle fails closed; claim remains sending and Ack succeeds after repair. Existing independent-process fence/heartbeat tests also pass.
+- **Iter2028:** committed mutation of signed RLP bytes from a second handle fails closed despite unchanged stored hash and metadata; claim remains sending and Ack succeeds after repair.
+- **Verification:** targeted `go test` PASS; `go test -race -count=1 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestAck202[478]|TestFence114[45]'` PASS with Go offline dependencies.
+- **Scope:** new adversarial tests of existing production safeguards; no production Go behavior changed in this block. Full general suites, finality/reorg, X.7 and formal E2E remain open. **DO NOT APPLY**.
+
+## Iter2029–2031 — observed terminal receipt persistence hardening
+- **2029 (production + regression):** `ConfirmObservedTransaction642` rejects block/gas counters above signed SQLite INTEGER range, preserving `sent` rows; valid retry succeeds.
+- **2030 (production + regression):** `terminalObserved642` requires persisted `transactions.tx_hash` SQLite `TEXT` storage class; both confirm and revert reject ASCII-equivalent BLOB and permit repair.
+- **2031 (regression):** independent SQLite handles demonstrate committed BLOB corruption rejection and repaired receipt confirmation.
+- **Evidence:** focalized `Test(ObservedTerminal|Watcher642)` PASS and race PASS, Go 1.23.2 offline. Full suites and E2E remain pending; this is not a finality/reorg or X.7 closure.
+- **Reference:** `docs/scavium-faucet/phasex-impl26-iter2029-2031-observed-terminal-fences.md`.
+
+## Iter2032–2033 — observed terminal missing/stale receipt contract
+
+- Iter2032: `terminalObserved642` translates `sql.ErrNoRows` for absent sent transactions to the terminal public `ErrNotFound` contract, without changing state. Both confirm and revert covered.
+- Iter2033: delayed confirm/revert after a successful confirmation returns `ErrNotFound`, preserving confirmed status.
+- Focused SQLite tests and focused race tests PASS for iterations 2030–2033. Full Go/race suites and formal E2E not executed in this cut.
+
+
+## Iter2034-2036 — terminal chronology SQLite storage-class fence
+
+- Iter2034: production `validateTerminalChronology1698` requires SQLite `TEXT` for both `created_at` and `updated_at` in `requests` and `transactions`, rejecting BLOB dates before terminal state mutation. Eight observed receipt confirm/revert corruption-and-repair cases PASS.
+- Iter2035: eight legacy `ConfirmTransaction` / `FailTransaction` corruption-and-repair cases PASS.
+- Iter2036: independent SQLite handles confirm a committed BLOB timestamp is rejected and repair restores successful receipt confirmation.
+- Focused Go tests PASS; focused `go test -race` PASS. Full Go and race suites NOT run. No blockchain RPC or Wallet E2E certification.
+
+
+## Iter2037–2039 — Terminal claim storage-class fencing (finality/reorg)
+
+- **2037 (production):** `validateTerminalEvidence637` now checks SQLite `typeof` for immutable claim `id`, `amount_wei`, `created_at` (`text`) and `retry_count` (`integer`) before terminal commit. This prevents `database/sql` from silently normalizing BLOB evidence into strings or numeric values. All four terminal entrypoints share this validation.
+- **2038 (regression):** eight adversarial cases across observed/legacy confirmation/reversal and BLOB `amount_wei`/`retry_count`, checking fail-closed status and success after repair. SQLite INTEGER affinity converts numeric TEXT back into INTEGER; the regression uses BLOB to produce persistent storage-class corruption. PASS.
+- **2039 (cross-handle):** a second SQLite handle observes committed BLOB `amount_wei`, refuses receipt confirmation without changing `sent`, and succeeds after repair. PASS.
+- **Evidence:** targeted Go tests and targeted `-race` PASS, including historical 2034/2036 chronology tests. Full SQLite/general Go/race suites and real chain/Wallet E2E **not run** in this block.
+- **Scope:** PhaseX finality/reorg and SQLite terminal evidence. No formal E2E certification; do not apply until broader closure.
+
+## Iter2040-2041 — Canonical UTC chronology on terminal receipt transitions
+
+- Iter2040: terminal chronology now requires exact `formatTime(parseTime(...))` equality for request and transaction `created_at`/`updated_at`, rejecting valid but noncanonical timezone offsets before a terminal UPDATE erases the original evidence. Eight adversarial legacy ConfirmTransaction/FailTransaction cases cover reject, rollback and repair.
+- Iter2041: eight receipt-bound ConfirmObservedTransaction642/FailObservedTransaction642 cases cover the same four columns, rejection and repair.
+- Evidence: focused tests PASS; `go test -race` with iter2040/2041 and selected 2034-2039 terminal regressions PASS. Full suite, full race, X.7 and E2E remain unverified.
+
+## Iter2042-2043 — canonical resolved signed chronology at terminal receipt
+
+- Iter2042: terminal evidence now checks persisted signed journal `prepared_at` and `resolved_at` as canonical UTC, ordered and not future, inside the same SQLite transaction. Existing `strftime` metadata check alone was insufficient for canonicality or ordering.
+- Iter2043: regression verifies valid signed journal terminal acceptance, offset timestamp rejection, rollback preserving `sent`, and success after repair.
+- Focused terminal/observed/2030-2041 Go suite: PASS. Focused race suite: PASS. Iter2043 regressions: PASS. General Go/race and full E2E not certified.
+
+## Iter2044–2045 — transversal test evidence (no production modifications)
+
+Global `go test ./...` attempt exceeded the external execution timeout while SQLite was still pending; completed non-SQLite packages PASS. `go test -race` on chain/app/httpapi PASS. This is not full-suite certification. No production changes. See `phasex-impl26-iter2044-2045-transversal-verification.md`. NO APLICAR; 82% historical, 0/46 formal E2E.
+
+## Iter2046–2047 — SQLite suite bounded execution (partial)
+- Inventory 1210 SQLite tests. PASS ranges 1–540 and 541–570 via 10-test batches; **570/1210 PASS**, 640 outstanding.
+- Attempted 541–600 batch timed out at container execution limit; no PASS marker was written, so no claim of success for the entire batch.
+- Verification-only iterations; no production changes. General Go/race and full E2E remain uncertified.
+
+## Iter2048–2049 — complete bounded SQLite inventory and historical error contract
+
+- **2048 (production compatibility correction):** bounded SQLite verification exposed conflicting historical assertions in `TestDirectUnsigned1994RejectsMetadataBlob`, `TestDirectUnsigned1995CommittedMetadataCorruption` and `TestSendingExit1990DetectsCommittedCrossHandleCorruption`. The rejection message now includes both `metadata storage` and `evidence`; all fail-closed validation remains intact. The correction was checked by normal and race-targeted tests (PASS).
+- **2049 (verification):** all 1,210 tests in the current SQLite `go test -list '^Test'` inventory have successful durable PASS markers covering indices 1–1210, across 76 disjoint execution ranges. Individual groups were executed using `verify-impl26-sqlite-batches-iter2015.sh` with `-count=1` and per-batch logs. One initial 731–740 run and one 801–810 run failed before the compatibility fix; their final reruns PASS. A large 801–1050 shell invocation hit its external execution timeout after writing successful markers through 1011–1020; the remainder was separately executed to 1210.
+- **Scope:** batch inventory coverage PASS, **not** a single monolithic SQLite package test, full `go test ./...`, full race, X.7 chain integration, or E2E certification. The earlier 82% functional estimate remains unchanged; NO APLICAR until remaining acceptance and subsystem closure.
+
+
+## Iter2050–2052 — watcher RPC receipt signed SQLite bounds
+
+- Iter2050: reject out-of-range block number and gas usage at the RPC boundary, for both receipt statuses and before confirmation-depth short-circuit; eight adversarial scenarios.
+- Iter2051: recheck receipt gas overflow must fail closed after an initially valid receipt.
+- Iter2052: preserve valid `math.MaxInt64` boundary; reject `math.MaxInt64+1`.
+- Evidence: full `internal/chain` package PASS, focused `-race` PASS; see `phasex-impl26-iter2050-2052-watcher-signed-receipt-bounds.md`.
+- No full Go/race or E2E acceptance; WIP, NO APLICAR.
+
+## Iter2053–2054 — watcher cumulative-gas evidence consistency
+
+- **Iter2053:** `watcher.go` rejects nonzero `CumulativeGasUsed < GasUsed` before confirmation-depth shortcuts; both successful and reverted receipts are fail-closed. Added four adversarial status/depth scenarios.
+- **Iter2054:** independent second-RPC-read contradiction regression for both statuses; no terminal transition.
+- **Validation:** complete `internal/chain` suite PASS; focused 2050–2054 race PASS. Other suites not rerun in this cut.
+- **Status:** WIP / NO APLICAR; no E2E certification claimed. See `phasex-impl26-iter2053-2054-watcher-cumulative-gas.md`.
+
+## Iter2055–2058 — watcher receipt event provenance and package race
+
+- **2055 (production):** fail closed when a receipt log explicitly contradicts the enclosing receipt's transaction hash, block hash, block number, or transaction index. This guards against consistently false RPC evidence across both observations; zero-valued omitted log metadata remains tolerated for compatibility.
+- **2055:** eight status/field adversarial scenarios PASS; historical 684 event comparator regressions PASS.
+- **2056:** eight second-RPC-read contradiction scenarios PASS; no terminal transition.
+- **2057:** matching populated log placement remains valid for successful and reverted receipts PASS.
+- **2058:** complete `internal/chain` suite PASS and complete package `-race` PASS under Go 1.23.2 offline.
+- **Scope:** no full SQLite rerun after 2049, no full `go test ./...` or full race, no E2E certification. See `phasex-impl26-iter2055-2058-watcher-log-provenance.md`. **WIP / NO APLICAR**.
+
+
+## Iter2059–2061 — watcher event index monotonicity and non-SQLite suite
+
+- Iter2059: watcher validates populated log indices are strictly increasing; duplicate/descending RPC events fail closed before terminal state changes, with success/revert and legacy-zero compatibility tests.
+- Iter2060: second RPC receipt read also rejects duplicate/descending indices; `go test -race ./cmd/scavium-faucet/internal/chain` PASS.
+- Iter2061: non-SQLite Go package suite PASS (all packages except `internal/store/sqlite`). SQLite 1210/1210 historical batch PASS is from iter2049, not rerun. No real chain/wallet E2E, no formal 46-case certification.
+- Differential cumulative ZIP from baseline iter1955. **NO APLICAR** pending broader acceptance.
+
+
+## Iter2062–2063 — chain/faucet integration and bounded race verification
+
+- Iter2062: complete chain and faucet package tests PASS with offline Go cache.
+- Iter2063: chain race PASS in combined execution; combined run timed out before remaining packages completed; selected faucet parity race PASS.
+- No production code modifications in this block. No broad race PASS claim.
+- Evidence: `docs/scavium-faucet/phasex-impl26-iter2062-2063-verification.md`.
+
+
+## Iter2064–2066 — watcher RPC gas-price signedness and chain/faucet race
+
+- **2064 (production):** reject negative `EffectiveGasPrice` and `BlobGasPrice` in `validateReceiptEvidence676` before confirmation-depth shortcuts or terminal persistence, for both successful and reverted receipts. Four adversarial tests PASS.
+- **2065:** independently validate the second RPC receipt read, rejecting negative gas-price evidence even when the first receipt was valid. Four adversarial tests PASS.
+- **2066:** full `internal/chain` and `internal/faucet` package suites with `-race` PASS using offline Go 1.23.2 dependencies. No complete SQLite rerun after iter2049, no full repository race, no real blockchain/Wallet E2E.
+- Differential ZIP remains cumulative from iter1955. **WIP / NO APLICAR**.
+
+
+## Iter2067–2070 — watcher RPC gas-price uint256 range and cross-package verification
+
+- **Iter2067 (production):** `validateReceiptEvidence676` rejects `EffectiveGasPrice` or `BlobGasPrice` whose `big.Int.BitLen()` exceeds 256. Existing negative-value rejection remains intact. Both receipt reads are validated before terminal persistence, including receipts below confirmation depth.
+- **Iter2067 tests:** four adversarial first-read cases (successful/reverted × effective/blob gas price), each with a 2^256 value and no terminal write; PASS.
+- **Iter2068 tests:** four second-read adversarial cases with a valid first receipt and a 2^256 gas price in the second; no terminal write; PASS.
+- **Iter2069 tests:** sixteen direct boundary cases covering `2^256-1` accepted and `2^256` rejected for both gas-price fields and both receipt statuses; PASS.
+- **Iter2070 verification:** full `internal/chain` package PASS; `go test -race` on complete `internal/chain` and `internal/faucet` PASS; all non-SQLite Go packages PASS. The SQLite full suite and full-repository race were not repeated in this cut.
+- **Safety:** fail closed on impossible EVM RPC quantities; no change to valid uint256 values, terminal store contracts or signed-journal transitions.
+- **Application decision:** WIP / NO APLICAR until broader acceptance of finality/reorg, multiprocess fencing, X.7 and integration.
+
+## Iter2071-2073 — Post-state compatibility gate and offline chain/faucet verification
+
+- Iter2071: proposed a 32-byte-only `Receipt.PostState` check; isolated regression PASS but full `internal/chain` suite exposed historical recovery/alias fixture regressions. Candidate **reverted**, no production code shipped.
+- Iter2072: full `internal/chain` and `internal/faucet` suites PASS after rollback; both complete package race suites PASS.
+- Iter2073: new explicit legacy post-state compatibility test and offline normal/race verification script; four suite invocations PASS. See `phasex-impl26-iter2071-2073-compatibility-gate.md`.
+- Formal acceptance unchanged: no complete SQLite rerun for this cut; no X.1-X.7 E2E certification. **NO APLICAR**.
+
+
+## Iter2074-2076 - Fail-fast receipt-bound watcher store authority
+
+- Iter2074: the production `RequireReceiptFence642` configuration now checks the required `domain.ReceiptBoundWatcherStore642` capability at `Run` startup and at direct `watchReceipts` entry, before querying pending inventory or RPC. A missing hash-bound terminal API fails closed immediately instead of only when a mined receipt is finalized. The legacy non-required watcher remains compatible.
+- Iter2075: positive regression proves a store implementing both hash-bound terminal methods remains accepted; negative regression covers both startup and direct polling with a legacy store.
+- Iter2076: full `internal/chain` and `internal/faucet` suites PASS, both normal and `-race`, with offline Go module cache. No live blockchain or wallet integration was executed.
+- Acceptance: localized production hardening and tests, not full X.7, finality/reorg, multiprocess fencing, or E2E certification. Do not apply cumulative ZIP yet.
+
+## Iter2077–2080 — watcher pre-read live ownership fencing
+
+Production: pending and stuck watcher inventory reads now fail closed on cancelled context or revoked live ownership before calling the store. Regression iter2079: four spy-store cases PASS, no reads after revocation/cancellation. Full chain PASS, chain+faucet race PASS, all non-SQLite Go packages PASS (iter2080). No full SQLite/race-general certification. See `phasex-impl26-iter2077-2080-ownership-preflight.md`. **NO APLICAR**.
+
+## Iteraciones 2081–2084 — watcher: revocación durante RPC
+
+- 2081: revalidación del guard después de BlockNumber y antes de comenzar a consultar recibos.
+- 2082: revalidación del guard después de cada TransactionReceipt y antes de continuar con inspección canónica.
+- 2083: pruebas adversariales de revocación durante ambos RPC; PASS.
+- 2084: suite completa chain PASS; race completo chain/faucet PASS.
+- Corte: sin certificación de multiproceso integral, X.7 o E2E; SQLite y race global no ejecutados en este bloque. **NO APLICAR**.
+
+
+### Iter2085-2088 — Canonical RPC ownership fencing (2026-11-23)
+
+- Iter2085: verify live ownership after first canonical header RPC before second receipt RPC.
+- Iter2086: verify live ownership after second receipt RPC before canonical header recheck.
+- Iter2087: verify live ownership after second canonical header RPC before fresh-head RPC.
+- Iter2088: regression test for all three revocation points; full `internal/chain` and `internal/faucet` normal and race suites PASS.
+- This is not full multiprocess or E2E certification. No SQLite-wide suite run in this block.
+
+### Iteration 2089 — SQLite full regression, not functional closure
+
+After applying cumulative 1956–2088 to the 1955 baseline, all 1,210 discovered
+SQLite tests passed in independent batches. The initial 601–700 run exceeded
+the execution wall limit; 601–650 and 651–700 were rerun and both passed.
+Added a reproducible small-batch runner and verification report. No new
+production change, no E2E certification, and no change to the 82% estimate.
+
+### Iter2090–2093 — Revocation during RPC error outcomes
+
+- 2090: receipt RPC ownership guard now runs before handling NotFound, transport errors and nil receipt; avoids silent healthy completion after lease revocation.
+- 2091: fresh-head RPC ownership guard now runs before handling errors or changed confirmation depth.
+- 2092: three new adversarial receipt-outcome scenarios PASS.
+- 2093: complete chain/faucet normal and race suites PASS; ZIP cumulative CRC PASS.
+- Remaining: multiprocess persistent fencing acceptance, signed journal/Ack, finality/reorg, on-chain authority X.7, SQLite/in-memory parity, X.1–X.7 E2E (0/46). No broad certification; **NO APLICAR**.
+
+
+### Iter2094-2098 — Ownership post-store y transiciones terminales
+
+- Iter2094: `watchReceipts` y `reconcileStuck` verifican ownership después de `ListPendingTransactions` y `ListStuckSending` incluso cuando la lectura falla; evita ocultar la revocación detrás de un error ordinario de persistencia. Cuatro escenarios nuevos PASS.
+- Iter2095: `confirmObserved642` y `failObserved642` verifican contexto y ownership antes y después de la operación terminal. El CAS hash-bound durable sigue siendo la autoridad definitiva; el control post-write impide informar un ciclo sano después de perder el lease. Cuatro escenarios de store legado PASS.
+- Iter2096: cuatro escenarios adicionales sobre `ReceiptBoundWatcherStore642` de producción PASS.
+- Iter2097: suites `chain` y `faucet` completas, normales y race PASS; suite transversal sin SQLite PASS.
+- Iter2098: regresiones SQLite focalizadas cross-handle, lease y recuperación PASS. No se ejecutó SQLite completo en este bloque; la última ejecución integral documentada fue iter2089 (1210/1210 PASS).
+- Pendiente: E2E formal X.1-X.7 (0/46), aceptación integral de autoridad X.7, finality/reorg, journal firmado/Ack, recuperación multiproceso y paridad SQLite/in-memory. Porcentaje histórico 82%, sin incremento por controles focalizados. NO APLICAR.
+
+### Iter2099-2100 — Initial head RPC ownership fencing
+
+- Iter2099: `watchReceipts` now revalidates live ownership immediately after its initial `BlockNumber` RPC, regardless of whether that RPC succeeds or returns an error. This prevents an ordinary transport error from masking lease revocation and stops further receipt queries after a revoked lease. Regression `TestWatcher2099InitialHeadRevocation` covers success/error with zero subsequent receipt calls; PASS.
+- Iter2100: complete `internal/chain` and `internal/faucet` normal and race suites PASS using offline Go module cache. No SQLite full suite or formal E2E executed in this block.
+- This is one productive fencing correction, not a multiprocess acceptance closure. Remaining: multiprocess persistent fencing, signed journal/Ack, finality/reorg, X.7 on-chain authority, SQLite/in-memory parity, X.1-X.7 E2E 0/46. Historical estimate 82%; NO APLICAR.
+
+
+## Iterations 2101–2103 — acceptance probes (not production closure)
+Selected SQLite cross-process/recovery and X.7 authority regression suites PASS against cumulative 2100. Added offline acceptance script and documentary report. No production changes; no new formal E2E certifications. Historical 82% estimate unchanged.
+
+## Iterations 2104–2105 — signed journal restart regression
+
+New cross-restart SQLite integration regression checks durable signed-journal exclusion after closing and reopening a DB handle. Historical competing-handle tests and new regression PASS with `-race`; full chain and faucet normal package suites PASS. Added reproducible offline script and report. No production modifications or new E2E certifications. 82% historical estimate, 0/46 E2E; NO APLICAR.
+
+### Iterations 2106–2107 — Cross-handle SQLite Ack / reconciliation fencing
+
+- 2106: added integration regression confirming a foreign live reconciliation lease rejects `Ack` without mutating `sending` or resolving the signed journal; after release, acknowledgement commits both state changes. PASS.
+- 2107: added successor-lease handover regression: stale token cannot release successor and cannot permit `Ack` until successor releases. Both tests PASS normally and with `-race`.
+- Reproducible offline script: `scripts/verify-impl26-iter2107-ack-fence.sh`.
+- Scope: tests/documentation only; no production change; no E2E certification or change to historical 82% estimate. NO APLICAR.
+
+### Iterations 2108–2109 — independent-process Ack ownership acceptance
+
+- 2108: new real OS-subprocess integration regression: child acquires SQLite reconciliation lease; parent `Ack` must fail without mutating sending claim or signed journal; after child releases, Ack must atomically resolve both. Focused test PASS.
+- 2109: combined cross-process and cross-handle lease/Ack tests PASS with `-race`. Added offline reproduction script `scripts/verify-impl26-iter2109-process-ack.sh`.
+- This is integration test coverage, **not a production code modification** or complete multi-process certification. Formal E2E remains 0/46, historical functional estimate 82%, NO APLICAR.
+
+
+### Iter2110-2111 — Crash-to-expiry signed Ack acceptance (offline)
+
+A real subprocess acquires a reconciliation lease and exits without release. Signed Ack is rejected while the crashed lease is live, the signed journal remains unresolved, a successor can acquire only after expiry, Ack is rejected while the successor owns the lease, and succeeds atomically after its release. New test: `ack_crash_expiry_iter2110_test.go`. Script: `scripts/verify-impl26-iter2111-crash-ack.sh`. Targeted normal and race suites PASS. This is integration evidence, not E2E certification or production code change.
+
+### Iter2112–2114 — Signed Ack restart replay and concurrent SQLite handles
+
+- Iter2112: new regression confirms that reopening the SQLite database cannot replay an already committed signed Ack or duplicate its transaction row. PASS.
+- Iter2113: new concurrent two-handle Ack regression verifies exactly one commit and durable journal consistency. PASS, ten repetitions.
+- Iter2114: focused SQLite race PASS; complete chain and faucet package tests PASS (non-race). Offline verification script and detailed handoff added.
+- Scope: test-only; no new production change or E2E certification. Full SQLite and repository-wide race not rerun. Decision: NO APLICAR; functional estimate remains 82% pending 18%, formal E2E 0/46.
+
+## Iterations 2115–2117 — successor Ack / replay integration
+
+- 2115: added cross-handle successor lease and reopened replay regression, preserving a single resolved signed journal and transaction.
+- 2116: selected SQLite Ack tests passed 3x normally and 3x with race; complete chain and faucet packages passed normally. Offline verification script added and executed.
+- 2117: cumulative differential packaged; no production change and no formal E2E certification. Functional progress estimate unchanged at 82%; NO APLICAR.
+
+
+### Iter2118–2120 — Watcher nil-context fail-closed and cross-package regression (2026-11-23)
+
+- Iter2118: `Run`, `watchReceipts`, `reconcileStuck`, `confirmObserved642`, and `failObserved642` reject nil contexts before any store/RPC operation. This prevents a nil-context panic and keeps invalid execution inputs fail-closed. Five subtests PASS.
+- Iter2119: complete `internal/chain` and `internal/faucet` suites PASS normally and with `-race`; all non-SQLite Go packages PASS.
+- Iter2120: selected SQLite tests for successor concurrency, SIGKILL/reorg, signed journal and recovery PASS; selected SQLite race PASS. Full SQLite suite and whole-repository race NOT executed.
+- Scope: one production hardening change plus tests and offline verification. No X.7/finality subsystem declared complete; E2E 0/46, historical progress 82%.
+
+### Iteraciones 2121–2123 — watcher guard y dependencias (2026-11-23)
+- `verifySafety612` revalida cancelación antes/después del guard de ownership, incluso si el callback retorna nil.
+- `Run` y las entradas directas de polling rechazan interfaces nil y typed-nil de store/chain.
+- Regresiones nuevas en `watcher_guard_dependencies_iter2121_test.go`.
+- Suites completas `internal/chain` y `internal/faucet` normales y `-race`: PASS.
+- `go test ./...` iniciado, no finalizado dentro del tiempo disponible; NO certificado.
+- Sin certificación formal E2E adicional; 82% histórico / 18% pendiente. NO APLICAR.
+
+## Iteraciones 2124–2126 — terminal watcher: nil / typed-nil
+- 2124: `confirmObserved642` y `failObserved642` ahora rechazan stores ausentes o typed-nil antes del despacho; cambio productivo fail-closed.
+- 2125: pruebas de confirmación y fallo para nil y typed-nil, PASS.
+- 2126: chain y faucet completos normales y race PASS; todos los paquetes excepto SQLite PASS sin race. No se ejecutó SQLite completo ni race general.
+- Alcance: robustez de terminales, no certificación finality/reorg ni X.7; progreso histórico 82%; E2E 0/46; NO APLICAR.
+
+### Iter2127 — Nil watcher receiver fail-closed
+
+- `Run`, `watchReceipts`, `reconcileStuck`: reject nil receiver before accessing dependencies.
+- New regression covers five watcher entrypoints; `internal/chain` PASS, `internal/chain` + `internal/faucet` race PASS.
+- SQLite targeted test attempt timed out; no SQLite suite claim. This is a limited defensive fix, not finality/reorg or X.7 acceptance. WIP / NO APLICAR.
+
+### Iterations 2128–2130 — direct watcher authority and receipt-fence preflight
+- 2128: `verifySafety612` now rejects nil watcher receiver before dereference.
+- 2129: `requireReceiptStore2074` now rejects nil watcher receiver and nil/typed-nil store before accepting receipt-bound persistence contract; regression tests added.
+- 2130: complete chain and faucet race suites PASS; all Go packages except SQLite PASS. SQLite complete suite and full repository race NOT executed. No E2E certification; historical estimate 82% remains unchanged.
+- Cumulative WIP ZIP 1956–2130. Do not apply yet; integrated finality/reorg and X.7 acceptance remain pending.
+
+## Iterations 2131–2133 — watcher pending inventory live fence
+- **2131 (production):** `watchReceipts` checks `verifySafety612(ctx)` for each pending inventory row during validation, preventing validation of a fetched batch from continuing after lease revocation or cancellation.
+- **2132 (tests):** added deterministic lease-revocation and context-cancellation regressions during inventory traversal. Targeted normal and race tests PASS.
+- **2133 (verification):** complete `internal/chain` and `internal/faucet` tests PASS normal and `-race`; script and detailed handoff documented. Full SQLite and full-repo suites not run. No new formal E2E certification; 82% historical estimate unchanged. Differential cumulative ZIP from 1955, **NO APLICAR**.
+
+
+### Iter2134–2136 — stuck inventory ownership validation
+- Production: `reconcileStuck` rechecks live ownership for every fetched row before validation.
+- Regression: revocation and context cancellation during row validation PASS.
+- Verification: `internal/chain` and `internal/faucet` full packages PASS; selected inventory-fence tests PASS with `-race`.
+- NOT RUN: full SQLite, global tests and global race. No new E2E certified (0/46). Estimate 82%, pending 18%. NO APLICAR.
