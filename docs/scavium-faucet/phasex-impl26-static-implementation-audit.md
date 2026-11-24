@@ -8254,3 +8254,12 @@ Base aplicada: 2242. Implementación 26 sin cambios de numeración de implementa
 - 2402: se amplio `scripts/verify-impl26-iter2400-sqlite-partition.py` con `--match` (regex sobre nombres enumerados) y `--list-only` (inspeccion de grupos sin ejecutar), preservando limites de tiempo, logs y compatibilidad anterior. Tres pruebas `TestFence1144/1145` aisladas con timeout de 35s PASS.
 - 2403: dos pruebas `TestFence1146/1147` aisladas con timeout de 35s PASS. No se modifico produccion: el timeout se explica parcialmente por esperas de lease legitimas, pero no se certifica todo el grupo 06 ni las 1362 pruebas.
 - Pendientes: completar los restantes casos del grupo 06 con presupuestos apropiados y particion exhaustiva; aceptacion X.1-X.7. NO APLICAR; 82%/18% estimacion historica no certificada.
+
+
+## Iteracion 2404 - estabilizacion del fixture recovery905 bajo -race
+
+- Evidencia del usuario con ZIP 2403 aplicado: inventario 2136 PASS; acceptance 2120 PASS; 1362 pruebas SQLite principales distribuidas en 55 grupos PASS; acceptance normal 30 paquetes / 4590 tests y subtests PASS; `go test -count=1 -timeout=1800s ./...` PASS.
+- `go test -race -count=1 -timeout=1800s ./...` fallo en `TestRecovery905RestartedUnknownReorgAndCanonicalResolution/provider-outage`: `reconciliation fence stale, expired or corrupt`; el ejecutor reanudable quedo con evidencia incompleta en el paquete SQLite race.
+- 2404: la prueba de recuperacion canonica usaba LeaseTTL=15s aunque no pretende verificar expiracion. Se aumenta SOLO el TTL del fixture a 90s, conservando vencimiento finito y sin tocar las verificaciones productivas de lease, generacion, renovacion ni liberacion. Bajo carga de -race el tiempo de inventario/observaciones puede agotar un TTL demasiado corto; esto es una mitigacion de fragilidad del test, no una demostracion de causa unica del fallo.
+- Validacion local: `go test -race -count=1 -timeout=240s ... -run ^TestRecovery905RestartedUnknownReorgAndCanonicalResolution$` PASS; repeticion `-race -count=10` PASS; regresiones focalizadas recovery/reconciliation con `-race` PASS. No se ejecuto localmente toda la suite SQLite race (la ejecucion del usuario tardo 1141s).
+- Recomendar aplicar este parche sobre 2403 y reejecutar `go test -race -count=1 -timeout=1800s ./...`; si falla, conservar JSONL y stack para investigar perdida de lease o contencion real. Mantener pendiente acceptance X.1-X.7 y certificacion integral.

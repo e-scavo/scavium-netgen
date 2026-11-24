@@ -50,7 +50,12 @@ func TestRecovery905RestartedUnknownReorgAndCanonicalResolution(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer handle.Close()
-			run := handle.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: scenario.rpc, MinConfirmations: 3, Owner: "matrix-905-" + scenario.name, LeaseTTL: 15 * time.Second, MaxClaims: 1})
+			// Iter2404: this test exercises canonical recovery, not lease expiry. Under
+			// full-suite -race instrumentation and concurrent package execution, the
+			// initial inventory and RPC stages may take longer than the former
+			// 15-second fixture TTL. Give the test a generous finite lease while
+			// retaining production expiry, fencing and renewal checks unchanged.
+			run := handle.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: scenario.rpc, MinConfirmations: 3, Owner: "matrix-905-" + scenario.name, LeaseTTL: 90 * time.Second, MaxClaims: 1})
 			err = run(ctx)
 			if scenario.accept && err != nil {
 				t.Fatalf("canonical recovery: %v", err)
