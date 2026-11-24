@@ -64,6 +64,21 @@ func validUnownedFence918(owner, expiry string) bool {
 	return expiry == "1970-01-01T00:00:00Z"
 }
 
+// verifyFenceWrite2244 checks the actual row after UPDATE, including any
+// effects of SQLite triggers, in the same transaction. RowsAffected alone
+// only describes the outer statement and cannot prove durable authority.
+func verifyFenceWrite2244(ctx context.Context, tx *sql.Tx, generation int64, owner, expiry string) error {
+	var g int64
+	var o, e, gt, ot, et string
+	if err := tx.QueryRowContext(ctx, `SELECT generation,owner,expires_at,typeof(generation),typeof(owner),typeof(expires_at) FROM reconciliation_fence WHERE id=1`).Scan(&g, &o, &e, &gt, &ot, &et); err != nil {
+		return fmt.Errorf("verify reconciliation fence write: %w", err)
+	}
+	if g != generation || o != owner || e != expiry || gt != "integer" || ot != "text" || et != "text" {
+		return errors.New("reconciliation fence write postcondition mismatch")
+	}
+	return nil
+}
+
 // AcquireReconciliationFence atomically obtains or replaces an expired lease.
 // A live lease, even one owned by the same caller, cannot be acquired again:
 // use RenewReconciliationFence with the exact token instead.
@@ -128,6 +143,9 @@ func (s *Store) acquireReconciliationFenceOnce1851(ctx context.Context, owner st
 	rows, err := result.RowsAffected()
 	if err != nil || rows != 1 {
 		return nil, errors.New("reconciliation fence concurrently changed")
+	}
+	if err := verifyFenceWrite2244(ctx, tx, generation+1, owner, expires.Format(time.RFC3339Nano)); err != nil {
+		return nil, err
 	}
 	// Iter795: a transaction may wait for a competing SQLite writer after
 	// computing its expiry. Never commit a lease already expired at commit time.
@@ -200,6 +218,9 @@ func (s *Store) renewReconciliationFenceOnce1854(ctx context.Context, token Reco
 	if err != nil || n != 1 {
 		return nil, errors.New("reconciliation fence concurrently changed")
 	}
+	if err := verifyFenceWrite2244(ctx, tx, generation, owner, nextExpiry.Format(time.RFC3339Nano)); err != nil {
+		return nil, err
+	}
 	// Iter795: waiting on a writer lock can consume the remaining lease.
 	// Roll back rather than resurrect an owner whose lease has already
 	// expired while the renewal transaction was in flight.
@@ -256,6 +277,9 @@ func (s *Store) releaseReconciliationFenceOnce1855(ctx context.Context, token Re
 	n, err := result.RowsAffected()
 	if err != nil || n != 1 {
 		return errors.New("reconciliation fence concurrently changed")
+	}
+	if err := verifyFenceWrite2244(ctx, tx, generation, "", "1970-01-01T00:00:00Z"); err != nil {
+		return err
 	}
 	// Iter797: release is not permitted to acknowledge an already expired
 	// lease after waiting for SQLite writer contention. The update must roll

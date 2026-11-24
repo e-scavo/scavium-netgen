@@ -1513,7 +1513,14 @@ func (s *Store) ListAdminAudit(ctx context.Context, limit int) ([]domain.AdminAu
 	}
 	defer rows.Close()
 
-	entries := make([]domain.AdminAuditEntry, 0, limit)
+	// Iter2371: the caller controls LIMIT, but must not control the size of
+	// an eager allocation. MaxInt used to panic before rows were scanned.
+	// Grow on demand while retaining the requested SQL page semantics.
+	initialCapacity := limit
+	if initialCapacity > 128 {
+		initialCapacity = 128
+	}
+	entries := make([]domain.AdminAuditEntry, 0, initialCapacity)
 	for rows.Next() {
 		var entry domain.AdminAuditEntry
 		if err := rows.Scan(&entry.Action, &entry.Actor, &entry.Target, &entry.Detail, &entry.CreatedAt); err != nil {
@@ -2459,6 +2466,16 @@ func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
 // Ack transitions a claim from 'sending' to 'sent' and persists the transaction
 // record when tx contains a non-zero hash.  Both writes happen in a single
 // database transaction.
+// Private checkpoint used only by integration tests to pause a real Ack
+// between its SQL writes and commit. It is not exposed to external callers.
+type ackWriteCheckpointKey2304 struct{}
+
+func ackWriteCheckpoint2304(ctx context.Context, step string) {
+	if hook, ok := ctx.Value(ackWriteCheckpointKey2304{}).(func(string)); ok {
+		hook(step)
+	}
+}
+
 func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) error {
 	// Iter481: acknowledgement is a payout mutation. Never race an operator's
 	// canonical reconciliation lease or dereference an invalid store/context.
@@ -2480,6 +2497,41 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 	defer dbTx.Rollback() //nolint:errcheck
 	if err := rejectLiveReconciliationFence356(ctx, dbTx); err != nil {
 		return err
+	}
+
+	// Iter2281: Ack must preserve every sibling signed journal entry, not only
+	// its own resolved_at. An AFTER INSERT/UPDATE trigger can corrupt a prior
+	// payout without affecting the exact local witnesses below.
+	journalSnapshotBefore2281, err := snapshotObservationJournal2255(ctx, dbTx)
+	if err != nil {
+		return fmt.Errorf("snapshot signed journal before ack: %w", err)
+	}
+
+	// Iter2283: freeze all requests, including siblings without signed journal.
+	// Ack may only change its own status and updated_at; triggers must not
+	// silently modify other payout reservations or accounting evidence.
+	claimsBefore2283, err := snapshotAllObservationClaims2256(ctx, dbTx)
+	if err != nil {
+		return fmt.Errorf("snapshot requests before ack: %w", err)
+	}
+
+	// Iter2286: a trigger may forge reconciliation authority while Ack
+	// writes a transaction. Preserve the exact lease row and SQLite types.
+	fenceBefore2286, err := snapshotObservationFence2264(ctx, dbTx)
+	if err != nil {
+		return fmt.Errorf("snapshot reconciliation fence before ack: %w", err)
+	}
+
+	// Iter2285: Ack must not silently rewrite, remove or inject RPC
+	// reconciliation observations through a transaction trigger.
+	observationsBefore2285, err := snapshotObservationHistory2252(ctx, dbTx, int64(^uint64(0)>>1))
+	if err != nil {
+		return fmt.Errorf("snapshot observations before ack: %w", err)
+	}
+
+	transactionsBefore2284, err := snapshotAckTransactions2284(ctx, dbTx)
+	if err != nil {
+		return fmt.Errorf("snapshot transactions before ack: %w", err)
 	}
 
 	// Iter482: any signed history (including resolved rows) binds the claim
@@ -2574,6 +2626,7 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 	if n == 0 {
 		return ErrNotFound
 	}
+	ackWriteCheckpoint2304(ctx, "request")
 
 	// Iter1731: validate the supplied chain evidence before persisting a sent
 	// transaction. A negative amount cannot represent an EVM transfer, and
@@ -2679,6 +2732,7 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 		if insertedRows != 1 {
 			return fmt.Errorf("ack transaction insert did not persist exactly one row")
 		}
+		ackWriteCheckpoint2304(ctx, "transaction")
 	}
 
 	// Only a successful claim acknowledgement resolves a prepared attempt.
@@ -2702,30 +2756,97 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 	if errors.Is(journalErr, sql.ErrNoRows) && resolvedRows != 0 {
 		return fmt.Errorf("%w: unexpected signed journal resolution", ErrUnresolvedSignedTransaction)
 	}
+	ackWriteCheckpoint2304(ctx, "journal")
 	// Iter2201-2202: RowsAffected reports statements executed, not the
 	// durable postcondition. An AFTER trigger can delete the inserted payment
 	// row or restore resolved_at after a successful UPDATE. Verify both
 	// witnesses in this write transaction before making Ack irreversible.
 	if tx.Hash != (common.Hash{}) {
+		// Iter2275: a case-insensitive count is not an exact durable witness.
+		// AFTER INSERT triggers may change the hash spelling or its SQLite
+		// physical type while lower(tx_hash) still matches. Require the exact
+		// canonical bytes and TEXT storage before committing the payout.
 		var persisted int
-		if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE request_id=? AND lower(tx_hash)=lower(?)`, claimID, tx.Hash.Hex()).Scan(&persisted); err != nil {
-			return fmt.Errorf("verify ack transaction persistence: %w", err)
+		if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE request_id=? AND tx_hash=? AND typeof(tx_hash)='text'`, claimID, tx.Hash.Hex()).Scan(&persisted); err != nil {
+			return fmt.Errorf("verify exact ack transaction persistence: %w", err)
 		}
 		if persisted != 1 {
-			return fmt.Errorf("ack transaction postcondition not persisted for claim %q", claimID)
+			return fmt.Errorf("ack transaction postcondition not persisted exactly for claim %q", claimID)
+		}
+		// Iter2277: the hash witness alone is insufficient: an AFTER INSERT
+		// trigger may rewrite the destination while preserving that hash.
+		// Compare canonical recipient bytes and physical storage in the same
+		// transaction before committing sent status and journal resolution.
+		var recipient, recipientType string
+		if err := dbTx.QueryRowContext(ctx, `SELECT to_address,typeof(to_address) FROM transactions WHERE request_id=?`, claimID).Scan(&recipient, &recipientType); err != nil {
+			return fmt.Errorf("verify ack transaction recipient: %w", err)
+		}
+		if recipientType != "text" || recipient != tx.To.Hex() {
+			return fmt.Errorf("ack transaction recipient changed during persistence for claim %q", claimID)
+		}
+	}
+	// Iter2278: hash and recipient are not the complete durable transaction.
+	// An AFTER INSERT trigger can alter sender, token, amount, status, chain
+	// counters or timestamps without changing either earlier witness. Compare
+	// all persisted fields against the exact INSERT arguments and SQLite types
+	// inside this same write transaction. hex(CAST(... AS BLOB)) preserves
+	// embedded NUL bytes that SQLite quote() would silently truncate.
+	if tx.Hash != (common.Hash{}) {
+		valueWei := "0"
+		if tx.ValueWei != nil {
+			valueWei = tx.ValueWei.String()
+		}
+		var exactRows int
+		err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE request_id=?
+			AND typeof(request_id)='text' AND tx_hash=? AND typeof(tx_hash)='text'
+			AND typeof(from_address)='text' AND from_address=?
+			AND typeof(to_address)='text' AND to_address=?
+			AND typeof(token_id)='text' AND hex(CAST(token_id AS BLOB))=hex(CAST(? AS BLOB))
+			AND typeof(token_symbol)='text' AND hex(CAST(token_symbol AS BLOB))=hex(CAST(? AS BLOB))
+			AND typeof(token_type)='text' AND token_type=?
+			AND typeof(token_address)='text' AND token_address=?
+			AND typeof(token_decimals)='integer' AND token_decimals=?
+			AND typeof(value_wei)='text' AND value_wei=?
+			AND typeof(status)='text' AND status=?
+			AND typeof(block_number)='integer' AND block_number=?
+			AND typeof(gas_used)='integer' AND gas_used=?
+			AND typeof(created_at)='text' AND created_at=?
+			AND typeof(updated_at)='text' AND updated_at=?`,
+			claimID, tx.Hash.Hex(), tx.From.Hex(), tx.To.Hex(), tx.TokenID,
+			tx.TokenSymbol, string(tx.TokenType), tokenAddressHex(tx.TokenAddress),
+			tx.TokenDecimals, valueWei, string(tx.Status), tx.BlockNumber,
+			tx.GasUsed, formatTime(tx.CreatedAt), formatTime(tx.UpdatedAt)).Scan(&exactRows)
+		if err != nil {
+			return fmt.Errorf("verify complete ack transaction witness: %w", err)
+		}
+		if exactRows != 1 {
+			return fmt.Errorf("ack transaction witness changed during persistence for claim %q", claimID)
 		}
 	}
 	// Iter2203: a trigger can also revert the request status after the
 	// UPDATE reports one affected row. Never resolve a signed payment while
 	// its claim remains sending or changes to an unrelated status.
-	var finalStatus string
-	if err := dbTx.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, claimID).Scan(&finalStatus); err != nil {
+	var finalStatus, finalStatusType string
+	if err := dbTx.QueryRowContext(ctx, `SELECT status,typeof(status) FROM requests WHERE id=?`, claimID).Scan(&finalStatus, &finalStatusType); err != nil {
 		return fmt.Errorf("verify ack request status: %w", err)
 	}
-	if finalStatus != string(domain.ClaimStatusSent) {
-		return fmt.Errorf("ack request status postcondition not persisted for claim %q", claimID)
+	// Iter2276: database/sql may coerce a BLOB status into Go string.
+	// Its bytes alone cannot authorize a committed payout transition.
+	if finalStatusType != "text" || finalStatus != string(domain.ClaimStatusSent) {
+		return fmt.Errorf("ack request status postcondition not persisted exactly for claim %q", claimID)
 	}
 	if journalErr == nil {
+		// Iter2272: a non-NULL resolved_at is not sufficient proof that the
+		// acknowledgement's exact UTC instant survived an AFTER UPDATE trigger.
+		// Compare both persisted bytes and SQLite physical storage type before
+		// committing the irreversible sending -> sent transition.
+		var durableResolution, durableResolutionType string
+		if err := dbTx.QueryRowContext(ctx, `SELECT resolved_at, typeof(resolved_at) FROM signed_transaction_attempts WHERE claim_id=?`, claimID).Scan(&durableResolution, &durableResolutionType); err != nil {
+			return fmt.Errorf("verify exact ack journal resolution: %w", err)
+		}
+		if durableResolutionType != "text" || durableResolution != now {
+			return fmt.Errorf("%w: signed journal resolution changed during ack", ErrUnresolvedSignedTransaction)
+		}
 		var pending int
 		if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL`, claimID).Scan(&pending); err != nil {
 			return fmt.Errorf("verify ack journal resolution: %w", err)
@@ -2734,6 +2855,80 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 			return fmt.Errorf("%w: signed journal remains unresolved after ack", ErrUnresolvedSignedTransaction)
 		}
 	}
+	// Iter2281: only the current claim's resolution timestamp may change.
+	// Compare all other typed journal fields and all sibling rows exactly.
+	journalSnapshotAfter2281, err := snapshotObservationJournal2255(ctx, dbTx)
+	if err != nil {
+		return fmt.Errorf("snapshot signed journal after ack: %w", err)
+	}
+	if journalErr == nil {
+		key := fmt.Sprintf("%X:text", []byte(claimID))
+		before, ok := journalSnapshotBefore2281[key]
+		if !ok {
+			return fmt.Errorf("ack signed journal identity missing before update")
+		}
+		before[7] = fmt.Sprintf("%X:text", []byte(now))
+		journalSnapshotBefore2281[key] = before
+	}
+	if !equalObservationJournal2255(journalSnapshotBefore2281, journalSnapshotAfter2281) {
+		return fmt.Errorf("%w: unrelated signed journal evidence changed during ack", ErrUnresolvedSignedTransaction)
+	}
+	// Iter2284: existing transaction evidence must survive Ack byte-for-byte.
+	// Only the new row for the current request may appear in this transaction.
+	transactionsAfter2284, err := snapshotAckTransactions2284(ctx, dbTx)
+	if err != nil {
+		return fmt.Errorf("snapshot transactions after ack: %w", err)
+	}
+	if tx.Hash != (common.Hash{}) {
+		newID2284 := ""
+		for id, row := range transactionsAfter2284 {
+			if _, existed := transactionsBefore2284[id]; !existed {
+				if newID2284 != "" || row[1] != fmt.Sprintf("%X:text", []byte(claimID)) {
+					return fmt.Errorf("ack inserted unexpected transaction evidence")
+				}
+				newID2284 = id
+			}
+		}
+		if newID2284 == "" {
+			return fmt.Errorf("ack new transaction evidence missing")
+		}
+		delete(transactionsAfter2284, newID2284)
+	}
+	if !equalAckTransactions2284(transactionsBefore2284, transactionsAfter2284) {
+		return fmt.Errorf("ack altered historical transaction evidence")
+	}
+	claimsAfter2283, err := snapshotAllObservationClaims2256(ctx, dbTx)
+	if err != nil {
+		return fmt.Errorf("snapshot requests after ack: %w", err)
+	}
+	claimKey2283 := fmt.Sprintf("%X:text", []byte(claimID))
+	currentBefore2283, ok := claimsBefore2283[claimKey2283]
+	if !ok {
+		return fmt.Errorf("ack request identity missing before update")
+	}
+	currentBefore2283[3] = fmt.Sprintf("%X:text", []byte(string(domain.ClaimStatusSent)))
+	currentBefore2283[7] = fmt.Sprintf("%X:text", []byte(now))
+	claimsBefore2283[claimKey2283] = currentBefore2283
+	if !equalObservationClaims2256(claimsBefore2283, claimsAfter2283) {
+		return fmt.Errorf("ack changed unrelated request evidence")
+	}
+	fenceAfter2286, err := snapshotObservationFence2264(ctx, dbTx)
+	if err != nil {
+		return fmt.Errorf("snapshot reconciliation fence after ack: %w", err)
+	}
+	if fenceBefore2286 != fenceAfter2286 {
+		return fmt.Errorf("ack altered reconciliation lease authority")
+	}
+	observationsAfter2285, err := snapshotObservationHistory2252(ctx, dbTx, int64(^uint64(0)>>1))
+	if err != nil {
+		return fmt.Errorf("snapshot observations after ack: %w", err)
+	}
+	if !equalObservationHistory2252(observationsBefore2285, observationsAfter2285) {
+		return fmt.Errorf("ack altered reconciliation observation evidence")
+	}
+	// Iter2307: test-only checkpoint after all postconditions but before commit.
+	// A SIGKILL here must roll back the entire Ack transaction.
+	ackWriteCheckpoint2304(ctx, "precommit")
 	return dbTx.Commit()
 }
 

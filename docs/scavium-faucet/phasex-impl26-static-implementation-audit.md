@@ -7757,3 +7757,500 @@ Archivo `impl26-2242-sqlite-suite-logs.zip`: CRC PASS, 52 entradas, 26 logs y 26
 4. Ejecutar pruebas focalizadas normal/race, go vet (global pendiente), lotes completos cuando corresponda y suites globales al final de tanda sustantiva. Usar `CONTINUE_ON_FAILURE=1 BATCH_SIZE=50 TEST_TIMEOUT=300s BATCH_LOG_DIR=logs/impl26-N-sqlite bash scripts/verify-impl26-iter2089-sqlite-complete.sh`; START_INDEX/END_INDEX permiten reanudar. `go test -count=1 -timeout=1800s ./...` y `go test -race -count=1 -timeout=1800s ./...` son la referencia de aceptación 2242. No exigir al usuario repetir ahora las suites PASS. Si entorno limita tiempo, dividir en grupos, registrar resultados parciales y continuar implementación; no fingir PASS ni usar límite como excusa para repetir plan.
 5. Iterar varias veces internamente desde 2243 sobre el mismo árbol; actualizar auditoría append-only y documentación de cada hito. Entregar diferencial 2243–N respecto de 2242 (incluido cierre documental si no aplicado), solo archivos intervenidos/nuevos, CRC/SHA-256, decisión de aplicación y pendientes. Si no hay cambio real, no inventar número. El próximo chat debe actuar sobre solicitud de continuar, no quedarse en diagnóstico.
 6. Pruebas reales únicamente después de terminar implementaciones pendientes y autorización. Preparar plan formal de aceptación E2E y evidencia por contrato sin ejecutarlo sobre fondos reales todavía.
+
+
+## Incrementales 2243–2244 — fencing y postcondiciones transaccionales (WIP acumulativo)
+
+Base aplicada: 2242. Implementación 26 sin cambios de numeración de implementación.
+- 2243: inicializar el límite monotónico de expiry del proveedor fijado con el token inicial ya validado. Rechazar la primera regresión y mantener el latch irreversible. Prueba de regresión con invocación posterior legítima.
+- 2244: verificar generation, owner, expires_at y tipos SQLite exactos después de UPDATE de adquisición, renovación y liberación, dentro de la misma transacción y antes de las comprobaciones temporales y commit. Un trigger AFTER UPDATE puede alterar la fila sin alterar RowsAffected del UPDATE exterior. Pruebas de las tres operaciones verifican rechazo, rollback exacto y recuperación legítima. No modifica TTL, esquema, dependencias ni contrato público.
+- Evidencia local Go 1.23.2, GOMODCACHE restaurado, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local: tests focalizados 2228–2243 PASS (0.032s); 2244 + 2243 + ciclo 255 PASS (0.049s); regresión ampliada de fencing y recuperación PASS (0.086s). Race focalizado INTERRUMPIDO por timeout de herramienta; vet global y suites completas PENDIENTES. No pruebas reales blockchain/Wallet.
+- Estado: NO APLICAR, diferencial acumulativo respecto de 2242. Estimación histórica 82%/18%, sin nueva certificación E2E. Pendiente integrar crash/SIGKILL multiproceso con journal/Ack y no doble payout, finality/reorg, paridad de stores, testigos faltantes y cierre transversal. No se completó lectura integral de toda la auditoría histórica en esta tanda; se conserva su contenido íntegro.
+
+## Iter2245 - Fail-closed immediate authority check after persisted observation (not tested)
+
+- Corrected `reconciliation_batch_fenced_iter321.go`: the batch now validates the pinned lease immediately after a recorded RPC observation, including unmined/unconfirmed/reverted branches. A lost lease cannot pass through the unresolved branch before being rejected.
+- No Go tests were run, as explicitly requested by the operator. No blockchain or Wallet tests were run. This is a code change, not a claim of functional acceptance.
+- Baseline remains 2242, cumulative pending differential 2243-2245, implementation 26 unchanged. NO APLICAR until a larger integrated milestone is ready.
+
+
+## Iter2246–2248 — atomicidad de observación durable y journal (WIP acumulativo)
+
+- 2246: `inspectAndRecordSendingObservationWithToken2169` verifica la fila persistida tras INSERT en la misma transacción: ID, claim, hash, generación, owner, flags de receipt, tipos físicos SQLite y timestamp UTC RFC3339Nano canónico. Un trigger AFTER INSERT que elimina o altera evidencia causa rollback; no se retorna un ID que no corresponda a una observación durable.
+- 2247: revalidación transaccional del fencing después de la verificación de observación y antes del commit. Si un trigger cambia generación/owner durante INSERT, se rechaza y revierte toda la transacción; no se autoriza evidencia atribuida a una autoridad revocada.
+- 2248: segunda verificación de identidad de journal y estado `sending` tras INSERT: signed_tx, hash, nonce, chain ID, sender, prepared_at, updated_at y resolved_at NULL. Un trigger que modifica journal o request durante INSERT no puede producir una observación aparentemente válida.
+- Pruebas locales focalizadas (Go 1.23.2, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local): `go test -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestObservation224[678]'` PASS (0.102s); mismo comando con `-race` PASS (2.674s). La primera compilación falló por variables redeclaradas y fue corregida antes de los PASS. No se ejecutó suite global ni pruebas reales blockchain/Wallet.
+- Se preservan las garantías previas 2243–2245, sin cambiar migraciones, TTL, go.mod/go.sum ni rutas públicas. Los nuevos tests adversariales verifican rollback y continuación legítima tras retirar el trigger.
+- Estado: base aplicada 2242, diferencial acumulativo WIP 2243–2248, **NO APLICAR** hasta cierre funcional integrado más amplio. Porcentaje histórico conservador 82% / 18% pendiente; no hay nueva certificación E2E. Pendientes: recuperación multiproceso X.7 con crash/SIGKILL/journal/Ack y no doble payout, canonicalidad finality/reorg, paridad de stores, contratos X.1–X.7 y aceptación real diferida.
+
+
+## Iter2249–2250 — identidad temporal y cardinalidad de observación durable (WIP acumulativo)
+
+- 2249: se exige igualdad textual exacta del `observed_at` persistido con el instante UTC RFC3339Nano generado por la invocación, además del parseo y las verificaciones de tipo existentes. Un trigger que sustituya una fecha por otra válida, o recodifique el mismo instante con otro offset, provoca rollback; no se confunde un timestamp parseable con evidencia auténtica.
+- 2250: se compara la cardinalidad total de `reconciliation_observations` antes y después del INSERT bajo la misma reserva de escritura. Una invocación debe producir exactamente una observación durable; un trigger que inserta una segunda observación causa rollback íntegro. No se cambia el contrato público, TTL, esquema ni dependencias.
+- Evidencia local Go 1.23.2, dependencias offline: `go test -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestObservation(224[678]|2249And2250)'` PASS (0.121s y 0.122s después de ampliar los casos); mismo comando `-race` PASS (2.944s antes de la ampliación del caso equivalente-time; race de la ampliación pendiente). No se ejecutó suite global ni pruebas reales blockchain/Wallet.
+- Se mantienen las garantías 2243–2248. Base aplicada 2242; diferencial acumulativo 2243–2250. NO APLICAR todavía. Estimación histórica 82% implementado / 18% pendiente, sin certificación E2E.
+
+## Iter2251 - Historical observation identity preservation
+
+- A net +1 row count is insufficient: an AFTER INSERT trigger can delete an existing observation and insert two replacements while preserving the expected total delta.
+- Under the same SQLite writer reservation, record the pre-insert MAX(id) and count; after INSERT require the old-ID range to retain its exact count and the new ID to exceed the old high-water mark. Reject and roll back otherwise.
+- New adversarial regression TestObservation2251PreservesHistoricalObservationIdentities verifies rejection, preservation of the historical observation, rollback, and successful legitimate continuation after dropping the trigger.
+- Local offline Go 1.23.2 focal test PASS: go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run ^TestObservation2251. No global suite or blockchain/Wallet real tests.
+- This does not detect an in-place rewrite of an existing row with the same identity; further historical evidence integrity coverage remains pending.
+- Implementation 26; applied base 2242; cumulative WIP 2243-2251; NO APLICAR. Historical estimate 82%/18% unchanged.
+
+
+## Iter2252-2253 - Historical observation content integrity (offline regression)
+
+- Iter2252: snapshot all preexisting observation rows under the same SQLite writer reservation and compare complete stored field values and physical types after the INSERT. The existing high-water mark/cardinality check did not detect in-place rewrites preserving historical IDs. A mismatch fails closed and rolls back the new observation and trigger mutations.
+- Iter2253: adversarial coverage includes historical timestamp, transaction hash, receipt flag, and TEXT-to-BLOB owner mutation. SQLite column affinity made the first attempted INTEGER-to-TEXT injection ineffective; the test was corrected to an actual physical-type change before acceptance.
+- Focused offline Go 1.23.2: go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestObservation225[123]' PASS; identical focused -race test PASS (2.507s). No global suite or real blockchain/Wallet tests.
+- Operational trade-off: full historical-row comparison adds O(N) scan work per diagnostic observation. It is deliberately limited to explicit operator reconciliation; benchmark and assess bounded alternatives before large inventories. No schema, TTL, API, go.mod or go.sum changes.
+- Applied baseline 2242, cumulative pending differential 2243-2253; implementation 26 unchanged. NO APLICAR. Historical 82%/18% estimate unchanged. Outstanding X.7 multiprocess crash/SIGKILL journal/Ack and double-payout proof, finality/reorg, store parity and cross-phase witnesses.
+
+
+## Iter2254–2255 — Immutable payout claim and global signed-journal evidence (WIP cumulative)
+
+- Iter2254: before inserting an RPC observation, snapshot all request columns (ID, address, amount_wei, status, reason, idempotency key, created/updated timestamps, retry count, next attempt and token ID), including SQLite physical types, under the same writer reservation. Recheck the identical row after INSERT. A trigger that rewrites destination, amount, token, creation time or idempotency key fails closed and rolls back. TestObservation2254RejectsClaimPayloadRewrite covers five adversarial variants and legitimate continuation.
+- Iter2255: capture all signed_transaction_attempts rows, including resolved historical entries belonging to other claims, before and after the observation INSERT. Require identical identities, stored bytes, fields and SQLite types. This prevents a trigger from silently rewriting historical signed bytes, hash or resolution timestamp outside the inspected claim. TestObservation2255RejectsUnrelatedJournalRewrite covers three variants, rollback and legitimate continuation.
+- Local offline Go 1.23.2: `go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestObservation225[45]'` PASS (0.092s); `go test -race -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestObservation225[12345]'` PASS (3.771s). Neither full suite nor real blockchain/Wallet tests executed.
+- Cost: full signed-journal snapshot adds O(N) read and allocation per operator observation, on top of existing O(N) observation history validation. Benchmark before scaling; never optimize away fail-closed integrity without an equivalent durable invariant.
+- Implementation 26 unchanged. Applied baseline 2242, pending cumulative differential 2243–2255. NO APLICAR. Historical estimate 82% implemented / 18% pending; no E2E certification. Next: multiprocess crash/restart signed-journal/Ack and double-payout integration, canonical finality/reorg, store parity, X.1–X.7 acceptance witnesses.
+
+
+## Iter2256-2257 - Cross-request payout integrity during RPC observation
+
+- Iter2256: an AFTER INSERT reconciliation_observations trigger could rewrite, delete or add an unrelated request while the inspected request and global signed journal remained unchanged. Snapshot every request with exact SQLite quote()/typeof() evidence before the INSERT, then compare all identities and fields before commit. Any mismatch fails closed and rolls back. TestObservation2256RejectsUnrelatedClaimRewrite covers rewrite, deletion, insertion and legitimate continuation.
+- Iter2257: avoid N+1 SQL statements while preserving the exact cross-request comparison. Fetch all fingerprints with one SELECT under the same writer transaction. No lossy hashes, schema changes, RPC changes or new payout authority.
+- Local offline Go 1.23.2: go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestObservation225[456]' PASS; same with -race -timeout=120s PASS. Full suite and real blockchain/Wallet tests not executed.
+- Operational cost remains O(N) rows scanned per observation. Applied base 2242, pending cumulative 2243-2257. NO APLICAR. Historical estimate 82% / 18% unchanged. Next: integrated multiprocess X.7 crash/restart journal/Ack, finality/reorg, store parity and cross-phase witnesses.
+
+
+## Iter2258-2261 - Lossless typed evidence snapshots (cumulative WIP)
+
+- Iter2258: replace delimiter-joined request fingerprint with a fixed 11-column typed tuple. User-controlled strings may contain delimiters and quote-like text; comparing independent fields avoids concatenation ambiguity. Typed request identity is preserved in the snapshot key.
+- Iter2259: replace SQLite quote(TEXT) in the all-requests snapshot with hex(CAST(value AS BLOB)) plus typeof(). SQLite quote(TEXT) truncates at embedded NUL; a trigger could previously append NUL plus forged data to a field without changing the fingerprint. Adversarial cases cover BLOB request identity, separators and embedded NUL, rollback and legitimate continuation.
+- Iter2260: apply the same lossless typed hex encoding to the global signed journal snapshot. Extend the historical journal trigger regression with an embedded-NUL tx_hash mutation.
+- Iter2261: apply the same lossless typed hex encoding to historical reconciliation observations. Extend historical observation trigger regression with embedded-NUL tx_hash mutation.
+- Go 1.23.2 offline targeted tests: `go test -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestObservation2258TypedRequestSnapshot|TestObservation2256RejectsUnrelatedClaimRewrite|TestObservation2255RejectsUnrelatedJournalRewrite|TestObservation2253RejectsHistoricalContentAndTypeRewrites'` PASS; identical `-race` run PASS (4.223s). A first test attempt exposed malformed SQL quoting in the patch; corrected before the passing reruns. No full suite or real blockchain/Wallet execution.
+- The integrity checks remain O(N) in rows per diagnostic observation; no schema or authorization change. Applied baseline 2242, pending cumulative 2243-2261, NO APLICAR. Historical 82%/18% remains an estimate, not certification. Outstanding: multiprocess X.7 crash/SIGKILL, journal/Ack, double payout, finality/reorg, store parity, cross-phase witnesses.
+
+## Iter2262-2263 - Typed journal identity and retirement of lossy helper (cumulative WIP)
+
+- Iter2262: `snapshotObservationJournal2255` now keys signed attempts by the exact lossless `hex(CAST(claim_id AS BLOB)) || ':' || typeof(claim_id)` identity already captured in the row tuple, rather than scanning the raw SQLite value into a Go string. SQLite TEXT and BLOB claim IDs with identical bytes are distinct and must not collapse to the same map key. The new `TestObservation2262JournalTypedIdentity` constructs both physical identities and asserts their independent retention. The initial regression fixture violated the unique tx_hash constraint; fixed with distinct hashes and reran successfully.
+- Iter2263: retired the unused `snapshotObservationClaim2254` helper. It relied on SQLite `quote()` and pipe-concatenated values, both lossy under embedded NUL / ambiguous delimiters. The active call site already uses the complete lossless typed tuple `snapshotAllObservationClaims2256` for all requests. No schema, payout authorization, nonce or network change.
+- Go 1.23.2 offline focal: `go test -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestObservation2262JournalTypedIdentity|TestObservation2255RejectsUnrelatedJournalRewrite'` PASS. No full suite or live blockchain/Wallet tests executed. Remaining: integrated multiprocess X.7, crash/restart, journal/Ack, double payout, finality/reorg, parity and cross-phase witnesses. Historical estimate 82% implemented / 18% pending; not E2E certification. Applied base 2242; cumulative differential 2243-2263 remains NO APLICAR.
+
+
+## Iter2264–2265 — RPC observation cannot mutate reconciliation fence authority (cumulative WIP)
+
+- Iter2264: the final `ValidateReconciliationFenceTx` accepts a stored expiry later than the caller token, intentionally supporting legitimate lease renewal. An AFTER INSERT trigger could therefore extend `reconciliation_fence.expires_at` while keeping owner/generation unchanged, and ordinary final validation would accept the forged extension. Snapshot generation, owner and expiry with lossless typed SQLite encoding before INSERT; compare the exact row after INSERT under the same SQLite writer reservation, before commit. A trigger-side extension fails closed and rolls back both the observation and authority mutation.
+- Iter2265: adversarial regression coverage for a nanosecond-different expiry, an equivalent offset representation, and BLOB physical storage. Legitimate continuation after removing the trigger remains allowed. No production TTL, schema, chain RPC, payout status or signed journal behavior changed.
+- Offline Go 1.23.2 focused: `go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestObservation226[45]|TestObservation225[56]'` PASS; `go test -race -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestObservation226[45]'` PASS. Full suite and real blockchain/Wallet tests not run.
+- Applied baseline remains 2242; pending cumulative differential 2243–2265; NO APLICAR. Historical 82% implemented / 18% pending is not E2E certification. Outstanding: integrated X.7 multiprocess crash/SIGKILL journal/Ack and double-payout proof, finality/reorg, SQLite/in-memory parity, cross-phase witnesses.
+
+
+## Iteraciones 2266–2268 — recuperación integrada con SIGKILL (2026-11-24)
+
+- **2266:** regresión multiproceso real: proceso con writer SQLite no confirmado recibe SIGKILL; generación anterior no puede persistir observación RPC tras takeover; el sucesor registra una única observación y la solicitud permanece pendiente sin prueba canónica.
+- **2267:** sobre la misma recuperación real, trigger AFTER INSERT intenta extender artificialmente el lease; la transacción falla cerrada, revierte autoridad y observación, y permite continuación legítima al eliminar trigger.
+- **2268:** tras persistir evidencia del sucesor, una generación vieja no puede agregar ni modificar evidencia; una segunda observación del sucesor tampoco confirma el payout.
+- Validación: `go test -race -count=1 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestObservation226[678]|^TestFence113[345]SIGKILL|^TestFence1085SIGKILL'` **PASS**; Go 1.23.2 offline, sin RPC blockchain real.
+- Alcance: pruebas integradas nuevas y regresiones existentes, sin modificación productiva adicional en 2266–2268. Persisten pendientes de X.7 y validación integral; NO APLICAR aún.
+
+
+## Iter2269-2271 — SIGKILL, Ack, signed journal and duplicate payout regression (cumulative WIP)
+
+- Iter2269: new cross-handle SIGKILL recovery regression asserts that the successor's live reconciliation lease blocks ordinary Ack, preserving sending request and unresolved signed journal; release permits atomic Ack to sent with resolved journal.
+- Iter2270: stale generation cannot release the successor's lease after a killed SQLite writer; Ack stays blocked until the actual successor releases, then continues legitimately.
+- Iter2271: after successful Ack of the crash-surviving signed attempt, a repeated Ack cannot insert a second payment, reopen signed journal or change sent status. The test permits either an idempotent success or an explicit rejection, but demands unchanged durable payout cardinality.
+- Go 1.23.2 offline: `go test -count=1 -timeout=150s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestAck22(69|70|71)'` PASS; `go test -race -count=1 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestAck22(69|70|71)|^TestObservation226[678]'` PASS. These are new tests only; no production source modified. Full suite and live chain/Wallet tests not executed.
+- Applied baseline 2242, cumulative 2243-2271 remains NO APLICAR. Conservative historical estimate 82%/18%, not acceptance certification. Next: crash at journal/Ack transition, reorg/finality, SQLite/in-memory parity and X.1-X.7 integrated acceptance.
+
+## Iter2272–2274 — Ack exact signed-journal resolution after crash (2026-11-24)
+
+- 2272: RED reproduced: AFTER UPDATE trigger can replace `signed_transaction_attempts.resolved_at` with another non-NULL timestamp while Ack previously committed. Production `Ack` now verifies exact persisted resolution bytes and physical SQLite `TEXT` type against its own `now` in the same transaction, failing closed and rolling back otherwise. GREEN after fix.
+- 2273: adversarial BLOB cast of the exact resolution timestamp is rejected with complete rollback; legitimate continuation succeeds.
+- 2274: SIGKILL writer fixture, successor takeover/release, malicious resolution trigger, rollback, then valid post-crash Ack. PASS.
+- Focused normal tests PASS; focused `-race` including prior Ack regression tests PASS. Full suite and live blockchain/Wallet E2E deferred.
+- Remaining: integrated journal/Ack crash boundaries and double-payout, finality/reorg, SQLite/in-memory parity, O(N) snapshot performance, X.1–X.7 acceptance. Conservative global estimate 82%/18%. No aplicar.
+
+
+## Implementacion 26 - Iteraciones 2275-2277 (corte acumulativo no aplicado)
+
+- Iter2275: test adversarial RED antes de corregir: AFTER INSERT puede reescribir transactions.tx_hash como BLOB o cambiar su capitalizacion, preservando la comparacion anterior lower(tx_hash). Ack ahora exige tx_hash canonico exacto y typeof(tx_hash)='text'. Test GREEN con rollback completo y continuacion legitima.
+- Iter2276: test RED antes de corregir: AFTER UPDATE de requests.status puede cambiar TEXT sent a BLOB sent; database/sql oculta esa diferencia al escanear en string. Ack ahora exige typeof(status)='text' y valor exacto. Test GREEN, rollback y continuacion legitima.
+- Iter2277: test RED antes de corregir: AFTER INSERT puede cambiar transactions.to_address sin alterar el hash. Ack ahora verifica destinatario exacto y tipo TEXT. Test GREEN, rollback y continuacion legitima.
+- Validacion focalizada TestAck2272-2277 PASS; seleccion de regresiones Ack con go test -race PASS. Suite integral no ejecutada. Blockchain/Wallet real diferido.
+- Riesgos pendientes: snapshot integral del resto de columnas de transactions en Ack, pruebas de recuperacion multiproceso y SIGKILL en ventanas de journal/Ack, finality/reorg, paridad in-memory/SQLite, costos O(N) de snapshots y aceptacion transversal X.1-X.7.
+- Estimacion conservadora heredada: 82% completo, 18% pendiente. No aplicar todavia. Proxima iteracion 2278.
+
+## Implementacion 26 - Iteraciones 2278-2280 (corte acumulativo no aplicado)
+
+- 2278: Ack ahora exige postcondicion completa de las quince columnas persistidas en transactions, no solamente hash y destinatario; compara valores exactos y tipos SQLite en la misma transaccion antes del commit. La representacion hex(CAST(... AS BLOB)) protege bytes NUL de los metadatos TEXT. Si hay discrepancia, rollback del status, transaccion y journal.
+- 2279: nuevas regresiones adversariales AFTER INSERT para remitente, valor, simbolo, status BLOB, bloque, gas y fechas; cada prueba comprueba rollback y retry legitimo despues de eliminar trigger.
+- 2280: ampliacion adversarial a bytes NUL, tipo BLOB de contadores, direccion y tipo de token e identificador. Todas las subpruebas y regresiones Ack2272-2278 PASS con go test -race -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestAck227[2345678]'.
+- La prueba cubre los valores por defecto del fixture firmado. No constituye prueba exhaustiva de metadatos no nulos ni de concurrencia de todo X.7. Suite integral y blockchain/Wallet reales diferidas. Rendimiento de snapshots, finality/reorg, paridad SQLite/in-memory y aceptacion X.1-X.7 pendientes.
+- Base aplicada 2242, entrega diferencial acumulativa 2243-2280; NO APLICAR todavia. Estimacion historica conservadora 82%/18%, sin certificacion integral.
+
+## Impl26 iter2281-2282 — Ack global signed-journal integrity
+- Iter2281: `Ack` snapshots every typed signed-journal row before mutation, and compares against a second snapshot before commit. Only its own expected `resolved_at` may change; unrelated signed history is immutable. Fail-closed rollback on any discrepancy.
+- Iter2282: adversarial coverage of sibling prepared_at, signed_tx bytes, hash TEXT-to-BLOB, and embedded NUL in resolved_at. Focused `go test -race` Ack2281 and Ack2272-2278 PASS.
+- Remaining: global transactions/request integrity during Ack, SIGKILL journal/Ack concurrency, finality/reorg, SQLite/in-memory parity, snapshot scalability, full X.1-X.7 acceptance. NO APLICAR.
+
+
+## Iter2283-2284 — Ack request and historical transaction integrity (2026-11-24)
+
+- **2283**: Ack snapshots every request with lossless SQLite bytes/type tuples before mutation. Before commit it allows only the current claim status `sending -> sent` and `updated_at -> now`, rejecting sibling modification, deletion or injection. New adversarial tests cover amount, physical BLOB status, embedded NUL, DELETE and INSERT, with atomic rollback and valid retry.
+- **2284**: Ack snapshots all historical transaction rows, including all 16 schema columns and physical SQLite types. Only one new transaction row for the current request is permitted. New tests reject sibling hash-type rewrite, embedded NUL in amount, recipient change, and deletion; legitimate retries succeed.
+- Focused `go test -race -count=1 -timeout=120s` for Ack2281-2284 and selected Ack2272-2278: PASS. Offline Go 1.23.2, `GOPROXY=off`, no blockchain/Wallet E2E.
+- Operational caveat: snapshots of journal, requests, transactions, and observations add O(N) scans and memory per write. Benchmark/optimization required before production scale. Full suite and crash window matrix still pending.
+- Base remains applied 2242; cumulative incremental 2243-2284 is **NO APLICAR** until larger integrated closure. Next: concurrent Ack takeover/SIGKILL and integrity of remaining auxiliary tables.
+
+## Iter2285-2288 — Ack RPC evidence and lease integrity after SIGKILL (2026-11-24)
+
+- **2285**: `Ack` snapshots all reconciliation RPC observations with byte- and SQLite-type-preserving witnesses before mutation and verifies the entire history immediately before commit. A transaction trigger cannot silently rewrite, delete, or inject an observation; five adversarial cases (owner, embedded NUL, BLOB type, DELETE, INSERT) assert rollback and valid retry.
+- **2286**: `Ack` snapshots reconciliation lease generation, owner and expiry before and after its mutation; any forged lease change fails closed. Four adversarial cases assert rollback and valid retry.
+- **2287**: real child SIGKILL followed by successor lease takeover/release, then a trigger forging the lease during Ack; rollback and legitimate recovery verified.
+- **2288**: same real SIGKILL/takeover with a trigger injecting an RPC observation; rollback and legitimate recovery verified.
+- Focused normal `go test -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestAck228[5-8]'`: PASS.
+- Focused `go test -race -count=1 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestAck(228[1-8]|227[0-9])'`: PASS (5.634s). Offline Go modules, no real blockchain/Wallet E2E.
+- Caveat: snapshot operations are O(N) in memory and read time; benchmarks, concurrency/crash-window coverage, finality/reorg, SQLite/in-memory parity and complete X.1-X.7 acceptance remain pending. Estimate 82%/18% is historical and not remeasured. Base 2242 unchanged. **NO APLICAR** pending integrated closure.
+
+
+## Iteraciones 2289-2291 - SIGKILL y Ack concurrente entre conexiones SQLite
+
+- **2289:** prueba `TestAck2289SIGKILLConcurrentAcknowledgementSinglePayout`: dos conexiones SQLite independientes compiten por el Ack de un journal firmado que sobrevivio a SIGKILL; exactamente un Ack tiene exito, una sola transaccion, journal resuelto y solicitud sent.
+- **2290:** prueba `TestAck2290SIGKILLConcurrentCorruptionRollbackAndRetry`: trigger altera prepared_at durante INSERT de transactions; ambos Ack concurrentes fallan cerrados, rollback sin transacciones, y tras retirar trigger exactamente un Ack tiene exito.
+- **2291:** prueba `TestAck2291SIGKILLConcurrentSuccessorFence`: un lease activo del sucesor bloquea ambos Ack concurrentes; tras liberar el lease solo uno confirma el pago.
+- Validacion focalizada `go test -race -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestAck(228[5-9]|229[0-1])'`: PASS.
+- No hubo modificaciones productivas en 2289-2291: las pruebas no detectaron nuevas fallas bajo estos escenarios. No se ejecuto la suite integral ni blockchain/Wallet reales.
+- **Pendientes:** crash en cada ventana journal/Ack, doble payout end-to-end, finality/reorg, paridad SQLite/in-memory, costo O(N) de snapshots, aceptacion transversal X.1-X.7. **NO APLICAR**; base aplicada 2242; proxima iteracion 2292.
+
+
+## Iteraciones 2292-2294 - commit durable, Ack perdido y reintentos concurrentes
+
+- **2292:** `TestRecovery2292AckLostConcurrentRetryPreservesCommittedProof` confirma la recepción canónica y luego ejecuta dos reintentos concurrentes desde conexiones SQLite independientes. Ambos deben fallar cerrados sin rebroadcast; permanece una prueba de confirmación, una transacción, journal resuelto y estado `confirmed`.
+- **2293:** `TestRecovery2293AckLostSuccessorCannotReplayCommittedReceipt` comprueba que una nueva generación del lease adquirida tras vencer la anterior no puede repetir la resolución canónica ya confirmada.
+- **2294:** `TestRecovery2294AckLostOrdinaryAckCannotOverwriteConfirmation` comprueba que la API `Ack` ordinaria no transforma la confirmación persistida en un envío adicional tras liberar el lease.
+- `go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestRecovery229[234]'`: PASS.
+- `go test -race -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^(TestRecovery229[234]|TestAck229[012]|TestRecovery815DurableCommitWithLostAcknowledgement)$'`: PASS.
+- No se modificó código productivo en estas iteraciones. Estas pruebas simulan pérdida de respuesta tras commit, pero **no equivalen** a inyectar SIGKILL en cada instrucción de journal/Ack. No se ejecutó la suite integral ni E2E con blockchain/Wallet reales.
+- **Pendientes:** matriz de crash en cada ventana crítica journal/Ack, pruebas de doble payout de extremo a extremo, finality/reorg, paridad SQLite/in-memory, medición de snapshots O(N), aceptación transversal X.1-X.7. Estimación conservadora heredada: 82%/18%, sin recalcular. **NO APLICAR**. Base aplicada 2242; próxima iteración 2295.
+
+
+## Iteraciones 2295–2297 — recuperación de Ack en ventanas de escritura (24-11-2026)
+
+- 2295: fallo inyectado en transición de `requests.status` a `sent` tras SIGKILL real del escritor previo; rollback de solicitud, transacción y journal, seguido de reinicio y Ack único.
+- 2296: fallo inyectado después del INSERT en `transactions`; rollback integral y recuperación tras reapertura SQLite sin duplicación.
+- 2297: fallo inyectado después de resolver `signed_transaction_attempts.resolved_at`; rollback integral, reapertura y confirmación única.
+- Prueba: `cmd/scavium-faucet/internal/store/sqlite/ack_crash_window_iter2295_test.go`, tres subcasos.
+- PASS: `go test -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestAck2295To2297'`.
+- PASS `-race`: nuevas pruebas y regresiones seleccionadas 2289–2294. Dependencias Go offline y GOTOOLCHAIN=local.
+- ALCANCE: triggers `RAISE(ABORT)` simulan interrupción transaccional en cada escritura; SIGKILL real corresponde al proceso anterior. No se probó SIGKILL exactamente dentro de cada instrucción SQL, ni E2E blockchain/Wallet. No se alteró código productivo.
+- Próximo: SIGKILL real durante journal/Ack con barreras de proceso reproducibles, paridad in-memory, finality/reorg y costo O(N) de snapshots.
+- Estado: estimación conservadora 82% / 18%; NO APLICAR hasta cierre integrado.
+
+
+### Iteraciones 2298–2300 — SIGKILL real dentro de transacciones SQLite de Ack (2026-11-24)
+
+- **2298**: proceso hijo independiente interrumpido con SIGKILL tras UPDATE de solicitud, antes de COMMIT. La reapertura confirma rollback y permite Ack unico.
+- **2299**: proceso hijo interrumpido con SIGKILL tras INSERT de transaccion, antes de COMMIT. La reapertura confirma ausencia de fila parcial y Ack unico.
+- **2300**: proceso hijo interrumpido con SIGKILL tras UPDATE de resolucion del journal firmado, antes de COMMIT. La reapertura confirma journal sin resolver y Ack unico.
+- Prueba: `TestAck2298To2300SIGKILLInsideUncommittedWriteBoundaries` en `ack_sigkill_write_boundary_iter2298_test.go`. PASS normal y -race junto con regresiones 2289–2297 seleccionadas.
+- **Alcance**: las escrituras se ejecutan en un proceso hijo y una transaccion SQLite real, pero no se interrumpe la ejecucion de la funcion productiva Ack entre instrucciones. No atribuir a estas pruebas certificacion E2E.
+- **Pendientes**: instrumentacion controlada de checkpoints en Ack completo; paridad SQLite/in-memory; finality/reorg; benchmarks de snapshots; aceptacion X.1–X.7. Blockchain/Wallet real diferido. Base aplicada 2242 intacta; ZIP 2243–2300 acumulativo. NO APLICAR.
+
+### Iteraciones 2301–2303 — SIGKILL posterior al commit de Ack productivo (2026-11-24)
+
+- **2301:** `TestAck2301CommittedChild` invoca la API productiva `Store.Ack` desde un proceso independiente; tras retorno exitoso y commit, el padre lo mata con SIGKILL antes de recibir una respuesta de negocio. Reapertura SQLite: `sent`, una transacción, un journal resuelto y cero intentos pendientes.
+- **2302:** dos conexiones SQLite independientes ejecutan `Ack` concurrentemente tras el SIGKILL; ambas rechazan el replay y la evidencia persistida permanece intacta.
+- **2303:** una nueva generación de autoridad de reconciliación tampoco permite repetir `Ack`; se verifica liberación del lease y evidencia inmutable.
+- Archivo: `cmd/scavium-faucet/internal/store/sqlite/ack_real_commit_sigkill_iter2301_test.go`.
+- PASS: `go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestAck2301To2303'`.
+- PASS con `-race`: `go test -race -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^(TestAck2301To2303|TestAck2298To2300|TestAck2295|TestAck2296|TestAck2297)'`.
+- No se modificó código productivo. **Limitación**: SIGKILL ocurre después del retorno de `Ack`, no dentro de las instrucciones SQL de la función productiva. Las ventanas internas permanecen pendientes. No se ejecutó suite integral ni E2E blockchain/Wallet.
+- **Pendientes**: checkpoints controlados dentro de Ack productivo, concurrencia multiproceso transversal, paridad SQLite/in-memory, finality/reorg, medición de snapshots O(N), aceptación X.1–X.7. Estimación heredada 82%/18%, no recalculada. Base aplicada 2242. **NO APLICAR**.
+
+### Iteraciones 2304–2306 — SIGKILL dentro de la función productiva Ack (2026-11-24)
+
+- **2304:** checkpoint privado por context.Context después del UPDATE productivo de solicitud y antes de COMMIT. Proceso hijo ejecuta Store.Ack real, padre recibe marcador y ejecuta SIGKILL; al reabrir SQLite, solicitud continúa sending, sin transacción ni resolución parcial.
+- **2305:** misma prueba después del INSERT productivo de transacción; rollback completo, reintento legítimo único y replay rechazado.
+- **2306:** misma prueba después de UPDATE productivo de resolución de journal; rollback completo, reintento legítimo único y replay rechazado.
+- El hook privado `ackWriteCheckpoint2304` solo se activa con clave privada de contexto suministrada explícitamente desde el paquete; no depende de variables de entorno ni altera el orden de SQL. No se usa en la ejecución normal. Esta instrumentación productiva debe revisarse en la auditoría final para decidir si conservarla o aislarla en compilación de pruebas.
+- Archivo de prueba: `ack_productive_sigkill_iter2304_test.go`. PASS normal y PASS -race junto con regresiones 2295–2303 seleccionadas.
+- No equivale a probar el corte del proceso dentro de la instrucción SQL en ejecución, sino inmediatamente después de cada instrucción y antes de commit. No se ejecutaron E2E blockchain/Wallet ni suite integral.
+- Pendientes: concurrencia multiproceso completa, paridad SQLite/in-memory, finality/reorg, medición del costo O(N) de snapshots, aceptación X.1–X.7. Estimación heredada 82%/18%, sin recalcular. Base 2242 intacta. **NO APLICAR**.
+
+
+### Iter2307-2308 — Production Ack precommit SIGKILL and concurrent writer (2026-11-24)
+- Iter2307: private context checkpoint after all durable postcondition checks and before Ack commit; real child SIGKILL verifies rollback and exactly-once recovery. Extends the established 2304-2306 integration matrix.
+- Iter2308: independent SQLite connection attempts Ack while the production child holds an uncommitted transaction at the precommit checkpoint. Competing Ack must not succeed; SIGKILL of the holder preserves the sending request and unresolved signed journal; one legitimate recovery Ack succeeds, duplicate fails.
+- Focused tests PASS normal and -race: TestAck2304To2306SIGKILLInsideProductionAck, TestAck2308PrecommitConcurrentWriterAfterSIGKILL, selected 2301 and 2298 regressions.
+- Limitations: no full-suite run, no real blockchain/Wallet E2E, no global X.7 acceptance; test-only private checkpoint remains disabled in ordinary production contexts.
+- Decision: NO APLICAR. Base remains 2242; next iteration 2309.
+
+
+### Iter2309-2311 — Precommit isolation, cancelled competitor and fresh reopen (2026-11-24)
+- Iter2309: while the real production Ack is held at its precommit context checkpoint, a second SQLite connection observes only the prior committed sending state, no transaction, and an unresolved signed journal.
+- Iter2310: a competing Ack with a bounded context times out/rejects without committing or leaking the held transaction, verified by an independent reader.
+- Iter2311: after real SIGKILL, a fresh SQLite connection recovers exactly one durable Ack; the duplicate is rejected and persistence witnesses remain intact.
+- Selected tests PASS normal and -race: TestAck2309To2311PrecommitIsolationCancellationAndRecovery, TestAck2308PrecommitConcurrentWriterAfterSIGKILL, TestAck2304To2306SIGKILLInsideProductionAck and TestAck2301.
+- No production code changes in 2309-2311. Full-suite, end-to-end chain/Wallet, finality/reorg, in-memory parity and global X.7 acceptance remain pending.
+- Decision: NO APLICAR; immutable applied base 2242; next iteration 2312.
+
+### Iter2312-2314 — Durable prepare, crash before RPC, restart authorization (2026-11-24)
+- **2312:** child process calls production `PrepareSignedTransaction`, durably persists exact signed bytes, then exits with status 73 before any RPC call; independent restart reads identical hash and nonempty signed bytes.
+- **2313:** unresolved journal on restart blocks preparation for another claim and for the original claim; both must return `ErrUnresolvedSignedTransaction`, preserving the fail-closed ambiguous-broadcast rule.
+- **2314:** recovery `Ack` with exact journal hash atomically persists one transaction and resolves journal; duplicate Ack and fresh signing for the paid claim are rejected.
+- New `journal_prepare_restart_iter2312_test.go`; focused normal and race tests PASS alongside selected crash/recovery regressions. No production changes. No real RPC, blockchain/Wallet E2E or full X.1–X.7 acceptance. This is a controlled process exit, not SIGKILL during prepare.
+- Base applied 2242 unchanged. **NO APLICAR**. Next 2315: integrate ambiguous receipt/finality and process restart with authoritative reconciliation, and audit SQLite/in-memory parity.
+
+
+## Iteraciones 2315-2317 - reinicio y matriz RPC ambigua / finality / reorg
+
+- **2315:** tras reiniciar la conexión SQLite con journal firmado durable, un recibo RPC ausente (`ethereum.NotFound`) no permite resolver ni retransmitir.
+- **2316:** una transacción con recibo existente pero profundidad de confirmación insuficiente permanece pendiente y sin payout duplicado.
+- **2317:** un recibo perteneciente a un bloque distinto del encabezado canónico se rechaza; la evidencia canónica posterior confirma una única vez.
+- Los tres escenarios usan la función productiva `InspectRecordAndResolveConfirmedFenced` sobre conexión reabierta, y comprueban prueba única, transacción única, journal resuelto y rechazo de confirmación repetida.
+- Pruebas: `go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run '^TestRecovery2315To2317'`: PASS; `go test -race -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run '^(TestRecovery2315To2317RestartAmbiguousRPCMatrix|TestJournal2312To2314DurablePrepareRestartAndSingleAck|TestFencedRecovery816ReorgAfterObservationThenRecover)$'`: PASS.
+- Sin modificaciones productivas. No se ejecutó la suite integral ni E2E blockchain/Wallet reales. Pendiente: reconciliación multiproceso integral, matriz RPC con transporte variable y finality/reorg, paridad SQLite/in-memory, snapshots O(N), aceptación X.1-X.7. Estimación histórica 82%/18% no recalculada. **NO APLICAR**; base 2242, próxima 2318.
+
+
+## Iteraciones 2318-2322 - RPC adversarial tras reinicio de SQLite
+
+- **2318:** error de transporte en `TransactionReceipt` no autoriza confirmación ni retransmisión.
+- **2319:** chain ID RPC distinto al journal firmado no autoriza confirmación.
+- **2320:** recibo revertido (`ReceiptStatusFailed`) no se interpreta como pago confirmado.
+- **2321:** hash de transacción del recibo diferente al firmado no se acepta.
+- **2322:** número de bloque del recibo inconsistente con el encabezado canónico no se acepta.
+- Cada caso reinicia SQLite con journal durable pendiente, adquiere fence de reconciliación, verifica ausencia de prueba/tx antes de confirmación, cero broadcast, y resolución posterior única con evidencia RPC canónica válida.
+- `go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestRecovery2318To2322'`: PASS. `go test -race -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestRecovery(2315To2317|2318To2322)|TestRecovery2312|TestRecovery230'`: PASS.
+- Solo pruebas nuevas; no cambios productivos ni suite integral. Quedan transporte RPC variable entre doble inspección, autoridad multiproceso, finality/reorg concurrente, paridad SQLite/in-memory, snapshots O(N), aceptación X.1-X.7. Porcentaje histórico 82/18 sin recalcular. **NO APLICAR**, base 2242, siguiente 2323.
+
+
+## Iteraciones 2323-2327 - drift RPC entre dos inspecciones canónicas
+
+- **2323:** falla de transporte en segunda lectura del receipt.
+- **2324:** hash de bloque distinto en segundo receipt (reorg).
+- **2325:** receipt cambia de exitoso a revertido.
+- **2326:** chain ID cambia entre inspecciones.
+- **2327:** altura disminuye y se pierde finality mínima.
+- En todos los casos el primer RPC es válido, el segundo no; la función productiva `InspectRecordAndResolveConfirmedFenced` rechaza, no retransmite y deja journal sin resolver; un nuevo RPC válido confirma exactamente una vez.
+- Test focalizado PASS y regresiones seleccionadas con `-race` PASS. Solo nuevo archivo de pruebas, auditoría y handoff; sin cambios productivos. No se ejecutó suite integral ni E2E real.
+- Restan cambios de autoridad durante RPC, paridad SQLite/in-memory, snapshots y aceptación X.1-X.7. Estimación histórica 82/18 sin recálculo. **NO APLICAR**, base 2242, siguiente 2328.
+
+
+## Iteraciones 2328-2330 - autoridad de reconciliacion durante segunda inspeccion RPC
+
+- 2328: una conexion SQLite independiente expira la autoridad previa y adquiere una generacion sucesora durante la segunda lectura RPC. La autoridad anterior no puede resolver; la sucesora confirma exactamente una vez sin retransmitir.
+- 2329: una segunda conexion libera la autoridad original durante la segunda inspeccion. La confirmacion anterior falla cerrada; la nueva autoridad confirma una vez.
+- 2330: una segunda conexion corrompe el owner persistido durante la segunda inspeccion. La resolucion falla cerrada y una nueva adquisicion tampoco acepta el estado corrupto.
+- Las tres pruebas usan InspectRecordAndResolveConfirmedFenced real, dos conexiones SQLite, evidencia RPC canonica y aserciones de journal pendiente, ausencia de proof y ausencia de broadcast.
+- Verificacion: go test -race -count=1 -timeout=120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestRecovery2328|TestRecovery2323|TestFence1077' => PASS.
+- Sin cambios productivos; cobertura nueva de autoridad que cambia en medio de inspecciones. Suite integral X.1-X.7 y blockchain/Wallet reales siguen pendientes.
+
+
+## Iteraciones 2331-2333 - reconciliacion en procesos independientes
+
+- 2331: proceso hijo separado abre SQLite, adquiere fence y confirma el journal firmado mediante InspectRecordAndResolveConfirmedFenced real; el padre reabre y comprueba persistencia de exactamente una confirmacion y una transaccion.
+- 2332: proceso hijo enfrenta error de transporte RPC, conserva journal pendiente y ninguna prueba de confirmacion; el padre reabre, adquiere autoridad y confirma sin retransmitir.
+- 2333: proceso hijo confirma y libera autoridad; un proceso padre reabierto adquiere una nueva generacion y rechaza la repeticion de la misma confirmacion.
+- Validacion focalizada y regresiones 2323-2330/2312 con go test -race -count=1: PASS (Go offline). No se utiliza blockchain real.
+- No hubo cambios productivos; prueba multiproceso integrada adicional. Suite completa X.1-X.7 no certificada.
+
+
+## Iteraciones 2334-2336 - SIGKILL real y sucesion de autoridad entre procesos
+
+- 2334: proceso propietario independiente adquiere lease durable; proceso competidor independiente intenta adquirirlo y es rechazado mientras esta vigente.
+- 2335: SIGKILL real del propietario; reinicio SQLite conserva lease persistido y journal pendiente sin prueba de confirmacion; otro proceso sigue sin adquirir lease antes del vencimiento.
+- 2336: vencimiento simulado mediante actualizacion explicita del campo expires_at de la fixture; proceso sucesor adquiere nueva generacion y confirma el journal por InspectRecordAndResolveConfirmedFenced, sin retransmitir; se verifica exactamente una prueba y una transaccion.
+- PASS: go test focalizado y -race con regresiones seleccionadas 2328-2333; Go 1.23.2 offline. No se ejecutaron pruebas reales de blockchain ni suite transversal X.1-X.7.
+- Sin cambios productivos. Limitacion: RPC fixture determinista y vencimiento acelerado por SQL solo en pruebas.
+
+
+## Iteraciones 2337-2340 - integridad del snapshot de journal tras reinicio
+
+- 2337: bytes firmados corruptos en intento no resuelto; lectores de recovery limitados y completos rechazan la evidencia despues de cerrar y reabrir SQLite.
+- 2338: cronologia invalida en historia resuelta (resolved_at anterior a prepared_at); los lectores rechazan el journal incluso sin intentos pendientes.
+- 2339: clase SQLite BLOB en prepared_at de intento pendiente; rechazo fail-closed al reiniciar.
+- 2340: contexto cancelado antes de la lectura; ambos lectores rechazan y el journal no se modifica.
+- PASS: prueba focalizada normal y -race con regresiones multiproceso 2331-2336, Go 1.23.2 offline. Sin cambios productivos.
+- Limite contractual documentado: la validacion de historia resuelta cubre identidad y cronologia, no revalida criptograficamente signed_tx de filas ya resueltas; no ampliar esa garantia sin auditoria transversal y especificacion.
+- No se ejecutaron pruebas blockchain/Wallet reales ni suite completa X.1-X.7.
+
+
+## Iteraciones 2341-2343 - limite de snapshot de recovery fail-closed
+
+- 2341: defecto productivo reproducible: listUnresolvedSignedAttemptsLimited323(ctx, limit) interpretaba limit negativo como escaneo sin limite. Corregido: rechaza explicitamente limites negativos antes de BeginTx. API publica de listado completo mantiene limit=0.
+- 2342: regresion de limites validos 0,1,2,1024; se preserva evidencia de journal y comportamiento publico.
+- 2343: el rechazo de limite negativo no modifica journal firmado ni estado de resolucion.
+- PASS: pruebas focalizadas normales y -race, regresiones de listado y batch, y grupo TestRecovery(18..23) seleccionado.
+- Cambio productivo: signed_attempt_listing_iter81.go. Sin cambios de schema, TTL, go.mod, RPC, wallet o blockchain.
+- Suite completa X.1-X.7, escala de snapshots y E2E reales no ejecutados; no certificar cierre.
+
+
+## Iteraciones 2344-2347 - limites, historia y corrupcion de snapshots de recovery
+
+- Hallazgo de diseno: idx_signed_attempts_single_unresolved impide dos journal pendientes. Un fixture inicial que pretendia dos pendientes fue descartado tras detectar la restriccion real; no se altero el esquema ni se confundio este fallo de fixture con defecto productivo.
+- 2344: snapshot limitado 0/1/2/1000 preserva la unica evidencia pendiente.
+- 2345: un historial resuelto con resolved_at anterior a prepared_at es rechazado incluso cuando el listado limitado no devuelve filas.
+- 2346: bytes firmados corruptos son rechazados por el lector limitado.
+- 2347: contexto cancelado falla sin devolver evidencia parcial.
+- PASS: pruebas focalizadas y regresiones de 2341-2343/listado con -race. No se modifico codigo productivo.
+- Pendiente: medicion de escala, paridad SQLite/in-memory, recuperacion integrada y aceptacion X.1-X.7; no se ejecutaron E2E reales.
+
+
+## Iteraciones 2348-2352 - escala e integridad del historial de snapshots de recovery
+
+- 2348: fixture de 32 intentos historicos resueltos, sin infringir el indice unico de intentos pendientes; listado limitado a 1 retorna cero pendientes sin perder la validacion historica.
+- 2349: corrupcion de cronologia en el ultimo registro historico; lectura limitada rechaza el snapshot completo (fail-closed).
+- 2350: contexto cancelado rechaza el snapshot; benchmark optativo para 0/32/128 historicos, 3 iteraciones por caso: 519831/996374/2477225 ns/op en AMD EPYC 9V74. Son medidas exploratorias, no limites de produccion.
+- 2351: historial de 128 registros con corrupcion en el ultimo; limites 0/1/2 rechazan la evidencia.
+- 2352: cinco lecturas repetidas sobre 64 registros resueltos no alteran el journal.
+- PASS: go test -race focalizado 2341-2352; benchmark optativo PASS con Go 1.23.2 offline. No se cambio codigo productivo.
+- Observacion: la validacion historica tiene costo creciente con el numero de intentos resueltos; no optimizar ni omitir verificaciones fail-closed sin redisenar prueba de integridad.
+- Pendiente: perfilado a escala mayor, paridad SQLite/in-memory, aceptacion integral X.1-X.7 y E2E reales diferidos.
+
+
+## Iteraciones 2353-2355 - paridad del catalogo SQLite / in-memory
+
+- 2353: prueba de paridad de IDs, ordenamiento, filtro de habilitados, paginas y limites por defecto entre InMemoryAdminService.ListTokens y Store.ListFaucetTokens. PASS.
+- 2354: defecto productivo: InMemoryAdminService.ListTokens ignoraba context.Context y podia devolver un snapshot exitoso tras cancelacion, a diferencia de SQLite. Corregido rechazo de contexto nil/cancelado antes de tomar el lock. PASS.
+- 2355: extremos de paginacion (offset negativo, MaxInt; limit 0, negativo y >500) y regresiones SQLite/in-memory; PASS.
+- Pruebas focalizadas y regresiones de catalogo en ambos paquetes con -race: PASS.
+- Archivos productivos intervenidos: cmd/scavium-faucet/internal/admin/admin.go. Prueba nueva: catalog_backend_parity_iter2353_test.go. Sin cambios de esquema, go.mod, TTL ni RPC.
+- Limitacion: esta paridad corresponde al catalogo de tokens, no a todas las superficies SQLite/in-memory. Suite integral X.1-X.7 y blockchain/Wallet reales pendientes.
+
+## Iteraciones 2356-2358 - paridad de consultas de claims y campanas en memoria
+
+- 2356: defecto productivo reproducible: InMemoryAdminService.ListClaims iteraba un mapa sin orden, generando paginacion inestable y distinta al ORDER BY created_at DESC, id DESC de SQLite. Se agrego ordenamiento estable por CreatedAt descendente e ID descendente, normalizacion de limit 0/negativo a 50, offset negativo a cero y limites sin overflow. Prueba repetida diez veces y offset MaxInt: PASS.
+- 2357: ListClaims y GetClaim en memoria ignoraban contextos nulos/cancelados. Rechazo explicito antes de leer el estado, con errores de cancelacion propagados. PASS.
+- 2358: ListCampaigns en memoria ignoraba cancelacion; se aplica el mismo contrato de contexto que el lector SQLite. PASS.
+- Validacion: go test -count=1 ./cmd/scavium-faucet/internal/admin PASS; pruebas focalizadas y regresiones seleccionadas con -race PASS, Go offline. Sin cambios de esquema, TTL, go.mod ni RPC.
+- Archivos productivos: cmd/scavium-faucet/internal/admin/admin.go. Prueba: claim_campaign_parity_iter2356_test.go.
+- Limitacion: el orden temporal usa time.Time y no se ha certificado paridad para representaciones SQLite textuales adversariales. Suite X.1-X.7 y E2E reales pendientes.
+
+## Iteraciones 2359-2362 - paridad de registros de tokens y cancelacion de consultas owner
+
+- 2359: InMemoryAdminService.ListTokenRegistrations aceptaba contextos nil/cancelados. Se implemento rechazo fail-closed previo al lock, compatible con QueryContext de SQLite. PASS.
+- 2360: defecto productivo: el listado de registros en memoria ordenaba por ID ASC; SQLite ordena por created_at DESC e ID ASC ante empate. Se implemento el orden equivalente y se verificaron paginas sobre registros persistidos reales. PASS.
+- 2361: InMemoryAdminService.ListOwnerCampaigns ignoraba la cancelacion del contexto. Ahora rechaza nil/cancelado antes de consultar el mapa. PASS.
+- 2362: prueba integrada SQLite/in-memory de registros con fechas repetidas, paginacion 1/2, limites 0/>500, offsets negativos y MaxInt; pruebas de cancelacion en ambos lectores en memoria. PASS.
+- Hallazgo durante la primera ejecucion: fixture incompleto con AmountWei nil era rechazado correctamente por CreateTokenRegistration; se completo con big.Int valido, sin modificar la validacion productiva.
+- Validacion: go test -race focalizado de 2353, 2356-2358 y 2359-2362 PASS; go test -count=1 ./cmd/scavium-faucet/internal/admin PASS, Go offline. Sin cambios de esquema, go.mod, TTL ni RPC.
+- Archivos: cmd/scavium-faucet/internal/admin/admin.go y registration_owner_parity_iter2359_test.go. E2E real, aceptacion transversal X.1-X.7 y paridad de otras operaciones pendientes.
+
+## Iteraciones 2363-2366 - cancelacion administrativa y estabilidad de cola
+
+- 2363: InMemoryAdminService.Dashboard ignoraba contextos nil/cancelados; rechazo previo a adquirir el lock. PASS.
+- 2364: InMemoryAdminService.Queue ignoraba contextos nil/cancelados; rechazo previo al snapshot. PASS.
+- 2365: InMemoryAdminService.RecentAuditLog ignoraba contextos nil/cancelados; rechazo antes de acceder al historial. PASS.
+- 2366: regresion de orden determinista con timestamps empatados y de independencia entre conteos globales y limite de pagina; diez lecturas repetidas PASS.
+- Validacion: suite completa admin con -race PASS (2.452s), pruebas focalizadas con -race PASS. Ejecucion conjunta admin + sqlite excedio el timeout del entorno; NO se certifica suite SQLite completa.
+- Archivos productivos: cmd/scavium-faucet/internal/admin/admin.go; pruebas: dashboard_queue_audit_iter2363_test.go.
+- Sin cambios en schema, go.mod, TTL, RPC o Wallet. Pendientes X.1-X.7 y E2E reales.
+
+
+## Iteraciones 2367-2370 - paridad integrada de dashboard/queue y cancelacion tardia
+
+- 2367: prueba integrada sobre SQLite real y backend en memoria con ocho claims y seis estados, conteos Dashboard/Queue, items, orden y limites -1,0,1,2,5,20,MaxInt. PASS.
+- 2368: hallazgo de fixture: CreateClaim no persiste NextAttemptAt de entrada; el test inicial confundia el contrato de escritura con la lectura. Se elimino la simulacion incorrecta de retry; no se cambio CreateClaim ni se afirma cobertura de retry diferido. PASS.
+- 2369: defecto productivo reproducido: Queue en memoria podia devolver exito si el contexto se cancelaba durante el snapshot (despues de su chequeo inicial). Se agrega comprobacion al final; test con reloj cancelador PASS.
+- 2370: defecto productivo equivalente en Dashboard durante calculo del timestamp; se calcula timestamp antes del chequeo final y se devuelve context.Canceled. Test determinista PASS.
+- PASS: suite completa del paquete admin con -race; pruebas focalizadas 2367,2369,2370. Suite SQLite completa y aceptacion X.1-X.7 NO ejecutadas en este bloque.
+- Archivos productivos: cmd/scavium-faucet/internal/admin/admin.go. Prueba nueva: dashboard_queue_parity_iter2367_test.go. Sin cambios de esquema, go.mod, TTL, RPC ni Wallet.
+
+
+## Iteraciones 2371-2374 - auditoria administrativa persistida y limites extremos
+
+- 2371: prueba de paridad entre SQLite real y el anillo de auditoria en memoria, con 12 escrituras ordenadas, limites 1/2/5/12/13/MaxInt. Se reprodujo un panic de makeslice en Store.ListAdminAudit con MaxInt; correccion productiva: capacidad inicial maxima 128, crecimiento segun filas reales, sin truncar LIMIT. PASS.
+- 2372: documentada diferencia preexistente de contrato para limites <=0: SQLite usa default 100, AuditLog.Recent devuelve vacio. No se modifica la semantica sin revisar consumidores. PASS.
+- 2373: lectura SQLite rechaza contexto cancelado/nulo. PASS.
+- 2374: diez lecturas repetidas del audit persistido no alteran evidencia. PASS.
+- Correccion adicional: RecentAuditLog in-memory valida contexto tambien despues de copiar el snapshot, evitando exito tras cancelacion tardia.
+- Validacion: go test -race focalizado admin 2363-2374 PASS; suite admin completa PASS. Suite SQLite completa y aceptacion X.1-X.7 pendientes.
+- Archivos productivos: admin/admin.go y store/sqlite/store.go. Pruebas: audit_persisted_parity_iter2371_test.go.
+- Estimacion historica conservadora: 82% completado / 18% pendiente. NO APLICAR todavia.
+
+
+## Iteraciones 2375-2378 - paridad del limite de auditoria administrativa
+
+- 2375: correccion productiva de InMemoryAdminService.RecentAuditLog: limites <=0 se normalizan a 100, en paridad con SQLite. AuditLog.Recent mantiene su semantica directa para no alterar consumidores internos. Se actualizo la prueba 2372 para exigir paridad. PASS.
+- 2376: prueba integrada con 105 entradas reales en ambos backends; limites -1, 0, 100, MaxInt; comprueba los ultimos 100 en orden cronologico y la pagina completa para MaxInt. PASS.
+- 2377: contextos cancelados siguen rechazados para limites -1, 0, 100, MaxInt. PASS.
+- 2378: suite admin completa con -race PASS; regresiones SQLite de auditoria focalizadas PASS. No se ejecutaron suite SQLite integral ni X.1-X.7.
+- Archivos: admin/admin.go y admin/audit_persisted_parity_iter2371_test.go; documentacion audit/handoff.
+- Estado historico conservador: 82% completado, 18% pendiente. NO APLICAR todavia.
+
+
+## Iteraciones 2379-2382 - transiciones administrativas de reintento y cancelacion
+
+- Iter2379: InMemoryAdminService.RetryClaim rechaza contextos nulos/cancelados antes de mutar y auditar; el retry de solicitudes canceladas por admin no puede resucitar su estado.
+- Iter2380: rechazo por motivos distintos a cancelacion administrativa permanece reintentable, igual que el predicado SQLite.
+- Iter2381: retry administrativo borra NextAttemptAt (paridad con UPDATE SQLite que asigna next_attempt_at=NULL).
+- Iter2382: CancelClaim rechaza contextos nulos/cancelados; pruebas de no mutacion ni escritura de auditoria.
+- Pruebas focalizadas 2379-2382 PASS. Suite admin completa con -race PASS. Suite SQLite completa y aceptacion X.1-X.7 no ejecutadas en este corte.
+- No se altera go.mod, schema, ni el contrato del archivo base 2242.
+- Recomendacion: NO APLICAR todavia. Estimacion historica conservadora: 82% / 18% sin certificacion integral.
+
+
+## Iteraciones 2383-2386 - paridad integrada de cancelacion, reintento y auditoria
+
+- Iter2383: InMemoryAdminService.CancelClaim restringe estados cancelables a received/validated/queued/failed/paused, igual que el UPDATE SQLite. No vuelve a cancelar rejected.
+- Iter2384: CancelClaim en memoria elimina NextAttemptAt para evitar un reintento diferido residual; comprobado contra SQLite persistido.
+- Iter2385: SQLiteReadAdminService.CancelClaim devuelve ErrNotCancellable para rejected, evitando clasificar erroneamente un estado existente como ErrNotFound; se verificaron nueve estados de solicitud.
+- Iter2386: prueba integrada de reintentos fallidos/rechazados/cancelados/encolados contra SQLite real y conteo de auditoria persistida para transiciones exitosas.
+- Pruebas focalizadas PASS; suite completa admin con -race PASS. No se ejecuto suite SQLite completa ni aceptacion X.1-X.7 en este bloque.
+- Implementacion 26 intacta, go.mod y esquema sin cambios. ZIP diferencial acumulativo respecto de 2242.
+- Recomendacion: NO APLICAR todavia. Estimacion historica conservadora: 82% / 18% pendiente sin certificacion integral.
+
+
+## Iteraciones 2387-2390 - snapshots administrativos y persistencia tras reinicio
+
+- Iter2387: SQLiteReadAdminService.Dashboard verifica ctx.Err despues del reloj y de las lecturas persistidas. Prueba de cancelacion determinista despues del preflight de fallback.
+- Iter2388: SQLiteReadAdminService.Queue verifica ctx.Err despues de ensamblar resultados, evitando respuestas exitosas si se cancela entre consultas o durante ensamblado. Prueba de cancelacion inducida por reloj.
+- Iter2389: prueba de integracion con SQLite real: retry de failed, cancelacion de queued, contadores de Dashboard y Queue, y auditoria persistida.
+- Iter2390: cierre y reapertura del archivo SQLite, verificando equivalencia de contadores, items y auditoria antes/despues del reinicio.
+- PASS pruebas focalizadas 2387-2389 y suite completa del paquete admin con -race. Suite SQLite completa y aceptacion X.1-X.7 pendientes; no se ejecutaron.
+- No se alteraron go.mod ni migraciones. Implementacion 26 intacta. ZIP acumulativo diferencial respecto a base 2242.
+- NO APLICAR todavia; estimacion historica 82% completado / 18% pendiente, sin certificacion integral.
+
+
+## Iteraciones 2391-2394 - reconciliacion firmada a traves de reinicios
+
+- 2391: recibo ausente tras reabrir SQLite con un nuevo fence: journal sigue unresolved, request sending, cero pruebas de confirmacion, cero broadcasts. PASS.
+- 2392: recibo presente pero profundidad de confirmacion insuficiente tras otro reinicio: sin resolucion ni liberacion prematura. PASS.
+- 2393: recibo canonico con profundidad suficiente en nueva conexion: una unica confirmacion persistida, journal resuelto, request confirmed, sin broadcast. PASS.
+- 2394: nuevo reinicio y replay del operador: cero inspecciones, cero resoluciones, exactamente una prueba de confirmacion. PASS.
+- Prueba focalizada PASS. Regresiones seleccionadas con -race (incluye crash SIGKILL y snapshots) PASS. Intento de suite SQLite completa excedio timeout de ejecucion, por lo que NO se certifica.
+- Sin cambios productivos en este bloque; solo prueba integrada y documentacion. Impl26, Go offline y base 2242 sin cambios.
+- NO APLICAR todavia. Estimacion historica conservadora 82% / 18%, sin certificacion X.1-X.7.
+
+
+## Iteraciones 2395-2399 - recuperacion adversarial y regresiones SQLite agrupadas
+
+- 2395: error temporal de receipt RPC despues de reapertura SQLite: fail closed, journal pendiente y cero broadcasts. PASS.
+- 2396: reorganizacion de bloque (header no canonico) en nueva conexion y fence: sin confirmacion ni resolucion. PASS.
+- 2397: recibo revertido no se resuelve; el contrato retorna resumen no resuelto sin necesariamente error, y la prueba valida estado persistido y no retransmision. PASS.
+- 2398: evidencia canonica fresca en nueva conexion y fence confirma exactamente una vez tras los fallos anteriores. PASS.
+- 2399: paquete SQLite reporta 1362 tests principales mediante go test -list. Tres subconjuntos independientes PASS: ^Test(Recovery|Reconcile|Signed) (15.475s), ^Test(Admin|Dashboard|Queue|Claim|Token|Campaign) (17.005s), ^Test(Sender|Worker|Watcher|Nonce|Reservation) (2.908s). Regresiones focalizadas de recovery con -race PASS (7.514s). Los subconjuntos no son una particion exhaustiva ni sustituyen suite completa o acceptance X.1-X.7.
+- Solo nuevas pruebas y documentacion, sin cambios productivos ni go.mod. Base aplicada 2242; ZIP diferencial acumulativo 2243-2399.
+- NO APLICAR. Estimacion historica conservadora 82% / 18%, no certificada.
+
+
+## Iteracion 2400 - particion exhaustiva de nombres SQLite y diagnostico de timeout
+
+- `go test -list ^Test` enumero 1362 tests principales de SQLite, divididos en 14 grupos de hasta 100, sin omisiones ni duplicados.
+- En primera ejecucion paralela 13 grupos reportaron PASS; el grupo 06 (100 tests) no termino dentro del presupuesto de ejecucion. Una repeticion aislada de ese grupo tampoco termino dentro del tiempo de herramienta. No se certifica el grupo 06 ni la suite integral.
+- Se agrega `scripts/verify-impl26-iter2400-sqlite-partition.py`: enumeracion dinamica, particion exacta, limites de tiempo por proceso, logs por grupo, seleccion `--only`, parametros `--batch-size` y `--timeout`; entorno Go offline respetado, sin modificar go.mod.
+- La ejecucion monolitica X.1-X.7 y la identificacion precisa de la prueba lenta siguen pendientes. NO APLICAR; 82%/18% estimacion historica no certificada.
+
+
+## Iteraciones 2401-2403 - diagnostico de timeouts multiproceso y aislamiento reproducible
+
+- 2401: grupo 06 de la particion de 100 incluye pruebas `TestFence1144` y `TestFence1145` que esperan intencionalmente el vencimiento del lease tras SIGKILL. En ejecucion focalizada `TestFence1144IndependentProcessExclusionAndKillRecovery` PASS (6.07s) y `TestFence1145IndependentProcessHeartbeatPreventsTakeover` PASS (12.09s). Un grupo de diez con timeout de 20s excedio el presupuesto al llegar a `TestFence1146ContendingRenewingProcessCannotSteal`, que estaba esperando la expiracion del lease; no prueba un deadlock productivo.
+- 2402: se amplio `scripts/verify-impl26-iter2400-sqlite-partition.py` con `--match` (regex sobre nombres enumerados) y `--list-only` (inspeccion de grupos sin ejecutar), preservando limites de tiempo, logs y compatibilidad anterior. Tres pruebas `TestFence1144/1145` aisladas con timeout de 35s PASS.
+- 2403: dos pruebas `TestFence1146/1147` aisladas con timeout de 35s PASS. No se modifico produccion: el timeout se explica parcialmente por esperas de lease legitimas, pero no se certifica todo el grupo 06 ni las 1362 pruebas.
+- Pendientes: completar los restantes casos del grupo 06 con presupuestos apropiados y particion exhaustiva; aceptacion X.1-X.7. NO APLICAR; 82%/18% estimacion historica no certificada.

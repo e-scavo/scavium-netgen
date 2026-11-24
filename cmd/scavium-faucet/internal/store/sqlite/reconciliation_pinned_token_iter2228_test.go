@@ -2,9 +2,10 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum"
 )
 
 // Iter2228: an observed authority handoff must be sticky, even if an
@@ -20,7 +21,7 @@ func TestRecovery2228PinnedTokenRejectsABARestoration(t *testing.T) {
 		v := values[calls]
 		calls++
 		return v
-	}, original.Owner, original.Generation)
+	}, original)
 	if got := pinned(); got.Owner != original.Owner || got.Generation != original.Generation {
 		t.Fatalf("initial token rejected: %+v", got)
 	}
@@ -45,7 +46,7 @@ func TestRecovery2229PinnedTokenAllowsRenewalButNotGenerationABA(t *testing.T) {
 	changed.Generation++
 	values := []ReconciliationFence{initial, renewed, changed, renewed}
 	calls := 0
-	pinned := pinnedRecoveryToken2228(func() ReconciliationFence { v := values[calls]; calls++; return v }, initial.Owner, initial.Generation)
+	pinned := pinnedRecoveryToken2228(func() ReconciliationFence { v := values[calls]; calls++; return v }, initial)
 	if got := pinned(); got.Generation != 42 {
 		t.Fatalf("initial rejected: %+v", got)
 	}

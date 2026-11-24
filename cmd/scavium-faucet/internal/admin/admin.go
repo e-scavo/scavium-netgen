@@ -530,22 +530,40 @@ func (s *InMemoryAdminService) AddClaim(c domain.Claim) {
 	s.claims[c.ID] = c
 }
 
-func (s *InMemoryAdminService) Dashboard(_ context.Context) (DashboardResponse, error) {
+func (s *InMemoryAdminService) Dashboard(ctx context.Context) (DashboardResponse, error) {
+	// Iter2363: mirror the SQLite read boundary before returning a snapshot.
+	if ctx == nil {
+		return DashboardResponse{}, errors.New("dashboard: nil context")
+	}
+	if err := ctx.Err(); err != nil {
+		return DashboardResponse{}, err
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	counts := make(map[string]int)
 	for _, c := range s.claims {
 		counts[string(c.Status)]++
 	}
+	updatedAt := s.now().UTC().Format(time.RFC3339)
+	if err := ctx.Err(); err != nil {
+		return DashboardResponse{}, err
+	}
 	return DashboardResponse{
 		Mode:          s.mode,
 		ClaimCounts:   counts,
 		BlocklistSize: len(s.blocklist.Entries()),
-		UpdatedAt:     s.now().UTC().Format(time.RFC3339),
+		UpdatedAt:     updatedAt,
 	}, nil
 }
 
-func (s *InMemoryAdminService) Queue(_ context.Context, limit int) (QueueResponse, error) {
+func (s *InMemoryAdminService) Queue(ctx context.Context, limit int) (QueueResponse, error) {
+	// Iter2364: never return a successful queue snapshot after cancellation.
+	if ctx == nil {
+		return QueueResponse{}, errors.New("queue: nil context")
+	}
+	if err := ctx.Err(); err != nil {
+		return QueueResponse{}, err
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if limit <= 0 {
@@ -594,6 +612,11 @@ func (s *InMemoryAdminService) Queue(_ context.Context, limit int) (QueueRespons
 		}
 		resp.Items = append(resp.Items, queueItemResponse(c))
 	}
+	// Iter2369: a request canceled while building the in-memory snapshot
+	// must not return a success that the persistent reader would reject.
+	if err := ctx.Err(); err != nil {
+		return QueueResponse{}, err
+	}
 	return resp, nil
 }
 
@@ -613,27 +636,51 @@ func queueItemResponse(c domain.Claim) QueueItemResponse {
 	return item
 }
 
-func (s *InMemoryAdminService) ListClaims(_ context.Context, limit, offset int) ([]domain.Claim, error) {
+func (s *InMemoryAdminService) ListClaims(ctx context.Context, limit, offset int) ([]domain.Claim, error) {
+	// Iter2356: mirror the SQLite reader's cancellation and deterministic
+	// descending creation-time/ID order; map iteration is not a stable page.
+	if ctx == nil {
+		return nil, errors.New("claim listing requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if limit <= 0 {
+		limit = 50
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	all := make([]domain.Claim, 0, len(s.claims))
 	for _, c := range s.claims {
 		all = append(all, c)
 	}
-	if offset >= len(all) {
-		return nil, nil
-	}
+	sort.SliceStable(all, func(i, j int) bool {
+		if all[i].CreatedAt.Equal(all[j].CreatedAt) {
+			return all[i].ID > all[j].ID
+		}
+		return all[i].CreatedAt.After(all[j].CreatedAt)
+	})
 	if offset < 0 {
 		offset = 0
 	}
+	if offset >= len(all) {
+		return nil, nil
+	}
 	end := len(all)
-	if limit > 0 && limit < len(all)-offset {
+	if limit < len(all)-offset {
 		end = offset + limit
 	}
 	return all[offset:end], nil
 }
 
-func (s *InMemoryAdminService) GetClaim(_ context.Context, id string) (domain.Claim, bool, error) {
+func (s *InMemoryAdminService) GetClaim(ctx context.Context, id string) (domain.Claim, bool, error) {
+	// Iter2357: a canceled read must not report a successful lookup.
+	if ctx == nil {
+		return domain.Claim{}, false, errors.New("claim lookup requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Claim{}, false, err
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	c, ok := s.claims[id]
@@ -662,18 +709,34 @@ func (s *InMemoryAdminService) SetMode(_ context.Context, mode, actor string) er
 	return nil
 }
 
-func (s *InMemoryAdminService) RetryClaim(_ context.Context, id, actor string) error {
+func (s *InMemoryAdminService) RetryClaim(ctx context.Context, id, actor string) error {
+	// Iter2379: rejected/cancelled administrative writes must never mutate state
+	// or emit audit entries when their request context is invalid.
+	if ctx == nil {
+		return errors.New("retry claim: nil context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c, ok := s.claims[id]
 	if !ok {
 		return ErrNotFound
 	}
-	if c.Status != domain.ClaimStatusFailed && c.Status != domain.ClaimStatusRejected {
+	if c.Status != domain.ClaimStatusFailed &&
+		(c.Status != domain.ClaimStatusRejected || strings.TrimSpace(c.Reason) == "cancelled by admin") {
+		// Iter2380: match SQLite's durable cancellation marker. A cancelled
+		// claim cannot be resurrected by an administrative retry.
 		return ErrNotRetryable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	c.Status = domain.ClaimStatusQueued
 	c.Reason = ""
+	// Iter2381: SQLite clears next_attempt_at on explicit administrative retry.
+	c.NextAttemptAt = nil
 	c.UpdatedAt = s.now().UTC()
 	s.claims[id] = c
 	s.auditLog.Append(AuditEntry{
@@ -685,20 +748,36 @@ func (s *InMemoryAdminService) RetryClaim(_ context.Context, id, actor string) e
 	return nil
 }
 
-func (s *InMemoryAdminService) CancelClaim(_ context.Context, id, actor string) error {
+func (s *InMemoryAdminService) CancelClaim(ctx context.Context, id, actor string) error {
+	// Iter2382: do not apply cancellation or audit when context has expired.
+	if ctx == nil {
+		return errors.New("cancel claim: nil context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c, ok := s.claims[id]
 	if !ok {
 		return ErrNotFound
 	}
-	if c.Status == domain.ClaimStatusSent ||
-		c.Status == domain.ClaimStatusConfirmed ||
-		c.Status == domain.ClaimStatusSending {
+	// Iter2383: mirror the SQLite UPDATE eligibility set, not just its
+	// three in-flight/terminal exclusions. Rejected claims are not cancellable.
+	if c.Status != domain.ClaimStatusReceived &&
+		c.Status != domain.ClaimStatusValidated &&
+		c.Status != domain.ClaimStatusQueued &&
+		c.Status != domain.ClaimStatusFailed &&
+		c.Status != domain.ClaimStatusPaused {
 		return ErrNotCancellable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	c.Status = domain.ClaimStatusRejected
 	c.Reason = "cancelled by admin"
+	// Iter2384: the durable cancellation clears any deferred retry schedule.
+	c.NextAttemptAt = nil
 	c.UpdatedAt = s.now().UTC()
 	s.claims[id] = c
 	s.auditLog.Append(AuditEntry{
@@ -738,8 +817,26 @@ func (s *InMemoryAdminService) BlocklistRemove(_ context.Context, kt abuse.KeyTy
 	return nil
 }
 
-func (s *InMemoryAdminService) RecentAuditLog(_ context.Context, limit int) ([]AuditEntry, error) {
-	return s.auditLog.Recent(limit), nil
+func (s *InMemoryAdminService) RecentAuditLog(ctx context.Context, limit int) ([]AuditEntry, error) {
+	// Iter2375: service-level audit defaults match the persisted SQLite reader.
+	// Keep AuditLog.Recent(<=0) unchanged for direct ring callers.
+	if limit <= 0 {
+		limit = 100
+	}
+	// Iter2365: audit reads share the SQLite cancellation contract.
+	if ctx == nil {
+		return nil, errors.New("recent audit: nil context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	entries := s.auditLog.Recent(limit)
+	// Iter2371: cancellation may arrive after the initial check while
+	// the audit ring snapshot is being copied. Never return partial evidence.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return entries, nil
 }
 
 func (s *SQLiteReadAdminService) Dashboard(ctx context.Context) (DashboardResponse, error) {
@@ -763,6 +860,11 @@ func (s *SQLiteReadAdminService) Dashboard(ctx context.Context) (DashboardRespon
 		base.BlocklistSize = len(entries)
 	}
 	base.UpdatedAt = s.now().UTC().Format(time.RFC3339)
+	// Iter2387: the clock and persisted reads may cancel the request after
+	// fallback validation. Never expose a successful partial snapshot.
+	if err := ctx.Err(); err != nil {
+		return DashboardResponse{}, err
+	}
 	return base, nil
 }
 
@@ -790,6 +892,11 @@ func (s *SQLiteReadAdminService) Queue(ctx context.Context, limit int) (QueueRes
 	}
 	for _, claim := range items {
 		resp.Items = append(resp.Items, queueItemResponse(claim))
+	}
+	// Iter2388: a cancellation between the count and item queries, or
+	// during result assembly, must not return a successful snapshot.
+	if err := ctx.Err(); err != nil {
+		return QueueResponse{}, err
 	}
 	return resp, nil
 }
@@ -904,7 +1011,7 @@ func (s *SQLiteReadAdminService) CancelClaim(ctx context.Context, id, actor stri
 		}
 		return err
 	}
-	if claim.Status == domain.ClaimStatusSent || claim.Status == domain.ClaimStatusConfirmed || claim.Status == domain.ClaimStatusSending {
+	if claim.Status == domain.ClaimStatusSent || claim.Status == domain.ClaimStatusConfirmed || claim.Status == domain.ClaimStatusSending || claim.Status == domain.ClaimStatusRejected {
 		return ErrNotCancellable
 	}
 	control, ok := s.reads.(ControlStore)
@@ -930,7 +1037,7 @@ func (s *SQLiteReadAdminService) CancelClaim(ctx context.Context, id, actor stri
 			}
 			return readErr
 		}
-		if latest.Status == domain.ClaimStatusSent || latest.Status == domain.ClaimStatusConfirmed || latest.Status == domain.ClaimStatusSending {
+		if latest.Status == domain.ClaimStatusSent || latest.Status == domain.ClaimStatusConfirmed || latest.Status == domain.ClaimStatusSending || latest.Status == domain.ClaimStatusRejected {
 			return ErrNotCancellable
 		}
 		return ErrNotFound
@@ -1277,7 +1384,14 @@ func (s *InMemoryAdminService) UpdateCampaign(_ context.Context, id string, req 
 	return copyCampaign(campaign), nil
 }
 
-func (s *InMemoryAdminService) ListCampaigns(_ context.Context, limit, offset int) ([]domain.Campaign, error) {
+func (s *InMemoryAdminService) ListCampaigns(ctx context.Context, limit, offset int) ([]domain.Campaign, error) {
+	// Iter2358: match SQLite's fail-closed cancellation contract.
+	if ctx == nil {
+		return nil, errors.New("campaign listing requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if limit <= 0 || limit > 500 {
@@ -1797,7 +1911,15 @@ func tokenAddressForAdmin(addr common.Address) string {
 	return addr.Hex()
 }
 
-func (s *InMemoryAdminService) ListTokens(_ context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error) {
+func (s *InMemoryAdminService) ListTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error) {
+	// Iter2354: preserve SQLite parity: a canceled catalog read must not
+	// return a successful snapshot merely because this backend is in memory.
+	if ctx == nil {
+		return nil, fmt.Errorf("list tokens requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if limit <= 0 || limit > 500 {
@@ -1938,7 +2060,14 @@ func (s *InMemoryAdminService) CreatePendingTokenRegistration(_ context.Context,
 	return reg, nil
 }
 
-func (s *InMemoryAdminService) ListTokenRegistrations(_ context.Context, status string, limit, offset int) ([]domain.FaucetTokenRegistration, error) {
+func (s *InMemoryAdminService) ListTokenRegistrations(ctx context.Context, status string, limit, offset int) ([]domain.FaucetTokenRegistration, error) {
+	// Iter2359: match SQLite's fail-closed context contract before accessing the map.
+	if ctx == nil {
+		return nil, errors.New("nil context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if limit <= 0 || limit > 500 {
@@ -1953,7 +2082,13 @@ func (s *InMemoryAdminService) ListTokenRegistrations(_ context.Context, status 
 			out = append(out, reg)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	// Iter2360: SQLite orders registrations by created_at DESC, id ASC.
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].ID < out[j].ID
+		}
+		return out[i].CreatedAt.After(out[j].CreatedAt)
+	})
 	if offset >= len(out) {
 		return []domain.FaucetTokenRegistration{}, nil
 	}
@@ -2188,7 +2323,14 @@ func requireOwnerCampaignToken(req CampaignRequest, owner common.Address, allowe
 	return nil
 }
 
-func (s *InMemoryAdminService) ListOwnerCampaigns(_ context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
+func (s *InMemoryAdminService) ListOwnerCampaigns(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
+	// Iter2361: do not return a successful owner snapshot on cancellation.
+	if ctx == nil {
+		return nil, errors.New("nil context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if owner == (common.Address{}) {
 		return nil, ErrNotFound
 	}

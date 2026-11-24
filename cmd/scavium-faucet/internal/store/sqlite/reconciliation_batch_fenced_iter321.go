@@ -73,13 +73,13 @@ func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Co
 	// silently switch the pass to a different owner or generation after
 	// authority was lost. A zero token forces all nested fenced operations
 	// to fail closed without authorizing a commit under the replacement lease.
-	initialOwner, initialGeneration := token.Owner, token.Generation
+	initialToken := token
 	// Iter2228: once the provider reports a different owner/generation, the
 	// original pass is irrevocably invalid. Do not allow an ABA-style provider
 	// sequence (original -> successor -> original) to resurrect authority.
 	// The provider is invoked synchronously by this batch; no concurrent
 	// callback invocation is permitted by the reconciliation contract.
-	stableToken := pinnedRecoveryToken2228(liveToken, initialOwner, initialGeneration)
+	stableToken := pinnedRecoveryToken2228(liveToken, initialToken)
 	attempts, err := s.listUnresolvedSignedAttemptsLimited323(ctx, maxClaims+1)
 	if err != nil {
 		return result, fmt.Errorf("list signed attempts: %w", err)
@@ -151,7 +151,16 @@ func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Co
 			result.Unresolved = result.Inspected - result.Resolved
 			return result, fmt.Errorf("invalid recorded observation for claim %q", attempt.ClaimID)
 		}
+		// Iter2245: the authority provider may report a lost generation or a
+		// regressed expiry immediately after the observation has been persisted.
+		// Validate that result even when the receipt is unresolved: an unresolved
+		// receipt must not silently bypass the loss check and continue to the
+		// next claim (or to the final journal scan) under a revoked lease.
 		token = stableToken()
+		if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
+			result.Unresolved = result.Inspected - result.Resolved
+			return result, fmt.Errorf("fenced reconciliation lease lost after observation: %w", err)
+		}
 		if !inspected.Chain.ReceiptFound || !inspected.Chain.Confirmed || inspected.Chain.Reverted || inspected.Chain.Confirmations < minConfirmations {
 			result.Unresolved++
 			continue
@@ -274,9 +283,9 @@ func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Co
 // pinnedRecoveryToken2228 latches the first observed ownership mismatch.
 // Renewals may change ExpiresAt, but a pass cannot adopt another generation
 // and cannot become valid again after a mismatch has been observed.
-func pinnedRecoveryToken2228(provider func() ReconciliationFence, owner string, generation int64) func() ReconciliationFence {
+func pinnedRecoveryToken2228(provider func() ReconciliationFence, initial ReconciliationFence) func() ReconciliationFence {
 	lost := false
-	var lastExpiry time.Time
+	lastExpiry := initial.ExpiresAt
 	return func() ReconciliationFence {
 		if lost {
 			return ReconciliationFence{}
@@ -287,7 +296,7 @@ func pinnedRecoveryToken2228(provider func() ReconciliationFence, owner string, 
 		// proof of current authority even if owner/generation are unchanged.
 		// Latch this regression exactly like an ownership handoff so that an
 		// ABA provider cannot restore an already rejected recovery pass.
-		if current.Owner != owner || current.Generation != generation ||
+		if current.Owner != initial.Owner || current.Generation != initial.Generation ||
 			current.ExpiresAt.IsZero() || (!lastExpiry.IsZero() && current.ExpiresAt.Before(lastExpiry)) {
 			lost = true
 			return ReconciliationFence{}

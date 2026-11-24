@@ -41,6 +41,11 @@ func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limi
 	if ctx == nil {
 		return nil, fmt.Errorf("signed attempt listing requires context")
 	}
+	if limit < 0 {
+		// Iter2341: a negative batch bound is a caller error, not a request
+		// for an unbounded recovery scan. Fail before acquiring a snapshot.
+		return nil, fmt.Errorf("signed recovery snapshot limit must not be negative: %d", limit)
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

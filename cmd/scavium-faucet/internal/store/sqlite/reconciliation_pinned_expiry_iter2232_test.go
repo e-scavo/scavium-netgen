@@ -2,9 +2,10 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum"
 )
 
 // Iter2232: a delayed publication from an earlier heartbeat must not
@@ -20,7 +21,7 @@ func TestRecovery2232PinnedTokenRejectsExpiryRollback(t *testing.T) {
 		v := values[calls]
 		calls++
 		return v
-	}, initial.Owner, initial.Generation)
+	}, initial)
 	if got := pinned(); !got.ExpiresAt.Equal(initial.ExpiresAt) {
 		t.Fatalf("initial: %+v", got)
 	}
@@ -48,7 +49,7 @@ func TestRecovery2233PinnedTokenRejectsMissingExpiry(t *testing.T) {
 			return malformed
 		}
 		return initial
-	}, initial.Owner, initial.Generation)
+	}, initial)
 	if got := pinned(); got.Generation != 0 {
 		t.Fatalf("zero expiry accepted: %+v", got)
 	}
