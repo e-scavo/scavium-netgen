@@ -75,7 +75,7 @@ func TestFence1137ConcurrentConnectionCannotStealActiveBatch(t *testing.T) {
 		t.Fatal("batch did not finish")
 	}
 	assertPendingWithoutProof320(t, second, id)
-	token, err := second.AcquireReconciliationFence(context.Background(), "successor-1137", time.Second)
+	token, err := second.AcquireReconciliationFence(context.Background(), "successor-1137", 15*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

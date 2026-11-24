@@ -20,7 +20,7 @@ func TestCampaign1193LeaseOwnerChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if _, err = s.AcquireReconciliationFence(context.Background(), "killed-campaign-worker", 1200*time.Millisecond); err != nil {
+	if _, err = s.AcquireReconciliationFence(context.Background(), "killed-campaign-worker", 8*time.Second); err != nil {
 		t.Fatal(err)
 	}
 	if err = os.WriteFile(os.Getenv("SCAVIUM_1193_READY"), []byte("held"), 0600); err != nil {
@@ -81,8 +81,20 @@ func killCampaign1193LeaseOwner(t *testing.T, s *Store, path, claimID string) {
 		_ = s.ReleaseReconciliationFence(context.Background(), *token)
 		t.Fatal("killing owner prematurely released durable lease")
 	}
-	time.Sleep(1400 * time.Millisecond)
-	token, err := s.AcquireReconciliationFence(context.Background(), "campaign-successor", 3*time.Second)
+	// Wait for the actual durable expiry rather than assuming that process
+	// startup, SIGKILL and journal checks consumed a fixed amount of TTL.
+	var rawExpiry string
+	if err := s.db.QueryRow(`SELECT expires_at FROM reconciliation_fence WHERE id=1`).Scan(&rawExpiry); err != nil {
+		t.Fatal(err)
+	}
+	expiry, err := time.Parse(time.RFC3339Nano, rawExpiry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if remaining := time.Until(expiry); remaining > 0 {
+		time.Sleep(remaining + 20*time.Millisecond)
+	}
+	token, err := s.AcquireReconciliationFence(context.Background(), "campaign-successor", 15*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

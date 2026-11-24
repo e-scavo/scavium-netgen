@@ -1138,6 +1138,10 @@ func openTempStore(t *testing.T) *Store {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
+	// Iter2237: historical callers do not all close their test stores.
+	// Register cleanup before TempDir removal to stop connection opener
+	// goroutines and release WAL handles even after Fatal.
+	t.Cleanup(func() { _ = store.Close() })
 	return store
 }
 

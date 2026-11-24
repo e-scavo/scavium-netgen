@@ -3,11 +3,12 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
 	"math/big"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 type ignoredCancelConfirmed1142 struct {
@@ -66,7 +67,7 @@ func TestFence1142CancelledSuccessfulRPCNeverConfirms(t *testing.T) {
 		t.Fatal("operator did not finish")
 	}
 	assertPendingWithoutProof320(t, second, id)
-	token, err := second.AcquireReconciliationFence(context.Background(), "successor-1142", time.Second)
+	token, err := second.AcquireReconciliationFence(context.Background(), "successor-1142", 15*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

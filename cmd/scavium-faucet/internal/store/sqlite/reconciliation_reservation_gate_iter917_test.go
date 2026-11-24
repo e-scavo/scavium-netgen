@@ -90,7 +90,7 @@ func TestReservation917ExpiredWellFormedOwnerAllowsGate(t *testing.T) {
 	s := openTempStore(t)
 	defer s.Close()
 	ctx := context.Background()
-	if _, err := s.db.ExecContext(ctx, `UPDATE reconciliation_fence SET generation=3,owner='expired-917',expires_at='1970-01-01T00:00:00Z' WHERE id=1`); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE reconciliation_fence SET generation=3,owner='expired-917',expires_at='2000-01-01T00:00:00Z' WHERE id=1`); err != nil {
 		t.Fatal(err)
 	}
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})

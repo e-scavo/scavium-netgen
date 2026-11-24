@@ -34,7 +34,7 @@ func TestFence1144OperatorChild(t *testing.T) {
 	}
 	defer s.Close()
 	rpc := &processBlockedReceipt1144{&reconciliationRPC86{chainID: 31337, height: 110}}
-	_, err = s.ReconcileConfirmedSignedTransactionsRenewing348(context.Background(), rpc, 3, "process-1144", 1200*time.Millisecond, 1)
+	_, err = s.ReconcileConfirmedSignedTransactionsRenewing348(context.Background(), rpc, 3, "process-1144", 6*time.Second, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,8 +100,8 @@ func TestFence1144IndependentProcessExclusionAndKillRecovery(t *testing.T) {
 		t.Fatal("child should be killed")
 	}
 	// A killed process cannot release its lease; expiration is the only takeover path.
-	time.Sleep(1400 * time.Millisecond)
-	token, err := s.AcquireReconciliationFence(context.Background(), "successor-1144", 3*time.Second)
+	waitKilledFenceExpiry2238(t, s)
+	token, err := s.AcquireReconciliationFence(context.Background(), "successor-1144", 15*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,15 @@ func TestFence1145IndependentProcessHeartbeatPreventsTakeover(t *testing.T) {
 			cmd.Wait()
 		}
 	}()
-	time.Sleep(1750 * time.Millisecond) // > initial 1200ms lease
+	initial := processFenceExpiry2238(t, s)
+	// Cross the observed lease expiry while the RPC remains blocked. Require
+	// a durable extension as well as exclusion, not merely a live child PID.
+	if remaining := time.Until(initial); remaining > 0 {
+		time.Sleep(remaining + 20*time.Millisecond)
+	}
+	if renewed := processFenceExpiry2238(t, s); !renewed.After(initial) || !renewed.After(time.Now()) {
+		t.Fatalf("heartbeat did not extend durable expiry: initial=%v renewed=%v", initial, renewed)
+	}
 	if token, err := s.AcquireReconciliationFence(context.Background(), "contender-1145", time.Second); err == nil {
 		s.ReleaseReconciliationFence(context.Background(), *token)
 		t.Fatal("lease stolen despite live process heartbeat")
@@ -137,11 +145,31 @@ func TestFence1145IndependentProcessHeartbeatPreventsTakeover(t *testing.T) {
 	if err := cmd.Wait(); err == nil {
 		t.Fatal("expected killed child")
 	}
-	time.Sleep(1400 * time.Millisecond)
-	token, err := s.AcquireReconciliationFence(context.Background(), "successor-1145", 3*time.Second)
+	waitKilledFenceExpiry2238(t, s)
+	token, err := s.AcquireReconciliationFence(context.Background(), "successor-1145", 15*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.ReleaseReconciliationFence(context.Background(), *token)
 	resolveAfterKill1085(t, s, id, *token)
+}
+
+func processFenceExpiry2238(t *testing.T, s *Store) time.Time {
+	t.Helper()
+	var raw string
+	if err := s.db.QueryRow(`SELECT expires_at FROM reconciliation_fence WHERE id=1`).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	expiry, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return expiry
+}
+
+func waitKilledFenceExpiry2238(t *testing.T, s *Store) {
+	t.Helper()
+	if remaining := time.Until(processFenceExpiry2238(t, s)); remaining > 0 {
+		time.Sleep(remaining + 20*time.Millisecond)
+	}
 }

@@ -70,7 +70,7 @@ func TestUnowned918ReleasedAndExpiredOwnedRemainValid(t *testing.T) {
 			t.Fatalf("released gate blocked: %v", gateErr)
 		}
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE reconciliation_fence SET owner='expired-918',expires_at='1970-01-01T00:00:00Z' WHERE id=1`); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE reconciliation_fence SET owner='expired-918',expires_at='2000-01-01T00:00:00Z' WHERE id=1`); err != nil {
 		t.Fatal(err)
 	}
 	tok, err := s.AcquireReconciliationFence(ctx, "takeover-918", time.Minute)
