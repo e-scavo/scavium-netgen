@@ -54,7 +54,14 @@ func parseStoredFenceExpiry916(raw string) (time.Time, error) {
 // 014 and ReleaseReconciliationFence. A different expired timestamp is not a
 // release: it is durable authority corruption and must fail closed.
 func validUnownedFence918(owner, expiry string) bool {
-	return owner != "" || expiry == "1970-01-01T00:00:00Z"
+	// Iter2165: the epoch sentinel is reserved exclusively for the unowned
+	// state. A nonempty owner paired with this sentinel is not an ordinary
+	// expired lease: it is an impossible partial release / corrupt authority
+	// record and must not be silently replaced by a new generation.
+	if owner != "" {
+		return expiry != "1970-01-01T00:00:00Z"
+	}
+	return expiry == "1970-01-01T00:00:00Z"
 }
 
 // AcquireReconciliationFence atomically obtains or replaces an expired lease.
@@ -146,7 +153,7 @@ func (s *Store) RenewReconciliationFence(ctx context.Context, token Reconciliati
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if !validFenceInput(token.Owner, ttl) || token.Generation <= 0 {
+	if !validFenceInput(token.Owner, ttl) || token.Generation <= 0 || token.ExpiresAt.IsZero() {
 		return nil, errors.New("invalid reconciliation fence token")
 	}
 	// Iter1854: retry transient SQLite contention with a fresh transaction.
@@ -178,7 +185,7 @@ func (s *Store) renewReconciliationFenceOnce1854(ctx context.Context, token Reco
 	}
 	oldExpiry, err := parseStoredFenceExpiry916(expiry)
 	now := time.Now().UTC()
-	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || !oldExpiry.After(now) {
+	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || token.ExpiresAt.After(oldExpiry) || !token.ExpiresAt.After(now) || !oldExpiry.After(now) {
 		return nil, errors.New("reconciliation fence stale, expired or corrupt")
 	}
 	nextExpiry := now.Add(ttl)
@@ -199,7 +206,7 @@ func (s *Store) renewReconciliationFenceOnce1854(ctx context.Context, token Reco
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if !oldExpiry.After(time.Now().UTC()) || !nextExpiry.After(time.Now().UTC()) {
+	if !token.ExpiresAt.After(time.Now().UTC()) || !oldExpiry.After(time.Now().UTC()) || !nextExpiry.After(time.Now().UTC()) {
 		return nil, errors.New("reconciliation fence expired before renewal commit")
 	}
 	if err := tx.Commit(); err != nil {
@@ -217,7 +224,7 @@ func (s *Store) ReleaseReconciliationFence(ctx context.Context, token Reconcilia
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
+	if token.Generation <= 0 || token.ExpiresAt.IsZero() || !validFenceInput(token.Owner, time.Second) {
 		return errors.New("invalid reconciliation fence token")
 	}
 	// Iter1855: retry only BUSY; every attempt rereads the durable token.
@@ -239,7 +246,7 @@ func (s *Store) releaseReconciliationFenceOnce1855(ctx context.Context, token Re
 		return err
 	}
 	oldExpiry, err := parseStoredFenceExpiry916(expiry)
-	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || !oldExpiry.After(time.Now().UTC()) {
+	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || token.ExpiresAt.After(oldExpiry) || !token.ExpiresAt.After(time.Now().UTC()) || !oldExpiry.After(time.Now().UTC()) {
 		return errors.New("reconciliation fence stale, expired or corrupt")
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE reconciliation_fence SET owner='',expires_at='1970-01-01T00:00:00Z' WHERE id=1 AND generation=? AND owner=? AND expires_at=?`, generation, owner, expiry)
@@ -256,7 +263,7 @@ func (s *Store) releaseReconciliationFenceOnce1855(ctx context.Context, token Re
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if !oldExpiry.After(time.Now().UTC()) {
+	if !token.ExpiresAt.After(time.Now().UTC()) || !oldExpiry.After(time.Now().UTC()) {
 		return errors.New("reconciliation fence expired before release commit")
 	}
 	return tx.Commit()
@@ -265,7 +272,7 @@ func (s *Store) releaseReconciliationFenceOnce1855(ctx context.Context, token Re
 // ValidateReconciliationFenceTx must be called inside a write transaction,
 // immediately before any future state transition guarded by this lease.
 func ValidateReconciliationFenceTx(ctx context.Context, tx *sql.Tx, token ReconciliationFence) error {
-	if ctx == nil || tx == nil || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
+	if ctx == nil || tx == nil || token.Generation <= 0 || token.ExpiresAt.IsZero() || !validFenceInput(token.Owner, time.Second) {
 		return errors.New("invalid reconciliation fence token or transaction")
 	}
 	if err := ctx.Err(); err != nil {
@@ -278,7 +285,7 @@ func ValidateReconciliationFenceTx(ctx context.Context, tx *sql.Tx, token Reconc
 		return err
 	}
 	until, err := parseStoredFenceExpiry916(expiry)
-	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || !until.After(time.Now().UTC()) {
+	if err != nil || generationType != "integer" || ownerType != "text" || expiryType != "text" || generation != token.Generation || owner != token.Owner || token.ExpiresAt.After(until) || !token.ExpiresAt.After(time.Now().UTC()) || !until.After(time.Now().UTC()) {
 		return errors.New("reconciliation fence stale or expired")
 	}
 	// Iter1849: a read-only preflight is advisory, but it must not return

@@ -52,6 +52,20 @@ func (s *Store) InspectRecordAndResolveConfirmedFenced(ctx context.Context, clie
 // resolveRecordedConfirmedInspection322 consumes exactly the observation
 // already committed by this operation. Batch callers must not record it twice.
 func (s *Store) resolveRecordedConfirmedInspection322(ctx context.Context, client chain.ChainClient, claimID string, minConfirmations uint64, token ReconciliationFence, observed *SendingRPCInspection, observationID int64) error {
+	return s.resolveRecordedConfirmedInspectionWithToken2173(ctx, client, claimID, minConfirmations, func() ReconciliationFence { return token }, observed, observationID)
+}
+
+// Iter2173: the second canonical RPC may outlive multiple lease renewals.
+// Read the synchronized token provider before the preflight AND after RPC;
+// a stale copied token must never prevent a valid renewed owner from resolving
+// its durable observation. The final SQLite commit still independently fences.
+func (s *Store) resolveRecordedConfirmedInspectionWithToken2173(ctx context.Context, client chain.ChainClient, claimID string, minConfirmations uint64, liveToken func() ReconciliationFence, observed *SendingRPCInspection, observationID int64) error {
+	if liveToken == nil {
+		return errors.New("recorded confirmation requires live token provider")
+	}
+	// Iter2175: never invoke an external token callback for an invalid store or
+	// canceled context. A callback may touch worker state; fail closed before
+	// calling it, and avoid a nil-store panic or unwanted side effects.
 	// Reject invalid internal invocations before dereferencing the context or
 	// issuing a second RPC read. A canceled recovery cannot authorize commit.
 	if s == nil || s.db == nil || ctx == nil {
@@ -67,15 +81,6 @@ func (s *Store) resolveRecordedConfirmedInspection322(ctx context.Context, clien
 	// header requirement by supplying an already-recorded observation.
 	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {
 		return errors.New("recorded confirmation requires canonical header RPC")
-	}
-	// Iter1318: a stale or malformed reconciliation worker must not issue
-	// the second canonical RPC inspection. A fresh fence is required at the
-	// start of this phase, not only at the eventual SQLite commit.
-	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
-		return errors.New("invalid recorded confirmation reconciliation fence")
-	}
-	if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
-		return fmt.Errorf("recorded confirmation fence preflight: %w", err)
 	}
 	// Iter1314: the resolver is an internal boundary used by single and batch
 	// recovery. Refuse detached or malformed evidence before another RPC read.
@@ -100,6 +105,17 @@ func (s *Store) resolveRecordedConfirmedInspection322(ctx context.Context, clien
 	}
 	if !observed.Chain.ReceiptFound || !observed.Chain.Confirmed || observed.Chain.Reverted || observed.Chain.Confirmations < minConfirmations {
 		return errors.New("signed payout has no final successful receipt")
+	}
+	// Iter2176: reject detached evidence before consulting worker authority.
+	token := liveToken()
+	// Iter1318: a stale or malformed reconciliation worker must not issue
+	// the second canonical RPC inspection. A fresh fence is required at the
+	// start of this phase, not only at the eventual SQLite commit.
+	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
+		return errors.New("invalid recorded confirmation reconciliation fence")
+	}
+	if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
+		return fmt.Errorf("recorded confirmation fence preflight: %w", err)
 	}
 	// Do not trust a historical observation as current chain authority.
 	// Recheck canonicality, chain ID and signed identity just before commit.
@@ -127,6 +143,9 @@ func (s *Store) resolveRecordedConfirmedInspection322(ctx context.Context, clien
 	}
 	// Resolve only the observation created by THIS invocation. A concurrent
 	// observation must supersede it rather than being silently adopted.
+	// Iter2173: never reuse the token captured before the second RPC. A
+	// heartbeat may have extended its expiry while that RPC was in flight.
+	token = liveToken()
 	return s.ResolveConfirmedSignedAttemptFenced(ctx, claimID, observationID, token, b)
 }
 

@@ -2499,6 +2499,12 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 		FROM signed_transaction_attempts WHERE claim_id = ?`, claimID).
 		Scan(&preparedHash, &preparedHashStorage, &preparedAt, &preparedAtStorage, &resolvedAt, &resolvedAtStorage)
 	if journalErr == nil {
+		// Iter2190: a resolved signed journal cannot authorize another Ack
+		// while its claim is still sending. This inconsistent crash/replay
+		// state requires explicit reconciliation, not silent resolution replay.
+		if resolvedAt.Valid {
+			return fmt.Errorf("%w: sending claim has previously resolved signed attempt", ErrUnresolvedSignedTransaction)
+		}
 		// Iter2006: Ack must not resolve a prepared payout whose signed payload
 		// metadata has been corrupted after PrepareSignedTransaction. The
 		// terminal watcher validates these fields later, but that is too late
@@ -2612,13 +2618,45 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 		}
 	}
 
+	// Iter2157: the receipt-bound terminal fence prevents cross-claim hash
+	// reuse, but Ack is the earlier irreversible sending -> sent boundary.
+	// SQLite's ordinary UNIQUE(tx_hash) is case-sensitive; a legacy/corrupt
+	// sibling can hold the same EVM hash with different hex letter casing.
+	// Reject before recording the acknowledgement, in the same write tx,
+	// across every sibling status. Never let the watcher inherit ambiguous
+	// payout ownership or require an RPC to discover the collision.
+	if tx.Hash != (common.Hash{}) {
+		var otherOwners int
+		if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions
+			WHERE lower(tx_hash)=lower(?) AND request_id<>?`, tx.Hash.Hex(), claimID).Scan(&otherOwners); err != nil {
+			return fmt.Errorf("check ack cross-claim transaction ownership: %w", err)
+		}
+		if otherOwners != 0 {
+			return fmt.Errorf("ack transaction hash already belongs to another claim")
+		}
+		// Iter2158: a signed journal owns its hash BEFORE the transaction row
+		// exists. A legacy unsigned Ack could otherwise claim that hash while
+		// another reservation is prepared, even if the signed journal is
+		// resolved. Check the durable journal in this same SQLite write
+		// transaction, not only the transactions table checked in iter2157.
+		// CAST prevents SQLite's permissive BLOB-to-string coercion from
+		// hiding a conflicting historical hash spelling.
+		var signedOwners int
+		if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts
+			WHERE lower(CAST(tx_hash AS TEXT))=lower(?) AND claim_id<>?`, tx.Hash.Hex(), claimID).Scan(&signedOwners); err != nil {
+			return fmt.Errorf("check ack cross-claim signed ownership: %w", err)
+		}
+		if signedOwners != 0 {
+			return fmt.Errorf("ack transaction hash already belongs to another signed claim")
+		}
+	}
 	// Only record a transaction row when a real hash is present (skip dry-run).
 	if tx.Hash != (common.Hash{}) {
 		valueWei := "0"
 		if tx.ValueWei != nil {
 			valueWei = tx.ValueWei.String()
 		}
-		if _, err := dbTx.ExecContext(ctx, `
+		insertResult, err := dbTx.ExecContext(ctx, `
 			INSERT INTO transactions
 				(request_id, tx_hash, from_address, to_address, token_id, token_symbol, token_type,
 				 token_address, token_decimals, value_wei, status, block_number, gas_used, created_at, updated_at)
@@ -2627,15 +2665,74 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 			string(tx.TokenType), tokenAddressHex(tx.TokenAddress), tx.TokenDecimals, valueWei,
 			string(tx.Status), tx.BlockNumber, tx.GasUsed,
 			formatTime(tx.CreatedAt), formatTime(tx.UpdatedAt),
-		); err != nil {
+		)
+		if err != nil {
 			return fmt.Errorf("insert transaction record: %w", err)
+		}
+		// Iter2200: SQLite BEFORE INSERT RAISE(IGNORE) can silently skip the
+		// durable transaction row without returning an error. Never commit
+		// a sent claim (or resolve its signed journal) in that state.
+		insertedRows, err := insertResult.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("count inserted transaction rows: %w", err)
+		}
+		if insertedRows != 1 {
+			return fmt.Errorf("ack transaction insert did not persist exactly one row")
 		}
 	}
 
 	// Only a successful claim acknowledgement resolves a prepared attempt.
 	// A missing journal row is allowed for dry-run and legacy senders.
-	if _, err := dbTx.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at = ? WHERE claim_id = ? AND resolved_at IS NULL`, now, claimID); err != nil {
+	// Iter2199: SQLite can report nil error for a statement suppressed by a
+	// BEFORE UPDATE trigger using RAISE(IGNORE). A signed payout must never
+	// commit its sent status and transaction while leaving the signed journal
+	// unresolved. The earlier journal lookup establishes whether exactly one
+	// durable resolution is required; check the affected-row count before commit.
+	resolvedResult, err := dbTx.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at = ? WHERE claim_id = ? AND resolved_at IS NULL`, now, claimID)
+	if err != nil {
 		return fmt.Errorf("resolve signed attempt: %w", err)
+	}
+	resolvedRows, err := resolvedResult.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("count signed attempt resolutions: %w", err)
+	}
+	if journalErr == nil && resolvedRows != 1 {
+		return fmt.Errorf("%w: signed journal resolution was not persisted", ErrUnresolvedSignedTransaction)
+	}
+	if errors.Is(journalErr, sql.ErrNoRows) && resolvedRows != 0 {
+		return fmt.Errorf("%w: unexpected signed journal resolution", ErrUnresolvedSignedTransaction)
+	}
+	// Iter2201-2202: RowsAffected reports statements executed, not the
+	// durable postcondition. An AFTER trigger can delete the inserted payment
+	// row or restore resolved_at after a successful UPDATE. Verify both
+	// witnesses in this write transaction before making Ack irreversible.
+	if tx.Hash != (common.Hash{}) {
+		var persisted int
+		if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE request_id=? AND lower(tx_hash)=lower(?)`, claimID, tx.Hash.Hex()).Scan(&persisted); err != nil {
+			return fmt.Errorf("verify ack transaction persistence: %w", err)
+		}
+		if persisted != 1 {
+			return fmt.Errorf("ack transaction postcondition not persisted for claim %q", claimID)
+		}
+	}
+	// Iter2203: a trigger can also revert the request status after the
+	// UPDATE reports one affected row. Never resolve a signed payment while
+	// its claim remains sending or changes to an unrelated status.
+	var finalStatus string
+	if err := dbTx.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, claimID).Scan(&finalStatus); err != nil {
+		return fmt.Errorf("verify ack request status: %w", err)
+	}
+	if finalStatus != string(domain.ClaimStatusSent) {
+		return fmt.Errorf("ack request status postcondition not persisted for claim %q", claimID)
+	}
+	if journalErr == nil {
+		var pending int
+		if err := dbTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL`, claimID).Scan(&pending); err != nil {
+			return fmt.Errorf("verify ack journal resolution: %w", err)
+		}
+		if pending != 0 {
+			return fmt.Errorf("%w: signed journal remains unresolved after ack", ErrUnresolvedSignedTransaction)
+		}
 	}
 	return dbTx.Commit()
 }
@@ -2724,6 +2821,37 @@ func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetr
 		return err
 	}
 	if n == 1 {
+		// Iter2208: an AFTER trigger can silently undo the retry transition
+		// while SQLite still reports one affected row. Fail is a safety-critical
+		// release of a sending reservation; verify the entire durable outcome
+		// before commit, not merely RowsAffected. This check also prevents a
+		// trigger from fabricating a retry deadline or leaving payout evidence.
+		var persistedStatus, persistedReason, persistedUpdated string
+		var persistedRetries int64
+		var persistedDeadline sql.NullString
+		if err := tx.QueryRowContext(ctx, `SELECT status, reason, retry_count, next_attempt_at, updated_at FROM requests WHERE id = ?`, claimID).
+			Scan(&persistedStatus, &persistedReason, &persistedRetries, &persistedDeadline, &persistedUpdated); err != nil {
+			return fmt.Errorf("verify failed-send transition %q: %w", claimID, err)
+		}
+		expectedStatus := string(domain.ClaimStatusQueued)
+		if nextRetries >= int64(maxRetries) {
+			expectedStatus = string(domain.ClaimStatusFailed)
+		}
+		deadlineMatches := !persistedDeadline.Valid
+		if expectedStatus == string(domain.ClaimStatusQueued) {
+			deadlineMatches = persistedDeadline.Valid && persistedDeadline.String == deadline
+		}
+		if persistedStatus != expectedStatus || persistedReason != reason || persistedRetries != nextRetries ||
+			persistedUpdated != formatTime(now) || !deadlineMatches {
+			return fmt.Errorf("failed-send transition %q did not persist atomically", claimID)
+		}
+		var payoutEvidence int
+		if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=?) + (SELECT COUNT(*) FROM transactions WHERE request_id=?)`, claimID, claimID).Scan(&payoutEvidence); err != nil {
+			return err
+		}
+		if payoutEvidence != 0 {
+			return fmt.Errorf("failed-send transition %q introduced payout evidence", claimID)
+		}
 		return tx.Commit()
 	}
 	var status string
@@ -3059,7 +3187,17 @@ func (s *Store) ListPendingTransactions(ctx context.Context, limit int) ([]domai
 		requestUpdated, e2 := parseTime(ru)
 		txCreated, e3 := parseTime(tc)
 		txUpdated, e4 := parseTime(tu)
-		if e1 != nil || e2 != nil || e3 != nil || e4 != nil ||
+		// Iter2151: parseTime accepts offset-bearing and otherwise noncanonical
+		// representations. Terminal persistence rejects those exact bytes;
+		// pending inventory must enforce the same rule *before* querying RPC,
+		// including sent claims outside the selected LIMIT page. Only compare
+		// canonical formatting after all four parses have succeeded.
+		if e1 != nil || e2 != nil || e3 != nil || e4 != nil {
+			chronologyRows.Close()
+			return nil, fmt.Errorf("sent claim %q has unparseable persisted chronology", id)
+		}
+		if rc != formatTime(requestCreated) || ru != formatTime(requestUpdated) ||
+			tc != formatTime(txCreated) || tu != formatTime(txUpdated) ||
 			requestCreated.After(inventoryNow) || requestUpdated.After(inventoryNow) ||
 			txCreated.After(inventoryNow) || txUpdated.After(inventoryNow) ||
 			requestUpdated.Before(requestCreated) || txUpdated.Before(txCreated) ||
@@ -3285,6 +3423,23 @@ func validateTerminalChronology1698(ctx context.Context, tx *sql.Tx, claimID str
 	if txCreatedType != "text" || txUpdatedType != "text" || txCreatedErr != nil || txUpdatedErr != nil || txCreatedRaw != formatTime(txCreated) || txUpdatedRaw != formatTime(txUpdated) || txCreated.After(terminalNow) || txUpdated.After(terminalNow) || txUpdated.Before(txCreated) || txCreated.Before(created) {
 		return fmt.Errorf("invalid sent transaction chronology for %q", claimID)
 	}
+	// Iter2153: pending inventory rejects negative or non-INTEGER chain
+	// counters before receipt RPC, but direct terminal callers (including
+	// legacy paths and crash-recovery adapters) can bypass that inventory.
+	// A confirmation UPDATE would overwrite corrupt counters and thereby
+	// launder the persisted evidence; a failure UPDATE would preserve it.
+	// Inspect the original SQLite storage classes inside this write transaction
+	// before either transition can commit. Do not rely on database/sql coercion.
+	var badCounters int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions
+		WHERE request_id=? AND (typeof(block_number) <> 'integer' OR
+		block_number < 0 OR typeof(gas_used) <> 'integer' OR gas_used < 0)`,
+		claimID).Scan(&badCounters); err != nil {
+		return fmt.Errorf("validate terminal persisted chain counters for %q: %w", claimID, err)
+	}
+	if badCounters != 0 {
+		return fmt.Errorf("invalid terminal persisted chain counters for %q", claimID)
+	}
 	return nil
 }
 
@@ -3315,7 +3470,7 @@ func validateTerminalEvidence637(ctx context.Context, tx *sql.Tx, claimID string
 	}
 	amount, amountOK := new(big.Int).SetString(rawAmount, 10)
 	created, createdErr := parseTime(rawCreated)
-	if idType != "text" || amountType != "text" || createdType != "text" || retriesType != "integer" || rawID == "" || rawID != strings.TrimSpace(rawID) || !amountOK || amount.Sign() <= 0 || rawAmount != amount.String() || retries < 0 || createdErr != nil || created.After(terminalNow) {
+	if idType != "text" || amountType != "text" || createdType != "text" || retriesType != "integer" || rawID == "" || rawID != strings.TrimSpace(rawID) || !amountOK || amount.Sign() <= 0 || rawAmount != amount.String() || amount.BitLen() > 256 || retries < 0 || createdErr != nil || created.After(terminalNow) {
 		return fmt.Errorf("invalid terminal claim evidence for %q", claimID)
 	}
 	// Iter1692: direct terminal callers must enforce the same canonical,
@@ -3334,6 +3489,37 @@ func validateTerminalEvidence637(ctx context.Context, tx *sql.Tx, claimID string
 	}
 	if invalidHash != 0 {
 		return fmt.Errorf("terminal transaction hash invalid for claim %q", claimID)
+	}
+	// Iter2155: inventory rejects a transaction hash shared by different sent
+	// claims, but a direct terminal caller can bypass inventory entirely. Recheck
+	// the cross-claim uniqueness fence in this very write transaction. Otherwise
+	// a receipt for one chain payment could settle two separate payout requests.
+	// Include all transaction statuses: a completed or failed sibling must not
+	// allow a second claim to reuse the same on-chain payment as evidence.
+	var duplicatePayment int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions t
+		JOIN transactions other ON lower(other.tx_hash)=lower(t.tx_hash)
+		WHERE t.request_id=? AND other.request_id<>t.request_id`, claimID).Scan(&duplicatePayment); err != nil {
+		return fmt.Errorf("validate terminal cross-claim transaction uniqueness for %q: %w", claimID, err)
+	}
+	if duplicatePayment != 0 {
+		return fmt.Errorf("terminal transaction hash shared with another claim for %q", claimID)
+	}
+	// Iter2160: Ack rejects a hash owned by another signed journal, but a
+	// direct terminal entrypoint may run on a legacy sent row created before
+	// that fence. A prepared or resolved signed attempt owns its hash even
+	// when no sibling transaction row exists. Reject such cross-claim reuse
+	// inside this same terminal write transaction, before committing either
+	// the request or transaction state. CAST covers historical BLOB hashes.
+	var foreignSignedOwner int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions t
+		JOIN signed_transaction_attempts a
+		ON lower(CAST(a.tx_hash AS TEXT))=lower(t.tx_hash)
+		WHERE t.request_id=? AND a.claim_id<>t.request_id`, claimID).Scan(&foreignSignedOwner); err != nil {
+		return fmt.Errorf("validate terminal signed cross-claim ownership for %q: %w", claimID, err)
+	}
+	if foreignSignedOwner != 0 {
+		return fmt.Errorf("terminal transaction hash belongs to another signed claim for %q", claimID)
 	}
 	// Iteration 650: even a byte-for-byte matching journal is not
 	// terminal evidence until Ack has durably marked the signed attempt
@@ -3424,6 +3610,28 @@ func validateTerminalEvidence637(ctx context.Context, tx *sql.Tx, claimID string
 	}
 	if mismatches != 0 {
 		return fmt.Errorf("terminal signed journal mismatch for claim %q", claimID)
+	}
+	return nil
+}
+
+// verifyTerminalPostcondition2204 prevents a successful SQLite UPDATE from
+// being mistaken for a durable terminal transition. AFTER triggers may undo
+// either row while RowsAffected still reports one. Run in the same write tx
+// so a mismatch rolls back both sides and preserves the original sent claim.
+func verifyTerminalPostcondition2204(ctx context.Context, tx *sql.Tx, claimID string, confirmed bool) error {
+	expected := string(domain.ClaimStatusFailed)
+	if confirmed {
+		expected = string(domain.ClaimStatusConfirmed)
+	}
+	var requestStatus, paymentStatus string
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, claimID).Scan(&requestStatus); err != nil {
+		return fmt.Errorf("inspect terminal request postcondition: %w", err)
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM transactions WHERE request_id=?`, claimID).Scan(&paymentStatus); err != nil {
+		return fmt.Errorf("inspect terminal transaction postcondition: %w", err)
+	}
+	if requestStatus != expected || paymentStatus != expected {
+		return fmt.Errorf("terminal postcondition mismatch for claim %q: request=%q transaction=%q expected=%q", claimID, requestStatus, paymentStatus, expected)
 	}
 	return nil
 }
@@ -3540,6 +3748,9 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 	if err := validateTerminalEvidence637(ctx, tx, claimID, terminalNow); err != nil {
 		return err
 	}
+	if err := verifyTerminalPostcondition2204(ctx, tx, claimID, confirmed); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -3612,6 +3823,9 @@ func (s *Store) ConfirmTransaction(ctx context.Context, claimID string, blockNum
 	}
 
 	if err := validateTerminalEvidence637(ctx, dbTx, claimID, terminalNow); err != nil {
+		return err
+	}
+	if err := verifyTerminalPostcondition2204(ctx, dbTx, claimID, true); err != nil {
 		return err
 	}
 	return dbTx.Commit()
@@ -3697,6 +3911,9 @@ func (s *Store) FailTransaction(ctx context.Context, claimID string, reason stri
 		return fmt.Errorf("terminal transition requires exactly one total transaction for claim %q: %d", claimID, totalTransactions)
 	}
 	if err := validateTerminalEvidence637(ctx, dbTx, claimID, terminalNow); err != nil {
+		return err
+	}
+	if err := verifyTerminalPostcondition2204(ctx, dbTx, claimID, false); err != nil {
 		return err
 	}
 	return dbTx.Commit()

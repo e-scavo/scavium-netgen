@@ -24,6 +24,16 @@ func (s *Store) InspectAndRecordSendingObservation(ctx context.Context, client c
 }
 
 func (s *Store) inspectAndRecordSendingObservationWithID(ctx context.Context, client chain.ChainClient, claimID string, minConfirmations uint64, token ReconciliationFence) (*SendingRPCInspection, int64, error) {
+	return s.inspectAndRecordSendingObservationWithToken2169(ctx, client, claimID, minConfirmations, func() ReconciliationFence { return token })
+}
+
+func (s *Store) inspectAndRecordSendingObservationWithToken2169(ctx context.Context, client chain.ChainClient, claimID string, minConfirmations uint64, liveToken func() ReconciliationFence) (*SendingRPCInspection, int64, error) {
+	// Iter2171: a missing token provider must fail closed before invocation.
+	// The renewing operator normally supplies a synchronized callback, but
+	// internal callers and future adapters must not panic on nil input.
+	if liveToken == nil {
+		return nil, 0, errors.New("fenced observation requires live token provider")
+	}
 	// Reject invalid operator input before opening SQLite or issuing RPC.
 	if s == nil || s.db == nil || ctx == nil || nilChainClient328(client) || claimID == "" || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
 		return nil, 0, errors.New("invalid fenced observation input")
@@ -31,6 +41,7 @@ func (s *Store) inspectAndRecordSendingObservationWithID(ctx context.Context, cl
 	if err := ctx.Err(); err != nil {
 		return nil, 0, err
 	}
+	token := liveToken()
 	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
 		return nil, 0, errors.New("invalid reconciliation fence")
 	}
@@ -69,6 +80,9 @@ func (s *Store) inspectAndRecordSendingObservationWithID(ctx context.Context, cl
 		report.Chain.Hash.Hex() != before.Identity.TxHash {
 		return nil, 0, errors.New("RPC observation does not match signed claim identity")
 	}
+	// Iter2169: RPC may span multiple successful lease renewals. Bind the
+	// subsequent write transaction to the latest published token.
+	token = liveToken()
 	snapshot, err := s.LoadUnresolvedSendingPayout(ctx, claimID)
 	if err != nil {
 		return nil, 0, err

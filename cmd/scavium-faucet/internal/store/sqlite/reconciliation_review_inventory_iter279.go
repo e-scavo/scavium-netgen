@@ -32,6 +32,13 @@ type ManualReviewRecord struct {
 // remain in history after its underlying payout has changed; EvidenceCurrent
 // must not be interpreted as permission to mutate or rebroadcast anything.
 func (s *Store) ListManualReviews(ctx context.Context, afterID int64, limit int) ([]ManualReviewRecord, error) {
+	// Iter2215: a missing store/context must not panic during operator triage.
+	if s == nil || s.db == nil || ctx == nil {
+		return nil, errors.New("manual review inventory requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if afterID < 0 || limit < 1 || limit > 100 {
 		return nil, errors.New("invalid manual review page")
 	}

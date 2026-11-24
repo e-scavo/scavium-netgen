@@ -167,12 +167,13 @@ func TestReconciliationFenceFractionalExpiry270(t *testing.T) {
 	s := openTempStore(t)
 	defer s.Close()
 	ctx := context.Background()
-	token, err := s.AcquireReconciliationFence(ctx, "fractional", time.Minute)
+	token, err := s.AcquireReconciliationFence(ctx, "fractional", 10*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A valid expiry with no fractional seconds may sort after a later
-	// fractional timestamp when compared lexicographically.
+	// Iter2168: use a persisted expiry later than the original token,
+	// as required by the impossible-future-token check (2163). This
+	// preserves the original RFC3339Nano ordering regression scenario.
 	expiry := time.Now().UTC().Add(30 * time.Second).Truncate(time.Second).Format(time.RFC3339)
 	if _, err := s.db.ExecContext(ctx, `UPDATE reconciliation_fence SET expires_at=? WHERE id=1`, expiry); err != nil {
 		t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sync"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
@@ -46,10 +47,20 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 	if e != nil {
 		return summary, fmt.Errorf("acquire reconciliation fence: %w", e)
 	}
+	// Iter2169: the heartbeat must publish its renewed expiration. Since
+	// Iter2167 a token's own expiry is an authority boundary: retaining the
+	// original token causes a healthy multi-TTL recovery to lose its lease.
+	// Protect both reads and renewal publication against concurrent RPC work.
+	var tokenMu sync.RWMutex
+	currentToken := func() ReconciliationFence {
+		tokenMu.RLock()
+		defer tokenMu.RUnlock()
+		return *token
+	}
 	runCtx, stop := context.WithCancel(ctx)
 	done := make(chan error, 1)
-	// Renewal errors are delivered through done; the worker never mutates
-	// the token shared with the reconciliation goroutine.
+	// Renewal errors are delivered through done; the worker publishes the
+	// refreshed token under the mutex for every subsequent fence check.
 	go func() {
 		ticker := time.NewTicker(ttl / 3)
 		defer ticker.Stop()
@@ -62,8 +73,13 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 				renewalCtx, cancel := context.WithTimeout(runCtx, ttl/2)
 				// Iter1858: renewal already retries BUSY with fresh transactions.
 				// A second outer retry can multiply attempts and obscure latency.
-				_, renewErr := s.RenewReconciliationFence(renewalCtx, *token, ttl)
+				renewed, renewErr := s.RenewReconciliationFence(renewalCtx, currentToken(), ttl)
 				cancel()
+				if renewErr == nil {
+					tokenMu.Lock()
+					*token = *renewed
+					tokenMu.Unlock()
+				}
 				if renewErr != nil {
 					// Iter380: shutdown may cancel a renewal in flight. The
 					// completed batch is not a heartbeat failure in that case;
@@ -93,7 +109,7 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 	// ownership again before issuing any canonical RPC observations; a lease
 	// that expired during inspection must not start a reconciliation batch.
 	if err == nil {
-		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
+		if fenceErr := s.validateReconciliationFenceRead321(runCtx, currentToken()); fenceErr != nil {
 			err = fmt.Errorf("renewing reconciliation fence lost during initial inspection: %w", fenceErr)
 		}
 	}
@@ -101,13 +117,13 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 		err = runCtx.Err()
 	}
 	if err == nil {
-		summary, err = s.ReconcileConfirmedSignedTransactionsFenced(runCtx, client, minConfirmations, *token, maxClaims)
+		summary, err = s.reconcileConfirmedSignedTransactionsWithToken2169(runCtx, client, minConfirmations, currentToken, maxClaims)
 	}
 	// Iter1427: verify the heartbeat still owns this generation before the
 	// potentially lengthy postflight scan. A stale operator must not spend
 	// additional time inspecting history under a lease it no longer owns.
 	if err == nil {
-		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
+		if fenceErr := s.validateReconciliationFenceRead321(runCtx, currentToken()); fenceErr != nil {
 			err = fmt.Errorf("renewing reconciliation lease lost before postflight: %w", fenceErr)
 		}
 	}
@@ -120,7 +136,7 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 		}
 	}
 	if err == nil {
-		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
+		if fenceErr := s.validateReconciliationFenceRead321(runCtx, currentToken()); fenceErr != nil {
 			err = fmt.Errorf("renewing reconciliation lease lost after postflight: %w", fenceErr)
 		}
 	}
@@ -137,7 +153,7 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 	// The final inspection may involve SQLite contention or cancellation.
 	// Do not report a successful preflight if ownership expired during it.
 	if err == nil && check != nil {
-		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
+		if fenceErr := s.validateReconciliationFenceRead321(runCtx, currentToken()); fenceErr != nil {
 			err = fmt.Errorf("renewing reconciliation fence lost during final inspection: %w", fenceErr)
 		}
 	}
@@ -151,7 +167,7 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 		}
 	}
 	if err == nil && check != nil {
-		if fenceErr := s.validateReconciliationFenceRead321(runCtx, *token); fenceErr != nil {
+		if fenceErr := s.validateReconciliationFenceRead321(runCtx, currentToken()); fenceErr != nil {
 			err = fmt.Errorf("renewing reconciliation lease lost after final inventory recheck: %w", fenceErr)
 		}
 	}
@@ -170,7 +186,7 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 	releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	// Iter1858: cleanup likewise delegates its single bounded retry budget
 	// to ReleaseReconciliationFence.
-	releaseErr := s.ReleaseReconciliationFence(releaseCtx, *token)
+	releaseErr := s.ReleaseReconciliationFence(releaseCtx, currentToken())
 	cancel()
 	if releaseErr != nil {
 		err = errors.Join(err, fmt.Errorf("release reconciliation fence: %w", releaseErr))

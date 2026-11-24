@@ -30,13 +30,21 @@ type FencedRecoveryBatchSummary struct {
 // The caller is responsible for acquiring, renewing and releasing the lease.
 // This API is intentionally not connected to the production worker.
 func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, client chain.ChainClient, minConfirmations uint64, token ReconciliationFence, maxClaims int) (FencedRecoveryBatchSummary, error) {
+	return s.reconcileConfirmedSignedTransactionsWithToken2169(ctx, client, minConfirmations, func() ReconciliationFence { return token }, maxClaims)
+}
+
+func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Context, client chain.ChainClient, minConfirmations uint64, liveToken func() ReconciliationFence, maxClaims int) (FencedRecoveryBatchSummary, error) {
 	var result FencedRecoveryBatchSummary
+	// Iter2172: a missing provider is rejected without invoking callbacks.
+	if liveToken == nil {
+		return result, errors.New("fenced reconciliation requires live token provider")
+	}
+	// Iter2177: validate the operator invocation before calling an external
+	// authority provider. A malformed or cancelled request must not invoke
+	// callbacks with side effects, and must never consume an authority token.
 	// Iter433: a missing store is an operator error, never a panic.
 	if s == nil || s.db == nil {
 		return result, errors.New("fenced reconciliation requires sqlite store")
-	}
-	if nilChainClient328(client) || minConfirmations == 0 || minConfirmations > math.MaxInt64 || maxClaims <= 0 || maxClaims > 1000 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
-		return result, errors.New("invalid fenced reconciliation batch input")
 	}
 	// Iter751: a missing context must not panic during an operator recovery.
 	if ctx == nil {
@@ -45,12 +53,33 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
+	if nilChainClient328(client) || minConfirmations == 0 || minConfirmations > math.MaxInt64 || maxClaims <= 0 || maxClaims > 1000 {
+		return result, errors.New("invalid fenced reconciliation batch input")
+	}
 	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {
 		return result, errors.New("fenced reconciliation requires canonical header RPC")
+	}
+	// Iter2177: only a structurally valid, live invocation may consult the
+	// authority provider. A token is still checked against SQLite below.
+	token := liveToken()
+	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
+		return result, errors.New("invalid fenced reconciliation batch input")
 	}
 	if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
 		return result, fmt.Errorf("fenced reconciliation lease: %w", err)
 	}
+	// Iter2182: a recovery pass is bound to one immutable lease generation.
+	// Heartbeat renewals may extend ExpiresAt, but a provider must never
+	// silently switch the pass to a different owner or generation after
+	// authority was lost. A zero token forces all nested fenced operations
+	// to fail closed without authorizing a commit under the replacement lease.
+	initialOwner, initialGeneration := token.Owner, token.Generation
+	// Iter2228: once the provider reports a different owner/generation, the
+	// original pass is irrevocably invalid. Do not allow an ABA-style provider
+	// sequence (original -> successor -> original) to resurrect authority.
+	// The provider is invoked synchronously by this batch; no concurrent
+	// callback invocation is permitted by the reconciliation contract.
+	stableToken := pinnedRecoveryToken2228(liveToken, initialOwner, initialGeneration)
 	attempts, err := s.listUnresolvedSignedAttemptsLimited323(ctx, maxClaims+1)
 	if err != nil {
 		return result, fmt.Errorf("list signed attempts: %w", err)
@@ -59,7 +88,10 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
-	if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
+	// Iter2184: the journal query may block while the heartbeat renews the
+	// lease or another process takes over. Re-read the live, generation-pinned
+	// token after the query; the initial token is not authority for this point.
+	if err := s.validateReconciliationFenceRead321(ctx, stableToken()); err != nil {
 		return result, fmt.Errorf("fenced reconciliation lease lost after journal snapshot: %w", err)
 	}
 	if len(attempts) > maxClaims {
@@ -81,10 +113,13 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 		seen[attempt.ClaimID] = struct{}{}
 	}
 	for _, attempt := range attempts {
+		// Iter2178: a cancelled batch must not invoke an external token
+		// provider, even after a valid initial snapshot.
 		if err := ctx.Err(); err != nil {
 			result.Unresolved = result.Inspected - result.Resolved
 			return result, err
 		}
+		token = stableToken()
 		if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
 			result.Unresolved = result.Inspected - result.Resolved
 			return result, fmt.Errorf("fenced reconciliation lease lost: %w", err)
@@ -98,7 +133,7 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 		result.Inspected++
 		// An unresolved receipt is not an error and is not permission to retry.
 		// The durable observation remains available for operator investigation.
-		inspected, observationID, err := s.inspectAndRecordSendingObservationWithID(ctx, client, attempt.ClaimID, minConfirmations, token)
+		inspected, observationID, err := s.inspectAndRecordSendingObservationWithToken2169(ctx, client, attempt.ClaimID, minConfirmations, stableToken)
 		if err != nil {
 			result.Unresolved = result.Inspected - result.Resolved
 			return result, fmt.Errorf("inspect claim %q: %w", attempt.ClaimID, err)
@@ -107,12 +142,16 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 			result.Unresolved = result.Inspected - result.Resolved
 			return result, err
 		}
+		// Iter2179: reject detached observation evidence before consulting
+		// the authority provider again. This prevents an invalid RPC result
+		// from triggering an external callback or masquerading as a lease loss.
 		// Iter1307: a successful observation call must return a durable,
 		// claim-bound observation. Never dereference or resolve absent evidence.
 		if observationID <= 0 || validateBatchObservation1322(inspected, attempt) != nil {
 			result.Unresolved = result.Inspected - result.Resolved
 			return result, fmt.Errorf("invalid recorded observation for claim %q", attempt.ClaimID)
 		}
+		token = stableToken()
 		if !inspected.Chain.ReceiptFound || !inspected.Chain.Confirmed || inspected.Chain.Reverted || inspected.Chain.Confirmations < minConfirmations {
 			result.Unresolved++
 			continue
@@ -123,13 +162,20 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 			result.Unresolved = result.Inspected - result.Resolved
 			return result, fmt.Errorf("fenced reconciliation lease lost before confirmation: %w", err)
 		}
-		if err := s.resolveRecordedConfirmedInspection322(ctx, client, attempt.ClaimID, minConfirmations, token, inspected, observationID); err != nil {
+		if err := s.resolveRecordedConfirmedInspectionWithToken2173(ctx, client, attempt.ClaimID, minConfirmations, stableToken, inspected, observationID); err != nil {
 			result.Unresolved = result.Inspected - result.Resolved
 			return result, fmt.Errorf("resolve claim %q: %w", attempt.ClaimID, err)
 		}
 		result.Resolved++
 		resolvedProofs[attempt.ClaimID] = observationID
 	}
+	// Iter2180: a cancellation after the last RPC must not invoke an
+	// external authority callback at batch completion.
+	if err := ctx.Err(); err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
+		return result, err
+	}
+	token = stableToken()
 	// Iter364: even an empty batch or a final unresolved receipt must not
 	// report success after the operator lease was lost during RPC activity.
 	if err := ctx.Err(); err != nil {
@@ -147,6 +193,18 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 	if err != nil {
 		result.Unresolved = result.Inspected - result.Resolved
 		return result, fmt.Errorf("fenced recovery final journal read: %w", err)
+	}
+	// Iter2186: the final journal query is an independent SQLite read and may
+	// overlap a lease handoff. Revalidate the pinned, live authority before
+	// trusting its result or reporting a journal-integrity error. A successor
+	// lease must never be inherited by this recovery pass.
+	if err := ctx.Err(); err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
+		return result, err
+	}
+	if err := s.validateReconciliationFenceRead321(ctx, stableToken()); err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
+		return result, fmt.Errorf("fenced reconciliation lease lost after final journal read: %w", err)
 	}
 	if len(remaining) != result.Unresolved {
 		result.Unresolved = result.Inspected - result.Resolved
@@ -187,6 +245,13 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 	// Iter1353: a resolved claim disappearing from the pending journal is not
 	// sufficient evidence of a successful payout. Require its exact durable
 	// confirmation proof and terminal request state before reporting success.
+	// Iter2181: the final proof scan must not consult a callback after
+	// cancellation, even when the preceding inventory scan succeeded.
+	if err := ctx.Err(); err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
+		return result, err
+	}
+	token = stableToken()
 	if err := s.validateResolvedBatchProofs1372(ctx, token, resolvedProofs, minConfirmations); err != nil {
 		result.Unresolved = result.Inspected - result.Resolved
 		return result, fmt.Errorf("fenced recovery final confirmation proofs: %w", err)
@@ -198,11 +263,38 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 		result.Unresolved = result.Inspected - result.Resolved
 		return result, err
 	}
+	token = stableToken()
 	if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
 		result.Unresolved = result.Inspected - result.Resolved
 		return result, fmt.Errorf("fenced reconciliation lease lost after final snapshot: %w", err)
 	}
 	return result, nil
+}
+
+// pinnedRecoveryToken2228 latches the first observed ownership mismatch.
+// Renewals may change ExpiresAt, but a pass cannot adopt another generation
+// and cannot become valid again after a mismatch has been observed.
+func pinnedRecoveryToken2228(provider func() ReconciliationFence, owner string, generation int64) func() ReconciliationFence {
+	lost := false
+	var lastExpiry time.Time
+	return func() ReconciliationFence {
+		if lost {
+			return ReconciliationFence{}
+		}
+		current := provider()
+		// Iter2232: the heartbeat may extend a lease, never roll back the
+		// published expiry. A stale token from an earlier heartbeat is not
+		// proof of current authority even if owner/generation are unchanged.
+		// Latch this regression exactly like an ownership handoff so that an
+		// ABA provider cannot restore an already rejected recovery pass.
+		if current.Owner != owner || current.Generation != generation ||
+			current.ExpiresAt.IsZero() || (!lastExpiry.IsZero() && current.ExpiresAt.Before(lastExpiry)) {
+			lost = true
+			return ReconciliationFence{}
+		}
+		lastExpiry = current.ExpiresAt
+		return current
+	}
 }
 
 // validateReconciliationFenceRead321 checks the lease without changing it.

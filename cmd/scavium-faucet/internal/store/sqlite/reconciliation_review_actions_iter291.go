@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 	"unicode"
@@ -119,11 +120,40 @@ func checkReviewActionParentEvidence923(ctx context.Context, tx *sql.Tx, reviewI
 	return nil
 }
 
+// reviewActionHistorySnapshot2221 captures prior operator audit evidence.
+// A trigger can mutate an older note or actor without changing row counts,
+// action uniqueness or timeline ordering; that must roll back the new action.
+func reviewActionHistorySnapshot2221(ctx context.Context, tx *sql.Tx, reviewID int64) ([][7]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT CAST(id AS TEXT), CAST(review_id AS TEXT),
+  quote(action),quote(actor),quote(note),quote(recorded_at),quote(fence_generation)
+  FROM reconciliation_review_actions WHERE review_id=? ORDER BY id`, reviewID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make([][7]string, 0)
+	for rows.Next() {
+		var record [7]string
+		if err := rows.Scan(&record[0], &record[1], &record[2], &record[3], &record[4], &record[5], &record[6]); err != nil {
+			return nil, err
+		}
+		result = append(result, record)
+	}
+	return result, rows.Err()
+}
+
 // RecordManualReviewAction appends an audited triage event under a live fence.
 // The current review and its observation are checked in the same write transaction.
 // It intentionally permits escalation of stale evidence: historical manual review
 // must remain actionable even after a payout has independently changed state.
 func (s *Store) RecordManualReviewAction(ctx context.Context, reviewID int64, action, actor, note string, token ReconciliationFence) error {
+	// Iter2213: operator audit writes must not panic on a missing store/context.
+	if s == nil || s.db == nil || ctx == nil {
+		return errors.New("manual review action requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if reviewID <= 0 || (action != "acknowledged" && action != "escalated") || !validReviewActor920(actor) || len(note) > 2048 || token.Generation <= 0 || token.Owner == "" {
 		return errors.New("invalid manual review action")
 	}
@@ -190,9 +220,65 @@ func (s *Store) RecordManualReviewAction(ctx context.Context, reviewID int64, ac
 	if err := ValidateReconciliationFenceTx(ctx, tx, token); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO reconciliation_review_actions(review_id,action,actor,note,recorded_at,fence_generation) VALUES(?,?,?,?,?,?)`, reviewID, action, actor, note, time.Now().UTC().Format(time.RFC3339Nano), token.Generation)
+	// Iter2221: preserve every byte of the existing operator audit rows.
+	historyBefore, err := reviewActionHistorySnapshot2221(ctx, tx, reviewID)
+	if err != nil {
+		return fmt.Errorf("review action history before insert: %w", err)
+	}
+	// Iter2216: record the total number of actions before the insertion.
+	// Post-insert timeline validity alone cannot detect an extra valid-looking
+	// action injected by an AFTER INSERT trigger.
+	var actionsBefore int64
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_review_actions WHERE review_id=?`, reviewID).Scan(&actionsBefore); err != nil {
+		return err
+	}
+	// Iter2214: a successful INSERT or RowsAffected=1 is not durable evidence:
+	// BEFORE IGNORE and AFTER UPDATE/DELETE triggers can silently omit or mutate
+	// the operator audit row. Verify its exact identity and payload in this
+	// writer transaction before committing; never change payout state here.
+	recordedAt := time.Now().UTC().Format(time.RFC3339Nano)
+	inserted, err := tx.ExecContext(ctx, `INSERT INTO reconciliation_review_actions(review_id,action,actor,note,recorded_at,fence_generation) VALUES(?,?,?,?,?,?)`, reviewID, action, actor, note, recordedAt, token.Generation)
 	if err != nil {
 		return fmt.Errorf("insert manual review action: %w", err)
+	}
+	count, err := inserted.RowsAffected()
+	if err != nil || count != 1 {
+		return errors.New("manual review action insertion was not applied")
+	}
+	var persisted int64
+	err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_review_actions WHERE review_id=? AND action=? AND actor=? AND note=? AND recorded_at=? AND fence_generation=? AND typeof(review_id)='integer' AND typeof(action)='text' AND typeof(actor)='text' AND typeof(note)='text' AND typeof(recorded_at)='text' AND typeof(fence_generation)='integer'`, reviewID, action, actor, note, recordedAt, token.Generation).Scan(&persisted)
+	if err != nil || persisted != 1 {
+		return errors.New("manual review action proof was not persisted")
+	}
+	var actionsAfter int64
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_review_actions WHERE review_id=?`, reviewID).Scan(&actionsAfter); err != nil {
+		return err
+	}
+	if actionsAfter != actionsBefore+1 {
+		return errors.New("manual review action inserted unexpected audit events")
+	}
+	// Iter2216: an AFTER INSERT trigger can insert a second, unauthorized
+	// operator action while preserving the requested row exactly. A matching
+	// payload count alone cannot prove that only one audit event was added.
+	// Verify the full action timeline and physical identities before commit.
+	if err := checkReviewActionPhysicalIntegrity921(ctx, tx, reviewID); err != nil {
+		return err
+	}
+	if err := checkReviewActionTimeline922(ctx, tx, reviewID, reviewedTime, generation); err != nil {
+		return err
+	}
+	if err := ValidateReconciliationFenceTx(ctx, tx, token); err != nil {
+		return err
+	}
+	historyAfter, err := reviewActionHistorySnapshot2221(ctx, tx, reviewID)
+	if err != nil {
+		return fmt.Errorf("review action history after insert: %w", err)
+	}
+	if len(historyAfter) != len(historyBefore)+1 || !reflect.DeepEqual(historyBefore, historyAfter[:len(historyBefore)]) {
+		return errors.New("prior operator action evidence changed during insertion")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -200,6 +286,13 @@ func (s *Store) RecordManualReviewAction(ctx context.Context, reviewID int64, ac
 // ListManualReviewActions returns bounded historical triage events for one review.
 // No current-state claims are made by this API.
 func (s *Store) ListManualReviewActions(ctx context.Context, reviewID, afterID int64, limit int) ([]ManualReviewAction, error) {
+	// Iter2215: operator audit reads must fail closed on absent inputs.
+	if s == nil || s.db == nil || ctx == nil {
+		return nil, errors.New("manual review history requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if reviewID <= 0 || afterID < 0 || limit < 1 || limit > 100 {
 		return nil, errors.New("invalid review action page")
 	}

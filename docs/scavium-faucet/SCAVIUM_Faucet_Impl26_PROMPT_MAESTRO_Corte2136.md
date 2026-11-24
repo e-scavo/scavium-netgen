@@ -366,3 +366,9 @@ Corte de trabajo interno 1531 (NO APLICADO): cancelacion en fronteras persistent
 ## Cómo iniciar el próximo chat
 
 Adjuntar el ZIP completo `scavium-netgen-phaseX.impl26.iter1472-1619.zip` y el archivo `SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte1619.md`; indicar que 1619 está aplicado y aprobado offline, y pedir continuar desde 1620. Verificar que el archivo de dependencias esté accesible desde Fuentes; si no, adjuntarlo cuando se requieran pruebas. Mantener los dos ZIP separados.
+
+---
+
+## Addendum de continuidad 2137–2139 (no sustituye el prompt maestro anterior)
+
+Tras aplicar el diferencial 2137–2139 sobre el repositorio completo 2136, el siguiente corte es **2139**, próxima iteración **2140**. Consultar `SCAVIUM_Faucet_Impl26_HANDOFF_Corte2139.md` y el apéndice 2137–2139 del audit estático acumulativo. Cambios: control de índices EVM mixtos y preflight fail-closed de batch/timeout en llamadas directas del watcher. Pruebas offline locales `chain`, `faucet` y `go vet chain` PASS; suite general, race general, SQLite completa, E2E formal y blockchain/Wallet real no ejecutados aquí. Mantener estimación 82%/18% y continuar auditoría profunda X.7, journal, recovery y persistencia antes de certificar. Dependencias: `scavium-go123-dependencies-impl26-v2.zip`, Go 1.23.2, GOPROXY=off después de restaurar proxy local. No ejecutar transacciones reales antes de concluir implementaciones y recibir autorización.

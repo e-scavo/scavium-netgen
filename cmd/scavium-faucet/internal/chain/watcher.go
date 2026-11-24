@@ -74,6 +74,12 @@ func NewWatcherWithMetrics(store domain.WatcherStore, chain ChainClient, cfg Wat
 // WithSafetyGuard612 installs a fail-closed live ownership check. It must be
 // configured before Run; never change it while the watcher is running.
 func (w *Watcher) WithSafetyGuard612(guard func(context.Context) error) *Watcher {
+	// Iter2144: configuration helpers may be reached through optional watcher
+	// wiring during startup. Never panic on a nil receiver; preserve nil so
+	// the subsequent Run/terminal preflight fails closed without chain access.
+	if w == nil {
+		return nil
+	}
 	w.safetyGuard = guard
 	return w
 }
@@ -180,6 +186,14 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		return errors.New("watcher requires non-nil context")
 	}
 
+	// Iter2138: direct polling entrypoints are used by recovery tooling and
+	// tests outside Run. Reject an invalid batch bound before any inventory
+	// access: an implementation-specific interpretation of zero/negative
+	// limits must never silently widen the set of claims being processed.
+	if w.cfg.BatchSize <= 0 {
+		return errors.New("watcher receipt polling requires positive batch size")
+	}
+
 	// Iter2074: a production watcher requiring receipt-bound writes must reject
 	// a legacy store before reading RPC or processing any pending inventory.
 	// Deferring this check until a terminal receipt leaves an invalid deployment
@@ -212,6 +226,13 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		}
 		w.log.Error("watcher: list pending transactions", "error", err)
 		return fmt.Errorf("watcher pending store read failed: %w", err)
+	}
+	// Iter2142: the WatcherStore contract bounds this inventory by BatchSize.
+	// A buggy or adversarial adapter returning additional claims must not
+	// silently widen a single authority-sensitive polling cycle. Reject the
+	// entire batch before any chain RPC or terminal persistence.
+	if len(pending) > w.cfg.BatchSize {
+		return fmt.Errorf("watcher pending inventory exceeds configured batch size: got %d, limit %d", len(pending), w.cfg.BatchSize)
 	}
 	if err := w.verifySafety612(ctx); err != nil {
 		return err
@@ -385,6 +406,15 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 			if freshReceipt.BlockNumber == nil || freshReceipt.BlockNumber.Sign() < 0 || !freshReceipt.BlockNumber.IsUint64() ||
 				freshReceipt.TxHash != pt.TxHash || freshReceipt.BlockHash == (common.Hash{}) {
 				return fmt.Errorf("watcher receipt recheck RPC returned malformed receipt for claim %q", pt.ClaimID)
+			}
+			// Iter2148: if a recheck changes the bloom, retain the claim
+			// pending rather than treating a malformed replacement as a
+			// terminal error. The two observations are already inconsistent;
+			// neither may authorize a write. A stable but forged bloom still
+			// fails the evidence validator on the first read.
+			if freshReceipt.Bloom != receipt.Bloom {
+				w.log.Warn("watcher: receipt bloom changed during canonical inspection", "claim_id", pt.ClaimID)
+				continue
 			}
 			if err := validateReceiptEvidence676(freshReceipt, pt.ClaimID); err != nil {
 				return err
@@ -618,6 +648,22 @@ func validateReceiptEvidence676(r *types.Receipt, claimID string) error {
 		if event == nil || event.Removed {
 			return fmt.Errorf("watcher receipt has nil or removed log %d for claim %q", i, claimID)
 		}
+		// Iter2146: an EVM LOG0..LOG4 opcode can emit at most four indexed
+		// topics. A fifth topic is impossible protocol evidence, even when
+		// the transaction hash and canonical header otherwise agree. Reject
+		// it before the confirmation-depth shortcut and on both RPC reads;
+		// never authorize a terminal payout from a malformed log payload.
+		if len(event.Topics) > 4 {
+			return fmt.Errorf("watcher receipt log %d exceeds EVM topic limit for claim %q", i, claimID)
+		}
+		// Iter2137: a zero index following an explicitly populated index
+		// cannot be a valid canonical log position. Historically zero was
+		// accepted as omitted metadata for old RPC fixtures; that leniency
+		// remains for all-zero lists and for a first log at index zero,
+		// but must not hide a backwards transition in a mixed list.
+		if event.Index == 0 && havePopulatedLogIndex {
+			return fmt.Errorf("watcher receipt log indices are not strictly increasing for claim %q", claimID)
+		}
 		if event.Index != 0 {
 			if havePopulatedLogIndex && event.Index <= previousPopulatedLogIndex {
 				return fmt.Errorf("watcher receipt log indices are not strictly increasing for claim %q", claimID)
@@ -634,6 +680,14 @@ func validateReceiptEvidence676(r *types.Receipt, claimID string) error {
 			(event.TxIndex != 0 && event.TxIndex != r.TransactionIndex) {
 			return fmt.Errorf("watcher receipt log %d contradicts receipt placement for claim %q", i, claimID)
 		}
+	}
+	// Iter2147: a populated receipt bloom is a deterministic commitment to
+	// the addresses and topics of its logs. A provider can return identical,
+	// noncanonical bloom metadata in both receipt reads; comparing the reads
+	// alone cannot detect this contradiction. Legacy fixtures omit the bloom
+	// entirely, so preserve that compatibility only for an all-zero bloom.
+	if r.Bloom != (types.Bloom{}) && r.Bloom != types.CreateBloom(r) {
+		return fmt.Errorf("watcher receipt bloom contradicts logs for claim %q", claimID)
 	}
 	return nil
 }
@@ -657,6 +711,13 @@ func (w *Watcher) reconcileStuck(ctx context.Context) error {
 	// Fail closed before store/RPC access instead of panicking on ctx.Err().
 	if ctx == nil {
 		return errors.New("watcher requires non-nil context")
+	}
+
+	// Iter2139: reconcileStuck may be invoked directly, bypassing Run's
+	// configuration preflight. A negative timeout or nonpositive batch size
+	// must not be interpreted by the store as an unbounded recovery query.
+	if w.cfg.BatchSize <= 0 || w.cfg.StuckTimeout < 0 {
+		return errors.New("watcher stuck inspection requires positive batch size and nonnegative timeout")
 	}
 
 	// Iter2078: diagnostic-only recovery still requires live ownership before
@@ -683,6 +744,12 @@ func (w *Watcher) reconcileStuck(ctx context.Context) error {
 		}
 		w.log.Error("watcher: list stuck sending", "error", err)
 		return fmt.Errorf("watcher stuck store read failed: %w", err)
+	}
+	// Iter2143: diagnostic inventories obey the same bounded contract.
+	// Do not emit partial operator guidance for an oversized, inconsistent
+	// batch: the adapter must first be repaired and the inventory re-read.
+	if len(stuck) > w.cfg.BatchSize {
+		return fmt.Errorf("watcher stuck inventory exceeds configured batch size: got %d, limit %d", len(stuck), w.cfg.BatchSize)
 	}
 	if err := w.verifySafety612(ctx); err != nil {
 		return err
@@ -744,6 +811,11 @@ func (w *Watcher) confirmObserved642(ctx context.Context, id string, hash common
 	if err := w.verifySafety612(ctx); err != nil {
 		return err
 	}
+	// Iter2140: direct terminal calls must reject impossible identity and
+	// SQLite counter values before dispatch, including legacy store adapters.
+	if id == "" || hash == (common.Hash{}) || block > math.MaxInt64 || gas > math.MaxInt64 {
+		return errors.New("watcher confirmation requires claim, nonzero hash and SQLite-range counters")
+	}
 	var err error
 	if store, ok := w.client.(domain.ReceiptBoundWatcherStore642); ok {
 		err = store.ConfirmObservedTransaction642(ctx, id, hash, block, gas)
@@ -781,6 +853,11 @@ func (w *Watcher) failObserved642(ctx context.Context, id string, hash common.Ha
 	if err := w.verifySafety612(ctx); err != nil {
 		return err
 	}
+	// Iter2141: a reverted receipt also requires an unambiguous claim/hash
+	// binding, independent of the backing store implementation.
+	if id == "" || hash == (common.Hash{}) {
+		return errors.New("watcher failure requires claim and nonzero hash")
+	}
 	var err error
 	if store, ok := w.client.(domain.ReceiptBoundWatcherStore642); ok {
 		err = store.FailObservedTransaction642(ctx, id, hash, reason)
@@ -817,4 +894,13 @@ func (w *Watcher) requireReceiptStore2074() error {
 }
 
 // RequireReceiptFence642 fails closed if a production store lacks the hash-bound API.
-func (w *Watcher) RequireReceiptFence642() *Watcher { w.requireReceiptFence642 = true; return w }
+func (w *Watcher) RequireReceiptFence642() *Watcher {
+	// Iter2145: a nil optional watcher must not panic during production
+	// receipt-fence configuration. Run and direct entrypoints independently
+	// reject the absent instance before any store/RPC activity.
+	if w == nil {
+		return nil
+	}
+	w.requireReceiptFence642 = true
+	return w
+}
