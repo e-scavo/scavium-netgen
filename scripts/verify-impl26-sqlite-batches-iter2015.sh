@@ -25,6 +25,9 @@ if (( ${#tests[@]} == 0 )); then echo 'No SQLite tests discovered' >&2; exit 1; 
 if (( END_INDEX == 0 || END_INDEX > ${#tests[@]} )); then END_INDEX=${#tests[@]}; fi
 if (( START_INDEX > END_INDEX )); then echo "START_INDEX exceeds END_INDEX" >&2; exit 2; fi
 printf 'Iter2015/2016: %d SQLite tests, batch size %d, timeout %s\n' "${#tests[@]}" "$BATCH_SIZE" "$TEST_TIMEOUT"
+CONTINUE_ON_FAILURE=${CONTINUE_ON_FAILURE:-0}
+case "$CONTINUE_ON_FAILURE" in 0|1) ;; *) echo "CONTINUE_ON_FAILURE must be 0 or 1" >&2; exit 2;; esac
+failed=0
 for ((start=START_INDEX-1; start<END_INDEX; start+=BATCH_SIZE)); do
   count=$((END_INDEX-start))
   if (( count > BATCH_SIZE )); then count=$BATCH_SIZE; fi
@@ -45,13 +48,20 @@ for ((start=START_INDEX-1; start<END_INDEX; start+=BATCH_SIZE)); do
     if ! go test -count=1 -timeout "$TEST_TIMEOUT" "$pkg" -run "$regex" > "$BATCH_LOG_DIR/$batch_id.log" 2>&1; then
       cat "$BATCH_LOG_DIR/$batch_id.log" >&2
       echo "FAIL batch $batch_id (see $BATCH_LOG_DIR/$batch_id.log)" >&2
-      exit 1
+      failed=$((failed+1))
+      if [[ $CONTINUE_ON_FAILURE == 0 ]]; then exit 1; fi
+      continue
     fi
     cat "$BATCH_LOG_DIR/$batch_id.log"
     printf 'PASS batch %s\n' "$batch_id" > "$BATCH_LOG_DIR/$batch_id.pass"
   else
-    go test -count=1 -timeout "$TEST_TIMEOUT" "$pkg" -run "$regex"
+    if ! go test -count=1 -timeout "$TEST_TIMEOUT" "$pkg" -run "$regex"; then
+      failed=$((failed+1))
+      if [[ $CONTINUE_ON_FAILURE == 0 ]]; then exit 1; fi
+      continue
+    fi
   fi
   printf 'PASS batch %d-%d\n' "$((start+1))" "$((start+${#group[@]}))"
 done
+if (( failed > 0 )); then printf "Failed batches: %d\n" "$failed" >&2; exit 1; fi
 printf 'Iter2015: all SQLite batches PASS\n'

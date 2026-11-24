@@ -7692,3 +7692,10 @@ The fenced batch now checks `ctx.Err()` after final journal/inventory validation
 - 2237: openTempStore registers cleanup to close historical test handles even when callers omit Close. This addresses a possible resource accumulation mechanism, not proof of the global timeout root cause.
 - 2238: historical process tests use wider test-only TTLs and wait for persisted expiry after SIGKILL; heartbeat test requires a durable expiry extension beyond the observed initial expiry. Successor tests 1137/1142 use a 15s test lease. Production lease semantics unchanged.
 - 2239: dedicated offline stabilization verifier includes normal, race and vet checks. Local targeted normal tests covering reported failures and 2165/2166 PASS (34.511s); separate sentinel and 2228–2234 regressions PASS (0.242s); SQLite vet PASS. Full suite, complete batches and race not certified at packaging. No live chain/Wallet tests. Historical estimate 82%/18%, no new formal E2E certification.
+
+### Iter2240–2242 — post-2239 stabilization
+
+- 2240: resolve cached Go toolchain with GOPROXY=off before forcing local selection; preserve module cache validation.
+- 2241: opt-in CONTINUE_ON_FAILURE=1 runs subsequent SQLite batches, retains nonzero aggregate exit and removes stale PASS markers. Mock three-batch test (middle failure) verified continuation and exit 1.
+- 2242: align 1146/1147/1149 with the six-second child lease introduced in 2238. Wait for persisted expiry after SIGKILL; 1147 crosses the initial expiry and requires durable renewal. No production authorization changes.
+- User 2239 evidence: global suite completed in 361.357s for SQLite, with three failures above; other packages passed. Full race and full batch certification remain pending. No real blockchain tests.

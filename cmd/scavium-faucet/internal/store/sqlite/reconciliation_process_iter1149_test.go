@@ -65,11 +65,11 @@ func TestFence1149GlobalUnresolvedSingletonSurvivesProcessRecovery(t *testing.T)
 	if err := child.Wait(); err == nil {
 		t.Fatal("expected killed operator")
 	}
-	time.Sleep(1400 * time.Millisecond)
+	waitKilledFenceExpiry2238(t, s)
 	if err := insert(); err == nil {
 		t.Fatal("SIGKILL alone must not permit another unresolved signed attempt")
 	}
-	token, err := s.AcquireReconciliationFence(ctx, "singleton-successor-1149", 3*time.Second)
+	token, err := s.AcquireReconciliationFence(ctx, "singleton-successor-1149", 15*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

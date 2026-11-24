@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 # Source from a verifier. Never download a toolchain or dependencies.
-export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
+export GOPROXY=off GOSUMDB=off
+# Iter2240: resolve an already cached automatic toolchain before disabling selection.
+# GOPROXY=off prevents downloads during this probe.
+_impl26_root=$(GOTOOLCHAIN=auto go env GOROOT 2>/dev/null) || _impl26_root=''
+if [[ -n $_impl26_root && -x $_impl26_root/bin/go ]]; then
+  export PATH="$_impl26_root/bin:$PATH"
+  hash -r
+fi
+unset _impl26_root
+export GOTOOLCHAIN=local
 if ! command -v go >/dev/null 2>&1; then
   echo 'Go >= 1.23.2 must be installed and on PATH' >&2
   return 1

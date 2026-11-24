@@ -41,8 +41,8 @@ func TestFence1146ContendingRenewingProcessCannotSteal(t *testing.T) {
 	if err := first.Wait(); err == nil {
 		t.Fatal("expected killed first operator")
 	}
-	time.Sleep(1400 * time.Millisecond)
-	token, err := s.AcquireReconciliationFence(context.Background(), "successor-1146", 3*time.Second)
+	waitKilledFenceExpiry2238(t, s)
+	token, err := s.AcquireReconciliationFence(context.Background(), "successor-1146", 15*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,13 @@ func TestFence1147ContendingRenewingProcessRespectsHeartbeat(t *testing.T) {
 			_ = first.Wait()
 		}
 	}()
-	time.Sleep(1750 * time.Millisecond)
+	initial := processFenceExpiry2238(t, s)
+	if remaining := time.Until(initial); remaining > 0 {
+		time.Sleep(remaining + 20*time.Millisecond)
+	}
+	if renewed := processFenceExpiry2238(t, s); !renewed.After(initial) || !renewed.After(time.Now()) {
+		t.Fatalf("heartbeat did not extend durable expiry: initial=%v renewed=%v", initial, renewed)
+	}
 	second := exec.Command(os.Args[0], "-test.run=^TestFence1144OperatorChild$", "-test.v")
 	second.Env = append(os.Environ(), "SCAVIUM_1144_CHILD=yes", "SCAVIUM_1144_DB="+path)
 	output, err := second.CombinedOutput()
@@ -80,8 +86,8 @@ func TestFence1147ContendingRenewingProcessRespectsHeartbeat(t *testing.T) {
 	if err := first.Wait(); err == nil {
 		t.Fatal("expected killed first operator")
 	}
-	time.Sleep(1400 * time.Millisecond)
-	token, err := s.AcquireReconciliationFence(context.Background(), "successor-1147", 3*time.Second)
+	waitKilledFenceExpiry2238(t, s)
+	token, err := s.AcquireReconciliationFence(context.Background(), "successor-1147", 15*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
