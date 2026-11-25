@@ -1,0 +1,51 @@
+# SCAVIUM Faucet — Próxima tarea desde 2406
+
+Base: 2404 aplicada por usuario, diferencial 2405 entregado para aplicar si lo considera oportuno. No volver a aplicar 2243–2404. Mantener implementación 26 y contrato de ZIP diferencial acumulativo.
+
+1. Validar la aplicación del 2405 y continuar iteraciones internas 2406+ sobre la base acumulada.
+2. Buscar y corregir defectos productivos reproducibles de X.7: lease/fencing multiproceso, signed journal/Ack, pérdida de autoridad durante RPC/commit, crash/restart, no doble payout, reorg/finality, SQLite.
+3. Completar testigos PX1.1, PX1.2, PX1.3 y PX6.1, y trazabilidad de 46 contratos; distinguir pruebas offline de E2E formal.
+4. Ejecutar pruebas focalizadas normal/race y, al cierre de bloque, globales normal/race con Go 1.23.2 offline. No ejecutar blockchain/Wallet/fondos reales hasta cerrar implementaciones y recibir autorización.
+5. Preservar auditoría append-only, generar prompt maestro/handoff/próxima tarea autocontenidos y ZIP solo de archivos intervenidos con CRC/SHA256. Estado histórico 82% completado / 18% pendiente; no inferir certificación de tests PASS.
+
+
+## Continuidad del corte 2406 (25/11/2026)
+
+- Base acumulada: 2404 + diferencial 2405 + hardening 2406. Entregar y aplicar solo ZIP diferencial acumulativo contra 2404; no reaplicar incrementales previos.
+- 2405: cierre del cliente RPC ante cancelación posterior a la validación de chain ID.
+- 2406: lectura `ERC20BalanceOf` fail-closed para contexto nulo/cancelado, caller typed-nil y ABI estricta de 32 bytes. Regresión normal/race PASS y vet focalizado PASS.
+- Estimación histórica 82 % implementado / 18 % pendiente: no recalculada por estos cambios puntuales.
+- Pendiente principal: recovery multiproceso, journal firmado/Ack, lease/fencing RPC/commit, SIGKILL/restart, idempotencia, finality/reorg, paridad y matriz 46 contratos/42 testigos/0 E2E certificados. PX1.1 PX1.2 PX1.3 PX6.1 pendientes.
+- Próximo bloque 2407+: priorizar una brecha real en recovery/journal con regresión y tests focalizados. No ejecutar blockchain real ni fondos hasta culminar implementaciones y obtener autorización.
+- Auditoría `phasex-impl26-static-implementation-audit.md` preservada append-only. Suites globales posteriores al 2406 NO EJECUTADAS.
+
+## Continuidad acumulativa 2407–2408 (25/11/2026)
+
+## Iteraciones 2407–2408 — endurecimiento de dial RPC y reserva de nonce (25/11/2026)
+
+- **2407, producción:** `NewClient` delega a `dialClient2407`, que valida contexto y dialer antes de conectar, cierra conexiones recibidas junto con error o tras cancelación tardía, y rechaza resultado `(nil, nil)`. Conserva la propiedad de no entregar un handle RPC activo al arranque cancelado.
+- **2407, regresión:** `rpc_dial_iter2407_test.go` cubre contexto nil/cancelado, dialer nil, cancelación dentro del dial, retorno `(cliente,error)` y `(nil,nil)`, con RPC in-process sin red ni blockchain real.
+- **2408, producción:** `NonceManager.Next` rechaza un `PendingNonceClient` tipado-nulo sin recurrir al nonce confirmado; se preserva la política fail-closed para reservas live. La cancelación de RPC sigue prevaleciendo antes de mutar el contador.
+- **2408, regresión:** `nonce_cancel_iter2408_test.go` prueba cancelación durante `PendingNonceAt`, sin mutación de high-water, semilla ni contador; sin fallback al nonce confirmado.
+- **Pruebas ejecutadas:** `go test -count=1 ./cmd/scavium-faucet/internal/chain` **PASS**; `go test -race -count=1 ./cmd/scavium-faucet/internal/chain` **PASS**; `go vet ./cmd/scavium-faucet/internal/chain ./cmd/scavium-faucet/internal/app` **PASS**. Go 1.23.2 con dependencias offline. Suite global **NO EJECUTADA**. Blockchain/Wallet/fondos reales **NO EJECUTADOS**.
+- **Alcance y pendientes:** 2407–2408 corrigen fronteras RPC/nonce, pero NO cierran recuperación multiproceso, journal firmado/Ack, lease/fencing durante RPC y commit, SIGKILL/restart, idempotencia/no doble pago, reorg/finality, paridad SQLite ni aceptación formal E2E. Estimación histórica **82 % / 18 %**, sin incremento por cambios parciales.
+
+**Base de aplicación:** ZIP acumulativo 2408 diferencial contra 2404; contiene también 2405–2406, no aplicar 2405/2406 por separado. **Próxima iteración:** 2409, priorizar defecto verificable en recuperación multiproceso/journal y completar matriz de aceptación. No ejecutar pruebas reales hasta cierre y autorización.
+
+
+## Actualización acumulativa corte 2410 (2026-11-25)
+
+Base: 2404, incluye 2405-2408 y 2409-2410. En 2409 se enclava la pérdida de autoridad cuando el proveedor publica un lease expirado; en 2410 se revalida cancelación al terminar lectura de fence SQLite. Regresión focalizada y `-race` PASS, `go vet` SQLite PASS. Suite global y suite completa SQLite posteriores a 2410 **pendientes** (esta última superó timeout). Sin E2E ni pruebas reales de blockchain/wallet/fondos. Mantener 82% completado/18% pendiente como estimación histórica. Próxima tarea: profundizar recuperación multiproceso SIGKILL, journal firmado, ACK y fencing transaccional, con pruebas focalizadas y sin adelantar certificación. ZIP acumulativo desde 2404, no requiere aplicar 2405-2408 aparte.
+
+
+## Corte acumulativo 2411 (2026-11-25)
+
+- Base aplicada por usuario: 2404; ZIP diferencial acumulativo 2411 contiene 2405–2411. No aplicar incrementales intermedios aparte.
+- Iteración 2411: cierre fail-closed de certificación de pruebas tras commit de transacción SQLite de lectura: rechaza cancelación o expiración entre preflight y retorno. Test focalizado normal/race PASS; vet SQLite PASS.
+- Suite global y SQLite completa no ejecutadas en 2411. No hay certificación E2E ni pruebas reales blockchain/Wallet/fondos.
+- Pendientes principales: recuperación multiproceso integrada, journal firmado/ACK, SIGKILL, no doble pago, finality/reorg, contratos PX1.1 PX1.2 PX1.3 PX6.1 y aceptación E2E. Estado estimado histórico 82% implementado, 18% pendiente, sin incremento.
+- Próxima tarea 2412: auditar cierre transaccional multiproceso de ACK/journal con regresión reproducible, ampliar cobertura de fallos y ejecutar suites focalizadas.
+
+
+## Corte 2413 - continuacion acumulativa
+Base aplicada 2404. Incremental acumulativo 2405-2413. Iteraciones 2412 y 2413: cancelacion post-commit de lector historico y cancelacion post-fence final en batch. TestProof2411/TestRecovery911 PASS normal/race; go vet sqlite PASS. TestFencedBatch365 fallo en esta corrida al perder fence durante inspeccion previa; diagnosticar, no declarar suite integral aprobada. No realizar pruebas reales blockchain/wallet hasta finalizar implementaciones. Pendientes: multiproceso, ACK/journal, SIGKILL, idempotencia, reorg/finality, certificacion de 46 contratos. Estimacion historica 82% / 18%, sin incremento acreditado. Auditoria append-only obligatoria.

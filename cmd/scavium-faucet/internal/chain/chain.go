@@ -69,9 +69,37 @@ var _ ContractCaller = (*Client)(nil)
 
 // NewClient dials an Ethereum JSON-RPC endpoint and returns a ready-to-use Client.
 func NewClient(ctx context.Context, rpcURL string) (*Client, error) {
-	ec, err := ethclient.DialContext(ctx, rpcURL)
+	return dialClient2407(ctx, rpcURL, ethclient.DialContext)
+}
+
+// dialClient2407 owns the connection until cancellation has been checked after
+// dialing. Some transports may finish a dial despite a concurrent cancellation;
+// the caller must never receive that live handle on an abandoned startup.
+func dialClient2407(ctx context.Context, rpcURL string, dial func(context.Context, string) (*ethclient.Client, error)) (*Client, error) {
+	if ctx == nil {
+		return nil, errors.New("RPC dial requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if dial == nil {
+		return nil, errors.New("RPC dial requires dialer")
+	}
+	ec, err := dial(ctx, rpcURL)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		if ec != nil {
+			ec.Close()
+		}
+		return nil, ctxErr
+	}
 	if err != nil {
+		if ec != nil {
+			ec.Close()
+		}
 		return nil, fmt.Errorf("dial %s: %w", rpcURL, err)
+	}
+	if ec == nil {
+		return nil, fmt.Errorf("dial %s: returned nil client", rpcURL)
 	}
 	return &Client{ec: ec}, nil
 }
@@ -152,6 +180,13 @@ func newValidatedClient(ctx context.Context, primaryURL string, secondaryURLs []
 			}
 			errs = append(errs, fmt.Errorf("candidate %d %q: %w", i, rpcURL, err))
 			continue
+		}
+		// Iter2405: validation is not the transfer-of-ownership boundary. A
+		// cancellation observed after the chain-ID check must still close the
+		// selected connection, not hand a cancelled startup a live RPC handle.
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			client.Close()
+			return RPCSelection{}, ctxErr
 		}
 		return RPCSelection{Client: client, URL: rpcURL, Index: i}, nil
 	}
@@ -265,7 +300,15 @@ func ValidateChainID(ctx context.Context, client ChainClient, expected int64) er
 // ERC20BalanceOf performs a safe read-only balanceOf(address) call. It returns
 // the raw token unit balance and does not attempt formatting or decimals logic.
 func ERC20BalanceOf(ctx context.Context, caller ContractCaller, token common.Address, holder common.Address) (*big.Int, error) {
-	if caller == nil {
+	// Iter2406: validate the read boundary before invoking a potentially
+	// non-cooperative provider. A typed-nil interface must not panic.
+	if ctx == nil {
+		return nil, errors.New("erc20 balanceOf requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if nilSenderDependency499(caller) {
 		return nil, errors.New("contract caller is not configured")
 	}
 	selector, _ := hex.DecodeString("70a08231")
@@ -273,11 +316,18 @@ func ERC20BalanceOf(ctx context.Context, caller ContractCaller, token common.Add
 	copy(data[:4], selector)
 	copy(data[4+12:], holder.Bytes())
 	out, err := caller.CallContract(ctx, ethereum.CallMsg{To: &token, Data: data}, nil)
+	// Iter2406: a provider that returns after cancellation must never supply
+	// an apparently authorized balance, even when it returns valid ABI bytes.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
 	if err != nil {
 		return nil, fmt.Errorf("erc20 balanceOf call failed: %w", err)
 	}
-	if len(out) < 32 {
-		return nil, fmt.Errorf("erc20 balanceOf returned %d bytes, want at least 32", len(out))
+	// ABI uint256 is exactly one 32-byte word. Taking the final word of a
+	// longer payload silently accepts malformed or concatenated RPC results.
+	if len(out) != 32 {
+		return nil, fmt.Errorf("erc20 balanceOf returned %d bytes, want exactly 32", len(out))
 	}
-	return new(big.Int).SetBytes(out[len(out)-32:]), nil
+	return new(big.Int).SetBytes(out), nil
 }

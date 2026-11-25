@@ -952,14 +952,14 @@ func TestAckRecordsTransactionRow(t *testing.T) {
 	}
 
 	from := common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266")
-	to := common.HexToAddress("0x70997970C51812dc3A010C7d01b50e0d17dc79C8")
+	to := common.HexToAddress("0x52908400098527886E0F7030069857D2E4169EE7")
 	txHash := common.HexToHash("0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890ab")
 	now := time.Now().UTC()
 	tx := domain.Transaction{
 		Hash:      txHash,
 		From:      from,
 		To:        to,
-		ValueWei:  big.NewInt(1e18),
+		ValueWei:  big.NewInt(42),
 		Status:    domain.ClaimStatusSent,
 		CreatedAt: now,
 		UpdatedAt: now,

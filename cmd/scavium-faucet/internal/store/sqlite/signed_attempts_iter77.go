@@ -44,6 +44,68 @@ func (s *Store) PrepareSignedTransaction(ctx context.Context, claimID string, ha
 	if signedTx.Hash() != hash || signedTx.Nonce() != nonce || signedTx.ChainId().Cmp(big.NewInt(chainID)) != 0 || !signedTx.Protected() {
 		return fmt.Errorf("signed transaction hash, nonce or protected chain ID mismatch")
 	}
+	// Iter2576: only ordinary value transfers and contract calls are faucet
+	// payouts. EIP-4844 blob transactions carry a separate data-availability
+	// commitment and EIP-7702 set-code transactions can change account code;
+	// neither is authorized by a faucet reservation. Reject them before any
+	// durable journal mutation, including otherwise valid signatures.
+	switch signedTx.Type() {
+	case types.LegacyTxType, types.AccessListTxType, types.DynamicFeeTxType:
+	default:
+		return fmt.Errorf("unsupported signed faucet payout transaction type %d", signedTx.Type())
+	}
+	// Iter2577: a dynamic-fee payout with a priority fee above its maximum
+	// total fee cannot be included by an EVM node. Do not persist an
+	// impossible signed attempt and block reconciliation indefinitely.
+	if signedTx.Type() == types.DynamicFeeTxType && signedTx.GasTipCap().Cmp(signedTx.GasFeeCap()) > 0 {
+		return fmt.Errorf("signed payout priority fee exceeds maximum fee")
+	}
+	// Iter2572: a faucet payout is a transfer to an existing recipient or
+	// token contract, never an EVM contract deployment. A signed creation
+	// transaction has no destination and must not enter the durable journal:
+	// once broadcast, its gas/value cannot be attributed to the claim.
+	// Iter2573: zero gas cannot execute either a native payout or an ERC-20
+	// transfer. Reject it before persisting an ambiguous signed attempt.
+	if signedTx.Gas() == 0 {
+		return fmt.Errorf("signed payout has zero gas limit")
+	}
+	// Iter2574: an EVM transaction requires at least the intrinsic base gas.
+	// A signed payload below 21,000 can never execute a payout, even if
+	// its destination is non-nil and the journal hash/signature are valid.
+	// Reject it before the durable journal creates an unresolved payout.
+	if signedTx.Gas() < 21000 {
+		return fmt.Errorf("signed payout gas limit below intrinsic transaction minimum")
+	}
+	if signedTx.To() == nil {
+		return fmt.Errorf("signed payout cannot deploy a contract")
+	}
+	// Iter2575: calldata and EIP-2930 access lists raise intrinsic gas above
+	// the 21,000 base. Without this bound an otherwise valid signed ERC-20
+	// journal entry can never execute, leaving an avoidable unresolved claim.
+	// Subtract each mandatory cost from the available gas to avoid overflow.
+	remainingGas := signedTx.Gas() - 21000
+	for _, b := range signedTx.Data() {
+		cost := uint64(16)
+		if b == 0 {
+			cost = 4
+		}
+		if remainingGas < cost {
+			return fmt.Errorf("signed payout gas limit below calldata intrinsic minimum")
+		}
+		remainingGas -= cost
+	}
+	for _, entry := range signedTx.AccessList() {
+		if remainingGas < 2400 {
+			return fmt.Errorf("signed payout gas limit below access list intrinsic minimum")
+		}
+		remainingGas -= 2400
+		for range entry.StorageKeys {
+			if remainingGas < 1900 {
+				return fmt.Errorf("signed payout gas limit below access list intrinsic minimum")
+			}
+			remainingGas -= 1900
+		}
+	}
 	recovered, err := types.Sender(types.LatestSignerForChainID(big.NewInt(chainID)), &signedTx)
 	if err != nil || recovered != sender {
 		return fmt.Errorf("signed transaction sender mismatch or invalid signature: %v", err)
@@ -182,6 +244,20 @@ func (s *Store) PrepareSignedTransaction(ctx context.Context, claimID string, ha
 	if !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("inspect historical transaction hash: %w", err)
 	}
+	// Iter2581: versioned reservations are created only by the new store INSERT
+	// paths. A migration leaves every historical claim at version 0, regardless
+	// of token_id; do not infer a security contract from legacy catalog fields.
+	var reservationVersion int
+	var tokenType, recipientText, amountText, contractText string
+	reservationErr := tx.QueryRowContext(ctx, `SELECT signed_payout_reservation_version, COALESCE(token_type,''), address, amount_wei, COALESCE(token_address,'') FROM requests WHERE id=? AND status='sending'`, claimID).Scan(&reservationVersion, &tokenType, &recipientText, &amountText, &contractText)
+	if reservationErr != nil && !errors.Is(reservationErr, sql.ErrNoRows) {
+		return fmt.Errorf("read versioned signed payout reservation: %w", reservationErr)
+	}
+	if reservationErr == nil && reservationVersion == 1 {
+		if err := validateReservedSignedPayout2580(&signedTx, tokenType, recipientText, amountText, contractText); err != nil {
+			return fmt.Errorf("signed payout contradicts versioned claim reservation: %w", err)
+		}
+	}
 	result, err := tx.ExecContext(ctx, `INSERT INTO signed_transaction_attempts (claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id, prepared_at) SELECT id, ?, ?, ?, ?, ?, ? FROM requests WHERE id = ? AND status = 'sending'`, hash.Hex(), signed, int64(nonce), sender.Hex(), chainID, formatTime(time.Now().UTC()), claimID)
 	if err != nil {
 		return fmt.Errorf("prepare signed attempt: %w", err)
@@ -193,7 +269,32 @@ func (s *Store) PrepareSignedTransaction(ctx context.Context, claimID string, ha
 	if count != 1 {
 		return fmt.Errorf("claim %s is not reserved for sending", claimID)
 	}
-	return tx.Commit()
+	// Iter2460: a cancellation arriving after the INSERT must not be
+	// converted into a durable signed-payout authorization. The journal
+	// precedes RPC broadcast; rollback keeps the claim eligible for a
+	// subsequent, independently fenced preparation.
+	signedPrepareCheckpoint2460(ctx, "precommit")
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	// Iter2463: test-only crash boundary after durable commit but before
+	// the caller observes success. A successor must treat the journal as
+	// authoritative and must not prepare/broadcast a second transaction.
+	signedPrepareCheckpoint2460(ctx, "postcommit")
+	return nil
+}
+
+// signedPrepareCheckpoint2460 is an inert-by-default deterministic test hook.
+// Production callers do not install this private context key.
+type signedPrepareCheckpointKey2460 struct{}
+
+func signedPrepareCheckpoint2460(ctx context.Context, stage string) {
+	if hook, ok := ctx.Value(signedPrepareCheckpointKey2460{}).(func(string)); ok {
+		hook(stage)
+	}
 }
 
 // UnresolvedSignedTransactionCount supports fail-closed startup validation.
@@ -506,6 +607,49 @@ func validateAckSignedPayload2009(ctx context.Context, tx *sql.Tx, claimID, expe
 	}
 	if evidence.ValueWei != nil && evidence.ValueWei.Cmp(signedTx.Value()) != 0 {
 		return fmt.Errorf("%w: acknowledgement value differs from signed payload", ErrUnresolvedSignedTransaction)
+	}
+	return nil
+}
+
+// validateReservedSignedPayout2580 binds a catalog-backed reservation to the
+// exact signed transfer, rather than relying on optional ACK metadata. ERC-20
+// transfers must use the canonical 68-byte transfer(address,uint256) calldata.
+func validateReservedSignedPayout2580(signed *types.Transaction, tokenType, recipientText, amountText, contractText string) error {
+	if signed == nil || !common.IsHexAddress(recipientText) {
+		return fmt.Errorf("invalid reserved recipient")
+	}
+	amount, ok := new(big.Int).SetString(amountText, 10)
+	if !ok || amount.Sign() <= 0 || amount.BitLen() > 256 {
+		return fmt.Errorf("invalid reserved amount")
+	}
+	recipient := common.HexToAddress(recipientText)
+	to := signed.To()
+	if to == nil {
+		return fmt.Errorf("missing signed destination")
+	}
+	switch domain.TokenType(tokenType) {
+	case domain.TokenTypeNative:
+		if *to != recipient || signed.Value().Cmp(amount) != 0 || len(signed.Data()) != 0 {
+			return fmt.Errorf("native destination, amount or calldata mismatch")
+		}
+	case domain.TokenTypeERC20:
+		if !common.IsHexAddress(contractText) || *to != common.HexToAddress(contractText) || signed.Value().Sign() != 0 {
+			return fmt.Errorf("ERC20 contract or native value mismatch")
+		}
+		data := signed.Data()
+		if len(data) != 68 || data[0] != 0xa9 || data[1] != 0x05 || data[2] != 0x9c || data[3] != 0xbb {
+			return fmt.Errorf("ERC20 transfer selector or length mismatch")
+		}
+		for _, b := range data[4:16] {
+			if b != 0 {
+				return fmt.Errorf("noncanonical ERC20 recipient encoding")
+			}
+		}
+		if common.BytesToAddress(data[16:36]) != recipient || new(big.Int).SetBytes(data[36:68]).Cmp(amount) != 0 {
+			return fmt.Errorf("ERC20 recipient or amount mismatch")
+		}
+	default:
+		return fmt.Errorf("unsupported reserved token type %q", tokenType)
 	}
 	return nil
 }

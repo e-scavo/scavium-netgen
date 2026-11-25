@@ -1,0 +1,169 @@
+{
+  "shards": 32,
+  "tests_selected": 1405,
+  "inventory_sha256": "9e7063690112a32d5cc6ef09c0394708bbde47d4003e084c95c07958f78757f3",
+  "status": "ALL_SHARDS_PASS_IN_SEPARATE_RUNS",
+  "note": "not a single integrated go test invocation; previous shards 0-7 from prior runs",
+  "results": [
+    {
+      "shard": 0,
+      "test_count": 48,
+      "status": "PASS"
+    },
+    {
+      "shard": 1,
+      "test_count": 53,
+      "status": "PASS"
+    },
+    {
+      "shard": 2,
+      "test_count": 50,
+      "status": "PASS"
+    },
+    {
+      "shard": 3,
+      "test_count": 30,
+      "status": "PASS"
+    },
+    {
+      "shard": 4,
+      "test_count": 44,
+      "status": "PASS"
+    },
+    {
+      "shard": 5,
+      "test_count": 37,
+      "status": "PASS"
+    },
+    {
+      "shard": 6,
+      "test_count": 39,
+      "status": "PASS"
+    },
+    {
+      "shard": 7,
+      "test_count": 44,
+      "status": "PASS"
+    },
+    {
+      "shard": 8,
+      "test_count": 41,
+      "status": "PASS"
+    },
+    {
+      "shard": 9,
+      "test_count": 45,
+      "status": "PASS"
+    },
+    {
+      "shard": 10,
+      "test_count": 48,
+      "status": "PASS"
+    },
+    {
+      "shard": 11,
+      "test_count": 50,
+      "status": "PASS"
+    },
+    {
+      "shard": 12,
+      "test_count": 36,
+      "status": "PASS"
+    },
+    {
+      "shard": 13,
+      "test_count": 38,
+      "status": "PASS"
+    },
+    {
+      "shard": 14,
+      "test_count": 34,
+      "status": "PASS"
+    },
+    {
+      "shard": 15,
+      "test_count": 51,
+      "status": "PASS"
+    },
+    {
+      "shard": 16,
+      "test_count": 44,
+      "status": "PASS"
+    },
+    {
+      "shard": 17,
+      "test_count": 52,
+      "status": "PASS"
+    },
+    {
+      "shard": 18,
+      "test_count": 51,
+      "status": "PASS"
+    },
+    {
+      "shard": 19,
+      "test_count": 42,
+      "status": "PASS"
+    },
+    {
+      "shard": 20,
+      "test_count": 38,
+      "status": "PASS"
+    },
+    {
+      "shard": 21,
+      "test_count": 46,
+      "status": "PASS"
+    },
+    {
+      "shard": 22,
+      "test_count": 57,
+      "status": "PASS"
+    },
+    {
+      "shard": 23,
+      "test_count": 28,
+      "status": "PASS"
+    },
+    {
+      "shard": 24,
+      "test_count": 37,
+      "status": "PASS"
+    },
+    {
+      "shard": 25,
+      "test_count": 50,
+      "status": "PASS"
+    },
+    {
+      "shard": 26,
+      "test_count": 46,
+      "status": "PASS"
+    },
+    {
+      "shard": 27,
+      "test_count": 43,
+      "status": "PASS"
+    },
+    {
+      "shard": 28,
+      "test_count": 38,
+      "status": "PASS"
+    },
+    {
+      "shard": 29,
+      "test_count": 42,
+      "status": "PASS"
+    },
+    {
+      "shard": 30,
+      "test_count": 54,
+      "status": "PASS"
+    },
+    {
+      "shard": 31,
+      "test_count": 49,
+      "status": "PASS"
+    }
+  ]
+}

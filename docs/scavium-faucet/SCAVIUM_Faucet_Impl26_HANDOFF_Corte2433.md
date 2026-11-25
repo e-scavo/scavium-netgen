@@ -1,0 +1,14 @@
+# SCAVIUM Faucet Impl26 — HANDOFF Corte2433
+
+Use the complete master prompt and handoff from Corte2431 in this repository as the governing context. This document is a cumulative continuation addendum, not a replacement for those instructions.
+
+Applied base 2404; ZIP cumulative 2405–2433, only changed/new files, directly overlay on 2404. Prior user requested multiple internal passes and explicitly no live blockchain/wallet/funds tests until implementation is complete.
+
+2432: existing multiprocess ACK recovery test now uses production `TestAck2304CheckpointChild` instead of synthetic `TestAck2298WriteBoundaryChild`, and covers four checkpoints including `precommit`.
+2433: independent WAL reader confirms no partial committed state before writer SIGKILL. Writer SIGKILL, independent contender rejection, successor recovery and replay rejection remain enforced by existing test.
+
+Evidence: targeted 2432 PASS; five repeated 2433 runs PASS; related 2301 and 2304 PASS; SQLite go vet PASS. `-race` attempted, timed out; not certified. No global suite. No production code modified in these two iterations.
+
+Outstanding: real commit syscall boundary, broader multiprocess journal/ACK and RPC fencing, reorg/finality, PX1.1 PX1.2 PX1.3 PX6.1 witnesses, 46 formal contract certifications. Historical estimate 82%/18%. No new functional production block certified.
+
+Offline Go 1.23.2 dependencies: shared `scavium-go123-dependencies-impl26-v2.zip` (166 modules); use GOMODCACHE offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local. See Corte2404 master prompt for full environment contract.

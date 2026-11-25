@@ -68,6 +68,12 @@ func (nm *NonceManager) Next(ctx context.Context) (uint64, error) {
 		// Iter502: the confirmed/latest nonce can lag transactions already
 		// accepted into the mempool. Production RPCs expose PendingNonceAt.
 		if pending, ok := nm.client.(PendingNonceClient); ok {
+			// Iter2408: a nil embedded pending-RPC implementation may
+			// satisfy the interface while its method dispatch panics. Never
+			// downgrade to confirmed nonce in this ambiguous live boundary.
+			if nilSenderDependency499(pending) {
+				return 0, fmt.Errorf("pending nonce RPC is not configured")
+			}
 			nonce, err = pending.PendingNonceAt(ctx, nm.address)
 		} else {
 			if nm.requirePending {
@@ -75,6 +81,12 @@ func (nm *NonceManager) Next(ctx context.Context) (uint64, error) {
 			}
 			// Compatibility for lightweight ChainClient implementations.
 			nonce, err = nm.client.NonceAt(ctx, nm.address, nil)
+		}
+		// Iter2496: an uncooperative nonce RPC can cancel the caller and
+		// return a different transport error. Preserve the cancellation
+		// cause before exposing RPC failure; neither case reserves a nonce.
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return 0, ctxErr
 		}
 		if err != nil {
 			return 0, fmt.Errorf("fetch account nonce: %w", err)
@@ -95,8 +107,19 @@ func (nm *NonceManager) Next(ctx context.Context) (uint64, error) {
 		return 0, fmt.Errorf("account nonce exhausted")
 	}
 	v := nm.next
+	previousHighWater := nm.highWater
 	nm.next++
 	nm.highWater = true
+	// Iter2499: cancellation may occur after the final RPC check but while
+	// the reservation is being committed locally. A direct NonceManager caller
+	// (not only EthSender) must never receive a reserved nonce on a dead
+	// context. Undo the increment while holding the manager lock; no other
+	// caller can observe or consume this provisional reservation.
+	if err := ctx.Err(); err != nil {
+		nm.next = v
+		nm.highWater = previousHighWater
+		return 0, err
+	}
 	return v, nil
 }
 

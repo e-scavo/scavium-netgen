@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Offline-only regression gate. The integral SQLite suite is intentionally deferred.
+export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
+pkg=./cmd/scavium-faucet/internal/store/sqlite
+normal='Test(Ack2423SIGKILLRecoveryAcrossIndependentProcesses|Ack2289SIGKILLConcurrentAcknowledgementSinglePayout|Ack2290SIGKILLConcurrentCorruptionRollbackAndRetry|Ack2291SIGKILLConcurrentSuccessorFence|Prepare1442KillAfterProductionCommit|Fence1085SIGKILLRollsBackWriteAndRecovers|Observation2266SIGKILLTakeoverRejectsStaleObservation|Observation2267SIGKILLTakeoverRejectsForgedLease|Observation2268SIGKILLStaleReplayPreservesSuccessorEvidence|Fence1086SIGKILLConcurrentSuccessors|Iter1663SIGKILLAfterBudgetCommit|RenewingBatch352SurvivesSlowReceipt|RenewingBatch353CancelsBlockedReceiptAndReleases)$'
+race='Test(Ack2289SIGKILLConcurrentAcknowledgementSinglePayout|Ack2290SIGKILLConcurrentCorruptionRollbackAndRetry|Ack2291SIGKILLConcurrentSuccessorFence|RenewingBatch352SurvivesSlowReceipt|RenewingBatch353CancelsBlockedReceiptAndReleases)$'
+go test -count=1 -timeout 90s "$pkg" -run "$normal" -v
+go test -race -count=1 -timeout 90s "$pkg" -run "$race" -v

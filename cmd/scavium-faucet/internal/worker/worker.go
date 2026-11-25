@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"reflect"
 	"time"
 
@@ -238,6 +239,15 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			}
 		}
 	}
+	// Iter2505: a sender adapter must not associate one transaction hash with
+	// multiple claims in the same batch. A duplicated hash cannot prove two
+	// distinct payouts; stop before persisting the second ACK. SQLite retains
+	// the durable cross-batch uniqueness/reconciliation responsibility.
+	ackedHashes2505 := make(map[common.Hash]string)
+	// Iter2553: a faulty queue adapter must not hand the same durable claim
+	// back to this worker twice in one poll. Hash deduplication happens only
+	// after Send and is too late to prevent a second network submission.
+	seenClaimIDs2553 := make(map[string]struct{})
 	// Reserve only the claim we are about to send. Reserving a whole batch
 	// would strand the unprocessed claims in `sending` if an Ack/Fail write
 	// fails, or if shutdown occurs between sends. Keep BatchSize as the
@@ -293,6 +303,13 @@ func (w *Worker) processBatch(ctx context.Context) error {
 					continue
 				}
 				seen[reserved.ID] = struct{}{}
+				// Iter2555: a later malformed/error dequeue may replay a claim
+				// already sent in this poll. Releasing that identity would
+				// undo or race its durable ACK; keep it for reconciliation.
+				if _, previouslyProcessed := seenClaimIDs2553[reserved.ID]; previouslyProcessed {
+					failures = append(failures, fmt.Errorf("claim %s replayed in failed reservation; reconciliation required", reserved.ID))
+					continue
+				}
 				if releaseErr := w.releaseCanceledReservation(ctx, reserved.ID, err); releaseErr != nil && releaseErr != err {
 					// releaseCanceledReservation returns the cause on success.
 					// Only append a distinct cleanup failure.
@@ -351,6 +368,12 @@ func (w *Worker) processBatch(ctx context.Context) error {
 					continue
 				}
 				seen[reserved.ID] = struct{}{}
+				// Iter2555: never release a prior ACK/Fail identity on a
+				// malformed subsequent reservation response.
+				if _, previouslyProcessed := seenClaimIDs2553[reserved.ID]; previouslyProcessed {
+					failures = append(failures, fmt.Errorf("claim %s replayed in malformed reservation; reconciliation required", reserved.ID))
+					continue
+				}
 				if err := w.releaseCanceledReservation(ctx, reserved.ID, contractErr); err != nil && err != contractErr {
 					failures = append(failures, err)
 				}
@@ -364,12 +387,24 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		// Release it before inspecting untrusted claim metadata, otherwise a
 		// malformed claim can strand a reserved payout on shutdown.
 		if cancelErr := ctx.Err(); cancelErr != nil && len(claims) == 1 {
+			if _, previouslyProcessed := seenClaimIDs2553[claims[0].ID]; previouslyProcessed {
+				return errors.Join(cancelErr, fmt.Errorf("claim %s replayed during canceled reservation; reconciliation required", claims[0].ID))
+			}
 			return w.releaseCanceledReservation(ctx, claims[0].ID, cancelErr)
 		}
 		if w.metrics != nil {
 			w.metrics.IncQueueDequeued(1)
 		}
 		claim := claims[0]
+		// A repeated reservation is ambiguous: the previous ACK may already
+		// be durable, or its outcome may be uncertain. Do not release, Fail,
+		// or send this claim again; stop for durable reconciliation.
+		if claim.ID != "" {
+			if _, repeated := seenClaimIDs2553[claim.ID]; repeated {
+				return fmt.Errorf("claim %s reserved twice in one payout batch; reconciliation required", claim.ID)
+			}
+			seenClaimIDs2553[claim.ID] = struct{}{}
+		}
 		// Iter491: an untrusted queue must not pass an incomplete or
 		// economically invalid reservation to an arbitrary sender. A bad
 		// reservation is retained for investigation; never call Fail here,
@@ -444,11 +479,25 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			}
 			continue
 		}
+		// Iter2502: every successful payout, including legacy worker adapters,
+		// requires a durable transaction identity. Never acknowledge a hashless
+		// success: that would turn an untraceable payment into a persisted ACK.
 		// Iter494: production recovery requires a durable transaction identity.
 		// A sender returning success without a hash cannot be safely
 		// acknowledged as an on-chain payout. Preserve sending for review.
-		if w.confirmedRecoveryConfigured && tx.Hash == (common.Hash{}) {
+		if tx.Hash == (common.Hash{}) {
 			return fmt.Errorf("claim %s: sender reported success without a transaction hash; reconciliation required", claim.ID)
+		}
+		// Iter2557: a successful sender result is not permission to persist a
+		// payout for a different recipient, amount or token. Legacy adapters
+		// may return only a hash, so validate each supplied metadata field;
+		// production senders populate all fields. A mismatch is ambiguous
+		// post-broadcast evidence: retain sending for reconciliation, never Fail.
+		if err := validateSenderPayoutEvidence2557(claim, tx); err != nil {
+			return fmt.Errorf("claim %s: sender payout evidence mismatch; reconciliation required: %w", claim.ID, err)
+		}
+		if priorClaim, duplicate := ackedHashes2505[tx.Hash]; duplicate {
+			return fmt.Errorf("claim %s: sender reused transaction hash already acknowledged for claim %s; reconciliation required", claim.ID, priorClaim)
 		}
 		// A successful RPC send must be acknowledged even if shutdown
 		// cancelled ctx while the RPC was in flight. Bound this cleanup.
@@ -468,6 +517,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			}
 			return fmt.Errorf("persist acknowledgement for claim %s: %w", claim.ID, ackErr)
 		}
+		ackedHashes2505[tx.Hash] = claim.ID
 		if w.metrics != nil {
 			w.metrics.IncQueueSendSucceeded()
 		}
@@ -521,4 +571,71 @@ func (w *Worker) releaseCanceledReservation(ctx context.Context, id string, canc
 		return joinWorkerCancellation1934(ctx, errors.Join(cancelErr, fmt.Errorf("release unsent claim %s after cancellation: %w", id, releaseErr)))
 	}
 	return joinWorkerCancellation1934(ctx, cancelErr)
+}
+
+// validateSenderPayoutEvidence2557 checks nonempty sender-supplied fields
+// without interpreting absent legacy metadata as proof of a mismatch.
+// The hash is checked separately before this function is invoked.
+func validateSenderPayoutEvidence2557(claim domain.Claim, tx domain.Transaction) error {
+	// Iter2559: fail closed before ACK on contradictory transaction lifecycle
+	// evidence, even for queue adapters that do not implement SQLite's guards.
+	// A sender success only establishes a submitted transaction, never a mined
+	// or terminal result. Do not Fail/requeue this potentially broadcast claim.
+	if tx.Status != "" && tx.Status != domain.ClaimStatusSent {
+		return errors.New("sender transaction status is not sent")
+	}
+	if tx.ValueWei != nil && (tx.ValueWei.Sign() < 0 || tx.ValueWei.BitLen() > 256) {
+		return errors.New("sender transaction amount outside uint256")
+	}
+	if tx.TokenDecimals < 0 || tx.TokenDecimals > 255 {
+		return errors.New("sender transaction decimals outside uint8")
+	}
+	if tx.BlockNumber > math.MaxInt64 || tx.GasUsed > math.MaxInt64 {
+		return errors.New("sender transaction counters exceed durable int64")
+	}
+	// Iter2563: Send reports submission, not a mined receipt. A nonzero
+	// block number or gas-used value is contradictory pre-ACK evidence,
+	// even if the counter fits the durable SQLite integer representation.
+	// Preserve the reserved claim for reconciliation instead of persisting
+	// a synthetic mined outcome as an acknowledged broadcast.
+	if tx.BlockNumber != 0 || tx.GasUsed != 0 {
+		return errors.New("sender reported mined receipt counters during submission")
+	}
+	// Iter2561: an adapter must not present only one side of a durable
+	// transaction timestamp pair. Legacy hash-only adapters omit both; live
+	// senders populate both. A partial pair is ambiguous post-broadcast
+	// evidence and cannot authorize ACK.
+	if tx.CreatedAt.IsZero() != tx.UpdatedAt.IsZero() {
+		return errors.New("sender transaction timestamps incomplete")
+	}
+	if !tx.CreatedAt.IsZero() && !tx.UpdatedAt.IsZero() && tx.UpdatedAt.Before(tx.CreatedAt) {
+		return errors.New("sender transaction timestamps reversed")
+	}
+	now := time.Now().UTC()
+	if (!tx.CreatedAt.IsZero() && tx.CreatedAt.After(now)) || (!tx.UpdatedAt.IsZero() && tx.UpdatedAt.After(now)) {
+		return errors.New("sender transaction timestamps in future")
+	}
+	if tx.To != (common.Address{}) && tx.To != claim.Address {
+		return errors.New("recipient differs from reserved claim")
+	}
+	if tx.ValueWei != nil && (tx.ValueWei.Sign() < 0 || tx.ValueWei.Cmp(claim.AmountWei) != 0) {
+		return errors.New("amount differs from reserved claim")
+	}
+	if tx.TokenType != "" && tx.TokenType != claim.TokenType &&
+		!(tx.TokenType == domain.TokenTypeNative && claim.TokenType == "") {
+		return errors.New("token type differs from reserved claim")
+	}
+	if tx.TokenAddress != (common.Address{}) && tx.TokenAddress != claim.TokenAddress {
+		return errors.New("token address differs from reserved claim")
+	}
+	if tx.TokenID != "" && tx.TokenID != claim.TokenID {
+		return errors.New("token ID differs from reserved claim")
+	}
+	if tx.TokenSymbol != "" && tx.TokenSymbol != claim.TokenSymbol {
+		return errors.New("token symbol differs from reserved claim")
+	}
+	if tx.TokenDecimals != 0 && tx.TokenDecimals != claim.TokenDecimals {
+		return errors.New("token decimals differ from reserved claim")
+	}
+	return nil
 }

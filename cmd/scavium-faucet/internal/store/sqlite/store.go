@@ -175,7 +175,14 @@ func (s *Store) applyMigration(ctx context.Context, name string, sqlText string)
 	}
 	defer tx.Rollback()
 
-	for _, stmt := range splitMigrationStatements(sqlText) {
+	// Iter2582: SQLite trigger bodies contain internal semicolons. A migration
+	// explicitly marked as a single statement must be executed whole; the
+	// legacy splitter remains unchanged for existing migrations.
+	statements := splitMigrationStatements(sqlText)
+	if strings.Contains(sqlText, "-- migration:single-statement") {
+		statements = []string{sqlText}
+	}
+	for _, stmt := range statements {
 		if _, err := tx.ExecContext(ctx, stmt); err != nil {
 			if isAlreadyAppliedAddColumn(stmt, err) {
 				continue
@@ -518,8 +525,8 @@ func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Cla
 	_, err = conn.ExecContext(ctx, `
 		INSERT INTO requests (
 			id, address, token_id, token_symbol, token_type, token_address, token_decimals,
-			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
+			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at, signed_payout_reservation_version
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, 1)
 	`, claim.ID, claim.Address.Hex(), claim.TokenID, claim.TokenSymbol, string(claim.TokenType),
 		tokenAddressHex(claim.TokenAddress), claim.TokenDecimals, claim.AmountWei.String(),
 		string(claim.Status), claim.Reason, idempotencyKey, strings.TrimSpace(claim.CampaignID),
@@ -864,8 +871,8 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	_, err = conn.ExecContext(ctx, `
 		INSERT INTO requests (
 			id, address, token_id, token_symbol, token_type, token_address, token_decimals,
-			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
+			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at, signed_payout_reservation_version
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, 1)
 	`,
 		claim.ID,
 		claim.Address.Hex(),
@@ -1017,8 +1024,8 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 	_, err = conn.ExecContext(ctx, `
 		INSERT INTO requests (
 			id, address, token_id, token_symbol, token_type, token_address, token_decimals,
-			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
+			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at, signed_payout_reservation_version
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, 1)
 	`,
 		claim.ID,
 		claim.Address.Hex(),
@@ -1904,6 +1911,10 @@ func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 		return err
 	}
 	if n > 0 {
+		enqueuePrecommitCheckpoint2448(ctx)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		return tx.Commit()
 	}
 	var status string
@@ -1931,6 +1942,10 @@ func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 		return fmt.Errorf("claim %s cannot be enqueued: transaction history requires manual review", claimID)
 	}
 	if status == string(domain.ClaimStatusQueued) {
+		enqueuePrecommitCheckpoint2448(ctx)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		return tx.Commit()
 	}
 	return fmt.Errorf("claim %s cannot be enqueued from status %s", claimID, status)
@@ -2460,6 +2475,13 @@ func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
 	if n != 1 {
 		return fmt.Errorf("claim %s cannot release unsent reservation", claimID)
 	}
+	// Iter2447: the reservation must not be released if the caller lost
+	// authority after its final SQL mutation. Roll back and let recovery
+	// reassess the still-sending claim under the reconciliation fence.
+	releasePrecommitCheckpoint2447(ctx)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -2659,8 +2681,55 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 		if tx.Status != "" && tx.Status != domain.ClaimStatusSent {
 			return fmt.Errorf("ack transaction status must be sent")
 		}
+		// Iter2565: ACK records the submission boundary, not receipt finality.
+		// Even a valid uint64 block/gas value cannot be trusted as mining
+		// evidence at this boundary. Keep it for the receipt watcher instead.
+		if tx.BlockNumber != 0 || tx.GasUsed != 0 {
+			return fmt.Errorf("ack transaction must not contain mined block or gas evidence")
+		}
+		// Iter2566: a one-sided timestamp pair is ambiguous evidence from an
+		// adapter. Both absent remains valid for historical hash-only senders.
+		if tx.CreatedAt.IsZero() != tx.UpdatedAt.IsZero() {
+			return fmt.Errorf("ack transaction timestamps must be both present or both absent")
+		}
 		if !tx.CreatedAt.IsZero() && !tx.UpdatedAt.IsZero() && tx.UpdatedAt.Before(tx.CreatedAt) {
 			return fmt.Errorf("ack transaction updated_at precedes created_at")
+		}
+		// Iter2567: a direct Ack caller must not bypass the worker's
+		// reservation-to-submission binding. Compare every populated field
+		// against the original durable request in this write transaction.
+		// Historical hash-only adapters omit these fields, so zero/empty
+		// values remain unspecified rather than being treated as mismatches.
+		var expectedTo, expectedToken, expectedAmount, expectedSymbol, expectedType, expectedTokenAddress string
+		var expectedDecimals int
+		if err := dbTx.QueryRowContext(ctx, `SELECT address,token_id,amount_wei,token_decimals,token_symbol,token_type,token_address FROM requests WHERE id=?`, claimID).
+			Scan(&expectedTo, &expectedToken, &expectedAmount, &expectedDecimals, &expectedSymbol, &expectedType, &expectedTokenAddress); err != nil {
+			return fmt.Errorf("inspect ack reservation binding: %w", err)
+		}
+		if tx.To != (common.Address{}) && !strings.EqualFold(tx.To.Hex(), expectedTo) {
+			return fmt.Errorf("ack recipient contradicts reserved claim")
+		}
+		if tx.TokenID != "" && tx.TokenID != expectedToken {
+			return fmt.Errorf("ack token contradicts reserved claim")
+		}
+		// Iter2568: a token identifier alone does not bind the asset being
+		// transferred. Direct Ack callers must also respect the reserved asset
+		// symbol, transfer mechanism and ERC20 contract when supplied. The
+		// zero values remain unspecified for historical hash-only adapters.
+		if tx.TokenSymbol != "" && tx.TokenSymbol != expectedSymbol {
+			return fmt.Errorf("ack token symbol contradicts reserved claim")
+		}
+		if tx.TokenType != "" && string(tx.TokenType) != expectedType {
+			return fmt.Errorf("ack token type contradicts reserved claim")
+		}
+		if tx.TokenAddress != (common.Address{}) && !strings.EqualFold(tx.TokenAddress.Hex(), expectedTokenAddress) {
+			return fmt.Errorf("ack token address contradicts reserved claim")
+		}
+		if tx.ValueWei != nil && tx.ValueWei.String() != expectedAmount {
+			return fmt.Errorf("ack amount contradicts reserved claim")
+		}
+		if tx.TokenDecimals != 0 && tx.TokenDecimals != expectedDecimals {
+			return fmt.Errorf("ack decimals contradict reserved claim")
 		}
 		// Iter1732: reject future-dated chain evidence; a later watcher must
 		// never inherit a timestamp that was impossible at acknowledgement.
@@ -2929,7 +2998,21 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 	// Iter2307: test-only checkpoint after all postconditions but before commit.
 	// A SIGKILL here must roll back the entire Ack transaction.
 	ackWriteCheckpoint2304(ctx, "precommit")
-	return dbTx.Commit()
+	// Iter2437: the caller may lose authority while a precommit checkpoint or
+	// a blocking operation completes. Do not attempt to commit after an
+	// observable cancellation; the deferred rollback preserves the signed
+	// journal and sending reservation for a fenced successor.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := dbTx.Commit(); err != nil {
+		return err
+	}
+	// Iter2434: test-only checkpoint after the durable commit, before the
+	// caller receives success. A killed process at this boundary must not
+	// permit a second ACK or duplicate the already committed payout.
+	ackWriteCheckpoint2304(ctx, "postcommit")
+	return nil
 }
 
 // Fail increments retry_count.  When retry_count reaches maxRetries the claim is
@@ -3046,6 +3129,13 @@ func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetr
 		}
 		if payoutEvidence != 0 {
 			return fmt.Errorf("failed-send transition %q introduced payout evidence", claimID)
+		}
+		// Iter2442: a failed-send release must not commit after its caller
+		// loses authority during the postcondition reads. This mirrors the
+		// ACK precommit cancellation fence without authorizing any retry.
+		failPrecommitCheckpoint2443(ctx)
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 		return tx.Commit()
 	}
@@ -3946,6 +4036,13 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 	if err := verifyTerminalPostcondition2204(ctx, tx, claimID, confirmed); err != nil {
 		return err
 	}
+	// Iter2444: terminal receipt transitions must not commit after cancellation
+	// becomes observable during the final durable-evidence checks. The
+	// transaction rollback preserves both sent rows for a later watcher pass.
+	terminalPrecommitCheckpoint2444(ctx)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -4021,6 +4118,13 @@ func (s *Store) ConfirmTransaction(ctx context.Context, claimID string, blockNum
 		return err
 	}
 	if err := verifyTerminalPostcondition2204(ctx, dbTx, claimID, true); err != nil {
+		return err
+	}
+	// Iter2444: terminal receipt transitions must not commit after cancellation
+	// becomes observable during the final durable-evidence checks. The
+	// transaction rollback preserves both sent rows for a later watcher pass.
+	terminalPrecommitCheckpoint2444(ctx)
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return dbTx.Commit()
@@ -4109,6 +4213,13 @@ func (s *Store) FailTransaction(ctx context.Context, claimID string, reason stri
 		return err
 	}
 	if err := verifyTerminalPostcondition2204(ctx, dbTx, claimID, false); err != nil {
+		return err
+	}
+	// Iter2444: terminal receipt transitions must not commit after cancellation
+	// becomes observable during the final durable-evidence checks. The
+	// transaction rollback preserves both sent rows for a later watcher pass.
+	terminalPrecommitCheckpoint2444(ctx)
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return dbTx.Commit()

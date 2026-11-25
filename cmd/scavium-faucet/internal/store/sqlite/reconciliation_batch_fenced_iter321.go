@@ -33,7 +33,7 @@ func (s *Store) ReconcileConfirmedSignedTransactionsFenced(ctx context.Context, 
 	return s.reconcileConfirmedSignedTransactionsWithToken2169(ctx, client, minConfirmations, func() ReconciliationFence { return token }, maxClaims)
 }
 
-func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Context, client chain.ChainClient, minConfirmations uint64, liveToken func() ReconciliationFence, maxClaims int) (FencedRecoveryBatchSummary, error) {
+func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Context, client chain.ChainClient, minConfirmations uint64, liveToken func() ReconciliationFence, maxClaims int, continuity ...func() bool) (FencedRecoveryBatchSummary, error) {
 	var result FencedRecoveryBatchSummary
 	// Iter2172: a missing provider is rejected without invoking callbacks.
 	if liveToken == nil {
@@ -79,7 +79,7 @@ func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Co
 	// sequence (original -> successor -> original) to resurrect authority.
 	// The provider is invoked synchronously by this batch; no concurrent
 	// callback invocation is permitted by the reconciliation contract.
-	stableToken := pinnedRecoveryToken2228(liveToken, initialToken)
+	stableToken := pinnedRecoveryToken2525(liveToken, initialToken, continuity...)
 	attempts, err := s.listUnresolvedSignedAttemptsLimited323(ctx, maxClaims+1)
 	if err != nil {
 		return result, fmt.Errorf("list signed attempts: %w", err)
@@ -277,7 +277,53 @@ func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Co
 		result.Unresolved = result.Inspected - result.Resolved
 		return result, fmt.Errorf("fenced reconciliation lease lost after final snapshot: %w", err)
 	}
+	// Iter2418: the final SQLite fence read may succeed just before the
+	// published deadline. Never report successful recovery after that deadline
+	// has passed, even if the last read returned without a driver error.
+	// This is a final rejection barrier; all writes remain independently fenced.
+	if err := validateFenceReadCompletion2415(ctx, token, time.Now().UTC()); err != nil {
+		result.Unresolved = result.Inspected - result.Resolved
+		return result, fmt.Errorf("fenced recovery authority lost at return: %w", err)
+	}
 	return result, nil
+}
+
+// pinnedRecoveryToken2525 permits a long-running renewing operator to bridge an
+// old *observation* expiry only when its heartbeat supplies an independently
+// tracked, uninterrupted publication history. Direct fenced callers retain the
+// stricter original behavior; a later token alone is never continuity proof.
+func pinnedRecoveryToken2525(provider func() ReconciliationFence, initial ReconciliationFence, continuity ...func() bool) func() ReconciliationFence {
+	if len(continuity) == 0 || continuity[0] == nil {
+		return pinnedRecoveryToken2228(provider, initial)
+	}
+	proof := continuity[0]
+	// Iter2540: a continuity witness only proves renewals after the pass was
+	// pinned. It cannot legitimize a token that was already expired (or
+	// malformed) at the moment the pass was created. Latch that invalid
+	// starting authority before consulting any later heartbeat publication.
+	lost := initial.Owner == "" || initial.Generation <= 0 ||
+		initial.ExpiresAt.IsZero() || !initial.ExpiresAt.After(time.Now())
+	lastExpiry := initial.ExpiresAt
+	return func() ReconciliationFence {
+		if lost {
+			return ReconciliationFence{}
+		}
+		// Proof must be checked before and after the provider. This also
+		// rejects a heartbeat that loses authority while the provider blocks.
+		if !proof() {
+			lost = true
+			return ReconciliationFence{}
+		}
+		current := provider()
+		if !proof() || current.Owner != initial.Owner || current.Generation != initial.Generation ||
+			current.ExpiresAt.IsZero() || !current.ExpiresAt.After(time.Now()) ||
+			current.ExpiresAt.Before(lastExpiry) {
+			lost = true
+			return ReconciliationFence{}
+		}
+		lastExpiry = current.ExpiresAt
+		return current
+	}
 }
 
 // pinnedRecoveryToken2228 latches the first observed ownership mismatch.
@@ -290,14 +336,36 @@ func pinnedRecoveryToken2228(provider func() ReconciliationFence, initial Reconc
 		if lost {
 			return ReconciliationFence{}
 		}
+		// Iter2416: a renewal cannot resurrect a recovery pass after the
+		// *previously observed* lease has expired. Even if the provider now
+		// reports a later expiry for the same owner/generation, there was a
+		// period with no authority. Latch that loss before invoking the
+		// provider, including across delayed RPC or SQLite work.
+		now := time.Now()
+		if lastExpiry.IsZero() || !lastExpiry.After(now) {
+			lost = true
+			return ReconciliationFence{}
+		}
 		current := provider()
+		// Iter2417: the provider itself may block across the previously
+		// published deadline. Its eventual renewal is not retrospective
+		// authority for the interval spent waiting.
+		if !lastExpiry.After(time.Now()) {
+			lost = true
+			return ReconciliationFence{}
+		}
 		// Iter2232: the heartbeat may extend a lease, never roll back the
 		// published expiry. A stale token from an earlier heartbeat is not
 		// proof of current authority even if owner/generation are unchanged.
 		// Latch this regression exactly like an ownership handoff so that an
 		// ABA provider cannot restore an already rejected recovery pass.
+		// Iter2409: a token provider can return a structurally matching but
+		// already expired heartbeat publication. Latch expiry loss before any
+		// further authority-provider calls; a later renewal cannot resurrect
+		// the same recovery pass after its authority window closed.
 		if current.Owner != initial.Owner || current.Generation != initial.Generation ||
-			current.ExpiresAt.IsZero() || (!lastExpiry.IsZero() && current.ExpiresAt.Before(lastExpiry)) {
+			current.ExpiresAt.IsZero() || !current.ExpiresAt.After(time.Now()) ||
+			(!lastExpiry.IsZero() && current.ExpiresAt.Before(lastExpiry)) {
 			lost = true
 			return ReconciliationFence{}
 		}
@@ -326,7 +394,36 @@ func (s *Store) validateReconciliationFenceRead321(ctx context.Context, token Re
 		return err
 	}
 	defer tx.Rollback()
-	return ValidateReconciliationFenceTx(ctx, tx, token)
+	if err := ValidateReconciliationFenceTx(ctx, tx, token); err != nil {
+		return err
+	}
+	// Iter2410: successful SQLite reads do not override a cancellation that
+	// arrives while the driver is returning the lease row. An operator may
+	// not treat a stale read as authorization to begin another RPC step.
+	// Iter2415: ValidateReconciliationFenceTx checked expiry inside the
+	// transaction, but a slow SQLite read can cross that expiry before the
+	// caller receives success. Recheck the *published* token after the read;
+	// this is only a rejection barrier, not a substitute for writer fencing.
+	return validateFenceReadCompletion2415(ctx, token, time.Now().UTC())
+}
+
+func validateFenceReadCompletion2415(ctx context.Context, token ReconciliationFence, now time.Time) error {
+	if ctx == nil {
+		return errors.New("reconciliation fence completion requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Iter2419: the completion barrier must reject malformed authority as
+	// well as expired authority. It can be reused at independent return
+	// boundaries without assuming an earlier SQLite validation succeeded.
+	if token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) {
+		return errors.New("invalid reconciliation fence at read completion")
+	}
+	if token.ExpiresAt.IsZero() || !token.ExpiresAt.After(now) {
+		return errors.New("reconciliation fence expired after read")
+	}
+	return nil
 }
 
 // validateBatchObservation1322 binds every durable diagnostic to the exact
@@ -623,5 +720,30 @@ func (s *Store) validateResolvedBatchProofs1372(ctx context.Context, token Recon
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return tx.Commit()
+	// Iter2411: a read-only proof transaction is not itself a durable
+	// authorization grant. Its commit may finish after the caller cancelled
+	// or after the published operator token expired. Never report successful
+	// certification across either boundary, even if SQLite committed the
+	// read transaction without an error.
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return validateProofReadCompletion2411(ctx, token, time.Now().UTC())
+}
+
+// validateProofReadCompletion2411 is deliberately independent of SQLite:
+// the caller has already validated the fence within the proof snapshot.
+// A post-commit check can only reject stale authority, never authorize a
+// payout or replace the writer-side transactional fence validation.
+func validateProofReadCompletion2411(ctx context.Context, token ReconciliationFence, now time.Time) error {
+	if ctx == nil {
+		return errors.New("confirmation proof completion requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if token.ExpiresAt.IsZero() || !token.ExpiresAt.After(now) {
+		return errors.New("confirmation proof fence expired after read")
+	}
+	return nil
 }

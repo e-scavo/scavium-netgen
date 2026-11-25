@@ -195,6 +195,12 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	// balance, recovered signature, journal record and returned transaction.
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
+	// Iter2452: a context may expire while waiting for the sender mutex.
+	// Recheck after acquiring it, before touching signer, RPC, nonce or journal.
+	// The pre-lock check alone cannot protect this concurrent wait window.
+	if err := ctx.Err(); err != nil {
+		return domain.Transaction{}, err
+	}
 	// Freeze security configuration before any RPC, nonce or signing work.
 	s.configurationFrozen = true
 	// Iter532: a blocked sender must fail before consulting even a mutable or
@@ -209,6 +215,12 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	// Reject a signer whose identity changed rather than consuming a nonce
 	// from another account and leaving an ambiguous signed attempt.
 	account := s.signer.Address()
+	// Iter2487: Address may be served by a remote signer that returns after
+	// cancelling the request. Never perform chain RPC or reserve a nonce
+	// after that identity lookup has invalidated the caller context.
+	if err := ctx.Err(); err != nil {
+		return domain.Transaction{}, fmt.Errorf("signer identity returned after cancellation: %w", err)
+	}
 	if account == (common.Address{}) {
 		return domain.Transaction{}, errors.New("sender requires nonzero faucet address")
 	}
@@ -268,8 +280,17 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 		return domain.Transaction{}, fmt.Errorf("preflight chain ID: %w", err)
 	}
 	gasPrice, err := s.client.SuggestGasPrice(ctx)
+	// Iter2490: cancellation takes precedence over a misleading RPC error.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return domain.Transaction{}, fmt.Errorf("suggest gas price cancelled: %w", ctxErr)
+	}
 	if err != nil {
 		return domain.Transaction{}, fmt.Errorf("suggest gas price: %w", err)
+	}
+	// Iter2483: RPC implementations can return a value after cancelling the
+	// caller. Do not continue to balance/nonce/signing on that dead request.
+	if err := ctx.Err(); err != nil {
+		return domain.Transaction{}, fmt.Errorf("gas price returned after cancellation: %w", err)
 	}
 	if gasPrice == nil || gasPrice.Sign() <= 0 || gasPrice.BitLen() > 256 {
 		return domain.Transaction{}, fmt.Errorf("node returned invalid gas price")
@@ -301,8 +322,18 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	// transfers, the claim value itself. ERC20 token-balance enforcement is left
 	// to the node/contract in this ERC20-ready foundation step.
 	balance, err := s.client.BalanceAt(ctx, account, nil)
+	// Iter2491: a non-cooperative balance provider can cancel and return a
+	// transport error; preserve the cancellation signal to the worker.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return domain.Transaction{}, fmt.Errorf("balance check cancelled: %w", ctxErr)
+	}
 	if err != nil {
 		return domain.Transaction{}, fmt.Errorf("balance check: %w", err)
+	}
+	// Iter2484: a successful balance RPC response is not evidence that the
+	// context remains live. Stop before reserving a nonce or signing.
+	if err := ctx.Err(); err != nil {
+		return domain.Transaction{}, fmt.Errorf("balance returned after cancellation: %w", err)
 	}
 	if balance == nil || balance.Sign() < 0 || balance.BitLen() > 256 {
 		return domain.Transaction{}, fmt.Errorf("node returned invalid uint256 faucet balance")
@@ -325,8 +356,20 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	}
 
 	nonce, err := s.nonceMgr.Next(ctx)
+	// Iter2492: preserve cancellation even when nonce RPC returns a different
+	// failure after the context expires. No reservation exists on error.
+	if err != nil && ctx.Err() != nil {
+		return domain.Transaction{}, fmt.Errorf("get nonce cancelled: %w", ctx.Err())
+	}
 	if err != nil {
 		return domain.Transaction{}, fmt.Errorf("get nonce: %w", err)
+	}
+	// Iter2485: the context can expire between the nonce manager's final
+	// check and returning to the sender. This reservation has not been
+	// signed, journaled or broadcast and can therefore be released safely.
+	if err := ctx.Err(); err != nil {
+		s.nonceMgr.ReleaseUnbroadcast(nonce)
+		return domain.Transaction{}, fmt.Errorf("nonce reserved after cancellation: %w", err)
 	}
 
 	rawTx := types.NewTx(&types.LegacyTx{
@@ -339,6 +382,14 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	})
 
 	signed, err := s.signer.Sign(rawTx, s.chainID)
+	// Iter2493: remote signers may cancel the caller and still return an
+	// unrelated signing error (or nil). The nonce has not been journaled or
+	// submitted, so release it and preserve the cancellation cause for the
+	// worker. Do not interpret a late signature as a live authorization.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		s.nonceMgr.ReleaseUnbroadcast(nonce)
+		return domain.Transaction{}, fmt.Errorf("sign tx cancelled: %w", ctxErr)
+	}
 	if err != nil {
 		// Next already advanced the local nonce. Re-seed from the node after
 		// a signing failure so the next claim cannot skip a nonce.
@@ -359,7 +410,8 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 		(signed.To() == nil) != (rawTx.To() == nil) ||
 		(signed.To() != nil && *signed.To() != *rawTx.To()) ||
 		!bytes.Equal(signed.Data(), rawTx.Data()) ||
-		signed.Type() != rawTx.Type() {
+		signed.Type() != rawTx.Type() ||
+		!sameSignedEnvelope2578(signed, rawTx) {
 		s.nonceMgr.ReleaseUnbroadcast(nonce)
 		return domain.Transaction{}, fmt.Errorf("sign tx: signer changed transaction payload")
 	}
@@ -380,6 +432,14 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	if recoverErr != nil || from != account {
 		s.nonceMgr.ReleaseUnbroadcast(nonce)
 		return domain.Transaction{}, fmt.Errorf("sign tx: signature does not match faucet address")
+	}
+
+	// Iter2478: a remote signer may return a valid signature after the caller
+	// cancelled. Do not issue another network preflight on that dead request.
+	// Nothing has been journaled or submitted, so release the nonce reservation.
+	if err := ctx.Err(); err != nil {
+		s.nonceMgr.ReleaseUnbroadcast(nonce)
+		return domain.Transaction{}, fmt.Errorf("signing completed after cancellation: %w", err)
 	}
 
 	// Iter544: the RPC endpoint can fail over while gas, balance and signing
@@ -431,9 +491,21 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 		s.journalFailure = fmt.Errorf("context cancelled after signed journal preparation: %w", err)
 		return domain.Transaction{}, &JournalBlockedError{Cause: s.journalFailure}
 	}
+	// Iter2481: an RPC may return nil even after the caller was cancelled.
+	// Treat a successful submission with lost caller acknowledgement as
+	// uncertain: signed evidence is durable, but the worker must reconcile
+	// instead of assuming that the cancelled call completed normally.
 	if err := s.client.SendTransaction(ctx, signed); err != nil {
 		// The RPC may have accepted the transaction. Do not re-seed the
 		// nonce or submit any more payouts until operator reconciliation.
+		s.uncertainHash = signed.Hash()
+		return domain.Transaction{}, &BroadcastUncertainError{Hash: signed.Hash(), Cause: err}
+	}
+
+	// Iter2481: the RPC may accept the transaction and then cancel the
+	// caller before returning nil. Never report ordinary success when the
+	// caller cannot safely ACK. Preserve nonce and durable journal evidence.
+	if err := ctx.Err(); err != nil {
 		s.uncertainHash = signed.Hash()
 		return domain.Transaction{}, &BroadcastUncertainError{Hash: signed.Hash(), Cause: err}
 	}
@@ -530,4 +602,19 @@ func (s *DryRunSender) Send(ctx context.Context, claim domain.Claim) (domain.Tra
 		CreatedAt:     now,
 		UpdatedAt:     now,
 	}, nil
+}
+
+// sameSignedEnvelope2578 compares the typed transaction fields that GasPrice
+// alone does not capture. In particular, an EIP-1559 signer could change the
+// priority fee without changing GasFeeCap (and thus GasPrice), or change the
+// EIP-2930 access list while preserving all fields checked by Send.
+// Both alter the signed economic/execution intent. Reject before journal/RPC.
+func sameSignedEnvelope2578(signed, requested *types.Transaction) bool {
+	if signed == nil || requested == nil || signed.Type() != requested.Type() {
+		return false
+	}
+	if signed.GasTipCap().Cmp(requested.GasTipCap()) != 0 || signed.GasFeeCap().Cmp(requested.GasFeeCap()) != 0 {
+		return false
+	}
+	return reflect.DeepEqual(signed.AccessList(), requested.AccessList())
 }

@@ -24,7 +24,7 @@ func makeSentClaim624(t *testing.T, s *Store, id string) {
 	}
 	now := time.Now().UTC()
 	unique := sha256.Sum256([]byte("watcher-test-" + id))
-	tx := domain.Transaction{Hash: common.BytesToHash(unique[:]), From: common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"), To: common.HexToAddress("0x70997970C51812dc3A010C7d01b50e0d17dc79C8"), ValueWei: big.NewInt(1), Status: domain.ClaimStatusSent, CreatedAt: now, UpdatedAt: now}
+	tx := domain.Transaction{Hash: common.BytesToHash(unique[:]), From: common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"), To: common.HexToAddress("0x52908400098527886E0F7030069857D2E4169EE7"), ValueWei: big.NewInt(42), Status: domain.ClaimStatusSent, CreatedAt: now, UpdatedAt: now}
 	if err := s.Ack(ctx, id, tx); err != nil {
 		t.Fatal(err)
 	}

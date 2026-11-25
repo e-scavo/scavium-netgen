@@ -9,8 +9,11 @@ import (
 	"github.com/ethereum/go-ethereum"
 )
 
-// Iter365: a caller-owned lease can expire during an unresolved RPC lookup.
+// Iter365/2414: a caller-owned lease can expire during an unresolved RPC lookup.
 // The batch must not return a clean success after losing that authority.
+// Iter2414: SQLite may reject the expired writer reservation before the later
+// completion check. That earlier failure is equally fail-closed: the test
+// must accept either rejection boundary, never a successful batch.
 func TestFencedBatch365RejectsExpiredLeaseAtCompletion(t *testing.T) {
 	s, id := setupSendingRPC235(t)
 	defer s.Close()
@@ -20,7 +23,7 @@ func TestFencedBatch365RejectsExpiredLeaseAtCompletion(t *testing.T) {
 	}
 	rpc := &slowReceiptRPC352{reconciliationRPC86: &reconciliationRPC86{chainID: 31337, height: 102, receiptErr: ethereum.NotFound}, delay: 650 * time.Millisecond}
 	result, err := s.ReconcileConfirmedSignedTransactionsFenced(context.Background(), rpc, 3, *token, 1)
-	if err == nil || !(strings.Contains(err.Error(), "lease lost at completion") || strings.Contains(err.Error(), "reconciliation fence expired during RPC")) {
+	if err == nil || !(strings.Contains(err.Error(), "lease lost at completion") || strings.Contains(err.Error(), "reconciliation fence expired during RPC") || strings.Contains(err.Error(), "reconciliation writer lost its fence")) {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 	if result.Inspected != 1 || result.Resolved != 0 || result.Unresolved != 1 {

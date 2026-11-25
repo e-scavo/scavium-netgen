@@ -1,0 +1,12 @@
+{"Time":"2026-11-25T12:41:10.953086842Z","Action":"start","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend"}
+{"Time":"2026-11-25T12:41:10.955648435Z","Action":"run","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend","Test":"TestAdmin1643NoSecretEditing"}
+{"Time":"2026-11-25T12:41:10.955666872Z","Action":"output","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend","Test":"TestAdmin1643NoSecretEditing","Output":"=== RUN   TestAdmin1643NoSecretEditing\n"}
+{"Time":"2026-11-25T12:41:10.959105819Z","Action":"output","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend","Test":"TestAdmin1643NoSecretEditing","Output":"--- PASS: TestAdmin1643NoSecretEditing (0.00s)\n"}
+{"Time":"2026-11-25T12:41:10.959123906Z","Action":"pass","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend","Test":"TestAdmin1643NoSecretEditing","Elapsed":0}
+{"Time":"2026-11-25T12:41:10.959133351Z","Action":"run","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend","Test":"TestAdmin1644StaticDispatch"}
+{"Time":"2026-11-25T12:41:10.959136085Z","Action":"output","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend","Test":"TestAdmin1644StaticDispatch","Output":"=== RUN   TestAdmin1644StaticDispatch\n"}
+{"Time":"2026-11-25T12:41:10.959270958Z","Action":"output","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend","Test":"TestAdmin1644StaticDispatch","Output":"--- PASS: TestAdmin1644StaticDispatch (0.00s)\n"}
+{"Time":"2026-11-25T12:41:10.959283086Z","Action":"pass","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend","Test":"TestAdmin1644StaticDispatch","Elapsed":0}
+{"Time":"2026-11-25T12:41:10.959285159Z","Action":"output","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend","Output":"PASS\n"}
+{"Time":"2026-11-25T12:41:10.959373663Z","Action":"output","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend","Output":"ok  \tscavium-netgen/cmd/scavium-faucet/internal/frontend\t0.006s\n"}
+{"Time":"2026-11-25T12:41:10.959397049Z","Action":"pass","Package":"scavium-netgen/cmd/scavium-faucet/internal/frontend","Elapsed":0.006}

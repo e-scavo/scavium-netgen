@@ -212,5 +212,12 @@ func (s *Store) LoadFencedConfirmationProofAtDepth1385(ctx context.Context, clai
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	// Iter2412: the read transaction may finish while its caller is cancelled.
+	// Historical evidence must not be returned as an authorized successful read
+	// when the caller no longer owns a live request. This is not a live chain
+	// finality check; canonicality still requires a fresh RPC inspection.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return &proof, nil
 }

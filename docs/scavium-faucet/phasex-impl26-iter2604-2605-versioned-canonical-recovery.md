@@ -1,0 +1,8 @@
+# SCAVIUM Faucet — Hitos 2604-2605
+
+
+## Corte 2605 — Reconciliacion canonica versionada y perdida de ACK del operador
+Base: incremental acumulativo 2603 desde 2404. Iteracion 2604: nueva prueba de reconciliacion RPC canonica para reserva version 1 con payload nativo firmado validamente; se cierra y reabre SQLite, se adquiere fence, se ejecutan dos inspecciones canonicas y se verifica exactamente una confirmacion, ningun journal pendiente, version 1 conservada, ninguna retransmision y rechazo de replay. Iteracion 2605: nueva prueba con proceso independiente que confirma por RPC, hace Commit y termina deliberadamente sin entregar ACK exitoso al operador; otro proceso reabre SQLite, comprueba la evidencia durable y rechaza segunda confirmacion. Ambas pruebas pasaron tres repeticiones; regresiones combinadas seleccionadas (Recovery815, Recovery913, Ack2602, Ack2599, Recovery2604-2605) pasaron dos repeticiones. La ejecucion ampliada con -race y go vet no produjo resultado final verificable porque el comando conjunto excedio el tiempo disponible; NO contarlas como PASS. Solo nuevas pruebas, sin modificaciones de produccion. No suite SQLite integral ni blockchain/Wallet/fondos reales. Mantener 82% implementado, 18% pendiente y 0/46 E2E certificados. No aplicar todavia. Pendientes: crash antes de Commit durante reconciliacion canonica versionada, carreras entre propietarios/renovaciones, RPC-journal-ACK integral, politica segura de version 0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1.
+
+### Entorno Go 1.23.2 y dependencias offline del proyecto
+ZIP compartido `scavium-go123-dependencies-impl26-v2.zip` con 166 modulos; Go 1.23.2; `GOTOOLCHAIN=local`, `GOPROXY=off`, `GOSUMDB=off`, `GOMODCACHE` offline. ZIP acumulativo desde 2404, auditoria append-only.

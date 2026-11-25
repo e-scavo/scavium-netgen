@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 type cancelDuringSend struct {
@@ -18,7 +20,10 @@ type cancelDuringSend struct {
 func (s *cancelDuringSend) Send(_ context.Context, _ domain.Claim) (domain.Transaction, error) {
 	s.calls++
 	s.cancel()
-	return domain.Transaction{}, s.err
+	if s.err != nil {
+		return domain.Transaction{}, s.err
+	}
+	return domain.Transaction{Hash: common.HexToHash("0x1")}, nil
 }
 
 type contextCheckingQueue struct {

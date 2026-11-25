@@ -1,0 +1,31 @@
+{
+  "inventory_sha256": "33ed811a7aecd73b90f2a0ee466a59e5f65ca30c482f5c2443c24b98b3f00415",
+  "total_tests": 1402,
+  "total_shards": 32,
+  "range": [
+    0,
+    2
+  ],
+  "results": [
+    {
+      "shard": 0,
+      "total_shards": 32,
+      "test_count": 48,
+      "inventory_sha256": "33ed811a7aecd73b90f2a0ee466a59e5f65ca30c482f5c2443c24b98b3f00415",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t0.492s\n",
+      "elapsed_seconds": 1.47
+    },
+    {
+      "shard": 1,
+      "total_shards": 32,
+      "test_count": 53,
+      "inventory_sha256": "33ed811a7aecd73b90f2a0ee466a59e5f65ca30c482f5c2443c24b98b3f00415",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t1.238s\n",
+      "elapsed_seconds": 2.21
+    }
+  ]
+}

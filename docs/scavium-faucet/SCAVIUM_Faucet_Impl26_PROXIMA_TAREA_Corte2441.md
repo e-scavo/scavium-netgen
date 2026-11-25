@@ -1,0 +1,37 @@
+# SCAVIUM Faucet Impl26 — PROXIMA TAREA Corte2433
+
+Base: 2404, cumulative changes 2405–2433. Next iteration 2434.
+
+The 2432–2433 test subhito is closed for production Ack checkpoints before commit, WAL snapshot isolation, real SIGKILL, recovery in an independent process and rejected independent replay. Targeted normal tests and SQLite vet PASS. `-race` attempted but timed out; do not claim it passed. No production code changed in 2432–2433.
+
+Next: (1) complete race verification in an environment with sufficient build time; (2) assess whether deterministic pre/post actual SQLite commit crash injection can be added without altering production guarantees; (3) close integrated signed journal/ACK, RPC fencing, process crash/restart and no-double-payout; (4) reorg/finality, PX1.1/PX1.2/PX1.3/PX6.1 witnesses and 46 contract certifications. Do not run live chain/wallet/funds tests until user authorizes them. Preserve append-only audit and deliver cumulative ZIP differential from 2404.
+
+Historical estimate: 82% implemented, 18% pending, not recalibrated by test-only additions. No full SQLite/global suite PASS for this cut. Recommended status: hold until race and larger functional milestone if user prefers fewer applications.
+
+
+## Continuidad adicional: corte 2434 (2026-11-25)
+
+- Base aplicable: 2404; acumulativo 2405–2434.
+- Iter2434 instrumenta un checkpoint de prueba posterior a `Store.Ack` commit y extiende la regresión multiproceso para verificar atomicidad de estado y rechazo de replay tras SIGKILL antes de devolver éxito.
+- PASS: cinco repeticiones normales del escenario multiproceso y regresión SIGKILL 2304. Intento `-race` no finalizó (timeout de compilación); suites SQLite/global pendientes. No afirmar certificación integral.
+- Próximo objetivo 2435+: validar race y suites por particiones, evaluar interrupciones internas reales de commit sin alterar atomicidad, completar recuperación RPC/journal/ACK/finality, testigos PX1.1/PX1.2/PX1.3/PX6.1 y certificación 46 contratos.
+- Mantener pruebas blockchain/Wallet/fondos suspendidas hasta cierre y autorización.
+
+
+## Corte 2436 — continuidad acumulativa (2026-11-25)
+
+Base aplicable: incremental 2404. El ZIP acumulativo 2436 incluye 2405–2436; no aplicar intermedios. Último hito: cuatro replays concurrentes en procesos independientes tras ACK duradero, más comprobación de identidad hash firmada después de recuperación. Regresión focalizada PASS, diez repeticiones normales PASS, go vet SQLite PASS; `-race` intentado pero timeout (NO PASS), suite global pendiente. No se modifica código de producción en 2435–2436. Porcentaje histórico 82% implementado / 18% pendiente, sin incremento certificado.
+
+Próxima tarea 2437: continuar recuperación real durante commit y fencing RPC/journal/ACK, reorg/finalidad, testigos PX1.1/PX1.2/PX1.3/PX6.1 y certificación de 46 contratos. No ejecutar pruebas reales de blockchain, Wallet ni fondos hasta completar pendientes y autorización del usuario. Preservar auditoría append-only, Go 1.23.2 y 166 módulos offline, pruebas focalizadas, ZIP diferencial acumulativo sobre 2404.
+
+
+## Corte acumulativo 2439 (continuidad obligatoria)
+
+Base 2404; acumulado 2405–2439. Iter2437 modifica `cmd/scavium-faucet/internal/store/sqlite/store.go`: comprobación de cancelación inmediatamente antes de Commit del ACK. Iter2438 prueba cancelación en request/transaction/journal. Iter2439 prueba cancelación posterior a commit, sin deshacer pago durable. Regresiones 2437–2439 cinco repeticiones normales PASS, tres con `-race` PASS; `go vet` SQLite PASS. No se ejecutó suite SQLite completa ni suite global ni pruebas reales de blockchain/Wallet/fondos.
+
+Próxima tarea 2440+: revisar integración RPC–journal–ACK y fencing a través de commit, ampliar fallos entre procesos, reorg/finality, cubrir PX1.1/PX1.2/PX1.3/PX6.1 y certificar los 46 contratos. No afirmar cierre X.7 ni cambiar estimación histórica 82%/18% sin evidencia. Preservar auditoría append-only y producir ZIP diferencial acumulado desde 2404. Dependencias offline Go 1.23.2: `scavium-go123-dependencies-impl26-v2.zip` (166 módulos), `GOTOOLCHAIN=local`, `GOPROXY=off` con cache previamente poblada.
+
+
+## Continuidad verificada - corte 2441
+
+Base acumulativa 2404; incluye 2405-2441. Iter2440: regresion ACK cancelado precommit y recuperado por conexion SQLite independiente. Iter2441: ACK postcommit cancelado, reapertura y replay rechazado. Cinco repeticiones normales y dos con -race PASS; go vet sqlite/chain PASS; regresiones relacionadas PASS. Sin cambios de produccion nuevos en 2440-2441. No se ha ejecutado suite global ni certificacion de 46 contratos. Proximo trabajo: escenarios RPC/journal/ACK integrados, ventanas internas del commit, reorg/finalidad, testigos PX1.1 PX1.2 PX1.3 PX6.1. Pruebas reales blockchain/Wallet/fondos diferidas. Avance historico 82/18.

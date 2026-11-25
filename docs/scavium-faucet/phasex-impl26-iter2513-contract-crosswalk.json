@@ -1,0 +1,494 @@
+{
+  "source": "scripts/verify-impl26-iter1461-contract-evidence.py",
+  "total": 46,
+  "mapped_present": 42,
+  "unmapped": [
+    "PX1.1",
+    "PX1.2",
+    "PX1.3",
+    "PX6.1"
+  ],
+  "certified": 0,
+  "contracts": [
+    {
+      "id": "PX1.1",
+      "contract": "PhaseX roadmap defined",
+      "impl26_certified": false,
+      "offline_witness": "NOT_MAPPED",
+      "test_names": []
+    },
+    {
+      "id": "PX1.2",
+      "contract": "X.1-X.7 scopes documented",
+      "impl26_certified": false,
+      "offline_witness": "NOT_MAPPED",
+      "test_names": []
+    },
+    {
+      "id": "PX1.3",
+      "contract": "No runtime behavior changes",
+      "impl26_certified": false,
+      "offline_witness": "NOT_MAPPED",
+      "test_names": []
+    },
+    {
+      "id": "PX1.4",
+      "contract": "Phase 30 backward compatible",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestInMemoryWalletProofIsOptionalForLegacyClaim"
+      ],
+      "package": "./cmd/scavium-faucet/internal/faucet"
+    },
+    {
+      "id": "PX2.1",
+      "contract": "Bearer token auth required",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestAdminRequiresToken",
+        "TestAdminWrongToken",
+        "TestAdminDisabledWhenNoToken"
+      ],
+      "package": "./cmd/scavium-faucet/internal/httpapi"
+    },
+    {
+      "id": "PX2.2",
+      "contract": "HTTP status codes correct",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestAdminRequiresToken",
+        "TestAdminWrongToken",
+        "TestAdminGetClaimNotFound"
+      ],
+      "package": "./cmd/scavium-faucet/internal/httpapi"
+    },
+    {
+      "id": "PX2.3",
+      "contract": "No secret editing",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestAdmin1643NoSecretEditing",
+        "TestAdmin1644StaticDispatch"
+      ],
+      "package": "./cmd/scavium-faucet/internal/frontend"
+    },
+    {
+      "id": "PX3.1",
+      "contract": "SQLite schema for tokens",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestMigrateCreatesRequiredTables",
+        "TestMigrateCreatesIndexes"
+      ],
+      "package": "./cmd/scavium-faucet/internal/store/sqlite"
+    },
+    {
+      "id": "PX3.2",
+      "contract": "Admin CRUD APIs",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestInMemoryAdminServiceReservedTokenIDsCannotBeShadowed",
+        "TestInMemoryListTokensLargeOffset"
+      ],
+      "package": "./cmd/scavium-faucet/internal/admin"
+    },
+    {
+      "id": "PX3.3",
+      "contract": "Config precedence",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestPersistentReadServiceRuntimeTokenBudgetOverridesEnv",
+        "TestPersistentReadServiceDynamicTokenBudgetResolution"
+      ],
+      "package": "./cmd/scavium-faucet/internal/faucet"
+    },
+    {
+      "id": "PX3.4",
+      "contract": "Public catalog reflects state",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestPublicTokens",
+        "TestWalletTokensAlias"
+      ],
+      "package": "./cmd/scavium-faucet/internal/httpapi"
+    },
+    {
+      "id": "PX3.5",
+      "contract": "Disabled tokens rejected",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestDynamicBudgetRejectsDisabledTokenInsideClaimTransaction"
+      ],
+      "package": "./cmd/scavium-faucet/internal/store/sqlite"
+    },
+    {
+      "id": "PX3.6",
+      "contract": "Audit trail recorded",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestTokenAuditBoundariesIter1040",
+        "TestLifecycleRollback1043TokenAuditAndReferences"
+      ],
+      "package": "./cmd/scavium-faucet/internal/store/sqlite"
+    },
+    {
+      "id": "PX4.1",
+      "contract": "Public registration endpoint",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestWalletRegistrationHTTP1603",
+        "TestWalletRegistrationHTTPGuards1604"
+      ],
+      "package": "./cmd/scavium-faucet/internal/httpapi"
+    },
+    {
+      "id": "PX4.2",
+      "contract": "Wallet proof required",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestTokenRegistrationRequiresWalletProofIter44"
+      ],
+      "package": "./cmd/scavium-faucet/internal/faucet"
+    },
+    {
+      "id": "PX4.3",
+      "contract": "Pending/approved/rejected states",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestPhaseXInMemoryRegistrationSharedReviewAndDuplicate",
+        "TestInMemoryAdminServiceReservedRegistrationReviewRollsBackStatus"
+      ],
+      "package": "./cmd/scavium-faucet/internal/admin"
+    },
+    {
+      "id": "PX4.4",
+      "contract": "Admin review path",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestRegistrationReviewRequiresAtomicStoreIter38",
+        "TestPhaseXInMemoryRegistrationSharedReviewAndDuplicate"
+      ],
+      "package": "./cmd/scavium-faucet/internal/admin"
+    },
+    {
+      "id": "PX4.5",
+      "contract": "Durable audit trail",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestCreateTokenRegistrationWithAuditRollback"
+      ],
+      "package": "./cmd/scavium-faucet/internal/store/sqlite"
+    },
+    {
+      "id": "PX4.6",
+      "contract": "Challenge expiry/single-use",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestRegistrationChallengeConcurrentSingleUseIter48",
+        "TestRegistrationChallengeOwnerAndExpiryIter48"
+      ],
+      "package": "./cmd/scavium-faucet/internal/store/sqlite"
+    },
+    {
+      "id": "PX5.1",
+      "contract": "Owner campaign APIs",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestAdminCampaignEndpointsRequireAuth",
+        "TestAdminCampaignUpdateEndpoint",
+        "TestAdminCampaignDispatchRejectsUnsupportedMethods"
+      ],
+      "package": "./cmd/scavium-faucet/internal/httpapi"
+    },
+    {
+      "id": "PX5.2",
+      "contract": "Owner proof via challenge",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestPersistentOwnerWalletProofConsumesOnceIter51"
+      ],
+      "package": "./cmd/scavium-faucet/internal/faucet"
+    },
+    {
+      "id": "PX5.3",
+      "contract": "Ownership enforcement",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestInMemoryOwnerCampaignRequiresOwnedToken",
+        "TestOwnerCampaignMutationsRequireAtomicStoreIter1287"
+      ],
+      "package": "./cmd/scavium-faucet/internal/admin"
+    },
+    {
+      "id": "PX5.4",
+      "contract": "Durable audit",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestOwnerCampaign1295AuditFailureRollsBackCreateUpdateDisable"
+      ],
+      "package": "./cmd/scavium-faucet/internal/store/sqlite"
+    },
+    {
+      "id": "PX5.5",
+      "contract": "Transactional semantics",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestOwnerCampaignMutationsRequireAtomicStoreIter1287"
+      ],
+      "package": "./cmd/scavium-faucet/internal/admin"
+    },
+    {
+      "id": "PX6.1",
+      "contract": "All prior phases tested",
+      "impl26_certified": false,
+      "offline_witness": "NOT_MAPPED",
+      "test_names": []
+    },
+    {
+      "id": "PX6.2",
+      "contract": "HTTP semantics validated",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestAdminQueueDispatchPath1622",
+        "TestAdminClaimDispatchInvalidActions1625",
+        "TestAdminTokenDispatchRoutePrecedence1627"
+      ],
+      "package": "./cmd/scavium-faucet/internal/httpapi"
+    },
+    {
+      "id": "PX6.3",
+      "contract": "SQLite/in-memory parity",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestParity1635AddressCooldownAcrossBackends"
+      ],
+      "package": "./cmd/scavium-faucet/internal/faucet"
+    },
+    {
+      "id": "PX6.4",
+      "contract": "Rollback/audit injection tested",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestLifecycleRollback1043CampaignAuditBoundary",
+        "TestLifecycleRollback1043TokenAuditAndReferences"
+      ],
+      "package": "./cmd/scavium-faucet/internal/store/sqlite"
+    },
+    {
+      "id": "PX7.1",
+      "contract": "Trusted RPC config",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestRPCURL1629RejectsAmbiguousEndpoints"
+      ],
+      "package": "./cmd/scavium-faucet/internal/config"
+    },
+    {
+      "id": "PX7.2",
+      "contract": "Chain ID verification",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestAuthority1011RejectsNetworkDriftAfterPositiveOwner",
+        "TestAuthority1011RoleRejectsFinalChainAndDepthDrift"
+      ],
+      "package": "./cmd/scavium-faucet/internal/chain"
+    },
+    {
+      "id": "PX7.3",
+      "contract": "owner() call via eth_call",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestVerifyERC20Owner",
+        "TestAuthority1031RejectsInconsistentOwner"
+      ],
+      "package": "./cmd/scavium-faucet/internal/chain"
+    },
+    {
+      "id": "PX7.4",
+      "contract": "ERC20 metadata validation",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestAuthority1032MetadataRecheckedBeforeEvidence",
+        "TestAuthority1107RejectsWellFormedERC20ValueDrift"
+      ],
+      "package": "./cmd/scavium-faucet/internal/chain"
+    },
+    {
+      "id": "PX7.5",
+      "contract": "Proxy detection (fail-closed)",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestAuthority1031RejectsProxyStorageDrift",
+        "TestAuthority1029RejectsLegacyProxySlots"
+      ],
+      "package": "./cmd/scavium-faucet/internal/chain"
+    },
+    {
+      "id": "PX7.6",
+      "contract": "AccessControl role support",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestVerifyERC20Role",
+        "TestAuthority1013RoleCanonicalDriftAndStable"
+      ],
+      "package": "./cmd/scavium-faucet/internal/chain"
+    },
+    {
+      "id": "PX7.7",
+      "contract": "No EIP-1271/deployer auto-approve",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestAuthority1640RejectsDeployerAndContractWalletWithoutOwnerGrant"
+      ],
+      "package": "./cmd/scavium-faucet/internal/chain"
+    },
+    {
+      "id": "PX7.8",
+      "contract": "Default role rejection",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestVerifyERC20Role",
+        "TestAuthority1112MalformedOwnerWithoutRoleFailsClosed"
+      ],
+      "package": "./cmd/scavium-faucet/internal/chain"
+    },
+    {
+      "id": "PX7.9",
+      "contract": "Atomic registration+token+audit",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestVerifiedTokenRegistrationAtomicAndDisabled",
+        "TestVerifiedRegistrationChallengeRollbackAndReplayIter47"
+      ],
+      "package": "./cmd/scavium-faucet/internal/store/sqlite"
+    },
+    {
+      "id": "PX7.10",
+      "contract": "Evidence persisted",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestVerifiedTokenRegistrationAtomicAndDisabled",
+        "TestTokenAuditBoundariesIter1040"
+      ],
+      "package": "./cmd/scavium-faucet/internal/store/sqlite"
+    },
+    {
+      "id": "PX7.11",
+      "contract": "TOCTOU prevention",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestVerifiedRegistration1016RejectsMissingCanonicalBlockWithoutSideEffects"
+      ],
+      "package": "./cmd/scavium-faucet/internal/store/sqlite"
+    },
+    {
+      "id": "PX7.12",
+      "contract": "RPC outage handling",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestAuthority1103RejectsLateNetworkDriftAndOutage",
+        "TestAuthority1109DoesNotFallbackAfterOwnerRPCFailure"
+      ],
+      "package": "./cmd/scavium-faucet/internal/chain"
+    },
+    {
+      "id": "PX7.13",
+      "contract": "Token disabled by default",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestVerifiedTokenRegistrationAtomicAndDisabled",
+        "TestAutoApprovedTokenCampaignCannotBeEnabledByCreateOrUpdate"
+      ],
+      "package": "./cmd/scavium-faucet/internal/store/sqlite"
+    },
+    {
+      "id": "PX7.14",
+      "contract": "Admin override available",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestPhaseXInMemoryRegistrationSharedReviewAndDuplicate",
+        "TestRegistrationReviewRequiresAtomicStoreIter38"
+      ],
+      "package": "./cmd/scavium-faucet/internal/admin"
+    },
+    {
+      "id": "PX7.15",
+      "contract": "Auto-approval default OFF",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestTokenAutoApproveExplicitOptIn"
+      ],
+      "package": "./cmd/scavium-faucet/internal/config"
+    },
+    {
+      "id": "PX7.16",
+      "contract": "Auth-before-RPC",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestPersistentTokenRegistrationAuthenticatesBeforeAuthorityRPC"
+      ],
+      "package": "./cmd/scavium-faucet/internal/faucet"
+    },
+    {
+      "id": "PX7.17",
+      "contract": "Bounded RPC timeouts",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestAuthority1637DeadlineDuringTrustedChainIDFailsClosed"
+      ],
+      "package": "./cmd/scavium-faucet/internal/chain"
+    },
+    {
+      "id": "PX7.18",
+      "contract": "In-memory fallback parity",
+      "impl26_certified": false,
+      "offline_witness": "MAPPED_PRESENT_NOT_EXECUTED",
+      "test_names": [
+        "TestPhaseXInMemoryRegistrationSharedReviewAndDuplicate",
+        "TestInMemoryAdminServiceRegistrationApprovalRejectsDuplicateDynamicToken"
+      ],
+      "package": "./cmd/scavium-faucet/internal/admin"
+    }
+  ]
+}

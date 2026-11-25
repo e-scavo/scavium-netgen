@@ -103,5 +103,26 @@ func (s *Store) ResolveConfirmedSignedAttemptFenced(ctx context.Context, claimID
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return tx.Commit()
+	// Iter2609: deterministic, inert-by-default crash-boundary instrumentation.
+	// This is invoked after all transactional writes and fence checks, before
+	// the only commit that can make the proof and terminal state durable.
+	reconciliationCommitCheckpoint2609(ctx, "precommit")
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	reconciliationCommitCheckpoint2609(ctx, "postcommit")
+	return nil
+}
+
+// A context-local hook permits process-kill tests without global state or
+// affecting production callers. Never attach this key outside test code.
+type reconciliationCommitCheckpointKey2609 struct{}
+
+func reconciliationCommitCheckpoint2609(ctx context.Context, stage string) {
+	if hook, ok := ctx.Value(reconciliationCommitCheckpointKey2609{}).(func(string)); ok && hook != nil {
+		hook(stage)
+	}
 }

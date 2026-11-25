@@ -3,12 +3,14 @@ package worker
 import (
 	"context"
 	"errors"
+	"math/big"
 	"strings"
 	"sync"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Iter493: a generic sender error is not a safe-to-retry proof when the
@@ -71,5 +73,5 @@ func (s *hashSender495) Send(_ context.Context, _ domain.Claim) (domain.Transact
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.calls++
-	return domain.Transaction{Hash: common.HexToHash("0x1234")}, nil
+	return domain.Transaction{Hash: common.BigToHash(big.NewInt(int64(s.calls)))}, nil
 }

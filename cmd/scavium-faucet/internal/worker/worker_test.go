@@ -76,7 +76,7 @@ func (s *fakeSender) Send(_ context.Context, _ domain.Claim) (domain.Transaction
 	if s.err != nil {
 		return domain.Transaction{}, s.err
 	}
-	return domain.Transaction{}, nil
+	return domain.Transaction{Hash: common.BigToHash(big.NewInt(int64(s.calls)))}, nil
 }
 
 func fakeClaim(id string) domain.Claim {

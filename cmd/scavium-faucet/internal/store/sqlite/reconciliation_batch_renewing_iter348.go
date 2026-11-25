@@ -52,6 +52,11 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 	// original token causes a healthy multi-TTL recovery to lose its lease.
 	// Protect both reads and renewal publication against concurrent RPC work.
 	var tokenMu sync.RWMutex
+	// Iter2525: retain a continuity witness independent of the batch's
+	// observation cadence. Each successful SQLite renewal must have completed
+	// before the preceding published expiry; a late renewal cannot repair a
+	// gap. The witness is irrevocably invalidated on heartbeat failure.
+	continuous := true
 	currentToken := func() ReconciliationFence {
 		tokenMu.RLock()
 		defer tokenMu.RUnlock()
@@ -77,10 +82,26 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 				cancel()
 				if renewErr == nil {
 					tokenMu.Lock()
-					*token = *renewed
+					// Iter2542: a successful SQLite renewal is not proof of
+					// uninterrupted authority. If the previous publication
+					// expired before this renewal completed, or its identity
+					// changed, immediately cancel the in-flight RPC rather
+					// than waiting for the next batch fence observation.
+					if !publishRenewedCleanupToken2551(token, renewed, time.Now()) {
+						continuous = false
+					}
+					stillContinuous := continuous
 					tokenMu.Unlock()
+					if !stillContinuous {
+						stop()
+						done <- errors.New("renew reconciliation fence: uninterrupted lease authority lost")
+						return
+					}
 				}
 				if renewErr != nil {
+					tokenMu.Lock()
+					continuous = false
+					tokenMu.Unlock()
 					// Iter380: shutdown may cancel a renewal in flight. The
 					// completed batch is not a heartbeat failure in that case;
 					// genuine lease loss while running remains fatal.
@@ -117,7 +138,12 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 		err = runCtx.Err()
 	}
 	if err == nil {
-		summary, err = s.reconcileConfirmedSignedTransactionsWithToken2169(runCtx, client, minConfirmations, currentToken, maxClaims)
+		continuityProof := func() bool {
+			tokenMu.RLock()
+			defer tokenMu.RUnlock()
+			return continuous && token.ExpiresAt.After(time.Now()) && runCtx.Err() == nil
+		}
+		summary, err = s.reconcileConfirmedSignedTransactionsWithToken2169(runCtx, client, minConfirmations, currentToken, maxClaims, continuityProof)
 	}
 	// Iter1427: verify the heartbeat still owns this generation before the
 	// potentially lengthy postflight scan. A stale operator must not spend
@@ -236,4 +262,28 @@ func retryBusyFenceOperation791(ctx context.Context, operation func() error) err
 		}
 	}
 	return errors.New("reconciliation fence retry exhausted")
+}
+
+// renewalContinuity2547 is deliberately evaluated at the moment a completed
+// SQLite renewal is published. A successful SQL update is not permission to
+// revive an already expired observation; the heartbeat must fail closed even
+// if the database accepted a delayed renewal. The explicit completion time
+// makes the boundary deterministic in adversarial tests without sleeps.
+func renewalContinuity2547(previous, renewed ReconciliationFence, completedAt time.Time) bool {
+	return previous.Owner != "" && previous.Generation > 0 &&
+		previous.ExpiresAt.After(completedAt) &&
+		renewed.Owner == previous.Owner && renewed.Generation == previous.Generation &&
+		renewed.ExpiresAt.After(completedAt) && !renewed.ExpiresAt.Before(previous.ExpiresAt)
+}
+
+// publishRenewedCleanupToken2551 updates the cleanup authority only after a
+// continuous renewal has been proven. In particular, a late, malformed or
+// foreign generation must not replace the token used by the deferred release.
+// Caller holds tokenMu; no caller may access current without the same lock.
+func publishRenewedCleanupToken2551(current, renewed *ReconciliationFence, completedAt time.Time) bool {
+	if current == nil || renewed == nil || !renewalContinuity2547(*current, *renewed, completedAt) {
+		return false
+	}
+	*current = *renewed
+	return true
 }
