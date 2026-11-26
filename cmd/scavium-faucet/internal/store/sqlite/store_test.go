@@ -1236,8 +1236,8 @@ func TestListPendingTransactionsReturnsSentClaimsWithTx(t *testing.T) {
 	tx := domain.Transaction{
 		Hash:      txHash,
 		From:      common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"),
-		To:        common.HexToAddress("0x70997970C51812dc3A010C7d01b50e0d17dc79C8"),
-		ValueWei:  big.NewInt(1e18),
+		To:        common.HexToAddress("0x52908400098527886E0F7030069857D2E4169EE7"),
+		ValueWei:  big.NewInt(42),
 		Status:    domain.ClaimStatusSent,
 		CreatedAt: time.Now().UTC(),
 		UpdatedAt: time.Now().UTC(),
@@ -1276,8 +1276,8 @@ func TestConfirmTransactionUpdatesStatusAndRecord(t *testing.T) {
 	tx := domain.Transaction{
 		Hash:      common.HexToHash("0xdead01"),
 		From:      common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"),
-		To:        common.HexToAddress("0x70997970C51812dc3A010C7d01b50e0d17dc79C8"),
-		ValueWei:  big.NewInt(1e18),
+		To:        domain.MustValidateAddress("0x52908400098527886E0F7030069857D2E4169EE7"),
+		ValueWei:  big.NewInt(42),
 		Status:    domain.ClaimStatusSent,
 		CreatedAt: now,
 		UpdatedAt: now,
@@ -1326,8 +1326,8 @@ func TestFailTransactionMarksFailed(t *testing.T) {
 	tx := domain.Transaction{
 		Hash:      common.HexToHash("0xdead02"),
 		From:      common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"),
-		To:        common.HexToAddress("0x70997970C51812dc3A010C7d01b50e0d17dc79C8"),
-		ValueWei:  big.NewInt(1e18),
+		To:        domain.MustValidateAddress("0x52908400098527886E0F7030069857D2E4169EE7"),
+		ValueWei:  big.NewInt(42),
 		Status:    domain.ClaimStatusSent,
 		CreatedAt: now,
 		UpdatedAt: now,

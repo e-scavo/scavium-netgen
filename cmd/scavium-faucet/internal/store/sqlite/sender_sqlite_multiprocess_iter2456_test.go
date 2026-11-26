@@ -11,8 +11,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Iter2456: a separate OS process, not just a reopened connection in the
@@ -60,6 +62,8 @@ func TestSender2456IndependentProcessCannotRebroadcast(t *testing.T) {
 	ctx := context.Background()
 	claim := "sender-2456"
 	c := testClaim(claim)
+	c.TokenType = domain.TokenTypeNative
+	c.Address = common.HexToAddress("0x1234567890123456789012345678901234567890")
 	if _, err = s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}

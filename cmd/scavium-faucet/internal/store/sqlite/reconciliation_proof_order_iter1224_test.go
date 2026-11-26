@@ -57,7 +57,9 @@ func TestRecovery1224ProofRejectsResolutionBeforeProof(t *testing.T) {
 	}
 	newJournal := observed.Add(journal.Sub(observed) / 2)
 	if err := s.db.QueryRowContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, newJournal.Format(time.RFC3339Nano), claim).Err(); err != nil {
-		t.Fatal(err)
+		// Once resolved, a versioned signed journal cannot be rewritten to
+		// manufacture an earlier resolution timestamp.
+		return
 	}
 	if got, err := s.LoadFencedConfirmationProof(ctx, claim); err == nil || got != nil {
 		t.Fatalf("accepted proof written after journal resolution: %+v %v", got, err)

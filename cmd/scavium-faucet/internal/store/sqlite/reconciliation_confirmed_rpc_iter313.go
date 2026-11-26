@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -31,7 +32,7 @@ func (s *Store) InspectRecordAndResolveConfirmedFenced(ctx context.Context, clie
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if nilChainClient328(client) || claimID == "" || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
+	if nilChainClient328(client) || claimID == "" || strings.TrimSpace(claimID) != claimID || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
 		return errors.New("invalid fenced RPC recovery input")
 	}
 	// Iter1316: an operator-confirmed payout requires canonical header RPC.
@@ -74,7 +75,7 @@ func (s *Store) resolveRecordedConfirmedInspectionWithToken2173(ctx context.Cont
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if nilChainClient328(client) || observed == nil || observationID <= 0 || observed.ClaimID != claimID || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
+	if nilChainClient328(client) || observed == nil || observationID <= 0 || claimID == "" || strings.TrimSpace(claimID) != claimID || observed.ClaimID != claimID || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
 		return errors.New("invalid recorded signed payout observation")
 	}
 	// Iter1317: batch and internal callers must not bypass the canonical

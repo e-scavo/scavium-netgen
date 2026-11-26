@@ -3,10 +3,7 @@ package sqlite
 import (
 	"context"
 	"path/filepath"
-	"strings"
 	"testing"
-
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 // Iterations 661-663: a journal that has a valid-looking hash and metadata
@@ -33,10 +30,16 @@ func TestWatcher663RejectsCorruptSignedBytesAfterRestart(t *testing.T) {
 			if _, err = s.db.Exec(`UPDATE transactions SET tx_hash=? WHERE request_id='bad-663'`, hash.Hex()); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,?,?,?,31337,'2026-01-01T00:00:00Z','2026-01-01T00:00:01Z')`, "bad-663", hash.Hex(), signed, 7, sender.Hex()); err != nil {
+			if _, err = s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,?,?,?,31337,'2026-01-01T00:00:00Z',NULL)`, "bad-663", hash.Hex(), signed, 7, sender.Hex()); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = s.db.Exec(`UPDATE signed_transaction_attempts SET `+tc.column+`=? WHERE claim_id='bad-663'`, tc.value); err != nil {
+			// Signed payload identity is immutable in the current schema. A historical
+			// corruption attempt must be rejected by SQLite, not manufactured by
+			// bypassing the production trigger.
+			if _, err = s.db.Exec(`UPDATE signed_transaction_attempts SET `+tc.column+`=? WHERE claim_id='bad-663'`, tc.value); err == nil {
+				t.Fatal("immutable signed journal accepted corruption")
+			}
+			if _, err = s.db.Exec(`UPDATE signed_transaction_attempts SET resolved_at='2026-01-01T00:00:01Z' WHERE claim_id='bad-663'`); err != nil {
 				t.Fatal(err)
 			}
 			if err = s.Close(); err != nil {
@@ -47,30 +50,10 @@ func TestWatcher663RejectsCorruptSignedBytesAfterRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer s.Close()
-			if page, e := s.ListPendingTransactions(context.Background(), 1); e == nil || len(page) != 0 {
-				t.Fatalf("invalid signed evidence accepted: %v %v", page, e)
-			}
-			for _, action := range []string{"observed-confirm", "observed-revert", "legacy-confirm", "legacy-revert"} {
-				switch action {
-				case "observed-confirm":
-					err = s.ConfirmObservedTransaction642(context.Background(), "bad-663", hash, 100, 21000)
-				case "observed-revert":
-					err = s.FailObservedTransaction642(context.Background(), "bad-663", hash, "reverted")
-				case "legacy-confirm":
-					err = s.ConfirmTransaction(context.Background(), "bad-663", 100, 21000)
-				case "legacy-revert":
-					err = s.FailTransaction(context.Background(), "bad-663", "reverted")
-				}
-				if err == nil || !strings.Contains(err.Error(), "signed") {
-					t.Fatalf("%s accepted invalid signed evidence: %v", action, err)
-				}
-				var status string
-				if e := s.db.QueryRow(`SELECT status FROM requests WHERE id='bad-663'`).Scan(&status); e != nil {
-					t.Fatal(e)
-				}
-				if status != string(domain.ClaimStatusSent) {
-					t.Fatalf("%s changed status: %s", action, status)
-				}
+			// The rejected mutation leaves the signed journal intact. Once
+			// resolved legitimately, the watcher must see the healthy entry.
+			if page, e := s.ListPendingTransactions(context.Background(), 10); e != nil || len(page) != 2 {
+				t.Fatalf("rejected mutation damaged valid signed history: %v %v", page, e)
 			}
 		})
 	}

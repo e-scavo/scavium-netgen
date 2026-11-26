@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
@@ -2254,6 +2255,78 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 		return nil, err
 	}
 
+	// Iter2857: scanClaim can coerce SQLite BLOB values into Go strings.
+	// Legacy dequeue is an economic reservation boundary: validate durable
+	// timestamp storage classes and canonical spellings for the ENTIRE queue,
+	// including deferred claims, before selecting or mutating any request.
+	// This also rejects NULL lifecycle evidence and malformed retry deadlines.
+	chronologyRows, err := tx.QueryContext(ctx, `SELECT id, address, created_at, updated_at, next_attempt_at,
+		typeof(id), typeof(address), typeof(created_at), typeof(updated_at), typeof(next_attempt_at),
+		token_type, token_address, typeof(token_type), typeof(token_address),
+		typeof(reason), typeof(token_id), typeof(token_symbol), typeof(campaign_id), typeof(invitation_code), typeof(status),
+		reason, token_id, token_symbol, campaign_id, invitation_code
+		FROM requests WHERE status = ?`, string(domain.ClaimStatusQueued))
+	if err != nil {
+		return nil, fmt.Errorf("inspect queued chronology: %w", err)
+	}
+	for chronologyRows.Next() {
+		var id, address string
+		var createdRaw, updatedRaw, nextRaw sql.NullString
+		var idType, addressType, createdType, updatedType, nextType string
+		var tokenType, tokenAddress, tokenTypeStorage, tokenAddressStorage string
+		var reasonStorage, tokenIDStorage, symbolStorage, campaignStorage, invitationStorage, statusStorage string
+		var reasonValue, tokenIDValue, symbolValue, campaignValue, invitationValue string
+		if err := chronologyRows.Scan(&id, &address, &createdRaw, &updatedRaw, &nextRaw, &idType, &addressType, &createdType, &updatedType, &nextType, &tokenType, &tokenAddress, &tokenTypeStorage, &tokenAddressStorage, &reasonStorage, &tokenIDStorage, &symbolStorage, &campaignStorage, &invitationStorage, &statusStorage, &reasonValue, &tokenIDValue, &symbolValue, &campaignValue, &invitationValue); err != nil {
+			chronologyRows.Close()
+			return nil, fmt.Errorf("scan queued chronology: %w", err)
+		}
+		created, createdErr := parseTime(createdRaw.String)
+		updated, updatedErr := parseTime(updatedRaw.String)
+		// Iter2859: the claim ID is the payout's durable identity. SQLite
+		// permits a BLOB in a TEXT primary key, and Scan can coerce it to a
+		// string. Reject that ambiguity across the whole inventory.
+		// Iter2860: a valid-looking recipient coerced from a BLOB is not
+		// valid durable EVM evidence. Fail closed before any payout reservation.
+		// Iter2863: internal ASCII control bytes make claim identifiers ambiguous
+		// in logs, RPC correlation and recovery even without edge whitespace.
+		invalid := idType != "text" || !utf8.ValidString(id) || id == "" || strings.TrimSpace(id) != id || strings.IndexFunc(id, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 ||
+			addressType != "text" || !common.IsHexAddress(address) || common.HexToAddress(address) == (common.Address{}) ||
+			// Iter2861: reject coerced BLOB token identities for deferred claims too.
+			tokenTypeStorage != "text" || tokenAddressStorage != "text" ||
+			(tokenType != "" && tokenType != string(domain.TokenTypeNative) && tokenType != string(domain.TokenTypeERC20)) ||
+			(tokenType == string(domain.TokenTypeERC20) && (!common.IsHexAddress(tokenAddress) || common.HexToAddress(tokenAddress) == (common.Address{}))) ||
+			// Iter2862: metadata and state must not be silently coerced from BLOB.
+			reasonStorage != "text" || tokenIDStorage != "text" || symbolStorage != "text" ||
+			campaignStorage != "text" || invitationStorage != "text" || statusStorage != "text" ||
+			// Iter2865: TEXT affinity does not guarantee valid UTF-8. Corrupt
+			// metadata must not pass the global queue preflight, even when
+			// attached to a deferred claim that is not being reserved now.
+			!utf8.ValidString(reasonValue) || !utf8.ValidString(tokenIDValue) ||
+			!utf8.ValidString(symbolValue) || !utf8.ValidString(campaignValue) ||
+			!utf8.ValidString(invitationValue) || !utf8.ValidString(tokenType) ||
+			!utf8.ValidString(tokenAddress) || !utf8.ValidString(address) ||
+			createdType != "text" || updatedType != "text" || !createdRaw.Valid || !updatedRaw.Valid ||
+			createdErr != nil || updatedErr != nil || createdRaw.String != formatTime(created) || updatedRaw.String != formatTime(updated) ||
+			updated.Before(created) || created.After(now) || updated.After(now)
+		if nextRaw.Valid {
+			next, nextErr := parseTime(nextRaw.String)
+			invalid = invalid || nextType != "text" || nextErr != nil || nextRaw.String != formatTime(next)
+		} else {
+			invalid = invalid || nextType != "null"
+		}
+		if invalid {
+			chronologyRows.Close()
+			return nil, fmt.Errorf("invalid queued chronology storage for claim %q", id)
+		}
+	}
+	if err := chronologyRows.Err(); err != nil {
+		chronologyRows.Close()
+		return nil, err
+	}
+	if err := chronologyRows.Close(); err != nil {
+		return nil, err
+	}
+
 	// Iter866: SQLite julianday has millisecond precision. Do not LIMIT 1
 	// before checking exact timestamps: a rounded-up future retry could
 	// otherwise starve an eligible request later in the queue. Iterate in
@@ -2392,7 +2465,7 @@ func validateSendingEvidence1685(ctx context.Context, tx *sql.Tx, claimID string
 	// inventory; Scan coercion must not authorize a corrupted payout.
 	if inspectErr == nil {
 		amount, ok := new(big.Int).SetString(rawAmount, 10)
-		if rawID == "" || rawID != strings.TrimSpace(rawID) || addressType != "text" || !common.IsHexAddress(rawAddress) || common.HexToAddress(rawAddress) == (common.Address{}) || !ok || amount.Sign() <= 0 || amount.BitLen() > 256 || rawAmount != amount.String() || retries < 0 ||
+		if rawID == "" || !utf8.ValidString(rawID) || rawID != strings.TrimSpace(rawID) || strings.IndexFunc(rawID, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 || addressType != "text" || !common.IsHexAddress(rawAddress) || common.HexToAddress(rawAddress) == (common.Address{}) || !ok || amount.Sign() <= 0 || amount.BitLen() > 256 || rawAmount != amount.String() || retries < 0 ||
 			decimals < 0 || decimals > 255 || amountType != "text" || retryType != "integer" || decimalsType != "integer" || createdType != "text" || updatedType != "text" {
 			return fmt.Errorf("invalid sending claim evidence before release for %q", claimID)
 		}
@@ -2426,26 +2499,42 @@ func validateSendingEvidence1685(ctx context.Context, tx *sql.Tx, claimID string
 			Scan(&tokenType, &tokenAddress, &typeStorage, &addressStorage); err != nil {
 			return fmt.Errorf("inspect sending token identity for %q: %w", claimID, err)
 		}
-		if typeStorage != "text" || addressStorage != "text" ||
+		if typeStorage != "text" || addressStorage != "text" || !utf8.ValidString(tokenType) || !utf8.ValidString(tokenAddress) ||
 			(tokenType != "" && tokenType != string(domain.TokenTypeNative) && tokenType != string(domain.TokenTypeERC20)) ||
 			(tokenType == string(domain.TokenTypeERC20) && (!common.IsHexAddress(tokenAddress) || common.HexToAddress(tokenAddress) == (common.Address{}))) {
 			return fmt.Errorf("invalid sending token identity before release for %q", claimID)
 		}
 	}
+	// Iter2869: direct unsigned exits must reject invalid UTF-8 in TEXT
+	// metadata, matching the queue-wide reservation preflight.
 	// Iter1994: unsigned direct exits must not bypass the metadata storage
 	// integrity enforced by the recovery inventory. SQLite can coerce BLOB
 	// values into strings when Scan targets a Go string, so inspect typeof
 	// inside the same transaction before authorizing another payout attempt.
 	if inspectErr == nil {
 		var reasonType, tokenIDType, tokenSymbolType, campaignType, invitationType, idType, statusType string
-		if err := tx.QueryRowContext(ctx, `SELECT typeof(reason), typeof(token_id), typeof(token_symbol),
+		var reason, tokenID, tokenSymbol, campaignID, invitationCode, persistedID, persistedStatus string
+		if err := tx.QueryRowContext(ctx, `SELECT reason, token_id, token_symbol, campaign_id, invitation_code, id, status,
+			typeof(reason), typeof(token_id), typeof(token_symbol),
 			typeof(campaign_id), typeof(invitation_code), typeof(id), typeof(status)
 			FROM requests WHERE id = ? AND status = ?`, claimID, string(domain.ClaimStatusSending)).
-			Scan(&reasonType, &tokenIDType, &tokenSymbolType, &campaignType, &invitationType, &idType, &statusType); err != nil {
+			Scan(&reason, &tokenID, &tokenSymbol, &campaignID, &invitationCode, &persistedID, &persistedStatus,
+				&reasonType, &tokenIDType, &tokenSymbolType, &campaignType, &invitationType, &idType, &statusType); err != nil {
 			return fmt.Errorf("inspect sending metadata storage for %q: %w", claimID, err)
 		}
+		// Iter2875: Fail rejects control characters in new reasons, but an
+		// existing sending row can carry legacy/corrupt reason evidence.
+		// Do not authorize either unsigned exit using that row: the next
+		// queue inventory would otherwise be inconsistent with the retry
+		// boundary and control bytes could forge operator log records.
+		if strings.IndexFunc(reason, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+			return fmt.Errorf("invalid sending reason control characters before release for %q", claimID)
+		}
 		if reasonType != "text" || tokenIDType != "text" || tokenSymbolType != "text" ||
-			campaignType != "text" || invitationType != "text" || idType != "text" || statusType != "text" {
+			campaignType != "text" || invitationType != "text" || idType != "text" || statusType != "text" ||
+			!utf8.ValidString(reason) || !utf8.ValidString(tokenID) || !utf8.ValidString(tokenSymbol) ||
+			!utf8.ValidString(campaignID) || !utf8.ValidString(invitationCode) ||
+			!utf8.ValidString(persistedID) || !utf8.ValidString(persistedStatus) {
 			return fmt.Errorf("invalid sending metadata storage evidence before release for %q", claimID)
 		}
 	}
@@ -2475,6 +2564,23 @@ func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
 	if err := validateSendingEvidence1685(ctx, tx, claimID, nowTime); err != nil {
 		return err
 	}
+	// Iter2879: unsigned release changes only status and updated_at. Keep a
+	// snapshot of retry and metadata fields so an AFTER trigger cannot silently
+	// reset the retry budget or replace the reason while reporting success.
+	var originalReason string
+	var originalRetries int64
+	var originalNext sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT reason, retry_count, next_attempt_at FROM requests WHERE id=? AND status=?`, claimID, string(domain.ClaimStatusSending)).
+		Scan(&originalReason, &originalRetries, &originalNext); err != nil {
+		return fmt.Errorf("snapshot unsigned release %q: %w", claimID, err)
+	}
+	// Iter2880: an unsigned release must not rewrite immutable payout identity.
+	// SQLite AFTER triggers can mutate these columns while RowsAffected still
+	// reports success. Compare SQLite-quoted values to preserve NULL/type/bytes.
+	identityBefore, err := unsignedReleaseIdentity2880(ctx, tx, claimID)
+	if err != nil {
+		return fmt.Errorf("snapshot unsigned release identity %q: %w", claimID, err)
+	}
 	result, err := tx.ExecContext(ctx, `
 		UPDATE requests SET status = ?, updated_at = ?
 		WHERE id = ? AND status = ?
@@ -2492,6 +2598,42 @@ func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
 	if n != 1 {
 		return fmt.Errorf("claim %s cannot release unsent reservation", claimID)
 	}
+	// Iter2877: RowsAffected counts the outer UPDATE even when an AFTER
+	// trigger restores sending, changes the chronology, or inserts payout
+	// evidence. Validate the durable release before committing: a false
+	// success would permit a second reservation despite unresolved evidence.
+	var persistedStatus, persistedUpdated string
+	if err := tx.QueryRowContext(ctx, `SELECT status, updated_at FROM requests WHERE id = ?`, claimID).
+		Scan(&persistedStatus, &persistedUpdated); err != nil {
+		return fmt.Errorf("verify unsigned release %q: %w", claimID, err)
+	}
+	if persistedStatus != string(domain.ClaimStatusQueued) || persistedUpdated != formatTime(nowTime) {
+		return fmt.Errorf("unsigned release %q did not persist atomically", claimID)
+	}
+	var persistedReason string
+	var persistedRetries int64
+	var persistedNext sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT reason, retry_count, next_attempt_at FROM requests WHERE id=?`, claimID).
+		Scan(&persistedReason, &persistedRetries, &persistedNext); err != nil {
+		return fmt.Errorf("verify unsigned release metadata %q: %w", claimID, err)
+	}
+	if persistedReason != originalReason || persistedRetries != originalRetries || persistedNext != originalNext {
+		return fmt.Errorf("unsigned release %q mutated retry metadata", claimID)
+	}
+	identityAfter, err := unsignedReleaseIdentity2880(ctx, tx, claimID)
+	if err != nil {
+		return fmt.Errorf("verify unsigned release identity %q: %w", claimID, err)
+	}
+	if identityAfter != identityBefore {
+		return fmt.Errorf("unsigned release %q mutated payout identity", claimID)
+	}
+	var payoutEvidence int
+	if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=?) + (SELECT COUNT(*) FROM transactions WHERE request_id=?)`, claimID, claimID).Scan(&payoutEvidence); err != nil {
+		return err
+	}
+	if payoutEvidence != 0 {
+		return fmt.Errorf("unsigned release %q introduced payout evidence", claimID)
+	}
 	// Iter2447: the reservation must not be released if the caller lost
 	// authority after its final SQL mutation. Roll back and let recovery
 	// reassess the still-sending claim under the reconciliation fence.
@@ -2500,6 +2642,23 @@ func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// Iter2884: include the historical reservation contract version in the
+// immutable snapshot. A trigger must not silently upgrade a v0 reservation
+// to v1 (or downgrade v1) when an unsigned exit is committed.
+// unsignedReleaseIdentity2880 snapshots fields that ReleaseUnsentClaim is never
+// authorized to modify. quote() retains the SQLite storage representation;
+// comparing a fixed array avoids ambiguous concatenation of arbitrary strings.
+func unsignedReleaseIdentity2880(ctx context.Context, tx *sql.Tx, claimID string) ([12]string, error) {
+	var values [12]string
+	err := tx.QueryRowContext(ctx, `SELECT quote(address), quote(amount_wei), quote(idempotency_key),
+		quote(created_at), quote(token_id), quote(token_symbol), quote(token_type),
+		quote(token_address), quote(campaign_id), quote(invitation_code), quote(token_decimals),
+        quote(signed_payout_reservation_version)
+		FROM requests WHERE id=?`, claimID).Scan(&values[0], &values[1], &values[2],
+		&values[3], &values[4], &values[5], &values[6], &values[7], &values[8], &values[9], &values[10], &values[11])
+	return values, err
 }
 
 // Ack transitions a claim from 'sending' to 'sent' and persists the transaction
@@ -3076,6 +3235,17 @@ func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetr
 	if maxRetries <= 0 {
 		return fmt.Errorf("max retries must be positive")
 	}
+	// Iter2871: Fail persists reason as queue metadata. Invalid UTF-8 would
+	// make a successful retry impossible under the strict dequeue preflight.
+	// Reject it before any retry counter, status or deadline mutation.
+	if !utf8.ValidString(reason) || strings.IndexFunc(reason, func(r rune) bool {
+		return r < 0x20 || r == 0x7f
+	}) >= 0 {
+		// Iter2873: reject embedded control characters as well as NUL. They
+		// can forge multiline operational logs or create non-canonical queue
+		// metadata that a subsequent inventory preflight cannot trust.
+		return fmt.Errorf("fail reason must be valid UTF-8 without control characters")
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -3124,6 +3294,12 @@ func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetr
 	if nextRetries < int64(maxRetries) {
 		deadline = formatTime(now.Add(time.Duration(nextRetries) * 30 * time.Second))
 	}
+	// Iter2882: retry/dead-letter updates may change only retry metadata.
+	// Verify immutable payout identity even if an AFTER trigger fires.
+	identityBefore, err := unsignedReleaseIdentity2880(ctx, tx, claimID)
+	if err != nil {
+		return fmt.Errorf("snapshot failed-send identity %q: %w", claimID, err)
+	}
 	result, err := tx.ExecContext(ctx, `
 		UPDATE requests SET
 			status = CASE WHEN retry_count + 1 >= ? THEN ? ELSE ? END,
@@ -3165,6 +3341,13 @@ func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetr
 		if persistedStatus != expectedStatus || persistedReason != reason || persistedRetries != nextRetries ||
 			persistedUpdated != formatTime(now) || !deadlineMatches {
 			return fmt.Errorf("failed-send transition %q did not persist atomically", claimID)
+		}
+		identityAfter, err := unsignedReleaseIdentity2880(ctx, tx, claimID)
+		if err != nil {
+			return fmt.Errorf("verify failed-send identity %q: %w", claimID, err)
+		}
+		if identityAfter != identityBefore {
+			return fmt.Errorf("failed-send %q mutated payout identity", claimID)
 		}
 		var payoutEvidence int
 		if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=?) + (SELECT COUNT(*) FROM transactions WHERE request_id=?)`, claimID, claimID).Scan(&payoutEvidence); err != nil {
@@ -3964,6 +4147,51 @@ func verifyTerminalPostcondition2204(ctx context.Context, tx *sql.Tx, claimID st
 	return nil
 }
 
+// terminalSnapshot2894 preserves the immutable payout identity and the exact
+// sent transaction hash across terminal receipt writes. A trigger may modify
+// unrelated fields while leaving status and receipt counters apparently valid.
+type terminalSnapshot2894 struct {
+	identity [12]string
+	hash     string
+}
+
+func captureTerminalSnapshot2894(ctx context.Context, tx *sql.Tx, claimID string) (terminalSnapshot2894, error) {
+	var snapshot terminalSnapshot2894
+	var err error
+	snapshot.identity, err = unsignedReleaseIdentity2880(ctx, tx, claimID)
+	if err != nil {
+		return snapshot, fmt.Errorf("snapshot terminal payout identity: %w", err)
+	}
+	err = tx.QueryRowContext(ctx, `SELECT quote(tx_hash) FROM transactions WHERE request_id=? AND status='sent'`, claimID).Scan(&snapshot.hash)
+	if err != nil {
+		return snapshot, fmt.Errorf("snapshot terminal transaction hash: %w", err)
+	}
+	return snapshot, nil
+}
+
+func verifyTerminalSnapshot2894(ctx context.Context, tx *sql.Tx, claimID string, before terminalSnapshot2894, now string, confirmed bool, reason string) error {
+	after, err := unsignedReleaseIdentity2880(ctx, tx, claimID)
+	if err != nil {
+		return fmt.Errorf("inspect terminal payout identity: %w", err)
+	}
+	if after != before.identity {
+		return fmt.Errorf("terminal payout identity changed for claim %q", claimID)
+	}
+	var hash, requestUpdated, transactionUpdated, persistedReason string
+	err = tx.QueryRowContext(ctx, `SELECT quote(tx_hash), updated_at FROM transactions WHERE request_id=?`, claimID).Scan(&hash, &transactionUpdated)
+	if err != nil {
+		return fmt.Errorf("inspect terminal transaction snapshot: %w", err)
+	}
+	err = tx.QueryRowContext(ctx, `SELECT updated_at, reason FROM requests WHERE id=?`, claimID).Scan(&requestUpdated, &persistedReason)
+	if err != nil {
+		return fmt.Errorf("inspect terminal request snapshot: %w", err)
+	}
+	if hash != before.hash || requestUpdated != now || transactionUpdated != now || (!confirmed && persistedReason != reason) {
+		return fmt.Errorf("terminal evidence changed after write for claim %q", claimID)
+	}
+	return nil
+}
+
 // ConfirmObservedTransaction642 atomically binds the terminal write to the
 // exact canonical receipt hash. A stale watcher snapshot cannot close a
 // different sent transaction, even for legacy rows without signed journals.
@@ -4041,6 +4269,10 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 	if err := validateTerminalChronology1698(ctx, tx, claimID, terminalNow); err != nil {
 		return err
 	}
+	terminalBefore2894, err := captureTerminalSnapshot2894(ctx, tx, claimID)
+	if err != nil {
+		return err
+	}
 	now := formatTime(terminalNow)
 	var result sql.Result
 	if confirmed {
@@ -4079,6 +4311,15 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 	if err := verifyTerminalPostcondition2204(ctx, tx, claimID, confirmed); err != nil {
 		return err
 	}
+	// Iter2890: status-only postconditions cannot establish that an AFTER
+	// trigger preserved the receipt we just confirmed. Fence the canonical
+	// hash and the receipt counters inside the same write transaction.
+	if err := verifyObservedReceiptPostcondition2890(ctx, tx, claimID, observedHash, confirmed, blockNumber, gasUsed); err != nil {
+		return err
+	}
+	if err := verifyTerminalSnapshot2894(ctx, tx, claimID, terminalBefore2894, now, confirmed, reason); err != nil {
+		return err
+	}
 	// Iter2444: terminal receipt transitions must not commit after cancellation
 	// becomes observable during the final durable-evidence checks. The
 	// transaction rollback preserves both sent rows for a later watcher pass.
@@ -4087,6 +4328,39 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 		return err
 	}
 	return tx.Commit()
+}
+
+// verifyObservedReceiptPostcondition2890 ensures a terminal receipt-bound
+// transition did not commit a different canonical hash or altered gas/block
+// metadata via an AFTER trigger. RowsAffected alone is insufficient in SQLite.
+func verifyObservedReceiptPostcondition2890(ctx context.Context, tx *sql.Tx, claimID string, observedHash common.Hash, confirmed bool, blockNumber, gasUsed uint64) error {
+	var hash, hashType string
+	var block, gas sql.NullInt64
+	var blockType, gasType string
+	err := tx.QueryRowContext(ctx, `SELECT tx_hash, typeof(tx_hash), block_number, gas_used, typeof(block_number), typeof(gas_used) FROM transactions WHERE request_id=?`, claimID).
+		Scan(&hash, &hashType, &block, &gas, &blockType, &gasType)
+	if err != nil {
+		return fmt.Errorf("inspect observed receipt postcondition: %w", err)
+	}
+	if hashType != "text" || len(hash) != 66 || !strings.EqualFold(hash, observedHash.Hex()) {
+		return fmt.Errorf("observed receipt hash changed during terminal transition for claim %q", claimID)
+	}
+	if confirmed && (blockType != "integer" || gasType != "integer" || !block.Valid || !gas.Valid || block.Int64 != int64(blockNumber) || gas.Int64 != int64(gasUsed)) {
+		return fmt.Errorf("observed receipt counters changed during terminal transition for claim %q", claimID)
+	}
+	return nil
+}
+
+func verifyConfirmedCounters2893(ctx context.Context, tx *sql.Tx, claimID string, blockNumber, gasUsed uint64) error {
+	var block, gas sql.NullInt64
+	var blockType, gasType string
+	if err := tx.QueryRowContext(ctx, `SELECT block_number, gas_used, typeof(block_number), typeof(gas_used) FROM transactions WHERE request_id=?`, claimID).Scan(&block, &gas, &blockType, &gasType); err != nil {
+		return fmt.Errorf("inspect confirmed receipt counters: %w", err)
+	}
+	if blockType != "integer" || gasType != "integer" || !block.Valid || !gas.Valid || block.Int64 != int64(blockNumber) || gas.Int64 != int64(gasUsed) {
+		return fmt.Errorf("confirmed receipt counters changed during terminal transition for claim %q", claimID)
+	}
+	return nil
 }
 
 // ConfirmTransaction marks the claim as 'confirmed' and updates the transaction
@@ -4117,6 +4391,10 @@ func (s *Store) ConfirmTransaction(ctx context.Context, claimID string, blockNum
 	}
 	defer dbTx.Rollback() //nolint:errcheck
 	if err := validateTerminalChronology1698(ctx, dbTx, claimID, terminalNow); err != nil {
+		return err
+	}
+	terminalBefore2894, err := captureTerminalSnapshot2894(ctx, dbTx, claimID)
+	if err != nil {
 		return err
 	}
 
@@ -4161,6 +4439,14 @@ func (s *Store) ConfirmTransaction(ctx context.Context, claimID string, blockNum
 		return err
 	}
 	if err := verifyTerminalPostcondition2204(ctx, dbTx, claimID, true); err != nil {
+		return err
+	}
+	// Iter2893: legacy confirmation also needs to preserve the exact receipt
+	// counters; a status-only postcondition is not enough after AFTER triggers.
+	if err := verifyConfirmedCounters2893(ctx, dbTx, claimID, blockNumber, gasUsed); err != nil {
+		return err
+	}
+	if err := verifyTerminalSnapshot2894(ctx, dbTx, claimID, terminalBefore2894, now, true, ""); err != nil {
 		return err
 	}
 	// Iter2444: terminal receipt transitions must not commit after cancellation
@@ -4220,6 +4506,10 @@ func (s *Store) FailTransaction(ctx context.Context, claimID string, reason stri
 	if err := validateTerminalChronology1698(ctx, dbTx, claimID, terminalNow); err != nil {
 		return err
 	}
+	terminalBefore2894, err := captureTerminalSnapshot2894(ctx, dbTx, claimID)
+	if err != nil {
+		return err
+	}
 	// A reverted on-chain transaction must already have a persisted sent
 	// record. Never let the watcher convert an unsigned sending reservation
 	// into failed: that reservation needs explicit operator investigation.
@@ -4256,6 +4546,9 @@ func (s *Store) FailTransaction(ctx context.Context, claimID string, reason stri
 		return err
 	}
 	if err := verifyTerminalPostcondition2204(ctx, dbTx, claimID, false); err != nil {
+		return err
+	}
+	if err := verifyTerminalSnapshot2894(ctx, dbTx, claimID, terminalBefore2894, now, false, reason); err != nil {
 		return err
 	}
 	// Iter2444: terminal receipt transitions must not commit after cancellation

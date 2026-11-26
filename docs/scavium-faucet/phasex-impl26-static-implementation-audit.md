@@ -10035,3 +10035,594 @@ Base aplicada 2611; acumulativo anterior 2816. Iteracion 2817: grupo SQLite 5/32
 
 ## Corte 2822 (iteraciones internas 2819-2822)
 Base aplicada: 2611. Incremental acumulativo previo: 2818. Iter2819: grupo SQLite 7 reprodujo 11 fallos historicos; se corrigieron fixtures de journals resueltos y watcher. Iter2820: se corrigieron fechas nanosegundo, muchos journals historicos y proteccion de identidad inmutable. Iter2821: grupo 7/32 PASS (47 pruebas); Close con RPC activo se comprueba como rechazo seguro. Iter2822: grupo 8/32 PASS (44 pruebas), se adaptaron pruebas de review a triggers de inmutabilidad. Grupo 9/32 FAIL (47 pruebas): SIGKILL/recovery RPC barrier, fechas/tipos historicos, preflight de journal y watcher signed bytes; no declarar suite completa PASS. Grupos 0-8 PASS (9/32), grupos 9-31 pendientes. Sin modificaciones de produccion en este corte; ajustes de fixtures/regresiones exclusivamente. Go E2E reales 0/46. Avance historico 82% implementado / 18% pendiente, no recalibrado. No solicitar aplicar el ZIP; continuar iterando sobre base 2611. Proxima tarea: corregir grupo 9, avanzar grupos 10-31 y cerrar contratos PX1.1/PX1.2/PX1.3/PX6.1, finality/reorg y reservas v0.
+
+
+## Corte 2826 — iteraciones internas 2823–2826 (base aplicada 2822)
+
+- Iter2823: se reprodujeron seis escenarios fallidos en grupo SQLite 9, y se corrigieron fixtures de timestamp, preflight, watcher e inmutabilidad; pruebas focalizadas PASS x2.
+- Iter2824: SIGKILL simulado con barrera RPC persistente ahora requiere liberar barrera con evidencia canonica antes de adquirir reconciliacion. TestSender2672 PASS x2. Grupo 9/32 PASS (47 pruebas).
+- Iter2825: coherencia economica del ACK y reserva nativa en fixtures historicos; grupo 10/32 PASS (50 pruebas).
+- Iter2826: insercion unresolved y resolucion posterior de journals historicos, preservacion de prohibicion DELETE; grupos 11/32 (56), 12/32 (48) y 13/32 (45) PASS. Grupo 14/32 FAIL: tres fixtures pendientes (441, 141, 222).
+- Validacion: Go 1.23.2, GOMODCACHE offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local; go vet SQLite PASS antes de la ultima correccion focalizada. Sin suite global, sin blockchain real ni E2E.
+- No se alteraron triggers ni codigo de produccion: son correcciones de pruebas historicas. Grupos 0-13/32 con PASS documentado (0-8 heredados del corte 2822, 9-13 verificados en este corte).
+- Estimacion historica conservada: 82% implementado / 18% pendiente, E2E 0/46. No aplicar todavia; continuar acumulando desde base 2822.
+- Pendiente prioritario: resolver grupo 14, avanzar 15-31; luego cierre funcional PX1.1/PX1.2/PX1.3/PX6.1, reservas v0, finality/reorg, ACK externo y certificacion E2E.
+
+
+## Corte 2828 — iteraciones 2827–2828 (26/11/2026)
+Base aplicada: 2822. Delta acumulativo desde 2823. NO APLICAR todavía.
+- 2827: grupo SQLite 14 (35 pruebas) PASS tras corregir fixtures históricos 441, 141 y 222. Tres pruebas focalizadas PASS x3.
+- 2828: grupo SQLite 15 aún FAIL por TestCampaign1184AuthorizedClaimRequiresConfirmationDepth. Se corrigieron fixtures 934 (diferencia entre rechazo del trigger y fecha inválida detectada en lectura) y 192 (journals versionados deben insertarse unresolved y bloquean nuevas reservas). Pruebas focalizadas de cinco casos PASS x3, go vet SQLite PASS.
+- No se modificó producción. No se ejecutaron suites generales ni E2E blockchain. No afirmar aprobación del grupo 15.
+- Grupos aprobados 0–14: 15/32 = 46.875%. Estimación global histórica 82% implementado / 18% pendiente, sin recalibración. E2E 0/46.
+- Próximo: corregir fixture económico del caso campaña 1184 respetando el contrato ERC20, volver a ejecutar grupo 15 y avanzar 16–31. Después cerrar reservas v0, finality/reorg, PX1.1/1.2/1.3/6.1, ACK externo y E2E.
+- Entorno: Go 1.23.2, GOMODCACHE offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+
+
+## Corte 2831 — continuidad acumulativa sobre base aplicada 2822 (26/11/2026)
+
+- Base aplicada: 2822; delta acumulativo 2823–2831, NO APLICAR todavía.
+- 2829: se corrigió fixture de campaña ERC20 1184 con token_type, contrato, calldata transfer(address,uint256), importe y gas coherentes. Prueba focalizada PASS x3. Grupo SQLite 15 PASS (54 pruebas).
+- 2830: fixture histórico 210 inserta journal unresolved y resuelve por transición permitida. Prueba focalizada PASS x3.
+- 2831: fixture 944 tras SIGKILL exige liberar barrera RPC solo con evidencia canónica antes de adquirir reconciliación. Pruebas focalizadas 944/210 PASS x2. Grupo SQLite 16 PASS (49 pruebas).
+- Grupo 17 FAIL: TestConfirmedPreflight425NoJournalRejectedBeforeReconcile, TestReview931InventoryRejectsCorruptSignedEnvelope (16 variantes), TestListPendingTransactionsReturnsSentClaimsWithTx. No se declaran resueltos.
+- go vet SQLite PASS. No suites generales ni blockchain real. Cambios exclusivamente en pruebas históricas, sin producción.
+- SQLite: 17/32 grupos PASS (0–16), 53.125%. Avance global histórico 82% implementado / 18% pendiente, sin recalibrar. E2E 0/46.
+- Pendientes: grupo 17–31, reservas históricas v0, finality/reorg, PX1.1/1.2/1.3/PX6.1, ACK externo y certificación blockchain real.
+- Próxima tarea: corregir fixtures 425/931 y ACK 1246 sin relajar triggers ni inventar datos económicos; reejecutar grupo 17 y continuar grupos.
+
+
+## Corte 2838 — iteraciones 2832–2838 (26/11/2026)
+Base aplicada: 2822. Diferencial acumulativo 2823–2838. NO APLICAR todavía.
+- 2832: fixtures 425 (DELETE rechazado), 931 (mutaciones inmutables rechazadas), ACK de ListPendingTransactions (recipient/amount coherentes). Focalizadas PASS x2; grupo 17 PASS (58).
+- 2833–2834: fixtures 851, 154 y 422 insertan journal unresolved y respetan barreras de preflight. Focalizadas PASS x2; grupo 18 PASS (53).
+- 2835: fixtures 125, 225 y 2043 ajustados a índice de hash no resuelto, resolución posterior e inmutabilidad de resolución. Focalizadas PASS x3; grupo 19 PASS (46).
+- 2836: snapshot 250 acepta rechazo temprano de mutación de journal por trigger; grupo 20 PASS (42).
+- 2837: fixtures 1830, 129, 190 insertan unresolved y resuelven por UPDATE; grupo 21 PASS (48).
+- 2838: grupo 22 FAIL: casos 1380, 2458, 140, 185, 207 y 216; NO corregidos ni aprobados. Grupos 23–31 no ejecutados en este corte.
+- Go 1.23.2 offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local. go vet SQLite PASS. Sin suite global ni blockchain real.
+- Cambios solo en tests y documentación; sin producción. Grupos SQLite 0–21: 22/32 = 68.75% aprobados (0–16 heredados, 17–21 verificados aquí).
+- Estimación global histórica 82% implementado / 18% pendiente; E2E 0/46. No recalibrar por corrección de fixtures.
+- Pendiente: grupo 22 y 23–31, reservas v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1, ACK externo y 46 E2E. No pedir pruebas integrales al usuario aún.
+
+
+## Corte 2847 — iteraciones 2839–2847 (26/11/2026)
+Base aplicada: 2822. Delta acumulativo 2823–2847. NO APLICAR todavía.
+- 2839: grupo SQLite 22 PASS (60): fixtures 1380/2458/140/185/207/216, incluyendo liberación canónica de barrera RPC tras SIGKILL.
+- 2840–2841: grupo 23 PASS (34): preflight 343, snapshot 231 y watcher 648.
+- 2842–2843: grupo 24 PASS (47): intrínseco 1099, review 936, proceso 2456 y 130; token/recipient coherentes.
+- 2844: grupo 25 PASS (55): cronología 1381, 115, 144/145, 160 y snapshot 245.
+- 2845: grupo 26 PASS (49): preflight 427/886, review 935, historia 136/187 y watcher 648.
+- 2846: grupo 27 PASS (49): ACK 1748 importe 42, texto 152 y watcher 636.
+- 2847: grupo 28 PASS (42): proof 1224, 116, 199, 217 y watcher 639.
+- Verificación consecutiva grupos 22–28: 7/7 PASS, 336 pruebas asignadas; 0–28 PASS histórico = 29/32 (90.625%). Grupo 29 FAIL (casos 1829, 1220, 126, 198, 660). Grupos 30–31 pendientes.
+- `go vet` no completó dentro del límite de ejecución: NO declarar PASS. No suite global ni blockchain real.
+- Cambios de esta ronda únicamente en fixtures de pruebas y documentación, sin producción. Los triggers versionados permanecen intactos.
+- Estimación global histórica 82% implementado / 18% pendiente, sin recalibración. E2E reales 0/46.
+- Pendiente funcional: reservas históricas v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1, ACK externo y certificación RPC blockchain real.
+- Próxima tarea: corregir grupo 29, continuar 30–31, repetir 32/32 y luego priorizar contratos de producción y pruebas de aceptación.
+
+
+### Iteraciones 2848-2850 (corte parcial desde base aplicada 2822)
+- Iter2848: grupo SQLite 29/32 PASS (45 tests). Corregidos fixtures 1829, 1220, 126, 198 y watcher 660; corrupciones de journal versionado son rechazadas por triggers, sin desactivarlos.
+- Iter2849: grupo SQLite 30/32 PASS (56 tests). Ajustados tests 445 (eliminacion de journal prohibida y persistencia entre procesos) y 193 (payload firmado inmutable).
+- Iter2850: siete pruebas focalizadas PASS con -count=2. Grupo 31/32 FAIL (53 asignadas; fallos 2337-2340, 236, 237, 119 y 220/221). No se declara suite completa PASS.
+- Grupos SQLite 0-30 PASS segun cortes previos y ejecuciones 2848-2849; 31 FAIL. No hay cambios de produccion ni E2E externo certificado (0/46). Estimacion historica 82% / 18% sin recalibrar. No aplicar este incremental parcial; continuar grupos y cierres funcionales.
+
+### Iteraciones 2851–2852 (26/11/2026)
+- Base aplicada 2822; incremental acumulativo desde 2823. NO APLICAR todavía.
+- 2851: se corrigieron fixtures históricos de `recovery_snapshot_restart_iter2337_test.go`, `sending_rpc_inspection_iter235_test.go` y `stranded_reservations_iter114_test.go` para comprobar rechazo de corrupción por triggers inmutables, sin desactivar ni debilitar triggers. Grupo SQLite 31/32 PASS (53 pruebas asignadas) con Go 1.23.2 offline.
+- 2852: intento de verificación consecutiva 32/32: grupos 0–6 PASS; ejecución interrumpida por límite temporal. Segundo intento 7–10 PASS; también interrumpido por límite temporal. No declarar ALL_SHARDS_PASS. Grupos 11–30 no repetidos en este corte (PASS heredado de cortes anteriores).
+- Sin cambios en producción ni certificaciones blockchain externas. E2E 0/46. Estimación histórica 82% implementado / 18% pendiente sin recalibración.
+- Pendiente: completar ejecución consecutiva 32/32, go vet, reservas históricas v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y ACK externo.
+
+### Iteraciones 2853–2855 (26/11/2026)
+- Base aplicada 2822; delta acumulativo 2823–2855. NO APLICAR todavía.
+- 2853: segunda verificación SQLite grupos 11–16 PASS (287 tests asignados); evidencia parcial.
+- 2854: segunda verificación SQLite grupos 17–31 PASS (15 grupos, 737 tests asignados) en tres lotes separados; grupos 0–10 ya verificados en corte 2852 (0–6, 7–10). Por tanto 32/32 PASS por grupos, NO ejecución monolítica ni suite global.
+- 2855: `go vet ./cmd/scavium-faucet/internal/store/sqlite` encontró código inalcanzable en fixture 119; eliminado el retorno y la inspección obsoleta, conservando la aserción de estado del reclamo. `go vet` SQLite PASS; `go test -count=2 -run '^TestSendingRecoveryEvidenceMalformedJournalDates119$' ./cmd/scavium-faucet/internal/store/sqlite` PASS.
+- Sin cambios de producción. Sin E2E real blockchain/ACK; 0/46. Estimación global histórica 82% implementado, 18% pendiente, no recalibrada.
+- Próximas tareas: auditoría funcional de reservas históricas v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1, RPC y ACK externo. No solicitar suite integral al usuario hasta cerrar bloques funcionales.
+
+### Iter2856 — RPC recovery claim identity validation (2026-11-26)
+- Base aplicada 2822; delta acumulativo 2823–2856. Primer cambio de producción posterior a 2822.
+- `InspectUnresolvedSendingOnChain`, `InspectRecordAndResolveConfirmedFenced` y el resolver interno `resolveRecordedConfirmedInspectionWithToken2173` rechazan `claimID` vacío o con espacios de borde antes de aceptar evidencia de reconciliación. No se normalizan IDs de operador ni se cambia el contrato de reservas versionadas.
+- Prueba nueva `TestRecovery2856RejectsWhitespaceClaimBeforeRPC`: PASS `-count=2`; estado de claim conservado.
+- Regresión focalizada `Test(FencedRPCRecovery|Legacy2797|LegacyReservation2795|LegacyReservation2796|Recovery2856)`: PASS `-count=1`. `go vet` SQLite PASS. No se ejecutó la suite completa ni E2E externo en esta iteración.
+- SQLite 32/32 grupos PASS históricos por lotes del corte 2855; no se revalida ese total en 2856. Estimación global histórica 82% implementado / 18% pendiente; E2E 0/46. Pendiente: cierre reservas v0, finality/reorg, contratos PX1.1/PX1.2/PX1.3/PX6.1 y ACK blockchain externo.
+- No solicitar aplicar el ZIP: conservar delta acumulativo hasta un cierre funcional mayor.
+
+### Iteraciones 2857–2858 (26/11/2026) — integridad de cronología de reservas legacy
+- Base aplicada 2822. Se conserva el incremental acumulativo 2823–2858, sin solicitar aplicación todavía.
+- 2857 PRODUCCIÓN: `DequeueBatch` valida en una única transacción, antes de reservar cualquier claim, `typeof(created_at)`, `typeof(updated_at)`, `typeof(next_attempt_at)` y el formato canónico UTC de toda la cola, incluidos los reclamos diferidos. Rechaza BLOB, fechas inválidas, cronología invertida/futura y deadlines no canónicos sin modificar estado. No se debilitaron triggers ni se alteró el contrato v0.
+- 2857 TEST: `TestLegacy2857QueuedChronologyStorageFailClosed` verifica BLOB de fechas y retry, timestamp no canónico, retry inválido y ausencia de reservas parciales.
+- 2858 TEST: `TestLegacy2858CanonicalDeferredChronologyAllowsEligibleReservation` verifica que un retry futuro canónico no impide reservar otro reclamo elegible ni altera el diferido.
+- Focalizadas legacy/dequeue/reorg `-count=3` PASS; `go vet` SQLite PASS (antes de incorporar el test 2858). No se ejecutó suite full SQLite ni E2E externa; usuario ejecutará pruebas integrales cuando se aplique el incremental cerrado.
+- Estimación global histórica 82% implementado / 18% pendiente; esta frontera es un avance de producción, pero NO cierra reservas históricas v0 ni finality/reorg transversal. E2E 0/46.
+- Próxima tarea: ampliar cierre funcional v0, finality/reorg y contratos PX; pruebas focalizadas internas; entregar delta acumulativo respecto de 2822 y avisar cuándo aplicar.
+
+### Iteraciones 2859–2860 (26/11/2026) — identidad y destinatario en inventario legacy
+- Base aplicada 2822; incremental acumulativo 2823–2860. Cambios de producción exclusivamente en `DequeueBatch` de `store.go`.
+- 2859: antes de reservar, inspección `typeof(id)` en todos los reclamos `queued`, incluidos los diferidos; rechaza identificadores BLOB coercibles a string, vacíos o con espacios periféricos. Test `TestLegacy2859QueuedIdentityStorageFailClosed` cubre tres escenarios y ausencia de reserva parcial.
+- 2860: misma inspección transaccional de `typeof(address)` y dirección EVM; rechaza BLOB de destinatario, dirección cero y destinatario inválido. Test `TestLegacy2860QueuedRecipientStorageFailClosed` cubre tres escenarios y ausencia de reserva parcial.
+- Verificación real Go 1.23.2, módulos offline: `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestLegacy285(7|8|9)|TestLegacy2860' -count=3 -timeout=120s` PASS; `go test ... -run 'TestDequeueBatch|TestLegacy285|TestLegacy2860' -count=2 -timeout=120s` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS.
+- No se ejecutaron suite completa, race integral, blockchain real ni ACK externo. SQLite 32/32 grupos PASS históricos por lotes (corte 2855), sin nueva certificación integral. E2E 0/46. Avance global estimado histórico 82% / 18%, no recalibrado. Reservas v0, finality/reorg y PX continúan pendientes de cierre integral. NO APLICAR todavía.
+
+### Iter2861–2862 — legacy queue inventory storage gates (2026-11-26)
+- Iter2861: `DequeueBatch` validates durable TEXT storage for `token_type` and `token_address` across every queued row (including deferred entries), rejecting unknown token types and invalid/zero ERC20 contracts before reserving. Regression `TestLegacy2861QueuedTokenStorageFailClosed`.
+- Iter2862: `DequeueBatch` additionally validates TEXT storage for `reason`, `token_id`, `token_symbol`, `campaign_id`, `invitation_code` and `status` across the entire queue. Regression `TestLegacy2862QueuedMetadataStorageFailClosed` verifies BLOB rejection and no partial sending transition.
+- Focused tests 2857–2862 PASS 3 repetitions; `TestDequeueBatch|TestLegacy286|TestLegacy285` PASS 2 repetitions; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS (Go 1.23.2, offline modules). No full suite or E2E certification executed.
+- Applied baseline remains 2822; differential cumulative 2823–2862 must NOT be applied yet. Historic 82% implemented / 18% pending unchanged; E2E 0/46. Remaining: historical v0 reservations, finality/reorg, PX1.1/1.2/1.3/6.1, external RPC/ACK.
+
+### Iter2863–2864 — queued claim identity encoding fail-closed (2026-11-26)
+- Iter2863: `DequeueBatch` rejects ASCII control code points (U+0000–U+001F and U+007F) anywhere in queued claim IDs, including deferred inventory, before any reservation. This extends the existing edge-whitespace and SQLite TEXT gates without altering historical read semantics.
+- Iter2864: `DequeueBatch` also rejects invalid UTF-8 bytes in durable TEXT claim identifiers. These bytes are accepted by SQLite via `CAST(... AS TEXT)` but cannot safely identify RPC or audit records.
+- Regression tests `TestLegacy2863QueuedClaimControlCharactersFailClosed` and `TestLegacy2864QueuedInvalidUTF8IdentityFailClosed` verify rejection and absence of partial `sending` transitions. Focused `TestLegacy286[0-4]` PASS 3 repetitions; `go vet` SQLite PASS, Go 1.23.2 offline.
+- No full suite or external RPC/E2E executed. Historical 82% implemented / 18% pending remains an uncalibrated estimate; E2E 0/46. Do not apply cumulative incremental yet. Applied baseline 2822.
+
+### Iter2865–2866 — UTF-8 integrity across deferred queued metadata (2026-11-26)
+- Iter2865: `DequeueBatch` validates UTF-8 encoding of reason, token_id, token_symbol, campaign_id, invitation_code, token_type, token_address and recipient for all queued rows, including deferred claims. SQLite TEXT affinity alone does not imply valid UTF-8. Validation occurs before reservation and leaves no partial `sending` state on failure.
+- Iter2866: positive regression confirms legitimate non-ASCII UTF-8 metadata remains reservable, preventing an accidental ASCII-only restriction.
+- Tests: `TestLegacy286[0-6]|TestDequeueBatch` PASS 3 repetitions; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. Go 1.23.2, offline cache. Full SQLite suite and external E2E not executed per agreement.
+- Applied baseline 2822; cumulative incremental 2823–2866 is NOT yet for application. Historical global estimate 82% implemented / 18% pending (not recalibrated); E2E 0/46. Remaining: historical v0 reservation transitions, finality/reorg transverse contracts, PX1.1/PX1.2/PX1.3/PX6.1, external blockchain RPC and ACK.
+
+### Iteraciones 2867–2868 — validación de identidad en salidas unsigned (26/11/2026)
+- Base aplicada 2822; el incremental 2823–2868 sigue siendo acumulativo y NO debe aplicarse todavía.
+- 2867 PRODUCCIÓN: `validateSendingEvidence1685` rechaza identificadores `sending` con caracteres ASCII de control o UTF-8 inválido antes de `ReleaseUnsentClaim` o `Fail`; se preserva el estado ante rechazo. Regresión `TestSendingExit2867RejectsAmbiguousIdentity`.
+- 2868 PRODUCCIÓN: la misma frontera rechaza `token_type` y `token_address` TEXT con UTF-8 inválido antes de liberar/fallar reservas sin firma. Regresión `TestSendingExit2868RejectsInvalidUTF8TokenEvidence`.
+- Verificación ejecutada: `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestSendingExit286[78]|TestSendingExit1987|TestLegacy286[0-6]' -count=3 -timeout=120s` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. Go 1.23.2, `GOPROXY=off`, caché offline. No suite SQLite integral ni E2E externos.
+- No se alteraron triggers ni los contratos de journaling. No se considera cerrado el bloque v0/finality/reorg. Avance histórico sin recalibrar 82% implementado / 18% pendiente; certificaciones E2E 0/46.
+- Próxima tarea: cierre transversal de reservas v0 y recuperación finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y certificaciones externas. Mantener pruebas focalizadas internas y reservar suite completa para el usuario al aplicar un corte funcional cerrado.
+
+### Iteraciones 2869–2870 — UTF-8 de metadatos en salidas unsigned (2026-11-26)
+- 2869 PRODUCCIÓN: `validateSendingEvidence1685` inspecciona en una misma transacción las clases SQLite y el UTF-8 de `reason`, `token_id`, `token_symbol`, `campaign_id`, `invitation_code`, `id` y `status` antes de permitir `ReleaseUnsentClaim` o `Fail`. La prueba `TestSendingExit2869RejectsInvalidUTF8Metadata` cubre cinco columnas y confirma que los rechazos conservan `sending`.
+- 2870 REGRESIÓN POSITIVA: `TestSendingExit2870AllowsValidUnicodeMetadata` comprueba que los metadatos Unicode legítimos permiten `sending -> queued`. La primera ejecución detectó un error de aridad de `Scan` (14 columnas frente a 7 destinos), corregido antes de cerrar el hito.
+- Evidencia final: `go test -count=3 -timeout 120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestSendingExit(2867|2868|2869|2870)'` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS, Go 1.23.2 offline. Suite SQLite integral no ejecutada; E2E 0/46.
+- Base aplicada 2822, incremental acumulativo 2823–2870 sin aplicar. Global histórico 82% implementado / 18% pendiente, no recalibrado. Reservas v0 y finality/reorg transversales, PX1.1/PX1.2/PX1.3/PX6.1 y ACK externo aún pendientes.
+
+### Iteraciones 2871–2872 — integridad de reason en reintentos (2026-11-26)
+- 2871 PRODUCCIÓN: `Store.Fail` valida que `reason` sea UTF-8 válido antes de comenzar la transacción y modificar `retry_count`, `status` o `next_attempt_at`. La validación evita introducir metadatos incompatibles con el preflight estricto de `DequeueBatch` y que un reintento legítimo quede bloqueado por datos persistidos durante su propia transición.
+- 2872 PRODUCCIÓN/REGRESIÓN: se prohíbe también NUL en `reason`, manteniendo mensajes Unicode válidos. `TestFailReasonUTF82871` cubre UTF-8 inválido, NUL y Unicode, verificando ausencia de cambios parciales ante rechazo.
+- Evidencia ejecutada: `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestFailReasonUTF82871|TestFailWithRetryRequeues|TestFailExhaustRetriesDeadLetters|TestDequeueBatch' -count=3 -timeout=120s` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS; Go 1.23.2 offline. No se ejecutó la suite completa ni E2E externos.
+- Corte incremental acumulativo 2823–2872 sobre base aplicada 2822. Cierre integral de reservas v0, finality/reorg y contratos PX continúa pendiente. Estimación histórica 82% implementado / 18% pendiente; E2E 0/46.
+
+### Iteraciones 2873–2874 — integridad de motivos de fallo (2026-11-26)
+- Base aplicada 2822; delta acumulativo 2823–2874, NO aplicar todavía.
+- Iter2873 PRODUCCIÓN: `Store.Fail` rechaza todos los caracteres de control ASCII (U+0000–U+001F y U+007F), además de UTF-8 inválido, antes de iniciar la transacción. Evita persistir motivos con saltos de línea, tabulaciones o retorno de carro que comprometan registros de auditoría y la integridad de metadatos de reintento.
+- Iter2874 REGRESIÓN: cobertura ampliada de NUL, LF, CR, TAB, DEL, UTF-8 inválido y Unicode legítimo (incluido emoji), verificando ausencia de mutaciones parciales en los casos rechazados.
+- Pruebas focalizadas `TestFailReasonUTF82871|TestFailWithRetryRequeues|TestFailExhaustRetriesDeadLetters` PASS 2 repeticiones; `go vet` SQLite PASS antes de la ampliación positiva 2874. Suite completa y E2E externa no ejecutadas.
+- Esta intervención NO cierra reservas v0 ni finality/reorg transversal; se mantiene estimación histórica 82% / 18%, E2E 0/46. Próximo foco: cerrar contratos funcionales completos, no prolongar validaciones aisladas.
+
+### Iteraciones 2875–2876 — motivos históricos en salidas unsigned (2026-11-26)
+- 2875 PRODUCCIÓN: `validateSendingEvidence1685` rechaza motivos de error previamente persistidos en `sending` con controles ASCII (U+0000–U+001F, U+007F) antes de `ReleaseUnsentClaim` o `Fail`. El rechazo ocurre dentro de la transacción y no autoriza la transición; complementa la validación de nuevos motivos de `Store.Fail` incorporada en 2871–2874.
+- 2875 REGRESIÓN: `TestSendingReasonControl2875` cubre LF, NUL y DEL para ambas salidas, y verifica que el rechazo conserva `sending` y el contador de reintentos.
+- 2876 REGRESIÓN POSITIVA: `TestSendingReasonUnicode2876` confirma que la evidencia histórica Unicode legítima no bloquea `sending -> queued` en ninguna de las dos rutas.
+- Evidencia ejecutada: `go test -count=3 -timeout 120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestSendingReason(Control2875|Unicode2876)|TestFailReasonUTF82871|TestReleaseUnsent'` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS; Go 1.23.2 con GOMODCACHE offline. Suite SQLite completa no ejecutada.
+- Alcance: cierre de una subfrontera de salidas unsigned, NO cierre integral de reservas históricas v0, finality/reorg, contratos PX o ACK externo. Base aplicada 2822, diferencial acumulativo 2823–2876 NO aplicar. Avance histórico 82% implementado / 18% pendiente; E2E 0/46.
+
+### Iteraciones 2877–2879 — postcondiciones transaccionales de ReleaseUnsentClaim (2026-11-26)
+- 2877 PRODUCCIÓN: la liberación unsigned ya no confía únicamente en RowsAffected. Verifica status queued, updated_at canónico exacto y ausencia de payout evidence antes del commit; un trigger AFTER que restaura sending, cambia cronología o borra el reclamo provoca rollback.
+- 2878 REGRESIÓN: una liberación legítima sigue funcionando; se valida explícitamente la transición sending -> queued.
+- 2879 PRODUCCIÓN/REGRESIÓN: snapshot y comparación transaccional de reason, retry_count y next_attempt_at; triggers que alteran cualquiera de estos campos no pueden autorizar una liberación falsa.
+- Pruebas ejecutadas: `go test -count=3 -timeout 120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestReleasePostcondition287[78]|TestSendingReason(Control2875|Unicode2876)|TestReleaseUnsent|TestFailWithRetryRequeues'` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS, Go 1.23.2 offline.
+- No se ejecutó suite integral ni E2E externo. Base aplicada 2822, incremental acumulativo 2823–2879 aún sin aplicar. Histórico 82% / 18%; E2E 0/46. Restan v0 integral, finality/reorg transversal, PX1.1/PX1.2/PX1.3/PX6.1 y ACK externo.
+
+### Iter2880–2883 — Inmutabilidad de identidad en salidas unsigned
+
+- `ReleaseUnsentClaim` y `Fail` toman una instantánea de los once campos de identidad del reclamo (incluyendo destinatario, importe, token, metadatos de campaña y fecha de creación) y verifican su conservación dentro de la transacción antes del commit.
+- La instantánea usa `quote()` de SQLite para distinguir tipos y NULL, sin concatenar valores que podrían introducir ambigüedades.
+- Regresiones con triggers `AFTER UPDATE` que falsifican destinatario, importe, token, fecha o decimales: rechazo y rollback conservando `sending` y contador original.
+- Caminos positivos: liberación legítima, reintento y agotamiento de reintentos; pruebas focalizadas repetidas 3 veces y `go vet` SQLite PASS.
+- Alcance limitado: esta corrección no constituye certificación E2E de reservas v0 ni finality/reorg; no se ejecutó suite integral ni RPC externo.
+
+### Iteraciones 2884–2886 — preservación del contrato de reserva v0 en salidas unsigned (2026-11-26)
+- 2884 PRODUCCIÓN: `unsignedReleaseIdentity2880` incorpora `signed_payout_reservation_version` a su instantánea SQLite-quoted. `ReleaseUnsentClaim` y `Fail` impiden que triggers `AFTER UPDATE` conviertan una reserva histórica v0 en v1 o degraden una moderna v1 a v0 durante `sending -> queued/failed`. El rechazo provoca rollback transaccional.
+- 2884 REGRESIÓN ADVERSARIAL: `TestLegacyUnsigned2884ReservationVersionImmutableAcrossExitAndRestart` cubre versiones 0/1 y salidas release/retry/terminal, con comprobación física después de reabrir SQLite.
+- 2885 REGRESIÓN POSITIVA: `TestLegacyUnsigned2885VersionPreservedOnValidExit` verifica los seis caminos válidos sin alterar versión.
+- 2886 REGRESIÓN DE CICLO DE VIDA: `TestLegacyUnsigned2886RestartRequeueAndTerminalLifecycle` prueba reapertura física, nueva reserva después de liberación unsigned legítima y prohibición de nueva reserva después de fallo terminal; la versión histórica sigue en 0.
+- Evidencia real: `go test -count=3 -timeout 120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestLegacyUnsigned288[456]|TestReleaseIdentity288|TestFailIdentity288|TestLegacy2801|TestLegacy2797'` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. Go 1.23.2 offline.
+- Base aplicada 2822; delta acumulativo 2823–2886 NO aplicar todavía. No suite integral ni RPC real/E2E. Estado histórico 82% implementado / 18% pendiente; 0/46 E2E. Sigue pendiente cierre transversal finality/reorg, aceptación PX1.1/PX1.2/PX1.3/PX6.1 y certificación externa.
+
+### Iter2887–2889 — reconciliación firmada histórica v0 con reinicios y reorg
+
+- Se agregó `legacy_signed_reorg_restart_iter2887_test.go`, un escenario de integración con reserva v0 creada antes de firmar, seis reaperturas físicas SQLite y nuevos fences por etapa.
+- Se verifican recibo ausente, fallo RPC, encabezado reorganizado, finality insuficiente, confirmación canónica y replay idempotente; sin rebroadcast ni migración de versión v0.
+- La primera variante del fixture intentó cambiar una reserva ya firmada a v0 y fue rechazada por el trigger de inmutabilidad; el fixture se corrigió para construir v0 desde el origen.
+- Regresiones focalizadas `TestLegacy2887|TestLegacy2797|TestRecovery2395` PASS x2 con Go 1.23.2 y cache offline. No se ejecutó suite integral ni RPC externo.
+- Este corte amplía la cobertura de aceptación, pero no declara finality/reorg transversal ni E2E certificados.
+
+### Iteraciones 2890–2893 — postcondiciones de evidencia terminal ante triggers adversariales (2026-11-26)
+- 2890 PRODUCCIÓN: `terminalObserved642` comprueba en la misma transacción que el `tx_hash` canónico observado persista intacto tras actualizar ambos estados; `RowsAffected` y la postcondición de estado no bastan ante triggers `AFTER UPDATE`.
+- 2891–2892 PRODUCCIÓN/REGRESIÓN: se validan `block_number` y `gas_used` de la confirmación observada, sus tipos SQLite INTEGER y coincidencia exacta con el recibo; regresiones adversariales para hash y contadores, ambos desenlaces y reintento legítimo tras rollback.
+- 2893 PRODUCCIÓN/REGRESIÓN: `ConfirmTransaction` (ruta histórica no observada) también valida bloque y gas después del UPDATE; pruebas con triggers que alteran cada contador sin alterar estado terminal.
+- Evidencia: `go test -count=3 -timeout 120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestObserved2890|TestLegacy2893|TestTerminal2204|TestWatcher642MatchingObservedHash|TestConfirmTransactionUpdatesStatusAndRecord|TestFailTransactionMarksFailed'` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS, Go 1.23.2, GOMODCACHE offline. No suite integral ni RPC real.
+- Base aplicada 2822, acumulativo 2823–2893 sin aplicar. Estimación histórica 82% implementado, 18% pendiente; 0/46 E2E certificados. Falta integración finality/reorg y ACK externo con RPC real, PX1.1/PX1.2/PX1.3/PX6.1.
+
+### Iteraciones 2894–2896 — postcondición transversal de identidad y evidencia terminal (2026-11-26)
+- PRODUCCIÓN 2894: se introduce `captureTerminalSnapshot2894` y `verifyTerminalSnapshot2894` para preservar en la misma transacción SQLite los doce campos de identidad inmutable (incluida la versión de reserva v0/v1), el hash TEXT exacto, los `updated_at` de ambos registros y el motivo esperado de fallo.
+- PRODUCCIÓN 2895: se integran las verificaciones en las cuatro rutas terminales: `ConfirmObservedTransaction642`, `FailObservedTransaction642`, `ConfirmTransaction` y `FailTransaction`. Triggers `AFTER UPDATE` que mantienen ambos estados terminales correctos pero alteran identidad o evidencia ya no pueden confirmar una transición.
+- REGRESIÓN 2896: `TestTerminal2894RejectsTamperingAcrossEntrypoints` cubre 26 combinaciones adversariales (identidad, importe, versión, hash, fechas, motivo de fallo) en las cuatro rutas; comprueba rollback de ambos estados y éxito posterior al retirar el trigger.
+- Pruebas focalizadas offline Go 1.23.2 y `go vet` SQLite; no se ejecuta suite integral ni RPC externo. Base aplicada 2822, incremental acumulativo 2823–2896 no aplicar. Avance histórico 82% / 18%, E2E 0/46. Queda pendiente finality/reorg con ACK externo real y aceptación PX.
+
+### Iter2897–2898 — ACK externo tardío frente a recuperación canónica v0
+
+- Iter2897: la integración histórica v0 de recuperación RPC/reorg/reinicio ahora intenta un ACK ordinario después de la confirmación canónica y también tras reabrir SQLite. Ambos intentos deben rechazarse; se comprueba una sola transacción y una sola prueba de reconciliación.
+- Iter2898: durante cada etapa de reconciliación bajo fence activo, el ACK ordinario debe rechazarse antes de consultar RPC; la reconciliación conserva su autoridad y no se produce rebroadcast.
+- Pruebas focalizadas `TestLegacy2887|TestRecovery2292|TestRecovery2604|TestRecovery2293`: PASS con `-count=3`; `go vet` del paquete SQLite: PASS. No ejecutada suite integral ni RPC real.
+- Sin cambios de código de producción en esta ronda: son garantías de integración y regresión, no cierre completo de PX1/PX6 ni certificación E2E.
+
+### Iter2899–2901 — recuperación histórica v0 con evidencia RPC contradictoria
+
+- Iter2899: recibo minado revertido con confirmaciones suficientes no autoriza finality ni retransmisión.
+- Iter2900: ChainID del proveedor distinto del firmado rechaza recuperación sin mutar la reserva.
+- Iter2901: hash de recibo distinto al intento firmado rechaza atribución; persiste el journal original.
+- Prueba integrada `TestLegacy2887SignedV0ReorgRestartAndFinality`, con reaperturas SQLite entre etapas, `-count=3` PASS. Sin cambios de producción, sin RPC real, sin suite global ni certificación E2E.
+- Corte acumulativo desde 2822; estimación histórica 82%/18%, no recalibrada.
+
+### Impl26 iter2902–2905 — PX6.1 offline ampliado y PX1.3 testigo histórico fail-closed
+
+- **2902:** se ejecutó realmente `scripts/verify-impl26-iter2519-px61-offline.sh` en el árbol acumulado hasta 2901 con Go 1.23.2 y GOMODCACHE offline. PASS: 13 paquetes de dominio/aplicación, regresiones SQLite focalizadas y `go vet` de los paquetes incluidos. Evidencia local `/mnt/data/impl2902-px61.log`. El verificador declara `PX61_OFFLINE_PARTIAL_PASS`: NO es aceptación integral ni E2E.
+- **2903:** nuevo `scripts/verify-impl26-iter2903-px13-historical-diff.py` exige dos instantáneas completas que delimiten la FaseX.1 original y rechaza modificaciones runtime. No declara PX1.3 por la mera existencia del roadmap.
+- **2904:** nuevo test adversarial verifica documentación-only PASS, mutación runtime FAIL, mutación go.mod FAIL, ZIP parcial y duplicados rechazados. PASS. Comparación de base aplicada 2822 con árbol actual rechazada correctamente por cambios runtime: son cortes posteriores, NO testigos válidos del cambio original PX1.3.
+- **2905:** recuperación histórica firmada v0 focalizada PASS x2. Intento de `-race` del paquete SQLite excedió timeout de herramienta: **NO CERTIFICADO**; no se declara PASS de race. Sin modificaciones de producción en 2902–2905.
+- Base aplicada 2822; acumulativo 2823–2905 sin aplicar. Estimación histórica 82% implementado / 18% pendiente; E2E 0/46. Faltan las dos instantáneas históricas exactas para PX1.3, aceptación semántica PX1.1/1.2, PX6.1 integral, finality/reorg con RPC/ACK externos y certificaciones E2E. No aplicar todavía.
+
+### Iter2906–2907 — testigo semántico offline PX1.1/PX1.2
+
+- Se agregó `scripts/verify-impl26-iter2906-px1-semantic.py` para validar los siete encabezados de alcance, los límites documentales, invariantes y contratos PX1.1/PX1.2 en la matriz de aceptación. El primer intento fue rechazado porque X.6/X.7 no comparten la estructura de encabezados X.2–X.5; se ajustó al documento real sin alterar producción.
+- Se agregó `scripts/verify-impl26-iter2907-px1-semantic-test.py`: baseline positivo y seis mutaciones adversariales rechazadas (fase faltante, autenticación, invariante, restricción de secretos, matriz ausente, contrato duplicado). PASS tres repeticiones offline.
+- **Alcance:** evidencia semántica documental PX1.1/PX1.2, no certificación E2E. PX1.3 requiere snapshots históricos exactos; PX6.1 integral y RPC/ACK externos siguen pendientes. Sin cambios de código de producción. Base aplicada 2822, diferencial acumulativo 2823–2907 NO APLICAR. 82%/18% histórico, E2E 0/46.
+
+### Iter2908–2910 — PX1.4 legacy claim compatibility and PX6.1 offline gate
+
+- **2908:** new service-level `TestPX14Legacy2908OmittedTokenReplayAndConflict`: omitted token with idempotency key creates one claim; explicit default token replays same claim; a different token cannot hijack the key; original replay remains possible. PASS x3 alongside the existing legacy wallet proof and default-token regressions.
+- **2909:** `TestPX14Legacy2909CrossAddressReplayRejected`: an alternate address cannot reuse the original legacy key, and rejection does not corrupt the owner's replay. PASS x3; `go vet ./cmd/scavium-faucet/internal/faucet` PASS.
+- **2910:** executed the existing 13-package `scripts/verify-impl26-iter2519-px61-offline.sh` on the reconstructed full working tree (2822 baseline + cumulative 2823–2907 + new tests), using Go 1.23.2 and offline cache. 13 package tests, selected SQLite ACK regressions and `go vet` PASS. **PX6.1 offline partial only**, not full SQLite, live RPC or external E2E.
+- **Scope:** no production code modified in 2908–2910. PX1.4 has additional functional evidence, not a historical Phase 30 certification. PX1.3 still requires exact historical snapshots; 0/46 E2E. Historical estimate 82% implemented / 18% pending. Base applied 2822; do not apply cumulative ZIP yet.
+
+### Iter2911–2912 — barrera RPC revalidada en adquisición y renovación de fence
+
+- **2911:** `AcquireReconciliationFence` vuelve a consultar `broadcast_inflight` dentro de su transacción después de ejecutar el `UPDATE`. Si un trigger inserta una barrera entre el inventario inicial y el commit, se rechaza y revierte la adquisición completa.
+- **2912:** `RenewReconciliationFence` comprueba también la ausencia de barreras RPC después de su `UPDATE` y antes de confirmar. Una renovación no puede confirmar junto con una barrera introducida por un trigger adversarial.
+- Regresiones: `TestFence2911BarrierAppearingDuringAcquireRollsBack` y `TestFence2912BarrierAppearingDuringRenewalRollsBack`, ambas verifican rollback, ausencia de marcador residual y camino legítimo posterior. Pruebas focalizadas PASS `-count=3`, `go vet` SQLite PASS, Go 1.23.2 con cache offline.
+- **Alcance:** protege consistencia transaccional local, no equivale a una certificación RPC real, recuperación multiproceso completa ni E2E. Se mantiene estimación histórica 82%/18%, 0/46 E2E.
+
+### Iter2913–2914 — exclusión y handoff entre procesos reales (2026-11-26)
+
+- **2913:** regresión `TestFence2913MultiProcessSingleWinner`: cuatro procesos independientes compiten por la misma base SQLite; solo uno adquiere la autoridad y el propietario/generación persistidos permanecen únicos. Se ejecuta con binario hijo real (`os/exec`), no goroutines que comparten `Store`.
+- **2914:** regresión `TestFence2914CrossProcessReleaseAndSuccessor`: liberación por un propietario, reapertura en proceso sucesor, incremento monotónico de generación y rechazo de renovación/revocación por token antiguo.
+- Pruebas focalizadas 2911–2914 y SIGKILL 1130: PASS en cuatro repeticiones (`/mnt/data/impl2914-test.log`). `go vet` SQLite PASS (`/mnt/data/impl2914-vet.log`).
+- Sin cambios de producción en este corte; las pruebas son offline, sin RPC real ni ACK externo. **No** certifican los 46 E2E. Avance global histórico 82% / pendiente 18%; 0/46 E2E.
+- Base aplicada 2822; diferencial acumulativo desde 2823. No solicitar aplicación aún.
+
+### Iter2915–2916 — SIGKILL real de envío RPC y barrera persistente entre procesos (2026-11-26)
+- Iter2915: prueba `TestBroadcast2915SIGKILLRetainsDurableBarrierAcrossProcesses`: proceso independiente inicia ventana RPC firmada, persiste `broadcast_inflight`, muere con SIGKILL; la adquisición de reconciliación continúa denegada tras liberarse el lock del kernel.
+- Iter2916: un tercer proceso nuevo abre SQLite y verifica que el marcador huérfano impide adquirir autoridad, sin depender del proceso que envió ni del proceso que coordinó la prueba.
+- Evidencia: `go test -count=3 -timeout 120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast291[56]|TestFence291[1234]|TestBroadcast269[57]'` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. Go 1.23.2 y dependencias offline.
+- Sin cambios de producción. No certifica RPC externo real, ACK externo, finality/reorg transversal ni E2E (0/46). Base aplicada 2822; incremental acumulativo 2823–2916 NO APLICAR. Avance histórico 82%/18%.
+
+### Iter2917–2919 — atomicidad de marcadores de ventana RPC firmada
+
+- Iter2917–2918: `EndSignedBroadcast` verifica en la misma transacción que el `DELETE` no haya sido revertido mediante un trigger `AFTER DELETE` que recree la barrera durable. Ante interferencia, la transacción revierte y el bloqueo del proceso permanece retenido. La regresión verifica que la reconciliación no adquiera autoridad y que la salida legítima posterior funcione.
+- Iter2919: `BeginSignedBroadcast` verifica inmediatamente antes del commit que el marcador persistente mantenga la identidad exacta y la clase SQLite `TEXT` del reclamo y hash. Un trigger `AFTER INSERT` que elimine el marcador ya no puede habilitar una llamada RPC sin barrera durable.
+- Verificación offline: Go 1.23.2; `go test -count=3 -timeout 120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast291[579]|TestBroadcast2695|TestBroadcast2730|TestBroadcast2728'` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. No se ejecutó suite integral ni RPC externo.
+- Pendientes: cierre transversal finality/reorg y ACK externo; aceptación PX6.1 integral; PX1.3 histórico; 46 E2E sin certificar. Porcentaje histórico sin recalibrar: 82% implementado / 18% pendiente.
+
+### Iter2920 — RPC marker sentinel verification (2026-11-26)
+- Production: `BeginSignedBroadcast` explicitly validates the integer storage class of the `id=1` sentinel in the same SQLite transaction before authorizing a signed network submission.
+- Regression `TestBroadcast2920RelocatedSentinelRejectsRPC` uses an `AFTER INSERT` trigger to move the marker to `id=2`, verifies rejection and rollback, then verifies normal signed RPC window exclusion after removing the trigger.
+- Focused tests PASS `-count=3` with Go 1.23.2 offline; SQLite `go vet` PASS. No full-suite, external RPC, ACK or E2E certification. Historical progress estimate unchanged: 82% implemented, 18% pending, 0/46 E2E.
+
+### Iteraciones 2921-2922 (2026-11-26)
+
+- 2921: prueba adversarial de un segundo marcador RPC. El esquema SQLite ya contiene CHECK(id=1); el intento es rechazado y la transaccion se revierte. Se descarto la modificacion de produccion redundante tras el primer fallo del test por expectativa incorrecta.
+- 2922: EndSignedBroadcast revalida la propiedad del journal tras DELETE del marcador y antes de COMMIT, cerrando la ventana de trigger AFTER DELETE que modifica el estado de requests o la resolucion del intento. En caso de contradiccion revierte el DELETE y los efectos del trigger, preservando la barrera RPC.
+- Verificacion real: go test -count=3 -timeout 120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast(2921|2922|2920|2917|2919|2730)' PASS; go vet del paquete SQLite PASS.
+- No se ejecutaron suites generales ni se certifico RPC externo, ACK remoto, finality/reorg integral o 46 E2E.
+- Estimacion historica: global 82% implementado, 18% pendiente; PX6.1 sin cierre integral. Base aplicada 2822, diferencial acumulativo 2823-2922 NO APLICAR aun.
+
+### Iteraciones 2923-2924 - autorizacion completa RPC en ambos extremos (2026-11-26)
+- 2923: `BeginSignedBroadcast` vuelve a ejecutar `authorizeSignedBroadcastTx2723` despues de insertar y verificar el marcador, dentro de la misma transaccion. Cubre triggers AFTER INSERT que alteren nonce, bytes firmados, signer, chain o ownership del journal. Prueba `TestBroadcast2923TriggerMutatedJournalCannotAuthorizeRPC`: rollback de marcador y journal, reintento correcto.
+- 2924: `EndSignedBroadcast` vuelve a ejecutar la autorizacion completa despues de DELETE, no solamente count del journal. Cubre triggers AFTER DELETE que preserven status/row pero corrompan los metadatos firmados. Prueba `TestBroadcast2924TriggerMutatedJournalCannotReleaseRPC`: rollback de la eliminacion y mutacion; reintento correcto.
+- Validacion local: go test focalizado -count=3 PASS; go vet SQLite PASS. No se ejecuto suite completa ni RPC externo.
+- Pendientes: ciclo completo RPC->journal->ACK y recuperacion multiproceso, finality/reorg transversal, PX1.3 snapshots historicos, PX6.1 integral, certificacion RPC externa y 46 E2E.
+- Estimacion historica conservadora: 82% implementado, 18% pendiente. No aplicar incremental hasta cierre transversal.
+
+### Iteraciones 2925-2926 — Exclusión entre lease de reconciliación y envío RPC
+- 2925: BeginSignedBroadcast rechaza un lease de reconciliación activo, validando identidad, clases SQLite y expiración canónica en la misma transacción escritora.
+- 2926: se repite el control después de insertar broadcast_inflight, evitando que un trigger cree simultáneamente una autoridad de reconciliación y un envío RPC. La transacción revierte marcador y lease cuando detecta interferencia.
+- Pruebas: TestBroadcast2925ActiveFenceBlocksSubmission, TestBroadcast2926TriggerCannotCreateOverlappingFence, regresiones 2923/2924 y 2917/2919. Pruebas focalizadas PASS (2 y 3 repeticiones), go vet SQLite PASS.
+- No certifica recuperación integral RPC-journal-ACK, finality/reorg ni los 46 contratos E2E.
+
+### Iteraciones 2927-2928 — RPC release versus reconciliation lease (2026-11-26)
+- Iter2927: `EndSignedBroadcast` now rejects an already-active reconciliation lease before deleting its durable RPC marker; on rejection the marker and local OS lock remain held. Added adversarial SQLite regression.
+- Iter2928: after deleting the marker, `EndSignedBroadcast` checks the reconciliation lease again before commit; an AFTER DELETE trigger creating a lease now causes rollback of both mutations. Added adversarial trigger regression with retry after trigger removal.
+- Focused Go tests (`TestBroadcast292[3-8]|TestBroadcast291[5-6]|TestAck275[89]`) PASS count=3; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. Offline only, not external RPC/E2E certification.
+- Historical progress estimate remains 82% implemented / 18% pending; 0/46 E2E certified. Pending full RPC→canonical resolution→durable ACK→multi-process recovery, finality/reorg, PX1.3 historical snapshots, PX6.1 integral acceptance, external RPC/E2E. Do not apply yet.
+
+### Iteraciones 2929-2930: recuperación RPC firmada entre procesos (offline)
+- Iter2929: prueba integrada con emisor independiente interrumpido por SIGKILL, marcador persistente, proceso de recuperación separado que rechaza reconciliación y ACK prematuros, validación de recibo canónico mediante lector simulado, liberación autorizada por ReleaseVerifiedBroadcastBarrier2705, ACK durable y observador tercero que comprueba exactamente una transacción, cero intentos pendientes y ausencia de reenvío.
+- Iter2930: evidencia con confirmaciones insuficientes o cabecera contradictoria rechazada, con marcador RPC intacto; posterior evidencia coherente permite la resolución. El hash de la prueba se lee del journal persistido, nunca se regenera entre procesos.
+- Pruebas focalizadas y regresiones seleccionadas: PASS x4; go vet SQLite: PASS. No se modificó producción en estas iteraciones. La cadena se simula, no hay certificación RPC externa ni aceptación E2E.
+- Pendientes: validación externa con RPC real, finality/reorg integral, PX1.3, PX6.1 y matriz formal E2E (0/46). Estimación histórica 82% implementado / 18% pendiente, sin incremento.
+
+### Iter2931 — Recovery barrier delete-trigger race
+
+- Production: `ReleaseVerifiedBroadcastBarrier2705` checks `broadcast_inflight` remains empty after the DELETE and before COMMIT. A trigger recreating a marker now forces rollback; `RowsAffected=1` alone cannot certify authority transfer.
+- Adversarial regression: `TestBroadcast2931RecoveryRejectsRecreatedMarker` launches a separate signed broadcaster, terminates it via SIGKILL, injects an AFTER DELETE trigger recreating the RPC marker, verifies rejection and durable marker retention, then drops the trigger and verifies legitimate canonical recovery.
+- Focused tests (2931, 2929, 2713, 2915): PASS x3; `go vet` sqlite: PASS. Offline canonical fixture only; no live RPC, no E2E certification.
+- Historical progress estimate remains 82% implementation / 18% pending; 0/46 formal E2E. Outstanding: production reconciler finality/reorg integration, full PX6.1, PX1.3 historical snapshots, external RPC/ACK.
+
+### Iteraciones 2932-2933: reconciliacion real entre procesos y replay
+- Iter2932: prueba offline integrada con emisor terminado por SIGKILL, liberacion verificada de barrera, reconciliador real `ReconcileConfirmedSignedTransactionsFenced` bajo lease y observador en tercer proceso. Rechaza finality insuficiente y bloque contradictorio. Distingue la confirmacion durable del reconciliador de `Ack` (contratos distintos).
+- Iter2933: observador reabre SQLite, adquiere nuevo fence y reejecuta reconciliacion; lote vacio, ninguna retransmision y una unica prueba persistida.
+- Ejecucion real: `go test -count=4 -timeout 120s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast(2932|2929|2930|2931)'` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS, Go 1.23.2 offline.
+- Limites: RPC simulado; no certifica reorg posterior a confirmacion, ACK externo, PX6.1 integral ni E2E (0/46). Sin cambios nuevos de produccion. Estimacion historica global 82% implementado, 18% pendiente.
+
+### Iter2934 — Reorg observation after durable fenced reconciliation
+- Extended the actual three-process SIGKILL → canonical recovery → fenced reconciler → independent observer integration test with a contradictory post-confirmation block observation.
+- The fresh fenced reconciler has an empty batch; no second RPC send, resolution or confirmation occurs. The single durable reconciliation confirmation remains present.
+- `go test -count=2` for the integrated scenario PASS; focused recovery regression selection `go test -count=3` PASS; `go vet` sqlite PASS. All chain observations are offline fixtures, not live RPC.
+- No production code changed. This is replay/idempotence evidence, NOT proof that a live chain reorg is detected or that a confirmed payout can be reverted. Historical estimate 82%/18%; formal E2E 0/46.
+
+### Iteraciones 2935–2936 — observaciones reorg posteriores a confirmación (offline)
+- 2935: prueba multiproceso de recibo huérfano posterior a confirmación durable; el reconciliador fenced no reabre el intento resuelto ni retransmite. PASS (2 repeticiones).
+- 2936: prueba multiproceso de recibo ausente después de reorg; sin segunda confirmación ni retransmisión. PASS (3 repeticiones); go vet SQLite PASS.
+- Alcance: exclusivamente pruebas de regresión; sin cambios nuevos de producción. La API ReconcileConfirmedSignedTransactionsFenced sigue siendo opt-in del operador, NO un monitor automático conectado al worker. No se certifica detección automática de reorg ni proveedor RPC real.
+- Estimación histórica global 82% implementado / 18% pendiente; 0/46 E2E certificados. Base aplicada 2822; diferencial acumulativo desde 2823. NO APLICAR todavía.
+
+### Impl26 iter2939: auditoria canonica paginada
+
+Se agrego `AuditConfirmedCanonicalPage2939(ctx,rpc,afterClaimID,limit)` con paginacion por clave `claim_id > afterClaimID`, orden estable y sin mutacion de pagos. La API `AuditConfirmedCanonical2937` conserva su firma y delega con cursor vacio. Test `TestCanonicalAudit2939KeysetPage` PASS 2 repeticiones. No implica vigilancia automatica, alertas persistidas ni certificacion RPC externa.
+
+### Impl26 iter2940-2941 — alertas canonicas durables (2026-11-26)
+- 2940: `PersistCanonicalAudit2940` almacena observaciones `missing_receipt`, `orphaned_receipt`, `changed_receipt` en tabla SQLite dedicada, transaccional, con clave por claim, primer/ultimo avistamiento y contador; valida hash contra confirmacion durable. `rpc_unavailable` no se interpreta como reorg. No modifica pagos, journal ni autoriza reenvios.
+- 2941: regresion de rollback de lote mixto valido/invalido y paginacion de consulta; PASS tres repeticiones focalizadas; `go vet` sqlite PASS.
+- Limitacion: API de persistencia invocable; aun no conectada a worker periodico, ni politica de resolucion de alertas, ni E2E RPC externo. Sin incremento de porcentaje global por cierre incompleto.
+
+### Iteracion 2942 - Canonical audit bounded cursor cycle
+- Added `RunCanonicalAuditCycle2942`: durable keyset cursor, bounded page, retry on RPC uncertainty, reset at end of pass. It never changes payment state or rebroadcasts.
+- Regression `TestCanonicalCycle2942CursorAndRetry` passed twice with offline Go 1.23.2. Explicit operator invocation only; no automatic worker wiring yet.
+- Outstanding: concurrent-cycle serialization, worker integration, durable alert delivery, real RPC/finality acceptance, PX1.3, PX6.1, 46 E2E. Historical estimate 82%/18% unchanged.
+
+### Iteracion 2943 - Atomicidad de auditoria canonica
+- Se extrajo persistCanonicalAuditTx2943 para compartir la transaccion entre alertas y cursor.
+- RunCanonicalAuditCycle2942 valida la posicion del cursor dentro de la transaccion y confirma alertas + cursor conjuntamente.
+- Prueba adversarial TestCanonicalCycle2943CursorFailureRollsBackAlerts: trigger rechaza UPDATE de cursor, ninguna alerta queda persistida, reintento correcto. PASS 3 repeticiones con TestCanonical*; go vet SQLite PASS.
+- No se conecto aun el ciclo al worker automatico ni se certifico RPC externo. Avance historico 82%, pendiente 18%, E2E 0/46.
+
+### Iter2944-2945 — worker canonical audit opt-in and preflight ordering
+- 2944: added explicit `Worker.WithCanonicalAudit2944` hook. When configured, the canonical audit runs before payout reservation; nil callback, error, or cancellation fail closed. Default worker behavior remains unchanged. The caller must wire Store/RPC; this does NOT enable production monitoring by default.
+- 2945: regression coverage ensures signed recovery preflight precedes canonical audit and any payout reservation. A recovery failure prevents subsequent audit and sends.
+- Verification: offline worker targeted tests (`TestWorker2944|TestWorker2945|TestWorker422`) PASS with count=3; `go vet ./cmd/scavium-faucet/internal/worker` PASS. No external RPC, E2E, or automatic production wiring certification.
+- Remaining: production app opt-in configuration, multiprocess distributed audit lease, operational alert delivery, real-chain reorg/finality acceptance, PX1.3, PX6.1, 46 E2E contracts.
+
+### Iteraciones 2946-2947 — activación explícita de auditoría canónica en aplicación
+
+- 2946: configuración `SCAVIUM_FAUCET_CANONICAL_AUDIT_ENABLED` (por defecto deshabilitada) y `SCAVIUM_FAUCET_CANONICAL_AUDIT_BATCH_SIZE` (20, rango 1..1000). El arranque del worker live reutiliza el Store y el RPC existentes, exige capacidad de lectura de recibos y encabezados, y configura `WithCanonicalAudit2944` con `RunCanonicalAuditCycle2942`. Rechaza habilitación en dry-run o con worker deshabilitado. No altera el estado del pago ni inicia retransmisiones desde auditoría.
+- 2947: regresión de defaults, opt-in, límites y rechazo dry-run. `go test -count=3` focalizado de configuración y SQLite canonical PASS; `go vet` app/worker/config PASS. `go test -count=3` de toda SQLite excedió timeout de ejecución; no afirmar suite integral PASS.
+- Pendientes: exclusión de auditoría concurrente antes de RPC (CAS protege commit pero no evita trabajo duplicado), visibilidad operativa de alertas, validación RPC externa, PX1.3/PX6.1 y E2E 0/46. Estimación global histórica 82%/18% sin recalibración.
+
+### Iteraciones 2948-2949 — lease SQLite para auditoría canónica
+
+- 2948: nuevo `RunCanonicalAuditCycleLeased2948` coordina auditorías entre procesos mediante lease SQLite con token aleatorio de 192 bits, vencimiento de 120 segundos, timeout del ciclo de 45 segundos y liberación condicional al propietario. La aplicación opt-in invoca ahora la operación coordinada. El CAS del cursor y la atomicidad de alertas permanecen intactos. Prueba de exclusión, recuperación de lease vencido y rechazo de liberación tardía.
+- 2949: regresión de RPC indisponible, liberación de lease, cursor retenido, cancelación y reintento posterior.
+- Verificación: `go test -count=3 -run 'TestCanonicalLease2948|TestCanonicalLease2949|TestCanonicalCycle2942|TestCanonicalAudit'` PASS; `go test ./cmd/scavium-faucet/internal/app ./cmd/scavium-faucet/internal/worker` PASS; `go vet` sqlite/app/worker PASS. No pruebas externas RPC ni E2E.
+- Pendiente: observabilidad y gestión operativa de alertas, validación multiproceso real con procesos separados/SIGKILL para este lease, aceptación RPC/reorg real, PX1.3/PX6.1 y 46 contratos E2E.
+
+### Iteraciones 2950-2951 — fencing transaccional y SIGKILL multiproceso del lease canonico
+- 2950: el ciclo leased transporta un token de propietario por contexto y lo valida dentro de la transaccion de alertas+cursor. Una instancia desplazada por caducidad no puede confirmar observaciones ni avanzar cursor aunque este no haya cambiado.
+- 2950: regresion fuerza reemplazo del propietario y confirma rechazo de escritura antigua, cursor intacto y posterior ejecucion valida.
+- 2951: prueba con dos procesos OS reales sobre SQLite compartido; exclusividad, terminacion SIGKILL, persistencia de lease tras caida y recuperacion tras caducidad simulada.
+- Verificacion: go test focalizado -count=3 PASS; regresiones canonicas -count=2 PASS; go vet SQLite/app/worker PASS. Sin certificacion de blockchain RPC real ni suite integral E2E.
+- Seguridad: el registro de discrepancias no reabre solicitudes ni autoriza retransmisiones. Pendiente: consulta/gestion operativa de alertas, finality/reorg real y aceptacion integral.
+
+### Iteración 2952 — lectura administrativa de alertas canónicas
+- Se incorporó `GET /api/v1/admin/canonical-alerts` bajo el middleware bearer administrativo existente, con paginación `limit` (1..500) y `after` (máximo 256 caracteres).
+- La ruta es estrictamente de lectura, sin mutaciones de reclamos, ACK ni rebroadcast. Se conecta al Store SQLite real mediante una interfaz mínima.
+- Verificaciones: compilación de app/httpapi PASS; prueba focalizada `TestCanonicalAlerts2952ReadOnlyAndBounds` PASS `-count=3`; `go vet` de app/httpapi PASS. Una importación no utilizada detectada en la primera compilación del test fue corregida y la prueba repetida.
+- Pendiente: certificación de autorización integrada, observabilidad operativa, finality/reorg en blockchain real y suites integrales E2E.
+
+### Iteraciones 2953-2954 — seguridad del endpoint de alertas
+- 2953: pruebas del router HTTP completo: token ausente, incorrecto, válido y administración deshabilitada; verifica que el lector no sea invocado sin autorización.
+- 2954: pruebas de POST anónimo/no autorizado y POST autenticado, confirmando que el middleware se aplica antes del controlador y que el endpoint sigue siendo de solo lectura.
+- Validación offline: `go test -count=3 -run 'TestCanonicalAlerts295[234]' ./cmd/scavium-faucet/internal/httpapi` PASS; `go vet ./cmd/scavium-faucet/internal/httpapi` PASS.
+- No se ejecutaron E2E ni pruebas con blockchain real; siguen pendientes finality/reorg externo y certificación integral.
+
+### Iteraciones 2955–2957 — ciclo de vida de alertas canónicas y resumen operativo
+
+- **2955 (producción y pruebas):** persistencia transaccional separada `canonical_alert_resolutions_2955`, con identidad contrastada contra `reconciliation_confirmations`. Una observación `canonical` resuelve una alerta previa sin borrar el historial; `rpc_unavailable` no resuelve; nueva discrepancia la reactiva. Se preservan el estado del pago y las barreras contra retransmisión. Se verificó rollback de lote ante prueba de transacción falsa.
+- **2956 (producción y pruebas):** resumen read-only `CanonicalAlertSummary2956` (activas, resueltas, total), endpoint `GET /api/v1/admin/canonical-alerts/summary` bajo autenticación administrativa existente, métodos de escritura rechazados. El endpoint de listado incorpora `ResolvedAt` opcional para inspección del ciclo de vida.
+- **2957 (producción y pruebas):** resolución idempotente preserva la primera marca de tiempo al observar nuevamente una transacción canónica, hasta una discrepancia posterior. Pruebas focalizadas de auditoría/ciclo/alertas/HTTP: PASS tres repeticiones; `go vet` SQLite/HTTP/app PASS.
+- **Límites:** no hay certificación contra RPC externo, no se modifica la confirmación durable, ni se autoriza rebroadcast. 0/46 E2E certificados; PX1.3 y PX6.1 pendientes. Base aplicada 2822, ZIP acumulativo hasta 2957 **no aplicar aún**.
+
+### Iteraciones 2958-2959 - salud operativa durable de vigilancia canonica
+- 2958: `canonical_audit_health_2958` conserva ultimo intento, ultimo exito/fallo, contadores, ultimo error truncado y cantidad inspeccionada. Se actualiza al finalizar el ciclo leased; no altera pagos, confirmaciones ni el cursor. Consulta read-only del estado y del lease/cursor, con ausencia de tablas tratada como estado inicial.
+- 2959: `GET /api/v1/admin/canonical-audit/health` expone salud via middleware administrativo existente, con capacidad opcional y sin metodos de escritura.
+- Pruebas reales: `TestCanonicalAuditHealth2958SuccessFailureAndRecovery` PASS x2; autorizacion y metodos HTTP `TestCanonicalAuditHealth2959AdminRouterAndMethods` PASS x3 junto a regresiones 2953-2956; `go vet` sqlite/httpapi/app PASS.
+- Limitaciones: los fallos de adquisicion del lease (busy) no incrementan fallos de auditoria; la salud no constituye una garantia de finality; no se certificaron RPC externos ni los 46 contratos E2E. No solicitar aplicacion todavia.
+
+### Iteraciones 2960-2961 - exactitud de salud y lease operativo
+- 2960: `RunCanonicalAuditCycleLeased2948` registra la salud despues de intentar liberar el lease; una liberacion fallida ya no cuenta falsamente como exito. El snapshot administrativo expone `lease_active` booleano y vencimiento en lugar de divulgar el token de propietario del lease. No se modifican reclamos, pagos, confirmaciones ni retransmisiones.
+- 2961: prueba adversarial SQLite `TestCanonicalAudit2961LeaseReleaseFailureIsHealthFailure` inyecta trigger que impide liberar el lease, verifica error, contador de fallos, cero exitos y lease activo; despues retira el trigger, vence el lease y verifica recuperacion. PASS x3 junto a regresiones de 2948, 2949 y 2958.
+- Pendiente: RPC real y reorganizaciones externas, pruebas integrales PX1.3/PX6.1 y 46 E2E. El lease no constituye prueba de finality. Base aplicada 2822; no aplicar aun.
+
+### Iteraciones 2962-2963 - prueba de encabezado y fencing de identidad de bloque
+- 2962: la auditoria compara tambien `Header.Number` con `Receipt.BlockNumber` antes de clasificar una confirmacion como canonica; rechaza alturas negativas en pruebas durables. Prueba `TestCanonicalAudit2962RejectsHeaderHeightMismatch`.
+- 2963: persistencia de discrepancias y resoluciones contrasta `block_hash` y `block_number` contra la prueba durable si la observacion incluye esos campos (el flujo RPC los incluye). Se evita aplicar una observacion obtenida antes de una modificacion de prueba, aun cuando el hash de transaccion sea el mismo. Prueba `TestCanonicalProof2963RejectsStaleBlockIdentity`.
+- Pruebas reales: suite focalizada de auditoria, alertas, resoluciones, ciclo y lease PASS x3; `go vet` sqlite PASS. La primera prueba 2963 fallo por una expectativa incorrecta sobre tabla DDL revertida y se corrigio antes de repetir.
+- Limites: no hubo RPC blockchain externo, ni certificacion integral E2E. No se reabren pagos ni se retransmite. Base aplicada 2822; ZIP diferencial acumulativo hasta 2963, no aplicar aun.
+
+### Iteraciones 2964–2965 — frontera exacta de lease y rollback de propietario vencido
+- 2964: el lease SQLite vence en `expires_unix <= now`, tanto para adquisición como para autorización de commit. La liberación comprueba `RowsAffected=1` y reporta pérdida de propiedad, sin borrar el lease del nuevo propietario.
+- 2965: prueba adversarial de propietario vencido sin sucesor; la operación no persiste alertas ni cursor. Se comprueba recuperación mediante nuevo ciclo con lease válido.
+- Pruebas reales: pruebas focalizadas 2964–2965 y regresiones 2950, 2951, 2961, 2962, 2963 PASS x3; `go vet` SQLite PASS. La primera ejecución de 2965 detectó una expectativa incorrecta en el test sobre fila de cursor revertida; corregida y repetida.
+- Límites: sin certificación RPC blockchain externa, RPC-journal-ACK integral, PX1.3/PX6.1 ni 46 E2E. Base aplicada 2822; no aplicar aún.
+
+### Iteraciones 2966–2967 — alertas con conflicto de identidad y salud del lease
+- 2966: `persistCanonicalAuditTx2943` comprueba `RowsAffected` del UPSERT condicionado por `tx_hash`. Antes, una alerta histórica del mismo `claim_id` con otro `tx_hash` podía causar `DO UPDATE ... WHERE` sin cambios y sin error, permitiendo confirmar un lote/cursor sin registrar la discrepancia. Ahora rechaza el conflicto y revierte la transacción. Prueba `TestCanonical2966HistoricalAlertIdentityConflictRollsBack`.
+- 2967: `CanonicalAuditHealth2958` usa `expires_unix > now` para `lease_active`, coherente con la adquisición (`expires_unix <= now`) y el fencing transaccional. Prueba `TestCanonical2967HealthLeaseExpiryBoundary` comprueba vencimiento exacto y recuperación por nuevo propietario.
+- Ejecución local real: pruebas focalizadas 2966/2967 y regresiones 2940/2941/2964/2965 PASS x3; `go vet` SQLite PASS. No se ejecutó certificación blockchain RPC real ni suite E2E integral.
+- Base aplicada 2822; incremental acumulativo 2823–2967 sin aplicar. Mantener 82% histórico / 18% pendiente, 0/46 E2E certificados. No aplicar todavía.
+
+### Iteraciones 2968-2969 (corte acumulativo 2823-2969)
+- 2968: worker repite auditoria canonica despues de recuperar reclamos recibidos cuando la recuperacion modifica la cola; errores impiden nuevas reservas.
+- 2969: worker repite auditoria antes de cada reserva posterior dentro del mismo lote; la auditoria inicial no autoriza pagos posteriores.
+- Se adapto la prueba de orden 2945 para aceptar preflights posteriores y se agrego prueba adversarial de falla antes de la segunda reserva.
+- Evidencia local: go test -count=3 -run 'TestWorker2969|TestWorker2944|TestWorker2945' ./cmd/scavium-faucet/internal/worker PASS; go test -count=1 ./cmd/scavium-faucet/internal/worker PASS; go vet ./cmd/scavium-faucet/internal/worker PASS (Go 1.23.2, dependencias offline).
+- No certifica RPC real, reorg real, ACK externo ni E2E 46/46. Mantener base aplicada 2822 y NO APLICAR todavia.
+
+### Iteraciones 2970-2971 (26 Nov 2026)
+- 2970: `persistCanonicalAuditTx2943` rechaza identidades de reclamo duplicadas dentro del mismo lote, antes de realizar escrituras, evitando doble conteo y resolucion/reapertura contradictoria. Prueba `TestCanonical2970DuplicatePageRollsBack`; verificado rollback y contador estable.
+- 2971: `ListCanonicalAlerts2940` inicializa de manera idempotente el esquema de alertas al consultarlo por primera vez, devolviendo una lista vacia antes del primer ciclo; prueba `TestCanonical2971FreshDatabaseReadEmptyThenWrite`.
+- Verificacion local: `go test -count=3 -run 'TestCanonical2970|TestCanonical2971|TestCanonicalAlert294|TestCanonicalResolution2955|TestCanonicalCycle294' ./cmd/scavium-faucet/internal/store/sqlite` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS, Go 1.23.2 offline.
+- Pendiente: finality/reorg sobre nodo real, RPC-journal-ACK externo, PX1.3, PX6.1 y 46 contratos E2E. Avance historico sin recalculo: 82%/18%. Base aplicada 2822; no aplicar aun.
+
+### Iteraciones 2972-2973 (26 Nov 2026)
+- 2972: auditoria canonica revalida cancelacion inmediatamente despues de `TransactionReceipt` y `HeaderByNumber`. Una respuesta tardia `NotFound`/receipt/header durante shutdown no se interpreta como discrepancia ni se persiste.
+- 2973: regresion con alerta previamente persistida y cursor reiniciado; cancelacion del siguiente RPC conserva observaciones, estado y cursor, sin resolucion ni nuevo evento.
+- Evidencia local: pruebas focalizadas 2972-2973 y ciclo PASS x3; suites completas `worker`, `app`, `httpapi` PASS; `go vet` SQLite/worker/app/httpapi PASS, Go 1.23.2 offline.
+- Sin certificacion RPC real, journal-ACK externo, PX1.3/PX6.1 ni 46 E2E. Base aplicada 2822, incremental 2823-2973 sin aplicar. Avance historico 82%/18%; NO APLICAR aun.
+
+### Iteraciones 2974-2976 (26 Nov 2026)
+- 2974: prueba de integracion del worker `TestWorker2974CanonicalFailureAfterFirstACK`: tras un primer ACK confirmado, un fallo en la siguiente auditoria impide reservar/enviar el segundo reclamo y preserva el primer ACK. La primera version del test asumio erroneamente tres llamadas; el contrato real exige dos. Corregido y repetido PASS.
+- 2975: correccion de produccion en `AuditConfirmedCanonicalPage2939`: la paginacion por `claim_id > ''` podia omitir indefinidamente una confirmacion durable con ID vacio. Se comprueba explicitamente la corrupcion antes de invocar RPC y se falla cerrado. Prueba `TestCanonicalAudit2975EmptyDurableClaimCannotDisappearBehindCursor` PASS.
+- 2976: prueba de ciclo completo `TestCanonicalCycle2976CorruptIdentityDoesNotAdvanceCursor`: confirma que un registro durable con ID vacio no avanza el cursor ni informa una pagina finalizada. PASS.
+- Verificacion offline Go 1.23.2: pruebas focalizadas SQLite PASS x3; suite completa del paquete worker PASS; `go vet` worker y SQLite PASS. No se ejecuto suite SQLite completa ni certificacion externa.
+- Sigue pendiente: RPC real con nodo controlado, circuito RPC-journal-ACK externo, PX1.3, PX6.1 y 46 E2E. Base aplicada 2822; avance historico 82% implementado / 18% pendiente; no aplicar aun.
+
+### Iteraciones 2977-2979 (26 Nov 2026): integracion JSON-RPC HTTP controlada
+- 2977: cliente real `ethclient.Dial` contra `httptest` + `rpc.Server`, verificando recibo ausente y encabezado no canonico. Se ajustaron campos obligatorios JSON-RPC de prueba (`logs`, `difficulty`).
+- 2978: ciclo HTTP RPC + lease + cursor SQLite + alerta: canonico, encabezado alternativo (reorg controlado), alerta activa y resolucion al restaurar encabezado; confirmacion durable conservada.
+- 2979: error JSON-RPC controlado, sin avance de cursor ni falsa alerta; reintento tras recuperar RPC procesa el mismo reclamo.
+- Verificacion: `go test -count=3 -run 'TestCanonicalRPC297' ./cmd/scavium-faucet/internal/store/sqlite` PASS; `go vet` SQLite PASS. Suite SQLite completa no termino dentro del tiempo disponible, NO certificada.
+- No equivale a nodo EVM externo ni a circuito RPC-journal-ACK integral. Base aplicada 2822, 82%/18% historico, 0/46 E2E certificados. No aplicar aun.
+
+### Iteraciones 2980–2982 — frontera de transmisión HTTP JSON-RPC
+
+- **2980 (integración real de transporte):** `EthSender` y `ethclient` contra `httptest` + servidor JSON-RPC de go-ethereum; el endpoint `eth_sendRawTransaction` comprueba que los bytes firmados son idénticos a los ya persistidos en un journal duradero de prueba. Se cubren respuesta aceptada y respuesta ambigua; no se afirma certificación de blockchain real ni ACK persistente de worker.
+- **2981 (corrección de producción):** el `ethclient.SendTransaction` de la dependencia descarta el resultado RPC. `chain.Client.SendTransaction` ahora decodifica el hash devuelto por `eth_sendRawTransaction` y exige igualdad con el hash firmado; cualquier discrepancia se devuelve como error ambiguo, conservando journal y bloqueo de reenvío.
+- **2982 (respuesta nula):** un RPC que devuelve `null` con HTTP exitoso también se considera ambiguo y no habilita otro envío automático.
+- **Evidencia:** `go test -count=3 -run 'TestSender298[012]' ./cmd/scavium-faucet/internal/chain` PASS; `go test -count=1 -timeout 120s ./cmd/scavium-faucet/internal/chain` PASS; `go vet ./cmd/scavium-faucet/internal/chain` PASS, Go 1.23.2 offline.
+- **Limitaciones:** RPC de prueba determinista, sin nodo EVM real; journal de prueba en disco, no se certifica el circuito completo SQLite journal → ACK de worker, ni los 46 contratos E2E. No se altera la base aplicada 2822.
+
+### Iteraciones 2983–2985 — integración HTTP JSON-RPC / SQLite / ACK (2026-11-26)
+
+- **2983**: prueba de integración del EthSender real, cliente HTTP JSON-RPC real y Store SQLite real. El servidor RPC comprueba que el intento firmado y el marcador `broadcast_inflight` ya existen antes de aceptar la transacción. El caso aceptado se confirma mediante `Store.Ack` y `InspectDurableAck2749` después de reabrir SQLite. El caso RPC ambiguo conserva el bloqueo del sender y no genera ACK automáticamente.
+- **2984**: comprobación de persistencia de hash y bytes de la transacción firmada después de cerrar/reabrir SQLite. La ambigüedad de RPC no debe producir estado `sent` ni ACK durable.
+- **2985**: respuesta JSON-RPC con hash distinto al firmado: se rechaza, no se reconoce ACK y se conserva el bloqueo del sender.
+- Verificación: `go test -count=3 -run '^TestSender2983' ./cmd/scavium-faucet/internal/store/sqlite` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS.
+- **Límite de evidencia**: servidor RPC controlado, no nodo EVM real; no se acredita el conjunto de 46 contratos E2E ni PX1.3/PX6.1. `Store.Ack` es una primitiva durable y no sustituye el protocolo de autorización de ACK del worker.
+
+### Iteraciones 2986-2987 — worker real, journal SQLite, JSON-RPC y ACK
+
+- 2986: prueba integrada `TestWorker2986SQLiteSenderHTTPRPCDurableAck` usa `worker.Run`, `Store.DequeueBatch`, `EthSender` real, firma, journal SQLite, servidor HTTP JSON-RPC controlado y `Store.Ack` ejecutado por el worker. Escenarios aceptado, RPC ambiguo y hash contradictorio. Confirma una sola transmision y ACK exclusivamente en el escenario aceptado.
+- 2987: la misma prueba reabre la base SQLite y verifica la persistencia del ACK o del testigo firmado pendiente; un segundo claim no puede reservarse tras una respuesta ambigua.
+- Hallazgo para investigar: defaults de SQLite para token nativo (`token_id=native`, `token_decimals=18`) no cumplen `validUnsentReservation2652` si se inserta una fila directa con defaults. La prueba establece expresamente `token_id=''` y `token_decimals=0`. No se modifica el contrato productivo sin revisar el flujo canonico de alta y catalogo.
+- Evidencia: `go test -count=3 -run 'TestWorker2986|TestSender2983' ./cmd/scavium-faucet/internal/store/sqlite` PASS; `go vet` de SQLite, worker y chain PASS; suites completas worker y chain PASS.
+- Limitaciones: JSON-RPC controlado, no nodo EVM externo. No se certifican los 46 contratos E2E ni PX1.3/PX6.1. No se ejecuta suite SQLite completa en esta ronda.
+
+
+## Corte 2988 — restauración del contrato documental
+
+- Restaurados y actualizados los tres artefactos de continuidad (prompt maestro, handoff, próxima tarea) en archivos separados; conservado el contenido histórico heredado.
+- Base aplicada 2822; código probado hasta 2987; 2988 exclusivamente documental.
+- Sin nuevas pruebas Go ni nueva certificación E2E en esta iteración.
+- Pendiente: compatibilidad nativa, reconciliación integral, finality/reorg, PX1.3/PX6.1, 46 E2E.
+
+## Corte 2989–2992 — compatibilidad nativa comprobada
+
+- **2989:** prueba de producción sobre SQLite: la reserva nativa histórica conserva `token_id=native`, `token_type=native`, `token_decimals=18`. El worker/sender anterior rechazaba esa representación.
+- **2990:** el worker acepta solamente las dos identidades nativas conocidas (`""/0` y `native/18`), sin aceptar mezclas ni IDs arbitrarios.
+- **2991:** el sender aplica la misma validación para invocaciones directas.
+- **2992:** el worker real ejecuta reserva SQLite → firma → journal → RPC HTTP controlado → ACK durable con `native/18`; tres repeticiones PASS.
+- `go test` suites completas `chain` y `worker` PASS; `go vet` `chain`, `worker` y `store/sqlite` PASS. Suite SQLite completa no ejecutada.
+- Se preserva base aplicada **2822** y diferencial acumulativo **2823–2992**, todavía NO APLICAR.
+- 82% / 18% sigue siendo estimación histórica, 0/46 E2E certificados.
+
+
+## Corte 2998 — reconciliación HTTP JSON-RPC (iteraciones 2993–2998)
+
+- Base aplicada por el usuario: **2822**. Incremental acumulativo pendiente: **2823–2998**. No aplicar hasta indicación de cierre.
+- 2993: `InspectSignedAttempt` sobre `ethclient` HTTP: finality con dos confirmaciones y observación pendiente con una.
+- 2994: reorg canónico simulado por cambio de encabezado, rechazo de finality y recuperación.
+- 2995: caída HTTP del recibo, `null` (NotFound) y recuperación sin certificar el pago indebidamente.
+- 2996: `InspectPersistedPayout` integral por HTTP valida hash, firma, nonce, chainID y profundidad.
+- 2997: interrupción RPC y ausencia temporal de recibo no autorizan resolución; recuperación verificada.
+- 2998: reorg tardío durante la segunda fase de validación del pago persistido se rechaza; recuperación verificada.
+- Archivo de pruebas: `cmd/scavium-faucet/internal/chain/signed_reconciliation_http_iter2993_test.go`.
+- Evidencia real: `go test -count=3 -run 'Test(SignedRecovery299[345]|PersistedRecovery299[678])' ./cmd/scavium-faucet/internal/chain` PASS.
+- Suites completas `chain` y `worker` PASS; `go vet` en ambos PASS.
+- **No se modificó producción en esta ronda.** Pruebas HTTP sobre servidor controlado, no nodo EVM real.
+- Estimación histórica no recalculada: 82% implementado / 18% pendiente; 0/46 contratos E2E certificados formalmente.
+- Próximo trabajo: integración de reconciliación del watcher con el journal SQLite y ACK de worker, nodo EVM controlado, PX1.3, PX6.1 y suite SQLite completa.
+
+### Iteraciones 2999-3001: watcher SQLite y RPC HTTP integrado (2026-11-26)
+- 2999: test de integracion real `chain.NewWatcher` + `sqlite.Store` + `chain.NewClient` por HTTP JSON-RPC; confirma solo recibo canonico y conserva `sent` en reorg/ausencia de recibo.
+- 3000: el mismo pago `sent` sobrevive a una reorganizacion y se confirma en un ciclo posterior tras restaurarse el encabezado canonico, sin reenvio.
+- 3001: interrupcion RPC devuelve error y conserva `sent`; una consulta posterior sana confirma el pago.
+- Evidencia: `go test -count=3 -run 'TestWatcher(2999|3000)' ./cmd/scavium-faucet/internal/store/sqlite` PASS; suites `chain` y `worker` PASS; `go vet` de `chain`, `worker`, `store/sqlite` PASS.
+- No se modifico produccion en esta ronda. El RPC es controlado, no un nodo EVM real; no se certifican los 46 contratos E2E. La suite SQLite completa no fue ejecutada.
+
+## Iteraciones 3002-3004 - circuito conjunto worker y watcher con RPC HTTP
+- 3002: integracion real de worker, SQLite, firma, journal, RPC HTTP, ACK, watcher, reorg simulado, outage y reapertura de SQLite. PASS 3 repeticiones.
+- 3003: integridad del testigo firmado tras reapertura SQLite. PASS 3 repeticiones.
+- 3004: segunda inspeccion del watcher idempotente, sin segunda transmision. PASS 3 repeticiones.
+- Sin modificaciones de produccion en esta ronda. `go vet` SQLite PASS. No se declara certificacion externa EVM ni 46 contratos E2E.
+
+### Corte 3005-3006 — RPC incompleto y alturas imposibles
+- 3005: un recibo RPC sin `BlockNumber` se considera `rpc_unavailable`, no `changed_receipt`; el ciclo no avanza cursor ni crea alerta.
+- 3006: alturas negativas o fuera del rango int64 se consideran incertidumbre RPC; nunca prueba de reorganización.
+- Evidencia: `go test -count=3 -run TestCanonical3005|TestCanonical3006|TestCanonicalRPC2978|TestCanonicalCycle2942` SQLite PASS; `go vet` SQLite PASS. Suite SQLite integral sin certificación (timeout).
+- Sin pruebas contra nodo EVM externo; no se certifican contratos E2E. Base aplicada 2822. No aplicar aún.
+
+### Corte 3007–3009 — integridad de identidad y status del recibo RPC
+- 3007: hash de transacción ausente en el recibo se clasifica como incertidumbre RPC.
+- 3008: hash de bloque ausente se clasifica como incertidumbre RPC.
+- 3009: status Ethereum fuera de {0,1} se clasifica como incertidumbre RPC.
+- Los tres casos bloquean el ciclo sin mover cursor ni crear alertas. No se modifica el estado de pagos ni se autoriza retransmisión.
+- Evidencia ejecutada: `go test -count=3 -run 'TestCanonical3007To3009|TestCanonical3005|TestCanonical3006|TestCanonicalRPC2978' ./cmd/scavium-faucet/internal/store/sqlite` PASS; suites `chain` y `worker` PASS; `go vet` de SQLite, chain y worker PASS.
+- No se ejecutó suite SQLite completa ni nodo EVM externo. Base aplicada 2822, ZIP acumulativo pendiente 2823–3009; 82%/18% histórico, 0/46 contratos E2E certificados.
+
+
+## Iter3010–3012 — coherent RPC header evidence
+
+- Production: `confirmed_canonical_audit_iter2937.go` now treats a nil header height or a returned height different from the explicitly requested receipt height as `rpc_unavailable`, not affirmative `orphaned_receipt`. A competing header at the same requested height remains actionable `orphaned_receipt`. No payment is resent or reopened.
+- Tests: `confirmed_canonical_header_iter3010_test.go` validates nil/wrong heights, no cursor advancement on uncertainty, and durable active alert for a coherent competing header.
+- Actual execution: Go 1.23.2 offline `go test -count=3 -run 'TestCanonical3010And3011|TestCanonical3012|TestCanonicalRPC2978|TestCanonical3005|TestCanonical3006' ./cmd/scavium-faucet/internal/store/sqlite` PASS; `go vet` SQLite PASS. No full SQLite suite or real EVM node certification.
+- Applied base remains 2822; cumulative ZIP 2823–3012 not yet applied. Historical estimate 82%/18%; formal E2E 0/46.
+
+### Corte 3015 — cursor durable y aceptación RPC controlada
+- 3013: `RunCanonicalAuditCycle2942` rechaza un checkpoint que no referencia ninguna confirmación persistida; conserva el cursor y evita declarar éxito silencioso. Prueba `TestCanonical3013DanglingCheckpointFailsClosed`, PASS x3.
+- 3014: nuevo `scripts/verify-impl26-iter3014-acceptance.sh`, aceptación reproducible en cinco etapas: SQLite RPC/reorg, SQLite worker/watcher, suite chain, suite worker y go vet. Ejecución local offline: 5/5 PASS; integraciones repetidas x3. Logs en `logs/impl26.3014` (directorio configurable). No constituye certificación EVM externa ni 46 E2E.
+- 3015: prueba adicional de checkpoint previamente válido cuya confirmación desaparece; el cursor no se reinicia ni se adelanta. PASS x3.
+- Base aplicada 2822; acumulativo 2823–3015 NO APLICAR aún. Avance histórico 82%/18% sin recalibrar; 0/46 E2E formalmente certificados. Pendientes PX1.3, PX6.1, suite SQLite completa, EVM real y aceptación integral.
+
+
+## Corte 3018 - iteraciones 3016 a 3018 (26 noviembre 2026)
+- Iter3016: en `AuditConfirmedCanonicalPage2939`, una respuesta RPC con TxHash distinto del solicitado se clasifica `rpc_unavailable`, no `changed_receipt`; el cursor no avanza y no se generan alertas falsas.
+- Iter3017: respuesta contradictoria `(receipt != nil, ethereum.NotFound)` se clasifica `rpc_unavailable`; se conserva el cursor.
+- Iter3018: regresion de `ethereum.NotFound` sin recibo; permanece `missing_receipt` con alerta durable.
+- Evidencia: `go test -count=3` sobre los tests nuevos y regresiones focalizadas PASS; `go vet` SQLite PASS; `scripts/verify-impl26-iter3014-acceptance.sh` 5/5 PASS.
+- Limitaciones: suite SQLite integral y 46 contratos E2E NO certificados. Sin pruebas sobre nodo EVM externo. No se considera cerrado PX1.3/PX6.1.
+- Base aplicada 2822; incremental acumulativo 2823-3018, NO APLICAR. Estimacion historica 82%/18%, no recalibrada.
+- Siguiente: priorizar PX1.3 snapshots historicos y PX6.1 aceptacion integral, certificacion E2E y finality/reorg en nodo controlado, con autorizacion antes de pruebas reales con fondos.
+# SCAVIUM Faucet Impl26 - corte 3020
+
+Base aplicada: 2822. Diferencial acumulativo NO aplicado: 2823-3020.
+
+## Hitos implementados
+- 3019: revalidacion transaccional de identidad exacta de confirmaciones inspeccionadas despues de RPC, antes de persistir alertas y cursor. Eliminar o alterar hash/altura durante RPC aborta sin efectos.
+- 3020: revalidacion transaccional del checkpoint despues del RPC, para evitar reset silencioso cuando desaparece durante la consulta.
+
+## Evidencia local ejecutada
+- `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestCanonical(3019|3020|3013|3015|3012|2942|2943|2976)' -count=3 -timeout 180s`: PASS.
+- `go test ./cmd/scavium-faucet/internal/chain ./cmd/scavium-faucet/internal/worker -timeout 180s`: PASS.
+- `go vet ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/internal/chain ./cmd/scavium-faucet/internal/worker`: PASS.
+- Go 1.23.2, GOMODCACHE offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+
+## Limitaciones y proxima tarea
+- No se ejecuto suite SQLite completa ni EVM real. No se certificaron los 46 contratos E2E.
+- PX1.3 baseline historico, PX6.1 aceptacion integral, finality/reorg con nodo EVM, crash/Commit y certificaciones siguen pendientes.
+- Estimacion historica sin recalibrar: 82% implementado / 18% pendiente, 0/46 E2E.
+- No pedir aplicar hasta cierre amplio. Priorizar PX1.3/PX6.1 y pruebas integrales, no ajustes RPC aislados.

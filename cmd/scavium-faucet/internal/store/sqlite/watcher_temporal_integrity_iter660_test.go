@@ -35,11 +35,39 @@ func TestWatcher660RejectsMalformedJournalTimesAfterRestart(t *testing.T) {
 			if _, err = s.db.Exec(`UPDATE transactions SET tx_hash=? WHERE request_id=?`, hash, "bad-660"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,x'01',1,?,31337,'2026-01-01T00:00:00Z','2026-01-01T00:00:01Z')`, "bad-660", hash, common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266").Hex()); err != nil {
+			if _, err = s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,x'01',1,?,31337,'2026-01-01T00:00:00Z',NULL)`, "bad-660", hash, common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266").Hex()); err != nil {
 				t.Fatal(err)
 			}
+			// Current versioned journals reject malformed temporal writes at
+			// the storage boundary; legacy restart rejection is a fallback.
+			if tc.field == "resolved_at" {
+				if _, err = s.db.Exec(`UPDATE signed_transaction_attempts SET resolved_at='2026-01-01T00:00:01Z' WHERE claim_id='bad-660'`); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if _, err = s.db.Exec(`UPDATE signed_transaction_attempts SET `+tc.field+`=? WHERE claim_id='bad-660'`, tc.value); err != nil {
-				t.Fatal(err)
+				var stored string
+				if scanErr := s.db.QueryRow(`SELECT ` + tc.field + ` FROM signed_transaction_attempts WHERE claim_id='bad-660'`).Scan(&stored); scanErr != nil {
+					t.Fatal(scanErr)
+				}
+				if stored == tc.value {
+					t.Fatalf("rejected malformed timestamp persisted: %q", stored)
+				}
+				if closeErr := s.Close(); closeErr != nil {
+					t.Fatal(closeErr)
+				}
+				reopened, openErr := Open(path)
+				if openErr != nil {
+					t.Fatal(openErr)
+				}
+				defer reopened.Close()
+				if scanErr := reopened.db.QueryRow(`SELECT ` + tc.field + ` FROM signed_transaction_attempts WHERE claim_id='bad-660'`).Scan(&stored); scanErr != nil {
+					t.Fatal(scanErr)
+				}
+				if stored == tc.value {
+					t.Fatalf("malformed timestamp persisted after restart: %q", stored)
+				}
+				return
 			}
 			if err = s.Close(); err != nil {
 				t.Fatal(err)

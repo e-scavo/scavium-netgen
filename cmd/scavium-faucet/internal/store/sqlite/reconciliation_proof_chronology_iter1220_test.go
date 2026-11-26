@@ -2,11 +2,12 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
 	"math/big"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 // A historical proof must not be accepted if its observation claims to have
@@ -36,10 +37,10 @@ func TestRecovery1220ProofRejectsImpossibleObservationChronology(t *testing.T) {
 		t.Fatal(err)
 	}
 	future := time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano)
-	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, future, claim); err != nil {
-		t.Fatal(err)
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, future, claim); err == nil {
+		t.Fatal("versioned signed journal accepted resolution rewrite after confirmation")
 	}
-	if proof, err := s.LoadFencedConfirmationProof(ctx, claim); err == nil || proof != nil {
-		t.Fatalf("accepted observation after journal resolution: %+v %v", proof, err)
+	if proof, err := s.LoadFencedConfirmationProof(ctx, claim); err != nil || proof == nil {
+		t.Fatalf("rejected corruption damaged canonical confirmation proof: %+v %v", proof, err)
 	}
 }

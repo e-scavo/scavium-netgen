@@ -18,20 +18,27 @@ func TestReview934RejectsSemanticJournalTimestampCorruption(t *testing.T) {
 			s, claim, _, _ := setupManualReviewAction291(t)
 			defer s.Close()
 			ctx := context.Background()
-			if _, err := s.db.ExecContext(ctx, tc.mutation, claim); err != nil {
-				t.Fatal(err)
+			if _, err := s.db.ExecContext(ctx, tc.mutation, claim); err == nil && tc.name != "resolved_invalid_calendar" {
+				t.Fatal("immutable or chronologically invalid journal mutation unexpectedly accepted")
 			}
-			if page, err := s.ListManualReviews(ctx, 0, 10); err == nil {
-				t.Fatalf("corrupt journal accepted in inventory: %+v", page)
+			// The database now rejects these fixtures before either operator projection.
+			// Verify that the rejected write preserves the readable original journal.
+			if _, err := s.ListManualReviews(ctx, 0, 10); tc.name == "resolved_invalid_calendar" {
+				if err == nil {
+					t.Fatal("invalid calendar date accepted by review inventory")
+				}
+				tx, txErr := s.db.BeginTx(ctx, nil)
+				if txErr != nil {
+					t.Fatal(txErr)
+				}
+				defer tx.Rollback()
+				if _, err := inspectReviewJournalIdentity925(ctx, tx, claim); err == nil {
+					t.Fatal("invalid calendar date accepted by authorization preflight")
+				}
+			} else if err != nil {
+				t.Fatalf("rejected mutation damaged review inventory: %v", err)
 			}
-			tx, err := s.db.BeginTx(ctx, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer tx.Rollback()
-			if _, err := inspectReviewJournalIdentity925(ctx, tx, claim); err == nil {
-				t.Fatal("corrupt journal accepted in authorization preflight")
-			}
+
 			var status string
 			if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, claim).Scan(&status); err != nil || status != "sending" {
 				t.Fatalf("payout changed: %q %v", status, err)

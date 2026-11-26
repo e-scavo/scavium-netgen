@@ -1,0 +1,71 @@
+{
+  "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+  "total_tests": 1549,
+  "total_shards": 32,
+  "range": [
+    21,
+    27
+  ],
+  "results": [
+    {
+      "shard": 21,
+      "total_shards": 32,
+      "test_count": 48,
+      "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t0.507s\n",
+      "elapsed_seconds": 1.79
+    },
+    {
+      "shard": 22,
+      "total_shards": 32,
+      "test_count": 60,
+      "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t0.976s\n",
+      "elapsed_seconds": 2.2
+    },
+    {
+      "shard": 23,
+      "total_shards": 32,
+      "test_count": 34,
+      "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t0.545s\n",
+      "elapsed_seconds": 1.8
+    },
+    {
+      "shard": 24,
+      "total_shards": 32,
+      "test_count": 47,
+      "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t2.761s\n",
+      "elapsed_seconds": 3.96
+    },
+    {
+      "shard": 25,
+      "total_shards": 32,
+      "test_count": 55,
+      "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t1.262s\n",
+      "elapsed_seconds": 2.54
+    },
+    {
+      "shard": 26,
+      "total_shards": 32,
+      "test_count": 49,
+      "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t8.592s\n",
+      "elapsed_seconds": 9.87
+    }
+  ]
+}

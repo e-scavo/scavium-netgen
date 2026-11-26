@@ -286,8 +286,8 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	// contract as the worker. Otherwise a native transfer could silently
 	// discard ERC20 metadata while journaling and broadcasting value.
 	if (claim.TokenType == "" || claim.TokenType == domain.TokenTypeNative) &&
-		(claim.TokenAddress != (common.Address{}) || claim.TokenDecimals != 0 || claim.TokenID != "") {
-		return domain.Transaction{}, fmt.Errorf("native claim carries ERC20 token metadata")
+		(claim.TokenAddress != (common.Address{}) || !validNativeSenderMetadata2989(claim.TokenID, claim.TokenDecimals)) {
+		return domain.Transaction{}, fmt.Errorf("native claim carries unsupported token metadata")
 	}
 	if claim.TokenType == domain.TokenTypeERC20 {
 		if claim.TokenAddress == (common.Address{}) {
@@ -673,4 +673,10 @@ func sameSignedEnvelope2578(signed, requested *types.Transaction) bool {
 		return false
 	}
 	return reflect.DeepEqual(signed.AccessList(), requested.AccessList())
+}
+
+// Keep the sender's direct-call trust boundary aligned with the native
+// representations emitted by the SQLite queue and legacy requests.
+func validNativeSenderMetadata2989(id string, decimals int) bool {
+	return (id == "" && decimals == 0) || (id == "native" && decimals == 18)
 }

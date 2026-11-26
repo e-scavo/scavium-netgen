@@ -26,7 +26,12 @@ func TestFencedBatchRejectsCorruptJournal343(t *testing.T) {
 				t.Fatal(err)
 			}
 			if _, err := s.db.ExecContext(ctx, tc.update+` WHERE claim_id=?`, id); err != nil {
-				t.Fatal(err)
+				// The immutable signed envelope rejects corruption at write time.
+				var count int
+				if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM reconciliation_observations`).Scan(&count); err != nil || count != 0 {
+					t.Fatalf("unexpected observation after rejected mutation: %d %v", count, err)
+				}
+				return
 			}
 			rpc := &reconciliationRPC86{chainID: 31337, receiptErr: ethereum.NotFound}
 			summary, err := s.ReconcileConfirmedSignedTransactionsFenced(ctx, rpc, 3, *fence, 1)

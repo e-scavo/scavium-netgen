@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/ethereum/go-ethereum/core/types"
 	"math/big"
+
+	"github.com/ethereum/go-ethereum/core/types"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -138,6 +139,15 @@ func (s *Store) ReleaseVerifiedBroadcastBarrier2705(ctx context.Context, rpc Bro
 	}
 	if affected != 1 {
 		return fmt.Errorf("broadcast barrier changed during recovery: %d", affected)
+	}
+	// Iter2931: a DELETE trigger can recreate the RPC barrier before commit.
+	// A successful RowsAffected is not proof that authority was transferred.
+	var remaining int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM broadcast_inflight`).Scan(&remaining); err != nil {
+		return err
+	}
+	if remaining != 0 {
+		return errors.New("RPC recovery barrier reappeared before commit")
 	}
 	return tx.Commit()
 }

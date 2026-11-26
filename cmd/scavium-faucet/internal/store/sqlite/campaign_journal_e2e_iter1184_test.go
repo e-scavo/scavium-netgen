@@ -3,15 +3,17 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"github.com/ethereum/go-ethereum"
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/crypto"
 	"math/big"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A verified ERC20 activation must be usable for a real claim, while a later
@@ -29,7 +31,7 @@ func TestCampaign1184AuthorizedClaimRequiresConfirmationDepth(t *testing.T) {
 	}
 	defer second.Close()
 	ctx := context.Background()
-	tokenID, _, owner := setupActivationToken(t, first)
+	tokenID, contract, owner := setupActivationToken(t, first)
 	now := time.Now().UTC()
 	campaign := domain.Campaign{ID: "campaign1184", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, CreatedAt: now, UpdatedAt: now}
 	if _, err := first.CreateCampaign(ctx, campaign); err != nil {
@@ -38,6 +40,8 @@ func TestCampaign1184AuthorizedClaimRequiresConfirmationDepth(t *testing.T) {
 	makeClaim := func(id string) domain.Claim {
 		c := testClaim(id)
 		c.TokenID = tokenID
+		c.TokenType = domain.TokenTypeERC20
+		c.TokenAddress = contract
 		c.CampaignID = campaign.ID
 		c.AmountWei = big.NewInt(100)
 		return c
@@ -93,7 +97,17 @@ func TestCampaign1184AuthorizedClaimRequiresConfirmationDepth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signed := signedReconciliationTestTx(t, key)
+	// A catalog-backed ERC20 reservation requires an actual ERC20 transfer,
+	// not the historical native-coin fixture. Keep the economic payload exact.
+	data := make([]byte, 68)
+	copy(data[:4], []byte{0xa9, 0x05, 0x9c, 0xbb})
+	copy(data[16:36], created.Address.Bytes())
+	big.NewInt(100).FillBytes(data[36:68])
+	raw := types.NewTx(&types.LegacyTx{Nonce: 7, GasPrice: big.NewInt(1), Gas: 100000, To: &contract, Value: big.NewInt(0), Data: data})
+	signed, err := types.SignTx(raw, types.NewEIP155Signer(big.NewInt(31337)), key)
+	if err != nil {
+		t.Fatal(err)
+	}
 	payload, err := signed.MarshalBinary()
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +127,7 @@ func TestCampaign1184AuthorizedClaimRequiresConfirmationDepth(t *testing.T) {
 	}
 	rpcJournal.receiptErr = nil
 	rpcJournal.header = header
-	rpcJournal.receipt = &types.Receipt{TxHash: signed.Hash(), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}
+	rpcJournal.receipt = &types.Receipt{TxHash: signed.Hash(), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 50000}
 	rpcJournal.height = 100
 	early, err := first.ReconcileConfirmedSignedTransactions(ctx, rpcJournal, 2)
 	if err != nil || early.Resolved != 0 || early.Unresolved != 1 {

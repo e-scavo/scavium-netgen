@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"strings"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
@@ -34,7 +35,7 @@ func (s *Store) InspectUnresolvedSendingOnChain(ctx context.Context, client chai
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if nilChainClient328(client) || claimID == "" || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
+	if nilChainClient328(client) || claimID == "" || strings.TrimSpace(claimID) != claimID || minConfirmations == 0 || minConfirmations > math.MaxInt64 {
 		return nil, errors.New("invalid reconciliation RPC configuration")
 	}
 	inventory, err := s.InspectSendingRecoveryEvidence(ctx)

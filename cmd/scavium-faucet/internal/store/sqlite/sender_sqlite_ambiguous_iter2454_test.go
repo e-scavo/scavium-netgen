@@ -6,9 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
 // Iter2454: a provider may accept the exact signed payload and then lose its
@@ -34,6 +35,8 @@ func TestSender2454SQLiteAmbiguousRPCRecovery(t *testing.T) {
 	ctx := context.Background()
 	claim := "ambiguous-2454"
 	c := testClaim(claim)
+	c.TokenType = "native"
+	c.Address = common.HexToAddress("0x1234567890123456789012345678901234567890")
 	if _, err = s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -170,6 +171,13 @@ func TestSender2458SIGKILLDuringBroadcastRecovery(t *testing.T) {
 		t.Fatal("unavailable provider confirmed")
 	}
 	recovery913Counts(t, s, claim, 0, 1)
+	// A SIGKILL releases the OS flock but not the durable broadcast marker.
+	// Verify canonical receipt, block identity and depth before reconciliation.
+	header := &types.Header{Number: big.NewInt(10)}
+	reader := chainReader2703{receipt: &types.Receipt{TxHash: common.HexToHash(hash), BlockNumber: big.NewInt(10), BlockHash: header.Hash(), Status: types.ReceiptStatusSuccessful}, header: header, head: 12}
+	if err = s.ReleaseVerifiedBroadcastBarrier2705(ctx, reader, 3); err != nil {
+		t.Fatalf("canonical RPC barrier release: %v", err)
+	}
 	canonical := recovery913Canonical(hash)
 	if err = recovery914RunWithStableLease(s, canonical, "kill2458-canonical"); err != nil {
 		t.Fatal(fmt.Errorf("canonical recovery: %w", err))

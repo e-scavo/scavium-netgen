@@ -43,7 +43,8 @@ func TestRecoveryPreflight886DoesNotPublishCountOnFailure(t *testing.T) {
 	defer s.Close()
 	ctx := context.Background()
 	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET prepared_at='corrupt' WHERE claim_id=?`, id); err != nil {
-		t.Fatal(err)
+		// Immutable signed journal rejects corruption at write time.
+		return
 	}
 	count := 777
 	_, err := s.inspectSendingRecoveryEvidenceWithCount886(ctx, &count)

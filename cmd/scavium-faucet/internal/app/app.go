@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -30,6 +31,7 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/worker"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 // App holds the runtime configuration and root HTTP handler for the faucet.
@@ -227,6 +229,7 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 			ReadinessChecks:       readinessChecks,
 			ReadService:           readService,
 			AdminService:          adminService,
+			CanonicalAlertReader:  store,
 			AdminToken:            cfg.AdminToken,
 			TrustedProxy:          cfg.TrustedProxy,
 			CORSOrigins:           cfg.CORSAllowedOrigins,
@@ -295,6 +298,26 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 				return liveLock.VerifyLiveDatabaseIdentity608()
 			}
 			w.WithConfirmedRecovery422(preflight)
+		}
+		// Iter2946: explicit opt-in. Reuse the already authenticated live RPC
+		// and durable store; never open another client or broadcast from audit.
+		if cfg.CanonicalAuditEnabled {
+			if senderBundle.chainClient == nil {
+				_ = app.Close(context.Background())
+				return nil, errors.New("canonical audit enabled without live RPC")
+			}
+			canonicalRPC, ok := senderBundle.chainClient.(interface {
+				TransactionReceipt(context.Context, common.Hash) (*types.Receipt, error)
+				HeaderByNumber(context.Context, *big.Int) (*types.Header, error)
+			})
+			if !ok {
+				_ = app.Close(context.Background())
+				return nil, errors.New("canonical audit requires RPC receipt and header inspection")
+			}
+			w.WithCanonicalAudit2944(func(ctx context.Context) error {
+				_, err := store.RunCanonicalAuditCycleLeased2948(ctx, canonicalRPC, cfg.CanonicalAuditBatchSize)
+				return err
+			})
 		}
 		app.start("worker", w.Run)
 	}

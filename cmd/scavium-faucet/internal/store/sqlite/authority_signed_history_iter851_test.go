@@ -26,9 +26,6 @@ func TestAdminSignedHistory851RejectsRetryAndCancellation(t *testing.T) {
 						t.Fatal(err)
 					}
 					var resolvedAt any
-					if resolved {
-						resolvedAt = "2026-01-01T00:00:01Z"
-					}
 					_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts
                         (claim_id, tx_hash, signed_tx, nonce, sender_address, chain_id, prepared_at, resolved_at)
                         VALUES (?, ?, x'01', 1, ?, 31337, '2026-01-01T00:00:00Z', ?)`,
@@ -36,6 +33,9 @@ func TestAdminSignedHistory851RejectsRetryAndCancellation(t *testing.T) {
 						"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266", resolvedAt)
 					if err != nil {
 						t.Fatal(err)
+					}
+					if resolved {
+						if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, "2026-01-01T00:00:01Z", claim.ID); err != nil { t.Fatal(err) }
 					}
 					var changed bool
 					if operation == "retry" {

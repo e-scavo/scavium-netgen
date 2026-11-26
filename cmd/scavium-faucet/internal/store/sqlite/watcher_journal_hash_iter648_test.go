@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Iterations 646-648: malformed journal evidence must not be accepted just
@@ -26,7 +27,10 @@ func TestWatcher648RejectsMalformedJournalBeyondPageAndAfterRestart(t *testing.T
 				t.Fatal(err)
 			}
 			makeSentClaim624(t, s, "second-648")
-			if _, err = s.db.Exec(`INSERT INTO signed_transaction_attempts (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,?,31337,'2026-01-01T00:00:00Z','2026-01-01T00:00:01Z')`, "second-648", bad, common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266").Hex()); err != nil {
+			if _, err = s.db.Exec(`INSERT INTO signed_transaction_attempts (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,?,31337,'2026-01-01T00:00:00Z',NULL)`, "second-648", bad, common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266").Hex()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = s.db.Exec(`UPDATE signed_transaction_attempts SET resolved_at='2026-01-01T00:00:01Z' WHERE claim_id='second-648'`); err != nil {
 				t.Fatal(err)
 			}
 			if err = s.Close(); err != nil {
@@ -62,7 +66,10 @@ func TestWatcher648ValidJournalStillConfirms(t *testing.T) {
 	if _, err := s.db.Exec(`UPDATE transactions SET tx_hash=? WHERE request_id=?`, hash.Hex(), "valid-648"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(`INSERT INTO signed_transaction_attempts (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z','2026-01-01T00:00:01Z')`, "valid-648", strings.ToLower(hash.Hex()), signed, 7, sender.Hex()); err != nil {
+	if _, err := s.db.Exec(`INSERT INTO signed_transaction_attempts (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z',NULL)`, "valid-648", strings.ToLower(hash.Hex()), signed, 7, sender.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`UPDATE signed_transaction_attempts SET resolved_at='2026-01-01T00:00:01Z' WHERE claim_id='valid-648'`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.ListPendingTransactions(context.Background(), 1); err != nil {

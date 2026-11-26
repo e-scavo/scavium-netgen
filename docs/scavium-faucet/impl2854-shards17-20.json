@@ -1,0 +1,51 @@
+{
+  "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+  "total_tests": 1549,
+  "total_shards": 32,
+  "range": [
+    17,
+    21
+  ],
+  "results": [
+    {
+      "shard": 17,
+      "total_shards": 32,
+      "test_count": 58,
+      "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t1.677s\n",
+      "elapsed_seconds": 3.03
+    },
+    {
+      "shard": 18,
+      "total_shards": 32,
+      "test_count": 53,
+      "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t0.967s\n",
+      "elapsed_seconds": 2.32
+    },
+    {
+      "shard": 19,
+      "total_shards": 32,
+      "test_count": 46,
+      "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t1.764s\n",
+      "elapsed_seconds": 2.92
+    },
+    {
+      "shard": 20,
+      "total_shards": 32,
+      "test_count": 42,
+      "inventory_sha256": "b80c5b08083e65c45a5b71f18e5d85bcbe9fe51472a89f6ca9775927a3a4bde1",
+      "status": "PASS",
+      "returncode": 0,
+      "log": "ok  \tscavium-netgen/cmd/scavium-faucet/internal/store/sqlite\t0.700s\n",
+      "elapsed_seconds": 2.03
+    }
+  ]
+}

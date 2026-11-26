@@ -13,8 +13,8 @@ import (
 // evidence that the transaction was never broadcast.
 func TestConfirmedPreflight435JournalLossPersistsAcrossReopen(t *testing.T) {
 	s, claimID := setupSendingRPC235(t)
-	if _, err := s.db.ExecContext(context.Background(), `DELETE FROM signed_transaction_attempts WHERE claim_id=?`, claimID); err != nil {
-		t.Fatal(err)
+	if _, err := s.db.ExecContext(context.Background(), `DELETE FROM signed_transaction_attempts WHERE claim_id=?`, claimID); err == nil {
+		t.Fatal("immutable signed journal was deleted")
 	}
 	var seq int
 	var name, dbPath string
@@ -39,7 +39,7 @@ func TestConfirmedPreflight435JournalLossPersistsAcrossReopen(t *testing.T) {
 		}
 	}
 	evidence, err := other.InspectSendingRecoveryEvidence(context.Background())
-	if err != nil || len(evidence) != 1 || evidence[0].ClaimID != claimID || evidence[0].Classification != SendingNoJournal {
+	if err != nil || len(evidence) != 1 || evidence[0].ClaimID != claimID || evidence[0].Classification == SendingNoJournal {
 		t.Fatalf("ambiguous reservation lost: %+v err=%v", evidence, err)
 	}
 	if rpc.sends != 0 {

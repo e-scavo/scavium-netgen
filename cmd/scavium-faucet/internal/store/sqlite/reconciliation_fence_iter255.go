@@ -158,6 +158,15 @@ func (s *Store) acquireReconciliationFenceOnce1851(ctx context.Context, owner st
 	if err := verifyFenceWrite2244(ctx, tx, generation+1, owner, expires.Format(time.RFC3339Nano)); err != nil {
 		return nil, err
 	}
+	// Iter2911: an AFTER UPDATE trigger may create a durable RPC barrier
+	// after the initial inventory read. The lease and barrier must never
+	// commit together: recheck inside this same write transaction.
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM broadcast_inflight`).Scan(&inflight); err != nil {
+		return nil, fmt.Errorf("recheck RPC in-flight barrier: %w", err)
+	}
+	if inflight != 0 {
+		return nil, errors.New("reconciliation blocked by RPC in-flight barrier created during acquisition")
+	}
 	// Iter795: a transaction may wait for a competing SQLite writer after
 	// computing its expiry. Never commit a lease already expired at commit time.
 	if err := ctx.Err(); err != nil {
@@ -231,6 +240,15 @@ func (s *Store) renewReconciliationFenceOnce1854(ctx context.Context, token Reco
 	}
 	if err := verifyFenceWrite2244(ctx, tx, generation, owner, nextExpiry.Format(time.RFC3339Nano)); err != nil {
 		return nil, err
+	}
+	// Iter2912: renewal must not commit a live reconciliation lease alongside
+	// a durable RPC broadcast barrier introduced by an out-of-band trigger.
+	var inflight int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM broadcast_inflight`).Scan(&inflight); err != nil {
+		return nil, fmt.Errorf("recheck RPC barrier during renewal: %w", err)
+	}
+	if inflight != 0 {
+		return nil, errors.New("reconciliation renewal blocked by durable RPC in-flight barrier")
 	}
 	// Iter795: waiting on a writer lock can consume the remaining lease.
 	// Roll back rather than resurrect an owner whose lease has already

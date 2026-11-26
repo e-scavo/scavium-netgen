@@ -13,8 +13,8 @@ import (
 func TestConfirmedPreflight441JournalLessTwoHandles(t *testing.T) {
 	first, id := setupSendingRPC235(t)
 	defer first.Close()
-	if _, err := first.db.ExecContext(context.Background(), `DELETE FROM signed_transaction_attempts WHERE claim_id=?`, id); err != nil {
-		t.Fatal(err)
+	if _, err := first.db.ExecContext(context.Background(), `DELETE FROM signed_transaction_attempts WHERE claim_id=?`, id); err == nil {
+		t.Fatal("immutable signed journal unexpectedly deleted")
 	}
 	var seq int
 	var name, path string
@@ -30,7 +30,7 @@ func TestConfirmedPreflight441JournalLessTwoHandles(t *testing.T) {
 	for i, s := range []*Store{first, second} {
 		cb := s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "two-handles-441", LeaseTTL: time.Second, MaxClaims: 1})
 		if err := cb(context.Background()); err == nil {
-			t.Fatalf("handle %d accepted unknown broadcast", i)
+			t.Fatalf("handle %d accepted unresolved broadcast", i)
 		}
 	}
 	var status string

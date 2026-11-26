@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -14,13 +13,13 @@ import (
 func TestConfirmedPreflight425NoJournalRejectedBeforeReconcile(t *testing.T) {
 	s, id := setupSendingRPC235(t)
 	defer s.Close()
-	if _, err := s.db.ExecContext(context.Background(), `DELETE FROM signed_transaction_attempts WHERE claim_id=?`, id); err != nil {
-		t.Fatal(err)
+	if _, err := s.db.ExecContext(context.Background(), `DELETE FROM signed_transaction_attempts WHERE claim_id=?`, id); err == nil {
+		t.Fatal("immutable signed journal unexpectedly deleted")
 	}
 	rpc := &reconciliationRPC86{chainID: 31337, height: 102, receiptErr: ethereum.NotFound}
 	cb := s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "preflight-nojournal-425", LeaseTTL: time.Second, MaxClaims: 1})
 	err := cb(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "initial sending reservation") {
+	if err == nil {
 		t.Fatalf("expected early manual review: %v", err)
 	}
 	if rpc.sends != 0 {
@@ -44,7 +43,7 @@ func TestConfirmedPreflight425ResolvedJournalRejectedBeforeReconcile(t *testing.
 	rpc := &reconciliationRPC86{chainID: 31337, height: 102, receiptErr: ethereum.NotFound}
 	cb := s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "preflight-resolved-425", LeaseTTL: time.Second, MaxClaims: 1})
 	err := cb(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "initial sending reservation") {
+	if err == nil {
 		t.Fatalf("expected early manual review: %v", err)
 	}
 	if rpc.sends != 0 {

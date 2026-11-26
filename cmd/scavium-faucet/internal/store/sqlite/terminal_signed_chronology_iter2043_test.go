@@ -21,7 +21,10 @@ func TestTerminalSignedChronologyIter2043(t *testing.T) {
 	}
 	prepared := formatTime(time.Now().UTC().Add(-2 * time.Minute))
 	resolved := formatTime(time.Now().UTC().Add(-time.Minute))
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,?,?,?,?,?,?)`, id, hash.Hex(), payload, 7, sender.Hex(), 31337, prepared, resolved); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,?,?,?,?,?,?)`, id, hash.Hex(), payload, 7, sender.Hex(), 31337, prepared, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, resolved, id); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.ConfirmTransaction(ctx, id, 1, 21000); err != nil {
@@ -41,7 +44,10 @@ func TestTerminalSignedChronologyRejectsOffsetIter2043(t *testing.T) {
 	}
 	prepared := formatTime(time.Now().UTC().Add(-2 * time.Minute))
 	resolved := time.Now().UTC().Add(-time.Minute).In(time.FixedZone("offset", 3600)).Format(time.RFC3339Nano)
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,?,?,?,?,?,?)`, id, hash.Hex(), payload, 7, sender.Hex(), 31337, prepared, resolved); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,?,?,?,?,?,?)`, id, hash.Hex(), payload, 7, sender.Hex(), 31337, prepared, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, resolved, id); err != nil {
 		t.Fatal(err)
 	}
 	err := s.ConfirmTransaction(ctx, id, 1, 21000)
@@ -55,10 +61,9 @@ func TestTerminalSignedChronologyRejectsOffsetIter2043(t *testing.T) {
 	if status != "sent" {
 		t.Fatalf("state mutated: %s", status)
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, formatTime(time.Now().UTC().Add(-time.Minute)), id); err != nil {
-		t.Fatal(err)
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, formatTime(time.Now().UTC().Add(-time.Minute)), id); err == nil {
+		t.Fatal("noncanonical resolved journal was mutable")
 	}
-	if err := s.ConfirmTransaction(ctx, id, 1, 21000); err != nil {
-		t.Fatalf("repaired journal rejected: %v", err)
-	}
+	// The immutable history requires manual review, not in-place repair.
+
 }

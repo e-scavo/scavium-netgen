@@ -13,6 +13,7 @@ import (
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/ethclient"
 )
@@ -240,7 +241,25 @@ func (c *Client) SuggestGasPrice(ctx context.Context) (*big.Int, error) {
 }
 
 func (c *Client) SendTransaction(ctx context.Context, tx *types.Transaction) error {
-	return c.ec.SendTransaction(ctx, tx)
+	// Iter2981: ethclient.SendTransaction discards the JSON-RPC result. A node
+	// may return a different hash (or null) without a transport error. Never
+	// report that response as a successful broadcast: the caller must retain
+	// its durable signed attempt and enter ambiguous-broadcast reconciliation.
+	if c == nil || c.ec == nil || tx == nil {
+		return errors.New("broadcast requires client and signed transaction")
+	}
+	raw, err := tx.MarshalBinary()
+	if err != nil {
+		return err
+	}
+	var returned common.Hash
+	if err := c.ec.Client().CallContext(ctx, &returned, "eth_sendRawTransaction", hexutil.Encode(raw)); err != nil {
+		return err
+	}
+	if returned != tx.Hash() {
+		return fmt.Errorf("broadcast RPC returned transaction hash %s, expected %s; reconciliation required", returned.Hex(), tx.Hash().Hex())
+	}
+	return nil
 }
 
 func (c *Client) TransactionReceipt(ctx context.Context, txHash common.Hash) (*types.Receipt, error) {

@@ -5,11 +5,12 @@ import (
 	"math/big"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
 type recoveryRPC235 struct {
@@ -71,11 +72,11 @@ func TestInspectUnresolvedSendingOnChain235(t *testing.T) {
 func TestInspectUnresolvedSendingOnChainRejectsTamperedPayload236(t *testing.T) {
 	s, id := setupSendingRPC235(t)
 	defer s.Close()
-	if _, err := s.db.Exec(`UPDATE signed_transaction_attempts SET signed_tx=x'010203'`); err != nil {
-		t.Fatal(err)
+	if _, err := s.db.Exec(`UPDATE signed_transaction_attempts SET signed_tx=x'010203'`); err == nil {
+		t.Fatal("signed payload mutation accepted")
 	}
-	if _, err := s.InspectUnresolvedSendingOnChain(context.Background(), &recoveryRPC235{receiptErr: ethereum.NotFound}, id, 2); err == nil {
-		t.Fatal("accepted tampered signed transaction")
+	if _, err := s.InspectUnresolvedSendingOnChain(context.Background(), &recoveryRPC235{receiptErr: ethereum.NotFound}, id, 2); err != nil {
+		t.Fatalf("immutable journal damaged by rejected mutation: %v", err)
 	}
 }
 func TestInspectUnresolvedSendingOnChainRejectsUnsafeState237(t *testing.T) {
@@ -89,7 +90,14 @@ func TestInspectUnresolvedSendingOnChainRejectsUnsafeState237(t *testing.T) {
 			s, id := setupSendingRPC235(t)
 			defer s.Close()
 			if _, err := s.db.Exec(tc.query); err != nil {
-				t.Fatal(err)
+				// Immutable versioned journals reject deletion and identity edits.
+				if tc.name != "missing-journal" && tc.name != "hash-mismatch" {
+					t.Fatal(err)
+				}
+				if _, err := s.InspectUnresolvedSendingOnChain(context.Background(), &recoveryRPC235{receiptErr: ethereum.NotFound}, id, 2); err != nil {
+					t.Fatalf("rejected mutation damaged journal: %v", err)
+				}
+				return
 			}
 			if _, err := s.InspectUnresolvedSendingOnChain(context.Background(), &recoveryRPC235{receiptErr: ethereum.NotFound}, id, 2); err == nil {
 				t.Fatal("unsafe state accepted")

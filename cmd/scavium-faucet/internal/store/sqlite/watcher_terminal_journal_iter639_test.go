@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // The journal and transaction row are checked in the same write transaction
@@ -26,7 +27,10 @@ func TestWatcher639TerminalJournalMismatchRollsBack(t *testing.T) {
 			if _, err := s.db.Exec(`UPDATE transactions SET tx_hash=? WHERE request_id='terminal-639'`, hash.Hex()); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.Exec(`INSERT INTO signed_transaction_attempts (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z','2026-01-01T00:00:01Z')`, "terminal-639", hash.Hex(), signed, 7, sender.Hex()); err != nil {
+			if _, err := s.db.Exec(`INSERT INTO signed_transaction_attempts (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z',NULL)`, "terminal-639", hash.Hex(), signed, 7, sender.Hex()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.Exec(`UPDATE signed_transaction_attempts SET resolved_at='2026-01-01T00:00:01Z' WHERE claim_id='terminal-639'`); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.ListPendingTransactions(context.Background(), 1); err != nil {
@@ -77,7 +81,10 @@ func TestWatcher639TerminalLegacyAndMatchingJournal(t *testing.T) {
 				if _, err := s.db.Exec(`UPDATE transactions SET tx_hash=? WHERE request_id=?`, hash.Hex(), "valid-639"); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := s.db.Exec(`INSERT INTO signed_transaction_attempts (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z','2026-01-01T00:00:01Z')`, "valid-639", hash.Hex(), signed, 7, sender.Hex()); err != nil {
+				if _, err := s.db.Exec(`INSERT INTO signed_transaction_attempts (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z',NULL)`, "valid-639", hash.Hex(), signed, 7, sender.Hex()); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := s.db.Exec(`UPDATE signed_transaction_attempts SET resolved_at='2026-01-01T00:00:01Z' WHERE claim_id='valid-639'`); err != nil {
 					t.Fatal(err)
 				}
 			}

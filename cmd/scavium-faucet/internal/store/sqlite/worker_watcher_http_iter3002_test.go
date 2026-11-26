@@ -1,0 +1,159 @@
+package sqlite
+
+import (
+	"context"
+	"errors"
+	"math/big"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/rpc"
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+	"scavium-netgen/cmd/scavium-faucet/internal/worker"
+)
+
+type fullRPC3002 struct {
+	*rpc2983
+	*watcherRPC2999
+}
+
+// Iter3002-3004: one durable SQLite claim crosses the real worker, signer,
+// signed journal, HTTP JSON-RPC, ACK and watcher, including orphaned receipt,
+// transport outage, restart and eventual canonical confirmation. No resend.
+func TestFullCycle3002WorkerJournalAckWatcherReorgRestart(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "full-cycle.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	const id = "full-cycle-3002"
+	signer := signer2983{}
+	if _, err = s.db.ExecContext(ctx, `INSERT INTO requests(id,address,token_id,token_decimals,amount_wei,status,created_at,updated_at) VALUES(?,?,'native',18,'1000000000000000000','queued','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')`, id, signer.Address().Hex()); err != nil {
+		t.Fatal(err)
+	}
+	header := &types.Header{Number: big.NewInt(100), Difficulty: big.NewInt(0), GasLimit: 30000000}
+	svc := &fullRPC3002{rpc2983: &rpc2983{store: s, claim: id}, watcherRPC2999: &watcherRPC2999{header: header, reorg: true}}
+	rpcServer := rpc.NewServer()
+	if err = rpcServer.RegisterName("eth", svc); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(rpcServer)
+	defer server.Close()
+	client, err := chain.NewClient(ctx, server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	sender := chain.NewEthSender(client, signer, 31337, chain.GasPolicy{})
+	sender.SetJournal(s)
+	sender.RequireDurableLiveSafety()
+	wc := worker.DefaultConfig()
+	wc.PollInterval = 10 * time.Millisecond
+	wc.BatchSize = 1
+	w := worker.New(s, sender, wc, nil)
+	runCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	done := make(chan error, 1)
+	go func() { done <- w.Run(runCtx) }()
+	deadline := time.After(time.Second)
+	for {
+		var status string
+		if err = s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, id).Scan(&status); err != nil {
+			t.Fatal(err)
+		}
+		if status == "sent" {
+			break
+		}
+		select {
+		case e := <-done:
+			t.Fatalf("worker stopped before ACK: %v", e)
+		case <-deadline:
+			t.Fatalf("ACK timeout: %s", status)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	cancel()
+	if e := <-done; e != nil && !errors.Is(e, context.Canceled) && !strings.Contains(e.Error(), "context canceled") {
+		t.Fatalf("worker stop: %v", e)
+	}
+	svc.mu.Lock()
+	hash, calls := svc.hash, svc.calls
+	svc.mu.Unlock()
+	if calls != 1 || hash == (common.Hash{}) {
+		t.Fatalf("broadcast calls=%d hash=%s", calls, hash)
+	}
+	ack, err := s.InspectDurableAck2749(ctx, id, hash)
+	if err != nil || !ack {
+		t.Fatalf("ACK=%v err=%v", ack, err)
+	}
+	svc.receipt = &types.Receipt{Type: types.LegacyTxType, Status: types.ReceiptStatusSuccessful, TxHash: hash, BlockHash: header.Hash(), BlockNumber: big.NewInt(100), GasUsed: 21000, CumulativeGasUsed: 21000, Logs: []*types.Log{}}
+	cfg := chain.DefaultWatcherConfig()
+	cfg.PollInterval = 10 * time.Millisecond
+	cfg.StuckTimeout = time.Hour
+	poll := func(store *Store) error {
+		c, stop := context.WithTimeout(ctx, 90*time.Millisecond)
+		defer stop()
+		return chain.NewWatcher(store, client, cfg, nil).Run(c)
+	}
+	if e := poll(s); e != nil && !errors.Is(e, context.DeadlineExceeded) {
+		t.Fatal(e)
+	}
+	check := func(store *Store, want domain.ClaimStatus) {
+		t.Helper()
+		claim, e := store.GetClaim(ctx, id)
+		if e != nil || claim.Status != want {
+			t.Fatalf("status=%s want=%s err=%v", claim.Status, want, e)
+		}
+	}
+	check(s, domain.ClaimStatusSent)
+	svc.reorg = false
+	svc.outage = true
+	if e := poll(s); e == nil {
+		t.Fatal("RPC outage silently accepted")
+	}
+	check(s, domain.ClaimStatusSent)
+	// Reopen the database before a fresh watcher reconciles the same signed tx.
+	reopened, e := Open(path)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer reopened.Close()
+	// Iter3003: verify the journal's actual signed transaction, not merely
+	// the denormalized hash column or the durable ACK flag.
+	var witness []byte
+	var recordedHash string
+	if e = reopened.db.QueryRowContext(ctx, `SELECT signed_tx,tx_hash FROM signed_transaction_attempts WHERE claim_id=?`, id).Scan(&witness, &recordedHash); e != nil {
+		t.Fatal(e)
+	}
+	var signed types.Transaction
+	if e = signed.UnmarshalBinary(witness); e != nil || signed.Hash() != hash || recordedHash != hash.Hex() {
+		t.Fatalf("signed journal changed across restart: %v", e)
+	}
+	ack, e = reopened.InspectDurableAck2749(ctx, id, hash)
+	if e != nil || !ack {
+		t.Fatalf("reopened ACK=%v err=%v", ack, e)
+	}
+	svc.outage = false
+	if e = poll(reopened); e != nil && !errors.Is(e, context.DeadlineExceeded) {
+		t.Fatal(e)
+	}
+	check(reopened, domain.ClaimStatusConfirmed)
+	// Iter3004: a subsequent independent watcher cycle must be idempotent.
+	if e = poll(reopened); e != nil && !errors.Is(e, context.DeadlineExceeded) {
+		t.Fatal(e)
+	}
+	check(reopened, domain.ClaimStatusConfirmed)
+	svc.mu.Lock()
+	calls = svc.calls
+	svc.mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("duplicate transmission: %d", calls)
+	}
+}

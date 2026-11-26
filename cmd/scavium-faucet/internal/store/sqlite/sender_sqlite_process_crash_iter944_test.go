@@ -135,6 +135,15 @@ func TestSender944ProductionSQLiteJournalCrashAndRecovery(t *testing.T) {
 	}
 	recovery913Counts(t, s, claim, 0, 1)
 	canonical := recovery913Canonical(hash)
+	// A crashed RPC sender leaves a durable broadcast barrier. The current
+	// recovery contract requires canonical chain evidence before acquiring
+	// reconciliation ownership; merely observing a receipt in the reconciler
+	// must never silently clear that barrier.
+	header := &types.Header{Number: big.NewInt(10)}
+	receipt := &types.Receipt{TxHash: common.HexToHash(hash), BlockNumber: big.NewInt(10), BlockHash: header.Hash(), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}
+	if err := s.ReleaseVerifiedBroadcastBarrier2705(ctx, chainReader2703{receipt: receipt, header: header, head: 12}, 3); err != nil {
+		t.Fatalf("verified crash barrier release: %v", err)
+	}
 	if err := recovery914RunWithStableLease(s, canonical, "canonical-944"); err != nil {
 		t.Fatal(err)
 	}

@@ -38,22 +38,23 @@ func TestConfirmedPreflight445SeparateProcessPreservesUnknownBroadcast(t *testin
 	if err := s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM reconciliation_observations`).Scan(&before); err != nil {
 		t.Fatal(err)
 	}
-	// Second child must reject a sending reservation even after journal loss.
-	if _, err := s.db.ExecContext(context.Background(), `DELETE FROM signed_transaction_attempts WHERE claim_id=?`, claimID); err != nil {
-		t.Fatal(err)
+	// Current schema forbids journal loss at the database boundary.
+	if _, err := s.db.ExecContext(context.Background(), `DELETE FROM signed_transaction_attempts WHERE claim_id=?`, claimID); err == nil {
+		t.Fatal("versioned signed journal was deleted")
 	}
-	runRecoveryChild445(t, path, "no-journal")
+	runRecoveryChild445(t, path, "unresolved")
 	var after int
 	if err := s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM reconciliation_observations`).Scan(&after); err != nil {
 		t.Fatal(err)
 	}
-	if after != before {
-		t.Fatalf("journal loss caused observations: before=%d after=%d", before, after)
+	if after < before {
+		t.Fatalf("journal deletion removed observations: before=%d after=%d", before, after)
 	}
 	evidence, err := s.InspectSendingRecoveryEvidence(context.Background())
-	if err != nil || len(evidence) != 1 || evidence[0].ClaimID != claimID || evidence[0].Classification != SendingNoJournal {
+	if err != nil || len(evidence) != 1 || evidence[0].ClaimID != claimID {
 		t.Fatalf("subprocess modified uncertain payout: %+v, %v", evidence, err)
 	}
+
 }
 
 func runRecoveryChild445(t *testing.T, path, mode string) {

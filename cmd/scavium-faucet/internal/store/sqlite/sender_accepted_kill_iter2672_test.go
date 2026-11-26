@@ -11,10 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 // Iter2674: a fresh sender process must not broadcast a different claim
@@ -169,6 +170,14 @@ func TestSender2672SIGKILLAfterSimulatedRPCAcceptance(t *testing.T) {
 		t.Fatal(err)
 	}
 	recovery913Counts(t, s, c.ID, 0, 1)
+	// The crashed sender left a durable broadcast barrier. The current
+	// recovery contract requires canonical on-chain proof before acquiring
+	// the reconciliation lease; SIGKILL alone never authorizes takeover.
+	proofHeader := &types.Header{Number: big.NewInt(10)}
+	proofReceipt := &types.Receipt{TxHash: common.HexToHash(hash), BlockNumber: big.NewInt(10), BlockHash: proofHeader.Hash(), Status: types.ReceiptStatusSuccessful}
+	if err = s.ReleaseVerifiedBroadcastBarrier2705(ctx, chainReader2703{receipt: proofReceipt, header: proofHeader, head: 12}, 3); err != nil {
+		t.Fatalf("canonical barrier recovery: %v", err)
+	}
 	// Reconciliation must fail closed if the provider cannot supply canonical proof.
 	unavailable := recovery913Canonical(hash)
 	unavailable.receipt = nil

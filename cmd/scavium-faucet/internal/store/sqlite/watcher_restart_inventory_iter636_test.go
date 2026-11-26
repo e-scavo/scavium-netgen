@@ -31,12 +31,16 @@ func TestWatcher636RestartInventoryFailClosed(t *testing.T) {
 				t.Fatal(err)
 			}
 			if scenario.name == "mismatched-journal" {
-				_, err = s.db.Exec(`INSERT INTO signed_transaction_attempts (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,?,31337,'2026-01-01T00:00:00Z','2026-01-01T00:00:01Z')`, "second-636", common.HexToHash("0xabc123").Hex(), common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266").Hex())
+				_, err = s.db.Exec(`INSERT INTO signed_transaction_attempts (claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,?,31337,'2026-01-01T00:00:00Z',NULL)`, "second-636", common.HexToHash("0xabc123").Hex(), common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266").Hex())
 				if err != nil {
 					t.Fatal(err)
 				}
 			}
 			if _, err = s.db.Exec(scenario.mutation); err != nil {
+				// Immutable journal identity rejects the mismatched hash at write time.
+				if scenario.name == "mismatched-journal" {
+					return
+				}
 				t.Fatal(err)
 			}
 			if err = s.Close(); err != nil {

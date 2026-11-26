@@ -105,10 +105,11 @@ type WalletRuntimeProvider interface {
 
 // Dependencies groups the services and settings required to build the HTTP API.
 type Dependencies struct {
-	ReadinessChecks []ready.Check
-	ReadService     faucet.ReadService
-	VersionInfo     version.Info
-	AdminService    admin.AdminService
+	ReadinessChecks      []ready.Check
+	ReadService          faucet.ReadService
+	VersionInfo          version.Info
+	AdminService         admin.AdminService
+	CanonicalAlertReader CanonicalAlertReader2952
 	// AdminToken is the bearer token required for admin endpoints.
 	// If empty, admin endpoints respond 503 (disabled).
 	// Never log this value.
@@ -186,6 +187,9 @@ func NewHandler(deps Dependencies) http.Handler {
 	// Admin routes — all protected by bearer-token auth.
 	adminMux := http.NewServeMux()
 	adminMux.HandleFunc("/api/v1/admin/dashboard", handleAdminDashboard(deps.AdminService))
+	adminMux.HandleFunc("/api/v1/admin/canonical-alerts", handleAdminCanonicalAlerts2952(deps.CanonicalAlertReader))
+	adminMux.HandleFunc("/api/v1/admin/canonical-alerts/summary", handleAdminCanonicalAlertSummary2956(deps.CanonicalAlertReader))
+	adminMux.HandleFunc("/api/v1/admin/canonical-audit/health", handleAdminCanonicalAuditHealth2959(deps.CanonicalAlertReader))
 	adminMux.HandleFunc("/api/v1/admin/runtime", handleAdminRuntime(deps.AdminService, deps.ReadinessChecks, deps.Metrics, deps.WalletRuntimeProvider))
 	adminMux.HandleFunc("/api/v1/admin/wallet", handleAdminWallet(deps.WalletRuntimeProvider))
 	adminMux.HandleFunc("/api/v1/admin/tokens", handleAdminTokens(deps.AdminService, deps.Logger, deps.TrustedProxy))

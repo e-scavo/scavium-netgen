@@ -55,6 +55,8 @@ const (
 	EnvWalletAllowedOrigins                 = "SCAVIUM_FAUCET_WALLET_ALLOWED_ORIGINS"
 	EnvWorkerEnabled                        = "SCAVIUM_FAUCET_WORKER_ENABLED"
 	EnvWorkerPollSeconds                    = "SCAVIUM_FAUCET_WORKER_POLL_SECONDS"
+	EnvCanonicalAuditEnabled                = "SCAVIUM_FAUCET_CANONICAL_AUDIT_ENABLED"
+	EnvCanonicalAuditBatchSize              = "SCAVIUM_FAUCET_CANONICAL_AUDIT_BATCH_SIZE"
 	EnvWatcherEnabled                       = "SCAVIUM_FAUCET_WATCHER_ENABLED"
 	EnvWatcherPollSeconds                   = "SCAVIUM_FAUCET_WATCHER_POLL_SECONDS"
 	EnvMinConfirmations                     = "SCAVIUM_FAUCET_MIN_CONFIRMATIONS"
@@ -138,6 +140,8 @@ type Config struct {
 	WalletAllowedOrigins                 []string
 	WorkerEnabled                        bool
 	WorkerPollSeconds                    int
+	CanonicalAuditEnabled                bool
+	CanonicalAuditBatchSize              int
 	WatcherEnabled                       bool
 	WatcherPollSeconds                   int
 	MinConfirmations                     uint64
@@ -377,6 +381,20 @@ func FromEnv(lookup func(string) string) (Config, error) {
 		}
 		cfg.WorkerPollSeconds = v
 	}
+	if raw := strings.TrimSpace(lookup(EnvCanonicalAuditEnabled)); raw != "" {
+		v, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s: %w", EnvCanonicalAuditEnabled, err)
+		}
+		cfg.CanonicalAuditEnabled = v
+	}
+	if raw := strings.TrimSpace(lookup(EnvCanonicalAuditBatchSize)); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s: %w", EnvCanonicalAuditBatchSize, err)
+		}
+		cfg.CanonicalAuditBatchSize = v
+	}
 	if raw := strings.TrimSpace(lookup(EnvWatcherEnabled)); raw != "" {
 		v, err := strconv.ParseBool(raw)
 		if err != nil {
@@ -446,6 +464,8 @@ func Defaults() Config {
 		WalletAllowedOrigins:                 nil,
 		WorkerEnabled:                        true,
 		WorkerPollSeconds:                    5,
+		CanonicalAuditEnabled:                false,
+		CanonicalAuditBatchSize:              20,
 		WatcherEnabled:                       false,
 		WatcherPollSeconds:                   15,
 		MinConfirmations:                     1,
@@ -559,6 +579,12 @@ func (c Config) Validate() error {
 
 	if c.WorkerPollSeconds <= 0 {
 		errs = append(errs, errors.New("worker poll seconds must be positive"))
+	}
+	if c.CanonicalAuditBatchSize < 1 || c.CanonicalAuditBatchSize > 1000 {
+		errs = append(errs, errors.New("canonical audit batch size must be 1..1000"))
+	}
+	if c.CanonicalAuditEnabled && (c.DryRun || !c.WorkerEnabled) {
+		errs = append(errs, errors.New("canonical audit requires a live enabled worker"))
 	}
 	if c.WatcherPollSeconds <= 0 {
 		errs = append(errs, errors.New("watcher poll seconds must be positive"))

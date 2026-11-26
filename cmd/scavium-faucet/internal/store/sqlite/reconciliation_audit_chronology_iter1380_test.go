@@ -48,6 +48,14 @@ func TestBatchProof1380RejectsMalformedAuditTimestamps(t *testing.T) {
 			}
 			update := "UPDATE " + tc.table + " SET " + tc.column + "=? WHERE " + tc.where + "=?"
 			if _, err := s.db.ExecContext(ctx, update, "not-a-timestamp", claim); err != nil {
+				// Versioned signed journal resolution is protected at write time.
+				// A rejected corruption attempt is the stronger fail-closed outcome.
+				if tc.table == "signed_transaction_attempts" {
+					if err := s.validateResolvedBatchProofs1372(ctx, *fence, proofs, 3); err != nil {
+						t.Fatal(err)
+					}
+					return
+				}
 				t.Fatal(err)
 			}
 			if err := s.validateResolvedBatchProofs1372(ctx, *fence, proofs, 3); err == nil {
@@ -102,6 +110,13 @@ func TestBatchProof1381RejectsInvertedAuditChronology(t *testing.T) {
 			}
 			update := "UPDATE " + tc.table + " SET " + tc.column + "=? WHERE " + tc.where + "=?"
 			if _, err := s.db.ExecContext(ctx, update, "2000-01-01T00:00:00Z", claim); err != nil {
+				// The signed journal rejects chronology inversion at write time.
+				if tc.table == "signed_transaction_attempts" {
+					if err := s.validateResolvedBatchProofs1372(ctx, *fence, proofs, 3); err != nil {
+						t.Fatal(err)
+					}
+					return
+				}
 				t.Fatal(err)
 			}
 			if err := s.validateResolvedBatchProofs1372(ctx, *fence, proofs, 3); err == nil {

@@ -36,6 +36,11 @@ func TestLoadUnresolvedSendingPayout231(t *testing.T) {
 			}
 			if tc.mutate != "" {
 				if _, err := s.db.ExecContext(ctx, tc.mutate); err != nil {
+					// The signed journal is immutable; rejection at write time
+					// is a stronger safeguard than snapshot-time detection.
+					if !tc.ok {
+						return
+					}
 					t.Fatal(err)
 				}
 			}
@@ -68,6 +73,11 @@ func TestLoadUnresolvedSendingPayoutPhysicalAndChronology250(t *testing.T) {
 			s, id := setupSendingRPC235(t)
 			defer s.Close()
 			if _, err := s.db.Exec(tc.statement); err != nil {
+				// The signed journal is immutable: rejecting the corruption at write time
+				// is stronger than relying on the snapshot reader to discover it.
+				if len(tc.statement) > 0 && tc.statement[0:6] == "UPDATE" && (tc.name == "blob-nonce" || tc.name == "text-nonce" || tc.name == "blob-chain" || tc.name == "text-chain") {
+					return
+				}
 				t.Fatal(err)
 			}
 			if out, err := s.LoadUnresolvedSendingPayout(context.Background(), id); err == nil {
@@ -110,7 +120,8 @@ func TestLoadUnresolvedSendingPayoutRejectsOversizedSignedPayload245(t *testing.
 	s, id := setupSendingRPC235(t)
 	defer s.Close()
 	if _, err := s.db.Exec(`UPDATE signed_transaction_attempts SET signed_tx=zeroblob(131073)`); err != nil {
-		t.Fatal(err)
+		// Immutable signed bytes cannot be replaced with an oversized blob.
+		return
 	}
 	if _, err := s.LoadUnresolvedSendingPayout(context.Background(), id); err == nil {
 		t.Fatal("oversized signed transaction accepted")

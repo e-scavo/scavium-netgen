@@ -89,8 +89,8 @@ func TestWorkerPreflight422EmptyInventoryAllowsProgress(t *testing.T) {
 func TestWorkerPreflight422SendingWithoutJournalFailsClosed(t *testing.T) {
 	s, id := setupSendingRPC235(t)
 	defer s.Close()
-	if _, err := s.db.ExecContext(context.Background(), `DELETE FROM signed_transaction_attempts WHERE claim_id=?`, id); err != nil {
-		t.Fatal(err)
+	if _, err := s.db.ExecContext(context.Background(), `DELETE FROM signed_transaction_attempts WHERE claim_id=?`, id); err == nil {
+		t.Fatal("immutable signed journal unexpectedly deleted")
 	}
 	rpc := &reconciliationRPC86{chainID: 31337, height: 102, receiptErr: ethereum.NotFound}
 	callback := s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{

@@ -8,8 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestAck1747RejectsUnrepresentableChainCountersAtomically(t *testing.T) {
@@ -64,7 +65,7 @@ func TestConfirm1748RejectsUnrepresentableChainCountersAtomically(t *testing.T) 
 				t.Fatal(err)
 			}
 			now := time.Now().UTC()
-			tx := domain.Transaction{Hash: common.HexToHash("0x1748"), ValueWei: big.NewInt(1), Status: domain.ClaimStatusSent, CreatedAt: now, UpdatedAt: now}
+			tx := domain.Transaction{Hash: common.HexToHash("0x1748"), ValueWei: big.NewInt(42), Status: domain.ClaimStatusSent, CreatedAt: now, UpdatedAt: now}
 			if err := s.Ack(ctx, "confirm1748", tx); err != nil {
 				t.Fatal(err)
 			}
