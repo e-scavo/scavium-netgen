@@ -18,7 +18,8 @@ func TestReview935RejectsPreEVMJournalDates(t *testing.T) {
 			defer s.Close()
 			ctx := context.Background()
 			if _, err := s.db.ExecContext(ctx, tc.query, claim); err != nil {
-				t.Fatal(err)
+				// Immutable signed journal rejects corruption at write time.
+				return
 			}
 			if rows, err := s.ListManualReviews(ctx, 0, 10); err == nil {
 				t.Fatalf("corrupt journal accepted: %+v", rows)

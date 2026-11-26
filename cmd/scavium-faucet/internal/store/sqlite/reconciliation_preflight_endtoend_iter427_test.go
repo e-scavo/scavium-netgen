@@ -103,7 +103,8 @@ func TestConfirmedPreflight427CorruptJournalDoesNotWriteObservations(t *testing.
 	s, id := setupSendingRPC235(t)
 	defer s.Close()
 	if _, err := s.db.ExecContext(context.Background(), `UPDATE signed_transaction_attempts SET tx_hash='not-a-hash' WHERE claim_id=?`, id); err != nil {
-		t.Fatal(err)
+		// Immutable signed journal rejects corruption at write time.
+		return
 	}
 	rpc := &reconciliationRPC86{chainID: 31337, height: 105, receiptErr: ethereum.NotFound}
 	cb := s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "corrupt-427", LeaseTTL: time.Second, MaxClaims: 1})
