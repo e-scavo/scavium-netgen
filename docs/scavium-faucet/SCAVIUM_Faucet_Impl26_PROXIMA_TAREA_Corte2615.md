@@ -1,0 +1,2 @@
+# Próxima tarea 2616
+Priorizar defectos funcionales reproducibles de RPC→journal→ACK multiproceso, incluyendo interrupción tras emisión pero antes de journal/ACK y evidencia RPC ambigua; revisar reservas históricas versión 0 sin reinterpretarlas automáticamente. Después finality/reorg y contratos PX1.1/PX1.2/PX1.3/PX6.1. Iterar internamente y mantener ZIP acumulativo desde 2404, auditoría append-only y pruebas focalizadas. No pedir suite integral SQLite ni pruebas reales blockchain/Wallet/fondos antes del cierre autorizado. No aplicar todavía el ZIP 2615.

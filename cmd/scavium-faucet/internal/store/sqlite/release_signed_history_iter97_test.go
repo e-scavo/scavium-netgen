@@ -20,8 +20,11 @@ func TestReleaseUnsentRejectsResolvedSignedHistoryIter97(t *testing.T) {
 		t.Fatal(err)
 	}
 	hash, signed, sender := signedFixture93(t, 17)
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, hash.Hex(), signed, 17, sender.Hex())
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z',NULL)`, id, hash.Hex(), signed, 17, sender.Hex())
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at='2026-01-02T00:00:00Z' WHERE claim_id=?`, id); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.ReleaseUnsentClaim(ctx, id); err == nil {

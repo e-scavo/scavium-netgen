@@ -3,15 +3,17 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"github.com/ethereum/go-ethereum"
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/crypto"
 	"math/big"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A verified ERC20 activation must be usable for a real claim, while a later
@@ -29,7 +31,7 @@ func TestCampaign1183AuthorizedClaimSignedJournalReconciliation(t *testing.T) {
 	}
 	defer second.Close()
 	ctx := context.Background()
-	tokenID, _, owner := setupActivationToken(t, first)
+	tokenID, tokenContract, owner := setupActivationToken(t, first)
 	now := time.Now().UTC()
 	campaign := domain.Campaign{ID: "campaign1183", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, CreatedAt: now, UpdatedAt: now}
 	if _, err := first.CreateCampaign(ctx, campaign); err != nil {
@@ -38,6 +40,10 @@ func TestCampaign1183AuthorizedClaimSignedJournalReconciliation(t *testing.T) {
 	makeClaim := func(id string) domain.Claim {
 		c := testClaim(id)
 		c.TokenID = tokenID
+		c.TokenType = domain.TokenTypeERC20
+		c.TokenAddress = tokenContract
+		c.TokenSymbol = "EXM"
+		c.TokenDecimals = 18
 		c.CampaignID = campaign.ID
 		c.AmountWei = big.NewInt(100)
 		return c
@@ -93,7 +99,7 @@ func TestCampaign1183AuthorizedClaimSignedJournalReconciliation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signed := signedReconciliationTestTx(t, key)
+	signed := signedCampaign2809ERC20Tx(t, key, tokenContract, reserved[0].Address, reserved[0].AmountWei)
 	payload, err := signed.MarshalBinary()
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +119,7 @@ func TestCampaign1183AuthorizedClaimSignedJournalReconciliation(t *testing.T) {
 	}
 	rpcJournal.receiptErr = nil
 	rpcJournal.header = header
-	rpcJournal.receipt = &types.Receipt{TxHash: signed.Hash(), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}
+	rpcJournal.receipt = &types.Receipt{TxHash: signed.Hash(), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 65000}
 	rpcJournal.height = 101
 	resolved, err := second.ReconcileConfirmedSignedTransactions(ctx, rpcJournal, 2)
 	if err != nil || resolved.Resolved != 1 {

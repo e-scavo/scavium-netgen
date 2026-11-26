@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math"
 	"reflect"
+	"strings"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
@@ -297,6 +298,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			if cancelErr := ctx.Err(); cancelErr != nil && !errors.Is(err, cancelErr) {
 				failures = append(failures, cancelErr)
 			}
+			protected := signedReservationIDs2638(claims)
 			seen := make(map[string]struct{}, len(claims))
 			for _, reserved := range claims {
 				if _, duplicate := seen[reserved.ID]; duplicate {
@@ -306,6 +308,22 @@ func (w *Worker) processBatch(ctx context.Context) error {
 				// Iter2555: a later malformed/error dequeue may replay a claim
 				// already sent in this poll. Releasing that identity would
 				// undo or race its durable ACK; keep it for reconciliation.
+				// Iter2636: an adapter may expose already-signed evidence in a
+				// malformed reservation. Never release a possibly broadcast
+				// transaction as if it were an unsent lease.
+				if _, hasEvidence := protected[reserved.ID]; hasEvidence {
+					// Iter2807: a missing durable identity is not transaction proof.
+					// Report the actual invalid identity while preserving the same
+					// fail-closed no-release behavior for ambiguous reservations.
+					if reserved.ID == "" {
+						failures = append(failures, errors.New("malformed reservation has no claim ID; reconciliation required"))
+					} else if reserved.Transaction != nil {
+						failures = append(failures, fmt.Errorf("claim %s has transaction evidence in malformed reservation; reconciliation required", reserved.ID))
+					} else {
+						failures = append(failures, fmt.Errorf("claim %s has invalid reservation identity; reconciliation required", reserved.ID))
+					}
+					continue
+				}
 				if _, previouslyProcessed := seenClaimIDs2553[reserved.ID]; previouslyProcessed {
 					failures = append(failures, fmt.Errorf("claim %s replayed in failed reservation; reconciliation required", reserved.ID))
 					continue
@@ -362,6 +380,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			// its response. Releasing the same ID twice may make a successful
 			// cleanup appear to have failed (or race a new reservation).
 			// Deduplicate cleanup by durable identity, not by list position.
+			protected := signedReservationIDs2638(claims)
 			seen := make(map[string]struct{}, len(claims))
 			for _, reserved := range claims {
 				if _, duplicate := seen[reserved.ID]; duplicate {
@@ -370,6 +389,22 @@ func (w *Worker) processBatch(ctx context.Context) error {
 				seen[reserved.ID] = struct{}{}
 				// Iter2555: never release a prior ACK/Fail identity on a
 				// malformed subsequent reservation response.
+				// Iter2636: an adapter may expose already-signed evidence in a
+				// malformed reservation. Never release a possibly broadcast
+				// transaction as if it were an unsent lease.
+				if _, hasEvidence := protected[reserved.ID]; hasEvidence {
+					// Iter2807: a missing durable identity is not transaction proof.
+					// Report the actual invalid identity while preserving the same
+					// fail-closed no-release behavior for ambiguous reservations.
+					if reserved.ID == "" {
+						failures = append(failures, errors.New("malformed reservation has no claim ID; reconciliation required"))
+					} else if reserved.Transaction != nil {
+						failures = append(failures, fmt.Errorf("claim %s has transaction evidence in malformed reservation; reconciliation required", reserved.ID))
+					} else {
+						failures = append(failures, fmt.Errorf("claim %s has invalid reservation identity; reconciliation required", reserved.ID))
+					}
+					continue
+				}
 				if _, previouslyProcessed := seenClaimIDs2553[reserved.ID]; previouslyProcessed {
 					failures = append(failures, fmt.Errorf("claim %s replayed in malformed reservation; reconciliation required", reserved.ID))
 					continue
@@ -387,8 +422,24 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		// Release it before inspecting untrusted claim metadata, otherwise a
 		// malformed claim can strand a reserved payout on shutdown.
 		if cancelErr := ctx.Err(); cancelErr != nil && len(claims) == 1 {
+			// Iter2648: cancellation must not release an adapter snapshot that
+			// is already post-send or terminal. This branch runs before the
+			// normal reservation lifecycle guard; preserve the identity for
+			// reconciliation rather than reopening it for another worker.
+			if !isActiveReservation2650(claims[0].Status) {
+				return errors.Join(cancelErr, fmt.Errorf("claim %s has post-send or terminal status %s after canceled reservation; reconciliation required", claims[0].ID, claims[0].Status))
+			}
 			if _, previouslyProcessed := seenClaimIDs2553[claims[0].ID]; previouslyProcessed {
 				return errors.Join(cancelErr, fmt.Errorf("claim %s replayed during canceled reservation; reconciliation required", claims[0].ID))
+			}
+			if strings.TrimSpace(claims[0].ID) == "" {
+				return errors.Join(cancelErr, fmt.Errorf("canceled reservation has no claim ID; cannot release safely; reconciliation required"))
+			}
+			if claims[0].Transaction != nil {
+				return errors.Join(cancelErr, fmt.Errorf("claim %s has transaction evidence after canceled reservation; reconciliation required", claims[0].ID))
+			}
+			if !validUnsentReservation2652(claims[0]) {
+				return errors.Join(cancelErr, fmt.Errorf("claim %s has ambiguous reservation evidence after cancellation; reconciliation required", claims[0].ID))
 			}
 			return w.releaseCanceledReservation(ctx, claims[0].ID, cancelErr)
 		}
@@ -412,18 +463,47 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		// Iter496: a reservation carrying an existing transaction is not a new
 		// payout authorization. Preserve the claim for operator inspection.
 		// Iter497: reject ERC20 decimals outside the EVM uint8 metadata range.
+		// Iter2647: a broken reservation adapter must never authorize a new
+		// broadcast for a claim already in a post-send or terminal lifecycle.
+		// Queue implementations may return queued or sending snapshots for
+		// compatibility, but sent/confirmed/failed/rejected are not payout
+		// reservations. Preserve the lease for durable reconciliation.
+		if !isActiveReservation2650(claim.Status) {
+			return fmt.Errorf("unsafe reserved payout claim %s: terminal or post-send status %s; reconciliation required", claim.ID, claim.Status)
+		}
 		if claim.Transaction != nil || (claim.TokenType == domain.TokenTypeERC20 &&
 			(claim.TokenDecimals < 0 || claim.TokenDecimals > 255)) {
 			return fmt.Errorf("unsafe reserved payout claim: existing transaction or invalid ERC20 metadata")
 		}
-		if claim.ID == "" || claim.Address == (common.Address{}) ||
-			claim.AmountWei == nil || claim.AmountWei.Sign() <= 0 || claim.AmountWei.BitLen() > 256 ||
-			(claim.TokenType != "" && claim.TokenType != domain.TokenTypeNative && claim.TokenType != domain.TokenTypeERC20) ||
-			(claim.TokenType == domain.TokenTypeERC20 && claim.TokenAddress == (common.Address{})) {
+		// Iter2634: reject whitespace-only claim identities before Send. Such an
+		// identity is not addressable for a durable ACK/recovery lookup and must
+		// never reach a network broadcaster. Preserve the reserved state for
+		// investigation rather than calling Fail/requeue on ambiguous storage.
+		// Iter2655: share the same economic-identity invariant with malformed
+		// cleanup. Otherwise a native claim carrying ERC20 metadata could be
+		// rejected for release yet still be broadcast through the normal path.
+		if !validUnsentReservation2652(claim) {
 			return fmt.Errorf("unsafe reserved payout claim: invalid identity, recipient or amount")
 		}
 		if err := ctx.Err(); err != nil {
 			return w.releaseCanceledReservation(ctx, claim.ID, err)
+		}
+		// Iter2642: the canonical preflight before Dequeue does not authorize
+		// broadcasting indefinitely. Another process can change the durable
+		// signed-attempt journal while this worker is reserving the claim.
+		// Revalidate after reservation and immediately before Send. If the
+		// inspection fails, retain the reserved claim for reconciliation: it
+		// is unsafe to release or requeue an ambiguous payout automatically.
+		if w.confirmedRecoveryConfigured {
+			if err := w.confirmedRecovery(ctx); err != nil {
+				if w.metrics != nil {
+					w.metrics.IncWorkerBatchFailed()
+				}
+				return joinWorkerCancellation1934(ctx, fmt.Errorf("confirmed signed recovery after reservation for claim %s: %w", claim.ID, err))
+			}
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 		}
 		tx, sendErr := w.sender.Send(ctx, claim)
 		if sendErr != nil {
@@ -505,6 +585,22 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		ackErr := w.queue.Ack(persistCtx, claim.ID, tx)
 		persistCancel()
 		if ackErr != nil {
+			// Iter2750: a lost ACK response may conceal a successful commit.
+			// An optional read-only store inspection can distinguish durable
+			// evidence from an unresolved outcome, but MUST NOT turn the batch
+			// into success or authorize another broadcast. Always fail stop.
+			if inspector, ok := w.queue.(interface {
+				InspectDurableAck2749(context.Context, string, common.Hash) (bool, error)
+			}); ok {
+				inspectCtx, inspectCancel := context.WithTimeout(context.WithoutCancel(ctx), postSendPersistenceTimeout)
+				committed, inspectErr := inspector.InspectDurableAck2749(inspectCtx, claim.ID, tx.Hash)
+				inspectCancel()
+				if inspectErr != nil {
+					ackErr = errors.Join(ackErr, fmt.Errorf("durable ACK inspection inconclusive: %w", inspectErr))
+				} else if committed {
+					ackErr = fmt.Errorf("ACK response failed but matching durable commit was verified; stop for reconciliation: %w", ackErr)
+				}
+			}
 			if w.metrics != nil {
 				w.metrics.IncQueueAckFailed()
 			}
@@ -551,11 +647,25 @@ func joinWorkerCancellation1934(ctx context.Context, cause error) error {
 	return cause
 }
 
+// isPostSendOrTerminalReservation2647 centralizes the fail-closed lifecycle
+// check used by both normal reservation and canceled-reservation cleanup.
+func isActiveReservation2650(status domain.ClaimStatus) bool {
+	// Iter2650: only queued/sending can represent an active payout lease.
+	// Received/validated/paused, unknown and empty states must not authorize
+	// Send or release during cancellation: the adapter is inconsistent.
+	return status == domain.ClaimStatusQueued || status == domain.ClaimStatusSending
+}
+
+func isPostSendOrTerminalReservation2647(status domain.ClaimStatus) bool {
+	return status == domain.ClaimStatusSent || status == domain.ClaimStatusConfirmed ||
+		status == domain.ClaimStatusFailed || status == domain.ClaimStatusRejected
+}
+
 // releaseCanceledReservation uses a fresh bounded cleanup context because the
 // caller's canceled context cannot reliably release a persisted lease. Never
 // send a payout when a reservation was canceled before sender invocation.
 func (w *Worker) releaseCanceledReservation(ctx context.Context, id string, cancelErr error) error {
-	if id == "" {
+	if strings.TrimSpace(id) == "" {
 		return joinWorkerCancellation1934(ctx, fmt.Errorf("canceled reservation has no claim ID; cannot release safely: %w", cancelErr))
 	}
 	releaser, ok := w.queue.(interface {
@@ -638,4 +748,63 @@ func validateSenderPayoutEvidence2557(claim domain.Claim, tx domain.Transaction)
 		return errors.New("token decimals differ from reserved claim")
 	}
 	return nil
+}
+
+// signedReservationIDs2638 scans the entire malformed adapter response before
+// releasing any lease. An adapter can return the same ID twice with conflicting
+// snapshots (unsent first, signed second). The signed snapshot wins regardless
+// of order: releasing the first copy could reopen an already-broadcast payout.
+func signedReservationIDs2638(claims []domain.Claim) map[string]struct{} {
+	protected := make(map[string]struct{})
+	first := make(map[string]domain.Claim, len(claims))
+	for _, claim := range claims {
+		if claim.Transaction != nil || !validUnsentReservation2652(claim) {
+			// Iter2651: an invalid lifecycle anywhere in a malformed batch
+			// protects every snapshot of this durable ID from release.
+			protected[claim.ID] = struct{}{}
+		}
+		if previous, exists := first[claim.ID]; exists {
+			// Iter2640: an adapter returning two incompatible economic
+			// identities under one durable ID is not evidence of an unsent
+			// lease. Preserve it for operator reconciliation, regardless of
+			// response order; never release based on the first snapshot.
+			if previous.Address != claim.Address || previous.TokenID != claim.TokenID ||
+				previous.TokenSymbol != claim.TokenSymbol || previous.Status != claim.Status ||
+				previous.TokenType != claim.TokenType || previous.TokenAddress != claim.TokenAddress ||
+				previous.TokenDecimals != claim.TokenDecimals ||
+				(previous.AmountWei == nil) != (claim.AmountWei == nil) ||
+				(previous.AmountWei != nil && previous.AmountWei.Cmp(claim.AmountWei) != 0) {
+				protected[claim.ID] = struct{}{}
+			}
+		} else {
+			first[claim.ID] = claim
+		}
+	}
+	return protected
+}
+
+// validUnsentReservation2652 is deliberately stricter than merely observing
+// queued/sending. Malformed queue responses are untrusted snapshots: an absent
+// recipient, impossible amount or unsupported token identity is not proof of
+// an unsent lease. Never release such a claim automatically, including when
+// cancellation races with reservation. The durable store/operator must decide
+// whether the identity is safe to recycle after reconciling the journal.
+func validUnsentReservation2652(claim domain.Claim) bool {
+	if !isActiveReservation2650(claim.Status) || claim.ID == "" || strings.TrimSpace(claim.ID) != claim.ID ||
+		claim.Address == (common.Address{}) || claim.AmountWei == nil ||
+		claim.AmountWei.Sign() <= 0 || claim.AmountWei.BitLen() > 256 ||
+		(claim.TokenType != "" && claim.TokenType != domain.TokenTypeNative && claim.TokenType != domain.TokenTypeERC20) {
+		return false
+	}
+	if claim.TokenType == domain.TokenTypeERC20 && (claim.TokenAddress == (common.Address{}) || claim.TokenDecimals < 0 || claim.TokenDecimals > 255) {
+		return false
+	}
+	// Iter2654: a native reservation carrying an ERC20 contract address or
+	// token metadata is economically ambiguous even without a signed tx.
+	// The malformed-adapter cleanup must not reopen that durable identity.
+	if (claim.TokenType == "" || claim.TokenType == domain.TokenTypeNative) &&
+		(claim.TokenAddress != (common.Address{}) || claim.TokenDecimals != 0 || claim.TokenID != "") {
+		return false
+	}
+	return true
 }

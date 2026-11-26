@@ -11,8 +11,10 @@ import (
 	"math"
 	"math/big"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
@@ -48,7 +50,9 @@ var ErrVerifiedTokenIdentityImmutable = errors.New("on-chain verified token iden
 
 // Store persists faucet state in SQLite and implements the domain store contracts.
 type Store struct {
-	db *sql.DB
+	db              *sql.DB
+	broadcastLockMu sync.Mutex
+	broadcastLock   *os.File
 }
 
 // Open opens a SQLite database file and applies embedded migrations.
@@ -97,8 +101,21 @@ func New(db *sql.DB) *Store {
 	return &Store{db: db}
 }
 
-// Close closes the underlying database handle.
+// Close refuses to close a Store owning an active network submission. Closing
+// the OS lock before EndSignedBroadcast would make a live RPC indistinguishable
+// from a crashed sender, allowing a recovery process to clear its durable
+// marker. The caller must wait for the RPC to return and end its window first.
+// After a process crash the kernel releases the lock automatically, while the
+// SQLite marker remains for evidence-based recovery.
 func (s *Store) Close() error {
+	if s == nil || s.db == nil {
+		return errors.New("nil sqlite store")
+	}
+	s.broadcastLockMu.Lock()
+	defer s.broadcastLockMu.Unlock()
+	if s.broadcastLock != nil {
+		return errors.New("cannot close sqlite store during active signed RPC broadcast")
+	}
 	return s.db.Close()
 }
 
@@ -2521,6 +2538,19 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 		return err
 	}
 
+	// Iter2732: Ack is a terminal payout transition. It must never commit
+	// while any SendTransaction RPC window is active (including another
+	// process or a crashed sender whose marker awaits chain verification).
+	// A success returned by an adapter is not permission to bypass this
+	// durable boundary. The check shares the Ack writer transaction.
+	var rpcWindows int
+	if err := dbTx.QueryRowContext(ctx, `SELECT count(*) FROM broadcast_inflight`).Scan(&rpcWindows); err != nil {
+		return fmt.Errorf("inspect RPC window before ack: %w", err)
+	}
+	if rpcWindows != 0 {
+		return errors.New("ack blocked by unresolved durable RPC broadcast window")
+	}
+
 	// Iter2281: Ack must preserve every sibling signed journal entry, not only
 	// its own resolved_at. An AFTER INSERT/UPDATE trigger can corrupt a prior
 	// payout without affecting the exact local witnesses below.
@@ -2994,6 +3024,19 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 	}
 	if !equalObservationHistory2252(observationsBefore2285, observationsAfter2285) {
 		return fmt.Errorf("ack altered reconciliation observation evidence")
+	}
+	// Iter2744: the initial RPC-window check is not sufficient when an
+	// AFTER UPDATE/INSERT trigger creates a broadcast_inflight marker during
+	// Ack.  Such a marker could otherwise coexist with a committed sent
+	// request and a resolved signed journal. Recheck within this same write
+	// transaction, after all ACK writes and their triggers, before commit.
+	// A rollback also undoes any trigger-inserted marker.
+	var rpcWindowsAfter2744 int
+	if err := dbTx.QueryRowContext(ctx, `SELECT count(*) FROM broadcast_inflight`).Scan(&rpcWindowsAfter2744); err != nil {
+		return fmt.Errorf("inspect RPC window after ack writes: %w", err)
+	}
+	if rpcWindowsAfter2744 != 0 {
+		return errors.New("ack blocked by durable RPC broadcast window created during acknowledgement")
 	}
 	// Iter2307: test-only checkpoint after all postconditions but before commit.
 	// A SIGKILL here must roll back the entire Ack transaction.

@@ -525,3 +525,7 @@ Circuito RPC-journal-ACK integral, carreras adicionales de fence y renovación, 
 
 ## Entorno Go 1.23.2 y dependencias offline del proyecto
 Archivo compartido: `scavium-go123-dependencies-impl26-v2.zip` (166 módulos). Ejecutar con Go 1.23.2, `GOTOOLCHAIN=local`, `GOPROXY=off`, `GOSUMDB=off`, cache offline disponible.
+
+
+## Adenda corte 2625
+Ver docs/scavium-faucet/impl26-iter2625-handoff.md y auditoria historica append-only. No aplicar aun; pruebas generales diferidas.

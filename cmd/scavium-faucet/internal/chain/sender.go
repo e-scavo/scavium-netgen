@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math/big"
 	"reflect"
+	"strings"
 	"sync"
 	"time"
 
@@ -81,6 +82,23 @@ type GasPolicy struct {
 // first network submission. A failed write must prevent the broadcast.
 type SignedTransactionJournal interface {
 	PrepareSignedTransaction(context.Context, string, common.Hash, []byte, uint64, common.Address, int64) error
+}
+
+// SignedBroadcastAuthorizer is an optional durable pre-RPC authorization gate.
+// It rechecks that the exact prepared attempt still owns the journal and that
+// no reconciliation writer has acquired the fence. This narrows, but does not
+// eliminate, the race between the check and the external RPC call: a durable
+// in-flight lease protocol is still required for complete exclusion.
+type SignedBroadcastAuthorizer interface {
+	AuthorizeSignedBroadcast(context.Context, string, common.Hash) error
+}
+
+// SignedBroadcastInFlightGuard atomically marks the RPC window in durable
+// storage and excludes reconciliation until the network call has returned.
+// A crash leaves the marker in place; no automatic timeout may clear it.
+type SignedBroadcastInFlightGuard interface {
+	BeginSignedBroadcast(context.Context, string, common.Hash) error
+	EndSignedBroadcast(context.Context, string, common.Hash) error
 }
 
 // EthSender implements domain.Sender by submitting real transactions to an EVM node.
@@ -233,8 +251,8 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	// Never sign a malformed payment, even if a claim reached the queue through
 	// an older persistence path. A negative value can produce invalid RLP and
 	// an ERC20 value wider than uint256 would otherwise be silently truncated.
-	if claim.ID == "" {
-		return domain.Transaction{}, fmt.Errorf("claim ID is required")
+	if claim.ID == "" || strings.TrimSpace(claim.ID) != claim.ID {
+		return domain.Transaction{}, fmt.Errorf("claim ID must be nonempty and canonical")
 	}
 	if claim.AmountWei == nil || claim.AmountWei.Sign() <= 0 || claim.AmountWei.BitLen() > 256 {
 		return domain.Transaction{}, fmt.Errorf("claim amount must be positive and fit uint256")
@@ -264,6 +282,13 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 	// signers and concurrent callers must not change the economic intent while
 	// a payment is being prepared or mutate the returned transaction later.
 	amountWei := new(big.Int).Set(claim.AmountWei)
+	// Iter2665: direct sender callers must obey the same economic identity
+	// contract as the worker. Otherwise a native transfer could silently
+	// discard ERC20 metadata while journaling and broadcasting value.
+	if (claim.TokenType == "" || claim.TokenType == domain.TokenTypeNative) &&
+		(claim.TokenAddress != (common.Address{}) || claim.TokenDecimals != 0 || claim.TokenID != "") {
+		return domain.Transaction{}, fmt.Errorf("native claim carries ERC20 token metadata")
+	}
 	if claim.TokenType == domain.TokenTypeERC20 {
 		if claim.TokenAddress == (common.Address{}) {
 			return domain.Transaction{}, fmt.Errorf("ERC20 token address is required")
@@ -491,11 +516,42 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 		s.journalFailure = fmt.Errorf("context cancelled after signed journal preparation: %w", err)
 		return domain.Transaction{}, &JournalBlockedError{Cause: s.journalFailure}
 	}
+	// Iter2685: verify the prepared attempt and reconciliation fence once more
+	// immediately before RPC. A failed/ambiguous authorization must stop this
+	// sender; the signed nonce remains journaled for canonical recovery.
+	if gate, ok := s.journal.(SignedBroadcastAuthorizer); ok {
+		if err := gate.AuthorizeSignedBroadcast(ctx, claim.ID, signed.Hash()); err != nil {
+			s.journalFailure = fmt.Errorf("pre-broadcast durable authorization: %w", err)
+			return domain.Transaction{}, &JournalBlockedError{Cause: s.journalFailure}
+		}
+	}
 	// Iter2481: an RPC may return nil even after the caller was cancelled.
 	// Treat a successful submission with lost caller acknowledgement as
 	// uncertain: signed evidence is durable, but the worker must reconcile
 	// instead of assuming that the cancelled call completed normally.
-	if err := s.client.SendTransaction(ctx, signed); err != nil {
+	// Iter2695: a second atomic check plus a durable in-flight marker
+	// closes the authorization-to-RPC gap against reconciliation ownership.
+	// Use a separate cleanup context: the caller may be cancelled after RPC.
+	guard, guarded := s.journal.(SignedBroadcastInFlightGuard)
+	if guarded {
+		if err := guard.BeginSignedBroadcast(ctx, claim.ID, signed.Hash()); err != nil {
+			s.journalFailure = fmt.Errorf("begin durable RPC window: %w", err)
+			return domain.Transaction{}, &JournalBlockedError{Cause: s.journalFailure}
+		}
+	}
+	// Keep the barrier until RPC returns. Any release failure is ambiguous:
+	// fail-stop instead of silently allowing further payouts.
+	rpcErr := s.client.SendTransaction(ctx, signed)
+	if guarded {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		endErr := guard.EndSignedBroadcast(cleanupCtx, claim.ID, signed.Hash())
+		cancel()
+		if endErr != nil {
+			s.uncertainHash = signed.Hash()
+			return domain.Transaction{}, &BroadcastUncertainError{Hash: signed.Hash(), Cause: fmt.Errorf("durable RPC window release: %w (RPC result: %v)", endErr, rpcErr)}
+		}
+	}
+	if err := rpcErr; err != nil {
 		// The RPC may have accepted the transaction. Do not re-seed the
 		// nonce or submit any more payouts until operator reconciliation.
 		s.uncertainHash = signed.Hash()

@@ -17,7 +17,7 @@ func TestWorker479RecoveryFailureBetweenReservations(t *testing.T) {
 	lost := errors.New("canonical receipt changed")
 	w := New(q, sender, DefaultConfig(), nil).WithConfirmedRecovery422(func(context.Context) error {
 		calls++
-		if calls == 2 {
+		if calls == 3 {
 			return lost
 		}
 		return nil
@@ -26,7 +26,7 @@ func TestWorker479RecoveryFailureBetweenReservations(t *testing.T) {
 	if !errors.Is(err, lost) {
 		t.Fatalf("expected lost preflight: %v", err)
 	}
-	if calls != 2 || sender.calls != 1 || len(q.acked) != 1 || len(q.claims) != 1 || q.claims[0].ID != "second-479" {
+	if calls != 3 || sender.calls != 1 || len(q.acked) != 1 || len(q.claims) != 1 || q.claims[0].ID != "second-479" {
 		t.Fatalf("next reservation was not blocked: preflights=%d sends=%d ack=%d remaining=%v", calls, sender.calls, len(q.acked), q.claims)
 	}
 }
@@ -39,8 +39,8 @@ func TestWorker479RecoveryRunsForEachReservation(t *testing.T) {
 	if err := w.processBatch(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if sender.calls != 3 || len(q.acked) != 3 || calls != 4 {
-		// The fourth preflight checks the empty queue slot; conservative by design.
+	if sender.calls != 3 || len(q.acked) != 3 || calls != 7 {
+		// Each reservation is revalidated before broadcast; the final preflight checks the empty queue slot.
 		t.Fatalf("sends=%d ack=%d preflights=%d", sender.calls, len(q.acked), calls)
 	}
 }
@@ -53,7 +53,7 @@ func TestWorker479RecoveryCancellationBetweenReservations(t *testing.T) {
 	calls := 0
 	w := New(q, sender, DefaultConfig(), nil).WithConfirmedRecovery422(func(context.Context) error {
 		calls++
-		if calls == 2 {
+		if calls == 3 {
 			cancel()
 		}
 		return nil

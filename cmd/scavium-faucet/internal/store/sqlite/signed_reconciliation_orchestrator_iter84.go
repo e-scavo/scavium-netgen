@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"strings"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
@@ -49,6 +51,10 @@ func (s *Store) ReconcileConfirmedSignedTransactions(ctx context.Context, client
 		return summary, fmt.Errorf("inspect durable signed attempts: %w", err)
 	}
 	summary.Inspected = len(reports)
+	if err := validateReconciliationReports2620(reports, minConfirmations); err != nil {
+		summary.Unresolved = summary.Inspected
+		return summary, err
+	}
 	for _, report := range reports {
 		if err := ctx.Err(); err != nil {
 			summary.Unresolved = summary.Inspected - summary.Resolved
@@ -170,4 +176,76 @@ func nilReconciliationClient806(value any) bool {
 		return v.IsNil()
 	}
 	return false
+}
+
+// validateReconciliationReports2620 rejects terminal evidence that cannot
+// possibly pass the later canonical reinspection. Checking the entire initial
+// snapshot before the first SQLite resolution prevents an invalid later
+// receipt from causing an avoidable partially committed reconciliation pass.
+// Missing or nonfinal receipts remain unresolved, never eligible for retry.
+func validateReconciliationReports2620(reports []chain.SignedAttemptReport, minConfirmations uint64) error {
+	if err := validateUniqueReconciliationReports2616(reports); err != nil {
+		return err
+	}
+	for _, report := range reports {
+		inspection := report.Inspection
+		// Iter2624: an RPC provider may return a receipt status outside the
+		// EVM success/failure domain. Even for a nonfinal receipt, that is
+		// malformed evidence, not a legitimate pending transaction. Reject
+		// the entire batch before any earlier claim is durably resolved.
+		if inspection.ReceiptFound && inspection.ReceiptStatus != types.ReceiptStatusSuccessful && inspection.ReceiptStatus != types.ReceiptStatusFailed {
+			return fmt.Errorf("reconciliation claim %q has invalid receipt status %d", report.ClaimID, inspection.ReceiptStatus)
+		}
+		// Iter2622: contradictory terminal flags/status cannot represent a
+		// canonical receipt. Reject the entire batch, regardless of ordering,
+		// rather than treating impossible evidence as merely pending.
+		if inspection.Confirmed && (inspection.Reverted || !inspection.ReceiptFound || inspection.ReceiptStatus != types.ReceiptStatusSuccessful) {
+			return fmt.Errorf("reconciliation claim %q has contradictory successful receipt evidence", report.ClaimID)
+		}
+		if inspection.Reverted && (inspection.Confirmed || !inspection.ReceiptFound || inspection.ReceiptStatus != types.ReceiptStatusFailed) {
+			return fmt.Errorf("reconciliation claim %q has contradictory reverted receipt evidence", report.ClaimID)
+		}
+		if !inspection.ReceiptFound || !inspection.Confirmed || inspection.Reverted || inspection.Confirmations < minConfirmations {
+			continue
+		}
+		if inspection.Hash == (common.Hash{}) || inspection.BlockHash == (common.Hash{}) || inspection.ReceiptEvidenceHash == (common.Hash{}) {
+			return fmt.Errorf("reconciliation claim %q has incomplete terminal receipt identity", report.ClaimID)
+		}
+	}
+	return nil
+}
+
+// validateUniqueReconciliationReports2616 is a pre-commit integrity gate.
+// If a corrupted or inconsistent snapshot contains repeated claim IDs, fail
+// before resolving even the first row; partial confirmation would otherwise
+// make recovery dependent on the ordering of the malformed snapshot.
+func validateUniqueReconciliationReports2616(reports []chain.SignedAttemptReport) error {
+	seen := make(map[string]struct{}, len(reports))
+	seenHashes := make(map[common.Hash]string, len(reports))
+	for _, report := range reports {
+		if strings.TrimSpace(report.ClaimID) == "" {
+			return fmt.Errorf("reconciliation inspection has empty claim identity")
+		}
+		if _, ok := seen[report.ClaimID]; ok {
+			return fmt.Errorf("reconciliation inspection duplicates claim %q", report.ClaimID)
+		}
+		seen[report.ClaimID] = struct{}{}
+		// Iter2619: a transaction hash must not authorize settlement of two
+		// different claims in one snapshot. Reject the entire snapshot before
+		// the first commit; zero hashes represent unresolved/missing evidence.
+		if hash := report.Inspection.Hash; hash != (common.Hash{}) {
+			if prior, exists := seenHashes[hash]; exists {
+				return fmt.Errorf("reconciliation inspection reuses transaction %s for claims %q and %q", hash.Hex(), prior, report.ClaimID)
+			}
+			seenHashes[hash] = report.ClaimID
+		}
+		// Iter2617: an inspection error in a later report must be detected
+		// before committing an earlier report. Otherwise the result depends
+		// on iteration order and the operator receives a partially committed
+		// batch despite already having inconsistent RPC evidence.
+		if report.Err != nil {
+			return fmt.Errorf("reconciliation inspection for claim %q failed: %w", report.ClaimID, report.Err)
+		}
+	}
+	return nil
 }

@@ -84,11 +84,17 @@ func TestWatcher663ValidSignedJournalCanBeConfirmed(t *testing.T) {
 	if _, err := s.db.Exec(`UPDATE transactions SET tx_hash=? WHERE request_id='valid-663'`, hash.Hex()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,?,?,?,31337,'2026-01-01T00:00:00Z','2026-01-01T00:00:01Z')`, "valid-663", hash.Hex(), signed, 7, sender.Hex()); err != nil {
+	if _, err := s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,?,?,?,31337,'2026-01-01T00:00:00Z',NULL)`, "valid-663", hash.Hex(), signed, 7, sender.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ListPendingTransactions(context.Background(), 10); err == nil {
+		t.Fatal("unresolved signed journal exposed to legacy watcher")
+	}
+	if _, err := s.db.Exec(`UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, "2026-01-01T00:00:01Z", "valid-663"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.ListPendingTransactions(context.Background(), 10); err != nil {
-		t.Fatalf("valid signed evidence rejected: %v", err)
+		t.Fatalf("resolved signed evidence rejected: %v", err)
 	}
 	if err := s.ConfirmObservedTransaction642(context.Background(), "valid-663", hash, 100, 21000); err != nil {
 		t.Fatalf("valid signed receipt rejected: %v", err)

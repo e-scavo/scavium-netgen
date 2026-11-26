@@ -27,7 +27,7 @@ func TestWorker493ProductionGenericErrorRemainsSending(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "reconciliation") {
 		t.Fatalf("expected reconciliation stop, got %v", err)
 	}
-	if s.calls != 1 || len(q.failed) != 0 || len(q.acked) != 0 || len(q.claims) != 1 || preflights != 1 {
+	if s.calls != 1 || len(q.failed) != 0 || len(q.acked) != 0 || len(q.claims) != 1 || preflights != 2 {
 		t.Fatalf("unsafe production retry: calls=%d failed=%d acked=%d queued=%d preflights=%d", s.calls, len(q.failed), len(q.acked), len(q.claims), preflights)
 	}
 }
@@ -57,7 +57,7 @@ func TestWorker495ProductionHashSuccessAcknowledges(t *testing.T) {
 	if err := w.processBatch(context.Background()); err != nil {
 		t.Fatalf("healthy production payout failed: %v", err)
 	}
-	if s.calls != 1 || len(q.acked) != 1 || len(q.failed) != 0 || preflights != 2 {
+	if s.calls != 1 || len(q.acked) != 1 || len(q.failed) != 0 || preflights != 3 {
 		t.Fatalf("unexpected successful payout: calls=%d acked=%d failed=%d preflights=%d", s.calls, len(q.acked), len(q.failed), preflights)
 	}
 }

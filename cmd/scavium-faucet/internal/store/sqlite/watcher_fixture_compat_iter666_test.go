@@ -22,7 +22,10 @@ func TestWatcher666AuthenticSignedJournalSurvivesRestart(t *testing.T) {
 	if _, err := s.db.Exec(`UPDATE transactions SET tx_hash=? WHERE request_id=?`, hash.Hex(), "authentic-666"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,?,?,?,31337,'2026-01-01T00:00:00Z','2026-01-01T00:00:01Z')`, "authentic-666", hash.Hex(), signed, 7, sender.Hex()); err != nil {
+	if _, err := s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,?,?,?,31337,'2026-01-01T00:00:00Z',NULL)`, "authentic-666", hash.Hex(), signed, 7, sender.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`UPDATE signed_transaction_attempts SET resolved_at='2026-01-01T00:00:01Z' WHERE claim_id='authentic-666'`); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Close(); err != nil {

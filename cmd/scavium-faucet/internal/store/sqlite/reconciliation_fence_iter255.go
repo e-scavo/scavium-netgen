@@ -130,6 +130,17 @@ func (s *Store) acquireReconciliationFenceOnce1851(ctx context.Context, owner st
 	if err != nil || generation < 0 || generationType != "integer" || ownerType != "text" || expiryType != "text" || (existingOwner != "" && (generation == 0 || !validFenceInput(existingOwner, time.Second))) || (!validUnownedFence918(existingOwner, existingExpiry)) {
 		return nil, errors.New("corrupt reconciliation fence")
 	}
+	// Iter2695: the RPC barrier is durable and is not a timed lease. A
+	// crashed sender may have submitted its signed transaction; operator
+	// recovery must explicitly resolve this ambiguity before reconciliation
+	// can take exclusive ownership.
+	var inflight int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM broadcast_inflight`).Scan(&inflight); err != nil {
+		return nil, fmt.Errorf("inspect RPC in-flight barrier: %w", err)
+	}
+	if inflight != 0 {
+		return nil, errors.New("reconciliation blocked by durable RPC in-flight barrier")
+	}
 	if existingOwner != "" && oldExpiry.After(now) {
 		return nil, errors.New("reconciliation fence already held")
 	}

@@ -18,7 +18,7 @@ func TestWorker432RecoveryRecheckedEveryBatch(t *testing.T) {
 	cfg.BatchSize = 1
 	w := New(q, sender, cfg, nil).WithConfirmedRecovery422(func(context.Context) error {
 		calls++
-		if calls == 2 {
+		if calls == 3 {
 			return guardFailure
 		}
 		return nil
@@ -32,7 +32,7 @@ func TestWorker432RecoveryRecheckedEveryBatch(t *testing.T) {
 	if err := w.processBatch(context.Background()); !errors.Is(err, guardFailure) {
 		t.Fatalf("second batch: %v", err)
 	}
-	if calls != 2 || sender.calls != beforeSends || q.attempts != beforeReservations || len(q.claims) != 1 {
+	if calls != 3 || sender.calls != beforeSends || q.attempts != beforeReservations || len(q.claims) != 1 {
 		t.Fatalf("failed guard allowed second payout: calls=%d sends=%d reservations=%d claims=%d", calls, sender.calls, q.attempts, len(q.claims))
 	}
 }

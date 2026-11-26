@@ -10,9 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
 // The real sender writes through the production SQLite Store before entering
@@ -73,6 +75,8 @@ func TestSender944ChildSQLiteCrash(t *testing.T) {
 	sender.SetJournal(s)
 	sender.RequireDurableLiveSafety()
 	c := testClaim(claim)
+	c.TokenType = domain.TokenTypeNative
+	c.Address = common.HexToAddress("0x1234567890123456789012345678901234567890")
 	c.Address = common.HexToAddress("0x1234567890123456789012345678901234567890")
 	_, err = sender.Send(context.Background(), c)
 	fmt.Fprintf(os.Stderr, "unexpected sender return: %v\n", err)
@@ -83,6 +87,8 @@ func TestSender944ProductionSQLiteJournalCrashAndRecovery(t *testing.T) {
 	ctx := context.Background()
 	claim := "sender-crash-944"
 	c := testClaim(claim)
+	c.TokenType = domain.TokenTypeNative
+	c.Address = common.HexToAddress("0x1234567890123456789012345678901234567890")
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}

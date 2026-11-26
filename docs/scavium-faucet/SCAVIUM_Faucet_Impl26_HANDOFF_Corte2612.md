@@ -1,0 +1,2 @@
+# Handoff corte 2612
+Base aplicada por usuario 2404. ZIP acumulativo 2405-2612. Nuevo test de cancelación postcommit y auditoría append-only. PASS prueba nueva y regresiones 2610-2612 x3. Race/vet no concluidos (timeout). Sin cambios de producción. No aplicar todavía. SQLite integral y pruebas reales blockchain/wallet/fondos diferidas. Go 1.23.2, ZIP offline de 166 módulos. 82%/18% estimado histórico; 0/46 E2E.

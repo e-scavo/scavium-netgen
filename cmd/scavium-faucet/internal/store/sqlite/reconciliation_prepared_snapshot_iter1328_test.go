@@ -24,10 +24,10 @@ func TestRecoverySnapshotRejectsPreparationTimeDrift1328(t *testing.T) {
 		t.Fatalf("valid snapshot: %v", err)
 	}
 	changed := a.PreparedAt.Add(time.Second).UTC().Format(time.RFC3339Nano)
-	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET prepared_at=? WHERE claim_id=?`, changed, claim); err != nil {
-		t.Fatalf("alter timestamp: %v", err)
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET prepared_at=? WHERE claim_id=?`, changed, claim); err == nil {
+		t.Fatal("immutable journal accepted preparation timestamp mutation")
 	}
-	if err := s.validateExclusiveRecoverySnapshot336(ctx, attempts); err == nil {
-		t.Fatal("snapshot accepted modified signed preparation time")
+	if err := s.validateExclusiveRecoverySnapshot336(ctx, attempts); err != nil {
+		t.Fatalf("rejected mutation changed recovery snapshot: %v", err)
 	}
 }

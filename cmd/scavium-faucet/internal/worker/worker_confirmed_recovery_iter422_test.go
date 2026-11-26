@@ -16,15 +16,15 @@ func TestWorker422RecoveryOptInRunsBeforeReservation(t *testing.T) {
 	cfg.BatchSize = 1
 	w := New(q, sender, cfg, nil).WithConfirmedRecovery422(func(ctx context.Context) error {
 		called++
-		if q.attempts != 0 || sender.calls != 0 {
-			t.Fatal("recovery must precede reservation and broadcast")
+		if sender.calls != 0 || (called == 1 && q.attempts != 0) {
+			t.Fatal("recovery must precede broadcast and initial reservation")
 		}
 		return nil
 	})
 	if err := w.processBatch(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if called != 1 || sender.calls != 1 {
+	if called != 2 || sender.calls != 1 {
 		t.Fatalf("recovery=%d sends=%d", called, sender.calls)
 	}
 }

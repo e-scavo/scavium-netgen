@@ -38,8 +38,13 @@ func TestWatcher651UnresolvedSentJournalAcrossRestart(t *testing.T) {
 			if resolved {
 				resolvedAt = "2026-01-01T00:00:01Z"
 			}
-			if _, err = s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,?,?,?,31337,'2026-01-01T00:00:00Z',?)`, "second-651", hash.Hex(), signed, 7, sender.Hex(), resolvedAt); err != nil {
+			if _, err = s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES(?,?,?,?,?,31337,'2026-01-01T00:00:00Z')`, "second-651", hash.Hex(), signed, 7, sender.Hex()); err != nil {
 				t.Fatal(err)
+			}
+			if resolved {
+				if _, err = s.db.Exec(`UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id='second-651'`, resolvedAt); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if err = s.Close(); err != nil {
 				t.Fatal(err)

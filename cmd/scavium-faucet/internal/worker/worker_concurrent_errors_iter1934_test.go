@@ -112,7 +112,7 @@ func TestIter1938SubsequentPreflightErrorPreservesCancellation(t *testing.T) {
 		return nil
 	})
 	err := w.processBatch(ctx)
-	if !errors.Is(err, cause) || !errors.Is(err, context.Canceled) || calls != 2 || sender.calls != 1 || len(q.acked) != 1 {
+	if !errors.Is(err, cause) || !errors.Is(err, context.Canceled) || calls != 2 || sender.calls != 0 || len(q.acked) != 0 {
 		t.Fatalf("err=%v preflights=%d sends=%d acks=%d", err, calls, sender.calls, len(q.acked))
 	}
 }

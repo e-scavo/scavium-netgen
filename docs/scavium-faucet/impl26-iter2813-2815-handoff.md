@@ -1,0 +1,4 @@
+# Implementación 26 — corte 2815
+
+## Corte 2815 — iteraciones 2813–2815
+Base aplicada 2611; acumulativo 2611→2815 NO APLICAR. Se ejecutaron shards determinísticos SQLite 0–3 de 32: PASS (55+55+54+36=200 pruebas asignadas). Se corrigieron regresiones de pruebas antiguas de identidad inmutable, resolución histórica, payload vacío y pruebas de integridad terminal, respetando triggers de producción. Los casos focalizados corregidos PASS x3; go vet SQLite PASS. No se modificó código de producción ni se ejecutó blockchain real. Shards 4–31 pendientes, suite global no certificada. Estimación conservadora 82% implementado/18% pendiente; E2E formales 0/46. Prioridad: terminar shards restantes, corregir defectos reales, aceptación PX6.1 y módulos PX1.1/PX1.2/PX1.3; reservas v0 y finality/reorg transversal.

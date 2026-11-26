@@ -51,7 +51,7 @@ func TestWorker485RechecksThenProcessesRecoveredClaim(t *testing.T) {
 		t.Fatal(err)
 	}
 	// initial, post-repair, then the conservative check before the empty slot.
-	if calls != 3 || sender.calls != 1 || len(q.acked) != 1 {
+	if calls != 4 || sender.calls != 1 || len(q.acked) != 1 {
 		t.Fatalf("calls=%d sends=%d acked=%d", calls, sender.calls, len(q.acked))
 	}
 }

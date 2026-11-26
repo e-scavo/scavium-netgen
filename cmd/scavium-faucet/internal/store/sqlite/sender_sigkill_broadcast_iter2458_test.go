@@ -12,9 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
 // Iter2458: terminate a real OS process after the durable signed journal has
@@ -51,6 +53,8 @@ func TestSender2458BroadcastCrashChild(t *testing.T) {
 	sender.SetJournal(s)
 	sender.RequireDurableLiveSafety()
 	c := testClaim(claim)
+	c.TokenType = domain.TokenTypeNative
+	c.Address = common.HexToAddress("0x1234567890123456789012345678901234567890")
 	c.Address = common.HexToAddress("0x1234567890123456789012345678901234567890")
 	_, err = sender.Send(context.Background(), c)
 	t.Fatalf("unexpected return from crash checkpoint: %v", err)
@@ -68,6 +72,8 @@ func TestSender2458SIGKILLDuringBroadcastRecovery(t *testing.T) {
 	ctx := context.Background()
 	claim := "sender-2458"
 	c := testClaim(claim)
+	c.TokenType = domain.TokenTypeNative
+	c.Address = common.HexToAddress("0x1234567890123456789012345678901234567890")
 	if _, err = s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}

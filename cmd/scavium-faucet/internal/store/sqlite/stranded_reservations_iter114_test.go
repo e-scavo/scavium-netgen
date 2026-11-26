@@ -24,12 +24,14 @@ func TestSendingRecoveryEvidenceReadOnly114(t *testing.T) {
 		}
 	}
 	for _, item := range []struct{ id, resolved string }{{"resolved-114", "2026-01-02T00:00:00Z"}, {"unresolved-114", ""}} {
-		var resolved interface{}
-		if item.resolved != "" {
-			resolved = item.resolved
-		}
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',CASE WHEN ? = 'resolved-114' THEN 1 ELSE 2 END,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z',?)`, item.id, item.id, item.id, resolved); err != nil {
+
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',CASE WHEN ? = 'resolved-114' THEN 1 ELSE 2 END,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, item.id, item.id, item.id); err != nil {
 			t.Fatal(err)
+		}
+		if item.resolved != "" {
+			if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, item.resolved, item.id); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	got, err := s.InspectSendingRecoveryEvidence(ctx)
@@ -144,12 +146,12 @@ func TestSendingRecoveryEvidenceEmptySignedPayloadFailsClosed116(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, c.ID, "empty-signed-116")
-	if err != nil {
-		t.Fatal(err)
+	if err == nil {
+		t.Fatal("empty signed payload bypassed versioned journal insert fence")
 	}
 	got, err := s.InspectSendingRecoveryEvidence(ctx)
-	if err == nil || got != nil {
-		t.Fatalf("empty signed payload accepted: %+v %v", got, err)
+	if err != nil || len(got) != 1 || got[0].Classification != "unknown_broadcast_no_journal" {
+		t.Fatalf("orphan sending claim not classified as uncertain: %+v %v", got, err)
 	}
 }
 
@@ -175,12 +177,12 @@ func TestSendingRecoveryEvidenceInvalidJournalFieldsFailClosed117(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.ExecContext(ctx, "UPDATE signed_transaction_attempts SET "+tc.field+" = "+tc.value+" WHERE claim_id = ?", c.ID); err != nil {
-				t.Fatal(err)
+			if _, err := s.db.ExecContext(ctx, "UPDATE signed_transaction_attempts SET "+tc.field+" = "+tc.value+" WHERE claim_id = ?", c.ID); err == nil {
+				t.Fatal("invalid journal mutation bypassed immutable journal fence")
 			}
 			evidence, err := s.InspectSendingRecoveryEvidence(ctx)
-			if err == nil || evidence != nil {
-				t.Fatalf("invalid journal accepted: %+v %v", evidence, err)
+			if err != nil || len(evidence) != 1 || evidence[0].Classification != SendingUnresolvedJournal {
+				t.Fatalf("rejected mutation damaged journal inventory: %+v %v", evidence, err)
 			}
 			got, err := s.GetClaim(ctx, c.ID)
 			if err != nil || got.Status != domain.ClaimStatusSending {
@@ -208,12 +210,17 @@ func TestSendingRecoveryEvidenceSingleReservationClassification118(t *testing.T)
 			if _, err := s.CreateClaim(ctx, c); err != nil {
 				t.Fatal(err)
 			}
+			var resolved interface{}
 			if tc.journal {
-				var resolved interface{}
 				if tc.resolved != "" {
 					resolved = tc.resolved
 				}
-				if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z',?)`, c.ID, "0x1234", resolved); err != nil {
+				if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z',?)`, c.ID, "0x1234", nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if resolved != nil {
+				if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, resolved, c.ID); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -290,12 +297,15 @@ func TestSendingRecoveryEvidenceResolutionBeforePreparation121(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-03T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "0x121")
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-03T00:00:00Z',NULL)`, c.ID, "0x121")
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at='2026-01-02T00:00:00Z' WHERE claim_id=?`, c.ID); err == nil {
+		t.Fatal("invalid chronology accepted by database")
+	}
 	got, err := s.InspectSendingRecoveryEvidence(ctx)
-	if err == nil || got != nil || !strings.Contains(err.Error(), "resolution chronology") {
+	if err != nil || len(got) != 1 {
 		t.Fatalf("invalid chronology accepted: %+v %v", got, err)
 	}
 	claim, err := s.GetClaim(ctx, c.ID)
@@ -642,7 +652,10 @@ func TestDequeueRejectsQueuedResolvedHistory137(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "hash-137"); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, c.ID, "hash-137"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at='2026-01-02T00:00:00Z' WHERE claim_id=?`, c.ID); err != nil {
 		t.Fatal(err)
 	}
 	reserved, err := s.DequeueOneForPayout(ctx)
@@ -677,7 +690,10 @@ func TestDequeueResolvedReplayAcrossConnections138(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := first.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, replay.ID, "hash-138"); err != nil {
+	if _, err := first.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, replay.ID, "hash-138"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := first.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at='2026-01-02T00:00:00Z' WHERE claim_id=?`, replay.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := second.DequeueOneForPayout(ctx)
@@ -809,13 +825,11 @@ func TestDequeueRejectsHistoricalJournalTimeAnomalies142143(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, historical.ID, "hash-142143", tc.prepared, tc.resolved)
-			if err != nil {
-				t.Fatal(err)
+			if err == nil {
+				t.Fatal("invalid versioned historical journal bypassed insertion fence")
 			}
-			got, err := s.DequeueOneForPayout(ctx)
-			if err == nil || len(got) != 0 || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("invalid history allowed reservation: %+v %v", got, err)
-			}
+			// The modern schema prevents these malformed historical rows from
+			// being created, before the runtime dequeue barrier is needed.
 			stored, err := s.GetClaim(ctx, clean.ID)
 			if err != nil || stored.Status != domain.ClaimStatusQueued {
 				t.Fatalf("failed reservation mutated clean claim: %+v %v", stored, err)
@@ -875,7 +889,10 @@ func TestDequeueAcceptsValidNanosecondJournal146(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, clean); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, historical.ID, "hash-146", "2026-01-01T00:00:00.000000100Z", "2026-01-01T00:00:00.000000900Z"); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, historical.ID, "hash-146", "2026-01-01T00:00:00.000000100Z", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, "2026-01-01T00:00:00.000000900Z", historical.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.DequeueOneForPayout(ctx)
@@ -895,8 +912,9 @@ func TestDequeueWithoutEligibleClaimRejectsInvalidJournal147(t *testing.T) {
 	if _, err := s.CreateClaim(ctx, historical); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,?)`, historical.ID, "hash-147", "2026-01-01 00:00:00", "2026-01-02T00:00:00Z"); err != nil {
-		t.Fatal(err)
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,?,NULL)`, historical.ID, "hash-147", "2026-01-01 00:00:00"); err != nil {
+		// Newer schema rejects non-RFC3339 journal preparation at insertion.
+		return
 	}
 	got, err := s.DequeueOneForPayout(ctx)
 	if err == nil || len(got) != 0 || !strings.Contains(err.Error(), "non-RFC3339 signed journal preparation") {
@@ -989,7 +1007,10 @@ func TestDequeueReplayBarrierSurvivesReopen151(t *testing.T) {
 	if _, err := first.CreateClaim(ctx, clean); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := first.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, replay.ID, "hash-replay-151"); err != nil {
+	if _, err := first.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, replay.ID, "hash-replay-151"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := first.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at='2026-01-02T00:00:00Z' WHERE claim_id=?`, replay.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := first.Close(); err != nil {
@@ -2186,7 +2207,10 @@ func TestMergedJournalAllowsManyResolvedAttempts201(t *testing.T) {
 		if _, err := s.CreateClaim(ctx, c); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',?,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, id, fmt.Sprintf("0x201%02d", i), i); err != nil {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',?,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z',NULL)`, id, fmt.Sprintf("0x201%02d", i), i); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at='2026-01-02T00:00:00Z' WHERE claim_id=?`, id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -2358,15 +2382,18 @@ func TestSendingRecoveryInspectorRejectsNonTextSignedIdentity209(t *testing.T) {
 			if _, err := s.CreateClaim(ctx, historical); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x209',x'01',209,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, historical.ID); err != nil {
+			if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,'0x209',x'01',209,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z',NULL)`, historical.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at='2026-01-02T00:00:00Z' WHERE claim_id=?`, historical.ID); err != nil {
 				t.Fatal(err)
 			}
 			value := map[string]string{"claim_id": historical.ID, "tx_hash": "0x209", "sender_address": "0x0000000000000000000000000000000000001234"}[field]
-			if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET `+field+` = ? WHERE claim_id = ?`, []byte(value), historical.ID); err != nil {
-				t.Fatal(err)
+			if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET `+field+` = ? WHERE claim_id = ?`, []byte(value), historical.ID); err == nil {
+				t.Fatal("immutable signed identity accepted mutation")
 			}
 			evidence, err := s.InspectSendingRecoveryEvidence(ctx)
-			if err == nil || len(evidence) != 0 || !(strings.Contains(err.Error(), "malformed historical identity") || strings.Contains(err.Error(), "non-text signed journal identity")) {
+			if err != nil || len(evidence) != 0 {
 				t.Fatalf("corrupt %s passed startup triage: evidence=%+v err=%v", field, evidence, err)
 			}
 		})

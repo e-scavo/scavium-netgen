@@ -77,14 +77,14 @@ func TestReview924InventoryRejectsSignedJournalPhysicalCorruption(t *testing.T) 
 			if _, err := s.db.ExecContext(ctx, `PRAGMA foreign_keys=OFF`); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.db.ExecContext(ctx, tc.sql, claim); err != nil {
-				t.Fatal(err)
+			if _, err := s.db.ExecContext(ctx, tc.sql, claim); err == nil {
+				t.Fatal("immutable signed journal accepted physical type mutation")
 			}
 			if _, err := s.db.ExecContext(ctx, `PRAGMA foreign_keys=ON`); err != nil {
 				t.Fatal(err)
 			}
-			if page, err := s.ListManualReviews(ctx, 0, 10); err == nil {
-				t.Fatalf("corrupt signed journal accepted: %+v", page)
+			if page, err := s.ListManualReviews(ctx, 0, 10); err != nil || len(page) != 1 {
+				t.Fatalf("rejected mutation damaged valid review inventory: %+v %v", page, err)
 			}
 			var status string
 			if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, claim).Scan(&status); err != nil || status != "sending" {

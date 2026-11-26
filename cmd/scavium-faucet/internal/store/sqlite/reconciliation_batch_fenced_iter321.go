@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -101,17 +102,14 @@ func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Co
 	if err := s.validateExclusiveRecoverySnapshot336(ctx, attempts); err != nil {
 		return result, fmt.Errorf("fenced recovery preflight: %w", err)
 	}
-	seen := make(map[string]struct{}, len(attempts))
-	resolvedProofs := make(map[string]int64, len(attempts))
-	for _, attempt := range attempts {
-		if attempt.ClaimID == "" {
-			return result, errors.New("empty claim identity in signed journal")
-		}
-		if _, duplicate := seen[attempt.ClaimID]; duplicate {
-			return result, fmt.Errorf("duplicate signed journal claim %q", attempt.ClaimID)
-		}
-		seen[attempt.ClaimID] = struct{}{}
+	// Iter2629: validate the complete journal identity set before any RPC.
+	// A corrupted historical snapshot may contain two claims sharing the same
+	// EVM transaction or sender/chain nonce. Resolving either one would make
+	// attribution ambiguous; no partial batch confirmations are authorized.
+	if err := validateRecoverySnapshotIdentity2629(attempts); err != nil {
+		return result, err
 	}
+	resolvedProofs := make(map[string]int64, len(attempts))
 	for _, attempt := range attempts {
 		// Iter2178: a cancelled batch must not invoke an external token
 		// provider, even after a valid initial snapshot.
@@ -744,6 +742,44 @@ func validateProofReadCompletion2411(ctx context.Context, token ReconciliationFe
 	}
 	if token.ExpiresAt.IsZero() || !token.ExpiresAt.After(now) {
 		return errors.New("confirmation proof fence expired after read")
+	}
+	return nil
+}
+
+// validateRecoverySnapshotIdentity2629 is a pure pre-RPC authorization gate.
+// It intentionally does not change the historical journal reader contract.
+func validateRecoverySnapshotIdentity2629(attempts []UnresolvedSignedAttempt) error {
+	claims := make(map[string]struct{}, len(attempts))
+	hashes := make(map[common.Hash]string, len(attempts))
+	type nonceIdentity struct {
+		chain  int64
+		sender common.Address
+		nonce  uint64
+	}
+	nonces := make(map[nonceIdentity]string, len(attempts))
+	for _, attempt := range attempts {
+		if strings.TrimSpace(attempt.ClaimID) == "" {
+			return errors.New("empty claim identity in signed journal")
+		}
+		if _, exists := claims[attempt.ClaimID]; exists {
+			return fmt.Errorf("duplicate signed journal claim %q", attempt.ClaimID)
+		}
+		claims[attempt.ClaimID] = struct{}{}
+		if attempt.Hash == (common.Hash{}) {
+			return fmt.Errorf("empty signed transaction hash for claim %q", attempt.ClaimID)
+		}
+		if owner, exists := hashes[attempt.Hash]; exists {
+			return fmt.Errorf("duplicate signed transaction hash for claims %q and %q", owner, attempt.ClaimID)
+		}
+		hashes[attempt.Hash] = attempt.ClaimID
+		if attempt.ChainID <= 0 || attempt.Sender == (common.Address{}) {
+			return fmt.Errorf("invalid signed sender or chain for claim %q", attempt.ClaimID)
+		}
+		identity := nonceIdentity{attempt.ChainID, attempt.Sender, attempt.Nonce}
+		if owner, exists := nonces[identity]; exists {
+			return fmt.Errorf("duplicate signed nonce for claims %q and %q", owner, attempt.ClaimID)
+		}
+		nonces[identity] = attempt.ClaimID
 	}
 	return nil
 }

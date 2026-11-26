@@ -2,10 +2,8 @@ package sqlite
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"errors"
-	"github.com/ethereum/go-ethereum"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"math/big"
 	"os"
 	"os/exec"
@@ -14,6 +12,10 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 
 	"github.com/ethereum/go-ethereum/core/types"
 )
@@ -50,7 +52,7 @@ func TestCampaign1186ChildRecoverSignedJournal(t *testing.T) {
 		}
 	}
 	header := &types.Header{Number: big.NewInt(100)}
-	rpc := &reconciliationRPC86{chainID: 31337, height: 101, header: header, receipt: &types.Receipt{TxHash: tx.Hash(), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}}
+	rpc := &reconciliationRPC86{chainID: 31337, height: 101, header: header, receipt: &types.Receipt{TxHash: tx.Hash(), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 65000}}
 	if os.Getenv("SCAVIUM_1186_MODE") == "pending" {
 		rpc.height = 100
 		rpc.receiptErr = ethereum.NotFound
@@ -128,7 +130,7 @@ func TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess(t *testing.T) {
 	}
 	defer second.Close()
 	ctx := context.Background()
-	tokenID, _, owner := setupActivationToken(t, first)
+	tokenID, tokenContract, owner := setupActivationToken(t, first)
 	now := time.Now().UTC()
 	campaign := domain.Campaign{ID: "campaign1186", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, CreatedAt: now, UpdatedAt: now}
 	if _, err := first.CreateCampaign(ctx, campaign); err != nil {
@@ -137,6 +139,10 @@ func TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess(t *testing.T) {
 	makeClaim := func(id string) domain.Claim {
 		c := testClaim(id)
 		c.TokenID = tokenID
+		c.TokenType = domain.TokenTypeERC20
+		c.TokenAddress = tokenContract
+		c.TokenSymbol = "EXM"
+		c.TokenDecimals = 18
 		c.CampaignID = campaign.ID
 		c.AmountWei = big.NewInt(100)
 		return c
@@ -192,7 +198,7 @@ func TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signed := signedReconciliationTestTx(t, key)
+	signed := signedCampaign2809ERC20Tx(t, key, tokenContract, reserved[0].Address, reserved[0].AmountWei)
 	payload, err := signed.MarshalBinary()
 	if err != nil {
 		t.Fatal(err)
@@ -220,7 +226,7 @@ func TestCampaign1187PendingProcessThenConfirmedProcess(t *testing.T) {
 	}
 	defer second.Close()
 	ctx := context.Background()
-	tokenID, _, owner := setupActivationToken(t, first)
+	tokenID, tokenContract, owner := setupActivationToken(t, first)
 	now := time.Now().UTC()
 	campaign := domain.Campaign{ID: "campaign1187", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, CreatedAt: now, UpdatedAt: now}
 	if _, err := first.CreateCampaign(ctx, campaign); err != nil {
@@ -229,6 +235,10 @@ func TestCampaign1187PendingProcessThenConfirmedProcess(t *testing.T) {
 	makeClaim := func(id string) domain.Claim {
 		c := testClaim(id)
 		c.TokenID = tokenID
+		c.TokenType = domain.TokenTypeERC20
+		c.TokenAddress = tokenContract
+		c.TokenSymbol = "EXM"
+		c.TokenDecimals = 18
 		c.CampaignID = campaign.ID
 		c.AmountWei = big.NewInt(100)
 		return c
@@ -284,7 +294,7 @@ func TestCampaign1187PendingProcessThenConfirmedProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signed := signedReconciliationTestTx(t, key)
+	signed := signedCampaign2809ERC20Tx(t, key, tokenContract, reserved[0].Address, reserved[0].AmountWei)
 	payload, err := signed.MarshalBinary()
 	if err != nil {
 		t.Fatal(err)
@@ -380,4 +390,20 @@ func killCampaign1189Child(t *testing.T, s *Store, path, claimID string) {
 	if err != nil || string(claim.Status) == "confirmed" {
 		t.Fatalf("killed worker confirmed claim: %+v %v", claim, err)
 	}
+}
+
+// signedCampaign2809ERC20Tx signs the exact economic reservation rather than
+// reusing the historical native-transfer fixture for an ERC20 claim.
+func signedCampaign2809ERC20Tx(t *testing.T, key *ecdsa.PrivateKey, contract, recipient common.Address, amount *big.Int) *types.Transaction {
+	t.Helper()
+	data := make([]byte, 68)
+	copy(data[:4], []byte{0xa9, 0x05, 0x9c, 0xbb})
+	copy(data[16:36], recipient.Bytes())
+	amount.FillBytes(data[36:68])
+	raw := types.NewTx(&types.LegacyTx{Nonce: 7, GasPrice: big.NewInt(1), Gas: 90000, To: &contract, Value: big.NewInt(0), Data: data})
+	signed, err := types.SignTx(raw, types.NewEIP155Signer(big.NewInt(31337)), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return signed
 }

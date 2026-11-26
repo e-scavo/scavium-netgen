@@ -24,6 +24,17 @@ type ConfirmedRecoveryPreflightConfig422 struct {
 // while the reconciliation fence is held. An inconsistent journal must not be
 // modified by a reconciliation pass before the operator sees the anomaly.
 func (s *Store) inspectRecoveryPreflightInventory424(ctx context.Context) error {
+	// Iter2804: direct operator reconciliation must not race a durable
+	// broadcast RPC window. App startup releases a stranded marker only
+	// after canonical chain evidence; the store-level API must enforce the
+	// same fail-closed boundary rather than relying on its caller.
+	barrier, barrierErr := s.HasDurableBroadcastBarrier2770(ctx)
+	if barrierErr != nil {
+		return fmt.Errorf("recovery RPC barrier inspection: %w", barrierErr)
+	}
+	if barrier {
+		return errors.New("recovery blocked by durable RPC broadcast barrier: canonical release required")
+	}
 	var remaining int
 	inventory, err := s.inspectSendingRecoveryEvidenceWithCount886(ctx, &remaining)
 	if err != nil {

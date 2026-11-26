@@ -9091,3 +9091,947 @@ Base: incremental acumulativo 2608 (overlay desde 2404). No aplicar hasta cierre
 ## Pendientes
 Circuito RPC-journal-ACK integral, carreras adicionales de fence y renovación, versión histórica 0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1, 46 contratos E2E. Estimación conservadora 82% implementado / 18% pendiente; 0/46 certificados.
 
+
+## Iter2612 — cancelación posterior a Commit de reconciliación
+- Nueva prueba `reconciliation_postcommit_iter2612_test.go`: cancelación contextual en checkpoint postcommit; se verifica prueba durable, journal resuelto, rechazo de replay y ausencia de broadcast.
+- `go test .../sqlite -run '^TestVersionedReconciliation2612CanceledAfterCommit$' -count=1`: PASS.
+- Regresiones 2610–2612, `-count=3`: PASS.
+- `-race` focalizado y `go vet` lanzados en comando secuencial, pero agotaron el límite de ejecución: NO certificados.
+- No hubo modificación de producción; no ejecutar suite SQLite integral ni blockchain/Wallet/fondos reales. Contratos E2E: 0/46; estimación histórica 82%/18%.
+
+## Corte 2615 — recuperación tras cancelación y cambio de fence
+- Iter2613: test postcommit con reapertura, traspaso de fence, rechazo de replay y prueba durable única; PASS. Expectativa de estado del fixture corregida de `sent` a `confirmed` tras observar fallo real de prueba.
+- Iter2614: test precommit con rollback y recuperación por sucesor en conexión reabierta; propietario obsoleto y replay rechazados; PASS.
+- Iter2615: regresiones 2610–2614 cinco repeticiones PASS; race 2612–2614 dos repeticiones PASS; go vet SQLite PASS. Sin cambios de producción.
+- SQLite integral y pruebas reales blockchain/Wallet/fondos diferidas. 0/46 E2E certificados; estimación histórica 82%/18%, no recalibrada. No aplicar todavía.
+
+## Corte 2618 — preflight de reportes de reconciliacion (append-only)
+Iter2616-2617: guardias de produccion en reconciliador no-fenced para identidades de claim duplicadas/vacias y errores RPC de inspeccion ya presentes en snapshot. El rechazo ocurre antes de cualquier commit del lote. No asegura atomicidad entre commits futuros. Iter2618: tests focalizados tres repeticiones PASS y go vet PASS; race externo timeout, no certificado. 82%/18% historico, 0/46 E2E. Suites integrales y pruebas reales diferidas. No aplicar aun.
+
+## Iter2619 - 2026-11-25
+Preflight de reconciliacion detecta hash no vacio compartido entre claims diferentes antes de cualquier Commit. Regresiones unitarias PASS. No certificado multiproceso ni -race/vet en esta iteracion. Mantener 82%/18% historico, 0/46 E2E.
+
+## Corte 2621 - evidencia terminal anticipada (append-only)
+Iter2620: correccion de produccion en `signed_reconciliation_orchestrator_iter84.go` para rechazar evidencia terminal incompleta de cualquier claim antes del primer Commit. Iter2621: pruebas adversariales de orden del lote y pendientes no finales. Se corrigio fixture inicialmente incompatible con la unicidad de hash 2619. Pruebas focalizadas cinco repeticiones PASS, race dos repeticiones PASS, go vet SQLite PASS. No suite SQLite integral ni pruebas reales blockchain/Wallet/fondos. Cierre RPC->journal->ACK multiproceso y version 0 pendientes; 82%/18% historico, 0/46 contratos E2E. No aplicar aun.
+# PhaseX Implementacion 26 - Iteraciones 2622-2623
+
+Base: incremental acumulativo 2405-2621. Entrega acumulativa 2405-2623.
+
+## 2622 - Guard de consistencia de recibos
+En `signed_reconciliation_orchestrator_iter84.go`, el preflight de todo el lote rechaza `Confirmed` con recibo ausente, `Reverted` simultaneo, o `ReceiptStatus` distinto de exitoso; y rechaza `Reverted` con recibo ausente, `Confirmed` simultaneo o estado distinto de fallido. La barrera ocurre antes de la primera confirmacion SQLite.
+
+## 2623 - Compatibilidad de evidencia no final
+Regresiones de orden de reportes, recibos revertidos validos, inmaduros y ausentes. Los recibos no finales siguen sin autorizar retransmision.
+
+## Validaciones locales
+Go 1.23.2, dependencias offline; `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestReconciliation262[0123]' -count=5 -timeout 90s`: PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite`: PASS. No se ejecutaron suites generales ni pruebas blockchain/wallet/fondos.
+
+## Estado
+Estimacion historica 82% implementado / 18% pendiente, 0/46 contratos E2E formalmente certificados. Pendientes: RPC-journal-ACK multiproceso integral, reservas historicas version 0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y validaciones integrales a cargo del usuario al aplicar. No aplicar aun.
+
+## Corte 2625 (continuidad 2623, iteraciones 2624-2625)
+
+- Iter2624: `signed_reconciliation_orchestrator_iter84.go` rechaza estados de recibo EVM desconocidos (fuera de 0/1) cuando `ReceiptFound=true`, antes del primer commit del lote. Un RPC corrupto no debe convertir evidencia malformada en un estado pendiente normal.
+- Iter2625: regresiones de compatibilidad para estados conocidos, recibos inmaduros, revertidos y ausentes; archivo `reconciliation_terminal_consistency_iter2622_test.go` extendido.
+- Pruebas puntuales: `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestReconciliation262[2345]' -count=2 -timeout 90s` PASS con Go 1.23.2 y cache offline; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS.
+- No se ejecutaron suites generales ni pruebas blockchain/wallet/fondos. No se afirma cierre RPC-journal-ACK multiproceso, legado version 0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 ni certificacion 46 E2E. Estimacion historica 82%/18%; 0/46 certificados. NO aplicar todavia.
+
+## Corte 2628 (continuidad 2625, iteraciones 2626-2628)
+
+- Iter2626: `PrepareSignedTransaction` rechaza una reserva `sending` inexistente antes de evaluar la version; `sql.ErrNoRows` no es una reserva historica version 0. La escritura del journal continua requiriendo una reserva valida.
+- Iter2627: defensa explicita frente a versiones distintas de 0 y 1. La version 0 conserva su contrato historico; solo la version 1 exige la validacion economica canonica de transaccion firmada. La base de datos ya cuenta con restricciones propias, y esta validacion es una barrera adicional.
+- Iter2628: prueba `TestPrepareSigned2626MissingReservationAndLegacyCompatibility`: ausencia de reserva no escribe journal; reserva historica version 0 puede preparar transaccion sin reinterpretacion economica. Regresiones focalizadas de version y SIGKILL: PASS en tres repeticiones; `-race` focalizado PASS; `go vet` SQLite PASS con Go 1.23.2 y cache offline.
+- No se ejecutaron suites generales, blockchain, wallet ni fondos. No se afirma cierre multiproceso RPC-journal-ACK, finality/reorg, ni politica integral del legado. Estimacion historica conservadora: 82% implementado, 18% pendiente, 0/46 E2E formalmente certificados. NO aplicar aun.
+
+## Corte 2631 - identidad de snapshot en reconciliacion fenced
+- Iter2629: validacion pre-RPC de unicidad de claim, hash y nonce por sender/cadena; rechaza hash cero y sender/cadena invalidos.
+- Iter2630: prueba de independencia de nonce entre cadenas y emisores.
+- Iter2631: pruebas focalizadas -count=3 PASS; go vet SQLite PASS. Suites generales diferidas. No se acredita certificacion E2E.
+- Estado conservador: 82% implementado, 18% pendiente, 0/46 contratos E2E certificados. No aplicar aun.
+
+## Corte 2633 - validacion de identidad de claim (append-only)
+- Iter2632: las rutas fenced y no-fenced de reconciliacion rechazan identificadores de claim compuestos solo por espacios en blanco, antes de RPC/commit respectivamente. Cambios en `reconciliation_batch_fenced_iter321.go` y `signed_reconciliation_orchestrator_iter84.go`.
+- Iter2633: regresiones puntuales en tests 2616 y 2629; tres repeticiones PASS y `go vet` SQLite PASS, Go 1.23.2 offline. No se ejecutaron suites generales ni pruebas reales.
+- Sin cierre integral RPC-journal-ACK multiproceso; 82%/18% estimacion historica, 0/46 E2E formalmente certificados. No aplicar todavia.
+
+## Corte 2635 - validacion de identidad en worker (append-only)
+- Iter2634: worker rechaza IDs de claim vacios o whitespace-only antes de Send, conservando la reserva para investigacion sin ACK/Fail. Prueba TestWorker2634WhitespaceIdentityNeverBroadcasts.
+- Iter2635: releaseCanceledReservation rechaza IDs whitespace-only antes de invocar cualquier adaptador de liberacion. Prueba TestWorker2635CanceledWhitespaceIdentityCannotRelease.
+- Validacion puntual Go 1.23.2 con cache offline: go test worker -run TestWorker263[45]|TestWorker2505|TestWorkerProcessesBatch -count=3 PASS; go vet worker PASS. Sin suites generales.
+- Pendientes sin cierre: RPC-journal-ACK multiproceso, politica historica version 0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y 46 contratos E2E. Estimacion historica 82%/18%. No aplicar aun.
+
+## Corte 2636–2637 — preservación de reservas con evidencia de transacción
+- Base acumulativa: 2405–2635.
+- 2636: en rutas de error de reserva y respuesta de cardinalidad incorrecta del worker, una reserva con `Transaction != nil` deja de tratarse como lease no enviado: se preserva y se exige reconciliación. Prueba focalizada PASS.
+- 2637: en cancelación tras una reserva única con `Transaction != nil`, se conserva la evidencia, no se libera la reserva, se mantiene `context.Canceled` y se exige reconciliación. Prueba focalizada PASS.
+- `go test` focalizado tres repeticiones PASS; `go vet` worker PASS. Suites generales diferidas por acuerdo.
+- Sin certificación E2E ni cierre global. Estimación histórica 82% / 18%.
+
+## Corte 2638-2639 — preescaneo de evidencia firmada en respuestas malformadas
+- Base: ZIP acumulativo 2405-2637.
+- 2638: worker preescanea todas las identidades con transaccion en las rutas de limpieza de reservas malformadas; evita liberar un ID cuya copia sin transaccion preceda a una copia firmada.
+- 2639: regresion adversarial en cuatro combinaciones, verificaciones focalizadas 2 y 3 repeticiones PASS, go vet worker PASS.
+- Suites generales y pruebas reales diferidas. Sin cierre integral RPC/journal/ACK. Avance historico 82/18, E2E 0/46.
+
+
+## Corte 2641 — worker: snapshots económicos incompatibles
+
+# SCAVIUM Faucet — Implementación 26 — Corte 2641
+
+## Base y alcance
+Base real: ZIP acumulativo 2405–2639. Se realizaron dos iteraciones nuevas (2640, 2641) en el worker. Se conserva el repositorio completo y el historial previo; el ZIP siguiente es acumulativo.
+
+## 2640 — snapshots económicos contradictorios
+En las respuestas malformadas de reserva, `signedReservationIDs2638` ahora protege también identidades repetidas cuyos snapshots discrepan en destinatario, token, decimales o cantidad. Antes, una identidad sin `Transaction` podía liberarse aunque sus dos snapshots describieran pagos diferentes. Se preserva para reconciliación, sin broadcast ni ACK.
+
+## 2641 — regresión adversarial
+Se agregaron casos de orden inverso, error de adaptador y batch inválido, más discrepancias de destinatario, token ID y dirección de token. Se mantiene liberación de una reserva diferente y claramente no enviada.
+
+## Verificaciones reales
+- Go 1.23.2, dependencias offline: `go test ./cmd/scavium-faucet/internal/worker -run 'TestWorker(2640|2638)' -count=2 -timeout 90s`: PASS.
+- `go test ./cmd/scavium-faucet/internal/worker -run 'TestWorker(2636|2637|2638|2640|2641)' -count=3 -timeout 90s`: PASS.
+- `go vet ./cmd/scavium-faucet/internal/worker`: PASS.
+- No se ejecutaron suites generales ni pruebas reales de blockchain/Wallet.
+
+## Pendientes y decisión
+El circuito RPC → journal → ACK multiproceso integral continúa abierto. También permanecen la política de reservas históricas versión 0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y certificación formal E2E 0/46. Estimación histórica conservadora: 82% implementado / 18% pendiente; no se incrementa por estos cambios acotados. No aplicar todavía este ZIP; seguir acumulando hasta cierre funcional amplio. Las suites generales se ejecutarán en el entorno local del usuario cuando se acuerde aplicar.
+
+## Próxima tarea
+Abordar una prueba integrada y correcciones reales del ciclo multiproceso entre firma durable, RPC, journal y ACK, incluyendo caída de proceso y recuperación sin retransmisión. Evitar prolongar únicamente validaciones de entrada.
+
+
+## Corte 2642–2644 — revalidación canónica posterior a reserva (append-only)
+- Base real: ZIP acumulativo 2405–2641. Cambios funcionales en `cmd/scavium-faucet/internal/worker/worker.go`.
+- 2642: nueva revalidación de `confirmedRecovery` tras `Dequeue` y antes de `Sender.Send` para reducir la ventana TOCTOU entre preflight y reserva. Fallo conserva reserva para reconciliación, sin `Fail`, `Ack` ni retransmisión.
+- 2643: prueba positiva del orden de comprobaciones; se actualizaron expectativas de tests históricos 422, 432, 479 y 485, que suponían una única comprobación por reserva. Primera ampliación focalizada detectó fallos en esas expectativas; después de actualizar, regresiones PASS.
+- 2644: cancelación provocada durante la revalidación posterior a reserva; sin emisión, ACK ni liberación automática.
+- Validación puntual real: Go 1.23.2 offline, pruebas seleccionadas del worker 3 repeticiones PASS; `go vet` del worker PASS. No se ejecutaron suites generales.
+- Limitación: la comprobación RPC no es atómica con el envío y no sustituye fencing durable multiproceso. Siguen abiertos cierre RPC-journal-ACK, política v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y E2E 0/46. Estimación histórica 82%/18%. No aplicar todavía; suites generales en entorno local del usuario.
+
+## Corte 2645–2646 — protección de snapshots de reserva (append-only)
+- Base: ZIP acumulativo 2405–2644.
+- 2645: `signedReservationIDs2638` preserva también reservas repetidas con `TokenSymbol` o `Status` contradictorios. En un lote malformado, estos snapshots no autorizan liberación/requeue; requieren reconciliación.
+- 2646: regresiones con ambos órdenes de snapshots, error de adaptador y lote inválido, verificando que solo se libera la reserva independiente sin evidencia contradictoria.
+- Validación puntual: Go 1.23.2 y módulos offline, `go test ./cmd/scavium-faucet/internal/worker -run 'TestWorker(2638|2640|2641|2646)' -count=3 -timeout 60s`: PASS; `go vet ./cmd/scavium-faucet/internal/worker`: PASS.
+- Limitación: no se ha cerrado el circuito multiproceso RPC → journal → ACK. Continúan pendientes política v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y certificación E2E 0/46. Estimación histórica 82%/18%; no aplicar todavía. Suites generales reservadas al entorno local del usuario.
+
+
+---
+
+# SCAVIUM Faucet Impl26 — corte 2649 (acumulativo 2405–2649)
+
+Base: ZIP acumulativo 2405–2646 proporcionado en esta conversación. No aplicado por el usuario.
+
+## Iteraciones efectivas
+- 2647: guard de producción para reservas post-envío/terminales (`sent`, `confirmed`, `failed`, `rejected`) antes de Send; fail-closed sin ACK ni Fail.
+- 2648: la cancelación tras Dequeue también preserva dichas reservas para reconciliación, sin ReleaseUnsentClaim.
+- 2649: compatibilidad probada para estados activos `queued` y `sending`; centralización del guard de estado.
+
+## Evidencia local
+- Go 1.23.2, GOTOOLCHAIN=local, GOPROXY=off, GOSUMDB=off, GOMODCACHE=/mnt/data/cache2612.
+- `go test ./cmd/scavium-faucet/internal/worker -run 'TestWorker264[789]|TestWorker263[678]' -count=3 -timeout 60s`: PASS.
+- `go vet ./cmd/scavium-faucet/internal/worker`: PASS.
+- No se ejecutaron suites generales ni blockchain/wallet reales.
+
+## Pendientes / próxima tarea
+1. Circuito RPC → journal → ACK multiproceso con fencing durable y crash recovery integrado; no se certificó en este corte.
+2. Política integral de reservas históricas v0; finality/reorg.
+3. PX1.1/PX1.2/PX1.3/PX6.1; certificación formal de 46 contratos (0/46).
+4. Suites generales exclusivamente en entorno del usuario al aplicar incremental.
+
+Avance histórico orientativo: 82% implementado / 18% pendiente. Sin aumento por esta ronda.
+No aplicar todavía: continuar acumulando hasta cierre funcional más amplio.
+
+
+## Corte 2651 — 2026-11-25
+# SCAVIUM Faucet — Implementacion 26, iteraciones 2650-2651
+
+Base: ZIP acumulativo 2405-2649. Entrega: acumulativo 2405-2651.
+
+## Hito 2650 — estados de reserva autorizados
+Se cambio el worker para que solo `queued` y `sending` habiliten Send. `received`, `validated`, `paused`, estados desconocidos y vacios son inconsistentes con una reserva activa; se retienen para reconciliacion. La cancelacion despues de Dequeue aplica el mismo criterio.
+
+## Hito 2651 — proteccion de snapshots malformados
+La inspeccion de todo el lote protege cualquier identidad con al menos un snapshot de estado incompatible antes de liberar reservas. Las reservas independientes, activas y sin evidencia se pueden liberar. Esto evita liberar un ID por el primer snapshot activo cuando uno posterior contradice su lifecycle.
+
+## Validacion local focalizada
+- Go 1.23.2; GOMODCACHE offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+- TestWorker2650/2651 y 2647-2649: PASS, 2 repeticiones.
+- Regresiones seleccionadas 2636-2651: PASS, 3 repeticiones.
+- go vet paquete worker: PASS.
+- No se ejecutaron suites generales, blockchain, wallet ni fondos.
+
+## Limitaciones / pendientes
+No se cierra RPC -> journal -> ACK multiproceso ni fencing durable; siguen pendientes version 0 historica, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y 46 contratos E2E. Avance historico sin recalibrar: 82% implementado / 18% pendiente, 0/46 certificados. No aplicar aun el incremental; las pruebas generales quedan para el entorno local del usuario al acordar aplicacion.
+
+## Proxima tarea
+Priorizar pruebas integradas de recuperacion multiproceso con SQLite real y crash entre journal/ACK (solo focalizadas en este entorno), identificar fallas de produccion y corregirlas; no sumar validaciones aisladas como sustituto de cierre funcional.
+
+
+# Implementacion 26 PhaseX — corte 2653 (incremental acumulativo 2405–2653)
+
+## Base y alcance
+Base: ZIP acumulativo 2405–2651 recibido. Iteraciones internas reales: 2652, 2653 y una pasada de regresion de compatibilidad. No se aplico en el entorno del usuario.
+
+## Hito 2652 — cambio de produccion
+La limpieza de respuestas de reserva malformadas ya no libera identidades con datos economicos invalidos (destinatario nulo, importe nulo/negativo/fuera de uint256, token no soportado, ERC20 sin contrato o decimals invalidos). La ausencia de evidencia de transaccion en un snapshot corrupto no prueba que sea seguro reciclarlo. Se mantiene la liberacion de identidades independientes validas. Se agrego `validUnsentReservation2652` y pruebas focalizadas.
+
+## Hito 2653 — cancelacion y compatibilidad
+La ruta de cancelacion posterior a Dequeue tampoco libera reservas economicamente ambiguas. Se actualizo la prueba historica de cancelacion de una reserva malformada, que ahora espera fail-closed. Se conservaron mensajes de diagnostico para identidad vacia y evidencia de transaccion, despues de detectar regresiones focalizadas y corregirlas.
+
+## Evidencia ejecutada
+- Go 1.23.2, 166 dependencias offline (GOMODCACHE=/mnt/data/cache2612, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local).
+- Pruebas focalizadas nuevas y seleccionadas: PASS (3 repeticiones).
+- Regresiones seleccionadas 2636–2653 y 1559/1560: PASS (3 repeticiones tras correcciones).
+- go vet del paquete worker: PASS.
+- No se ejecutaron suites generales, blockchain, wallet ni fondos.
+
+## Pendientes y criterio de aplicacion
+RPC -> journal -> ACK multiproceso sin cierre integral; politica version 0 historica; finality/reorg; PX1.1, PX1.2, PX1.3 y PX6.1; 0/46 contratos formalmente certificados E2E. Estimacion historica 82%/18%, no recalibrada. No aplicar todavia: continuar iterando sobre el mismo acumulativo. Pruebas generales reservadas para el entorno local del usuario.
+
+## Proxima tarea
+Construir test focalizado multiproceso SQLite real con caida entre journal y ACK, verificar fencing/recuperacion sin retransmision y corregir codigo de produccion segun resultados. No declarar el circuito cerrado por esta proteccion de worker.
+
+
+## Corte 2656 — 2026-11-25
+
+# Implementación 26 — iteraciones 2654–2656
+
+Base: ZIP acumulativo 2405–2653, sin aplicación local solicitada.
+
+## 2654 — reserva nativa con metadatos ERC20
+Se endurece `validUnsentReservation2652`: una reserva nativa o de tipo vacío con dirección de contrato, decimales no cero o token ID es ambigua y no se libera automáticamente en respuestas malformadas. Regresión con seis escenarios (error del adaptador / lote malformado).
+
+## 2655 — coherencia de validación antes de Send
+La ruta normal de `processBatch` reutiliza la validación económica del cleanup. Se evita que una reserva rechazada para liberación sea aceptada para broadcast. Tres variantes adversariales.
+
+## 2656 — cancelación posterior a reserva ambigua
+La cancelación conserva el lease de una reserva nativa con metadatos ERC20, sin Send/Ack/Release. Regresión focalizada.
+
+## Evidencia de ejecución
+- Go 1.23.2, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local, GOMODCACHE=/mnt/data/cache2612.
+- TestWorker2654: PASS.
+- Regresiones seleccionadas 2640/2641/2652/2653/2654/2655: PASS x3.
+- TestWorker2654/2655/2652/2653 -race: PASS x2.
+- Regresiones seleccionadas 2647/2648/2652/2653/2654/2655/2656: PASS x3.
+- go vet worker: PASS.
+- Suites integrales y blockchain/wallet/fondos: NO ejecutadas, reservadas para entorno del usuario.
+
+## Límites y próximo trabajo
+No se cerró la recuperación integrada multiproceso RPC -> journal -> ACK, ni la política de reservas históricas versión 0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 o certificación E2E (0/46). Avance histórico estimado 82%, pendiente 18%; sin incremento atribuible a estos hitos. Próxima prioridad: diseñar y ejecutar un test focalizado real de caída entre procesos y transición durable, corregir defectos que revele y no añadir exclusivamente validaciones aisladas. No aplicar aún este ZIP; acumular hasta cierre funcional mayor.
+
+
+## Corte 2657–2658 (append-only)
+Base: incremental 2405–2656. Iteracion 2657: correccion de produccion en worker/worker.go; los claim IDs con padding whitespace dejan de considerarse reservas seguras para envio o liberacion, en coherencia con PrepareSignedTransaction de SQLite. Regresion extendida de lote malformado. Iteracion 2658: pruebas de envio y cancelacion de IDs padded; no Send, Ack, Fail ni Release en los casos adversariales. Evidencia: Go 1.23.2 offline, pruebas focalizadas 2652–2658 PASS x3, go vet worker PASS. No suites generales ni pruebas reales. Sin cierre integrado multiproceso; avance estimado historico 82%/18%; 0/46 contratos E2E certificados. No aplicar aun.
+
+## Iteraciones 2659-2660 (continuación append-only)
+- 2659: nueva prueba real con procesos independientes para preparación firmada SQLite, bloqueo de nueva preparación y conservación de reserva `sending`; ACK modelado sobre hash recuperado del journal.
+- 2660: proceso independiente observa ACK persistido (`sent`, 1 transacción, 0 intentos abiertos).
+- Pruebas focalizadas 3 repeticiones PASS; `go vet` SQLite PASS. No suites generales. No hubo cambio de producción ni cierre de RPC real, fencing atómico, SIGKILL, finality o certificación E2E.
+
+## Iteraciones 2661–2662 — corte acumulativo 2405–2662
+
+- Prueba real multiproceso con `os.Exit(97)` en checkpoints de preparación `precommit` y `postcommit`; se comprueba reapertura de SQLite, persistencia o rollback de journal, rechazo de re-preparación y ACK recuperado con hash persistido.
+- Evidencia: `journal_process_crash_iter2661_test.go`, tests focalizados 2659/2660/2661 `-count=3` PASS, `go vet` SQLite PASS.
+- Limitación explícita: ninguna modificación de producción; no se ha integrado difusión RPC real ni probado fencing atómico de Send. Estimación 82%/18%; E2E 0/46.
+
+## Iteraciones 2663–2664 — competencia entre procesos y ACK durable
+
+- Base acumulativa: 2405–2662.
+- 2663: prueba real con dos procesos OS independientes que compiten por preparar dos reclamos distintos sobre una misma base SQLite. Exactamente un proceso obtiene autorización durable, el otro es bloqueado; un solo journal abierto sobrevive. El ganador se resuelve con ACK basado en el hash persistido.
+- 2664: tercer proceso independiente reabre la base después del ACK; verifica ganador `sent`, perdedor `sending`, exactamente una transacción y ningún journal pendiente.
+- Evidencia: `cmd/scavium-faucet/internal/store/sqlite/journal_competing_process_iter2663_test.go`; regresiones focalizadas 2659–2664 PASS x3; 2663–2664 `-race` PASS x2; `go vet` SQLite PASS; Go 1.23.2 y módulos offline.
+- No hubo cambios de producción; no se ejecutaron suites generales, RPC real, blockchain, ni fondos. Esta prueba demuestra la serialización durable del journal entre procesos, NO una exclusión atómica entre autorización y `Send` ni la recuperación de difusión real. Avance histórico 82%/18%, E2E 0/46. No aplicar aún.
+
+## Corte 2665-2666: validacion economica e identidad del emisor
+- Base 2664. En `chain/EthSender.Send`, rechazo de metadatos ERC20 contradictorios en transferencias nativas y claim IDs no canonicos antes de reservar nonce o difundir.
+- Pruebas nuevas `sender_economic_identity_iter2665_test.go` PASS dos repeticiones; regresiones seleccionadas PASS tres repeticiones; `go vet` chain PASS.
+- No se ha certificado RPC real ni cierre multiproceso integral; 0/46 E2E, avance historico 82%.
+
+## Corte 2667–2668 — no-op firmado y compatibilidad EIP-1559/ERC20
+
+- Base acumulativa 2405–2666. Modificación de producción: `internal/store/sqlite/signed_attempts_iter77.go` rechaza antes de abrir la transacción SQLite una transacción firmada sin valor nativo ni calldata, incluso para reservas históricas versión 0. Evita persistir evidencia de un pago imposible y bloquear innecesariamente el journal.
+- Regresiones `signed_noop_iter2667_test.go`: rechazo legacy sin efectos durables, rechazo EIP-1559 sin pago, aceptación EIP-1559 con calldata y valor nativo cero para no bloquear ERC20.
+- Pruebas focalizadas `TestJournal266[78]|TestPrepareSignedTransactionRejectsInconsistentEvidence93` PASS x3, `go vet` SQLite PASS. Go 1.23.2, cache offline. Suites generales y blockchain real no ejecutadas.
+- Sigue pendiente el cierre RPC → journal → ACK multiproceso con difusión real, fencing atómico de Send, SIGKILL en difusión, finality/reorg, versiones históricas y PX1.1/PX1.2/PX1.3/PX6.1. Certificación E2E 0/46; porcentaje histórico 82%/18%, sin incremento. No aplicar aún.
+
+## Corte 2669–2671 — destinatario nulo y fixture multiproceso
+
+- Producción: `signed_attempts_iter77.go` rechaza destino `0x000...000` en la preparación durable, incluso en transacciones históricas v0, antes de mutar SQLite.
+- Pruebas: `signed_zero_recipient_iter2669_test.go` cubre native legacy y EIP-1559 con calldata, verificando ausencia de journal.
+- Regresión detectada: `signedFixture93` usaba destino cero; se ajustó a dirección válida. Regresiones multiproceso 2659–2664 y 2667–2669 PASS x2; `go vet` SQLite PASS.
+- No hay prueba RPC real ni cierre completo; 0/46 E2E; 82%/18% histórico. No aplicar todavía.
+
+### Iteraciones 2672-2673 (corte acumulativo 2405-2673)
+
+- 2672: prueba de integracion con EthSender de produccion, journal SQLite, RPC de aceptacion simulada y SIGKILL del proceso antes del ACK. Reapertura, ausencia de confirmacion ante RPC no disponible, reconciliacion canonica sin retransmision. PASS focalizado.
+- 2673: reparacion de fixtures historicos 2458/2471 incompatibles con el contrato economico vigente; pruebas focalizadas combinadas PASS x2 y go vet SQLite PASS.
+- Sin modificaciones de produccion ni certificacion RPC real. Pendientes historicos y 82/18 sin cambios.
+
+## Iteraciones 2674–2676 — RPC controlado, reinicio y journal
+
+- 2674: prueba integrada con segundo emisor de producción después de SIGKILL del primer proceso. Journal SQLite rechaza nuevo intento mientras persiste evidencia firmada no resuelta; ninguna segunda difusión RPC.
+- 2675: tras reconciliación canónica y ACK, el proveedor simulado avanza nonce y un emisor nuevo difunde un reclamo distinto.
+- 2676: fixture histórico 944 corregido en padre/hijo para tipo de token nativo y destinatario canónicos, conservando su contrato original de crash en RPC.
+- Pruebas focalizadas PASS dos repeticiones, go vet SQLite PASS. No se modificó código de producción. RPC simulado; no se certificó fencing de transmisión real ni E2E. Avance histórico conservado 82% / 18%; 0/46 contratos certificados.
+
+## Iteraciones 2677–2678 — segunda difusion y bloqueo en conexion SQLite reabierta
+
+- 2677: la prueba integrada de SIGKILL y RPC controlado verifica que el segundo envio, permitido tras ACK canonico del primero, crea un nuevo intento pendiente que impide difundir un tercer pago.
+- 2678: la comprobacion del tercer envio utiliza una conexion SQLite independiente reabierta sobre el mismo archivo; se comprueba bloqueo durable sin segunda difusion posterior al segundo envio.
+- Pruebas focalizadas `Test(Sender2672|Journal2659|.*266[0-4])` PASS tres repeticiones; `go vet` SQLite PASS. No se ejecuto suite general.
+- Sin modificaciones de produccion. RPC simulado, no blockchain real. Fencing atomico durante Send y certificacion E2E permanecen pendientes. Estimacion historica 82% / 18%; 0/46 certificados.
+
+## Iteraciones 2679–2680 — competencia real entre emisores y reapertura
+- Prueba nueva `sender_parallel_journal_iter2679_test.go`: dos `EthSender` con conexiones SQLite independientes compiten por preparar pagos con el mismo nonce y journal. Un único envío RPC simulado, un único intento firmado pendiente; el perdedor falla cerrado.
+- Una tercera conexión independiente verifica identidad del ganador, inexistencia de journal del perdedor y ausencia de ACK implícito.
+- Pruebas focalizadas `TestSender(2672|2679)` x10 PASS; `TestSender2679` -race x2 PASS (previo a extensión 2680); `go vet` SQLite PASS (previo a extensión 2680).
+- Sin modificaciones de producción ni certificación E2E. Mantener pendientes de fencing atómico RPC y reconciliación finality/reorg.
+
+## Iteración 2681 — competencia por el mismo reclamo (2026-11-25)
+
+Se añadió `sender_same_claim_iter2681_test.go` para dos emisores independientes con conexiones SQLite separadas y el mismo claim. Un único broadcast RPC simulado, un único intento firmado sin resolver, ningún ACK implícito; pruebas focalizadas `-count=3` PASS, `-race -count=2` PASS y `go vet` SQLite PASS. **Sin modificación de producción ni certificación de fencing atómico RPC/reconciliación**. Base aplicada por usuario: 2611. Porcentaje histórico 82%/18%, 0/46 E2E.
+
+
+## Corte 2682 — consolidación documental (sin cambio de producción)
+Se actualizan PROMPT_MAESTRO, HANDOFF y PROXIMA_TAREA para continuidad del chat y delta desde base aplicada 2611. No se realizaron nuevas pruebas ni implementación funcional. 82%/18% histórico, 0/46 E2E.
+
+
+## Iteraciones 2683-2684 (corte documental 2684)
+- 2683: test SQLite con dos EthSender y RPC del primero bloqueado; segunda preparacion rechazada por journal no resuelto.
+- 2684: tercera conexion tras exito RPC comprueba persistencia de journal, sin ACK y sin nueva difusion.
+- Pruebas focalizadas cinco repeticiones PASS, go vet SQLite PASS; sin suites generales ni cambios de produccion.
+- Riesgo pendiente: no se ha implementado fencing atomico con reconciliacion concurrente.
+
+## Iteraciones 2685-2686
+
+
+## Corte 2686 - autorizacion pre-RPC durable (iteraciones 2685-2686)
+
+- Base aplicada por el usuario: **2611**. Ultimo corte generado: **2686**; no aplicado.
+- Produccion: `chain/sender.go` incorpora el contrato opcional `SignedBroadcastAuthorizer`, invocado despues de persistir el journal y antes de `SendTransaction`; en caso de rechazo, el emisor queda bloqueado, sin liberar el nonce firmado.
+- Produccion: `sqlite/signed_broadcast_authorization_iter2685.go` valida dentro de una transaccion SQLite de escritura que el journal exacto permanece sin resolver y que no hay fence activo.
+- Pruebas: `signed_broadcast_authorization_iter2685_test.go` comprueba permiso valido, fence adquirido por otra conexion, liberacion del fence y rechazo tras ACK.
+- Verificado: SQLite pruebas focalizadas 3 repeticiones PASS; chain 2 repeticiones PASS; `go vet` ambos paquetes PASS. No se ejecutaron suites generales.
+- **Limitacion critica**: esta verificacion NO mantiene un lease durante la llamada RPC y no cierra la ventana entre COMMIT de autorizacion y `SendTransaction`; el fencing atomico y la reconciliacion simultanea siguen pendientes. No certificar como exactamente-once ni como cierre E2E.
+- Proxima implementacion: disenar y probar lease de broadcast persistente con token/generacion y transiciones de recuperacion; bloquear reconciliacion concurrente durante llamada RPC o definir transicion durable de estado que obligue a reconciliar antes de resolver; incluir caidas SIGKILL y prueba contra RPC controlado.
+- Pendientes historicos: RPC->journal->ACK integral, version 0, finality/reorg, PX1.1/1.2/1.3/6.1, 46 contratos E2E (0 certificados).
+- Estimacion historica sin recalibrar: 82% implementado, 18% pendiente. No indicar aplicar todavia.
+
+## Iteraciones 2685-2686
+
+
+## Corte 2686 - autorizacion pre-RPC durable (iteraciones 2685-2686)
+
+- Base aplicada por el usuario: **2611**. Ultimo corte generado: **2686**; no aplicado.
+- Produccion: `chain/sender.go` incorpora el contrato opcional `SignedBroadcastAuthorizer`, invocado despues de persistir el journal y antes de `SendTransaction`; en caso de rechazo, el emisor queda bloqueado, sin liberar el nonce firmado.
+- Produccion: `sqlite/signed_broadcast_authorization_iter2685.go` valida dentro de una transaccion SQLite de escritura que el journal exacto permanece sin resolver y que no hay fence activo.
+- Pruebas: `signed_broadcast_authorization_iter2685_test.go` comprueba permiso valido, fence adquirido por otra conexion, liberacion del fence y rechazo tras ACK.
+- Verificado: SQLite pruebas focalizadas 3 repeticiones PASS; chain 2 repeticiones PASS; `go vet` ambos paquetes PASS. No se ejecutaron suites generales.
+- **Limitacion critica**: esta verificacion NO mantiene un lease durante la llamada RPC y no cierra la ventana entre COMMIT de autorizacion y `SendTransaction`; el fencing atomico y la reconciliacion simultanea siguen pendientes. No certificar como exactamente-once ni como cierre E2E.
+- Proxima implementacion: disenar y probar lease de broadcast persistente con token/generacion y transiciones de recuperacion; bloquear reconciliacion concurrente durante llamada RPC o definir transicion durable de estado que obligue a reconciliar antes de resolver; incluir caidas SIGKILL y prueba contra RPC controlado.
+- Pendientes historicos: RPC->journal->ACK integral, version 0, finality/reorg, PX1.1/1.2/1.3/6.1, 46 contratos E2E (0 certificados).
+- Estimacion historica sin recalibrar: 82% implementado, 18% pendiente. No indicar aplicar todavia.
+
+
+## Corte 2689 - iteraciones 2687, 2688 y 2689
+
+Base aplicada por el usuario: 2611. Corte acumulativo: 2689. Entrega exclusivamente diferencial desde 2611.
+
+- 2687: AuthorizeSignedBroadcast exige que signed_tx se decodifique como transaccion Ethereum y que su hash coincida con el hash del journal.
+- 2688: la autorizacion exige request.status=sending e identidad canonica; no autoriza estados terminales.
+- 2689: regresion con bytes firmados validos de otra transaccion y hash de texto anterior; rechazo confirmado.
+- Verificaciones: TestSignedBroadcast(2685|2687), 5 repeticiones PASS; go vet SQLite PASS. Suites generales diferidas.
+- Limite: comprobacion atomica solo antes de RPC, NO mantiene lease durante SendTransaction ni cierra la carrera RPC/reconciliacion.
+- Pendientes: protocolo durable durante RPC, recuperacion integral RPC-journal-ACK, version 0, finality/reorg, PX1.1/1.2/1.3/6.1, 46 E2E sin certificar.
+- Avance historico no recalibrado: 82% implementado / 18% pendiente. No aplicar aun.
+- Entorno Go 1.23.2 y dependencias offline del proyecto: scavium-go123-dependencies-impl26-v2.zip, 166 modulos, GOTOOLCHAIN=local, GOPROXY=off.
+
+
+### Iteraciones 2690–2692 (25 Nov 2026)
+- Producción: autorización RPC comprueba nonce, chain ID y signer recuperado del payload contra journal.
+- Regresión: alteraciones individuales de nonce, sender y chain ID rechazadas; restauración válida autorizada.
+- Pruebas focalizadas 2x PASS; fencing RPC integral aún pendiente.
+
+
+### Iteraciones 2690–2692 (25 Nov 2026)
+- Producción: autorización RPC comprueba nonce, chain ID y signer recuperado del payload contra journal.
+- Regresión: alteraciones individuales de nonce, sender y chain ID rechazadas; restauración válida autorizada.
+- Pruebas focalizadas 2x PASS; fencing RPC integral aún pendiente.
+
+
+### Iteraciones 2690–2692 (25 Nov 2026)
+- Producción: autorización RPC comprueba nonce, chain ID y signer recuperado del payload contra journal.
+- Regresión: alteraciones individuales de nonce, sender y chain ID rechazadas; restauración válida autorizada.
+- Pruebas focalizadas 2x PASS; fencing RPC integral aún pendiente.
+
+
+### Iter2693 — clases de almacenamiento de autorización firmada
+Cambio de producción: AuthorizeSignedBroadcast comprueba typeof() del journal y estado; rechazo fail-closed de identidades con tipos no canónicos. TestSignedBroadcast2693RejectsNoncanonicalStorageTypes. Tres repeticiones focalizadas PASS; go vet SQLite PASS. No resuelve el fencing in-flight RPC/reconciliación. Base aplicada 2611; E2E 0/46.
+
+
+### Iteración 2694 — identidad canónica de autorización RPC
+Cambio de producción: AuthorizeSignedBroadcast compara a.tx_hash y a.claim_id leídos con el hash Hex canónico y claim ID solicitado, sin permitir que la comparación SQL lower() constituya autoridad. Nueva prueba de corrupción/restitución TestSignedBroadcast2694RejectsCaseFoldedJournalHash. Focalizados 2685/2687/2690/2693/2694 count=2 PASS. Fencing RPC/reconciliación sigue pendiente. Base aplicada 2611, no aplicar.
+
+
+### Iteraciones 2695–2697 — exclusión durable de RPC/reconciliación
+- 2695: tabla singleton `broadcast_inflight`; `BeginSignedBroadcast` serializa con `reconciliation_fence` en SQLite; `EthSender.Send` mantiene la marca durante `SendTransaction`; `EndSignedBroadcast` la libera al retornar RPC; `AcquireReconciliationFence` rechaza una marca activa.
+- 2696: prueba de adquisición concurrente durante RPC bloqueada en segunda conexión, PASS.
+- 2697: prueba de persistencia de la barrera al reabrir SQLite después de perder el proceso, PASS.
+- No existe todavía liberación probada de marcador abandonado tras SIGKILL; el sistema falla cerrado, lo que afecta disponibilidad hasta recuperación explícita. No se considera cierre E2E. Base aplicada 2611, no aplicar aún.
+
+
+### Iteraciones 2698-2699 (2026-11-25)
+- 2698: inspeccion durable read-only de barrera RPC tras reinicio, sin desbloqueo ni rebroadcast.
+- 2699: rechazo de hash corrupto conservando marcador; pruebas focalizadas x5 PASS y go vet SQLite PASS.
+- Pendiente: protocolo seguro de liberacion y recuperacion con evidencia de cadena; 82/18 historico; E2E 0/46.
+
+
+
+## Corte 2702 — iteraciones 2700–2702 (25/11/2026)
+
+- Iter2700: InspectBroadcastRecovery lee marcador y journal en una misma transaccion SQLite (snapshot consistente).
+- Iter2701: verifica criptograficamente signed_tx, hash, nonce, chain ID y firmante; expone JournalVerified sin autorizar limpieza ni retransmision.
+- Iter2702: regresiones de corrupcion de bytes y drift de nonce; conserva marcador durable.
+- Pruebas focalizadas TestBroadcast(2695|2697|2698|2699|2701|2702), cinco repeticiones: PASS; go vet SQLite: PASS.
+- Pendiente critico: liberacion segura de marcador abandonado con evidencia on-chain y sin rebroadcast; pruebas SIGKILL y RPC->journal->ACK integrales.
+- Base aplicada 2611; no solicitar aplicar el delta hasta cierre amplio; 82%/18% estimacion historica, E2E 0/46.
+- Entorno Go 1.23.2; cache offline /mnt/data/cache2612, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+
+
+## Corte 2704 — iteraciones 2703–2704 (25/11/2026)
+
+- Iter2703: nuevo inspector de evidencia on-chain de solo lectura `InspectBroadcastChainEvidence2703`. Cruza el journal firmado verificado con receipt, header canonico y profundidad de confirmaciones. No libera el marcador ni autoriza rebroadcast. La ausencia de receipt no es evidencia de no difusion.
+- Iter2704: prueba de journal firmado corrupto; la inspeccion rechaza evidencia inconsistente y conserva la barrera durable.
+- Verificaciones locales: `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast(2695|2697|2698|2701|2702|2703|2704)' -count=4 -timeout 120s` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. Sin suites generales ni RPC real.
+- Pendiente critico: integrar inspeccion en flujo operativo de recuperacion con pruebas de SIGKILL y una liberacion generacional segura que no asuma ausencia de receipt como rechazo. Faltan ACK end-to-end, reservas v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y 46 contratos E2E.
+- Base aplicada 2611; no aplicar aun. Estimacion historica 82% implementado, 18% pendiente; E2E 0/46.
+
+
+## Corte 2704 — iteraciones 2703–2704 (25/11/2026)
+
+- Iter2703: nuevo inspector de evidencia on-chain de solo lectura `InspectBroadcastChainEvidence2703`. Cruza el journal firmado verificado con receipt, header canonico y profundidad de confirmaciones. No libera el marcador ni autoriza rebroadcast. La ausencia de receipt no es evidencia de no difusion.
+- Iter2704: prueba de journal firmado corrupto; la inspeccion rechaza evidencia inconsistente y conserva la barrera durable.
+- Verificaciones locales: `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast(2695|2697|2698|2701|2702|2703|2704)' -count=4 -timeout 120s` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. Sin suites generales ni RPC real.
+- Pendiente critico: integrar inspeccion en flujo operativo de recuperacion con pruebas de SIGKILL y una liberacion generacional segura que no asuma ausencia de receipt como rechazo. Faltan ACK end-to-end, reservas v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y 46 contratos E2E.
+- Base aplicada 2611; no aplicar aun. Estimacion historica 82% implementado, 18% pendiente; E2E 0/46.
+
+## Corte 2705 — transición controlada de barrera RPC (25/11/2026)
+
+- Producción: `ReleaseVerifiedBroadcastBarrier2705` consulta internamente receipt, cabecera canónica y confirmaciones antes de abrir una transacción SQLite de escritura. No acepta banderas de finality inyectadas por el llamador. Verifica identidad exacta y journal pendiente, serializa con `reconciliation_fence` y elimina exclusivamente el marcador RPC. No genera ACK ni reenvía fondos.
+- Pruebas: evidencia insuficiente no libera; evidencia suficiente libera una sola vez; journal pendiente persiste. `TestBroadcast270[345]` PASS x4. Falta E2E y prueba SIGKILL con reconciliador efectivo.
+- Limitación explícita: entre la observación RPC y el commit SQLite puede producirse un reorg. El umbral de confirmaciones es política de seguridad, no finalidad irreversible; falta integración de finality/reorg y certificación del traspaso a reconciliación.
+- Base aplicada 2611. No aplicar todavía. Avance histórico 82%/18%; E2E 0/46.
+
+
+### Iteración 2706 — revalidación atómica de recuperación
+Se revalidan payload firmado, hash, nonce, chain ID, firmante y clases SQLite bajo el writer epoch de liberación. Prueba de mutación concurrente del nonce PASS x5; go vet SQLite PASS. No resuelve exclusión de RPC activo durante liberación.
+
+
+### Iteraciones 2707-2708: exclusion de recuperacion RPC activa
+Bloqueo advisory de kernel entre Begin/End RPC y ReleaseVerifiedBroadcastBarrier; prueba de rechazo mientras emisor activo y recuperacion tras cierre. PASS x3; go vet SQLite PASS. No certifica SIGKILL real ni ACK E2E.
+
+
+## Corte 2709 — ownership durable de EndSignedBroadcast
+- Produccion: EndSignedBroadcast exige que la instancia Store sea propietaria del bloqueo local de RPC; mantiene el mutex hasta el commit del DELETE y la liberacion del bloqueo OS. Una conexion distinta ya no puede finalizar la transmision ajena con solo conocer claim/hash.
+- Regresion: TestBroadcast2709NonOwnerCannotEndActiveRPC, dos conexiones SQLite y fence de reconciliacion. TestBroadcast2695/2697/2709 -count=3 PASS; go vet sqlite PASS.
+- Pendiente importante: Close() aun libera el bloqueo del sistema operativo, incluso si la llamada RPC sigue activa. Hay que coordinar ciclo de vida de Store y SendTransaction antes de considerar cerrado el fencing, y certificar SIGKILL real, reconciliacion y ACK.
+- Base aplicada 2611; delta acumulativo 2611-2709. No aplicar aun. Avance historico 82/18; 0/46 E2E.
+
+
+## Corte 2710 — Close seguro durante RPC activo
+- Produccion: Store.Close rechaza el cierre si esta instancia posee el bloqueo de proceso de una difusion RPC activa. No libera flock ni cierra sql.DB en ese estado; EndSignedBroadcast debe concluir primero. Un SIGKILL libera flock por el kernel, pero conserva el marcador SQLite para recuperacion basada en evidencia.
+- Regresion: TestBroadcast2710CloseCannotAbandonLiveRPC, dos conexiones SQLite, cierre rechazado, fencing concurrente bloqueado, End y cierre permitidos despues. PASS x3 junto a 2709.
+- Pendiente: SIGKILL multiproceso real, recovery -> reconciliacion -> ACK sin rebroadcast, finality/reorg, reservas v0, PX1.1/1.2/1.3/6.1 y 0/46 E2E.
+- Base aplicada 2611, ultimo corte 2710, entrega diferencial acumulativa. Estimacion historica 82/18 sin recalibracion. No aplicar aun.
+
+
+## Corte 2712 — correccion de regresion y SIGKILL multiproceso (2026-11-25)
+- 2711: se detecto FAIL real en TestBroadcast2705FinalizedRecoveryReleasePreservesJournal al ejecutar junto con 2710. Close() rechaza correctamente el cierre con RPC activo. Se corrigio la simulacion de crash en el test, sin cambiar produccion.
+- 2712: nuevo test multiproceso Linux: proceso hijo mantiene flock y barrera SQLite, proceso padre verifica exclusion; SIGKILL libera flock, pero preserva barrera durable y no habilita reconciliacion sin evidencia.
+- Evidencia: go test sqlite -run 'TestBroadcast(2705|2710|2712)' -count=3 PASS. No se realizaron suites generales.
+- Base aplicada por el usuario: 2611. Corte acumulado: 2712. No aplicar todavia.
+- Pendientes: conectar recuperacion SIGKILL a evidencia blockchain -> reconciliacion -> ACK exactamente una vez; reservas historicas v0; finality/reorg; PX1.1, PX1.2, PX1.3, PX6.1; 0/46 E2E certificados. Avance historico 82/18 sin recalibrar.
+
+
+## Corte 2715 — SIGKILL a traspaso de ownership (2026-11-25)
+- 2713: prueba multiproceso real que termina el emisor con SIGKILL y verifica la transferencia durable a reconciliacion con recibo canonico exitoso.
+- 2714: recibo ausente o confirmaciones insuficientes NO liberan barrera.
+- 2715: recuperacion single-use, journal pendiente, sin ACK ficticio; se adquiere fencing de reconciliacion posteriormente.
+- Durante el desarrollo hubo FAIL inicial por fixture aleatoria diferente en padre e hijo; se corrigio leyendo tx_hash persistido.
+- Evidencia: go test sqlite -run 'TestBroadcast(2705|2706|2707|2708|2709|2710|2712|2713)' -count=3 PASS; go vet sqlite PASS.
+- No hay modificacion de produccion en 2713-2715; son pruebas de integracion y documentacion. No se certifica ACK final ni se ejecuta RPC blockchain real.
+- Base aplicada 2611. Avance historico 82% / 18% pendiente; 0/46 E2E. No aplicar todavia.
+- Pendiente prioritario: integrar reconciliacion y ACK durable sin rebroadcast; luego v0, finality/reorg, PX1.1/1.2/1.3/6.1.
+
+
+## Corte 2717 - 2026-11-25 - iteraciones internas 2716-2717
+Base aplicada: 2611. Este corte es acumulativo y NO debe aplicarse todavia.
+2716 PRODUCCION: ReleaseVerifiedBroadcastBarrier2705 revalida en la misma transaccion SQLite el marcador broadcast_inflight, sus tipos de almacenamiento y la identidad exacta del claim y hash, antes de eliminarlo.
+2717 TEST: regresion multiproceso SIGKILL: un claim_id convertido a BLOB en el marcador no permite liberar la barrera; al restaurarlo se conserva la recuperacion normal.
+Pruebas focalizadas TestBroadcast(2713|2705|2706|2712|2710|2709) count=4 PASS; go vet SQLite PASS. No se ejecutaron suites generales ni blockchain real.
+Pendientes: SIGKILL -> reconciliacion canonica -> ACK durable sin rebroadcast, reservas version 0, finality/reorg, PX1.1 PX1.2 PX1.3 PX6.1, certificacion E2E 0/46. Estimacion historica 82%/18%, sin recalibracion.
+Siguiente tarea: integrar reconciliador con traspaso de barrera y ACK durable, probar interrupciones antes y despues del commit y duplicados; no autorizar retransmision por ausencia de recibo.
+
+### Iteraciones 2718–2719
+
+
+## Corte 2719 — integración SIGKILL → reconciliación → confirmación durable
+
+- Base aplicada por el usuario: 2611. Este corte es diferencial acumulativo, no aplicar todavía.
+- Iteración 2718: prueba Linux con proceso emisor SIGKILL real, liberación de barrera únicamente con recibo simulado exitoso y canónico, adquisición de fencing, observación y ResolveConfirmedSignedAttemptFenced. Se verifica commit atómico de estado confirmed, journal resuelto y una sola fila de reconciliation_confirmations; la repetición es rechazada.
+- Iteración 2719: conexión SQLite independiente después del commit confirma durabilidad y rechazo de una nueva recuperación; no se invoca SendTransaction ni se rebroadcast.
+- Verificación ejecutada: go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast(2712|2713|2718)' -count=4 -timeout 120s PASS; go vet SQLite PASS.
+- Límite: evidencia de cadena simulada, sin E2E blockchain real, sin certificar 46 contratos. El estado confirmado no es necesariamente el ACK externo; verificar contrato ACK en integración antes de llamarlo cerrado.
+- Pendientes prioritarios: SIGKILL precommit/postcommit del reconciliador con prueba de idempotencia; contrato ACK externo, finality/reorg, reservas versión 0, PX1.1/PX1.2/PX1.3/PX6.1 y E2E.
+- Estimación histórica no recalibrada: 82% implementado, 18% pendiente, 0/46 E2E certificados.
+
+### Iteraciones 2718–2719
+
+
+## Corte 2719 — integración SIGKILL → reconciliación → confirmación durable
+
+- Base aplicada por el usuario: 2611. Este corte es diferencial acumulativo, no aplicar todavía.
+- Iteración 2718: prueba Linux con proceso emisor SIGKILL real, liberación de barrera únicamente con recibo simulado exitoso y canónico, adquisición de fencing, observación y ResolveConfirmedSignedAttemptFenced. Se verifica commit atómico de estado confirmed, journal resuelto y una sola fila de reconciliation_confirmations; la repetición es rechazada.
+- Iteración 2719: conexión SQLite independiente después del commit confirma durabilidad y rechazo de una nueva recuperación; no se invoca SendTransaction ni se rebroadcast.
+- Verificación ejecutada: go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast(2712|2713|2718)' -count=4 -timeout 120s PASS; go vet SQLite PASS.
+- Límite: evidencia de cadena simulada, sin E2E blockchain real, sin certificar 46 contratos. El estado confirmado no es necesariamente el ACK externo; verificar contrato ACK en integración antes de llamarlo cerrado.
+- Pendientes prioritarios: SIGKILL precommit/postcommit del reconciliador con prueba de idempotencia; contrato ACK externo, finality/reorg, reservas versión 0, PX1.1/PX1.2/PX1.3/PX6.1 y E2E.
+- Estimación histórica no recalibrada: 82% implementado, 18% pendiente, 0/46 E2E certificados.
+
+
+## Corte 2722 — SIGKILL en commit terminal (append-only)
+
+# SCAVIUM Faucet — corte 2722 (implementación 26)
+
+Base aplicada por usuario: 2611. Delta acumulativo 2611→2722; no aplicar aún.
+
+## Iteraciones internas verificadas
+- 2720: prueba multiproceso de SIGKILL en checkpoint precommit de ResolveConfirmedSignedAttemptFenced; SQLite conserva sending, journal pendiente y cero confirmaciones.
+- 2721: SIGKILL en checkpoint postcommit; reapertura muestra confirmed, journal resuelto y exactamente una confirmación durable.
+- 2722: recuperación tras precommit; verifica que un lease vigente no se puede robar, simula vencimiento del lease, adquiere nueva generación y realiza una única confirmación durable. Segunda resolución rechazada.
+
+## Evidencia ejecutada
+Go 1.23.2, GOMODCACHE=/mnt/data/cache2612, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+`go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast(2712SIGKILLRetains|2718SIGKILL|2720SIGKILL)' -count=5 -timeout 120s`: PASS.
+`go vet ./cmd/scavium-faucet/internal/store/sqlite`: PASS.
+No se ejecutaron suites generales ni blockchain real. Iteraciones 2720-2722 son pruebas de integración; no hay cambio de producción.
+
+## Límites y siguientes tareas
+La prueba usa una evidencia blockchain simulada y una manipulación explícita de vencimiento de lease exclusivamente en test. Falta certificar flujo externo ACK, idempotencia y RPC real; versiones históricas v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1, 46 contratos E2E (0 certificados). Porcentaje histórico 82% implementado / 18% pendiente, no recalibrado. Mantener auditoría append-only y entrega diferencial desde 2611.
+
+
+## Corte 2723 — atomicidad de BeginSignedBroadcast
+
+Base aplicada: 2611; acumulativo previo: 2722. Se corrigio una ventana TOCTOU entre AuthorizeSignedBroadcast y la insercion de broadcast_inflight. La verificacion criptografica del journal (bytes, hash, nonce, chain ID, firmante, identidad y estado sending) ahora se ejecuta bajo la misma transaccion SQLite escritora que persiste la barrera. Se extrajo authorizeSignedBroadcastTx2723 para compartir el protocolo entre la API publica y BeginSignedBroadcast. Regresion TestBroadcast2723BeginRejectsCorruptSignedJournalWithoutMarker: un nonce alterado no crea marcador; al restaurarlo se permite Begin/End. Pruebas focalizadas x3 PASS; go vet sqlite PASS, Go 1.23.2 offline. Suites globales y blockchain real diferidas.
+
+Pendientes: ACK externo integral, certificacion de no-rebroadcast extremo a extremo, version historica 0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y 46 contratos E2E. Avance historico 82%/18%, E2E 0/46. No aplicar todavia.
+
+
+## Corte 2724-2725 — identidad del archivo de bloqueo RPC
+
+Base aplicada 2611; incremental previo 2723. Cambios de produccion en broadcast_process_lock_iter2707.go: apertura del lock file con O_NOFOLLOW y O_CLOEXEC; comprobacion fstat de archivo regular y nlink=1. Esto rechaza enlaces simbolicos y hardlinks preexistentes que podrian desviar la exclusion entre procesos. Pruebas TestBroadcast2724RejectSymlinkLockPath y TestBroadcast2725RejectHardlinkedLockPath; regresiones 2705, 2712, 2720, 2724, 2725 x4 PASS y go vet SQLite PASS, Go 1.23.2 offline. Limitacion: estas comprobaciones no impiden por si solas un reemplazo malicioso del pathname despues de abrirlo; proteger permisos del directorio SQLite y del lock sigue siendo requisito operativo. No se hicieron pruebas blockchain reales ni suites globales.
+
+Pendientes: ACK externo e idempotencia integral, recuperacion y no-rebroadcast con RPC real, version historica 0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1, 46 E2E sin certificar. Avance historico 82% implementado, 18% pendiente. No aplicar aun.
+
+
+### Iteraciones 2726-2727
+- 2726: comprobacion de identidad del inode del lock despues de flock; regresion de sustitucion de pathname.
+- 2727: comprobacion de identidad antes del borrado del marcador RPC; fail-closed.
+- TestBroadcast(2724|2725|2726) x3 PASS; regresiones seleccionadas x2 PASS; go vet SQLite PASS.
+- No se certifico RPC blockchain real ni ACK externo; 0/46 E2E.
+
+
+## Iteraciones 2728–2729 — EndSignedBroadcast, verificación de storage class
+Se impide eliminar el marcador durable cuando `claim_id` o `tx_hash` cambian de TEXT a BLOB aunque SQLite pueda comparar valores por afinidad. Verificación y DELETE ocurren en una misma transacción. Regresiones focalizadas PASS x4 y vet SQLite PASS. No es certificación de RPC/ACK real.
+
+### Iteraciones 2730–2731
+
+
+## Corte 2731 — iteraciones 2730 y 2731 (acumulativo sobre 2611)
+
+- Hito 2730: `EndSignedBroadcast` ahora revalida dentro de la misma transacción que elimina `broadcast_inflight` que el reclamo permanezca en `sending` y que exista exactamente un intento firmado sin resolver para el hash. Ante contradicción conserva el marcador y el lock, requiriendo investigación/recuperación.
+- Hito 2731: regresión adicional de `resolved_at` no nulo, independiente de la mutación de `requests.status`; se rechaza la liberación hasta restaurar journal coherente.
+- Evidencia: `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast(2730|2728|2720|2712|2718|2723)' -count=4 -timeout 120s` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS; Go 1.23.2, módulos offline.
+- Pendientes: ACK externo de extremo a extremo, reservas históricas v0, finality/reorg, PX1.1/1.2/1.3/6.1, E2E real 0/46. Estimación conservada: 82% / 18%. NO APLICAR todavía; base aplicada 2611.
+- Esta iteración NO certifica RPC blockchain real ni ACK externo.
+
+
+### Iteraciones 2732–2733 (2026-11-25)
+- Producción: `Store.Ack` rechaza marcador `broadcast_inflight` en su transacción; protege ACK ante RPC activo o huérfano.
+- Regresiones: conexión secundaria rechaza ACK durante RPC y después de marcador huérfano; preserva `sending`.
+- Pruebas focalizadas PASS x3 y `go vet` SQLite PASS. Sin certificación blockchain real.
+
+
+### Iteraciones 2734–2735 (corte incremental 2611–2735)
+
+- **2734:** inspección de marcador `broadcast_inflight` con validación explícita de `typeof(id)`, `typeof(claim_id)` y `typeof(tx_hash)`; rechaza coerción BLOB→string en lectura de recuperación. Prueba `TestBroadcast2734InspectRejectsCoercedMarker`.
+- **2735:** rechazo de `receipt.BlockNumber == 0` en evidencia blockchain, previniendo confirmación de un payout en génesis y overflow con `head=math.MaxUint64`. Prueba `TestBroadcast2735RejectsGenesisReceipt`.
+- **Verificación:** pruebas focalizadas x3 PASS y `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS; sin pruebas globales ni cadena real.
+- **Deuda:** ACK externo, idempotencia integral, v0, finality/reorg, PX y 0/46 E2E. Porcentaje histórico 82/18.
+
+
+## Iteraciones 2736-2737 — segunda validacion de evidencia canonica
+
+- 2736: ReleaseVerifiedBroadcastBarrier2705 vuelve a leer recibo, altura y header dentro de la transaccion escritora inmediatamente antes del DELETE del marcador. Si el recibo desaparece o cambia, falla cerrado. Prueba TestBroadcast2736ReorgBetweenInspectionsRetainsMarker.
+- 2737: la altura puede retroceder entre lecturas y reducir confirmaciones por debajo del umbral. Prueba TestBroadcast2737HeadRegressionRetainsMarker.
+- Verificado: go test sqlite focalizado -count=4 PASS; go vet sqlite PASS. No certifica finality absoluta ni RPC real. Base aplicada 2611, diferencial acumulativo 2737 no aplicado. Estimacion historica 82%/18%, E2E 0/46.
+
+
+## Iteraciones 2738–2739 — identidad canónica entre dos lecturas
+
+# SCAVIUM Faucet Implementación 26 — Handoff iteraciones 2738–2739
+
+Base aplicada por usuario: 2611. Corte incremental acumulativo: 2739. No aplicar todavía.
+
+## Cambios de producción
+- 2738: `InspectBroadcastChainEvidence2703` conserva el hash y la altura de inclusión canónica de la primera inspección. `ReleaseVerifiedBroadcastBarrier2705` exige que la segunda inspección de recibo coincida en ambos campos antes de borrar `broadcast_inflight`. Una transacción que se mueva entre bloques por reorg no autoriza liberar la barrera en esa ventana.
+- 2739: prueba `TestBroadcast2738ChangedCanonicalInclusionRetainsBarrier` con lector de cadena que responde encabezados canónicos para ambas inclusiones diferentes. Se verifica rechazo con marcador intacto y liberación posterior cuando la evidencia se estabiliza.
+
+## Validaciones reales
+- Go 1.23.2; GOMODCACHE=/mnt/data/impl2734cache; GOPROXY=off; GOSUMDB=off; GOTOOLCHAIN=local.
+- `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast(2738|2736|2737|2712|2718|2720|2732)' -count=4 -timeout 120s` PASS.
+- `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS.
+- No se ejecutaron suites generales ni blockchain real.
+
+## Próxima tarea y pendientes
+1. Certificar ACK externo e idempotencia integral con reinicio y pérdida de respuesta, sin retransmisión.
+2. Recuperación y no-rebroadcast con RPC blockchain real; finality/reorg integral.
+3. Reservas históricas v0; PX1.1, PX1.2, PX1.3 y PX6.1.
+4. Certificación E2E: 0/46.
+
+Porcentaje histórico orientativo: 82% implementado, 18% pendiente. No se incrementa sin certificación funcional amplia. Mantener auditoría histórica append-only y ZIP diferencial acumulativo sobre 2611.
+
+
+
+## Corte 2741 — iteraciones 2740–2741 (acumulativo sobre 2611)
+- Iter2740 PRODUCCION: la inspeccion blockchain conserva `ReceiptGasUsed` y `ReceiptTxIndex` como parte de la evidencia de inclusion. La liberacion de barrera compara ambos valores en su segunda lectura RPC, ademas de hash, altura, status y encabezado canonico.
+- Iter2741 REGRESIONES: `TestBroadcast2740ReceiptExecutionIdentityBetweenReads` prueba cambio de `GasUsed` y de `TransactionIndex`; cada cambio retiene el marcador, y la restauracion permite recuperacion.
+- Verificacion focalizada: `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestBroadcast(2740|2736|2737|2738|2739)' -count=2 -timeout 120s` PASS (Go 1.23.2, cache offline).
+- Pendiente: ACK externo completo con RPC real y reinicios; reservas historicas v0; finality/reorg integral; PX1.1/PX1.2/PX1.3/PX6.1; 46 E2E sin certificar. Avance historico no recalibrado: 82% / 18%. No aplicar todavia.
+- Nota de alcance: se verifica consistencia entre dos respuestas RPC, NO prueba inmutabilidad ni finalidad de la blockchain.
+
+
+## Corte 2743 - Iteraciones 2742 y 2743 (2026-11-26)
+
+**Base aplicada por el usuario:** 2611. **Ultimo ZIP acumulativo no aplicado:** 2743. No solicitar aplicacion aun.
+
+- 2742: `ReleaseVerifiedBroadcastBarrier2705` comprueba `ChainID` frente al `chain_id` del intento firmado cuando el lector RPC ofrece `ChainID(context.Context) (*big.Int,error)`. Una red distinta, un error o un valor nulo conservan `broadcast_inflight`.
+- 2743: segunda lectura de `ChainID` tras las consultas finales de recibo, altura y cabecera; protege ante failover de red durante la inspeccion. No se retransmite ni se confirma el claim.
+- Nueva regresion `broadcast_chain_switch_iter2742_test.go`: rechazo de red equivocada y de cambio de red entre lecturas; recuperacion valida tras corregir la red.
+- Verificaciones reales: `go test` SQLite focalizado x3 PASS; conjunto de regresiones focalizadas ampliado x2 PASS; `go vet` SQLite PASS. No se ejecutaron suites generales, race global ni E2E blockchain real.
+- **Limite:** esta comprobacion es condicional. Los lectores que solo cumplen la interfaz minima de lectura no exponen ChainID y mantienen el contrato previo. No afirmar cierre de identidad de red para todos los adaptadores.
+- **Pendientes prioritarios:** ACK externo de punta a punta con perdida de respuesta y recuperacion idempotente; RPC blockchain real y no retransmision; reservas historicas v0; finality/reorg; PX1.1/PX1.2/PX1.3/PX6.1; certificaciones E2E 0/46.
+- **Estimacion historica sin recalibracion:** 82% implementado / 18% pendiente. Proximo trabajo: inspeccionar integracion real del ACK externo y cerrar un flujo funcional completo antes de agregar endurecimientos aislados.
+
+
+## Corte 2745 - iteraciones 2744 y 2745 (2026-11-26)
+
+**Base aplicada:** 2611. **Ultimo diferencial acumulativo no aplicado:** 2745. NO APLICAR TODAVIA.
+
+- Iter2744 (produccion): `Store.Ack` vuelve a consultar `broadcast_inflight` dentro de la misma transaccion SQLite, despues de todas las escrituras y sus triggers, inmediatamente antes del commit. Impide que una barrera creada durante ACK coexista con `sent` y journal resuelto.
+- Iter2744 (regresion): trigger `AFTER UPDATE OF status` inserta marcador; se comprueba rollback completo (claim `sending`, journal pendiente, ninguna transaccion ni marcador), ACK posterior valido y rechazo de ACK duplicado.
+- Iter2745 (regresion): trigger `AFTER UPDATE OF resolved_at` inserta marcador durante resolucion del journal; rollback completo y ACK posterior valido.
+- Verificacion real: `go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestAck(2744|2745|2732)|TestBroadcast(2736|2738|2740|2742)' -count=4 -timeout 120s` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS con Go 1.23.2 y cache offline. No se ejecutaron suites generales ni blockchain real.
+- Alcance: esta correccion protege atomicidad SQLite frente a triggers; no cierra el ACK externo RPC, la perdida de respuesta ni la certificacion E2E.
+- Pendientes: ACK externo integral e idempotencia post-reinicio; blockchain RPC real; historicos v0; finality/reorg; PX1.1/PX1.2/PX1.3/PX6.1; E2E 0/46. Estimacion historica 82% implementado / 18% pendiente, sin recalibrar.
+- Proximo objetivo: estudiar el contrato real de confirmacion del ACK externo y cerrar su recorrido de recuperacion con evidencia durable y sin retransmision.
+
+
+## Iteraciones 2746-2748 (26/11/2026)
+- 2746: regresion perdida de respuesta despues de commit ACK; reapertura confirma sent/journal resuelto/una transaccion; segundo ACK rechazado. PASS x4.
+- 2747: regresion abort antes de commit, reapertura conserva sending y journal pendiente, posterior ACK unico. PASS x4.
+- 2748: regresion worker con ACK confirmado y error de respuesta; fail-stop sin segundo envio. PASS x4.
+- Solo pruebas y documentacion; sin cambios de produccion. No certifica ACK RPC externo. Base aplicada 2611. Avance historico 82%, pendiente 18%; E2E 0/46.
+
+### Iteraciones 2749-2751 — lectura de ACK tras respuesta perdida
+
+## Corte 2751 — ACK durable con readback conservador
+
+Base aplicada por usuario: 2611. Incremental acumulativo NO aplicado: delta2611-2751.
+
+- Iter2749: Store.InspectDurableAck2749 verifica en snapshot read-only estado sent, hash y propiedad única de la transacción y journal firmado resuelto. Resultado false no autoriza retransmisión; contradicción devuelve error.
+- Iter2750: worker consulta opcionalmente evidencia durable si Ack falla. Aun con commit verificado, fail-stop y ningún envío adicional. Sin interfaz, conserva comportamiento anterior.
+- Iter2751: inspección rechaza journal resuelto mientras request sigue sending, journal BLOB y barrera RPC incompatible con estado sent.
+- Verificación real: go test focalizado worker/sqlite -count=4 PASS; go vet worker/sqlite PASS. No se ejecutaron suites generales, -race, E2E ni RPC blockchain real.
+- Pendientes: integración/certificación ACK externo real, crash/reorg/finality, reservas históricas v0, PX1.1/PX1.2/PX1.3/PX6.1, E2E 0/46.
+- Estimación histórica sin recalibrar: 82% implementado, 18% pendiente; X.5 no recalibrado. No aplicar aún.
+- Próximo hito: certificar readback frente a caída real del worker y ACK externo verificable, luego reservas v0 y bloques PX.
+
+
+
+## Corte 2753 — continuidad acumulativa desde 2611
+
+Iter2752: InspectDurableAck2749 ahora rechaza estados distintos de sending/sent; un estado no reconocido no significa ausencia de ACK.
+Iter2753: la inspección rechaza journal firmado pendiente con hash distinto del solicitado; evita interpretar evidencia contradictoria como ACK ausente.
+Pruebas reales: go test ./cmd/scavium-faucet/internal/store/sqlite -run TestAck(2749|2751|2752|2753) -count=4 -timeout 120s PASS; go vet SQLite PASS.
+Alcance: consulta SQLite y regresiones; no certifica ACK externo, RPC real ni E2E.
+Base aplicada 2611; ZIP diferencial acumulativo hasta 2753, no aplicar aún.
+Avance histórico 82% / pendiente 18%; certificaciones E2E 0/46.
+Pendientes: ACK externo real, idempotencia integral, recuperación blockchain real, reservas históricas v0, finality/reorg, PX1.1/1.2/1.3/6.1.
+Próxima tarea: integración real del ACK externo con reinicios y recuperación, sin retransmisión.
+
+
+## Continuidad 2754-2755 (26/11/2026)
+Base aplicada: 2611. Incremental acumulativo NO aplicado: 2755.
+2754: InspectDurableAck2749 rechaza resolved_at no nulo con storage class distinto de TEXT, tanto en sending como en sent; regresion TestAck2754RejectsNonTextResolution.
+2755: la consulta de ACK verifica propiedad global del hash incluso cuando el reclamo sigue sending; regresion TestAck2755PendingClaimRejectsForeignHashOwnership con fila historica contradictoria.
+Evidencia: go test ./cmd/scavium-faucet/internal/store/sqlite -run 'TestAck(2749|2751|2752|2753|2754|2755)' -count=3 PASS; go vet ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/internal/worker PASS.
+No se corrieron suites generales, race ni blockchain real. No se certifico ACK externo ni E2E. Estimacion historica 82% implementado / 18% pendiente; certificaciones 0/46.
+Proximo bloque: recuperar worker real tras perdida de respuesta y reinicio, con prueba de no retransmision; luego reservas v0, finality/reorg y PX1.1/PX1.2/PX1.3/PX6.1. No solicitar aplicar hasta cierre funcional amplio.
+
+
+# Corte 2757 - Implementacion 26
+
+Base aplicada por usuario: 2611. Incremental acumulativo no aplicado: 2611 a 2757.
+
+## Iteraciones 2756-2757
+- 2756: InspectDurableAck2749 rechaza claim inexistente con error explicito, en lugar de reportar ACK pendiente.
+- 2757: InspectDurableAck2749 detecta propiedad del hash en journal firmado de otro claim aun sin transaccion confirmada. La ruta normal de PrepareSignedTransaction ya impide la duplicacion; se preserva ese control.
+- Tests focalizados TestAck(2749|2751|2752|2753|2754|2755|2756|2757) -count=3 PASS.
+- go vet SQLite y worker PASS.
+
+## Pendiente
+- Recuperacion multiproceso del worker con perdida de respuesta y comprobacion durable integral; ACK externo RPC real; reservas v0; finality/reorg; PX1.1/1.2/1.3/6.1; certificacion E2E 0/46.
+- Estimacion historica no certificada: 82% implementado / 18% pendiente.
+- NO aplicar todavia; continuar acumulando desde base 2611.
+
+
+## Corte 2759 — Iteraciones 2758–2759 (26 noviembre 2026)
+
+Base de aplicación del usuario: 2611. Incremental acumulativo NO aplicado: delta2611-2759.
+
+- 2758: InspectDurableAck2749 ahora valida que un marcador broadcast_inflight del mismo claim tenga tx_hash TEXT exactamente igual al hash consultado. Evidencia RPC contradictoria se rechaza. Prueba con reapertura y marcador equivocado, correcto y BLOB.
+- 2759: regresión de barrera RPC que bloquea Ack, liberación simulada de la barrera, ausencia de ACK automático, ACK posterior durable tras reapertura y rechazo de ACK duplicado. La eliminación directa de la barrera en la prueba NO constituye una vía de recuperación operativa; producción requiere ReleaseVerifiedBroadcastBarrier2705 con evidencia de cadena.
+- Validación: go test SQLite -run TestAck(2744|2745|2749|2751|2752|2753|2754|2755|2756|2757|2758|2759) -count=4 PASS; go vet SQLite worker PASS. No se ejecutaron suites globales ni E2E blockchain.
+- Estimación histórica: 82% implementado, 18% pendiente, E2E 0/46. Sin incremento por estas dos iteraciones.
+- Pendientes: flujo integral RPC real y recuperación worker tras SIGKILL, ACK externo e idempotencia de extremo a extremo, reservas v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1, 46 certificaciones E2E.
+- Próximo trabajo: implementar y probar integración de recuperación del worker después de SIGKILL con prueba de RPC simulada multiproceso, sin rebroadcast y sin saltar verificación de cadena.
+- No solicitar aplicación del incremental hasta cierre funcional amplio.
+
+
+## Corte 2763 — iteraciones 2760–2763 (26/11/2026)
+- Base aplicada por usuario: 2611. ZIP acumulativo diferencial 2611→2763, **NO APLICAR** hasta cierre general.
+- 2760: corrección productiva de overflow en confirmaciones del inspector RPC (saturación a MaxUint64).
+- 2761: corrección productiva de segunda verificación RPC bajo transacción; comparar profundidad con minConfirmations-1 evita overflow.
+- 2762: regresión del bloque de cabecera en MaxUint64, exactamente una confirmación.
+- 2763: regresión del umbral exacto y conservación de la barrera ante insuficiencia de confirmaciones.
+- Pruebas focalizadas SQLite (incluyendo 2703, 2720, 2740, 2758, 2759, 2760, 2762, 2763) x3: PASS; go vet SQLite PASS. No se ejecutó suite global ni E2E real.
+- Pendientes: recuperación integral worker SIGKILL y ACK externo, RPC blockchain real/finality/reorg, reservas v0, PX1.1/PX1.2/PX1.3/PX6.1, certificaciones E2E 0/46. Avance histórico estimado 82%/18%, sin cambio.
+- Próxima tarea: integración multiproceso real del worker tras respuesta perdida y cierre idempotente con prueba de no retransmisión; luego bloques funcionales.
+
+
+## Corte 2766 — iteraciones 2764–2766 (26/11/2026)
+- Base aplicada por el usuario: 2611. Delta acumulativo 2611→2766 NO APLICAR todavía.
+- 2764: endurecimiento productivo de InspectDurableAck2749: resolved_at no puede ser TEXT vacío o compuesto por espacios. Regresión con reparación y reinspección.
+- 2765: integración real multiproceso. Un hijo ejecuta Store.Ack de producción, confirma commit y queda suspendido; el padre envía SIGKILL y una nueva conexión verifica ACK persistido, rechazo de segundo ACK y journal resuelto. Reutiliza la preparación y el hijo de pruebas 2301; NO simula un reinicio completo del servicio worker ni RPC real.
+- 2766: endurecimiento productivo adicional: resolución de journal debe ser fecha RFC3339Nano válida; regresiones con cadenas inválidas.
+- Validación: go test SQLite -run TestAck(2764|2765|2301|2749|2751|2754|2758|2759) -count=3 PASS; go vet SQLite worker PASS. No suite global ni E2E blockchain.
+- Estado histórico estimado: 82% implementado, 18% pendiente, certificaciones E2E 0/46. Sin cambio porcentual por falta de certificación integral.
+- Pendiente: reinicio completo del servicio worker, flujo RPC externo y no-rebroadcast con recuperación de cadena, reservas v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1, E2E 46.
+- Próximo trabajo: construir prueba de reinicio del worker completo que incluya recuperación y verificación de que no vuelve a invocar SendTransaction; avanzar luego sobre los bloques funcionales.
+
+
+# Corte 2767 - Implementacion 26
+
+Base aplicada por usuario: 2611. ZIP acumulativo 2611-2767, NO APLICAR TODAVIA.
+
+## Hito 2767
+Se incorpora VerifiedBroadcastChainReader2767 y ReleaseVerifiedBroadcastBarrierStrict2767, una interfaz de recuperacion que requiere ChainID del proveedor RPC. El metodo delega en la validacion canonica y doble comprobacion ya existente, sin ACK ni rebroadcast. No esta conectado al arranque automatico del servicio; ese trabajo sigue pendiente.
+
+## Validacion real
+Primera corrida fallo por un error en la prueba (columna claim_id inexistente en transactions); se corrigio a request_id. Luego PASS: go test sqlite -run TestBroadcast(2767Strict|2742|2743|2718|2760) -count=3 -timeout 180s; go vet sqlite PASS. No se ejecuto E2E real.
+
+## Estado
+Estimacion historica 82% implementado, 18% pendiente; 0/46 certificaciones E2E. Pendientes: integracion automatica en servicio/worker y recuperacion completa SIGKILL con RPC real; ACK externo e idempotencia integral; reserva v0; finality/reorg; PX1.1, PX1.2, PX1.3, PX6.1. Continuar iterando y no solicitar aplicacion todavia.
+
+
+## Corte 2769 - recuperacion estricta multiproceso
+
+Base del usuario: incremental aplicado 2611. Incremental acumulativo 2611-2769 aun NO aplicado.
+Iteracion 2768: prueba multiproceso SIGKILL, recuperacion RPC con ChainID obligatorio, liberacion de barrera, reconciliacion protegida y confirmacion durable despues de reiniciar SQLite.
+Iteracion 2769: misma prueba ampliada con rechazo de red incorrecta, recibo ausente y finality insuficiente antes de permitir la liberacion.
+Pruebas reales: go test SQLite -run TestBroadcast(2768|2767|2718|2760|2763) -count=4 PASS; go vet SQLite PASS. No se ejecutaron suites generales ni E2E blockchain real.
+Pendientes: integracion del coordinador automatico de recuperacion al inicio del servicio worker; ACK externo RPC completo; legacy v0; finality/reorg integral; PX1.1/PX1.2/PX1.3/PX6.1; 46 certificaciones E2E.
+Avance historico estimado: 82% implementado, 18% pendiente; E2E 0/46. No solicitar aplicacion aun.
+Proxima tarea: implementar flujo de arranque que detecte la barrera huerfana y coordine inspeccion RPC estricta y reconciliacion fenced sin rebroadcast, respetando bloqueo multiproceso.
+
+## Iteracion 2770 — integracion automatica startup RPC
+
+
+## Corte 2770 — arranque automatico de barrera RPC (26 noviembre 2026)
+
+Base del usuario aplicada: 2611. Incremental acumulativo NO aplicado: 2611 -> 2770.
+
+Produccion: app/liveStartupRecovery475 detecta broadcast_inflight mediante Store.HasDurableBroadcastBarrier2770; si hay marcador, requiere cliente canonico y ChainID, ejecuta ReleaseVerifiedBroadcastBarrierStrict2767 con cfg.MinConfirmations y luego ejecuta ConfirmedRecoveryPreflight422 y verifyLiveRecoveryInventory592. Evidencia ausente, reorg, identidad incorrecta o RPC fallido bloquean arranque. No se retransmite ni se hace ACK al liberar marcador. Workers deshabilitados siguen en inspeccion sin RPC ni mutaciones.
+
+Pruebas: TestBroadcast2770StartupDetectsOrphanWithoutClearing y TestLiveStartupRecovery477/LiveRecoveryBindingEmptyJournalAndRepeatedPoll474; tres repeticiones PASS. go vet app + sqlite PASS. La prueba simula cierre abrupto liberando el flock, no constituye certificacion con blockchain real.
+
+Pendientes: verificar flujo completo del worker con RPC real, perdida de respuesta externa y reorg; reservas v0; PX1.1/PX1.2/PX1.3/PX6.1; certificacion E2E 0/46. Estimacion historica 82% implementado, 18% pendiente, sin cambio. NO aplicar aun.
+
+
+## Corte 2771-2772 - guardas de arranque y barrera RPC (26 noviembre 2026)
+
+Base aplicada por el usuario: 2611. Incremental 2611-2772 NO aplicado.
+2771: app.liveStartupRecovery475 verifica que el ChainID RPC vivo sea exactamente cfg.ChainID ANTES de mutar una barrera broadcast_inflight; error, nil, rango invalido o diferencia bloquean el arranque.
+2772: verifyLiveRecoveryInventory592 incluye broadcast_inflight como parte del inventario obligatorio, tanto en modo disabled como despues de la reconciliacion; no confunde ausencia de sending con seguridad de RPC.
+Pruebas nuevas: TestStartup2771WrongNetworkDoesNotReleaseBarrier y TestStartup2772InventoryRejectsOrphanBarrierWithoutJournal. Focalizadas app 3 repeticiones PASS; app+sqlite 2 repeticiones PASS; go vet app+sqlite PASS. No suites generales ni E2E blockchain real.
+Estado historico estimado: 82% implementado, 18% pendiente, E2E 0/46. Falta cerrar reinicio worker completo con RPC real y perdida de respuesta externa; finality/reorg, legacy v0, PX1.1/PX1.2/PX1.3/PX6.1. NO solicitar aplicar.
+Proxima tarea: pruebas integradas del arranque con RPC simulado y confirmacion durable, seguidas de certificacion externa; avanzar en bloques funcionales restantes.
+
+
+## Corte 2775 — iteraciones 2773–2775 (26 de noviembre de 2026)
+Base aplicada por usuario: 2611. Incremental acumulativo no aplicado: 2611 → 2775.
+- 2773: HasDurableBroadcastBarrier2770 valida identidad, tipos SQLite y hash completo antes de cualquier recuperación RPC; cinco variantes de corrupción probadas.
+- 2774: lectura de conteo e identidad de la barrera en una sola transacción SQLite para impedir mezclar épocas. Dos fixtures de app corregidas para usar hashes canónicos.
+- 2775: regresión de arranque que rechaza barrera corrupta antes de consultar identidad de red RPC.
+- Pruebas reales: go test SQLite (2773, 2768, 2760, 2758) -count=3 PASS; go test app (Startup277*, LiveRecoveryInventory594) -count=3 PASS; go vet app y SQLite PASS.
+- Limitación: no se completó certificación RPC real, reinicio integral de worker ni 46 E2E. Estimación histórica 82% implementado / 18% pendiente; E2E 0/46. No aplicar todavía.
+- Próxima tarea: cerrar recuperación completa de worker tras SIGKILL y respuesta RPC perdida, sin retransmisión; continuar reservas v0, reorg/finality, PX1.1/1.2/1.3/6.1.
+
+
+# Corte 2778 — SCAVIUM Faucet Implementación 26
+
+**Base aplicada por el usuario:** 2611. **Incremental acumulativo NO aplicado:** 2778. No pedir aplicación todavía.
+
+## Hitos implementados 2776–2778
+- **2776 (producción):** el arranque del worker exige evidencia local de journal firmado, pendiente, asociado a un reclamo `sending` y criptográficamente verificado ANTES de llamar al RPC de blockchain. Una barrera sintácticamente válida pero huérfana se conserva y bloquea el arranque.
+- **2777 (producción):** la inspección de recuperación expone `JournalChainID` únicamente si el journal firmado supera la verificación criptográfica. El arranque exige coincidencia entre ese chain ID y la configuración antes de consultar RPC. Prueba con transacción Ethereum firmada y barrera persistente.
+- **2778 (regresión):** bytes firmados corruptos bloquean el arranque antes de RPC; la barrera se conserva. Ajustada la expectativa de una prueba histórica de barrera huérfana para el nuevo contrato.
+
+## Pruebas efectivamente ejecutadas
+Go 1.23.2, GOMODCACHE=/mnt/data/impl2734cache, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+`go test ./cmd/scavium-faucet/internal/app ./cmd/scavium-faucet/internal/store/sqlite -run 'Test(Startup277[0-8]|Broadcast(2701|2702|2770|2767|2768))' -count=3 -timeout 180s`: PASS ambos paquetes.
+`go vet ./cmd/scavium-faucet/internal/app ./cmd/scavium-faucet/internal/store/sqlite`: PASS.
+No se ejecutaron suites generales ni certificación con blockchain real.
+
+## Pendientes
+- Reinicio integral del servicio worker con RPC blockchain real, caída durante transmisión y pérdida de respuesta, idempotencia y ausencia de rebroadcast.
+- ACK externo integral; finality/reorg; reservas históricas v0; PX1.1, PX1.2, PX1.3, PX6.1; 46 E2E sin certificar.
+- Avance histórico orientativo 82% implementado / 18% pendiente. Certificación E2E 0/46. No declarar cierre general.
+
+---
+
+
+
+## Corte 2781 — iteraciones 2779–2781 (2026-11-26)
+Base aplicada por el usuario: 2611. ZIP acumulativo diferencial: 2611 → 2781; no aplicar todavía.
+- 2779: app/liveStartupRecovery475 verifica ChainID RPC para journals firmados pendientes aunque no exista broadcast_inflight; un RPC de otra red bloquea la reconciliación y preserva el journal.
+- 2780: nuevo método SQLite VerifyUnresolvedSignedJournalNetwork2780 inspecciona todos los journals sin resolver y rechaza chain_id ajeno o mal tipado antes de consultar RPC.
+- 2781: regresión de tipos SQLite: chain_id BLOB es rechazado; un integer válido se admite.
+- Pruebas reales: go test ./cmd/scavium-faucet/internal/app ./cmd/scavium-faucet/internal/store/sqlite -run 'TestStartup(2779|2780|2777|2778|2771|2772)|TestBroadcast(2781|2767|2769)' -count=3 -timeout 180s: PASS. go vet ambos paquetes: PASS.
+- Límites: no se ejecutó la suite general ni una blockchain real. No está certificado el reinicio completo del worker ni el ACK externo.
+- Pendientes: ciclo real de worker y RPC con SIGKILL y pérdida de respuesta; idempotencia integral, finality/reorg, reservas v0, PX1.1/PX1.2/PX1.3/PX6.1, 46 E2E. Estimación histórica 82% implementado, 18% pendiente; E2E 0/46.
+
+
+## Corte 2786 — iteraciones 2782–2786 (2026-11-26)
+Base aplicada: 2611. Incremental acumulativo no aplicado: 2786. No pedir aplicación todavía.
+- 2782 (producción): nuevo preflight por lote `liveWorkerRecoveryPreflight2782` conectado en app.go; rechaza barrera RPC persistente, incluso después del callback, y verifica el inventario completo antes de permitir reservas nuevas.
+- 2783: regresión de barrera introducida durante reconciliación; el lote no puede avanzar.
+- 2784: regresión de callback fallido y ausencia de consultas RPC cuando el inventario está vacío.
+- 2785: journal firmado pendiente para red correcta y RPC ChainID incorrecto: bloquea lote, preserva journal, no ejecuta reconciliador.
+- 2786: journal firmado para otra red: rechazo local anterior a cualquier RPC.
+- Comandos ejecutados: `go test ./cmd/scavium-faucet/internal/app -run 'TestWorker278|TestStartup27|TestLiveRecoveryBinding' -count=3 -timeout 180s` PASS; `go vet ./cmd/scavium-faucet/internal/app ./cmd/scavium-faucet/internal/store/sqlite` PASS, Go 1.23.2, GOPROXY=off, GOMODCACHE=/mnt/data/impl2734cache.
+- Alcance: protecciones de preflight del worker en producción, no certificación E2E; no se ejecutaron suites generales ni blockchain real.
+- Pendientes: SIGKILL y pérdida de respuesta RPC en servicio real, idempotencia integral y ACK externo, reservas históricas v0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1, 46 E2E. Porcentaje histórico 82%/18%; E2E 0/46.
+
+## Corte 2789 — iteraciones 2787–2789 (2026-11-26)
+Base aplicada: 2611. Incremental acumulativo no aplicado: 2789. No solicitar aplicación todavía.
+- 2787 (producción): si un ciclo de worker detecta barrera RPC durable, invoca `liveStartupRecovery475` para recuperación estricta, con evidencia canónica, ChainID y reconciliación protegida; ante fallo se conserva la barrera y se detiene el lote. Si se recupera, no ejecuta dos veces el reconciliador.
+- 2787 (regresión): barrera real con journal firmado de red distinta se rechaza localmente, sin RPC, sin callback ni eliminación de evidencia.
+- 2788 (regresión): cancelación de contexto impide cualquier recuperación o reconciliación.
+- 2789 (regresión): ciclo limpio ejecuta el callback canónico exactamente una vez.
+- Pruebas reales: `go test ./cmd/scavium-faucet/internal/app -run 'TestWorker278[2-9]|TestStartup277[6-9]' -count=3 -timeout 180s` PASS; `go test ./cmd/scavium-faucet/internal/app -count=1 -timeout 180s` PASS; regresiones SQLite 2767-2770 PASS; `go vet ./cmd/scavium-faucet/internal/app` PASS. Offline Go 1.23.2.
+- Alcance: recuperación estricta durante el ciclo del worker, sin reinicio manual en el caso recuperable. No probado aún el ciclo E2E con blockchain real ni la retransmisión en entorno real; no declarar cerrado el ACK externo.
+- Pendientes: integración E2E SIGKILL + RPC real + continuación de worker sin duplicados; idempotencia integral; reservas v0; finality/reorg; PX1.1/PX1.2/PX1.3/PX6.1; certificación 0/46. Estimación histórica 82%/18%.
+
+
+## Corte 2792 — iteraciones internas 2790–2792 (26/11/2026)
+
+- Base aplicada por el usuario: 2611. Este ZIP sigue siendo incremental diferencial acumulativo; no aplicar todavía.
+- 2790: prueba integrada real de proceso hijo Linux que entra en BeginSignedBroadcast con journal firmado Ethereum y lock flock; otro proceso no puede recuperar mientras vive. SIGKILL real, recuperación mediante liveWorkerRecoveryPreflight2782 + liveStartupRecovery475 + reconciliación canónica real de producción, con RPC simulado. Se verifica estado confirmed, una sola confirmación durable, cero journal pendiente, cero marcadores y cero retransmisiones.
+- 2791: en la misma recuperación posterior a SIGKILL se comprueban rechazos de chain ID incorrecto, receipt ausente y finality insuficiente; la barrera y el journal permanecen intactos. Después se acepta evidencia canónica válida.
+- 2792: segundo ciclo y nuevo Store SQLite verifican persistencia durable sin duplicados ni retransmisiones.
+- Archivo agregado: cmd/scavium-faucet/internal/app/live_worker_sigkill_iter2790_test.go. No hay modificación de producción en este corte: es una prueba de integración del flujo productivo existente.
+- Ejecutado: go test app completo PASS; TestWorker2790 ×3 PASS; regresiones SQLite 2712/2768/2770 PASS; go vet app/sqlite PASS. Suite SQLite completa y go test -race app no terminaron dentro del tiempo de ejecución disponible: NO declararlos PASS.
+- Estado histórico estimado: 82% implementado, 18% pendiente; E2E blockchain real 0/46. Esta prueba es integración con SQLite/OS reales y RPC simulado, no certificación blockchain real.
+- Próximo: cerrar ACK externo/idempotencia, legacy reservas v0, finality/reorg integral, PX1.1/PX1.2/PX1.3/PX6.1 y E2E 46 casos; repetir suites amplias y race en entorno con tiempo suficiente.
+
+
+## Corte 2794 — iteraciones 2793–2794 (acumulativo desde 2611)
+- 2793: prueba integrada con SIGKILL del emisor y segundo proceso de reconciliación que confirma en SQLite y muere con exit 75 antes de devolver ACK al llamador. El siguiente preflight verifica una única confirmación y cero retransmisiones. PASS x3.
+- 2794: dos conexiones SQLite y dos preflights simultáneos tras pérdida de ACK. El fence puede rechazar una instancia concurrente (comportamiento fail-closed); la siguiente ejecución debe recuperar disponibilidad sin duplicar pruebas. PASS x10 tras corregir expectativa de contención.
+- Suite app completa PASS; regresión SQLite Recovery815 y broadcast PASS x2; go vet app y SQLite PASS. go test -race focalizado NO COMPLETADO por timeout del entorno; no se declara PASS.
+- Sin cambios de producción: ampliación sustantiva de la certificación local del contrato ACK/idempotencia, no certificación externa blockchain.
+- Base aplicada usuario 2611; ZIP acumulativo NO aplicado 2794. No solicitar aplicación hasta cierre general.
+- Pendientes: ACK externo con red real; blockchain real/reorg/finality; reservas históricas v0; PX1.1/1.2/1.3/6.1; E2E 0/46. Estimación histórica 82% implementado, 18% pendiente.
+
+
+## Iteraciones 2795-2796 — reservas legacy v0
+
+- 2795: prueba de persistencia SQLite real tras cierre/reapertura de journal firmado legacy v0 y bloqueo de segunda firma. PASS.
+- 2796: prueba de bloqueo global del journal v0 sobre otro claim v1 tras reapertura. PASS.
+- Ejecucion focalizada repetida 3 veces PASS; go vet SQLite PASS.
+- Sin cambios en codigo de produccion. No se certifica el bloque v0 completo ni E2E real.
+
+
+## Corte 2800 - iteraciones 2797-2800 (no aplicado)
+Base aplicada: 2611. ZIP acumulativo diferencial 2611->2800.
+Hitos: 2797 recuperacion canonica de reserva historica v0 tras reabrir SQLite sin promocion a v1; 2798 finality insuficiente conserva journal; 2799 segundo reinicio impide confirmar nuevamente y evita retransmision; 2800 recibo con block hash no canonico rechazado, posterior recuperacion canonica aceptada.
+Pruebas: go test paquete sqlite -run 'TestLegacy2797|TestLegacyReservation279' -count=3 PASS; go test -race -run '^TestLegacy2797' PASS; go vet sqlite PASS. RPC simulado, SQLite real; NO equivale a E2E externo. Sin cambios de codigo de produccion en este corte.
+Estimacion historica 82% implementado / 18% pendiente, E2E 0/46. Pendientes: cierre integral reservas v0 en otros escenarios, finality/reorg transversal, ACK externo y blockchain real, PX1.1/PX1.2/PX1.3/PX6.1, certificaciones E2E. NO APLICAR hasta cierre general.
+Proxima tarea: explorar casos historicos v0 en reorg/receipts y resolver defectos reales de produccion; luego avanzar bloques funcionales, evitar limitarse a tests aislados.
+
+
+## Corte 2803 — iteraciones 2801–2803
+Base aplicada 2611; ZIP acumulativo 2611–2803, NO APLICAR todavía.
+- 2801: prueba integrada de reserva histórica v0, observación durable y reorg entre observación y commit; rechazo sin confirmar.
+- 2802: cierre/reapertura SQLite y rechazo de recibo canónico con status reverted; conserva journal y reserva.
+- 2803: recibo nuevo canónico exitoso confirma una sola vez; versión histórica permanece 0 y no se llama SendTransaction.
+- Durante la primera ejecución se detectó que la prueba conservaba un fence de reconciliación al reiniciar; se corrigió liberándolo explícitamente.
+- Pruebas focalizadas `TestLegacy(2801|2797)` x3 PASS; `go vet` SQLite PASS. No se ejecutaron pruebas E2E blockchain real ni suites completas. No hay cambios de producción en este corte.
+- Avance histórico sin recalibrar: 82% implementado / 18% pendiente, 0/46 E2E. Pendientes: cierre transversal finality/reorg, contrato reservas v0, ACK externo real, PX1.1/PX1.2/PX1.3/PX6.1. Próxima tarea: completar bloques funcionales de producción, no reiterar solamente regresiones.
+
+
+# Implementación 26 — Corte 2806 (iteraciones 2804–2806)
+
+Base aplicada por usuario: 2611. Incremental acumulativo 2611–2806: NO APLICAR todavía.
+
+- 2804: producción: inspección de barrera RPC durable al entrar en `inspectRecoveryPreflightInventory424`; impide recuperación directa bajo marcador de difusión pendiente. Prueba con SQLite reabierto. La ruta pública ya tenía su propia defensa de fence, confirmada por la regresión.
+- 2805: rechazo de barrera corrupta sin eliminar evidencia; se corrigió una columna inexistente en el fixture antes de pasar las pruebas.
+- 2806: inventario vacío sigue permitido.
+- Pruebas focalizadas `TestRecovery280[456]|TestBroadcast2770|TestLegacy2801` x3 PASS; `go vet` SQLite/app PASS. No se ejecutaron suites generales ni E2E de blockchain real.
+- **Alcance:** defensa adicional del preflight del reconciliador; NO cierre funcional integral de PX ni de finality/reorg.
+- **Estado histórico estimado:** 82% implementado / 18% pendiente, E2E 0/46. Sin incremento justificado.
+- **Próxima tarea:** cerrar módulos PX1.1/PX1.2/PX1.3/PX6.1 y contrato transversal de finality/reorg; realizar pruebas reales al final según acuerdo.
+
+
+## Corte 2808 — suite completa worker y diagnóstico fail-closed (2807–2808)
+
+Base aplicada 2611. Se ejecutó la suite completa `go test ./cmd/scavium-faucet/internal/worker -count=3 -timeout 90s` con Go 1.23.2 y cache offline: PASS; `go vet ./cmd/scavium-faucet/internal/worker`: PASS. Antes de la corrección, seis regresiones históricas fallaron por expectativas obsoletas de cadencia del preflight (introducida por 2642/2782) y diagnóstico de identidad de reserva inválida. Se corrigieron aserciones preservando el contrato fail-closed; el worker diferencia ahora falta de ID, transacción firmada y demás identidades inválidas al rechazar reservas malformadas. No se ejecutaron E2E con blockchain real, ni suites globales; no se declara cierre PX6.1. 82% histórico implementado / 18% pendiente; 0/46 E2E. Pendientes: PX1.1/1.2 semánticos, PX1.3 baseline histórico, PX6.1 aceptación integral, reorg/finality transversal, reservas v0, ACK externo real y pruebas autorizadas. NO APLICAR; continuar acumulando.
+
+
+## Iteraciones 2809–2810 — ejecución SQLite ampliada y correcciones
+Se ejecutó el verificador de shards SQLite: shard 0 inicialmente FALLÓ en campaña1190 y watcher663; se corrigieron fixtures conforme al contrato de reserva ERC20 y journal pendiente. Shard 0 PASS posterior. Shard 1 detectó cinco fallos; se corrigió campaña1183; quedan cuatro casos históricos incompatibles con inmutabilidad de versión/journal. Se revirtieron intentos de adaptación que violaban triggers; no se debilitó producción. Tres pruebas corregidas PASS x3 y go vet SQLite PASS. 11 paquetes no-SQLite PASS. Suite SQLite/global no certificada, 0/46 E2E.
+
+
+## Corte 2812 — regresiones historicas SQLite (2811–2812)
+Base aplicada: 2611. Incremental acumulativo 2611→2812, NO APLICAR todavía.
+Cuatro fallos heredados de shard 1 corregidos sin modificar triggers de producción: TestFencedBatchRejectsMissingJournal339 ahora crea reserva sending huérfana legítima sin borrar journal inmutable; TestSendingRecoveryEvidenceReadOnly114 y TestDequeueReplayBarrierSurvivesReopen151 insertan journal unresolved y lo resuelven mediante UPDATE permitido; TestSender947PhysicalCrashCompetingSuccessors prepara una reserva native coherente y libera barrera durable tras SIGKILL mediante evidencia canónica estricta antes de reconciliar.
+Validación real: cuatro regresiones PASS x3; las mismas PASS -race x1; go vet SQLite PASS. Suite SQLite completa intentada pero excedió timeout de ejecución; no declararla PASS. No cambios de producción en este corte.
+Estimación histórica 82% implementado / 18% pendiente; E2E reales 0/46. Pendientes: suite SQLite global por shards, cierre PX1.1/PX1.2/PX1.3/PX6.1, finality/reorg transversal, reservas v0 integral y E2E blockchain real. Próxima tarea: ejecutar shards SQLite con logs y reparar defectos concretos; ampliar aceptación funcional PX6.1.
+
+## Corte 2815 — iteraciones 2813–2815
+Base aplicada 2611; acumulativo 2611→2815 NO APLICAR. Se ejecutaron shards determinísticos SQLite 0–3 de 32: PASS (55+55+54+36=200 pruebas asignadas). Se corrigieron regresiones de pruebas antiguas de identidad inmutable, resolución histórica, payload vacío y pruebas de integridad terminal, respetando triggers de producción. Los casos focalizados corregidos PASS x3; go vet SQLite PASS. No se modificó código de producción ni se ejecutó blockchain real. Shards 4–31 pendientes, suite global no certificada. Estimación conservadora 82% implementado/18% pendiente; E2E formales 0/46. Prioridad: terminar shards restantes, corregir defectos reales, aceptación PX6.1 y módulos PX1.1/PX1.2/PX1.3; reservas v0 y finality/reorg transversal.
+
+
+## Corte 2816 — continuidad acumulativa (NO APLICAR)
+Base aplicada: 2611. Se corrigieron tres fixtures históricos SQLite en TestDequeueResolvedReplayAcrossConnections138, TestWatcher651UnresolvedSentJournalAcrossRestart y TestWatcher657JournalMetadataFailClosedAcrossRestart. Los journals resueltos ahora se insertan pendientes y luego se resuelven mediante UPDATE permitido. La prueba de corrupción verifica rechazo por triggers y conservación del hash tras reabrir la base. Pruebas focalizadas x3 PASS. Shard 4/32 PASS (51 tests); shard 5 no terminó dentro del tiempo disponible, shards 5–31 no certificados. No se modificó producción. Avance histórico 82% / 18%; E2E 0/46. Próxima tarea: terminar shards 5–31 y aceptación PX6.1, PX1.1/PX1.2/PX1.3, finality/reorg y v0. No solicitar aplicación.
+
+
+## Corte 2818 — iteraciones 2817–2818 (NO APLICAR)
+Base aplicada 2611; acumulativo anterior 2816. Iteracion 2817: grupo SQLite 5/32 PASS (41 tests). Corregidos fixtures de cierre de conexion con broadcast RPC activo (Close debe rechazar), corrupcion del payload firmado (trigger inmutable) y metadatos del journal (trigger inmutable); sin relajar restricciones. Iteracion 2818: grupo SQLite 6/32 PASS (45 tests). Corregidos fixtures de preflight (mutacion timestamp rechazada, inventario valido continua) y de journal historico resuelto (insertar pendiente y luego UPDATE de resolucion). go vet SQLite PASS. Intento de -race focalizado no termino por timeout; NO certificado. Grupo 7/32 FAIL, diez escenarios historicos aun por adaptar (cierre con RPC activo, journals resueltos insertados directamente, mutaciones de identidad). Grupos 7-31 pendientes; suite global y E2E 0/46 pendientes. Proxima tarea: corregir grupo 7 sin debilitar triggers y avanzar grupos 8-31, despues PX6.1/PX1.1/PX1.2/PX1.3 y finality/reorg. Avance historico 82% implementado / 18% pendiente. No solicitar aplicacion.
+
+
+## Corte 2822 (iteraciones internas 2819-2822)
+Base aplicada: 2611. Incremental acumulativo previo: 2818. Iter2819: grupo SQLite 7 reprodujo 11 fallos historicos; se corrigieron fixtures de journals resueltos y watcher. Iter2820: se corrigieron fechas nanosegundo, muchos journals historicos y proteccion de identidad inmutable. Iter2821: grupo 7/32 PASS (47 pruebas); Close con RPC activo se comprueba como rechazo seguro. Iter2822: grupo 8/32 PASS (44 pruebas), se adaptaron pruebas de review a triggers de inmutabilidad. Grupo 9/32 FAIL (47 pruebas): SIGKILL/recovery RPC barrier, fechas/tipos historicos, preflight de journal y watcher signed bytes; no declarar suite completa PASS. Grupos 0-8 PASS (9/32), grupos 9-31 pendientes. Sin modificaciones de produccion en este corte; ajustes de fixtures/regresiones exclusivamente. Go E2E reales 0/46. Avance historico 82% implementado / 18% pendiente, no recalibrado. No solicitar aplicar el ZIP; continuar iterando sobre base 2611. Proxima tarea: corregir grupo 9, avanzar grupos 10-31 y cerrar contratos PX1.1/PX1.2/PX1.3/PX6.1, finality/reorg y reservas v0.

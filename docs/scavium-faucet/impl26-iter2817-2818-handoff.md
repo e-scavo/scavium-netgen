@@ -1,0 +1,5 @@
+# Iteraciones 2817–2818
+
+
+## Corte 2818 — iteraciones 2817–2818 (NO APLICAR)
+Base aplicada 2611; acumulativo anterior 2816. Iteracion 2817: grupo SQLite 5/32 PASS (41 tests). Corregidos fixtures de cierre de conexion con broadcast RPC activo (Close debe rechazar), corrupcion del payload firmado (trigger inmutable) y metadatos del journal (trigger inmutable); sin relajar restricciones. Iteracion 2818: grupo SQLite 6/32 PASS (45 tests). Corregidos fixtures de preflight (mutacion timestamp rechazada, inventario valido continua) y de journal historico resuelto (insertar pendiente y luego UPDATE de resolucion). go vet SQLite PASS. Intento de -race focalizado no termino por timeout; NO certificado. Grupo 7/32 FAIL, diez escenarios historicos aun por adaptar (cierre con RPC activo, journals resueltos insertados directamente, mutaciones de identidad). Grupos 7-31 pendientes; suite global y E2E 0/46 pendientes. Proxima tarea: corregir grupo 7 sin debilitar triggers y avanzar grupos 8-31, despues PX6.1/PX1.1/PX1.2/PX1.3 y finality/reorg. Avance historico 82% implementado / 18% pendiente. No solicitar aplicacion.

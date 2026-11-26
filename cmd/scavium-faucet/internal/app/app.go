@@ -272,7 +272,7 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 			}
 			// Iter602: guard every reservation cycle against a replaced or
 			// unlinked lock pathname. Fail-stop rather than sending unfenced.
-			canonicalPreflight := preflight
+			canonicalPreflight := liveWorkerRecoveryPreflight2782(cfg, store, senderBundle.chainClient, preflight)
 			preflight = func(ctx context.Context) error {
 				if err := signerIdentityLock.VerifyLiveLockPath601(); err != nil {
 					return fmt.Errorf("signer lock lost: %w", err)
@@ -677,6 +677,68 @@ func liveStartupRecovery475(ctx context.Context, cfg config.Config, store *sqlit
 		}
 		return ctx.Err()
 	}
+	// Iter2770: a crash during SendTransaction leaves a durable RPC marker.
+	// Recover that marker ONLY with a canonical successful receipt, the
+	// configured finality threshold and live ChainID, before entering the
+	// existing fenced journal reconciler. Missing/ambiguous evidence stops
+	// startup; it never authorizes a second broadcast.
+	stranded, barrierErr := store.HasDurableBroadcastBarrier2770(ctx)
+	if barrierErr != nil {
+		return fmt.Errorf("inspect startup RPC barrier: %w", barrierErr)
+	}
+	if stranded {
+		// Iter2776: the durable marker alone is not proof of a valid pending
+		// signed broadcast. Validate its claim, signed bytes and journal before
+		// making ANY external RPC request. Orphan or contradictory evidence
+		// requires manual review and must never be cleared automatically.
+		preflight, preflightErr := store.InspectBroadcastRecovery(ctx)
+		if preflightErr != nil {
+			return fmt.Errorf("stranded RPC barrier journal preflight: %w", preflightErr)
+		}
+		if !preflight.JournalPending || !preflight.ClaimSending || !preflight.JournalVerified {
+			return errors.New("stranded RPC barrier lacks verified pending sending journal: manual review required")
+		}
+		// Iter2777: a cryptographically valid journal can still belong to a
+		// different configured network. Reject before consulting any external
+		// RPC endpoint; a later RPC ChainID check alone is not sufficient.
+		if preflight.JournalChainID != cfg.ChainID {
+			return errors.New("stranded RPC barrier signed journal chain does not match configured network")
+		}
+		// Iter2771: recovery may delete the durable RPC marker. Before any
+		// mutation, verify that the live network matches the configured chain;
+		// a journal matching the wrong configured network is not sufficient.
+		liveChain, chainErr := client.ChainID(ctx)
+		if chainErr != nil || liveChain == nil || !liveChain.IsInt64() || liveChain.Int64() != cfg.ChainID {
+			return errors.New("stranded RPC barrier chain identity does not match configured network")
+		}
+		headerClient, ok := client.(chain.CanonicalHeaderClient)
+		if !ok {
+			return errors.New("stranded RPC barrier requires canonical header client")
+		}
+		reader := strictStartupBroadcastReader2770{ChainClient: client, CanonicalHeaderClient: headerClient}
+		if err := store.ReleaseVerifiedBroadcastBarrierStrict2767(ctx, reader, cfg.MinConfirmations); err != nil {
+			return fmt.Errorf("stranded RPC barrier remains blocked: %w", err)
+		}
+	}
+	// Iter2779: the signed journal can survive a crash after the RPC marker
+	// was removed (or after a response was lost). The normal reconciler must
+	// not inspect or resolve those attempts against a different live chain.
+	// Verify network identity for EVERY unresolved signed attempt, not only
+	// when broadcast_inflight exists. A failed check leaves durable state intact.
+	unresolved, inventoryErr := store.UnresolvedSignedTransactionCount(ctx)
+	if inventoryErr != nil {
+		return fmt.Errorf("inspect unresolved journal before RPC reconciliation: %w", inventoryErr)
+	}
+	if unresolved > 0 {
+		// Iter2780: reject mixed-chain pending journals locally before any RPC.
+		if err := store.VerifyUnresolvedSignedJournalNetwork2780(ctx, cfg.ChainID); err != nil {
+			return fmt.Errorf("startup signed journal network preflight: %w", err)
+		}
+		liveChain, identityErr := client.ChainID(ctx)
+		if identityErr != nil || liveChain == nil || !liveChain.IsInt64() || liveChain.Int64() != cfg.ChainID {
+			return errors.New("unresolved signed journal RPC chain identity does not match configured network")
+		}
+	}
 	callback, err := liveRecoveryCallback472(cfg, store, client)
 	if err != nil {
 		return err
@@ -699,6 +761,15 @@ func verifyLiveRecoveryInventory592(ctx context.Context, store *sqlite.Store) er
 	}
 	if store == nil {
 		return errors.New("live recovery inventory requires store")
+	}
+	// Iter2772: reconciliation may finish while an RPC barrier remains or
+	// reappears. Do not activate the worker on a clean sending inventory alone.
+	remainingBarrier, barrierErr := store.HasDurableBroadcastBarrier2770(ctx)
+	if barrierErr != nil {
+		return fmt.Errorf("post-recovery RPC barrier inspection: %w", barrierErr)
+	}
+	if remainingBarrier {
+		return errors.New("post-recovery RPC barrier remains unresolved: manual review required")
 	}
 	evidence, err := store.InspectSendingRecoveryEvidence(ctx)
 	if err != nil {

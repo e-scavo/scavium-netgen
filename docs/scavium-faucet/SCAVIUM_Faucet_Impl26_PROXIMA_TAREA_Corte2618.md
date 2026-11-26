@@ -1,0 +1,2 @@
+# Proxima tarea 2619
+Priorizar pruebas y correcciones integradas del circuito RPC -> journal -> ACK multiproceso, incluyendo ambiguedad post-broadcast, crash/restart, version 0 historica y finality/reorg. Resolver defectos de produccion, no reiterar exclusivamente tests de preflight. Cerrar PX1.1/PX1.2/PX1.3/PX6.1 y 46 contratos sin atribuir certificaciones no ejecutadas. Iterar internamente sobre acumulativo 2618 desde base 2404. Suite SQLite integral y blockchain/Wallet/fondos reales diferidos por acuerdo.

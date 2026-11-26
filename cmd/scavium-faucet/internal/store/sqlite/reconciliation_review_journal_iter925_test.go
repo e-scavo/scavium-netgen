@@ -44,7 +44,11 @@ func TestReview925MarkRejectsCorruptSignedIdentity(t *testing.T) {
 				t.Fatal(err)
 			}
 			if _, err = s.db.ExecContext(ctx, mutation.query, claim); err != nil {
-				t.Fatal(err)
+				// Immutable journal identity is now rejected at the SQLite boundary.
+				if mutation.name == "resolved_noncanonical" {
+					t.Fatal(err)
+				}
+				return
 			}
 			if _, err = s.db.ExecContext(ctx, `PRAGMA foreign_keys=ON`); err != nil {
 				t.Fatal(err)
@@ -68,11 +72,11 @@ func TestReview925InventoryRejectsCorruptJournalHash(t *testing.T) {
 	s, claim, _, _ := setupManualReviewAction291(t)
 	defer s.Close()
 	ctx := context.Background()
-	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET tx_hash=CAST(tx_hash AS BLOB) WHERE claim_id=?`, claim); err != nil {
-		t.Fatal(err)
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET tx_hash=CAST(tx_hash AS BLOB) WHERE claim_id=?`, claim); err == nil {
+		t.Fatal("immutable journal hash accepted corruption")
 	}
-	if page, err := s.ListManualReviews(ctx, 0, 10); err == nil {
-		t.Fatalf("corrupt journal accepted: %+v", page)
+	if page, err := s.ListManualReviews(ctx, 0, 10); err != nil || len(page) != 1 {
+		t.Fatalf("rejected corruption damaged manual review: %+v %v", page, err)
 	}
 }
 

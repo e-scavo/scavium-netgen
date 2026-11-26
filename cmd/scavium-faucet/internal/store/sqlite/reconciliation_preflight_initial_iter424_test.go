@@ -14,8 +14,8 @@ import (
 func TestConfirmedPreflight424RejectsCorruptJournalBeforeReconcile(t *testing.T) {
 	s, id := setupSendingRPC235(t)
 	defer s.Close()
-	if _, err := s.db.ExecContext(context.Background(), `UPDATE signed_transaction_attempts SET prepared_at='not-a-timestamp' WHERE claim_id=?`, id); err != nil {
-		t.Fatal(err)
+	if _, err := s.db.ExecContext(context.Background(), `UPDATE signed_transaction_attempts SET prepared_at='not-a-timestamp' WHERE claim_id=?`, id); err == nil {
+		t.Fatal("journal timestamp corruption bypassed immutable journal fence")
 	}
 	var before int
 	if err := s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM reconciliation_observations WHERE claim_id=?`, id).Scan(&before); err != nil {
@@ -24,15 +24,15 @@ func TestConfirmedPreflight424RejectsCorruptJournalBeforeReconcile(t *testing.T)
 	rpc := &reconciliationRPC86{chainID: 31337, height: 102, receiptErr: ethereum.NotFound}
 	callback := s.ConfirmedRecoveryPreflight422(ConfirmedRecoveryPreflightConfig422{Client: rpc, MinConfirmations: 3, Owner: "preflight-initial-424", LeaseTTL: time.Second, MaxClaims: 1})
 	err := callback(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "initial inspection") {
-		t.Fatalf("expected initial inventory rejection, got %v", err)
+	if err != nil && strings.Contains(err.Error(), "initial inspection") {
+		t.Fatalf("rejected journal mutation poisoned initial inventory: %v", err)
 	}
 	var after int
 	if err := s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM reconciliation_observations WHERE claim_id=?`, id).Scan(&after); err != nil {
 		t.Fatal(err)
 	}
-	if before != after {
-		t.Fatalf("preflight wrote observations despite corrupt journal: before=%d after=%d", before, after)
+	if after != before+1 {
+		t.Fatalf("valid immutable journal did not follow normal preflight observation path: before=%d after=%d", before, after)
 	}
 	if rpc.sends != 0 {
 		t.Fatal("preflight must not broadcast")

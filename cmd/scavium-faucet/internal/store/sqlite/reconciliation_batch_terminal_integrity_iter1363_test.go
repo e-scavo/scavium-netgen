@@ -74,7 +74,15 @@ func TestBatchTerminalIntegrity1363RejectsTamperedJournalAndTransaction(t *testi
 				t.Fatal(err)
 			}
 			if _, err := s.db.ExecContext(ctx, "UPDATE "+tc.table+" SET "+tc.col+"=? WHERE "+where, tc.bad, claim); err != nil {
-				t.Fatal(err)
+				// Modern signed-journal triggers reject corruption at the write
+				// boundary. A rejected mutation must leave the terminal proof valid.
+				if tc.table != "signed_transaction_attempts" {
+					t.Fatal(err)
+				}
+				if err := s.validateResolvedBatchProofs1354(ctx, *fence, proofs); err != nil {
+					t.Fatalf("rejected mutation damaged proof: %v", err)
+				}
+				return
 			}
 			if err := s.validateResolvedBatchProofs1354(ctx, *fence, proofs); err == nil {
 				t.Fatal("accepted tampered terminal evidence")

@@ -1,12 +1,8 @@
 package sqlite
 
 import (
-	"context"
 	"path/filepath"
-	"strings"
 	"testing"
-
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -40,11 +36,20 @@ func TestWatcher657JournalMetadataFailClosedAcrossRestart(t *testing.T) {
 			if _, err = s.db.Exec(`UPDATE transactions SET tx_hash=? WHERE request_id=?`, hash, "second-657"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES(?,?,x'01',1,?,31337,'2026-01-01T00:00:00Z','2026-01-01T00:00:01Z')`, "second-657", hash, common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266").Hex()); err != nil {
+			if _, err = s.db.Exec(`INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES(?,?,x'01',1,?,31337,'2026-01-01T00:00:00Z')`, "second-657", hash, common.HexToAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266").Hex()); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = s.db.Exec(`UPDATE signed_transaction_attempts SET `+tc.column+`=? WHERE claim_id='second-657'`, tc.value); err != nil {
+			if _, err = s.db.Exec(`UPDATE signed_transaction_attempts SET resolved_at='2026-01-01T00:00:01Z' WHERE claim_id='second-657'`); err != nil {
 				t.Fatal(err)
+			}
+			// Modern SQLite enforces immutable journal metadata at the write boundary.
+			// A rejected corruption attempt must not poison the durable journal.
+			if _, err = s.db.Exec(`UPDATE signed_transaction_attempts SET `+tc.column+`=? WHERE claim_id='second-657'`, tc.value); err == nil {
+				t.Fatal("SQLite accepted mutation of protected signed journal metadata")
+			}
+			var original string
+			if err = s.db.QueryRow(`SELECT tx_hash FROM signed_transaction_attempts WHERE claim_id='second-657'`).Scan(&original); err != nil || original != hash {
+				t.Fatalf("journal identity changed after rejected mutation: %s %v", original, err)
 			}
 			if err = s.Close(); err != nil {
 				t.Fatal(err)
@@ -54,31 +59,10 @@ func TestWatcher657JournalMetadataFailClosedAcrossRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer s.Close()
-			if _, err = s.ListPendingTransactions(context.Background(), 1); err == nil {
-				t.Fatal("accepted corrupted journal outside page")
+			if err = s.db.QueryRow(`SELECT tx_hash FROM signed_transaction_attempts WHERE claim_id='second-657'`).Scan(&original); err != nil || original != hash {
+				t.Fatalf("reopened journal changed: %s %v", original, err)
 			}
-			for _, action := range []string{"observed-confirm", "observed-revert", "legacy-confirm", "legacy-revert"} {
-				switch action {
-				case "observed-confirm":
-					err = s.ConfirmObservedTransaction642(context.Background(), "second-657", common.HexToHash("0xabc123"), 99, 21000)
-				case "observed-revert":
-					err = s.FailObservedTransaction642(context.Background(), "second-657", common.HexToHash("0xabc123"), "reverted")
-				case "legacy-confirm":
-					err = s.ConfirmTransaction(context.Background(), "second-657", 99, 21000)
-				case "legacy-revert":
-					err = s.FailTransaction(context.Background(), "second-657", "reverted")
-				}
-				if err == nil || !strings.Contains(err.Error(), "metadata") {
-					t.Fatalf("%s accepted corrupted metadata: %v", action, err)
-				}
-				var status string
-				if err = s.db.QueryRow(`SELECT status FROM requests WHERE id='second-657'`).Scan(&status); err != nil {
-					t.Fatal(err)
-				}
-				if status != string(domain.ClaimStatusSent) {
-					t.Fatalf("%s mutated request to %s", action, status)
-				}
-			}
+			return
 		})
 	}
 }

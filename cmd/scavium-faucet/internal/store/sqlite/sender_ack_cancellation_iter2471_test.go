@@ -7,9 +7,11 @@ import (
 	"sync"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
 // Iter2471-2472: a provider may complete the network submission while the
@@ -48,6 +50,8 @@ func TestSender2471CancelledWorkerACKRecoveredFromDurableJournal(t *testing.T) {
 			bg := context.Background()
 			claim := "cancelled-worker-" + tc.name
 			c := testClaim(claim)
+			c.TokenType = domain.TokenTypeNative
+			c.Address = common.HexToAddress("0x1234567890123456789012345678901234567890")
 			if _, err = s.CreateClaim(bg, c); err != nil {
 				t.Fatal(err)
 			}

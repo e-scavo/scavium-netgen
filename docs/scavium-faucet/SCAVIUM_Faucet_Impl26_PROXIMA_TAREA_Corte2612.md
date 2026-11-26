@@ -1,0 +1,2 @@
+# Próxima tarea 2613
+Inspeccionar RPC-journal-ACK multiproceso y fencing en recuperación, identificar un defecto reproducible y corregir producción con regresión adversarial. Priorizar cierre funcional, política explícita de reservas versión 0, finality/reorg y PX1.1/PX1.2/PX1.3/PX6.1. No repetir suite integral SQLite ni pruebas reales de fondos sin autorización. Mantener auditoría append-only y acumulativo desde 2404.

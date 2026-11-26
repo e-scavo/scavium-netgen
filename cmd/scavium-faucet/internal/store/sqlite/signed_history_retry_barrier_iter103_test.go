@@ -18,7 +18,7 @@ func TestFailRejectsResolvedSignedHistoryIter103(t *testing.T) {
 		t.Fatal(err)
 	}
 	hash, signed, sender := signedFixture93(t, 103)
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, claim.ID, hash.Hex(), signed, 103, sender.Hex()); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z',NULL)`, claim.ID, hash.Hex(), signed, 103, sender.Hex()); err != nil {
 		t.Fatal(err)
 	}
 	for _, maxRetries := range []int{1, 3} {
@@ -71,7 +71,10 @@ func TestStuckSendingExcludesResolvedSignedHistoryIter104(t *testing.T) {
 		}
 	}
 	hash, signed, sender := signedFixture93(t, 104)
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, "signed_stuck_104", hash.Hex(), signed, 104, sender.Hex()); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,?,?,?,31337,'2026-01-01T00:00:00Z',NULL)`, "signed_stuck_104", hash.Hex(), signed, 104, sender.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at='2026-01-02T00:00:00Z' WHERE claim_id='signed_stuck_104'`); err != nil {
 		t.Fatal(err)
 	}
 	// Iter1152: a reservation updated before its creation is corrupt, not

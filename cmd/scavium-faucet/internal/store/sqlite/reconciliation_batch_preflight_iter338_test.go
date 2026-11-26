@@ -2,9 +2,10 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum"
 )
 
 // Iter338: an orphan sending reservation must not be silently skipped by the
@@ -40,10 +41,16 @@ func TestFencedBatchRejectsOrphanSending338(t *testing.T) {
 
 // Iter339: even a journal with no unresolved rows cannot hide a sending claim.
 func TestFencedBatchRejectsMissingJournal339(t *testing.T) {
-	s, id := setupSendingRPC235(t)
+	s := openTempStore(t)
 	defer s.Close()
 	ctx := context.Background()
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM signed_transaction_attempts WHERE claim_id=?`, id); err != nil {
+	// Build a genuine orphan sending reservation rather than deleting a
+	// versioned journal, which is intentionally immutable in production.
+	c := testClaim("batch-missing-339")
+	if _, err := s.CreateClaim(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET status='sending' WHERE id=?`, c.ID); err != nil {
 		t.Fatal(err)
 	}
 	fence, err := s.AcquireReconciliationFence(ctx, "batch-missing-339", time.Minute)

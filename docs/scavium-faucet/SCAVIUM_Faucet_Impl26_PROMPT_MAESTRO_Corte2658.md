@@ -1,0 +1,107 @@
+# SCAVIUM Faucet Impl26 — corte 2649 (acumulativo 2405–2649)
+
+Base: ZIP acumulativo 2405–2646 proporcionado en esta conversación. No aplicado por el usuario.
+
+## Iteraciones efectivas
+- 2647: guard de producción para reservas post-envío/terminales (`sent`, `confirmed`, `failed`, `rejected`) antes de Send; fail-closed sin ACK ni Fail.
+- 2648: la cancelación tras Dequeue también preserva dichas reservas para reconciliación, sin ReleaseUnsentClaim.
+- 2649: compatibilidad probada para estados activos `queued` y `sending`; centralización del guard de estado.
+
+## Evidencia local
+- Go 1.23.2, GOTOOLCHAIN=local, GOPROXY=off, GOSUMDB=off, GOMODCACHE=/mnt/data/cache2612.
+- `go test ./cmd/scavium-faucet/internal/worker -run 'TestWorker264[789]|TestWorker263[678]' -count=3 -timeout 60s`: PASS.
+- `go vet ./cmd/scavium-faucet/internal/worker`: PASS.
+- No se ejecutaron suites generales ni blockchain/wallet reales.
+
+## Pendientes / próxima tarea
+1. Circuito RPC → journal → ACK multiproceso con fencing durable y crash recovery integrado; no se certificó en este corte.
+2. Política integral de reservas históricas v0; finality/reorg.
+3. PX1.1/PX1.2/PX1.3/PX6.1; certificación formal de 46 contratos (0/46).
+4. Suites generales exclusivamente en entorno del usuario al aplicar incremental.
+
+Avance histórico orientativo: 82% implementado / 18% pendiente. Sin aumento por esta ronda.
+No aplicar todavía: continuar acumulando hasta cierre funcional más amplio.
+
+
+## Actualizacion de continuidad — corte 2651
+# SCAVIUM Faucet — Implementacion 26, iteraciones 2650-2651
+
+Base: ZIP acumulativo 2405-2649. Entrega: acumulativo 2405-2651.
+
+## Hito 2650 — estados de reserva autorizados
+Se cambio el worker para que solo `queued` y `sending` habiliten Send. `received`, `validated`, `paused`, estados desconocidos y vacios son inconsistentes con una reserva activa; se retienen para reconciliacion. La cancelacion despues de Dequeue aplica el mismo criterio.
+
+## Hito 2651 — proteccion de snapshots malformados
+La inspeccion de todo el lote protege cualquier identidad con al menos un snapshot de estado incompatible antes de liberar reservas. Las reservas independientes, activas y sin evidencia se pueden liberar. Esto evita liberar un ID por el primer snapshot activo cuando uno posterior contradice su lifecycle.
+
+## Validacion local focalizada
+- Go 1.23.2; GOMODCACHE offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+- TestWorker2650/2651 y 2647-2649: PASS, 2 repeticiones.
+- Regresiones seleccionadas 2636-2651: PASS, 3 repeticiones.
+- go vet paquete worker: PASS.
+- No se ejecutaron suites generales, blockchain, wallet ni fondos.
+
+## Limitaciones / pendientes
+No se cierra RPC -> journal -> ACK multiproceso ni fencing durable; siguen pendientes version 0 historica, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 y 46 contratos E2E. Avance historico sin recalibrar: 82% implementado / 18% pendiente, 0/46 certificados. No aplicar aun el incremental; las pruebas generales quedan para el entorno local del usuario al acordar aplicacion.
+
+## Proxima tarea
+Priorizar pruebas integradas de recuperacion multiproceso con SQLite real y crash entre journal/ACK (solo focalizadas en este entorno), identificar fallas de produccion y corregirlas; no sumar validaciones aisladas como sustituto de cierre funcional.
+
+
+# Implementacion 26 PhaseX — corte 2653 (incremental acumulativo 2405–2653)
+
+## Base y alcance
+Base: ZIP acumulativo 2405–2651 recibido. Iteraciones internas reales: 2652, 2653 y una pasada de regresion de compatibilidad. No se aplico en el entorno del usuario.
+
+## Hito 2652 — cambio de produccion
+La limpieza de respuestas de reserva malformadas ya no libera identidades con datos economicos invalidos (destinatario nulo, importe nulo/negativo/fuera de uint256, token no soportado, ERC20 sin contrato o decimals invalidos). La ausencia de evidencia de transaccion en un snapshot corrupto no prueba que sea seguro reciclarlo. Se mantiene la liberacion de identidades independientes validas. Se agrego `validUnsentReservation2652` y pruebas focalizadas.
+
+## Hito 2653 — cancelacion y compatibilidad
+La ruta de cancelacion posterior a Dequeue tampoco libera reservas economicamente ambiguas. Se actualizo la prueba historica de cancelacion de una reserva malformada, que ahora espera fail-closed. Se conservaron mensajes de diagnostico para identidad vacia y evidencia de transaccion, despues de detectar regresiones focalizadas y corregirlas.
+
+## Evidencia ejecutada
+- Go 1.23.2, 166 dependencias offline (GOMODCACHE=/mnt/data/cache2612, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local).
+- Pruebas focalizadas nuevas y seleccionadas: PASS (3 repeticiones).
+- Regresiones seleccionadas 2636–2653 y 1559/1560: PASS (3 repeticiones tras correcciones).
+- go vet del paquete worker: PASS.
+- No se ejecutaron suites generales, blockchain, wallet ni fondos.
+
+## Pendientes y criterio de aplicacion
+RPC -> journal -> ACK multiproceso sin cierre integral; politica version 0 historica; finality/reorg; PX1.1, PX1.2, PX1.3 y PX6.1; 0/46 contratos formalmente certificados E2E. Estimacion historica 82%/18%, no recalibrada. No aplicar todavia: continuar iterando sobre el mismo acumulativo. Pruebas generales reservadas para el entorno local del usuario.
+
+## Proxima tarea
+Construir test focalizado multiproceso SQLite real con caida entre journal y ACK, verificar fencing/recuperacion sin retransmision y corregir codigo de produccion segun resultados. No declarar el circuito cerrado por esta proteccion de worker.
+
+
+---
+
+# Actualización de continuidad — corte 2656
+
+# Implementación 26 — iteraciones 2654–2656
+
+Base: ZIP acumulativo 2405–2653, sin aplicación local solicitada.
+
+## 2654 — reserva nativa con metadatos ERC20
+Se endurece `validUnsentReservation2652`: una reserva nativa o de tipo vacío con dirección de contrato, decimales no cero o token ID es ambigua y no se libera automáticamente en respuestas malformadas. Regresión con seis escenarios (error del adaptador / lote malformado).
+
+## 2655 — coherencia de validación antes de Send
+La ruta normal de `processBatch` reutiliza la validación económica del cleanup. Se evita que una reserva rechazada para liberación sea aceptada para broadcast. Tres variantes adversariales.
+
+## 2656 — cancelación posterior a reserva ambigua
+La cancelación conserva el lease de una reserva nativa con metadatos ERC20, sin Send/Ack/Release. Regresión focalizada.
+
+## Evidencia de ejecución
+- Go 1.23.2, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local, GOMODCACHE=/mnt/data/cache2612.
+- TestWorker2654: PASS.
+- Regresiones seleccionadas 2640/2641/2652/2653/2654/2655: PASS x3.
+- TestWorker2654/2655/2652/2653 -race: PASS x2.
+- Regresiones seleccionadas 2647/2648/2652/2653/2654/2655/2656: PASS x3.
+- go vet worker: PASS.
+- Suites integrales y blockchain/wallet/fondos: NO ejecutadas, reservadas para entorno del usuario.
+
+## Límites y próximo trabajo
+No se cerró la recuperación integrada multiproceso RPC -> journal -> ACK, ni la política de reservas históricas versión 0, finality/reorg, PX1.1/PX1.2/PX1.3/PX6.1 o certificación E2E (0/46). Avance histórico estimado 82%, pendiente 18%; sin incremento atribuible a estos hitos. Próxima prioridad: diseñar y ejecutar un test focalizado real de caída entre procesos y transición durable, corregir defectos que revele y no añadir exclusivamente validaciones aisladas. No aplicar aún este ZIP; acumular hasta cierre funcional mayor.
+
+
+## Continuidad del corte 2658
+Ver docs/scavium-faucet/impl26-iter2657-2658-handoff.md. Base acumulativa 2405-2656, nuevo corte 2658. Cambio de produccion: identidad de reservas padded fail-closed; pruebas focalizadas PASS x3, go vet worker PASS. Sin pruebas generales. Mantener 82%/18% historico, 0/46 E2E. Proxima tarea prioritaria: circuito multiproceso RPC -> journal -> ACK con SIGKILL y recuperacion durable. No aplicar aun.

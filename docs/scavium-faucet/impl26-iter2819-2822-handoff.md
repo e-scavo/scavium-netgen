@@ -1,0 +1,5 @@
+# SCAVIUM Faucet Impl26 — corte 2822
+
+
+## Corte 2822 (iteraciones internas 2819-2822)
+Base aplicada: 2611. Incremental acumulativo previo: 2818. Iter2819: grupo SQLite 7 reprodujo 11 fallos historicos; se corrigieron fixtures de journals resueltos y watcher. Iter2820: se corrigieron fechas nanosegundo, muchos journals historicos y proteccion de identidad inmutable. Iter2821: grupo 7/32 PASS (47 pruebas); Close con RPC activo se comprueba como rechazo seguro. Iter2822: grupo 8/32 PASS (44 pruebas), se adaptaron pruebas de review a triggers de inmutabilidad. Grupo 9/32 FAIL (47 pruebas): SIGKILL/recovery RPC barrier, fechas/tipos historicos, preflight de journal y watcher signed bytes; no declarar suite completa PASS. Grupos 0-8 PASS (9/32), grupos 9-31 pendientes. Sin modificaciones de produccion en este corte; ajustes de fixtures/regresiones exclusivamente. Go E2E reales 0/46. Avance historico 82% implementado / 18% pendiente, no recalibrado. No solicitar aplicar el ZIP; continuar iterando sobre base 2611. Proxima tarea: corregir grupo 9, avanzar grupos 10-31 y cerrar contratos PX1.1/PX1.2/PX1.3/PX6.1, finality/reorg y reservas v0.

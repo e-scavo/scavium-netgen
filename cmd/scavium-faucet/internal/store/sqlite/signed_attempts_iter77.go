@@ -79,6 +79,19 @@ func (s *Store) PrepareSignedTransaction(ctx context.Context, claimID string, ha
 	if signedTx.To() == nil {
 		return fmt.Errorf("signed payout cannot deploy a contract")
 	}
+	// Iter2669: a faucet payout must not burn funds or call the zero address.
+	// Historical version-0 reservations still require a nonzero destination.
+	if *signedTx.To() == (common.Address{}) {
+		return fmt.Errorf("signed payout has zero recipient address")
+	}
+	// Iter2667: a zero-value transaction without calldata cannot pay either
+	// native currency or an ERC20 token. Reject it even for legacy version-0
+	// reservations, which lack the stronger versioned economic binding.
+	// This check is intentionally before the journal transaction: persisting
+	// a signed no-op would indefinitely block the faucet pending recovery.
+	if signedTx.Value().Sign() == 0 && len(signedTx.Data()) == 0 {
+		return fmt.Errorf("signed payout has neither native value nor token calldata")
+	}
 	// Iter2575: calldata and EIP-2930 access lists raise intrinsic gas above
 	// the 21,000 base. Without this bound an otherwise valid signed ERC-20
 	// journal entry can never execute, leaving an avoidable unresolved claim.
@@ -250,10 +263,20 @@ func (s *Store) PrepareSignedTransaction(ctx context.Context, claimID string, ha
 	var reservationVersion int
 	var tokenType, recipientText, amountText, contractText string
 	reservationErr := tx.QueryRowContext(ctx, `SELECT signed_payout_reservation_version, COALESCE(token_type,''), address, amount_wei, COALESCE(token_address,'') FROM requests WHERE id=? AND status='sending'`, claimID).Scan(&reservationVersion, &tokenType, &recipientText, &amountText, &contractText)
-	if reservationErr != nil && !errors.Is(reservationErr, sql.ErrNoRows) {
-		return fmt.Errorf("read versioned signed payout reservation: %w", reservationErr)
+	if reservationErr != nil {
+		// Iter2626: a journal write must be tied to a live sending reservation.
+		// The later INSERT also checks status, but reject missing authority here
+		// before evaluating any version-dependent economic evidence. In particular,
+		// sql.ErrNoRows is not a legacy version-0 reservation.
+		return fmt.Errorf("read signed payout reservation: %w", reservationErr)
 	}
-	if reservationErr == nil && reservationVersion == 1 {
+	// Iter2627: version 0 is a historical compatibility contract, not a
+	// substitute for an unknown or malformed future reservation version.
+	// Only version 1 carries the canonical signed-economic binding below.
+	if reservationVersion != 0 && reservationVersion != 1 {
+		return fmt.Errorf("unsupported signed payout reservation version %d", reservationVersion)
+	}
+	if reservationVersion == 1 {
 		if err := validateReservedSignedPayout2580(&signedTx, tokenType, recipientText, amountText, contractText); err != nil {
 			return fmt.Errorf("signed payout contradicts versioned claim reservation: %w", err)
 		}

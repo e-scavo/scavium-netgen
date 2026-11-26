@@ -1,0 +1,2 @@
+# Proxima tarea 2620
+Continuar sobre acumulativo 2619 desde base 2404. Priorizar prueba integrada multiproceso de unicidad durable y correcciones funcionales en RPC -> journal -> ACK; resolver historicos version 0, finality/reorg y contratos PX. Mantener auditoria append-only, Go 1.23.2 offline y no ejecutar suites integrales ni pruebas reales blockchain/Wallet/fondos hasta cierre y autorizacion. No aplicar aun. Estimacion historica 82%/18%, 0/46 E2E.

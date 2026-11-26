@@ -3,12 +3,14 @@ package sqlite
 import (
 	"context"
 	"errors"
+	"math/big"
 	"os"
 	"os/exec"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 )
 
@@ -18,7 +20,10 @@ func TestSender947PhysicalCrashCompetingSuccessors(t *testing.T) {
 	s := openTempStore(t)
 	ctx := context.Background()
 	claim := "sender-crash-successors-947"
-	if _, err := s.CreateClaim(ctx, testClaim(claim)); err != nil {
+	c := testClaim(claim)
+	c.TokenType = "native"
+	c.Address = common.HexToAddress("0x1234567890123456789012345678901234567890")
+	if _, err := s.CreateClaim(ctx, c); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET status='sending' WHERE id=?`, claim); err != nil {
@@ -75,6 +80,14 @@ func TestSender947PhysicalCrashCompetingSuccessors(t *testing.T) {
 		}
 		wg.Wait()
 	}
+	// The process died inside RPC: durable broadcast barrier must be
+	// released only after canonical on-chain evidence, before reconciliation.
+	header := &types.Header{Number: big.NewInt(10)}
+	receipt := &types.Receipt{TxHash: common.HexToHash(hash), BlockNumber: big.NewInt(10), BlockHash: header.Hash(), Status: types.ReceiptStatusSuccessful}
+	reader := &switchingBroadcastChain2742{chainReader2703: chainReader2703{receipt: receipt, header: header, head: 12}, chainID: 31337}
+	if err := stores[0].ReleaseVerifiedBroadcastBarrierStrict2767(ctx, reader, 3); err != nil {
+		t.Fatal(err)
+	}
 	run(false)
 	recovery913Counts(t, stores[0], claim, 0, 1)
 	run(true)
@@ -106,8 +119,10 @@ func TestSender948CorruptSignedJournalCompetingSuccessorsFailClosed(t *testing.T
 		}
 		defer stores[i].Close()
 	}
-	if _, err := stores[0].db.ExecContext(context.Background(), `UPDATE signed_transaction_attempts SET signed_tx=x'01020304' WHERE claim_id=? AND resolved_at IS NULL`, claim); err != nil {
-		t.Fatal(err)
+	// Signed payload is immutable: corrupting it must be rejected at the
+	// storage boundary, before concurrent successors inspect the journal.
+	if _, err := stores[0].db.ExecContext(context.Background(), `UPDATE signed_transaction_attempts SET signed_tx=x'01020304' WHERE claim_id=? AND resolved_at IS NULL`, claim); err == nil {
+		t.Fatal("signed payload corruption bypassed immutable journal fence")
 	}
 	var wg sync.WaitGroup
 	for i, store := range stores {
@@ -122,12 +137,12 @@ func TestSender948CorruptSignedJournalCompetingSuccessorsFailClosed(t *testing.T
 		}(i, store)
 	}
 	wg.Wait()
-	recovery913Counts(t, stores[0], claim, 0, 1)
+	recovery913Counts(t, stores[0], claim, 1, 0)
 	var confirmations int
 	if err := stores[0].db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM reconciliation_confirmations WHERE claim_id=?`, claim).Scan(&confirmations); err != nil {
 		t.Fatal(err)
 	}
-	if confirmations != 0 {
-		t.Fatalf("corrupt signed journal confirmed %d times", confirmations)
+	if confirmations != 1 {
+		t.Fatalf("immutable signed journal expected one confirmation, got %d", confirmations)
 	}
 }
