@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -661,6 +662,12 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	if strings.TrimSpace(campaignID) != strings.TrimSpace(claim.CampaignID) {
 		return domain.Claim{}, nil, "invalid_campaign", nil
 	}
+	// Iter3356: approval snapshots must never persist an impossible accounting
+	// window. Reject before acquiring the write lock so the approval writer
+	// cannot create a claim whose immutable evidence the reader must reject.
+	if dayStart.IsZero() || dayEnd.IsZero() || !dayStart.Before(dayEnd) {
+		return domain.Claim{}, nil, "invalid_budget_window", nil
+	}
 	// Use one transaction timestamp for campaign eligibility, invitation redemption
 	// and Wallet challenge expiry. A proof-bearing request already supplies its
 	// verified timestamp; proofless writers use the current UTC time.
@@ -706,6 +713,9 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		}
 	}
 
+	var capturedCampaignScope, capturedCampaignToken string
+	var capturedCampaignStart, capturedCampaignEnd interface{}
+	capturedEligibility := "none"
 	// Revalidate campaign eligibility under the same SQLite write lock used
 	// for budget accounting and claim creation. Preflight may have raced with
 	// an administrator disabling the campaign or changing its scope.
@@ -755,6 +765,16 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		if !valid {
 			return domain.Claim{}, nil, "invalid_campaign", nil
 		}
+		capturedCampaignScope, capturedCampaignToken = scope, campaignToken
+		// Iter3304: preserve the actual eligibility branch and campaign window
+		// checked under the write lock, not mutable campaign state at read time.
+		capturedEligibility = scope
+		if startsAt.Valid {
+			capturedCampaignStart = startsAt.String
+		}
+		if endsAt.Valid {
+			capturedCampaignEnd = endsAt.String
+		}
 		// Use the budget from the same write transaction as the claim insert.
 		// A preflight snapshot may have been replaced by an administrator.
 		campaignBudgetWei = nil
@@ -788,7 +808,7 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		return domain.Claim{}, nil, "invalid_amount", nil
 	}
 
-	var dailyUsed *big.Int
+	var dailyUsed, campaignUsed *big.Int
 	if dailyBudgetWei != nil && dailyBudgetWei.Sign() > 0 {
 		dailyUsed, err = claimAmountWeiForToken(ctx, conn, tokenID, dayStart, dayEnd, statuses)
 		if err != nil {
@@ -805,7 +825,7 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 
 	campaignID = strings.TrimSpace(campaignID)
 	if campaignID != "" && campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0 {
-		campaignUsed, err := claimAmountWeiForCampaign(ctx, conn, campaignID, statuses)
+		campaignUsed, err = claimAmountWeiForCampaign(ctx, conn, campaignID, statuses)
 		if err != nil {
 			return domain.Claim{}, nil, "", err
 		}
@@ -910,6 +930,46 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	)
 	if err != nil {
 		return domain.Claim{}, nil, "", err
+	}
+
+	// Iter3320: the status set is part of the approval-time accounting policy.
+	// Capture the exact statuses supplied to the budget queries; a later
+	// configuration change must not rewrite the historical basis of the sum.
+	// Iter3325: a nil filter means no statuses, not an unknown policy.
+	// Persist a canonical JSON array so the historical reader can reject
+	// corrupt scalar/null values without rejecting legitimate empty filters.
+	if statuses == nil {
+		statuses = []domain.ClaimStatus{}
+	}
+	countedStatusesJSON3320, err := json.Marshal(statuses)
+	if err != nil {
+		return domain.Claim{}, nil, "", fmt.Errorf("encode approval accounting statuses: %w", err)
+	}
+
+	// Iter3300: record exactly the campaign and effective budget values checked
+	// under this transaction's write lock. Do not reconstruct them later from
+	// mutable campaign/runtime rows. This is a partial approval-time policy
+	// snapshot; it deliberately does not claim to cover unrelated policy gates.
+	var snapshotDaily, snapshotCampaign interface{}
+	if dailyBudgetWei != nil {
+		snapshotDaily = dailyBudgetWei.String()
+	}
+	if campaignBudgetWei != nil {
+		snapshotCampaign = campaignBudgetWei.String()
+	}
+	if _, err := conn.ExecContext(ctx, `INSERT INTO claim_approval_policy_snapshots_3300
+		(claim_id, campaign_id, campaign_scope, campaign_token_id, daily_budget_wei, campaign_budget_wei, approved_at,
+		 eligibility_branch_3304, campaign_starts_at_3304, campaign_ends_at_3304,
+		 budget_window_start_3309, budget_window_end_3309, wallet_challenge_verified_3309,
+		 daily_budget_enforced_3313, campaign_budget_enforced_3313, invitation_redeemed_3313, enforcement_evidence_version_3313, daily_used_before_3318, campaign_used_before_3318, usage_evidence_version_3318, counted_statuses_json_3320, status_evidence_version_3320)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 1, ?, 1)`, claim.ID, campaignID, capturedCampaignScope,
+		capturedCampaignToken, snapshotDaily, snapshotCampaign, formatTime(transactionNow),
+		capturedEligibility, capturedCampaignStart, capturedCampaignEnd,
+		formatTime(dayStart), formatTime(dayEnd), challengeID != "",
+		dailyBudgetWei != nil && dailyBudgetWei.Sign() > 0,
+		campaignID != "" && campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0,
+		strings.TrimSpace(claim.InvitationCode) != "", nullableBigInt3318(dailyUsed), nullableBigInt3318(campaignUsed), string(countedStatusesJSON3320)); err != nil {
+		return domain.Claim{}, nil, "", fmt.Errorf("persist approval-time policy snapshot: %w", err)
 	}
 
 	// The caller's signature-verification timestamp is not commit authority.
@@ -6837,4 +6897,13 @@ func validAuthorityRoleMechanism(mechanism string) bool {
 		}
 	}
 	return true
+}
+
+// nullableBigInt3318 distinguishes a budget branch not evaluated from a
+// measured zero balance. Never infer historical usage from current requests.
+func nullableBigInt3318(n *big.Int) interface{} {
+	if n == nil {
+		return nil
+	}
+	return n.String()
 }

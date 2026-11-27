@@ -30,7 +30,7 @@ func (s *Store) ResolveConfirmedSignedAttemptFenced(ctx context.Context, claimID
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if claimID == "" || observationID <= 0 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Confirmations == 0 || evidence.Confirmations > math.MaxInt64 || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) || evidence.BlockNumber == 0 || evidence.BlockNumber > math.MaxInt64 || (evidence.GasUsed < 21000 || evidence.GasUsed > math.MaxInt64) || evidence.ReceiptStatus != 1 || evidence.ReceiptEvidenceHash == (common.Hash{}) {
+	if !validReconciliationClaimIdentity3386(claimID) || observationID <= 0 || token.Generation <= 0 || !validFenceInput(token.Owner, time.Second) || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Confirmations == 0 || evidence.Confirmations > math.MaxInt64 || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) || evidence.BlockNumber == 0 || evidence.BlockNumber > math.MaxInt64 || (evidence.GasUsed < 21000 || evidence.GasUsed > math.MaxInt64) || evidence.ReceiptStatus != 1 || evidence.ReceiptEvidenceHash == (common.Hash{}) {
 		return errors.New("invalid fenced confirmation input")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -76,7 +76,7 @@ func (s *Store) ResolveConfirmedSignedAttemptFenced(ctx context.Context, claimID
 		return fmt.Errorf("fenced confirmation observation: %w", err)
 	}
 	at, err := time.Parse(time.RFC3339Nano, observedAt)
-	if err != nil || at.IsZero() || at.After(time.Now().UTC()) || kinds != [9]string{"text", "text", "integer", "text", "integer", "integer", "integer", "text", "integer"} || observedClaim != claimID || observedHash != evidence.Hash.Hex() || generation != token.Generation || owner != token.Owner || found != 1 || confirmed != 1 || reverted != 0 {
+	if err != nil || at.IsZero() || at.Location() != time.UTC || at.Format(time.RFC3339Nano) != observedAt || at.After(time.Now().UTC()) || kinds != [9]string{"text", "text", "integer", "text", "integer", "integer", "integer", "text", "integer"} || observedClaim != claimID || observedHash != evidence.Hash.Hex() || generation != token.Generation || owner != token.Owner || found != 1 || confirmed != 1 || reverted != 0 {
 		return errors.New("fenced confirmation evidence mismatch")
 	}
 	// Preserve the exact canonical receipt used for the transition. This row is

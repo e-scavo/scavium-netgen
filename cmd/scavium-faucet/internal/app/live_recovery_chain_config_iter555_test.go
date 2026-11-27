@@ -30,7 +30,7 @@ func TestLiveRecovery554RejectsInvalidChainConfiguration(t *testing.T) {
 }
 
 // Iter555: a correctly configured empty journal still passes the fenced
-// startup path; no canonical RPC call should be needed in this case.
+// startup path; only the network identity RPC is required.
 func TestLiveRecovery555ValidChainStillStartsEmptyJournal(t *testing.T) {
 	store, err := sqlite.Open(filepath.Join(t.TempDir(), "recovery.db"))
 	if err != nil {

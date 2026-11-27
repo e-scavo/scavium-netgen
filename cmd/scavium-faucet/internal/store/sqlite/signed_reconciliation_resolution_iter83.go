@@ -31,7 +31,7 @@ func (s *Store) ResolveConfirmedSignedAttempt(ctx context.Context, claimID strin
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if claimID == "" || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) || (evidence.Confirmations == 0 || evidence.Confirmations > math.MaxInt64) || evidence.BlockNumber == 0 || evidence.BlockNumber > math.MaxInt64 || (evidence.GasUsed < 21000 || evidence.GasUsed > math.MaxInt64) {
+	if !validReconciliationClaimIdentity3386(claimID) || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) || (evidence.Confirmations == 0 || evidence.Confirmations > math.MaxInt64) || evidence.BlockNumber == 0 || evidence.BlockNumber > math.MaxInt64 || (evidence.GasUsed < 21000 || evidence.GasUsed > math.MaxInt64) {
 		return fmt.Errorf("confirmed on-chain evidence required")
 	}
 	dbTx, err := s.db.BeginTx(ctx, nil)
@@ -55,7 +55,7 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	// Iter1091: the shared helper is an internal transaction boundary, not
 	// an alternate path around canonical receipt validation. Reject absent,
 	// reverted, or unconfirmed evidence before any journal/claim writes.
-	if ctx == nil || dbTx == nil || claimID == "" || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) {
+	if ctx == nil || dbTx == nil || !validReconciliationClaimIdentity3386(claimID) || !evidence.ReceiptFound || !evidence.Confirmed || evidence.Reverted || evidence.Hash == (common.Hash{}) || evidence.BlockHash == (common.Hash{}) {
 		return errors.New("confirmed signed receipt evidence required")
 	}
 	if err := ctx.Err(); err != nil {

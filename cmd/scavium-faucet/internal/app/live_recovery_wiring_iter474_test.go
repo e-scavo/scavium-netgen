@@ -7,15 +7,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/core/types"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
-// Embedding is intentional: empty journal preflight must not issue a chain
-// request. Any accidental RPC call through the embedded nil interface panics.
+// The canonical receipt preflight must not issue header RPC for an empty
+// journal. Startup additionally verifies ChainID before enabling the worker.
 type emptyCanonicalRPC474 struct{ chain.ChainClient }
+
+func (emptyCanonicalRPC474) ChainID(context.Context) (*big.Int, error) { return big.NewInt(31337), nil }
 
 func (emptyCanonicalRPC474) HeaderByNumber(context.Context, *big.Int) (*types.Header, error) {
 	panic("unexpected canonical RPC")

@@ -85,8 +85,60 @@ func TestSender947PhysicalCrashCompetingSuccessors(t *testing.T) {
 	header := &types.Header{Number: big.NewInt(10)}
 	receipt := &types.Receipt{TxHash: common.HexToHash(hash), BlockNumber: big.NewInt(10), BlockHash: header.Hash(), Status: types.ReceiptStatusSuccessful}
 	reader := &switchingBroadcastChain2742{chainReader2703: chainReader2703{receipt: receipt, header: header, head: 12}, chainID: 31337}
+	// Iter3239: exercise the post-DELETE authority fence against a real
+	// sender process crash and independent successor connections. A malicious
+	// SQLite trigger must not transfer RPC authority, and its rollback must
+	// survive a second connection before a clean, single release.
+	if _, err := stores[0].db.ExecContext(ctx, `CREATE TRIGGER crash_release_3239 AFTER DELETE ON broadcast_inflight BEGIN UPDATE requests SET amount_wei='999' WHERE id=OLD.claim_id; END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := stores[0].ReleaseVerifiedBroadcastBarrierStrict2767(ctx, reader, 3); err == nil {
+		t.Fatal("post-crash handoff accepted mutated payout")
+	}
+	var barrierCount int
+	if err := stores[1].db.QueryRowContext(ctx, `SELECT count(*) FROM broadcast_inflight WHERE claim_id=?`, claim).Scan(&barrierCount); err != nil || barrierCount != 1 {
+		t.Fatalf("independent successor lost RPC marker: count=%d err=%v", barrierCount, err)
+	}
+	var preservedAmount string
+	if err := stores[1].db.QueryRowContext(ctx, `SELECT amount_wei FROM requests WHERE id=?`, claim).Scan(&preservedAmount); err != nil || preservedAmount == "999" {
+		t.Fatalf("independent successor observed modified payout: amount=%q err=%v", preservedAmount, err)
+	}
+	// Iter3240: even with six independent successors racing after a rejected
+	// handoff, the durable marker must forbid duplicate sends and premature
+	// confirmations. The next release must remain possible without repair.
+	run(false)
+	recovery913Counts(t, stores[0], claim, 0, 1)
+	if err := stores[1].db.QueryRowContext(ctx, `SELECT count(*) FROM broadcast_inflight WHERE claim_id=?`, claim).Scan(&barrierCount); err != nil || barrierCount != 1 {
+		t.Fatalf("competing successors removed rejected RPC marker: count=%d err=%v", barrierCount, err)
+	}
+	if _, err := stores[0].db.ExecContext(ctx, `DROP TRIGGER crash_release_3239`); err != nil {
+		t.Fatal(err)
+	}
+	// Iter3246: after a real sender crash, an asset switch during the
+	// recovery handoff must also fail closed across independent successors.
+	if _, err := stores[0].db.ExecContext(ctx, `CREATE TRIGGER crash_asset_3246 AFTER DELETE ON broadcast_inflight BEGIN UPDATE requests SET token_type='erc20' WHERE id=OLD.claim_id; END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := stores[0].ReleaseVerifiedBroadcastBarrierStrict2767(ctx, reader, 3); err == nil {
+		t.Fatal("post-crash handoff accepted changed payout asset")
+	}
+	var asset string
+	if err := stores[1].db.QueryRowContext(ctx, `SELECT token_type FROM requests WHERE id=?`, claim).Scan(&asset); err != nil || asset != "native" {
+		t.Fatalf("asset mutation survived rollback: %q %v", asset, err)
+	}
+	if err := stores[1].db.QueryRowContext(ctx, `SELECT count(*) FROM broadcast_inflight WHERE claim_id=?`, claim).Scan(&barrierCount); err != nil || barrierCount != 1 {
+		t.Fatalf("asset mutation lost RPC barrier: %d %v", barrierCount, err)
+	}
+	if _, err := stores[0].db.ExecContext(ctx, `DROP TRIGGER crash_asset_3246`); err != nil {
+		t.Fatal(err)
+	}
 	if err := stores[0].ReleaseVerifiedBroadcastBarrierStrict2767(ctx, reader, 3); err != nil {
 		t.Fatal(err)
+	}
+	// Iter3241: successful authority transfer is one-shot. A second
+	// release cannot reuse the same receipt to transfer authority again.
+	if err := stores[1].ReleaseVerifiedBroadcastBarrierStrict2767(ctx, reader, 3); err == nil {
+		t.Fatal("repeated handoff accepted already-released RPC marker")
 	}
 	run(false)
 	recovery913Counts(t, stores[0], claim, 0, 1)

@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -78,6 +79,26 @@ func (s *Store) ReleaseVerifiedBroadcastBarrier2705(ctx context.Context, rpc Bro
 	if recoverErr != nil || recovered.Hex() != sender {
 		return errors.New("signed recovery journal signer changed")
 	}
+	// Iter3234: the claim's payout destination and amount are part of the
+	// signed recovery authority. Capture their exact SQLite representations
+	// before the marker DELETE: an AFTER DELETE trigger must not be able to
+	// silently rewrite the recipient or value while releasing RPC ownership.
+	var claimAddress, claimAmount string
+	var claimAddressKind, claimAmountKind string
+	if err = tx.QueryRowContext(ctx, `SELECT address,amount_wei,typeof(address),typeof(amount_wei) FROM requests WHERE id=? AND status='sending'`, evidence.ClaimID).Scan(&claimAddress, &claimAmount, &claimAddressKind, &claimAmountKind); err != nil {
+		return fmt.Errorf("recheck RPC recovery payout identity: %w", err)
+	}
+	if claimAddressKind != "text" || claimAmountKind != "text" || claimAddress == "" || claimAmount == "" {
+		return errors.New("RPC recovery payout identity invalid")
+	}
+	// Iter3244: preserve the entire reserved payout contract, not just its
+	// destination and amount. A DELETE trigger could otherwise replace the
+	// asset, token contract or reservation generation without changing status.
+	// Preserve storage classes too: SQLite affinity must not hide a mutation.
+	var payoutContract [4]string
+	if err = tx.QueryRowContext(ctx, `SELECT quote(token_id),quote(token_type),quote(token_address),quote(signed_payout_reservation_version) FROM requests WHERE id=? AND status='sending'`, evidence.ClaimID).Scan(&payoutContract[0], &payoutContract[1], &payoutContract[2], &payoutContract[3]); err != nil {
+		return fmt.Errorf("recheck RPC recovery asset identity: %w", err)
+	}
 	// Iter2716: the marker itself is part of the recovery proof. A concurrent
 	// writer may replace or corrupt it during the external chain inspection.
 	// Compare both its exact values and SQLite storage classes in the same
@@ -148,6 +169,38 @@ func (s *Store) ReleaseVerifiedBroadcastBarrier2705(ctx context.Context, rpc Bro
 	}
 	if remaining != 0 {
 		return errors.New("RPC recovery barrier reappeared before commit")
+	}
+	// Iter3228: DELETE triggers can install a live reconciliation owner while
+	// removing the RPC marker. Revalidate authority inside this writer epoch;
+	// rollback restores both marker and lease if the handoff is unsafe.
+	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
+		return fmt.Errorf("RPC recovery reconciliation authority changed before commit: %w", err)
+	}
+	// Iter3229: the DELETE itself can execute arbitrary SQLite triggers. A
+	// trigger may resolve the journal, change its signed identity, or move
+	// the claim out of sending after the pre-delete checks. Re-read all
+	// authority-bearing fields in the same writer epoch, and rollback the
+	// entire marker deletion if the signed recovery proof has changed.
+	var finalRaw []byte
+	var finalNonce, finalChainID int64
+	var finalSender, finalHash, finalClaim, finalStatus string
+	var finalKinds [7]string
+	err = tx.QueryRowContext(ctx, `SELECT a.signed_tx,a.nonce,a.chain_id,a.sender_address,a.tx_hash,a.claim_id,r.status,typeof(a.signed_tx),typeof(a.nonce),typeof(a.chain_id),typeof(a.sender_address),typeof(a.tx_hash),typeof(a.claim_id),typeof(r.status) FROM signed_transaction_attempts a JOIN requests r ON r.id=a.claim_id WHERE a.claim_id=? AND a.tx_hash=? AND a.resolved_at IS NULL`, evidence.ClaimID, evidence.Hash.Hex()).Scan(&finalRaw, &finalNonce, &finalChainID, &finalSender, &finalHash, &finalClaim, &finalStatus, &finalKinds[0], &finalKinds[1], &finalKinds[2], &finalKinds[3], &finalKinds[4], &finalKinds[5], &finalKinds[6])
+	if err != nil || finalKinds != [7]string{"blob", "integer", "integer", "text", "text", "text", "text"} || finalNonce != nonce || finalChainID != chainID || finalSender != sender || finalHash != storedHash || finalClaim != storedClaim || finalStatus != "sending" || !bytes.Equal(finalRaw, raw) {
+		return errors.New("RPC recovery journal or claim changed during marker deletion")
+	}
+	// Iter3235: DELETE triggers can mutate request fields without changing
+	// its status. A successful handoff requires the payout identity to remain
+	// byte-for-byte identical through the transaction's final writer epoch.
+	var finalAddress, finalAmount, finalAddressKind, finalAmountKind string
+	if err = tx.QueryRowContext(ctx, `SELECT address,amount_wei,typeof(address),typeof(amount_wei) FROM requests WHERE id=? AND status='sending'`, evidence.ClaimID).Scan(&finalAddress, &finalAmount, &finalAddressKind, &finalAmountKind); err != nil || finalAddressKind != claimAddressKind || finalAmountKind != claimAmountKind || finalAddress != claimAddress || finalAmount != claimAmount {
+		return errors.New("RPC recovery payout identity changed during marker deletion")
+	}
+	// Iter3245: compare the asset and reservation identity after trigger
+	// execution, within the same writer epoch as the marker deletion.
+	var finalPayoutContract [4]string
+	if err = tx.QueryRowContext(ctx, `SELECT quote(token_id),quote(token_type),quote(token_address),quote(signed_payout_reservation_version) FROM requests WHERE id=? AND status='sending'`, evidence.ClaimID).Scan(&finalPayoutContract[0], &finalPayoutContract[1], &finalPayoutContract[2], &finalPayoutContract[3]); err != nil || finalPayoutContract != payoutContract {
+		return errors.New("RPC recovery asset or reservation identity changed during marker deletion")
 	}
 	return tx.Commit()
 }

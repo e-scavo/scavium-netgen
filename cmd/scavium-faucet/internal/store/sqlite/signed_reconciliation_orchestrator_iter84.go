@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"reflect"
-	"strings"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -223,8 +222,8 @@ func validateUniqueReconciliationReports2616(reports []chain.SignedAttemptReport
 	seen := make(map[string]struct{}, len(reports))
 	seenHashes := make(map[common.Hash]string, len(reports))
 	for _, report := range reports {
-		if strings.TrimSpace(report.ClaimID) == "" {
-			return fmt.Errorf("reconciliation inspection has empty claim identity")
+		if !validReconciliationClaimIdentity3386(report.ClaimID) {
+			return fmt.Errorf("reconciliation inspection has invalid claim identity")
 		}
 		if _, ok := seen[report.ClaimID]; ok {
 			return fmt.Errorf("reconciliation inspection duplicates claim %q", report.ClaimID)

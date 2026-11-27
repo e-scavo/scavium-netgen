@@ -107,13 +107,62 @@ func TestBroadcast3218StrictReleaseThenCanonicalReconciliation(t *testing.T) {
 	if err = s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, id).Scan(&status); err != nil || status != "sending" {
 		t.Fatalf("unsafe resolution %q %v", status, err)
 	}
+	// Iter3249: a released RPC barrier is not permission to ACK when the
+	// canonical receipt becomes immature or disappears before reconciliation.
+	// These checks occur after a durable close/reopen, not in the same writer
+	// epoch as the release, and must leave the journal unresolved.
 	chainRPC.receipt.BlockHash = header.Hash()
+	chainRPC.height = 101
+	// A nonfinal receipt may be reported as unresolved without an error;
+	// durable state is the safety requirement.
+	_, _ = s.ReconcileConfirmedSignedTransactions(ctx, chainRPC, 3)
+	var stillPending int
+	if err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL`, id).Scan(&stillPending); err != nil || stillPending != 1 {
+		t.Fatalf("immature chain resolved journal: %d %v", stillPending, err)
+	}
+	if err = s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, id).Scan(&status); err != nil || status != "sending" {
+		t.Fatalf("immature chain ACK: %q %v", status, err)
+	}
+	// Iter3251: losing the receipt entirely after a confirmed release is
+	// not a signal to retry the payout or acknowledge the claim.
+	chainRPC.height = 105
+	savedReceipt := chainRPC.receipt
+	chainRPC.receipt = nil
+	_, _ = s.ReconcileConfirmedSignedTransactions(ctx, chainRPC, 3)
+	if err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL`, id).Scan(&stillPending); err != nil || stillPending != 1 {
+		t.Fatalf("missing receipt resolved journal: %d %v", stillPending, err)
+	}
+	chainRPC.receipt = savedReceipt
+	chainRPC.receipt.Status = types.ReceiptStatusFailed
+	// A reverted receipt is unresolved, not valid ACK evidence.
+	_, _ = s.ReconcileConfirmedSignedTransactions(ctx, chainRPC, 3)
+	if err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL`, id).Scan(&stillPending); err != nil || stillPending != 1 {
+		t.Fatalf("reverted receipt resolved journal: %d %v", stillPending, err)
+	}
+	chainRPC.receipt.Status = types.ReceiptStatusSuccessful
 	first, err := s.ReconcileConfirmedSignedTransactions(ctx, chainRPC, 3)
 	if err != nil || first.Resolved != 1 {
 		t.Fatalf("reconcile %+v %v", first, err)
 	}
 	if err = s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, id).Scan(&status); err != nil || status != "confirmed" {
 		t.Fatalf("missing confirmation %q %v", status, err)
+	}
+	// Iter3250: the ACK and resolved journal must survive another SQLite
+	// restart; a successor cannot replay the same successful receipt into a
+	// second ACK. This also proves that the first reconciliation committed.
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var resolved int
+	if err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NOT NULL`, id).Scan(&resolved); err != nil || resolved != 1 {
+		t.Fatalf("journal resolution not durable: %d %v", resolved, err)
+	}
+	if err = s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, id).Scan(&status); err != nil || status != "confirmed" {
+		t.Fatalf("ACK not durable: %q %v", status, err)
 	}
 	second, err := s.ReconcileConfirmedSignedTransactions(ctx, chainRPC, 3)
 	if err != nil || second.Inspected != 0 {

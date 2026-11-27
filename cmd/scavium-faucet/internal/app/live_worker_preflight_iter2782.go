@@ -23,6 +23,12 @@ func liveWorkerRecoveryPreflight2782(cfg config.Config, store *sqlite.Store, cli
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		// Iter3395: configuration invariants apply on every polling cycle,
+		// including an empty journal. An empty inventory is not evidence that
+		// a zero finality threshold or invalid network is safe for new sends.
+		if cfg.ChainID <= 0 || cfg.MinConfirmations == 0 {
+			return errors.New("worker recovery requires positive chain ID and confirmations")
+		}
 		if store == nil || canonical == nil || !liveRecoveryClientAvailable550(client) {
 			return errors.New("worker recovery requires store, RPC and reconciler")
 		}
@@ -51,16 +57,55 @@ func liveWorkerRecoveryPreflight2782(cfg config.Config, store *sqlite.Store, cli
 			if err := store.VerifyUnresolvedSignedJournalNetwork2780(ctx, cfg.ChainID); err != nil {
 				return fmt.Errorf("worker signed journal network preflight: %w", err)
 			}
-			liveChain, err := client.ChainID(ctx)
-			if err != nil || liveChain == nil || !liveChain.IsInt64() || liveChain.Int64() != cfg.ChainID {
-				return errors.New("worker signed journal RPC chain identity does not match configured network")
-			}
+		}
+		// Iter3397: verify the live RPC network even with an empty journal.
+		// Otherwise a switched endpoint can authorize the next reservation.
+		liveChain, err := client.ChainID(ctx)
+		// Iter3423: a cancelled RPC may report a transport error; preserve
+		// cancellation semantics before treating its result as network drift.
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return cancelErr
+		}
+		if err != nil || liveChain == nil || !liveChain.IsInt64() || liveChain.Int64() != cfg.ChainID {
+			return errors.New("worker RPC chain identity does not match configured network")
+		}
+		// Iter3401: an RPC client may return a successful chain identity after
+		// cancelling the request. Do not invoke the reconciler on that context.
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 		if err := canonical(ctx); err != nil {
 			return err
 		}
+		// Iter3399: callbacks may return nil despite cancellation. Never let a
+		// cancelled recovery cycle authorize new reservations.
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		// Iter3398: the endpoint can be replaced while reconciliation is
+		// running. A pre-callback check alone cannot authorize a subsequent
+		// reservation; verify its network again after the callback returns.
+		liveChain, err = client.ChainID(ctx)
+		// Iter3424: the final network check has the same cancellation
+		// priority as the first, including RPC errors after cancellation.
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return cancelErr
+		}
+		if err != nil || liveChain == nil || !liveChain.IsInt64() || liveChain.Int64() != cfg.ChainID {
+			return errors.New("worker RPC chain identity changed during reconciliation")
+		}
+		// Iter3400: an RPC implementation may return a successful chain identity
+		// even after the caller cancelled the cycle. Fail closed before inventory.
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		// A successful callback is not enough if a barrier or unresolved attempt
 		// appeared during reconciliation. The worker must not reserve another nonce.
-		return verifyLiveRecoveryInventory592(ctx, store)
+		if err := verifyLiveRecoveryInventory592(ctx, store); err != nil {
+			return err
+		}
+		// Iter3402: inventory checks are not a cancellation barrier when a
+		// database driver completes a query after context cancellation.
+		return ctx.Err()
 	}
 }

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"strings"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -758,8 +757,8 @@ func validateRecoverySnapshotIdentity2629(attempts []UnresolvedSignedAttempt) er
 	}
 	nonces := make(map[nonceIdentity]string, len(attempts))
 	for _, attempt := range attempts {
-		if strings.TrimSpace(attempt.ClaimID) == "" {
-			return errors.New("empty claim identity in signed journal")
+		if !validReconciliationClaimIdentity3386(attempt.ClaimID) {
+			return errors.New("invalid claim identity in signed journal")
 		}
 		if _, exists := claims[attempt.ClaimID]; exists {
 			return fmt.Errorf("duplicate signed journal claim %q", attempt.ClaimID)

@@ -731,8 +731,19 @@ func liveStartupRecovery475(ctx context.Context, cfg config.Config, store *sqlit
 		// mutation, verify that the live network matches the configured chain;
 		// a journal matching the wrong configured network is not sufficient.
 		liveChain, chainErr := client.ChainID(ctx)
+		// Iter3422: a cancelled RPC may return a transport error or an invalid
+		// response. Preserve cancellation semantics before classifying the chain.
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if chainErr != nil || liveChain == nil || !liveChain.IsInt64() || liveChain.Int64() != cfg.ChainID {
 			return errors.New("stranded RPC barrier chain identity does not match configured network")
+		}
+		// Iter3404: ChainID implementations may complete successfully after the
+		// caller cancels the request. Never release a durable broadcast marker
+		// using a network check obtained from a cancelled recovery cycle.
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 		headerClient, ok := client.(chain.CanonicalHeaderClient)
 		if !ok {
@@ -758,15 +769,45 @@ func liveStartupRecovery475(ctx context.Context, cfg config.Config, store *sqlit
 			return fmt.Errorf("startup signed journal network preflight: %w", err)
 		}
 		liveChain, identityErr := client.ChainID(ctx)
+		// Iter3420: cancellation takes precedence over an RPC transport error.
+		// Otherwise shutdown can be misclassified as a network identity fault.
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if identityErr != nil || liveChain == nil || !liveChain.IsInt64() || liveChain.Int64() != cfg.ChainID {
 			return errors.New("unresolved signed journal RPC chain identity does not match configured network")
 		}
+	}
+	// Iter3405: fail closed if the unresolved-journal RPC identity request
+	// returned a plausible chain after cancellation. No reconciliation or
+	// new nonce reservation may proceed on that cancelled context.
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	callback, err := liveRecoveryCallback472(cfg, store, client)
 	if err != nil {
 		return err
 	}
 	if err := callback(ctx); err != nil {
+		return err
+	}
+	// Iter3416: startup recovery may span multiple RPC requests. A provider
+	// can change networks after the initial identity check while canonical
+	// reconciliation is running. Verify again before enabling reservations,
+	// including when no unresolved journal existed at startup.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	liveChain, identityErr := client.ChainID(ctx)
+	// Iter3421: a cancelled final probe must report cancellation even when
+	// the RPC provider returns an error or an invalid chain response.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if identityErr != nil || liveChain == nil || !liveChain.IsInt64() || liveChain.Int64() != cfg.ChainID {
+		return errors.New("startup RPC chain identity changed during reconciliation")
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	// Iter592: a successful canonical preflight is not sufficient if another

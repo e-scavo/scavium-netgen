@@ -11292,3 +11292,653 @@ Pendientes: integración ACK ambiguo en el ciclo RPC y recuperación de transacc
 - Iter3227: pruebas focalizadas `TestBroadcast(3226|3225|3218)` normales PASS; suites completas `worker` y `chain` normales PASS; `go vet` SQLite PASS. Intento `-race -count=2` agotó tiempo disponible: NO certificado.
 - No se certifica aún ciclo E2E ni suite SQLite integral. Base aplicada 3020; acumulativo desde 3021. Global histórico 82% /18% pendiente; X.5 sin porcentaje independiente verificado. No solicitar aplicación todavía.
 - Próximo hito: completar matriz de fallos concurrentes y reinicios, ejecutar race y SQLite integral en entorno apto, y cerrar aceptación PX6.1.
+
+
+## Corte 3228 — restitución de fence transaccional (base aplicada 3227)
+- Iter3228: al inspeccionar el ZIP recibido se detectó una discrepancia entre la auditoría del corte 3227 y el código: faltaba la segunda llamada a `rejectLiveReconciliationFence356` después del DELETE de `broadcast_inflight` y antes de `tx.Commit()` en `broadcast_recovery_release_iter2705.go`. Se incorporó en producción con rollback fail-closed.
+- Verificación real: `TestBroadcast3226DeleteTriggerCannotInstallLiveFence` PASS; `TestBroadcast(3226|3225|3218)` `-count=2` PASS; `go vet` SQLite PASS. Intento focalizado `-race` excedió el tiempo de ejecución, NO certificado.
+- Esta entrega corrige una discrepancia real del corte anterior; NO implica cierre funcional general ni certificación EVM real, SQLite integral o 46 E2E.
+- Base aplicada: 3227. Delta de este ZIP: 3228 únicamente. Global histórico 82% implementado/18% pendiente, sin recalibración; X.5 sin porcentaje independiente verificable; 0/46 E2E certificados.
+- Pendientes: integración RPC ambiguo/ACK/journal/reinicio, PX6.1, PX1.1/PX1.2, PX1.3 snapshots históricos auténticos, finality/reorg EVM real, SQLite integral normal/race, app race integral y 46 E2E.
+- Próxima tarea: matriz de concurrencia y reinicio del traspaso de autoridad RPC/reconciliación; race focalizado e integración amplia, sin solicitar todavía pruebas integrales al usuario.
+
+
+## Impl26 — Corte 3233 (iteraciones 3229–3233, base aplicada 3227)
+
+- **Iter3229 (producción):** `ReleaseVerifiedBroadcastBarrier2705` comprueba después de `DELETE broadcast_inflight` y antes del `COMMIT` que el journal firmado conserve exactamente `signed_tx` (bytes), `nonce`, `chain_id`, `sender_address`, `tx_hash`, `claim_id`, `resolved_at IS NULL`, tipos SQLite y que el reclamo siga `sending`. Esta comprobación complementa el control de barrera y lease de la iter3228; un trigger AFTER DELETE ya no puede cambiar la autoridad del journal/claim sin rollback completo.
+- **Iter3230 (pruebas):** nueva `TestBroadcast3230RecoveryDeleteTriggerMutatesJournalOrClaim`: cambios adversos de status, nonce y resolved_at en triggers AFTER DELETE; verifica rollback de marcador, journal, claim y reintento tras retirar trigger.
+- **Iter3231 (pruebas):** agrega mutación de `signed_tx` (zeroblob), repeticiones focalizadas normales PASS (3 repeticiones) y `go vet` SQLite PASS.
+- **Iter3232 (durabilidad):** cada escenario cierra y reabre SQLite después del rollback y antes del reintento; valida persistencia de marcador/journal. Regresiones normales `-count=3` PASS y `-race -count=2` PASS, incluyendo 3230, 3226, 3225; además 3218, 2924 y 2922 en normal.
+- **Iter3233 (auditoría/empaquetado):** documentación de continuidad y ZIP acumulativo del delta 3228–3233 respecto de la base aplicada 3227; NO ejecutar suites SQLite/general integrales en este corte; quedan para la validación del usuario cuando corresponda aplicar un hito general.
+- **Límite:** no se certifica RPC EVM real, reorg/finality real, PX6.1 aceptación completa, PX1.1/PX1.2 semántica, PX1.3 snapshots históricos auténticos, ni 46 contratos E2E. No declarar cierre general. Global histórico 82% implementado/18% pendiente (sin recalibración); X.5 sin porcentaje independiente verificable; 0/46 E2E formalmente certificados.
+- **Próxima tarea:** integrar la matriz completa RPC ambiguo → journal → ACK durable → reinicio → reconciliación y cubrir las rutas de aceptación PX6.1. No solicitar aplicación todavía.
+
+
+## Impl26 — Corte 3238 (iteraciones 3234–3238, base aplicada 3227)
+
+- **Iter3234 (producción):** captura `requests.address` y `requests.amount_wei` junto con sus clases de almacenamiento SQLite dentro del writer epoch, antes de eliminar `broadcast_inflight`.
+- **Iter3235 (producción y regresión):** revalida ambos campos después del DELETE y antes del COMMIT; triggers AFTER DELETE que alteren destinatario o importe fuerzan rollback completo. Agrega escenarios `claim-address` y `claim-amount` a `TestBroadcast3230RecoveryDeleteTriggerMutatesJournalOrClaim`.
+- **Iter3236 (durabilidad):** comprueba destinatario e importe originales después del rollback y nuevamente tras cerrar/reabrir SQLite, antes de reintentar la transferencia.
+- **Iter3237 (tipos adversos):** agrega escenarios `claim-address-type` y `claim-amount-type` (texto convertido en BLOB); el traspaso falla cerrado y preserva datos originales.
+- **Iter3238 (verificación y documentación):** `go test` focalizado `TestBroadcast(3230|3226|3225|3218)` `-count=1` PASS inicial y `-count=3` PASS con 8 escenarios adversos; `go test -race -count=2` PASS antes de agregar las dos mutaciones de tipo; segundo intento `-race` tras agregarlas agotó el timeout de herramienta y **NO está certificado**; `go vet` había pasado antes de esas dos mutaciones, no se declara un nuevo vet posterior. No se corrieron suites integrales.
+- **Límite:** este corte cierra la invariancia de identidad del payout durante DELETE trigger en el handoff RPC; no cierra todo el ciclo funcional RPC/ACK/reinicio/reconciliación ni los bloques PX6.1, PX1.1/PX1.2, PX1.3, EVM finality/reorg o los 46 E2E.
+- **Base aplicada 3227; ZIP acumulativo 3228–3238**, únicamente archivos modificados desde esa base. **No aplicar todavía:** continuar hasta cierre funcional más amplio. Avance global histórico 82%/18% (sin recalibrar); X.5 sin porcentaje independiente verificable; 0/46 E2E certificados.
+- **Próxima tarea:** integración RPC ambiguo→journal→ACK/reinicio→reconciliación y aceptación PX6.1; correr `-race` focalizado nuevamente antes del cierre general.
+
+
+## Impl26 — Corte 3243 (iteraciones 3239–3243; base aplicada 3227)
+- **3239:** prueba de integración sobre `TestSender947PhysicalCrashCompetingSuccessors`: caída física del proceso emisor dentro de RPC, seis sucesores independientes, trigger AFTER DELETE que altera `amount_wei`, rollback de transferencia, comprobación del marcador y del importe desde otra conexión, retiro del trigger y recuperación normal. No se modificó lógica de producción en esta tanda.
+- **3240:** tras la transferencia rechazada, seis sucesores concurrentes con RPC no disponible no pueden retransmitir ni confirmar prematuramente; el marcador permanece durable.
+- **3241:** después de una liberación exitosa, una segunda liberación con la misma evidencia canónica se rechaza; luego continúa reconciliación y una única confirmación durable.
+- **3242:** `go test` focalizado normal `-count=3` PASS (947/3230/3226); `go test -race -count=2` focalizado PASS (947/3230/3226); `go vet` paquete SQLite PASS. No se ejecutó suite SQLite integral ni general.
+- **3243:** auditoría, continuidad y empaquetado del incremental acumulativo 3228–3243 con delta exclusivo desde 3227 aplicado. No solicitar aplicación todavía; faltan aceptación PX6.1, reconciliación EVM real, PX1.3, evidencia PX1.1/PX1.2, suites integrales y 46 E2E.
+- **Porcentaje:** estimación histórica global 82% implementado/18% pendiente, no recalibrada; X.5 sin porcentaje independiente verificable; 0/46 E2E certificados.
+
+
+### Impl26 iter3244–3248 — RPC handoff asset/reservation invariance (base applied 3227)
+- **3244:** production rechecks SQLite-quoted token_id, token_type, token_address and signed_payout_reservation_version under writer transaction before deleting RPC marker. `quote()` retains SQL storage class, NULL and value representation.
+- **3245:** after DELETE triggers, compares the four fields again before COMMIT; any change rolls back the barrier deletion and trigger effects. Existing signed bytes, payout address/amount, reconciliation fence and journal checks remain intact.
+- **3246:** integrated physical sender crash / independent SQLite successors test adds token_type mutation trigger; verifies rejected handoff, rollback and clean retry.
+- **3247:** normal focal suite (3230/947/3226/3225/3218) PASS ×3; focal race (3230/947) PASS ×2; go vet SQLite PASS. No SQLite-wide or app-wide suite executed.
+- **3248:** audit and cumulative ZIP from applied 3227, containing only delta 3228–3248. This is a hardened subblock, NOT acceptance of PX6.1 or end-to-end EVM finality. No request to apply yet.
+- **Remaining:** full RPC ambiguous ACK/journal/restart/reconciliation acceptance, PX6.1, PX1.1/PX1.2 evidence, PX1.3 authentic historical snapshots, real EVM finality/reorg, integral SQLite/race and 46 E2E. Historical estimate 82% implemented / 18% remaining unchanged; X.5 no defensible independent percentage; 0/46 E2E certified.
+
+
+## Impl26 — Corte 3252 (iteraciones 3249–3252, base aplicada 3227)
+
+- **Iter3249 (integración):** ampliar `TestBroadcast3218StrictReleaseThenCanonicalReconciliation` para verificar que un recibo que pierde madurez *después* de liberar la barrera y reabrir SQLite no resuelva el journal ni ACK el reclamo.
+- **Iter3250 (durabilidad):** después de una reconciliación canónica exitosa, cerrar/reabrir SQLite, comprobar journal resuelto y claim `confirmed`, y exigir idempotencia de la segunda reconciliación.
+- **Iter3251 (fallos RPC):** simular desaparición del recibo y recibo revertido después del handoff; comprobar que el journal permanezca sin resolver.
+- **Iter3252 (verificación y auditoría):** regresiones `TestBroadcast(3218|3230|3226|3225)` normales `-count=3` PASS; integración 3218 `-race -count=2` PASS; `go vet` SQLite PASS. No se ejecutó suite SQLite integral ni general.
+- **Alcance real:** se amplió cobertura de integración en una prueba existente; no hubo cambio de producción en estas iteraciones ni cierre de PX6.1 o E2E real. No se considera cerrada la cadena funcional completa.
+- **Contrato de entrega:** base aplicada 3227; acumulativo 3228–3252, únicamente delta respecto de 3227. No solicitar aplicar todavía. Estimación global histórica 82%/18% (no recalibrada), X.5 no medible independientemente, 0/46 E2E formalmente certificados.
+- **Próximo bloque:** aceptación PX6.1 con camino real del operador fenced y su ACK, y pruebas de recuperación multiproceso con RPC ambiguo; luego evidencia PX1.1/PX1.2 y snapshots PX1.3.
+
+
+## Corte 3255 — Iteraciones 3253–3255 (base aplicada 3227)
+
+- **3253:** nueva prueba `TestBroadcast3253RestartFencedOperatorAck` en `broadcast_fenced_handoff_iter3253_test.go`: barrera RPC liberada con recibo canónico, SQLite cerrada/reabierta, lease de reconciliación explícita, exclusión de segundo operador, ACK fenced, liberación de lease, nuevo reinicio, rechazo de token viejo e idempotencia de sucesor. Verifica ausencia de retransmisiones y estado durable del journal.
+- **3254:** ampliar el mismo ciclo con recibos inmaduros, ausentes y revertidos mientras el operador conserva una lease válida. Se exige que no se produzca ACK prematuro.
+- **3255:** regresiones `TestBroadcast(3253|3218|3226|3230)` normales con `-count=3` PASS; `TestBroadcast3253` con `-race -count=2` PASS. No se ejecutaron suites SQLite/general integrales. Sin cambios de producción en estas iteraciones.
+- **Alcance:** se integra el traspaso RPC→operador fenced→ACK durable y reinicios con RPC simulado; **no** certifica RPC EVM real, aceptación PX6.1 completa ni 46 contratos E2E.
+- **Estado histórico sin recalibrar:** 82% global implementado, 18% pendiente; X.5 sin porcentaje independiente verificable; 0/46 E2E formalmente certificados.
+- **Próxima tarea 3256:** ampliar pruebas de fallos de operador/reorg durante RPC, y continuar PX6.1, snapshots PX1.3 y evidencia PX1.1/PX1.2. No solicitar aplicación todavía; mantener acumulativo 3228–N desde base 3227.
+
+
+## Impl26 — Corte 3258 (iteraciones 3256–3258; base aplicada 3227)
+- **3256:** prueba nueva `TestBroadcast3256FencedOperatorTakeoverDuringReceipt`: un operador pierde su lease mientras espera `TransactionReceipt`; el sucesor adquiere una generación nueva y el operador revocado no puede emitir ACK ni resolver el journal. Se comprueba `sending`, journal pendiente y ausencia de retransmisión.
+- **3257:** se amplía la prueba a pérdida de autoridad durante `HeaderByNumber`, y se verifica persistencia tras cerrar/reabrir SQLite, rechazo del token revocado y ACK único del sucesor. En la primera ampliación se detectó y corrigió un panic del *fixture* por callback nil antes de considerar la prueba terminada.
+- **3258:** `go test` focalizado `TestBroadcast(3256|3253|3218|3230)` `-count=3` PASS; `TestBroadcast3256` `-race -count=2` PASS; `go vet` SQLite PASS. No se ejecutaron suites integrales. **Sin cambios de producción** en estas tres iteraciones.
+- **Alcance:** se valida el relevo de generación del operador durante dos límites RPC con cliente simulado, pero no se certifica RPC EVM real, aceptación PX6.1 completa, snapshots PX1.3, evidencia PX1.1/PX1.2 ni 46 E2E.
+- **Contrato:** base aplicada 3227; ZIP acumulativo 3228–3258 con solo delta respecto de 3227. No solicitar aplicación todavía. Avance histórico 82% implementado/18% pendiente (sin recalibrar); X.5 sin porcentaje independiente verificable; 0/46 E2E certificados. Próxima iteración 3259: estudiar fallos de renovación de lease y cancelación de RPC, y priorizar aceptación PX6.1.
+
+
+## Impl26 — Corte 3263 (iteraciones 3259–3263; base aplicada 3227)
+- **3259:** prueba integrada `TestBroadcast3259RenewalAndCancellationDuringRPC` en `broadcast_fenced_renew_cancel_iter3259_test.go`: renovación legítima de la misma generación mientras el operador consulta recibo o encabezado canónico. Comprueba ACK durable, misma identidad de lease y ausencia de retransmisiones.
+- **3260:** cancelación de contexto durante ambos límites RPC, aun si el simulador devuelve evidencia canónica. No hay ACK ni resolución; tras reiniciar SQLite un operador sucesor recupera el journal.
+- **3261:** revocación de lease y adquisición de nueva generación durante `TransactionReceipt`; renovación del token viejo rechazada, sin ACK del operador obsoleto; sucesor recupera tras reinicio.
+- **3262:** regresiones focalizadas `TestBroadcast(3259|3256|3253|3218|3230)` `-count=3` PASS; `TestBroadcast(3259|3256)` `-race -count=2` PASS; `go vet` SQLite PASS. No se ejecutaron suites integrales.
+- **3263:** auditoría append-only, continuidad y ZIP acumulativo desde la base aplicada 3227. Solo pruebas y documentación nuevas en este corte; sin cambios de producción.
+- **Alcance:** se valida renovación, cancelación y pérdida de generación durante RPC con cliente simulado. NO certifica PX6.1 integral, RPC EVM real, snapshots PX1.3, evidencia PX1.1/PX1.2, 46 E2E ni suite SQLite/general integral.
+- **Estado histórico no recalibrado:** global 82% implementado /18% pendiente; X.5 sin porcentaje independiente verificable; 0/46 E2E certificados. No solicitar aplicar todavía. Próxima iteración 3264: aceptación PX6.1 con recuperación de procesos y RPC ambiguo; avanzar luego evidencia semántica y snapshots históricos auténticos.
+
+
+## Impl26 — Corte 3267 (iteraciones 3264–3267; base aplicada 3227)
+- **3264:** nueva regresión `TestBroadcast3264ExpiredFenceDuringRPC` en `broadcast_fenced_expiry_iter3264_test.go`: expirar la autoridad SQLite durante `TransactionReceipt` y `HeaderByNumber`, impedir ACK, conservar journal pendiente y no retransmitir.
+- **3265:** rechazar renovación del token vencido; reabrir SQLite, rechazar la generación caducada y permitir recuperación confirmada bajo una nueva autoridad.
+- **3266:** pruebas focalizadas `TestBroadcast(3264|3259|3256|3253)` `-count=3` PASS y `TestBroadcast3264` `-race -count=2` PASS, con Go 1.23.2 y dependencias offline. No se ejecutaron suites integrales.
+- **3267:** auditoría append-only, continuidad y empaquetado acumulativo. Este corte incorpora pruebas y documentación, no modifica código de producción.
+- **Limitación:** RPC simulado; no certifica PX6.1 integral, EVM real, PX1.1/PX1.2, PX1.3, 46 E2E ni suites generales.
+- **Estado:** estimación histórica global 82% implementado/18% pendiente, X.5 sin porcentaje independiente verificable, E2E 0/46. No solicitar aplicación todavía; siguiente 3268: avanzar integración multiproceso y aceptación PX6.1.
+
+## Impl26 — Corte 3271 (iteraciones 3268–3271; base aplicada 3227)
+- **3268:** nueva integración `TestWorker3268AmbiguousHTTPFencedRecoveryAcrossRestarts` en `worker_rpc_fenced_acceptance_iter3268_test.go`: envío por cliente HTTP RPC real del proyecto con resultado ambiguo, journal durable, reinicio SQLite, recibo ausente/inmaduro/no canónico, operador de reconciliación con generación explícita, sucesor y ACK durable sin retransmisión.
+- **3269:** se exige que todos los resultados RPC negativos preserven estado `sending` y un único intento firmado pendiente antes de liberar la autoridad.
+- **3270:** se exige rechazo de la generación revocada después de reabrir SQLite, y resolución única bajo nueva generación; se inspecciona el journal durable tras un reinicio adicional.
+- **3271:** regresiones focalizadas `Test(Worker3268|Broadcast3264|Broadcast3259|Broadcast3256|Broadcast3253|Worker3215)` `-count=3` PASS; `Test(Worker3268|Broadcast3264)` `-race -count=2` PASS; `go vet` SQLite PASS. No se corrieron suites integrales.
+- **Alcance y límite:** nuevo puente de aceptación entre HTTP RPC real (servidor httptest y cliente de producción) y reconciliación fenced con evidencia blockchain simulada. No es prueba multiproceso con SIGKILL ni RPC EVM real, ni cierra PX6.1 integral. Sin modificaciones de código de producción en estas iteraciones.
+- **Pendientes:** PX6.1 aceptación completa y crash multiproceso, PX1.1/PX1.2 evidencia semántica, PX1.3 snapshots históricos, finality/reorg RPC EVM real, suites integrales y 46 E2E.
+- **Contrato:** base aplicada 3227, acumulativo 3228–3271 solo delta desde 3227; no solicitar aplicación todavía. Avance histórico 82%/18% sin recalibrar; X.5 no verificable; E2E 0/46.
+
+
+## Impl26 — Corte 3278 (iteraciones 3272–3278; base aplicada 3227)
+- **3272:** nueva integración `TestWorker3272AmbiguousHTTPRecoveryAcrossProcesses`: cliente HTTP RPC de producción genera resultado ambiguo, journal SQLite durable y recuperación en procesos OS independientes con conexión propia.
+- **3273:** cuatro procesos operadores compiten por lease de reconciliación; se exige ACK único, journal resuelto, cero retransmisiones y una sola llamada HTTP de envío.
+- **3274:** el proceso con recibo ausente termina sin confirmar y la conexión sucesora comprueba `sending` y journal pendiente.
+- **3275:** un proceso nuevo tras ACK no puede resolver por segunda vez; persistencia entre procesos comprobada.
+- **3276:** ampliación con procesos independientes que devuelven recibo ausente, inmaduro, revertido y no canónico; ninguno puede confirmar.
+- **3277:** la prueba inicialmente falló por una expectativa errónea: el recibo no canónico devuelve error fail-closed, no un resumen limpio sin resolución. Se corrigió la expectativa del test, sin modificar producción. Regresiones focalizadas `Test(Worker3272|Worker3268|Broadcast3264|Broadcast3259)` `-count=3` PASS.
+- **3278:** `go vet` SQLite PASS. La repetición `-race` ampliada no se certifica: excedió el tiempo disponible; el pase `-race` anterior a 3276 no cubre los últimos escenarios. ZIP acumulativo desde 3227, auditoría append-only y tres documentos de continuidad.
+- **Alcance:** prueba HTTP real local y múltiples procesos OS con evidencia EVM simulada. No se simula SIGKILL en este flujo, no se conecta a RPC EVM externo y no se cierra PX6.1 integral. Sin modificaciones de código de producción en esta tanda.
+- **Pendientes:** PX6.1 aceptación completa incluyendo SIGKILL+HTTP, PX1.1/PX1.2 evidencia semántica, PX1.3 snapshots históricos auténticos, EVM finality/reorg real, suites SQLite/general y 46 contratos E2E.
+- **Estado histórico sin recalibrar:** 82% global/18% pendiente; X.5 no verificable; 0/46 E2E. No solicitar aplicar todavía; siguiente iteración 3279.
+
+
+## Impl26 — Corte 3283 (iteraciones 3279–3283; base aplicada 3227)
+- **3279:** ampliación de `TestWorker3272AmbiguousHTTPRecoveryAcrossProcesses`: operador OS independiente recibe SIGKILL real durante `TransactionReceipt` con lease SQLite activa; se exige muerte por señal y marcador RPC alcanzado.
+- **3280:** misma caída real durante `HeaderByNumber`, sin ejecución de limpieza diferida del proceso.
+- **3281:** se espera vencimiento de lease y se ejecuta sucesor OS independiente con recibo ausente; no se produce ACK prematuro.
+- **3282:** se comprueba desde una conexión SQLite fresca, antes del sucesor, `sending`, un journal pendiente y cero confirmaciones durables tras cada SIGKILL.
+- **3283:** prueba integrada focalizada `TestWorker3272...` `-count=3` PASS, regresiones `Test(Worker3272|Worker3268|Broadcast3264)` `-count=3` PASS. `-race` ampliado agotó el timeout y NO está certificado; `go vet` de esta tanda no quedó ejecutado por el timeout encadenado. Suites integrales reservadas para el entorno del usuario.
+- **Alcance:** se ejercita SIGKILL real del operador en consulta RPC, después de un envío ambiguo con cliente HTTP de producción contra servidor local. NO se ha probado aún SIGKILL del emisor durante el envío HTTP, ni EVM externa; PX6.1 NO se declara cerrada. Esta tanda modifica solo pruebas y documentación, no producción.
+- **Contrato:** base 3227 aplicada; incremental acumulativo 3228–3283. No solicitar aplicación todavía. Avance global histórico 82%/18% sin recalibrar; X.5 no verificable; 0/46 E2E certificados.
+- **Siguiente bloque 3284:** crash del proceso emisor en el límite HTTP RPC y sucesores multiproceso; aceptación PX6.1, evidencia PX1.1/PX1.2 y snapshots históricos PX1.3.
+
+
+## Impl26 — Corte 3287 (iteraciones 3284–3287; base aplicada 3227)
+- **3284:** prueba nueva `TestWorker3284SIGKILLHTTPSenderAndMultiprocessRecovery`: emisor en proceso OS independiente usa `chain.NewClient` HTTP y `EthSender` de producción; el servidor recibe la transacción firmada, valida journal y barrera durables, y el padre provoca SIGKILL antes de entregar la respuesta RPC.
+- **3285:** verificación desde conexión SQLite nueva tras SIGKILL: `sending`, exactamente un journal pendiente, barrera viva y cero ACK.
+- **3286:** recibo ausente no puede liberar la barrera; la evidencia canónica permite transferir autoridad; sucesores OS independientes verifican ausencia de ACK prematuro, confirmación única, journal resuelto y cero retransmisiones HTTP.
+- **3287:** regresiones focalizadas `Test(Worker3284|Worker3272|Worker3268|Broadcast3264)` con `-count=3` PASS; nueva integración `-race -count=2` PASS. `go vet` SQLite se intentó pero agotó el timeout conjunto: no certificado en esta tanda. Suites integrales reservadas para el entorno del usuario.
+- **Límites:** servidor HTTP local con evidencia EVM simulada; no EVM RPC externo, ni aceptación PX6.1 integral, ni PX1.1/PX1.2/PX1.3, ni 46 E2E certificados. Sin modificaciones de código de producción en estas iteraciones.
+- **Contrato:** 3227 aplicado; ZIP acumulativo 3228–3287 contiene solo delta desde 3227; no solicitar aplicación todavía. Avance global histórico 82%/18% sin recalibrar; X.5 no verificable; 0/46 E2E. Próximo 3288: ampliar aceptación PX6.1 y revisar bloque PX1.3.
+
+
+## Impl26 — Corte 3292 (iteraciones 3288–3292; base aplicada 3227)
+- **3288:** la integración SIGKILL del emisor HTTP verifica con procesos de recuperación independientes los recibos inmaduros, revertidos y no canónicos DESPUÉS de liberar la barrera. Cada rechazo preserva `sending`, exactamente un journal pendiente y cero ACK, inspeccionados desde una conexión SQLite fresca.
+- **3289:** después de la confirmación canónica, una conexión SQLite nueva verifica `confirmed`, cero journals pendientes, un journal resuelto y exactamente un ACK durable.
+- **3290:** pruebas focalizadas `TestWorker3284...` -count=2 PASS y `TestWorker(3284|3272|3264)` -count=3 PASS; `TestWorker3284...` -race -count=2 PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS, con dependencias offline y Go 1.23.2.
+- **3291:** tres procesos OS sucesores adicionales tras el ACK canónico deben devolver `RECOVERED=0`, sin duplicar la confirmación; prueba SIGKILL HTTP -count=3 PASS.
+- **3292:** auditoría append-only, actualización de handoff y empaquetado acumulativo.
+- **Límite:** no se modificó código de producción en esta tanda; servidor HTTP local y evidencia EVM simulada. No se certifica PX6.1 integral, EVM externo, PX1.1/PX1.2, PX1.3 ni 46 E2E. No se ejecutaron suites SQLite/general integrales.
+- **Contrato:** 3227 aplicado; ZIP acumulativo 3228–3292 con solo delta desde 3227. No solicitar aplicación todavía. Avance histórico 82%/18% sin recalibrar; X.5 no verificable; 0/46 E2E. Próximo 3293: abordar PX1.3 snapshots históricos y cierre funcional PX6.1.
+
+## Impl26 — Corte 3296 (iteraciones 3293–3296; base aplicada 3227)
+- **3293:** nueva prueba de preservación de identidad económica de reserva histórica v0 durante liberación sin firma, reinicio físico SQLite y nueva reserva. Compara los doce campos de identidad en representación SQLite, incluidos importe, destinatario, activo y versión.
+- **3294:** prueba de trigger AFTER UPDATE adverso que intenta cambiar importe y token durante liberación o retry. Ambas transiciones deben abortar; una conexión SQLite nueva verifica rollback íntegro y versión v0.
+- **3295:** prueba de retry de reserva histórica ERC20 v0, reinicio físico y persistencia de identidad económica, versión y contador de reintentos, sin saltarse el deadline.
+- **3296:** regresiones TestLegacy329[345] -count=3 PASS; mismas pruebas -race -count=2 PASS, Go 1.23.2, dependencias offline. Auditoría append-only y ZIP acumulativo desde 3227.
+- **Alcance:** se agregaron pruebas reales; no hubo modificaciones de producción. Esta evidencia comprueba preservación de campos existentes, NO implementa todavía snapshots históricos auténticos PX1.3 ni certifica PX6.1, EVM real o E2E.
+- **Contrato:** 3227 aplicado; incremental 3228–3296 no aplicar aún. Estimación global histórica 82% implementado/18% pendiente, X.5 no medible, E2E 0/46. Próximo 3297: investigar persistencia de snapshot histórico original de política y conexión con reservas v0, luego aceptación PX6.1.
+
+## Impl26 — Corte 3299 (iteraciones 3297–3299; base aplicada 3227)
+- **3297 (producción):** agregado `InspectHistoricalPolicyEvidence3297` con transacción de lectura SQLite; devuelve la identidad económica persistida de requests y separa explícitamente procedencia de política no registrada. No reconstruye la política original desde la campaña actual, que pudo modificarse.
+- **3298:** regresión de reinicio físico SQLite y campaña histórica inexistente: identidad persistida estable, procedencia de política no inventada. Regresión adicional de campaña modificada después de aprobar un reclamo; no debe alterar evidencia histórica.
+- **3299:** `TestHistorical329[78]` -count=3 PASS, `-race` -count=2 PASS, `go vet` SQLite PASS; Go 1.23.2 y dependencias offline. Auditoría append-only y ZIP acumulativo desde 3227.
+- **Límite:** no se implementó aún la captura auténtica del snapshot de política al momento de nuevas aprobaciones, ni se reconstruye el snapshot inexistente de v0. No se certifica PX1.3 integral, PX6.1, EVM externo, PX1.1/PX1.2 ni 46 E2E.
+- **Contrato:** 3227 aplicado; ZIP acumulativo 3228–3299 NO aplicar todavía. Estimación global histórica 82% implementado/18% pendiente, X.5 no medible, E2E 0/46. Próximo 3300: investigar y conectar persistencia auténtica de política al punto de aprobación, con migración compatible y pruebas; posteriormente PX6.1.
+
+## Impl26 — Corte 3303 (iteraciones 3300–3303; base aplicada 3227)
+- **3300 producción/migración:** migrations 034/035/036 agregan `claim_approval_policy_snapshots_3300`, tabla separada sin backfill, con triggers de inmutabilidad. En `createClaimWithBudgetsAndWallet` se captura bajo el mismo `BEGIN IMMEDIATE` el alcance y token de campaña validados, y los presupuestos diario y de campaña efectivamente resueltos; se escribe junto al claim, antes de COMMIT. Los registros v0 permanecen sin evidencia de política.
+- **3301 pruebas:** `TestApproval3300SnapshotImmutableAcrossCampaignMutationAndRestart` comprueba captura, inmutabilidad, cambio posterior de campaña y persistencia tras reinicio; `TestApproval3301SnapshotRollbackAndIdempotency` exige rollback total si falla la captura y una sola evidencia ante reintentos idempotentes.
+- **3302 validación:** `go test` focalizado (3300, 3301, 3297, 3298, presupuestos) `-count=3` PASS; `go test -race` 3300/3301 `-count=2` PASS; `go vet` SQLite PASS. No se ejecutó suite SQLite integral ni general.
+- **3303 empaquetado:** ZIP acumulativo desde 3227, auditoría append-only y documentos de continuidad actualizados. Se verifican contenido y hash de cada entrada.
+- **Alcance/límite:** es un snapshot parcial auténtico (scope, token de campaña y presupuestos efectivos), NO un snapshot integral de todas las reglas de aprobación. No certifica PX1.3 completo. Otros escritores de reclamos, especialmente `CreateClaim` directo, no crean esta evidencia y no se les atribuye procedencia. Pendientes: ampliación de políticas y cobertura de escritores, aceptación PX6.1, evidencia PX1.1/PX1.2, EVM RPC real, suites y 46 E2E.
+- **Estado:** 3227 aplicado; acumulativo 3228–3303 NO aplicar todavía. Estimación global histórica 82% implementado/18% pendiente (no recalibrada), X.5 no medible, E2E 0/46. Próxima iteración 3304: ampliar captura a las decisiones de aprobación adicionales y evaluar garantías de inmutabilidad económica del snapshot sin romper v0.
+
+## Impl26 — Corte 3308 (iteraciones 3304–3308; base aplicada 3227)
+- **3304 producción:** migración 037 añade `eligibility_branch_3304`, `campaign_starts_at_3304` y `campaign_ends_at_3304` al snapshot de aprobación existente. El escritor transaccional captura la rama de elegibilidad (`public`, `invite`, `allowlist` o `none`) y las ventanas originales verificadas bajo el lock de escritura. El lector histórico expone estos campos sin consultar campañas mutables.
+- **3305 pruebas:** `TestApproval3304CapturesEligibilityAndWindowAcrossRestart` valida captura de ventana, mutación posterior de campaña, reinicio SQLite e inmutabilidad.
+- **3306 verificación:** regresiones focalizadas `TestApproval330` count=3 PASS, `-race` count=2 PASS, `go vet` SQLite PASS.
+- **3307 regresión adicional:** `TestApproval3307NoCampaignAndLegacyEvidenceNotInvented` cubre ausencia de campaña y escritor legado sin snapshot; se corrigió un error de compilación en la prueba durante la iteración, seguido de pruebas focalizadas normales count=3 y race count=2 PASS.
+- **3308 cierre incremental:** documentación append-only, tres handoffs y ZIP acumulativo desde la base aplicada 3227; no solicitar aplicación todavía.
+- **Límite funcional:** snapshot de aprobación ampliado pero parcial; NO conserva todas las reglas de seguridad ni todos los orígenes de reclamos. La migración no reconstruye evidencia de reclamos v0; tampoco convierte la evidencia parcial en certificación integral PX1.3. Pendientes: política completa PX1.3, PX6.1, PX1.1/PX1.2, EVM RPC real, suites y 46 E2E.
+- **Estado:** histórico 82% implementado / 18% pendiente (sin recalcular), X.5 no medible, E2E 0/46. Próxima iteración 3309: capturar y verificar más decisiones de política con pruebas de rollback y compatibilidad.
+
+## Impl26 — Corte 3312 (iteraciones 3309–3312; base aplicada 3227)
+- **3309 producción:** migración 038 y escritor/lector de evidencia histórica capturan la ventana de contabilización del presupuesto (`budget_window_start_3309`, `budget_window_end_3309`) y el indicador del camino de wallet challenge (`wallet_challenge_verified_3309`) en la misma transacción de aprobación. Sin reconstrucción desde política mutable; registros v0 sin snapshot siguen sin procedencia.
+- **3310 pruebas:** `TestApproval3309PreservesAccountingWindowAndLegacyUnknown` valida persistencia, reinicio, legacy e inmutabilidad. `TestApproval3310SnapshotFailureRollsBackClaim` valida rollback si falla la escritura de evidencia y reintento exitoso.
+- **3311 verificación focalizada:** `TestApproval(3309|3310|3307|3304|3300)` count=3 PASS, `TestApproval(3309|3310)` con `-race` count=2 PASS, `go vet` sqlite PASS. Go 1.23.2, GOMODCACHE offline.
+- **3312 acumulativo:** ZIP solo archivos intervenidos desde base aplicada 3227; documentación append-only. No se solicita aplicación ni suites integrales todavía.
+- **Límite:** `wallet_challenge_verified_3309` registra la rama del escritor, no la prueba criptográfica ni su payload. El snapshot sigue parcial: no certifica el conjunto completo de gates PX1.3 ni E2E. No afirmar cierre PX6.1, PX1.1/PX1.2 o EVM real.
+- **Estado histórico sin recalcular:** 82% global, 18% pendiente; X.5 no medible; 0/46 E2E certificados. Próxima iteración 3313: cubrir más decisiones de aprobación y aceptación integrada, con pruebas focalizadas y rollback.
+
+## Impl26 — Corte 3317 (iteraciones 3313–3317; base aplicada 3227)
+- **3313 producción:** migración 039 agrega decisiones efectivas de enforcement de presupuesto diario, presupuesto de campaña y canje de invitación al snapshot transaccional de aprobación. El escritor las persiste en la misma transacción del reclamo.
+- **3314 compatibilidad histórica:** `enforcement_evidence_version_3313=1` solo en nuevos snapshots; los previos a migración 039 quedan con 0 y no se atribuyen decisiones desconocidas. El lector expone `EnforcementBranchesAvailable` y evita interpretar el default de migración como evidencia auténtica.
+- **3315 pruebas:** `TestApproval3313CapturesEnforcementBranchesAndLegacyUnknown` verifica rama efectiva, reinicio, legacy y protección contra UPDATE; `TestApproval3314EnforcementSnapshotFailureRollsBack` verifica atomicidad y reintento.
+- **3316 verificaciones:** pruebas `TestApproval(3313|3314|3310|3309|3304)` con `-count=3` PASS; `TestApproval(3313|3314)` con `-race -count=2` PASS; `go vet` paquete SQLite PASS. No se ejecutaron suites integrales.
+- **3317 empaquetado:** incremental acumulativo desde base aplicada 3227, auditoría append-only y tres documentos de continuidad.
+- **Límite:** no equivale a snapshot integral de todos los gates PX1.3. Quedan aceptación PX6.1, evidencia PX1.1/PX1.2, EVM RPC real, suites integrales y 46 E2E. Avance histórico 82% global, 18% pendiente; X.5 no medible; 0/46 E2E certificados. No solicitar aplicación todavía.
+- **Próxima tarea 3318:** inventariar las decisiones de aprobación restantes y verificar con pruebas reales la integridad del snapshot y las rutas de creación alternativas, antes de declarar PX1.3 cerrado.
+
+
+## Implementación 26 — iteraciones 3318–3319 (PX1.3, evidencia de consumo presupuestario)
+
+- **3318:** Migración SQLite 040: `daily_used_before_3318`, `campaign_used_before_3318` y `usage_evidence_version_3318`. El escritor atómico persiste el consumo observado antes del reclamo, en la misma transacción de aprobación; NULL significa que no se evaluó la rama, distinto de cero. El lector histórico no infiere consumo desde solicitudes posteriores. Prueba de dos aprobaciones, reinicio, legacy sin procedencia y rechazo de modificación directa. Primera prueba falló por fecha de fixture fuera de ventana; se corrigió la preparación y pasó tres repeticiones.
+- **3319:** Prueba adicional de compatibilidad para snapshots pre-040, con versión cero y ausencia explícita de consumo. Regresiones focalizadas 3318/3319/3313/3314: PASS 3 repeticiones; `-race` 3318/3319: PASS 2 repeticiones; `go vet` SQLite: PASS. No se ejecutaron suites integrales.
+- **Limitaciones:** no se declara cerrado PX1.3 ni PX6.1; siguen pendientes cobertura de políticas restantes, RPC EVM externo, 46 E2E y certificación integral. Avance histórico 82%, pendiente 18%, X.5 no medible por separado.
+- **Contrato de entrega:** base aplicada 3227; delta acumulativo 3228–3319; no solicitar aplicación hasta hito general.
+
+
+## Implementación 26 — iteraciones 3320–3322 (PX1.3, estados contabilizados)
+
+- **3320:** Migración SQLite 041 para capturar `counted_statuses_json_3320` y marcador `status_evidence_version_3320`. El escritor registra en la misma transacción los estados de solicitudes incluidos en la suma de presupuesto. El lector histórico no infiere los estados para reclamos antiguos.
+- **3321:** Prueba de persistencia del conjunto de estados tras reinicio, legacy sin procedencia y bloqueo de mutación; regresiones focalizadas x3 PASS. La primera compilación reveló que una estructura con slice rompía comparaciones históricas; se corrigió a JSON inmutable verificable y se repitieron pruebas.
+- **3322:** `go test -race` focalizado x2 PASS; `go vet` SQLite PASS. No se ejecutaron suites generales ni se certificaron E2E.
+- **Límites:** faltan caminos alternativos, integridad semántica PX1.3 integral, PX6.1, PX1.1/PX1.2, RPC EVM externo, 46 E2E. Porcentaje global histórico 82% / 18%; X.5 no verificado independientemente. Base aplicada 3227; NO aplicar este acumulativo aún.
+
+
+## Implementación 26 — iteraciones 3323–3325 (PX1.3, escritores alternativos e integridad)
+
+- **3323:** Auditoría de `CreateClaim` y `CreateClaimWithIdempotency`: estos caminos directos no ejecutan la validación presupuestaria. Se añadió regresión de ausencia de procedencia ficticia e idempotencia. El lector expone `ApprovalWriterKind=budget_transaction` exclusivamente cuando existe snapshot auténtico.
+- **3324:** El lector rechaza JSON de estados inválido, nulo, escalar o duplicado. Regresión de corrupción simulada, sin alterar los triggers de producción.
+- **3325:** Corregido escritor presupuestario para serializar filtro nil como arreglo vacío `[]` (en lugar de `null`). Regresiones focalizadas x3 PASS. La ejecución de race excedió el timeout disponible; **NO** se certifica race. No se ejecutaron suites generales ni se certificaron E2E.
+- **Límites:** escritor directo permanece sin snapshot porque no valida política; no inferir aprobación. Faltan PX1.3 integral, PX6.1, PX1.1/PX1.2, RPC EVM externo y 46 E2E. Porcentaje global histórico 82% / 18%; X.5 no verificado independientemente. Base aplicada 3227; NO aplicar este acumulativo aún.
+
+
+## Implementación 26 — iteraciones 3326–3328 (PX1.3, estados presupuestarios)
+
+- **3326:** Regresión real `TestApproval3326NilStatusesRoundTrip`: la ruta de creación presupuestaria persiste `[]` para filtro nil, sobrevive cierre/reapertura de SQLite y mantiene procedencia auténtica.
+- **3327:** El lector histórico ahora valida cada estado con `domain.IsValidClaimStatus` y rechaza estados desconocidos, además de nulos, duplicados y JSON no arreglo. Extendida prueba de corrupción histórica. Regresiones focalizadas x3 PASS, `go vet` SQLite PASS.
+- **3328:** Race focalizado de las dos regresiones x2 PASS; ZIP acumulativo verificado con CRC, unicidad de entradas y equivalencia byte a byte de archivos intervenidos. Sin ejecución de suites generales, sin RPC externo, sin certificación E2E.
+- **Estado:** PX1.3 continúa parcial; PX6.1, PX1.1/PX1.2, EVM finality/reorg real y 46 E2E pendientes. Estimación global histórica 82% implementado / 18% pendiente, X.5 no verificable independientemente. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteraciones 3329–3330 (PX1.3 y regresión PX6.1)
+
+- **3329:** Corregido lector de evidencia histórica para aceptar un arreglo JSON vacío con espacios (`[ ]`) como equivalente semántico de `[]`. Añadida regresión `TestApproval3329WhitespaceEmptyArrayAccepted`.
+- **3330:** Defensa explícita ante versiones desconocidas de evidencia de enforcement, uso y estados. Se verificó que SQLite ya rechaza versiones fuera de (0,1) mediante restricciones CHECK; la prueba se ajustó a ese contrato.
+- **Pruebas reales:** `TestApproval3329|TestApproval3326|TestApproval3324` x3 PASS; aceptación preexistente `TestWorker3268AmbiguousHTTPFencedRecoveryAcrossRestarts` junto a 3329 x2 PASS; `go vet` SQLite PASS. No se ejecutó race ni suite general.
+- **Alcance:** se verificó una ruta PX6.1 preexistente, sin nueva implementación integral PX6.1 ni RPC EVM externo. PX1.3 sigue parcial; PX1.1/PX1.2, finality/reorg real y 46 E2E siguen pendientes. Avance global histórico 82%/18%; X.5 no verificable. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteraciones 3331–3332 (PX6.1 replay terminal)
+
+- **3331:** Extendida la aceptación HTTP ambiguo -> journal -> fencing -> restart -> ACK para comprobar que la reconciliación repetida bajo la misma generación vigente produce `Resolved=0`, sin ACK duplicado.
+- **3332:** Extendida la aceptación para verificar que un nuevo operador después de reiniciar SQLite tampoco re-confirma un intento ya resuelto. Se conserva la comprobación de un solo envío HTTP y ningún rebroadcast RPC.
+- **Pruebas reales:** `TestWorker3268AmbiguousHTTPFencedRecoveryAcrossRestarts|TestWorker3215AmbiguousHTTPRPCReconcileAfterRestart` x3 PASS; `go vet` SQLite PASS. No se ejecutó race ni suite general.
+- **Alcance:** se reforzó la aceptación de idempotencia PX6.1, pero no se certifica PX6.1 integral, EVM RPC externo, PX1.3 integral ni 46 E2E. Avance global histórico 82%/18%; X.5 no verificable. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteración 3333 (PX6.1 concurrent terminal replay)
+
+- **3333:** La aceptación real HTTP ambiguo -> journal -> reinicio -> ACK se extendió con cuatro procesos independientes que intentan reconciliar simultáneamente un ACK terminal. Los titulares del fence deben obtener `RECOVERED=0`, sin segunda confirmación y sin intentos firmados pendientes. Los contendientes pueden devolver `FENCE_BUSY`.
+- **Verificación ejecutada:** `TestWorker3272AmbiguousHTTPRecoveryAcrossProcesses` x2 PASS; misma prueba `-race` x1 PASS; `go vet` SQLite PASS. No se ejecutó suite SQLite completa ni suite general.
+- **Alcance:** incremento verificable de cobertura PX6.1; NO equivale a certificación integral, ni valida RPC externo EVM, 46 E2E, o PX1.3 integral. Avance global histórico 82% implementado / 18% pendiente; X.5 no verificable. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteraciones 3334–3335 (PX6.1 terminal ACK anomalous RPC)
+
+- **3334:** Se extendió la aceptación multiproceso con observaciones posteriores a ACK terminal de receipt missing, immature, reverted y noncanonical. Se exige RECOVERED=0 y conservación del estado confirmed. No simula una reorganización externa real.
+- **3335:** Se agregó aserción explícita de que ninguna reconciliación posterior al ACK, incluida concurrencia y anomalías RPC, vuelve a emitir HTTP broadcast (exactamente una llamada original).
+- **Pruebas reales:** aceptación multiproceso x2 PASS después de 3334, x3 PASS después de 3335. `-race`/`go vet` se intentaron, pero el comando agotó timeout; no se consideran aprobados. Suites completas pendientes.
+- **Alcance:** pruebas de aceptación incrementales; no se declara cerrado PX6.1 ni los 46 contratos E2E. Avance global histórico 82% implementado / 18% pendiente, X.5 no verificable. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteración 3336 (PX6.1 superseded fence before ACK)
+
+- **3336:** Se amplió `TestWorker3268AmbiguousHTTPFencedRecoveryAcrossRestarts` para comprobar que una generación liberada no puede confirmar evidencia RPC canónica cuando un sucesor ya adquirió el fencing. Verifica ausencia de ACK prematuro, estado sending y journal unresolved, seguido de recuperación válida por el sucesor. Simula el gap observación/commit con generación superseded; no implementa barrera RPC concurrente ni acredita reorganización real de EVM.
+- **Verificación real:** `go test` focalizado x3 PASS, `go test -race` focalizado x2 PASS, `go vet` SQLite PASS. Suites integrales y 46 contratos E2E pendientes.
+- **Estado:** 82% global histórico / 18% pendiente; X.5 no verificable. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteración 3337 (PX6.1 RPC blocked during fence takeover)
+
+- **3337:** Aceptación real de pérdida de autoridad durante `TransactionReceipt`: se bloquea el callback RPC, se libera la generación original, se adquiere una generación sucesora y se reanuda el RPC. El operador obsoleto no confirma ni resuelve el intento; `reconciliation_confirmations` permanece vacío. La recuperación válida posterior por sucesor continúa probada por el flujo existente.
+- **Corrección interna:** se detectó panic por cierre repetido del canal de señalización en callbacks RPC múltiples; se corrigió con `sync.Once` y se repitió la prueba.
+- **Verificación real:** `go test` focalizado x3 PASS, `go test -race` focalizado x2 PASS, `go vet` SQLite PASS. No se ejecutaron suites integrales ni E2E externos.
+- **Estado:** 82% global histórico / 18% pendiente; X.5 no verificable; 0/46 E2E certificados. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteraciones 3338–3339 (PX6.1 RPC cancellation/deadline)
+
+- **3338:** Aceptación real de cancelación explícita mientras `TransactionReceipt` está bloqueado. La generación de fencing sigue siendo válida, pero el contexto cancelado debe impedir ACK y resolución del intento firmado. Se verifican journal unresolved y cero confirmaciones.
+- **3339:** Aceptación de vencimiento real de `context.WithTimeout` durante receipt RPC, con las mismas invariantes de no-ACK/no-resolución. El flujo posterior de takeover por generación sucesora, recuperación válida y no-rebroadcast permanece cubierto por la aceptación integrada.
+- **Verificación real:** `go test` focalizado x5 PASS, `go test -race` focalizado x2 PASS, `go vet` SQLite PASS. No se ejecutaron suites integrales ni E2E externos.
+- **Limitación:** las iteraciones 3338–3339 son ampliaciones de aceptación, no correcciones de código productivo; no se declara cerrado PX6.1.
+- **Estado:** 82% global histórico / 18% pendiente; X.5 no verificable; 0/46 E2E certificados. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteraciones 3340–3341 (PX1.3 consistencia de versiones de evidencia)
+
+- **3340:** Corrección productiva del lector histórico: rechaza snapshots con payload de estados o consumo presupuestario mientras la versión de evidencia correspondiente es 0. No reconstruye procedencia histórica ni modifica snapshots legados. Regresión nueva con corrupción controlada y restauración.
+- **3341:** Extiende el rechazo a decisiones de enforcement (presupuesto diario, campaña e invitación) presentes con versión de enforcement 0. Regresiones focalizadas x3 PASS, nueva regresión -race x2 PASS, go vet SQLite PASS.
+- **Límites:** No se ejecutaron suites generales ni E2E externos; PX1.3 y PX6.1 continúan sin certificación integral.
+- **Estado:** avance histórico 82% global / 18% pendiente; X.5 no verificable; 0/46 E2E certificados. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteración 3342 (integridad de booleanos históricos)
+
+- **3342:** El lector de snapshots de aprobación rechaza explícitamente los indicadores SQLite fuera del dominio booleano 0/1, sin coerción silenciosa. Se agregó regresión con corrupción controlada y restauración para wallet_challenge_verified_3309, daily_budget_enforced_3313, campaign_budget_enforced_3313 e invitation_redeemed_3313.
+- **Pruebas reales:** go test focalizado x2 PASS; go test -race focalizado x2 PASS; go vet SQLite PASS.
+- **Límites:** No se ejecutaron suites generales ni E2E externos; PX1.3 y PX6.1 continúan sin certificación integral.
+- **Estado:** avance histórico 82% global / 18% pendiente; X.5 no verificable; 0/46 E2E certificados. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteración 3343 (identidad de campaña de aprobación)
+
+- **3343:** Corregido el lector de evidencia histórica: una fila de snapshot existente cuyo campaign_id contradice requests.campaign_id deja de ocultarse como ausencia de procedencia. Se consulta por claim_id y se rechaza expresamente la discordancia antes de exponer evidencia. No se fabrican snapshots para reclamos v0.
+- **Pruebas reales:** regresión de corrupción controlada y restauración x2 PASS; regresiones focalizadas x3 PASS; race focalizado x2 PASS; go vet SQLite PASS.
+- **Límites:** No se ejecutaron suites generales ni E2E externos; PX1.3 y PX6.1 continúan sin certificación integral.
+- **Estado:** avance histórico 82% global / 18% pendiente; X.5 no verificable; 0/46 E2E certificados. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteraciones 3344–3345 (integridad monetaria histórica)
+
+- **3344:** Validación productiva de los importes monetarios persistidos en snapshots de aprobación: presupuestos y consumos deben ser enteros decimales no negativos en wei, con representación canónica. La lectura falla cerrada ante signo, decimales, caracteres inválidos o ceros iniciales.
+- **3345:** Regresión de corrupción controlada y restauración para importes diarios y de campaña. Pruebas focalizadas 3343–3344 x2 PASS; race x2 PASS; go vet SQLite PASS.
+- **Límites:** No se ejecutaron suites generales ni E2E externos. PX1.3 y PX6.1 continúan sin certificación integral.
+- **Estado:** avance histórico 82% global / 18% pendiente; X.5 no verificable; 0/46 E2E certificados. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteraciones 3346–3347 (fecha original de aprobación)
+
+- **3346:** El lector histórico ahora expone `ApprovedAtOriginal` desde `approved_at` persistido al aprobar, valida fecha RFC3339Nano canónica UTC y falla cerrado ante fechas inválidas. Regresión de corrupción controlada y restauración.
+- **3347:** Regresión de persistencia tras reinicio SQLite y compatibilidad con reclamos históricos sin snapshot, que no reciben fecha ni procedencia ficticias. Corregida incompatibilidad de firma de CreateClaim detectada durante compilación.
+- **Validación:** pruebas focalizadas x3 PASS, pruebas nuevas `-race` x2 PASS, `go vet` SQLite PASS. No se ejecutaron suites generales ni E2E externos.
+- **Estado:** avance histórico 82% global / 18% pendiente; X.5 no verificable; 0/46 E2E certificados. PX1.3 y PX6.1 continúan sin certificación integral. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — iteraciones 3348–3349 (integridad de ventanas presupuestarias)
+
+- **3348:** El lector de evidencia histórica rechaza ventanas presupuestarias incompletas, fechas malformadas, formatos UTC no canónicos y ventanas invertidas. Regresión de corrupción controlada y restauración en SQLite.
+- **3349:** Regresión de persistencia exacta de la ventana presupuestaria tras reinicio SQLite.
+- **Validación:** pruebas 3348–3349 x3 PASS, regresiones relacionadas x2 PASS, prueba 3348 con `-race` x2 PASS, `go vet` SQLite PASS. No se ejecutaron suites generales ni E2E externos.
+- **Estado:** avance histórico 82% global / 18% pendiente; X.5 no verificable; 0/46 E2E certificados. PX1.3 y PX6.1 continúan sin certificación integral. Base aplicada 3227; NO aplicar todavía.
+
+
+## Implementación 26 — corte 3350: reparación de continuidad documental
+
+- Se confirmó que los tres documentos del corte 3349 conservaban un encabezado obsoleto 3267 y contenido casi idéntico.
+- Se crearon documentos independientes para 3350 con encabezado vigente, estado operativo, instrucciones maestras y próxima tarea separados; se preservó literalmente el historial previo como anexo para evitar pérdida de contexto.
+- Corte 3350 no modifica código de producción ni agrega resultados de pruebas. Próxima iteración de código: 3351. Base aplicada 3227; no solicitar aplicación.
+
+
+## Implementación 26 — corte 3352: fechas de elegibilidad históricas
+
+- 3351: validación de timestamps UTC canónicos de inicio y fin de campaña persistidos en snapshot de aprobación, y rechazo de intervalo invertido o nulo. Pruebas de corrupción controlada y restauración.
+- 3352: regresión de persistencia de fechas de elegibilidad tras cierre/reapertura de SQLite. La prueba inyecta evidencia controlada, no equivale a aprobación real con campaña activa.
+- Verificación focalizada x3, race x2, go vet SQLite: PASS. Suites integrales y E2E no ejecutadas.
+- Base aplicada 3227, acumulativo 3228–3352 sin aplicar. 82% global/18% pendiente históricos; X.5 sin dato verificable; E2E 0/46. Próxima iteración 3353.
+
+
+## Implementación 26 — corte 3354: coherencia de evidencia de enforcement
+
+- 3353: lector histórico verifica coherencia de flags de enforcement con presupuestos capturados, identidad de campaña, redención de invitación y consumos persistidos; no interpreta contradicciones como evidencia válida. Nueva regresión con seis corrupciones y restauración.
+- 3354: regresión de aprobación transaccional sin presupuesto, lectura y reapertura SQLite. Se corrigió regresión antigua 3342 para restaurar el booleano original, en vez de escribir siempre cero.
+- Regresiones focalizadas x3 PASS, race x2 PASS, go vet SQLite PASS. Suites integrales y E2E no ejecutadas.
+- Base aplicada 3227; acumulativo 3228–3354 sin aplicar. 82% global/18% pendiente históricos; X.5 no verificable; E2E 0/46. Próxima iteración 3355.
+
+
+## Implementación 26 — corte 3357: aprobación real con campaña activa y rechazo atómico
+
+- 3355: regresión real CreateCampaign + CreateClaimWithIdempotencyAndBudgets con campaña pública activa, presupuesto efectivo leído dentro de transacción y snapshot histórico conservado tras reinicio SQLite.
+- 3356: cambio de producción en store.go para rechazar ventanas presupuestarias cero/invertidas/incompletas antes de BEGIN IMMEDIATE; cuatro regresiones comprueban ausencia de inserciones.
+- 3357: regresión de rechazo presupuestario en campaña activa: el presupuesto persistido prevalece sobre argumento obsoleto y no quedan requests ni snapshots residuales.
+- Regresiones focalizadas x3 PASS, relacionadas x2 PASS, race x2 PASS, go vet SQLite PASS. Suites integrales y E2E no ejecutadas.
+- Base aplicada 3227; acumulativo 3228–3357 sin aplicar. 82% global/18% pendiente históricos; X.5 no verificable; E2E 0/46. Próxima iteración 3358.
+
+
+## Implementación 26 — corte 3359: campañas invite y allowlist
+
+- 3358: prueba real de aprobación de campaña invite con max_uses=1: una aprobación, segunda rechazada, un solo request, contador en uno.
+- 3359: prueba real de campaña allowlist: rechazo de dirección ausente, aceptación tras alta, evidencia histórica de scope allowlist.
+- Focalizadas x2 PASS; race x2 PASS; vet SQLite PASS. Suites integrales y E2E no ejecutadas. Sin cambios productivos en este corte; cobertura de aceptación parcial.
+- Base 3227; acumulativo 3228–3359 sin aplicar. Global histórico 82%/18%; X.5 no verificable; E2E 0/46. Próxima iteración 3360.
+
+
+## Implementación 26 — corte 3362: replay, conflicto y concurrencia invite
+
+- 3360: replay idempotente con reinicio de SQLite, contador, request y snapshot únicos.
+- 3361: conflicto de clave por importe diferente, sin segunda redención. La primera versión de la prueba usaba solo ID diferente y fue corregida por contrato de identidad económica.
+- 3362: carreras de dos handles SQLite independientes, exactamente un éxito y un rechazo por invitación de uso único.
+- Pruebas focalizadas x5 PASS; race x2 PASS; vet SQLite PASS. Suites integrales y E2E no ejecutadas. Sin cambios productivos en este corte; cobertura de aceptación parcial.
+- Base 3227; acumulativo 3228–3362 sin aplicar. Global histórico 82%/18%; X.5 no verificable; E2E 0/46. Próxima iteración 3363.
+
+
+## Implementación 26 — corte 3363: rollback de invitación ante fallo de snapshot
+
+- TestApproval3363InviteSnapshotFailureRollsBackRedemption: trigger SQLite que fuerza fallo en INSERT del snapshot; confirma cero usos, cero requests y cero snapshots tras rollback, y éxito en reintento con la misma clave una vez eliminado el trigger.
+- Focalizada x3 PASS; regresiones 3360–3363 con race x2 PASS; go vet SQLite PASS. No se ejecutaron suites generales ni E2E. Sin cambio productivo en 3363.
+- Base 3227; acumulativo 3228–3363 sin aplicar. Histórico 82%/18%, X.5 no verificable, E2E 0/46. Próxima iteración 3364.
+
+
+## Implementación 26 — corte 3365: allowlist rollback e idempotencia
+
+- 3364: trigger BEFORE INSERT del snapshot provoca rollback del request de allowlist; retry después de DROP TRIGGER exitoso y único snapshot.
+- 3365: denegación de allowlist sin reserva de clave idempotente; reinicio, inclusión en allowlist y aprobación con misma clave, request y snapshot únicos.
+- Pruebas focalizadas x4 PASS; race x2 PASS; go vet SQLite PASS. Sin cambios productivos. Suites integrales y E2E pendientes.
+- Base 3227; acumulativo 3228–3365 sin aplicar. Histórico 82%/18%, X.5 no verificable, E2E 0/46. Próxima iteración 3366.
+
+
+## Implementación 26 — corte 3368: doble preflight canónico de worker PX6.1
+
+- 3366: dos gates (confirmedRecovery y canonicalAudit) vuelven a verificarse tras reserva; error retiene lease sin broadcast/ACK/Fail.
+- 3367: error canónico antes de segunda reserva conserva primer ACK y detiene segundo envío.
+- 3368: lote exitoso de dos pagos invoca recovery/audit en orden inicial, post-reserva, pre-segunda-reserva y post-segunda-reserva.
+- Tests x5 PASS; race x2 PASS; go vet worker PASS. Sin cambios productivos. Suites integrales y E2E pendientes.
+- Base 3227; acumulativo 3228–3368 sin aplicar. Histórico 82%/18%, X.5 no verificable, E2E 0/46. Próxima iteración 3369.
+
+
+## Implementación 26 — corte 3371: recuperación y fail-stop de worker PX6.1
+
+- 3369: ACK confirmado pero respuesta perdida; inspección confirmada, desconocida o fallida, sin segundo envío.
+- 3370: fallos iniciales de gates recovery/audit sin reserva ni mutación de cola.
+- 3371: RPC ambiguo tras posible broadcast no ejecuta Fail y conserva reserva para reconciliación.
+- Tests x3 PASS, race x2 PASS, go vet worker PASS. Sin cambios productivos. Suites integrales y E2E pendientes.
+- Base 3227; acumulativo 3228–3371 sin aplicar. Histórico 82%/18%, X.5 no verificable, E2E 0/46. Próxima iteración 3372.
+
+
+## Implementación 26 — corte 3375: persistencia SQLite y exclusión de reconciliación
+
+- 3372–3374: test con SQLite real y tres reaperturas: journal firmado unresolved persiste, identidad y conteos estables, lectura cancelada no altera estado.
+- 3375: lease de reconciliación vivo impide takeover después de cerrar la conexión; vencimiento explícito permite sucesor sin consumir journal.
+- `go test` focalizado x5 PASS, `go test -race` x2 PASS, `go vet` SQLite PASS. No cambios de producción, no RPC externo ni suites integrales.
+- Base aplicada 3227, ZIP acumulativo 3228–3375 aún no aplicar. Global histórico 82%/18%; X.5 no verificable; E2E 0/46.
+
+
+## Implementación 26 — corte 3377: recuperación SQLite y confirmación durable
+
+- 3376: reinicio con journal unresolved; evidencia con hash ajeno rechazada sin cambios; confirmación válida persiste estado, transacción y resolución; duplicado rechazado.
+- 3377: cancelación de resolución antes de la transacción no altera journal ni claim; reabrir SQLite permite resolver.
+- TestRecovery337[267] x4 PASS; TestRecovery337[67] race x2 PASS; go vet SQLite PASS. Sin cambios productivos, sin RPC externo, sin suites integrales.
+- Base aplicada 3227; ZIP acumulativo 3228–3377 todavía sin aplicar; histórico global 82%/18%, X.5 sin % verificable, E2E 0/46.
+
+
+## Implementación 26 — corte 3379: observación canónica y reinicio con fence
+
+- 3378: observación persistida antes de transferir fence y reiniciar SQLite; la generación obsoleta no puede confirmar; sucesor reinspecciona y confirma sin rebroadcast.
+- 3379: después del reinicio, receipt con blockHash discordante del header canónico no confirma; la evidencia corregida permite resolución.
+- TestRecovery337[89] x4 PASS; race x2 PASS; go vet SQLite PASS. Sin cambios productivos, sin RPC externo, sin suites integrales.
+- Base aplicada 3227; ZIP acumulativo 3228–3379 sin aplicar; histórico global 82%/18%, X.5 sin % verificable, E2E 0/46.
+
+
+## Implementación 26 — corte 3380: identidad exacta en observación RPC
+
+- Producción: `inspectAndRecordSendingObservationWithToken2169` rechaza identificadores con espacios iniciales o finales antes de abrir SQLite o emitir RPC. Mantiene coherencia con la entrada de confirmación fenced.
+- `TestRecovery3380RejectWhitespaceClaimBeforeRPC`: cuatro identificadores alterados con cliente canónico válido, sin observaciones ni ACK.
+- TestRecovery3378/3379/3380 x3 PASS; race 3380 x2 PASS; go vet SQLite PASS. Sin RPC externo ni suites integrales.
+- Base aplicada 3227; acumulativo 3228–3380 sin aplicar; histórico global 82%/18%, X.5 sin % verificable, E2E 0/46.
+
+
+## Implementacion 26 - corte 3381: identidad exacta en confirmacion directa
+
+- Produccion: `ResolveConfirmedSignedAttemptFenced` rechaza identificadores con espacios al inicio o final antes de abrir transaccion. Alinea contrato con las entradas RPC de observacion y confirmacion.
+- Regresion: `TestRecovery3381DirectFencedRejectsPaddedClaimIdentity` comprueba cuatro variantes y que no existe confirmacion.
+- Pruebas 3380-3381 x3 PASS; race x2 PASS; go vet SQLite PASS. No se ejecutaron suites integrales ni E2E ni RPC externo.
+- Base aplicada 3227; ZIP acumulativo 3228-3381 sin aplicar. Global historico 82%/18%; X.5 sin porcentaje verificable; E2E 0/46.
+
+
+## Implementacion 26 - corte 3383: timestamp canonico en ACK fenced
+
+- Iter3382: prueba inicialmente FAIL, demuestra que reescribir `observed_at` de Z a +00:00 permitia resolver el pago. Correccion productiva: `ResolveConfirmedSignedAttemptFenced` exige UTC y representacion RFC3339Nano canonica antes de insertar prueba de confirmacion.
+- Iter3383: prueba de restauracion del timestamp original confirma el mismo recibo sin rebroadcast.
+- Pruebas 3378-3382 x4 PASS; race de 3382 x2 PASS; go vet SQLite PASS. No se ejecutaron suites integrales ni E2E ni RPC externo.
+- Base aplicada 3227; ZIP acumulativo 3228-3383 sin aplicar. Global historico 82%/18%; X.5 sin porcentaje verificable; E2E 0/46.
+
+
+## Implementacion 26 - corte 3385: regresiones de evidencia canonica
+
+- Iter3384: seis mutaciones de `observed_at` rechazadas, sin ACK ni consumo de journal; restauracion de evidencia permite resolver sin rebroadcast.
+- Iter3385: observacion superseded rechazada; la ultima observacion valida confirma sin rebroadcast.
+- Pruebas focalizadas x4 PASS, race x2 PASS, go vet SQLite PASS. No suites integrales, E2E ni RPC externo. Sin cambio productivo en este corte.
+- Base aplicada 3227, acumulativo 3228-3385 sin aplicar; global historico 82%/18%, X.5 no verificable, E2E 0/46.
+
+
+## Implementacion 26 - corte 3387: identidad exacta en reconciliacion
+
+- Iter3386: validacion comun de claimID contra caracteres de control, espacios internos y formato Unicode; aplicada a observacion RPC y confirmacion directa fenced. Prueba de seis variantes, sin confirmacion ni alteracion de journal.
+- Iter3387: RPC simulado valido, fence SQLite real, rechaza tres variantes invisibles antes de observaciones persistidas.
+- Regresiones focalizadas x4 PASS, race x2 PASS, go vet SQLite PASS. No suites integrales, E2E ni RPC externo.
+- Base aplicada 3227, acumulativo 3228-3387 sin aplicar; global historico 82%/18%, X.5 no verificable, E2E 0/46.
+
+
+## Implementacion 26 - corte 3389: UTF-8 exacto en identidad de reconciliacion
+
+- Iter3388: validacion de UTF-8 correcto y rechazo de U+FFFD en claimID; aplicada a observacion RPC y confirmacion fenced. Prueba negativa de cuatro variantes, sin confirmacion ni alteracion de journal.
+- Iter3389: RPC simulado valido, fence SQLite real, rechaza tres variantes invalidas antes de observaciones persistidas.
+- Regresiones focalizadas x4 PASS, race x2 PASS, go vet SQLite PASS. No suites integrales, E2E ni RPC externo.
+- Base aplicada 3227, acumulativo 3228-3389 sin aplicar; global historico 82%/18%, X.5 no verificable, E2E 0/46.
+
+
+## Implementacion 26 - corte 3391: identidad exacta en resolucion heredada y helper transaccional
+
+- Iter3390: ResolveConfirmedSignedAttempt exige validReconciliationClaimIdentity3386 antes de BeginTx. Evidencia positiva y entradas con whitespace, U+200B, U+FFFD y UTF-8 invalido; sin ACK.
+- Iter3391: resolveConfirmedSignedAttemptTx impone la misma validacion incluso a llamadores internos. Evidencia positiva, transaccion SQLite y rollback; sin ACK.
+- Primer intento de ampliar prueba fallo al compilar por variable fuera de alcance; corregido y repetido.
+- Regresiones focalizadas x4 PASS, race x2 PASS, go vet SQLite PASS. No suites integrales, E2E ni RPC externo.
+- Base aplicada 3227, acumulativo 3228-3391 sin aplicar; global historico 82%/18%, X.5 no verificable, E2E 0/46.
+
+
+## Implementacion 26 - corte 3393: preflight de identidades del lote de reconciliacion
+
+- Iter3392: validateUniqueReconciliationReports2616 ahora usa validReconciliationClaimIdentity3386; rechaza identificadores alterados antes de confirmar cualquier elemento de un lote. Prueba de lotes en ambos ordenes con ocho identidades invalidas y control positivo.
+- Iter3393: prueba de unicidad contra claves opacas con Unicode invisible, replacement rune, UTF-8 invalido y tabulacion; control positivo de dos claves validas.
+- Regresiones focalizadas x3 PASS, race x2 PASS, go vet SQLite PASS. No suites integrales, E2E ni RPC externo.
+- Base aplicada 3227, acumulativo 3228-3393 sin aplicar; global historico 82%/18%, X.5 no verificable, E2E 0/46.
+
+
+## Implementacion 26 - corte 3394: preflight del journal firmado
+
+- Iter3394: validateRecoverySnapshotIdentity2629 utiliza validReconciliationClaimIdentity3386 para rechazar identidades vacias, espacios, controles, Unicode invisible, replacement rune y UTF-8 invalido antes de RPC o confirmaciones parciales.
+- Regresion TestRecovery3394RejectsMalformedJournalClaimIdentity: nueve variantes invalidas en ambas posiciones y control positivo de dos identidades validas.
+- Regresiones focalizadas 3392-3394 x3 PASS, race x2 PASS, go vet SQLite PASS. No suites integrales, E2E ni RPC externo.
+- Base aplicada 3227, acumulativo 3228-3394 sin aplicar; global historico 82%/18%, X.5 no verificable, E2E 0/46.
+
+
+## Implementacion 26 - corte 3396: configuracion de recuperacion por ciclo de worker
+
+- Iter3395: liveWorkerRecoveryPreflight2782 rechaza ChainID no positivo o MinConfirmations cero antes de reconciliacion, aun con journal vacio.
+- Iter3396: TestWorker3395RejectsInvalidConfigurationBeforeCallback (3 casos) y TestWorker3396ValidConfigurationPreservesEmptyJournalFastPath (3 ciclos) sobre SQLite real.
+- Regresiones focalizadas app x3 PASS, race x2 PASS, go vet app PASS. No suites integrales, E2E ni RPC externo.
+- Base aplicada 3227, acumulativo 3228-3396 sin aplicar; global historico 82%/18%, X.5 no verificable, E2E 0/46.
+
+
+## Implementacion 26 - corte 3397: verificacion RPC con journal vacio
+
+- Iter3397: preflight del worker verifica ChainID del RPC incluso sin journal firmado pendiente, antes de callback y reservas; impide operar tras cambio silencioso de endpoint.
+- TestWorker3397EmptyJournalRejectsWrongRPCNetwork: tres redes invalidas; no se ejecuta callback. Ajustadas cuatro expectativas antiguas de llamadas RPC.
+- Regresiones focalizadas x3 PASS, paquete app completo x1 PASS, race focalizado x2 PASS, go vet app PASS. No suites integrales, E2E ni RPC externo.
+- Base aplicada 3227, acumulativo 3228-3397 sin aplicar; global historico 82%/18%, X.5 no verificable, E2E 0/46.
+
+
+## Implementacion 26 - corte 3398: segunda verificacion RPC posterior a reconciliacion
+
+- Iter3398: preflight del worker verifica ChainID nuevamente tras callback exitoso, antes de permitir reservas; falla cerrado si el endpoint cambia durante el ciclo.
+- TestWorker3398RPCChangesDuringReconciliation: red cambia entre ambas consultas -> error; red estable -> exito. Actualizadas expectativas de pruebas anteriores.
+- Regresiones focalizadas x3 PASS, paquete app completo x1 PASS, race focalizado x2 PASS, go vet app PASS. No suites integrales, E2E ni RPC externo.
+- Base aplicada 3227, acumulativo 3228-3398 sin aplicar; global historico 82%/18%, X.5 no verificable, E2E 0/46.
+
+
+## Implementacion 26 - corte 3400: cancelacion en worker recovery
+
+- Iter3399: verificar ctx.Err() despues del callback aun si retorna nil, impidiendo reservas tras cancelacion.
+- Iter3400: verificar ctx.Err() despues del recheck RPC ChainID; un RPC que ignore cancelacion no puede autorizar reservas.
+- Nuevas regresiones SQLite real y RPC simulado; focalizadas x3 PASS, paquete app x1 PASS, race focalizado x2 PASS, go vet app PASS. Sin suites integrales, E2E ni RPC externo.
+- Base aplicada 3227, acumulativo 3228-3400 sin aplicar; global historico 82%/18%, X.5 no verificable, E2E 0/46.
+
+
+## Corte 3402 (iteraciones 3401-3402)
+- 3401: preflight RPC ChainID puede devolver exito tras cancelar contexto; se verifica ctx.Err antes de ejecutar reconciliador. TestWorker3401CancelledDuringFirstRPCNeverCallsReconciler usa SQLite real y RPC simulado.
+- 3402: preflight verifica ctx.Err despues de inventario SQLite; evita autorizar reservas tras cancelacion.
+- Validacion: pruebas focalizadas x3 PASS, paquete app completo x1 PASS, race focalizado x2 PASS, go vet app PASS. Suites generales y E2E externas NO ejecutadas.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, 0/46 E2E certificados. Base aplicada 3227, ZIP acumulativo 3228-3402; no aplicar aun.
+
+
+## Corte 3405 (iteraciones 3403-3405)
+- 3403: TestWorker3403CancellationDuringSecondRPCStopsBeforeInventory con SQLite real y RPC simulado; cancela en segunda consulta ChainID y exige context.Canceled.
+- 3404: liveStartupRecovery475 verifica cancelacion tras RPC ChainID de broadcast_inflight y antes de ReleaseVerifiedBroadcastBarrierStrict2767; evita mutacion con contexto cancelado.
+- 3405: liveStartupRecovery475 verifica cancelacion antes de construir/invocar callback reconciliador, incluso si RPC devolvio identidad valida despues de cancelar.
+- Validacion: paquete app completo x2 PASS, race focalizado x2 PASS, go vet app PASS. NO se ejecutaron suites generales ni E2E externos. 3404-3405 aun requieren regresiones especificas.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, 0/46 E2E certificados. Base aplicada 3227; ZIP acumulativo 3228-3405, no aplicar aun.
+
+
+## Corte 3407 (iteraciones 3406-3407)
+- 3406: TestStartup3406CancelledChainIdentityPreservesSignedJournal usa SQLite real y transaccion EVM firmada, RPC ChainID valido que cancela contexto; verifica context.Canceled y preservacion de signed_transaction_attempts sin marker nuevo. Regresion especifica para proteccion 3405.
+- 3407: TestStartup3407EmptyJournalSucceedsWithoutRPC confirma arranque normal sin journal ni RPC ChainID innecesario.
+- Validacion: regresiones focalizadas x4 PASS, race x2 PASS, go vet app PASS. No se ejecutaron suites generales ni E2E externos. Sin cambios de produccion en este corte. Regresion especifica para barrera stranded 3404 aun pendiente.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, 0/46 E2E certificados. Base aplicada 3227; ZIP acumulativo 3228-3407, no aplicar aun.
+
+
+## Corte 3409 (iteraciones 3408-3409)
+- 3408: TestStartup3408CancelledBarrierIdentityPreservesMarker usa SQLite real y transaccion EVM firmada con barrera broadcast_inflight; RPC ChainID devuelve valor valido tras cancelar contexto. Confirma context.Canceled y preservacion durable de barrera y journal. Regresion especifica de proteccion de produccion 3404.
+- 3409: TestStartup3409PrecancelledContextPreservesBarrier confirma que contexto cancelado antes de arranque impide RPC y mantiene barrera durable.
+- Validacion: regresiones 3406-3409 x4 PASS, race x2 PASS, go vet app PASS. No se ejecutaron suites generales ni E2E externos. Sin cambios de produccion en este corte.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, 0/46 E2E certificados. Base aplicada 3227; ZIP acumulativo 3228-3409, no aplicar aun.
+
+
+## Corte 3411 (iteraciones 3410-3411)
+- 3410: TestWorker3410RPCSwitchBetweenPollingCyclesFailsClosed con SQLite real comprueba que una red RPC cambiada entre ciclos detiene el segundo preflight sin ejecutar reconciliador.
+- 3411: TestWorker3411RestoredRPCRequiresFreshPreflight comprueba que tras rechazar la red incorrecta el endpoint restaurado debe superar nuevas consultas de ChainID y permite la reconciliacion solo entonces.
+- Validacion: regresiones focalizadas x4 PASS, race x2 PASS, paquete app completo PASS, go vet app PASS. No se ejecutaron suites generales ni E2E externos. Sin cambios de produccion en este corte.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, 0/46 E2E certificados. Base aplicada 3227; ZIP acumulativo 3228-3411, no aplicar aun.
+
+
+## Corte 3413 (iteraciones 3412-3413)
+- 3412: TestWorker3412NewBroadcastBarrierDuringCallbackFailsClosed con SQLite real y segunda conexion prueba barrera creada durante reconciliacion; bloquea reserva y conserva marcador durable. La primera ejecucion revelo un panic del mock RPC, corregido antes de aceptar la regresion.
+- 3413: TestWorker3413DurableBarrierBetweenCyclesBlocksCallback comprueba que un marcador aparecido entre ciclos impide un segundo callback y persiste para revision.
+- Validacion: regresiones 3410-3413 x4 PASS, race x2 PASS, go vet app PASS. No se ejecutaron suites generales ni E2E externos. Sin cambios de produccion en este corte.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, 0/46 E2E certificados. Base aplicada 3227; ZIP acumulativo 3228-3413, no aplicar aun.
+
+
+## Corte 3415 (iteraciones 3414-3415)
+- 3414: TestWorker3414SendingReservationCreatedDuringCallback verifica con SQLite real que una reserva sending creada durante el reconciliador bloquea autorizacion posterior y permanece durable.
+- 3415: TestWorker3415SendingReservationBetweenCycles verifica que una reserva sending aparecida entre ciclos impide volver a ejecutar callback y no se elimina.
+- Primera prueba fallo por panic de mock RPC no inicializado; se corrigio el mock y se repitio.
+- Validacion: pruebas nuevas x3 PASS, paquete app completo PASS, race focalizado 3410-3415 x2 PASS, go vet app PASS. Sin suites generales ni E2E externos. Sin cambios de produccion en este corte.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, E2E 0/46. Base aplicada 3227; ZIP acumulativo 3228-3415, no aplicar aun.
+
+
+## Corte 3417 (iteraciones 3416-3417)
+- 3416: liveStartupRecovery475 verifica ChainID despues de callback de reconciliacion, aun con journal vacio; rechaza cancelacion antes y despues de consulta. Protege arranque frente a endpoint RPC incorrecto. Se actualizaron mocks y expectativas historicas 474/555/3407.
+- 3417: tests TestStartup3416EmptyJournalWrongNetworkRejected y TestStartup3417WrongNetworkThenRecovered con SQLite real; un primer intento incorrecto falla, el siguiente con RPC correcto pasa. Se descarto un primer escenario de test con doble consulta RPC en journal vacio por no corresponder al flujo.
+- Verificaciones: tests nuevos x4 PASS, paquete app completo PASS, race focalizado arranque x2 PASS, go vet app PASS. No suites generales ni E2E externo.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, E2E 0/46. Base aplicada 3227; ZIP acumulativo 3228-3417, no aplicar aun.
+
+
+## Corte 3419 (iteraciones 3418-3419)
+- 3418: TestStartup3418CancelledFinalRPCWithEmptyJournalFailsClosed: SQLite real, RPC devuelve ChainID correcto despues de cancelar contexto; el arranque devuelve context.Canceled.
+- 3419: TestStartup3419WrongFinalRPCDoesNotAuthorizeLaterStartup: el primer arranque falla por red incorrecta, el segundo con RPC restaurado pasa y efectua nueva consulta.
+- Verificaciones: tests nuevos x3 PASS, paquete app completo PASS, race focalizado x2 PASS, go vet app PASS. Sin cambios de produccion. No suites generales ni E2E externo.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, E2E 0/46. Base aplicada 3227; ZIP acumulativo 3228-3419, no aplicar aun.
+
+
+## Corte 3421 (iteraciones 3420-3421)
+- 3420: liveStartupRecovery475 prioriza ctx.Err() despues de ChainID del journal pendiente incluso si RPC devuelve error; TestStartup3420CancelledPendingJournalRPCErrorPreservesCancellation usa SQLite real y verifica que el intento firmado permanece sin resolver.
+- 3421: liveStartupRecovery475 prioriza ctx.Err() despues de ChainID final; TestStartup3421CancelledFinalRPCErrorPreservesCancellation verifica rechazo de transporte cancelado con SQLite real.
+- Verificaciones: regresiones focalizadas x4 PASS, race x2 PASS, go vet app PASS. Sin suite general ni E2E externo.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, E2E 0/46. Base aplicada 3227; ZIP acumulativo 3228-3421, no aplicar aun.
+
+
+## Corte 3422 (iteracion 3422)
+- Produccion: liveStartupRecovery475 prioriza ctx.Err() inmediatamente despues de ChainID de barrera broadcast_inflight, incluso si RPC devuelve error o identidad invalida.
+- Regresion: TestStartup3422CancelledBarrierRPCErrorPreservesMarker con SQLite real, journal firmado y barrera durable, verifica context.Canceled y persistencia de ambas evidencias.
+- Verificaciones: regresiones 3420-3422 x3 PASS, paquete app completo PASS, race focalizado x2 PASS, go vet app PASS. Sin suite general ni E2E externo.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, E2E 0/46. Base aplicada 3227; ZIP acumulativo 3228-3422, no aplicar aun.
+
+
+## Corte 3424 (iteraciones 3423-3424)
+- Produccion: liveWorkerRecoveryPreflight2782 prioriza ctx.Err() inmediatamente despues de las consultas inicial y final ChainID, incluso si RPC devuelve error.
+- Regresiones: TestWorker3423CancelledFirstRPCError y TestWorker3424CancelledFinalRPCError con SQLite real verifican context.Canceled y que no se habilita reconciliacion indebida.
+- Verificaciones: regresiones 3398/3401/3423/3424 x3 PASS, paquete app completo PASS, race focalizado x2 PASS, go vet app PASS. Sin suite general ni E2E externo.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, E2E 0/46. Base aplicada 3227; ZIP acumulativo 3228-3424, no aplicar aun.
+
+
+## Corte 3424 (iteraciones 3423-3424)
+- Produccion: liveWorkerRecoveryPreflight2782 prioriza ctx.Err() inmediatamente despues de las consultas inicial y final ChainID, incluso si RPC devuelve error.
+- Regresiones: TestWorker3423CancelledFirstRPCError y TestWorker3424CancelledFinalRPCError con SQLite real verifican context.Canceled y que no se habilita reconciliacion indebida.
+- Verificaciones: regresiones 3398/3401/3423/3424 x3 PASS, paquete app completo PASS, race focalizado x2 PASS, go vet app PASS. Sin suite general ni E2E externo.
+- Estado historico: 82% implementado, 18% pendiente, X.5 no cuantificado, E2E 0/46. Base aplicada 3227; ZIP acumulativo 3228-3424, no aplicar aun.
+
+
+## Corte 3425
+- Integracion: extendido TestWorker3268AmbiguousHTTPFencedRecoveryAcrossRestarts, que ya cubria envio HTTP ambiguo, journal durable, observacion canonica, fencing, ACK y reinicio fisico. Nuevas aserciones: ACK persistido tiene el hash HTTP original, coincide con journal firmado, bloque canonico correcto, altura 100 y confirmaciones >=3.
+- Pruebas: focalizada x2 PASS, race focalizada x2 PASS, go vet sqlite PASS. Suite sqlite completa iniciada pero excedio timeout; NO se certifica.
+- Sin cambio de produccion; no declarar cierre integral externo. Estado historico 82%/18%, X.5 no cuantificado, E2E 0/46. Base aplicada 3227, no aplicar aun.
+
+
+## Corte 3426-3427 - PX1.3 elegibilidad historica
+- Produccion: InspectHistoricalPolicyEvidence3297 rechaza evidencia de elegibilidad sin campana que reclame scope/token/ventanas, ramas de elegibilidad desconocidas, discrepancias de scope, token incompatible y fecha de aprobacion fuera de la ventana persistida. No consulta campanas mutables para reconstruir el pasado.
+- Regresion: TestApproval3426EligibilityEvidenceIntegrity altera cinco campos de un snapshot real y verifica rechazo y restauracion. Pruebas focalizadas x2 PASS; race focalizado x2 PASS; go vet sqlite PASS.
+- Sin suite SQLite general ni E2E externos; no certificar cierre integral. Historico 82%/18%, X.5 no cuantificado, E2E 0/46. Base aplicada 3227, no aplicar aun.

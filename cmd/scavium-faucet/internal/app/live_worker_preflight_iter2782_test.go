@@ -4,16 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/crypto"
 	"math/big"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	_ "modernc.org/sqlite"
 )
 
 type workerChain2782 struct {
@@ -84,8 +86,8 @@ func TestWorker2783RechecksInventoryAfterCallback(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "RPC barrier remains unresolved") {
 		t.Fatalf("post-callback barrier: %v", err)
 	}
-	if calls != 0 {
-		t.Fatalf("unnecessary RPC calls %d", calls)
+	if calls != 2 {
+		t.Fatalf("expected two RPC network checks, got %d", calls)
 	}
 }
 
@@ -107,8 +109,8 @@ func TestWorker2784CleanInventoryAndCallbackFailure(t *testing.T) {
 	if err = gate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 0 {
-		t.Fatalf("empty inventory queried RPC %d times", calls)
+	if calls != 3 {
+		t.Fatalf("expected three RPC network checks, got %d", calls)
 	}
 }
 
@@ -307,7 +309,7 @@ func TestWorker2789CleanPreflightRunsCanonicalOnce(t *testing.T) {
 	if err = gate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if callback != 1 || calls != 0 {
+	if callback != 1 || calls != 2 {
 		t.Fatalf("callback=%d RPC=%d", callback, calls)
 	}
 }
