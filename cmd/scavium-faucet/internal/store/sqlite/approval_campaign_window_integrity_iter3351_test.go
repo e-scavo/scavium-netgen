@@ -117,8 +117,10 @@ func TestApproval3352CampaignWindowPersistsAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	before, err := s.InspectHistoricalPolicyEvidence3297(ctx, c.ID)
-	if err != nil || before.CampaignStartsAt == nil || before.CampaignEndsAt == nil || *before.CampaignStartsAt != start || *before.CampaignEndsAt != end {
-		t.Fatalf("before: %+v %v", before, err)
+	// Iter3490: a campaign-less approval cannot carry fabricated campaign
+	// windows. The historical reader must reject this corrupted evidence.
+	if err == nil {
+		t.Fatalf("fabricated campaign window accepted: %+v", before)
 	}
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
@@ -129,7 +131,7 @@ func TestApproval3352CampaignWindowPersistsAcrossRestart(t *testing.T) {
 	}
 	defer s.Close()
 	after, err := s.InspectHistoricalPolicyEvidence3297(ctx, c.ID)
-	if err != nil || after.CampaignStartsAt == nil || after.CampaignEndsAt == nil || *after.CampaignStartsAt != start || *after.CampaignEndsAt != end {
-		t.Fatalf("after: %+v %v", after, err)
+	if err == nil {
+		t.Fatalf("fabricated campaign window accepted after restart: %+v", after)
 	}
 }

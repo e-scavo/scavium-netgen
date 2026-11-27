@@ -84,5 +84,11 @@ func (s *Store) ReconcileConfirmedSignedTransactionsOnce345(ctx context.Context,
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return summary, ctxErr
 	}
+	// Iter3438: a final SQLite lease read may finish immediately before the
+	// one-shot deadline. Reject success if authority has expired by the time
+	// the operator returns; this never grants permission to retry a payout.
+	if completionErr := validateFenceReadCompletion2415(ctx, *token, time.Now().UTC()); completionErr != nil {
+		return summary, fmt.Errorf("one-shot recovery authority lost at completion: %w", completionErr)
+	}
 	return summary, nil
 }

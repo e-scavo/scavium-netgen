@@ -91,7 +91,7 @@ func TestApproval3324CorruptStatusEvidenceFailsClosed(t *testing.T) {
 	}
 }
 
-// A nil accounting filter is a legitimate empty set, not absent provenance.
+// A nil accounting filter is allowed only when there is no positive budget to evade.
 // This regression covers the writer normalization introduced at iteration 3325.
 func TestApproval3326NilStatusesRoundTrip(t *testing.T) {
 	ctx := context.Background()
@@ -105,7 +105,7 @@ func TestApproval3326NilStatusesRoundTrip(t *testing.T) {
 	c.CreatedAt, c.UpdatedAt = now, now
 	c.TokenID = "native"
 	c.AmountWei = big.NewInt(1)
-	_, _, reason, err := s.CreateClaimWithIdempotencyAndBudgets(ctx, c, "", c.TokenID, now.Add(-time.Hour), now.Add(time.Hour), big.NewInt(100), "", nil, nil)
+	_, _, reason, err := s.CreateClaimWithIdempotencyAndBudgets(ctx, c, "", c.TokenID, now.Add(-time.Hour), now.Add(time.Hour), big.NewInt(0), "", nil, nil)
 	if err != nil || reason != "" {
 		t.Fatalf("create: %v %q", err, reason)
 	}
@@ -137,7 +137,7 @@ func TestApproval3329WhitespaceEmptyArrayAccepted(t *testing.T) {
 	c.CreatedAt, c.UpdatedAt = now, now
 	c.TokenID = "native"
 	c.AmountWei = big.NewInt(1)
-	if _, _, reason, err := s.CreateClaimWithIdempotencyAndBudgets(ctx, c, "", c.TokenID, now.Add(-time.Hour), now.Add(time.Hour), big.NewInt(100), "", nil, nil); err != nil || reason != "" {
+	if _, _, reason, err := s.CreateClaimWithIdempotencyAndBudgets(ctx, c, "", c.TokenID, now.Add(-time.Hour), now.Add(time.Hour), big.NewInt(0), "", nil, nil); err != nil || reason != "" {
 		t.Fatalf("create %v %q", err, reason)
 	}
 	rows, err := s.db.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='claim_approval_policy_snapshots_3300' AND sql LIKE '%UPDATE%'")
@@ -162,8 +162,10 @@ func TestApproval3329WhitespaceEmptyArrayAccepted(t *testing.T) {
 		t.Fatal(err)
 	}
 	ev, err := s.InspectHistoricalPolicyEvidence3297(ctx, c.ID)
-	if err != nil || !ev.StatusEvidenceAvailable {
-		t.Fatalf("empty JSON array %+v %v", ev, err)
+	// Iter3490: canonical JSON evidence now rejects whitespace variants.
+	// An empty array remains semantically empty but is not canonical as "[ ]".
+	if err == nil {
+		t.Fatalf("noncanonical empty JSON accepted: %+v", ev)
 	}
 	// Iter3330: the database itself must reject unknown evidence versions.
 	// The reader also checks versions defensively for databases that predate

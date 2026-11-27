@@ -67,10 +67,10 @@ func TestIter1663SIGKILLAfterBudgetCommit(t *testing.T) {
 	defer reopened.Close()
 	claim := testClaim("iter1663-new-key")
 	claim.AmountWei = big.NewInt(7)
-	start := time.Unix(1800000000, 0).UTC()
+	start := time.Now().UTC().Truncate(24 * time.Hour)
 	claim.CreatedAt = start.Add(time.Minute)
 	claim.UpdatedAt = claim.CreatedAt
-	_, _, exceeded, err := reopened.CreateClaimWithIdempotencyAndDailyBudget(context.Background(), claim, "iter1663-new-key", start, start.Add(time.Hour), big.NewInt(7), []domain.ClaimStatus{claim.Status})
+	_, _, exceeded, err := reopened.CreateClaimWithIdempotencyAndDailyBudget(context.Background(), claim, "iter1663-new-key", start, start.Add(24*time.Hour), big.NewInt(7), []domain.ClaimStatus{claim.Status})
 	if err != nil || !exceeded {
 		t.Fatalf("budget after killed worker: exceeded=%v err=%v", exceeded, err)
 	}

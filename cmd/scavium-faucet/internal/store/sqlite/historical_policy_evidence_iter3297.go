@@ -122,6 +122,13 @@ func (s *Store) InspectHistoricalPolicyEvidence3297(ctx context.Context, claimID
 				windowEnd.String != end.UTC().Format(time.RFC3339Nano) || !start.Before(end) {
 				return HistoricalPolicyEvidence3297{}, fmt.Errorf("invalid persisted approval budget window")
 			}
+			// Iter3433: the transactional writer records the accounting window
+			// containing the approval instant. A syntactically valid but shifted
+			// interval cannot be the window used for this budget decision.
+			// Keep the end exclusive, matching the underlying budget query.
+			if approvalTime.Before(start) || !approvalTime.Before(end) {
+				return HistoricalPolicyEvidence3297{}, fmt.Errorf("approval outside persisted accounting window")
+			}
 		}
 		// Iter3351: the campaign eligibility window is historical policy evidence,
 		// not a display-only hint. A corrupted timestamp or inverted interval
@@ -172,6 +179,8 @@ func (s *Store) InspectHistoricalPolicyEvidence3297(ctx context.Context, claimID
 		out.ApprovedAtOriginal = approvedAt
 		// A damaged snapshot must not turn non-boolean SQLite integers into
 		// apparently valid approval decisions. Reject instead of coercing.
+		// Iter3435: wallet proof is a persisted boolean decision as well. A
+		// corrupted non-boolean value must not silently become "unverified".
 		for _, value := range []int64{walletVerified, dailyEnforced, campaignEnforced, invitationRedeemed} {
 			if value != 0 && value != 1 {
 				return HistoricalPolicyEvidence3297{}, fmt.Errorf("invalid persisted approval boolean")
@@ -220,7 +229,28 @@ func (s *Store) InspectHistoricalPolicyEvidence3297(ctx context.Context, claimID
 		// Iter3353: an enforcement decision is only credible when its immutable
 		// budget and usage inputs agree with the recorded branch. A damaged
 		// snapshot must not claim a budget check ran without its budget value.
+		// Iter3461: a version-one snapshot without a campaign must not
+		// contain campaign budget or usage evidence. The transactional writer
+		// discards irrelevant campaign limits before recording provenance.
+		if enforcementVersion == 1 && snapshotCampaignID == "" && (campaign.Valid || campaignUsed.Valid) {
+			return HistoricalPolicyEvidence3297{}, fmt.Errorf("approval campaign accounting evidence without campaign")
+		}
 		if enforcementVersion == 1 {
+			// Iter3431: the transactional approval writer always persists its
+			// accounting window together with v1 enforcement evidence. Missing
+			// endpoints indicate a damaged snapshot, not an unrestricted day.
+			// Version-zero legacy rows remain compatible with absent windows.
+			if !windowStart.Valid || !windowEnd.Valid {
+				return HistoricalPolicyEvidence3297{}, fmt.Errorf("missing approval accounting window for enforcement evidence")
+			}
+			// Iter3428: the transactional writer redeems an invitation exactly
+			// for invite-scoped campaigns. A persisted decision claiming an
+			// invitation on public/allowlist (or omitting it on invite) cannot
+			// be genuine approval-time evidence. Historical version-zero rows
+			// remain unasserted rather than being reconstructed.
+			if snapshotCampaignID != "" && (invitationRedeemed == 1) != (out.EligibilityBranch == "invite") {
+				return HistoricalPolicyEvidence3297{}, fmt.Errorf("approval invitation/eligibility evidence mismatch")
+			}
 			dailyPositive := daily.Valid && daily.String != "0"
 			campaignPositive := snapshotCampaignID != "" && campaign.Valid && campaign.String != "0"
 			if (dailyEnforced == 1) != dailyPositive || (campaignEnforced == 1) != campaignPositive ||
@@ -229,6 +259,35 @@ func (s *Store) InspectHistoricalPolicyEvidence3297(ctx context.Context, claimID
 			}
 			if usageVersion == 1 && ((dailyEnforced == 1) != dailyUsed.Valid || (campaignEnforced == 1) != campaignUsed.Valid) {
 				return HistoricalPolicyEvidence3297{}, fmt.Errorf("approval enforcement/usage evidence mismatch")
+			}
+		}
+		// Iter3429: an approval-time budget decision must be arithmetically
+		// possible using the immutable request amount and the usage measured
+		// before insertion. A corrupted snapshot that reports a passing branch
+		// despite exceeding the persisted limit is not authentic evidence.
+		// This applies only to version-one usage evidence: historical snapshots
+		// without measurements cannot be retroactively reconstructed.
+		if enforcementVersion == 1 && usageVersion == 1 {
+			amount, ok := new(big.Int).SetString(out.AmountWei, 10)
+			if !ok || amount.Sign() < 0 {
+				return HistoricalPolicyEvidence3297{}, fmt.Errorf("invalid historical request amount for approval evidence")
+			}
+			for _, check := range []struct {
+				name        string
+				enforced    int64
+				limit, used sql.NullString
+			}{
+				{"daily", dailyEnforced, daily, dailyUsed},
+				{"campaign", campaignEnforced, campaign, campaignUsed},
+			} {
+				if check.enforced != 1 {
+					continue
+				}
+				limit, limitOK := new(big.Int).SetString(check.limit.String, 10)
+				used, usedOK := new(big.Int).SetString(check.used.String, 10)
+				if !limitOK || !usedOK || limit.Sign() < 0 || used.Sign() < 0 || new(big.Int).Add(used, amount).Cmp(limit) > 0 {
+					return HistoricalPolicyEvidence3297{}, fmt.Errorf("persisted %s approval exceeds budget", check.name)
+				}
 			}
 		}
 		out.PolicyProvenanceAvailable = true
@@ -254,6 +313,13 @@ func (s *Store) InspectHistoricalPolicyEvidence3297(ctx context.Context, claimID
 					return HistoricalPolicyEvidence3297{}, fmt.Errorf("invalid or duplicate approval status")
 				}
 				seen[status] = true
+			}
+			// Iter3436: the writer stores json.Marshal(statuses), not an
+			// arbitrary JSON representation. Noncanonical encodings may be
+			// damaged or manually replaced historical evidence.
+			canonical, marshalErr := json.Marshal(parsed)
+			if marshalErr != nil || string(canonical) != countedStatuses.String {
+				return HistoricalPolicyEvidence3297{}, fmt.Errorf("noncanonical persisted approval status evidence")
 			}
 			out.CountedStatusesAtApproval = countedStatuses.String
 		}

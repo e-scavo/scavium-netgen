@@ -26,7 +26,7 @@ func TestClaimChronology1810SecondBoundaryAndOffset(t *testing.T) {
 		if _, err := s.CreateClaim(ctx, c); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at=? WHERE id=?`, tc.stamp, tc.id); err != nil {
+		if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at=?, updated_at=? WHERE id=?`, tc.stamp, tc.stamp, tc.id); err != nil {
 			t.Fatal(err)
 		}
 	}

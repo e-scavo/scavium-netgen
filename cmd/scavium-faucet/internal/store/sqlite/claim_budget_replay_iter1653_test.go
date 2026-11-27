@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math/big"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"testing"
 	"time"
 )
@@ -26,10 +27,10 @@ func TestIter1653BudgetReplayNormalizesNilAndZero(t *testing.T) {
 					c.CreatedAt = start.Add(time.Minute)
 					c.UpdatedAt = c.CreatedAt
 					if mode == "daily" {
-						saved, _, _, err := s.CreateClaimWithIdempotencyAndDailyBudget(ctx, c, "iter1653-key", start, end, big.NewInt(100), nil)
+						saved, _, _, err := s.CreateClaimWithIdempotencyAndDailyBudget(ctx, c, "iter1653-key", start, end, big.NewInt(100), []domain.ClaimStatus{c.Status})
 						return saved.ID, err
 					}
-					saved, _, reason, err := s.CreateClaimWithIdempotencyAndBudgets(ctx, c, "iter1653-key", c.TokenID, start, end, big.NewInt(100), "", nil, nil)
+					saved, _, reason, err := s.CreateClaimWithIdempotencyAndBudgets(ctx, c, "iter1653-key", c.TokenID, start, end, big.NewInt(100), "", nil, []domain.ClaimStatus{c.Status})
 					if reason != "" {
 						t.Fatalf("unexpected admission reason: %s", reason)
 					}

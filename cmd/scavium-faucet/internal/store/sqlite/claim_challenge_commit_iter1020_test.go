@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestClaimChallenge1020ExpiredAtCommitRollsBack(t *testing.T) {
@@ -24,7 +25,7 @@ func TestClaimChallenge1020ExpiredAtCommitRollsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	claim := domain.Claim{ID: "claim-1020", Address: owner, TokenID: "SCV", TokenSymbol: "SCV", AmountWei: big.NewInt(1), Status: domain.ClaimStatusReceived, CreatedAt: actual, UpdatedAt: actual}
-	_, _, _, err := s.CreateClaimWithWalletChallenge(ctx, claim, "idem-1020", claim.TokenID, actual.Truncate(24*time.Hour), actual.Truncate(24*time.Hour).Add(24*time.Hour), nil, "", nil, []domain.ClaimStatus{domain.ClaimStatusReceived}, true, ch.ID, old.Add(time.Minute))
+	_, _, _, err := s.CreateClaimWithWalletChallenge(ctx, claim, "idem-1020", claim.TokenID, actual.Truncate(24*time.Hour), actual.Truncate(24*time.Hour).Add(24*time.Hour), nil, "", nil, []domain.ClaimStatus{domain.ClaimStatusReceived}, true, ch.ID, actual)
 	if !errors.Is(err, domain.ErrWalletChallengeInvalid) {
 		t.Fatalf("expired challenge accepted: %v", err)
 	}

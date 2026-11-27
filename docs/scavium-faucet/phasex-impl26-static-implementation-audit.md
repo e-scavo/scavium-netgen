@@ -11942,3 +11942,439 @@ Pendientes: integración ACK ambiguo en el ciclo RPC y recuperación de transacc
 - Produccion: InspectHistoricalPolicyEvidence3297 rechaza evidencia de elegibilidad sin campana que reclame scope/token/ventanas, ramas de elegibilidad desconocidas, discrepancias de scope, token incompatible y fecha de aprobacion fuera de la ventana persistida. No consulta campanas mutables para reconstruir el pasado.
 - Regresion: TestApproval3426EligibilityEvidenceIntegrity altera cinco campos de un snapshot real y verifica rechazo y restauracion. Pruebas focalizadas x2 PASS; race focalizado x2 PASS; go vet sqlite PASS.
 - Sin suite SQLite general ni E2E externos; no certificar cierre integral. Historico 82%/18%, X.5 no cuantificado, E2E 0/46. Base aplicada 3227, no aplicar aun.
+
+
+## Implementación 26 — corte 3428 (nueva base aplicada 3427)
+
+- Base aplicada por el usuario: 3427. Este corte inicia el diferencial acumulativo 3428–N, sin arrastrar archivos inalterados del antiguo acumulativo 3228–3427.
+- Iteración 3428: se detectó una contradicción semántica entre el branch de elegibilidad `invite` y la evidencia `invitation_redeemed_3313` en el lector histórico. El escritor transaccional solo redime invitaciones para campañas `invite`; la evidencia de enforcement v1 ahora rechaza una redención en campañas públicas/allowlist o su ausencia en `invite`. Los snapshots históricos v0 no son reconstruidos.
+- Regresión ampliada `TestApproval3426EligibilityEvidenceIntegrity`: manipulación deliberada de redención en campaña pública, rechazo y restauración.
+- Verificación real: prueba focalizada PASS, grupo histórico focalizado -count=2 PASS, go vet SQLite PASS. Se intentó -race -count=2, pero agotó el tiempo disponible durante compilación: NO PASS. Suite SQLite completa y E2E no ejecutadas.
+- Estado sin recalibración: global histórico 82% implementado, 18% pendiente; X.5 no cuantificable; contratos E2E 0/46. No solicitar aplicación todavía.
+
+
+## Implementación 26 — iteraciones 3429–3430 (base aplicada 3427)
+
+- 3429: se corrigió el lector de evidencia histórica PX1.3 para verificar aritmética de presupuesto frente a `used_before + amount_wei` en decisiones v1 con enforcement y uso persistido. Las decisiones v0 sin medición no se reconstruyen.
+- Iteración interna de corrección: el primer test falló porque el presupuesto de campaña se toma de la fila persistida, no del argumento; se corrigió el fixture y se reejecutó.
+- 3430: validación focalizada `TestApproval(3429|3426|3344|3353)` con tres repeticiones PASS; `go vet` SQLite PASS. No se ejecutaron suite integral, race ni E2E externos en este corte.
+- No se declara cierre de PX1.3/PX6.1. Base aplicada 3427; nuevo acumulativo 3428–3430. Estado histórico 82% global, 18% pendiente; X.5 no cuantificado; E2E 0/46. No solicitar aplicación.
+
+
+## Implementación 26 — iteraciones 3431–3432 (base aplicada 3427)
+
+- 3431: PX1.3: el lector de evidencia histórica rechaza snapshots con enforcement v1 que carecen de ventana contable, ya que el escritor transaccional persiste ambos extremos. Las filas legacy sin enforcement v1 siguen sin reconstrucción. Nueva regresión SQLite altera por separado cada extremo, verifica rechazo y restauración.
+- 3432: `TestApproval(3431|3429|3426)` con dos repeticiones PASS usando Go 1.23.2 y dependencias offline. `go test -race` focalizado excedió el límite de tiempo de ejecución; `go vet` quedó sin ejecutar por estar encadenado después de race. No se declaran PASS no observados.
+- Suites generales, aceptación PX6.1 y 46 contratos E2E siguen pendientes. Base aplicada 3427, acumulativo 3428–3432. Histórico 82% global, 18% pendiente; X.5 no cuantificado, E2E 0/46. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3434 (base aplicada 3427)
+
+- Iter3433: producción `historical_policy_evidence_iter3297.go` exige que `approved_at` pertenezca a `[budget_window_start,budget_window_end)`, evitando aprobar evidencia histórica con ventana desplazada. Conserva v0 sin ventana.
+- Regresión SQLite `approval_window_membership_iter3433_test.go`: desplaza ambas fechas 48h en cada dirección, exige rechazo y restaura snapshot.
+- Validación real: `go test ... -run TestApproval(3433|3431|3429|3426) -count=2` PASS; mismo conjunto con `-race -count=2` PASS; `go vet` SQLite PASS. Go 1.23.2, caché offline.
+- Iter3434: continuidad y empaquetado acumulativo. Suite general SQLite y 46 contratos E2E no ejecutados; sin EVM externo. Histórico 82%/18%, X.5 sin estimación independiente. No aplicar todavía.
+
+
+## Implementación 26 — corte 3437 (base aplicada 3427)
+
+- Iter3435: defensa adicional en lector PX1.3 para rechazar `wallet_challenge_verified_3309` fuera de 0/1. La regresión inicial intentó modificar ese campo y falló con CHECK SQLite; se corrigió para comprobar que la restricción protege la persistencia, manteniendo defensa en lectura para bases dañadas/importadas.
+- Iter3436: el lector compara `counted_statuses_json_3320` con el JSON canónico generado por `json.Marshal` del mismo conjunto de estados, como hace el escritor transaccional. Mutaciones de espacios son rechazadas y la restauración vuelve a ser aceptada.
+- Pruebas reales: `TestApproval(3435|3433|3431|3429)` normales x3 PASS; mismas con `-race` x2 PASS; `go vet` SQLite PASS. Go 1.23.2, dependencias offline.
+- Iter3437: continuidad y ZIP diferencial acumulativo desde 3427. No se ejecutó suite SQLite integral ni 46 E2E; PX1.3/PX6.1 siguen sin aceptación integral. 82%/18% histórico no recalibrado, X.5 sin porcentaje independiente. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3440 (base aplicada 3427)
+
+- Iter3438: `ReconcileConfirmedSignedTransactionsOnce345` ahora aplica `validateFenceReadCompletion2415` inmediatamente antes de devolver éxito, tras postflight, para rechazar vencimiento ocurrido después de la última lectura SQLite. No autoriza rebroadcast ni liberación de nonce.
+- Iter3439: `reconcileConfirmedSignedTransactionsRenewingWithCheck423` comprueba la continuidad publicada del heartbeat y el vencimiento del token final antes de detenerlo. Rechazo fail-closed ante pérdida de autoridad al retorno.
+- Iter3440: pruebas focalizadas one-shot y renewing PASS x2; `go vet` SQLite PASS. Una selección amplia de tests de renovación agotó el timeout, por lo que se dividió en grupos más acotados. No se ejecutó suite general SQLite ni E2E externo.
+- Corte incremental acumulativo 3428–3440, base aplicada 3427. Pendientes: PX6.1 integración externa completa RPC/journal/ACK/reinicio, PX1.3 aceptación integral, PX1.1/PX1.2 semántica, finality/reorg EVM externo, 46 E2E (0 certificados). Estimación global histórica 82%/18%; X.5 no verificable. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3443 (base aplicada 3427)
+
+- Iter3441: barrera de autoridad adicional al terminar efectivamente el heartbeat en la reconciliación renewing, validando continuidad y expiración después del join y antes del release.
+- Iter3442: regresión SQLite real de cancelación desde callback final: no reconoce éxito, libera el lease y permite sucesor.
+- Iter3443: pruebas focalizadas renewing/preflight/shutdown PASS x3; go vet SQLite PASS. No se ejecutó suite general SQLite, race ni E2E externo en este corte.
+- ZIP acumulativo 3428–3443 con base aplicada 3427. Pendientes: PX6.1 RPC externo/journal/ACK/reinicio integral, PX1.3 integral, PX1.1/PX1.2 semántica, EVM finality/reorg externo, 46 E2E (0 certificados). Global histórico 82%/18%; X.5 no verificable. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3447 (base aplicada 3427)
+
+- Iter3444: integración real HTTP RPC ambiguo → journal → ACK → reinicio: operadores Once345 y Renewing348 comprueban idempotencia terminal después de reinicio.
+- Iter3445: sustitución de ACK manual fenced por el operador productivo Once345, con lease adquirido y liberado por el propio operador; segundo operador no duplica ACK.
+- Iter3446: misma aceptación integrada con dos variantes independientes: Once345 y Renewing348 ejecutan la resolución canónica tras reinicio y verifican ACK durable, journal y ausencia de retransmisión.
+- Iter3447: prueba integrada x3 PASS, prueba de cancelación de callback x3 PASS, go vet SQLite PASS. No se ejecutó suite integral, race ni EVM RPC externo. No se detectó defecto nuevo de producción; modificaciones de esta entrega son ampliaciones sustanciales de aceptación integrada.
+- Base aplicada 3427; ZIP incremental acumulativo 3428–3447, no solicitar aplicación todavía. Global histórico 82%/18%; X.5 no medido; E2E externos 0/46. Pendiente PX6.1 aceptación EVM externa/reorg, PX1.3 integral, PX1.1/PX1.2 semántica y suites completas locales.
+
+
+## Implementación 26 — corte 3451 (base aplicada 3427)
+
+- Iter3448: aceptación integrada RPC ambiguo/journal/reinicio: recibo canónico revertido no puede confirmar ni resolver intento firmado.
+- Iter3449: recibo de transacción ajena no puede producir ACK de claim.
+- Iter3450: recibo con altura diferente de cabecera canónica no puede producir ACK. Ambas variantes de operador Once345 y Renewing348 mantienen recuperación posterior al restablecer recibo válido.
+- Iter3451: prueba integrada x3 PASS, -race x2 PASS, go vet SQLite PASS. No se ejecutó suite SQLite completa, EVM RPC externo ni 46 contratos E2E. No hubo correcciones de producción en este corte; se añadió cobertura integrada de rechazo de evidencia RPC inconsistente.
+- Base aplicada 3427, incremental acumulativo 3428–3451 pendiente de aplicación. Global histórico 82%/18%; X.5 no medido; E2E externos 0/46. Pendiente aceptación RPC externo/finality/reorg, PX1.3 integral, PX1.1/PX1.2 semántica y suites completas locales.
+
+
+## Implementación 26 — corte 3455 (base aplicada 3427)
+
+- Iter3452: integración RPC ambiguo/journal/reinicio: sin cabecera canónica no hay ACK.
+- Iter3453: cabecera reorganizada a igual altura pero distinto hash no produce ACK.
+- Iter3454: altura de cadena retrocedida o profundidad de confirmación insuficiente no produce ACK. Primera versión del test usó altura 102 para minConfirmations=3 desde bloque 100 (ya cumple 3); corregido a 101 y repetido. No se encontró fallo productivo en estos casos.
+- Iter3455: prueba integrada x3 PASS, -race x2 PASS, go vet SQLite PASS. No se ejecutó suite SQLite integral ni RPC EVM externo. Cambios exclusivamente en aceptación integrada y documentación, no en producción.
+- Base aplicada 3427; incremental acumulativo 3428–3455. Global histórico 82%/18%; X.5 no medido; E2E externos 0/46. Pendiente aceptación RPC externo/finality/reorg, PX1.3 integral, PX1.1/PX1.2 semántica y suites completas locales. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3459 (base aplicada 3427)
+
+- Iter3456: aceptación integrada rechaza RPC chainID distinto de la transacción firmada.
+- Iter3457: aceptación integrada rechaza recibo nil sin error de transporte.
+- Iter3458: aceptación integrada rechaza cabecera de altura distinta de la solicitada.
+- Iter3459: prueba integrada x3 PASS, go vet SQLite PASS. No se detectó defecto productivo nuevo en estos escenarios. Sin suite SQLite integral ni RPC EVM externo. Cambios en pruebas y documentación.
+- Base aplicada 3427; incremental acumulativo 3428–3459. Global histórico 82%/18%; X.5 no medido; E2E externos 0/46. Pendiente aceptación RPC externo/finality/reorg, PX1.3 integral, PX1.1/PX1.2 semántica y suites completas locales. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3464 (base aplicada 3427)
+
+- Iter3460: corregido escritor transaccional: una aprobación sin campaña descarta el presupuesto de campaña aportado por el llamador antes de guardar el snapshot; no se atribuye una política que no fue aplicada.
+- Iter3461: lector histórico rechaza presupuesto/consumo de campaña en snapshots v1 sin campaña, sin reconstruir datos legacy. Regresión de corrupción/restauración con SQLite real.
+- Iter3462: regresión de reinicio SQLite; evidencia sin campaña permanece vacía y campaña real conserva presupuesto de transacción, no el argumento externo.
+- Iter3463: regresiones 3460/3462/3426/3429/3431/3433 x3 PASS; race x2 PASS; go vet SQLite PASS. No se ejecutó suite SQLite integral ni RPC externo.
+- Iter3464: empaquetado acumulativo desde base aplicada 3427; se conserva contrato de patch solo archivos intervenidos.
+- Global histórico 82% implementado/18% pendiente (sin recalibración); X.5 no medido; E2E externos 0/46. Pendiente PX1.3 integral, PX6.1 aceptación externa, PX1.1/PX1.2 semántica, finality/reorg real y suite general local. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3468 (base aplicada 3427)
+
+- Iter3465: escritor rechaza ventanas contables que excluyen instante de aprobación; regresión SQLite pasado/futuro, sin persistencia y caso válido.
+- Iter3466: escritor rechaza filtros de estados duplicados o desconocidos antes de BEGIN IMMEDIATE; regresión SQLite con ausencia de efectos y caso válido.
+- Iter3467: pruebas focalizadas x3 PASS, race focalizado x2 PASS, go vet SQLite PASS.
+- Iter3468: ZIP incremental acumulativo desde 3428; sin suite SQLite general ni RPC EVM externo.
+- Global histórico 82%/18% (no recalibrado); X.5 no medido; E2E externos 0/46. Pendiente PX1.3 integral, PX6.1 aceptación externa, PX1.1/PX1.2 semántica, finality/reorg real y suite general local. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3471 (base aplicada 3427)
+
+- Iter3469: el escritor rechaza un presupuesto diario efectivo negativo antes de insertar, evitando convertirlo implícitamente en ausencia de límite y producir evidencia histórica inválida. Regresión SQLite con no persistencia y caso positivo.
+- Iter3470: regresiones 3469/3466/3465/3462/3460 x3 PASS y go vet SQLite PASS.
+- Iter3471: empaquetado acumulativo desde 3428; sin suite SQLite general ni RPC EVM externo.
+- Global histórico 82%/18% (no recalibrado); X.5 no medido; E2E externos 0/46. Pendiente PX1.3 integral, PX6.1 aceptación externa, PX1.1/PX1.2 semántica, finality/reorg real y suite general local. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3474 (base aplicada 3427)
+
+- Iter3472: reparación productiva de idempotencia PX1.3: el escritor comprueba el replay persistido antes de validar pertenencia del instante actual a la ventana de presupuesto. Regresión SQLite de replay con ventana vencida y nuevo claim rechazado.
+- Iter3473: la ventana estructural también se valida sólo para aprobaciones nuevas; un replay idempotente puede recuperar evidencia histórica sin reconstruir el intervalo original. Regresión SQLite de replay con ventana omitida.
+- Iter3474: regresiones 3472/3469/3466/3465/3462/3460 x3 PASS, focales race x2 PASS, go vet SQLite PASS. No se ejecutó suite SQLite integral ni RPC externo. ZIP acumulativo relativo a base aplicada 3427.
+- Global histórico 82%/18% (sin recalibrar); X.5 no medido; E2E externos 0/46. Pendiente PX1.3 integral, PX6.1 aceptación externa, PX1.1/PX1.2 semántica, finality/reorg real y suite general local. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3476 (base aplicada 3427)
+
+- Iter3475: el lector de evidencia histórica rechaza consumos previos negativos para presupuestos diarios y de campaña; una resta implícita no puede justificar una aprobación. Se ampliaron los casos de corrupción/restauración de TestApproval3429BudgetArithmeticCorruption.
+- Iter3476: pruebas focalizadas aritmética e idempotencia x2 PASS, sin suite integral ni RPC externo. Corte acumulativo relativo a 3427.
+- Global histórico 82%/18% (sin recalibrar); X.5 no medido; E2E externos 0/46. Pendiente PX1.3 integral, PX6.1 aceptación externa, PX1.1/PX1.2 semántica, finality/reorg real y suite general local. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3479 (base aplicada 3427)
+
+- Iter3477: ruta legacy createClaimWithBudgetResolved rechaza presupuestos diarios efectivos negativos, igual que la ruta de campañas. Regresión SQLite para variantes general y token.
+- Iter3478: ruta token-scoped rechaza desajuste entre tokenID contable y claim.TokenID antes de BEGIN IMMEDIATE. Regresión SQLite sin persistencia.
+- Iter3479: regresiones focalizadas x3 PASS, go vet SQLite PASS. No se ejecutó suite SQLite integral ni EVM RPC externo. ZIP acumulativo relativo a base 3427.
+- Global histórico 82%/18% (sin recalibración); X.5 no medido; E2E externos 0/46. Pendiente PX1.3 integral, PX6.1 aceptación externa, PX1.1/PX1.2 semántica, finality/reorg real y suite general local. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3482 (base aplicada 3427)
+
+- Iter3480: la ruta legacy de presupuesto diario rechaza ventana contable ausente/invertida para solicitudes nuevas, conservando el retorno idempotente previo a validación. Regresión SQLite de ausencia de persistencia y replay.
+- Iter3481: la ruta legacy rechaza estados contables desconocidos o duplicados antes del cálculo de consumo. Regresión SQLite de ambos casos.
+- Iter3482: regresiones focalizadas x3 PASS, go vet SQLite PASS. No se ejecutó suite SQLite integral ni EVM RPC externo. ZIP acumulativo relativo a base 3427.
+- Global histórico 82%/18% (sin recalibración); X.5 no medido; E2E externos 0/46. Pendiente PX1.3 integral, PX6.1 aceptación externa, PX1.1/PX1.2 semántica, finality/reorg real y suite general local. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3485 (base aplicada 3427)
+
+- Iter3483: los acumuladores de consumo diario y de campaña rechazan `amount_wei` histórico negativo en vez de restarlo del consumo y permitir solicitudes que excedan presupuesto. Prueba SQLite con corrupción, rechazo, no persistencia y restauración. Primer intento de prueba falló por fixture con fecha fuera de ventana; corregido y repetido.
+- Iter3484: `CampaignUsage` también rechaza importes negativos para no reportar consumos incorrectos.
+- Iter3485: regresiones focalizadas x3 PASS, go vet SQLite PASS; suites integrales y RPC EVM externo diferidos. ZIP acumulativo relativo a base 3427.
+- Global histórico 82%/18% (sin recalibración); X.5 no medido; E2E externos 0/46. Pendiente PX1.3 integral, PX6.1 aceptación externa, PX1.1/PX1.2 semántica, finality/reorg real y suite general local. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3487 (base aplicada 3427)
+
+- Iter3486: corrección productiva de `createClaimWithBudgetResolved`: una solicitud NUEVA de presupuesto diario heredado exige que el instante de aprobación esté dentro de `[dayStart, dayEnd)`; una repetición idempotente recupera la solicitud persistida antes de validar esa ventana.
+- Iter3486: nueva regresión `TestClaim3486LegacyWindowMustIncludeApprovalInstant`: ventanas pasadas/futuras rechazadas sin persistencia, ventana válida aceptada, replay con ventana vencida recuperado.
+- Iter3487: pruebas focalizadas seleccionadas x3 PASS, `go vet` SQLite PASS. No se ejecutó suite SQLite integral ni E2E externo.
+- Global histórico 82%/18% (sin recalibración); X.5 no medido; E2E externos 0/46. Pendiente PX1.3 integral, PX6.1 aceptación externa, PX1.1/PX1.2 semántica, finality/reorg real y suite general local. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3491 (base aplicada 3427)
+
+- Iter3488: escritor de aprobación con campañas rechaza `CreatedAt` futuro en solicitudes nuevas; evita que una fecha controlada por el llamador quede fuera de la ventana contable actual.
+- Iter3489: la ruta legacy de presupuesto diario aplica la misma protección; la validación se efectúa después de la recuperación idempotente. Regresión SQLite para ambas rutas y ausencia de persistencia.
+- Iter3490: al ampliar la selección de regresiones se detectaron dos pruebas históricas con expectativas incompatibles con los controles de integridad actuales (ventana de campaña fabricada sin campaña; JSON no canónico). Se corrigieron sus expectativas, incluido reinicio. Selección ampliada x2 PASS, go vet SQLite PASS.
+- Iter3491: ZIP acumulativo relativo a 3427, suites SQLite integrales y RPC EVM externo diferidos. Global histórico 82%/18% (sin recalibrar); X.5 no medido; E2E externos 0/46. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3496 (base aplicada 3427)
+
+- Iter3492: análisis del contrato temporal de aprobación; se conservó compatibilidad con CreatedAt histórico, sin introducir cambios no validados.
+- Iter3493: escritor con presupuestos rechaza un filtro vacío de estados cuando el presupuesto diario efectivo es positivo. Sin este control, la suma histórica devolvía cero y la autorización quedaba fail-open.
+- Iter3494: misma protección en el escritor heredado de presupuesto diario; la recuperación idempotente continúa antes de validar una solicitud nueva.
+- Iter3495: protección adicional para campaña con presupuesto efectivo positivo sin límite diario. Regresiones SQLite reales verifican ausencia de persistencia y ruta válida. Selección focalizada x3 PASS, go vet SQLite PASS.
+- Iter3496: ZIP acumulativo relativo a 3427, suites SQLite integrales y RPC EVM externo diferidos. Global histórico 82%/18% (sin recalibrar); X.5 no medido; E2E externos 0/46. No solicitar aplicación todavía.
+
+
+## Implementación 26 — corte 3499 (base aplicada 3427)
+
+- Iter3497: ruta campaña y presupuesto diario rechaza filtro contable que no incluya el estado de la solicitud nueva cuando existe límite positivo. Se evita que un filtro no vacío pero ajeno al estado insertado contabilice cero.
+- Iter3498: misma protección para ruta diaria heredada, respetando retorno idempotente antes de validaciones de solicitudes nuevas.
+- Iter3499: regresión SQLite nueva de tres variantes (diaria moderna, heredada y campaña sola), con rechazo sin persistencia y aceptación posterior. Focales x3 PASS, go vet SQLite PASS.
+- Ejecución ampliada de Test.*(Budget|Campaign|Approval|Idempotenc) FALLÓ con pruebas históricas de filtros vacíos y ventanas fuera de vigencia, además de TestClaim3486LegacyWindowMustIncludeApprovalInstant cuyo fixture usa un filtro que omite el estado nuevo. No se afirma que la suite general pase. Log local /mnt/data/iter3499-tests.log. Reconciliar contratos históricos antes de modificar expectativas.
+- Global histórico 82%/18% sin recalibrar; X.5 no medido; E2E externos 0/46. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3502 (base aplicada 3427)
+
+- Iter3500: reconciliadas pruebas de filtros contables históricos: `approval_policy_alternative_iter3323_test.go` conserva evidencia de conjunto vacío solamente sin presupuesto positivo; `claim_budget_replay_iter1653_test.go` usa estado insertado para demostrar normalización nil/zero; `claim_legacy_window_membership_iter3486_test.go` usa estado contable queued.
+- Iter3501: fixtures temporales de `store_test.go`, `claim_process_iter1659_test.go` y `claim_process_budget_kill_iter1663_test.go` actualizados para ventanas vigentes; las pruebas multiproceso siguen verificando reserva y SIGKILL, sin cambiar lógica de producción.
+- Iter3502: ocho familias de regresiones x2 PASS; selección ampliada `Test.*(Budget|Campaign|Approval|Idempotenc)` x2 PASS (~20s cada ejecución); `go vet` SQLite PASS. No se corrió suite SQLite integral ni EVM externo.
+- El corte resuelve fallos concretos del conjunto ampliado registrados en 3499; no añade nuevas funciones productivas ni declara PX1.3/PX6.1 cerrados. Global histórico 82%/18% sin recalibrar; X.5 no medido; E2E externos 0/46. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3505 (base aplicada 3427)
+
+- Iter3503: la ruta heredada fija `CreatedAt` ausente al mismo instante de aprobación ya validado contra la ventana, evitando un segundo reloj posterior al cálculo presupuestario. Nueva regresión SQLite comprueba timestamp persistido y consumo de aprobación posterior.
+- Iter3504: regresión cruzada moderna/heredada para timestamps ausentes y rechazo de segunda aprobación al superar el presupuesto.
+- Iter3505: pruebas focalizadas `TestClaim350[34]` x3 PASS, selección `TestClaim3503|TestClaim3497|TestClaim3486` x2 PASS. Una ejecución más amplia con regex Budget/Campaign/Approval/Idempotenc excedió el timeout externo, NO se declara PASS. No se ejecutó RPC externo ni suite integral.
+- Global histórico 82%/18% sin recalibrar; X.5 no medido; 0/46 E2E externos. Mantener sin aplicar hasta cierre amplio.
+
+
+## Implementación 26 — corte 3510 (base aplicada 3427)
+
+- Iter3508: ruta moderna rechaza un estado de claim desconocido para solicitudes nuevas incluso sin límite positivo. La recuperación idempotente permanece antes del nuevo control.
+- Iter3509: ruta heredada incorpora idéntico control de estados para nuevas solicitudes.
+- Iter3510: regresión SQLite real de ambas rutas (rechazo, cero persistencia, aceptación válida); selección `TestClaim3508|3504|3503|3497|3486|3472` x3 PASS, go vet SQLite PASS. No se ejecutó suite integral, race ni RPC EVM externo.
+- Pendiente estructural: fecha histórica CreatedAt versus fecha contable PX1.3, aceptación integral PX6.1, evidencia PX1.1/PX1.2, 46 E2E externos. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3515 (base aplicada 3427)
+
+- Iter3511: la ruta moderna rechaza solicitudes nuevas con updated_at anterior a created_at; conserva fechas históricas válidas.
+- Iter3512: la ruta heredada incorpora la misma protección.
+- Iter3513: regresiones SQLite de ambas rutas x2 PASS; selección ampliada Budget/Campaign/Approval/Idempotenc x1 PASS.
+- Iter3514: ambas rutas rechazan updated_at futuro respecto al instante de aprobación; regresión comprueba cero persistencia y creación válida.
+- Iter3515: regresiones focalizadas x3 PASS; selección ampliada x2 excedió el tiempo de ejecución disponible, NO declarada PASS. No se ejecutó suite integral, race ni RPC EVM externo.
+- Pendiente estructural: fecha histórica CreatedAt versus fecha contable PX1.3, aceptación integral PX6.1, evidencia PX1.1/PX1.2, 46 E2E externos. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3518 (base aplicada 3427)
+
+- Iter3516: endurecimiento productivo de sumas diarias y de campaña: importe histórico debe ser decimal canónico no negativo y SQLite TEXT, no BLOB ni +9/009. Consulta CampaignUsage aplica misma regla.
+- Iter3517: regresión SQLite nueva TestClaim3516BudgetRejectsNoncanonicalHistoricalAmounts: rechaza 009, +9, BLOB; rechaza aprobación posterior sin persistencia; restaura y comprueba suma. Primer intento detectó fixture temporal fuera de ventana, corregido. Regresiones focalizadas x3 PASS.
+- Iter3518: selección cruzada TestWorker3268AmbiguousHTTPFencedRecoveryAcrossRestarts, TestClaim3511ApprovalRejectsInvertedTimeline y nueva regresión x2 PASS; go vet paquete SQLite PASS. No se ejecutó suite general, race ni RPC externo.
+- Hito cerrado: integridad de representación de importes históricos en tres acumuladores. No implica cierre integral PX1.3 ni PX6.1. Pendiente contrato temporal CreatedAt/fecha contable, aceptación externa PX6.1, evidencia PX1.1/PX1.2, 46 E2E, suites generales. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3521 (base aplicada 3427)
+
+- Iter3519: corrección productiva de sumas diarias: la comparación lexicográfica de RFC3339Nano no respeta orden de instantes con fracciones de distinta longitud. SQL selecciona segundos candidatos mediante unixepoch y Go aplica límite exacto [inicio, fin) con parseTime. Regresión nueva con límites nanosegundo PASS x2.
+- Iter3520: regresión ampliada para timestamps con offset +02:00 equivalente a UTC; PASS x3 junto con integridad de importes históricos.
+- Iter3521: selección ampliada Budget/Campaign/Approval/Idempotenc PASS x1 (20s); go vet SQLite PASS. No se ejecutó suite SQLite integral/race ni RPC externo.
+- Hito cerrado: orden temporal correcto en sumatoria diaria para timestamps válidos de precisiones distintas y offsets; NO cierre integral PX1.3. Pendiente contrato temporal CreatedAt/fecha contable, aceptación externa PX6.1, evidencia PX1.1/PX1.2, 46 E2E, suites generales. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3524 (base aplicada 3427)
+
+- Iter3522: producción: `claimAmountWeiForToken` ya no omite filas con `unixepoch(created_at) IS NULL` cuando el estado/token está incluido; Go valida y rechaza fechas inválidas. Regresión de corrupción y restauración PASS x2.
+- Iter3523: regresión de aislamiento: timestamps corruptos de otros tokens o estados no incluidos no bloquean la consulta; PASS x3.
+- Iter3524: selección focalizada 3519/3522/3523 PASS x3 y go vet SQLite PASS. No se ejecutó suite SQLite integral/race ni RPC externo.
+- Pendientes: contrato fecha contable independiente de CreatedAt, PX1.3 integral, PX6.1 aceptación externa, PX1.1/PX1.2, 46 E2E, suites generales. Global histórico 82%/18% sin recalibración; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3527 (base aplicada 3427)
+
+- Iter3525: inspección de la consulta de consumo diario, confirmación de precedencia SQL y prueba de aislamiento con fechas válidas. No se alteró una condición ya correcta.
+- Iter3526: corrección productiva de `claimAmountWeiForToken`: rechaza ventanas vacías, iguales o invertidas antes de informar consumo. Regresión de cuatro ventanas inválidas PASS x3.
+- Iter3527: selección focalizada 3522–3526 PASS x3; selección ampliada Budget/Campaign/Approval/Idempotenc PASS; sin ejecución integral/race ni EVM externo.
+- Pendientes: contrato fecha contable independiente de CreatedAt, PX1.3 integral, PX6.1 aceptación externa, PX1.1/PX1.2, 46 E2E, suites generales. Global histórico 82%/18% sin recalibración; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3530 (base aplicada 3427)
+
+- Iter3528: corrección productiva de validación de vocabulario de estados y duplicados en acumulador diario, acumulador de campaña y CampaignUsage. Antes, estados inválidos producían cero sin aviso. Regresión nueva con SQLite real.
+- Iter3529: pruebas focalizadas PASS x2 y selección ampliada Approval/Budget/Campaign/Claim352 PASS; controles válidos preservados.
+- Iter3530: pruebas focalizadas PASS x3, go vet SQLite PASS; ZIP acumulativo verificado con CRC y comparación byte a byte.
+- No se ejecutó suite SQLite integral/race ni EVM externo. PX1.3 integral, fecha contable independiente de CreatedAt, PX6.1 aceptación externa, PX1.1/PX1.2 y 46 E2E pendientes. Estimación global histórica 82%/18%; X.5 no medido. No pedir aplicación.
+
+
+## Implementación 26 — corte 3534 (base aplicada 3427)
+
+- Iter3531: scanClaim rechaza importes negativos, representaciones no canónicas y estados desconocidos en lecturas directas/idempotentes. Regresión SQLite con corrupción/restauración.
+- Iter3532: scanCampaign rechaza presupuestos negativos y representaciones no canónicas en consultas de campaña. Regresión SQLite con corrupción/restauración.
+- Iter3533: regresiones nuevas PASS x2; selección cruzada Persisted/Claim3519/Claim3522/Usage3528/Claim3516/Claim3503/Approval/Budget/Campaign PASS.
+- Iter3534: selección focalizada PASS x3; go vet SQLite PASS; ZIP acumulativo validado CRC y bytes.
+- No se ejecutó suite SQLite integral/race ni EVM externo. PX1.3 integral, fecha contable independiente de CreatedAt, PX6.1 aceptación externa, PX1.1/PX1.2 y 46 E2E pendientes. Estimación global histórica 82%/18%; X.5 no medido. No pedir aplicación.
+
+
+## Implementación 26 — corte 3537 (base aplicada 3427)
+
+- Iter3535: claimAmountWeiForToken exige tipo SQLite TEXT para created_at de candidatos seleccionados; BLOB con fecha RFC3339 válida ya no es evidencia aceptable. Regresión SQLite con BLOB válido e inválido y restauración.
+- Iter3536: primera regresión detectó que un entero fuera de la ventana no es candidato SQL; fixture acotado a BLOB candidato; pruebas focalizadas PASS x3; go vet SQLite PASS.
+- Iter3537: selección ampliada Budget/Campaign/Approval/Idempotenc PASS x1; empaquetado CRC y bytes.
+- Pendientes: contrato fecha contable independiente de CreatedAt, PX1.3 integral, PX6.1 aceptación EVM externa, PX1.1/PX1.2, 46 E2E y suites completas/race. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3540 (base aplicada 3427)
+
+- Iter3538: se corrige agrupamiento SQL del predicado de timestamps inválidos en claimAmountWeiForToken; AND token/status se aplica también al OR unixepoch IS NULL. Regresión SQLite para aislamiento entre tokens y estados, con timestamp inválido seleccionado; PASS x2.
+- Iter3539: selección ampliada Budget/Campaign/Approval/Idempotenc PASS x1; go vet SQLite PASS.
+- Iter3540: incremental acumulativo empaquetado con CRC y comparación byte a byte.
+- Pendientes: contrato fecha contable independiente de CreatedAt, PX1.3 integral, PX6.1 aceptación EVM externa, PX1.1/PX1.2, 46 E2E y suites completas/race. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3544 (base aplicada 3427)
+
+- Iter3541: campaignUsageRows3541 unifica aprobación y CampaignUsage, validando estados persistidos de todas las solicitudes de campaña antes de aplicar el filtro. Evita subestimación silenciosa del presupuesto por estados corruptos. Se corrigió incompatibilidad int/int64 detectada en primera compilación.
+- Iter3542: regresiones SQLite de estado desconocido, estado excluido válido, restauración y consistencia de contador/suma.
+- Iter3543: regresiones focalizadas PASS x3; selección ampliada de Campaign/Budget/Approval/Idempotenc PASS; go vet SQLite PASS.
+- Iter3544: incremental acumulativo empaquetado con CRC y comparación byte a byte.
+- Pendientes: contrato fecha contable independiente de CreatedAt, PX1.3 integral, PX6.1 aceptación EVM externa, PX1.1/PX1.2, 46 E2E y suites completas/race. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3548 (base aplicada 3427)
+
+- Iter3545: campaignUsageRows3541 valida importe canónico y clase TEXT de todos los registros de campaña, incluso estados válidos excluidos por filtro; evita esconder evidencia corrupta.
+- Iter3546: regresión SQLite real de importes negativos, no canónicos, BLOB y texto inválido en estado excluido; ambas rutas de consumo y restauración PASS x3.
+- Iter3547: selección Campaign/Budget/Approval/Idempotenc PASS y go vet SQLite PASS.
+- Iter3548: ZIP acumulativo empaquetado con CRC y comparación byte a byte.
+- Pendientes sin cierre: separación estructural CreatedAt/fecha contable, PX1.3 integral, PX6.1 aceptación EVM externa, PX1.1/PX1.2, 46 E2E y suites completas/race. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3551 (base aplicada 3427)
+
+- Iter3549: scanClaim rechaza cronología persistida invertida (updated_at anterior a created_at), aplicable a GetClaim y demás lectores compartidos. Regresión SQLite con corrupción/restauración PASS x3.
+- Iter3550: se evaluó ampliar validación de estados en acumulador diario, pero rompía aislamiento de timestamps corruptos en estados excluidos; propuesta revertida, no se computa como funcionalidad. Selección Claim/Campaign/Approval/Budget PASS; go vet SQLite PASS.
+- Iter3551: ZIP acumulativo empaquetado con CRC y comparación byte a byte.
+- Pendientes: contrato fecha contable independiente CreatedAt, PX1.3 integral, PX6.1 aceptación EVM externa, PX1.1/PX1.2, 46 E2E y suites completas/race. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3555 (base aplicada 3427)
+
+- Iter3552: scanCampaign impide exponer campañas habilitadas con ventana temporal invertida; validación defensiva del scope persistido. Regresiones SQLite nuevas.
+- Iter3553: la selección ampliada encontró regresión TestCampaignRollback1824NanosecondScheduleAndOffsets: lectura de campaña deshabilitada inválida es necesaria para reparación.
+- Iter3554: se corrigió el contrato: campaña deshabilitada legada puede leerse para reparación, habilitada con calendario invertido falla cerrada; suite seleccionada Campaign/Budget/Approval/Idempotenc PASS (20.66s); regresiones nuevas y antiguas PASS x3; go vet SQLite PASS.
+- Iter3555: ZIP acumulativo empaquetado con CRC y comparación byte a byte. No se ejecutó suite integral, race ni EVM externo.
+- Pendientes: contrato fecha contable independiente CreatedAt, PX1.3 integral, PX6.1 aceptación EVM externa, PX1.1/PX1.2, 46 E2E y suites completas/race. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3558 (base aplicada 3427)
+
+- Iter3556: scanInvitationCode rechaza timestamps de ciclo de vida cero. Regresión SQLite con created_at, updated_at y ambos cero; pruebas de invitación PASS x3.
+- Iter3557: se ensayó la misma restricción en scanClaim; la selección amplia detectó incompatibilidad con fixtures históricos y se revirtió. La selección amplia además mostró fallos TestClaimChallenge1020ExpiredAtCommitRollsBack y TestClaimRecipientIntegrity868FailsClosedBeforeReservation; no se atribuyen a la modificación de invitaciones sin aislamiento adicional. No se declara suite integral PASS.
+- Iter3558: go vet SQLite PASS; paquete acumulativo verificado. Pendientes: contrato fecha contable independiente CreatedAt, PX1.3 integral, PX6.1 aceptación EVM externa, PX1.1/PX1.2, 46 E2E y suites completas/race. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3564 (base aplicada 3427)
+
+- Iter3559: reproducción de fallos heredados de selección amplia; challenge 1020 no llegaba a validación de expiración por fecha de transacción anterior a CreatedAt. Fixture corregido a instante actual para ejercitar expiración efectiva. PASS x3.
+- Iter3560: diagnóstico de destinatario corrupto en preflight de cola se distingue de cronología corrupta; ambos bloquean la reserva sin mutación. Regresión 868 PASS x3.
+- Iter3561: selección ampliada Claim/Campaign/Invitation/WalletChallenge detectó fixtures de orden temporal 1802 y 1810 con updated_at anterior a created_at.
+- Iter3562: fixtures 1802 y 1810 actualizados conjuntamente en created_at/updated_at, preservando orden de nanosegundos y offset; selección ampliada completa PASS (~18s).
+- Iter3563: se inició suite SQLite integral con timeout; ejecución externa del contenedor agotó tiempo antes de resultado, sin certificar PASS. No se ejecutó race ni EVM externa.
+- Iter3564: paquete incremental acumulativo. Pendientes: contrato fecha contable independiente CreatedAt, PX1.3 integral, PX6.1 aceptación EVM externa, PX1.1/PX1.2, 46 E2E y suites completas/race. Global histórico 82%/18% sin recalibrar; X.5 no medido. No solicitar aplicación.
+
+
+## Implementación 26 — corte 3567 (base aplicada 3427)
+
+- Iter3565: corrección estructural en `claimAmountWeiForToken`: LEFT JOIN a `claim_approval_policy_snapshots_3300`, `COALESCE(approved_at, created_at)` como instante de consumo. Las solicitudes con snapshot se contabilizan por aprobación, no por CreatedAt histórico; las antiguas sin snapshot preservan semántica legacy. Predicado temporal y filtro de token/estado mantienen aislamiento.
+- Iter3565: nueva regresión SQLite `TestClaim3565ApprovalTimestampAccounting`: CreatedAt histórico, aprobación presente, límite 10, primera solicitud 7 y segunda 4 rechazada; fecha histórica preservada. PASS x3 junto con regresiones temporales previas.
+- Iter3566: selección amplia Claim/Campaign/Approval/Budget/Idempotency PASS (~22s), nueva regresión PASS x10, `go vet` SQLite PASS.
+- Iter3567: ZIP acumulativo; no se ejecutó suite SQLite integral ni race, ni RPC externo. Pendientes: analizar y unificar escritores legacy sin snapshot; PX1.3 integral; PX6.1 EVM; PX1.1/PX1.2; X.5; 46 E2E. Avance histórico 82%/18% sin recalibración. No aplicar todavía.
+
+
+## Implementación 26 — corte 3571 (base aplicada 3427)
+
+- Iter3568: escritor legacy `createClaimWithBudgetResolved` ahora persiste snapshot mínimo de aprobación en la misma transacción de solicitud. `approved_at` es instante de aprobación; `CreatedAt` permanece histórico. No se fabrican evidencias de campaña/wallet no verificadas. Los registros antiguos sin snapshot siguen usando CreatedAt.
+- Iter3568: regresión `TestClaim3568LegacyApprovalTimeAndBudget`: solicitud 7 con CreatedAt 48 horas anterior y límite 10, segunda 4 excede; PASS.
+- Iter3569: `TestClaim3569LegacySnapshotFailureRollsBack`: trigger rechaza snapshot, solicitud revierte. Primer fixture excedía límite antes de trigger; corregido. PASS.
+- Iter3570: `TestClaim3570LegacyHistoricalFallbackAndReplay`: compatibilidad sin snapshot, aprobación nueva y replay idempotente, no doble contabilización; PASS. Regresiones temporales x5 PASS.
+- Iter3570: selección amplia `Test.*(Claim|Campaign|Approval|Budget|Idempoten)` PASS (22.66s); go vet SQLite PASS.
+- Iter3571: empaquetado acumulativo. NO se ejecutó suite SQLite integral ni race ni RPC EVM externo. PX1.3 requiere aceptación integral y auditoría de todas las rutas de inserción; PX6.1 RPC/journal/ACK/reinicio/finality/reorg externo, PX1.1/PX1.2, X.5, 46 E2E siguen pendientes. Avance histórico 82%/18% no recalibrado. No aplicar todavía.
+
+
+## Implementación 26 — corte 3574 (base aplicada 3427)
+
+- Iter3572: auditoría de las rutas productivas de inserción `requests`: tres INSERT en store.go, `CreateClaimWithIdempotency` (sin presupuesto), `createClaimWithBudgetsAndWallet` (política/campaña) y `createClaimWithBudgetResolved` (legacy diario). Los dos escritores presupuestarios ya registran snapshots de aprobación; el escritor directo no debe inventar evidencia presupuestaria.
+- Iter3572: escritor directo ahora rechaza `ClaimStatus` desconocido antes de abrir transacción. Regresión `TestClaim3572DirectWriterRejectsUnknownStatusWithoutPersistence` con SQLite real.
+- Iter3573: pruebas focalizadas 3568-3572 x3 PASS; selección amplia `Test.*(Claim|Campaign|Approval|Budget|Idempoten)` PASS 22.698s; go vet SQLite PASS.
+- Iter3574: ZIP acumulativo; sin suite integral, race ni EVM externo. PX1.3 pendiente aceptación integral y auditoría de llamadas servicio; PX6.1 RPC/journal/ACK/reinicio/finality/reorg externo; PX1.1/PX1.2; X.5; 46 E2E. Avance histórico 82%/18% no recalibrado. NO aplicar todavía.
+
+
+## Implementación 26 — corte 3578 (base aplicada 3427)
+
+- Iter3575: integración de escritores presupuestarios en SQLite real: escritor legacy con CreatedAt histórico, cierre y reapertura de DB, posterior aprobación por escritor de políticas rechazada por presupuesto conjunto. Regresión `TestClaim3575CrossWriterApprovalBudgetSurvivesRestart`.
+- Iter3576: orden inverso entre escritores, aislamiento por token y replay idempotente sin duplicar consumo. Regresión `TestClaim3576ReverseCrossWriterIdempotencyAndTokenIsolation`.
+- Iter3577: regresiones temporales 3565/3568/3569/3570/3572/3575/3576 x3 PASS; selección amplia `Test.*(Claim|Campaign|Approval|Budget|Idempoten)` PASS 22.894s; go vet SQLite PASS.
+- Iter3578: ZIP acumulativo verificado; no suite SQLite integral/race ni EVM externo. PX1.3 integración cruzada cubierta, aceptación completa pendiente; PX6.1 RPC/journal/ACK/reinicio/finality/reorg externo; PX1.1/PX1.2; X.5; 46 E2E. Avance histórico 82%/18% no recalibrado. NO aplicar todavía.
+
+
+## Implementación 26 — corte 3581 (base aplicada 3427)
+
+- Iter3579: ampliación del escenario real HTTP RPC ambiguo, journal, restart y operadores once/renewing. Verifica exactamente un registro en transactions, un signed attempt y cero broadcast_inflight luego de ACK/reinicio/replay. `TestWorker3268AmbiguousHTTPFencedRecoveryAcrossRestarts` PASS x3.
+- Iter3580: selección cruzada Worker3268/3215, Renewing3442, Claim3575/3576 PASS x3; go vet SQLite PASS. No se ejecutó suite SQLite integral/race ni EVM externo.
+- Iter3581: paquete acumulativo verificado. No cambio productivo en este corte; fortalecimiento de aceptación integrada PX6.1. Pendientes: PX1.3 aceptación integral, PX6.1 EVM externo, PX1.1/PX1.2, X.5, 46 E2E, suite integral/race. Histórico 82%/18% no recalibrado. No aplicar todavía.
+
+
+## Implementación 26 — corte 3584 (base aplicada 3427)
+
+- Iter3582: auditoría de la prueba de recuperación RPC ambigua, agrega aserción de estado durable previo al ACK (`sending`, un intento sin resolver, cero confirmaciones). Primera variante consultó una columna inexistente en transactions; corregida antes de cierre.
+- Iter3583: integración de escenarios Worker3268/3215, Fence1080, Broadcast3253/3256/3264, Campaign1183/1189 y Claim3575/3576, PASS x3. No se realizaron suite integral, race ni RPC EVM externo.
+- Iter3584: empaquetado acumulativo. Sin cambio productivo en este corte; no declarar cierre PX6.1 ni aumentar porcentajes por cobertura de pruebas. 82% global histórico / 18% pendiente, X.5 no medido, 0/46 E2E certificados.
+
+
+## Implementación 26 — corte 3587 (base aplicada 3427)
+
+- Iter3585: regresión integrada `approval_cross_writer_boundary_iter3585_test.go` que ejercita dos escritores, CreatedAt histórico, límite presupuestario y ausencia de persistencia del rechazo. PASS x3. La prueba no manipula una medianoche UTC exacta; su título no debe interpretarse como certificación de esa frontera.
+- Iter3586: selección combinada `Test(Claim3585|Claim3575|Claim3576|Renewing3442|Worker3268|Reconciliation)` PASS x3 (14.1s). No se descubrió ni corrigió defecto productivo PX6.1 en este corte.
+- Iter3587: consolidación acumulativa; pendientes suites integrales, race, EVM externo y cierre semántico de bloques. 82% global histórico / 18% pendiente, X.5 no medido, 0/46 E2E certificados. No aplicar todavía.
+
+
+## Implementación 26 — corte 3590 (base aplicada 3427)
+
+- Iter3588: selección amplia Claim/Campaign/Approval/Budget/Worker/Renewing/Reconciliation PASS (24.85 s). Se intentó fixture de cambio de approved_at, rechazado por trigger `approval snapshot immutable`; se corrigió el fixture para validar la protección, sin deshabilitar restricciones. Regresión `TestClaim3588ApprovalSnapshotImmutability` PASS x3.
+- Iter3589: regresión `TestClaim3589ApprovalSnapshotTokenIsolation` PASS x3. No se demostró frontera UTC exacta ni se añadió código productivo; no contabilizar como cierre PX1.3.
+- Iter3590: consolidación acumulativa, sin suite SQLite integral ni race ni EVM externo. 82% global histórico / 18% pendiente, X.5 no medido, 0/46 E2E certificados. No aplicar todavía.
+
+
+## Implementación 26 — corte 3593 (base aplicada 3427)
+
+- Iter3591: regresión `TestClaim3591ApprovalExactNanosecondBoundaryAfterRestart`: instante de aprobación real persistido, límite inferior inclusivo, superior exclusivo, offsets UTC equivalentes, reinicio de SQLite. PASS x5. No se alteró snapshot inmutable.
+- Iter3592: regresión `TestClaim3592HistoricalCreatedAtDoesNotLeakIntoAccounting`: `CreatedAt` histórico preservado sin cargo en fecha de creación; PASS x5.
+- Iter3593: selección ampliada `TestClaim|TestCampaign|TestApproval|TestBudget|TestWorkerRPC` PASS (~21s); go vet SQLite PASS. No se corrió suite integral ni race ni RPC externo. Sin cambios productivos nuevos. 82% global histórico / 18% pendiente; X.5 no medido, 0/46 E2E certificados. No aplicar todavía.
+
+
+## Implementación 26 — corte 3596 (base aplicada 3427)
+
+- Iter3594: regresión integrada `TestClaim3594CrossWriterRejectedApprovalLeavesNoDurableArtifacts`: escritor legacy 8/10, reinicio SQLite, escritor de políticas 3/10 rechazado, ausencia de solicitud/snapshot parcial, consumo 8/10 y no imputación a `CreatedAt` histórico. PASS x3. Sin cambio productivo.
+- Iter3595: selección amplia `Test(Claim|Campaign|Approval|Budget|Worker3268|Fence1141|Fence1080|FencedRecovery818|Broadcast3253)` PASS (21.8 s), `go vet` SQLite PASS.
+- Iter3596: consolidación y verificación ZIP acumulativo. No suite integral/race ni RPC externo. 82% global histórico / 18% pendiente; X.5 no medido, 0/46 E2E certificados. No aplicar todavía.
+
+
+## Implementación 26 — corte 3600 (base aplicada 3427)
+
+- Iter3597: regresión `TestRecovery3597EmptyOperatorPassReleasesLease` para operadores once/renewing, inventario vacío, finalización sin lease residual y adquisición posterior. PASS x3.
+- Iter3598: regresión `TestRecovery3598CancelledOperatorNeverAcquiresLease` para ambos operadores, cancelación previa, sin lease adquirido y adquisición posterior. PASS x3.
+- Iter3599: selección combinada PX6.1/PX1.3, tres repeticiones PASS; `go vet` SQLite PASS. No cambios de producción; no atribuir cierre estructural a estas pruebas.
+- Iter3600: paquete acumulativo verificado. 82% global histórico / 18% pendiente, sin recalibración; X.5 no medido, 0/46 E2E certificados. PX6.1 externo y PX1.3 integral pendientes; no aplicar todavía.
+
+
+## Implementación 26 — corte 3603 (base aplicada 3427)
+
+- Iter3601 (producción): `campaignUsageRows3541` ya no omite la inspección de integridad de importes/estados persistidos cuando la lista de estados contables está vacía; conserva el resultado cero tras validar. Regresión `TestCampaign3601EmptyFilterValidatesStoredEvidence`: PASS x3.
+- Iter3602 (producción): `scanCampaign` rechaza propietarios persistidos no vacíos que no son direcciones EVM válidas, sin normalizarlos silenciosamente a dirección cero. Se conserva compatibilidad con propietario legacy vacío. Regresión `TestCampaign3602InvalidPersistedOwnerFailsClosed`: PASS x3.
+- Iter3603 (aceptación focalizada): selección combinada de campañas, aprobación presupuestaria y recuperación PX6.1 PASS x2; `go vet` SQLite PASS. No se ejecutaron suites integrales ni race integral por acuerdo de ejecución externa posterior.
+- Hitos cerrados localmente: integridad de lectura de uso de campaña con filtro vacío e integridad de propietario persistido. No equivale al cierre global PX1.3 ni PX6.1.
+- Estimación global heredada 82% / pendiente 18%, sin recalibración; X.5 no medido y 0/46 E2E certificados externamente. No solicitar aplicación todavía.

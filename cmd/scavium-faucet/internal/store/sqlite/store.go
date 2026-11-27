@@ -495,6 +495,12 @@ func sameIdempotentClaimIdentity(existing, requested domain.Claim) bool {
 }
 
 func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Claim, idempotencyKey string) (domain.Claim, error) {
+	// Iter3572: this unbudgeted compatibility writer is also reachable from
+	// the service when policy budgets are disabled. It must not persist a
+	// status the shared reader and budget accounting cannot interpret.
+	if !domain.IsValidClaimStatus(claim.Status) {
+		return domain.Claim{}, fmt.Errorf("invalid claim status %q", claim.Status)
+	}
 	if claim.AmountWei != nil && claim.AmountWei.Sign() < 0 {
 		return domain.Claim{}, fmt.Errorf("invalid negative claim amount")
 	}
@@ -662,11 +668,18 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	if strings.TrimSpace(campaignID) != strings.TrimSpace(claim.CampaignID) {
 		return domain.Claim{}, nil, "invalid_campaign", nil
 	}
-	// Iter3356: approval snapshots must never persist an impossible accounting
-	// window. Reject before acquiring the write lock so the approval writer
-	// cannot create a claim whose immutable evidence the reader must reject.
-	if dayStart.IsZero() || dayEnd.IsZero() || !dayStart.Before(dayEnd) {
-		return domain.Claim{}, nil, "invalid_budget_window", nil
+	// Iter3466: status filters are immutable approval evidence. A duplicate
+	// or unknown status would create a snapshot that the historical reader
+	// correctly rejects, even if the SQL query happened to execute.
+	seenStatuses3466 := make(map[domain.ClaimStatus]struct{}, len(statuses))
+	for _, status := range statuses {
+		if !domain.IsValidClaimStatus(status) {
+			return domain.Claim{}, nil, "invalid_budget_statuses", nil
+		}
+		if _, exists := seenStatuses3466[status]; exists {
+			return domain.Claim{}, nil, "invalid_budget_statuses", nil
+		}
+		seenStatuses3466[status] = struct{}{}
 	}
 	// Use one transaction timestamp for campaign eligibility, invitation redemption
 	// and Wallet challenge expiry. A proof-bearing request already supplies its
@@ -711,6 +724,35 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		if !errors.Is(err, ErrNotFound) {
 			return domain.Claim{}, nil, "", err
 		}
+	}
+
+	// Iter3508: a new approval must persist a known state, even when the
+	// effective cap is zero and no status membership check would run.
+	if !domain.IsValidClaimStatus(claim.Status) {
+		return domain.Claim{}, nil, "invalid_claim_status", nil
+	}
+
+	// Iter3473: the structural accounting window is required for a NEW
+	// approval, not for returning an already committed idempotent result.
+	// Keep the identity check above, but do not require a replay caller to
+	// reconstruct a historical budget window that is already persisted.
+	if dayStart.IsZero() || dayEnd.IsZero() || !dayStart.Before(dayEnd) {
+		return domain.Claim{}, nil, "invalid_budget_window", nil
+	}
+	// Iter3472: an idempotent replay returns the already persisted approval
+	// without making a new budget decision. Check the current approval-time
+	// window only after the replay lookup: otherwise a retry after midnight
+	// (or a delayed retry using the original window) incorrectly fails despite
+	// the original request having been committed successfully.
+	if transactionNow.Before(dayStart) || !transactionNow.Before(dayEnd) {
+		return domain.Claim{}, nil, "invalid_budget_window", nil
+	}
+	// Iter3488: a caller-controlled future creation timestamp would place a
+	// newly approved claim outside the consumption window, allowing later
+	// budget checks to overlook it. Historical timestamps are retained for
+	// compatibility, but future timestamps cannot authorize a new approval.
+	if !claim.CreatedAt.IsZero() && claim.CreatedAt.After(transactionNow) {
+		return domain.Claim{}, nil, "invalid_claim_timestamp", nil
 	}
 
 	var capturedCampaignScope, capturedCampaignToken string
@@ -787,6 +829,12 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		}
 	}
 
+	// Iter3460: a caller-supplied campaign limit has no authority when there
+	// is no campaign. Do not persist it as approval-time campaign policy.
+	if campaignID == "" {
+		campaignBudgetWei = nil
+	}
+
 	// Resolve the current catalog budget before runtime policy overrides.
 	if resolveCatalog && !staticToken {
 		dailyBudgetWei, err = effectiveCatalogBudgetInTx(ctx, conn, tokenID, dailyBudgetWei)
@@ -798,6 +846,37 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	dailyBudgetWei, err = effectivePolicyBudgetInTx(ctx, conn, tokenID, dailyBudgetWei)
 	if err != nil {
 		return domain.Claim{}, nil, "", err
+	}
+
+	// Iter3469: a negative effective limit cannot mean "unlimited". The
+	// historical reader rejects negative budget evidence; reject it before
+	// writing a claim, including when supplied by a proofless caller.
+	if dailyBudgetWei != nil && dailyBudgetWei.Sign() < 0 {
+		return domain.Claim{}, nil, "invalid_daily_budget", nil
+	}
+
+	// Iter3493: an active daily limit with no accounted statuses would
+	// always see zero historical consumption. Reject this fail-open policy
+	// rather than allowing repeated approvals to exceed the configured cap.
+	if dailyBudgetWei != nil && dailyBudgetWei.Sign() > 0 && len(statuses) == 0 {
+		return domain.Claim{}, nil, "invalid_budget_statuses", nil
+	}
+
+	// Iter3495: campaign-only limits must also have a nonempty accounting
+	// status set; otherwise campaign usage always reads as zero.
+	if campaignID != "" && campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0 && len(statuses) == 0 {
+		return domain.Claim{}, nil, "invalid_budget_statuses", nil
+	}
+
+	// Iter3497: a positive cap must account for the status that this writer
+	// actually persists. A nonempty filter containing only unrelated states
+	// would otherwise exclude every newly queued claim and silently bypass
+	// both daily and campaign limits on subsequent approvals.
+	if (dailyBudgetWei != nil && dailyBudgetWei.Sign() > 0) ||
+		(campaignID != "" && campaignBudgetWei != nil && campaignBudgetWei.Sign() > 0) {
+		if _, ok := seenStatuses3466[claim.Status]; !ok {
+			return domain.Claim{}, nil, "invalid_budget_statuses", nil
+		}
 	}
 
 	claimAmount := big.NewInt(0)
@@ -876,6 +955,12 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	}
 	if claim.UpdatedAt.IsZero() {
 		claim.UpdatedAt = claim.CreatedAt
+	}
+	// Iter3511: a new approval must not create an inverted claim timeline.
+	// Keep historical CreatedAt values intact, but reject contradictory
+	// UpdatedAt evidence before persisting the request and its snapshot.
+	if claim.UpdatedAt.Before(claim.CreatedAt) || claim.UpdatedAt.After(transactionNow) {
+		return domain.Claim{}, nil, "invalid_claim_timestamp", nil
 	}
 
 	if challengeID != "" {
@@ -1017,6 +1102,12 @@ func (s *Store) CreateClaimWithDailyCatalogBudget(ctx context.Context, claim dom
 }
 
 func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog bool, staticToken bool) (domain.Claim, *big.Int, bool, error) {
+	// Iter3478: a token-scoped daily budget cannot be evaluated against a
+	// different token than the one persisted in the claim. The unscoped
+	// legacy entry point deliberately passes an empty tokenID.
+	if tokenID != "" && tokenID != claim.TokenID {
+		return domain.Claim{}, nil, false, fmt.Errorf("daily budget token mismatch")
+	}
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return domain.Claim{}, nil, false, err
@@ -1055,6 +1146,43 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 		}
 	}
 
+	// Iter3509: preserve replay compatibility but reject invalid states for
+	// newly inserted claims, including unlimited-budget configurations.
+	if !domain.IsValidClaimStatus(claim.Status) {
+		return domain.Claim{}, nil, false, fmt.Errorf("invalid claim status")
+	}
+
+	// Iter3480: validate the accounting window for a NEW legacy-budget claim.
+	// Replays above deliberately retain their historical idempotent result.
+	if dayStart.IsZero() || dayEnd.IsZero() || !dayStart.Before(dayEnd) {
+		return domain.Claim{}, nil, false, fmt.Errorf("invalid daily budget window")
+	}
+	// Iter3486: a structurally valid but expired/future accounting window
+	// cannot authorize a NEW claim. Keep this after the idempotency lookup
+	// so a committed retry can still recover its original result.
+	approvalNow3486 := time.Now().UTC()
+	if approvalNow3486.Before(dayStart) || !approvalNow3486.Before(dayEnd) {
+		return domain.Claim{}, nil, false, fmt.Errorf("daily budget window does not include approval time")
+	}
+	// Iter3489: reject future-dated new claims on the legacy budget path as
+	// well; otherwise their created_at falls outside the accounting window.
+	if !claim.CreatedAt.IsZero() && claim.CreatedAt.After(approvalNow3486) {
+		return domain.Claim{}, nil, false, fmt.Errorf("claim creation timestamp is in the future")
+	}
+
+	// Iter3481: prevent unknown or duplicate status filters from silently
+	// changing which prior claims are counted against the daily limit.
+	seenBudgetStatuses3481 := make(map[domain.ClaimStatus]struct{}, len(statuses))
+	for _, status := range statuses {
+		if !domain.IsValidClaimStatus(status) {
+			return domain.Claim{}, nil, false, fmt.Errorf("invalid daily budget status")
+		}
+		if _, exists := seenBudgetStatuses3481[status]; exists {
+			return domain.Claim{}, nil, false, fmt.Errorf("duplicate daily budget status")
+		}
+		seenBudgetStatuses3481[status] = struct{}{}
+	}
+
 	// Reject malformed amounts even when no daily budget is configured.
 	if claim.AmountWei != nil && claim.AmountWei.Sign() < 0 {
 		return domain.Claim{}, nil, false, fmt.Errorf("invalid negative claim amount")
@@ -1069,6 +1197,27 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 	budgetWei, err = effectivePolicyBudgetInTx(ctx, conn, tokenID, budgetWei)
 	if err != nil {
 		return domain.Claim{}, nil, false, err
+	}
+
+	// Iter3477: the legacy daily-budget entry point must not silently treat
+	// a negative effective limit as unlimited. The campaign-aware writer
+	// already rejects this value; keep the two paths consistent.
+	if budgetWei != nil && budgetWei.Sign() < 0 {
+		return domain.Claim{}, nil, false, fmt.Errorf("invalid negative daily budget")
+	}
+
+	// Iter3494: the legacy daily-budget writer must not treat an empty
+	// accounting status set as an unlimited allowance when a cap is active.
+	if budgetWei != nil && budgetWei.Sign() > 0 && len(statuses) == 0 {
+		return domain.Claim{}, nil, false, fmt.Errorf("empty daily budget statuses")
+	}
+
+	// Iter3498: the legacy daily cap has the same fail-open risk when the
+	// selected accounting states omit the status being inserted.
+	if budgetWei != nil && budgetWei.Sign() > 0 {
+		if _, ok := seenBudgetStatuses3481[claim.Status]; !ok {
+			return domain.Claim{}, nil, false, fmt.Errorf("daily budget statuses exclude new claim status")
+		}
 	}
 
 	used, err := claimAmountWeiForToken(ctx, conn, tokenID, dayStart, dayEnd, statuses)
@@ -1093,10 +1242,18 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 		claim.AmountWei = big.NewInt(0)
 	}
 	if claim.CreatedAt.IsZero() {
-		claim.CreatedAt = time.Now().UTC()
+		// Iter3503: bind the persisted accounting timestamp to the same
+		// approval instant whose membership in [dayStart, dayEnd) was
+		// verified above. A second wall-clock read after budget evaluation
+		// could cross the end boundary and leave an approved claim uncounted.
+		claim.CreatedAt = approvalNow3486
 	}
 	if claim.UpdatedAt.IsZero() {
 		claim.UpdatedAt = claim.CreatedAt
+	}
+	// Iter3512: apply the same timeline integrity to the legacy writer.
+	if claim.UpdatedAt.Before(claim.CreatedAt) || claim.UpdatedAt.After(approvalNow3486) {
+		return domain.Claim{}, nil, false, fmt.Errorf("invalid claim update timestamp")
 	}
 
 	_, err = conn.ExecContext(ctx, `
@@ -1123,6 +1280,21 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 	)
 	if err != nil {
 		return domain.Claim{}, nil, false, err
+	}
+
+	// Iter3568: even the legacy daily-budget writer is a NEW approval, not a
+	// historical import. Persist its approval instant atomically so subsequent
+	// budget reads cannot charge an old caller-supplied CreatedAt to another day.
+	// The snapshot is intentionally minimal: do not fabricate campaign,
+	// eligibility or wallet-proof evidence absent from this legacy API.
+	var snapshotDaily3568 interface{}
+	if budgetWei != nil {
+		snapshotDaily3568 = budgetWei.String()
+	}
+	if _, err := conn.ExecContext(ctx, `INSERT INTO claim_approval_policy_snapshots_3300
+		(claim_id, campaign_id, campaign_scope, campaign_token_id, daily_budget_wei, campaign_budget_wei, approved_at)
+		VALUES (?, '', '', '', ?, NULL, ?)`, claim.ID, snapshotDaily3568, formatTime(approvalNow3486)); err != nil {
+		return domain.Claim{}, nil, false, fmt.Errorf("persist legacy daily approval time: %w", err)
 	}
 
 	if _, err := conn.ExecContext(ctx, `COMMIT`); err != nil {
@@ -1779,6 +1951,15 @@ func claimAmountWei(ctx context.Context, q claimAmountQuerier, dayStart, dayEnd 
 }
 
 func claimAmountWeiForToken(ctx context.Context, q claimAmountQuerier, tokenID string, dayStart, dayEnd time.Time, statuses []domain.ClaimStatus) (*big.Int, error) {
+	// Iter3525: the public usage API must fail closed on invalid accounting
+	// intervals. Otherwise an inverted or zero window silently reports zero
+	// consumption, which is unsafe for any caller using it as a budget guard.
+	if dayStart.IsZero() || dayEnd.IsZero() || !dayStart.Before(dayEnd) {
+		return nil, fmt.Errorf("invalid claim accounting window")
+	}
+	if err := validateUsageStatuses3528(statuses); err != nil {
+		return nil, err
+	}
 	if len(statuses) == 0 {
 		return big.NewInt(0), nil
 	}
@@ -1788,7 +1969,7 @@ func claimAmountWeiForToken(ctx context.Context, q claimAmountQuerier, tokenID s
 	args = append(args, formatBudgetBound(dayStart), formatBudgetBound(dayEnd))
 	whereToken := ""
 	if strings.TrimSpace(tokenID) != "" {
-		whereToken = " AND token_id = ?"
+		whereToken = " AND r.token_id = ?"
 		args = append(args, strings.TrimSpace(tokenID))
 	}
 	for i, status := range statuses {
@@ -1797,10 +1978,15 @@ func claimAmountWeiForToken(ctx context.Context, q claimAmountQuerier, tokenID s
 	}
 
 	rows, err := q.QueryContext(ctx, `
-		SELECT amount_wei
-		FROM requests
-		WHERE created_at >= ? AND created_at < ?`+whereToken+`
-			AND status IN (`+strings.Join(placeholders, ", ")+`)
+		SELECT r.amount_wei, typeof(r.amount_wei),
+               COALESCE(p.approved_at, r.created_at),
+               typeof(COALESCE(p.approved_at, r.created_at))
+        FROM requests AS r
+        LEFT JOIN claim_approval_policy_snapshots_3300 AS p ON p.claim_id = r.id
+        WHERE ((unixepoch(COALESCE(p.approved_at, r.created_at)) >= unixepoch(?)
+            AND unixepoch(COALESCE(p.approved_at, r.created_at)) <= unixepoch(?))
+            OR unixepoch(COALESCE(p.approved_at, r.created_at)) IS NULL)`+whereToken+`
+			AND r.status IN (`+strings.Join(placeholders, ", ")+`)
 	`, args...)
 	if err != nil {
 		return nil, err
@@ -1809,15 +1995,32 @@ func claimAmountWeiForToken(ctx context.Context, q claimAmountQuerier, tokenID s
 
 	total := big.NewInt(0)
 	for rows.Next() {
-		var amountWei string
-		if err := rows.Scan(&amountWei); err != nil {
+		var amountWei, storageClass, createdAt, timestampClass string
+		if err := rows.Scan(&amountWei, &storageClass, &createdAt, &timestampClass); err != nil {
 			return nil, err
 		}
 		amount, ok := new(big.Int).SetString(amountWei, 10)
-		if !ok {
+		if !ok || amount.Sign() < 0 || amountWei != amount.String() || storageClass != "text" {
 			return nil, fmt.Errorf("invalid stored amount wei: %s", amountWei)
 		}
-		total.Add(total, amount)
+		// Iter3565: approved claims are accounted by their immutable approval
+		// snapshot time, not caller-controlled historical CreatedAt. Legacy
+		// claims without a snapshot retain CreatedAt for compatibility.
+		// Iter3535: reject timestamps stored as BLOB/numeric even if their
+		// bytes happen to parse as RFC3339; persisted audit evidence is TEXT.
+		if timestampClass != "text" {
+			return nil, fmt.Errorf("invalid stored claim timestamp storage class: %s", timestampClass)
+		}
+		// Iter3519: RFC3339Nano strings are not lexicographically ordered when
+		// fractional precision differs. SQLite selects a coarse second range;
+		// Go enforces the exact nanosecond [start,end) boundary.
+		created, err := parseTime(createdAt)
+		if err != nil {
+			return nil, fmt.Errorf("invalid stored claim timestamp: %w", err)
+		}
+		if !created.Before(dayStart) && created.Before(dayEnd) {
+			total.Add(total, amount)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1866,8 +2069,14 @@ func scanClaim(scanner claimScanner) (domain.Claim, error) {
 	}
 
 	amount, ok := new(big.Int).SetString(amountWei, 10)
-	if !ok {
+	// Iter3531: a persisted claim is itself an accounting and payout input.
+	// Reject noncanonical or negative amounts even on direct/idempotent reads;
+	// usage aggregators already enforce the same representation.
+	if !ok || amount.Sign() < 0 || amountWei != amount.String() {
 		return domain.Claim{}, fmt.Errorf("invalid stored amount wei: %s", amountWei)
+	}
+	if !domain.IsValidClaimStatus(domain.ClaimStatus(status)) {
+		return domain.Claim{}, fmt.Errorf("invalid stored claim status: %s", status)
 	}
 
 	created, err := parseTime(createdAt)
@@ -1877,6 +2086,12 @@ func scanClaim(scanner claimScanner) (domain.Claim, error) {
 	updated, err := parseTime(updatedAt)
 	if err != nil {
 		return domain.Claim{}, err
+	}
+	// Iter3549: a claim's persisted modification time must not precede its
+	// creation time. Writers enforce this for new approvals, but historical
+	// corruption must also fail closed on direct reads and worker recovery.
+	if updated.Before(created) {
+		return domain.Claim{}, fmt.Errorf("invalid stored claim chronology for %q: updated_at before created_at", id)
 	}
 
 	var nextAttempt *time.Time
@@ -2376,6 +2591,12 @@ func (s *Store) DequeueBatch(ctx context.Context, n int) ([]domain.Claim, error)
 		}
 		if invalid {
 			chronologyRows.Close()
+			// Iter3560: distinguish recipient corruption from chronology corruption.
+			// Both fail closed before any reservation, but retaining the precise
+			// recipient error preserves operational diagnostics and regression intent.
+			if addressType != "text" || !common.IsHexAddress(address) || common.HexToAddress(address) == (common.Address{}) {
+				return nil, fmt.Errorf("invalid stored claim recipient address for %q", id)
+			}
 			return nil, fmt.Errorf("invalid queued chronology storage for claim %q", id)
 		}
 	}
@@ -5654,66 +5875,94 @@ func (s *Store) RemoveCampaignAllowlistEntry(ctx context.Context, campaignID str
 	return nil
 }
 
-func claimAmountWeiForCampaign(ctx context.Context, q claimAmountQuerier, campaignID string, statuses []domain.ClaimStatus) (*big.Int, error) {
+// validateUsageStatuses3528 applies the same status vocabulary to usage reads
+// as approval writes. Unknown or repeated statuses are not meaningful budget
+// evidence; accepting them would silently produce misleading zero usage.
+func validateUsageStatuses3528(statuses []domain.ClaimStatus) error {
+	seen := make(map[domain.ClaimStatus]struct{}, len(statuses))
+	for _, status := range statuses {
+		if !domain.IsValidClaimStatus(status) {
+			return fmt.Errorf("invalid usage status %q", status)
+		}
+		if _, ok := seen[status]; ok {
+			return fmt.Errorf("duplicate usage status %q", status)
+		}
+		seen[status] = struct{}{}
+	}
+	return nil
+}
+
+// campaignUsageRows3541 validates every persisted status before applying the
+// requested accounting filter. Filtering in SQL first could silently omit an
+// unknown status from a campaign's budget evidence (fail-open accounting).
+// Both approval and the public usage API share this exact interpretation.
+func campaignUsageRows3541(ctx context.Context, q claimAmountQuerier, campaignID string, statuses []domain.ClaimStatus) (*big.Int, int, error) {
+	if err := validateUsageStatuses3528(statuses); err != nil {
+		return nil, 0, err
+	}
 	used := big.NewInt(0)
-	if campaignID == "" || len(statuses) == 0 {
-		return used, nil
+	campaignID = strings.TrimSpace(campaignID)
+	if campaignID == "" {
+		return used, 0, nil
 	}
-	placeholders := make([]string, 0, len(statuses))
-	args := []any{campaignID}
+	// Iter3601: an empty accounting filter means zero selected claims, not
+	// permission to ignore corrupted persisted campaign evidence. Inspect
+	// every row before returning a zero total, including when no statuses
+	// were requested. The writer and public reader share this guard.
+
+	selected := make(map[domain.ClaimStatus]struct{}, len(statuses))
 	for _, st := range statuses {
-		placeholders = append(placeholders, "?")
-		args = append(args, string(st))
+		selected[st] = struct{}{}
 	}
-	rows, err := q.QueryContext(ctx, `SELECT amount_wei FROM requests WHERE campaign_id = ? AND status IN (`+strings.Join(placeholders, ",")+`)`, args...)
+	rows, err := q.QueryContext(ctx, `SELECT amount_wei, typeof(amount_wei), status, typeof(status) FROM requests WHERE campaign_id = ?`, campaignID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
+	count := 0
 	for rows.Next() {
-		var raw string
-		if err := rows.Scan(&raw); err != nil {
-			return nil, err
+		var raw, amountClass, statusRaw, statusClass string
+		if err := rows.Scan(&raw, &amountClass, &statusRaw, &statusClass); err != nil {
+			return nil, 0, err
 		}
+		status := domain.ClaimStatus(statusRaw)
+		if statusClass != "text" || !domain.IsValidClaimStatus(status) {
+			return nil, 0, fmt.Errorf("invalid persisted campaign claim status %q", statusRaw)
+		}
+		// Iter3545: validate every persisted amount before filtering statuses.
+		// An excluded row with corrupt accounting evidence must not be hidden
+		// from the shared campaign approval and usage readers.
 		v, ok := new(big.Int).SetString(raw, 10)
-		if !ok {
-			return nil, fmt.Errorf("invalid campaign amount wei: %s", raw)
+		if !ok || v.Sign() < 0 || raw != v.String() || amountClass != "text" {
+			return nil, 0, fmt.Errorf("invalid campaign amount wei: %s", raw)
+		}
+		if _, ok := selected[status]; !ok {
+			continue
 		}
 		used.Add(used, v)
+		count++
 	}
-	return used, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return used, count, nil
+}
+
+func claimAmountWeiForCampaign(ctx context.Context, q claimAmountQuerier, campaignID string, statuses []domain.ClaimStatus) (*big.Int, error) {
+	used, _, err := campaignUsageRows3541(ctx, q, campaignID, statuses)
+	return used, err
 }
 
 func (s *Store) CampaignUsage(ctx context.Context, campaignID string, statuses []domain.ClaimStatus) (domain.CampaignUsage, error) {
 	campaignID = strings.TrimSpace(campaignID)
 	usage := domain.CampaignUsage{CampaignID: campaignID, UsedWei: big.NewInt(0)}
-	if campaignID == "" || len(statuses) == 0 {
-		return usage, nil
-	}
-	placeholders := make([]string, 0, len(statuses))
-	args := []any{campaignID}
-	for _, st := range statuses {
-		placeholders = append(placeholders, "?")
-		args = append(args, string(st))
-	}
-	rows, err := s.db.QueryContext(ctx, `SELECT amount_wei FROM requests WHERE campaign_id = ? AND status IN (`+strings.Join(placeholders, ",")+`)`, args...)
+	used, count, err := campaignUsageRows3541(ctx, s.db, campaignID, statuses)
 	if err != nil {
 		return usage, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var raw string
-		if err := rows.Scan(&raw); err != nil {
-			return usage, err
-		}
-		v, ok := new(big.Int).SetString(raw, 10)
-		if !ok {
-			return usage, fmt.Errorf("invalid campaign amount wei: %s", raw)
-		}
-		usage.ClaimCount++
-		usage.UsedWei.Add(usage.UsedWei, v)
-	}
-	return usage, rows.Err()
+	usage.UsedWei = used
+	usage.ClaimCount = int64(count)
+	return usage, nil
 }
 
 type campaignScanner interface{ Scan(dest ...any) error }
@@ -5757,16 +6006,31 @@ func scanCampaign(scanner campaignScanner) (domain.Campaign, error) {
 		}
 		ends = &t
 	}
+	// Iter3552: direct campaign readers must not expose corrupted eligibility
+	// or inverted campaign windows as legitimate distribution policy.
+	// Disabled legacy campaigns may retain an inverted schedule for repair;
+	// an enabled campaign must never expose one as an active policy.
+	if !domain.IsValidCampaignScope(domain.CampaignScope(scope)) ||
+		(enabled == 1 && starts != nil && ends != nil && !starts.Before(*ends)) {
+		return domain.Campaign{}, fmt.Errorf("invalid persisted campaign eligibility or window for %q", id)
+	}
 	var b *big.Int
 	if strings.TrimSpace(budget) != "" {
 		v, ok := new(big.Int).SetString(budget, 10)
-		if !ok {
+		// Iter3532: never expose a corrupted campaign limit as valid policy.
+		// This reader must agree with the approval-time budget validation.
+		if !ok || v.Sign() < 0 || budget != v.String() {
 			return domain.Campaign{}, fmt.Errorf("invalid campaign budget wei: %s", budget)
 		}
 		b = v
 	}
 	campaign := domain.Campaign{ID: id, Name: name, TokenID: tokenID, Scope: domain.CampaignScope(scope), BudgetWei: b, Enabled: enabled != 0, StartsAt: starts, EndsAt: ends, CreatedAt: created, UpdatedAt: updated}
-	if common.IsHexAddress(ownerAddress) {
+	// Iter3602: a malformed nonempty owner must not be silently normalized
+	// to the zero address. Empty owner is retained for legacy campaigns.
+	if ownerAddress != "" {
+		if !common.IsHexAddress(ownerAddress) {
+			return domain.Campaign{}, fmt.Errorf("invalid persisted campaign owner address for %q", id)
+		}
 		campaign.OwnerAddress = common.HexToAddress(ownerAddress)
 	}
 	return campaign, nil
@@ -5796,7 +6060,9 @@ func scanInvitationCode(scanner campaignScanner) (domain.InvitationCode, error) 
 	if err != nil {
 		return domain.InvitationCode{}, err
 	}
-	if created.After(updated) {
+	// Iter3556: a zero timestamp is not valid lifecycle evidence even when
+	// its chronological ordering is otherwise consistent.
+	if created.IsZero() || updated.IsZero() || created.After(updated) {
 		return domain.InvitationCode{}, errors.New("invalid persisted invitation chronology")
 	}
 	c.Enabled = enabled != 0

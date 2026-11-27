@@ -26,7 +26,7 @@ func TestClaimChronology1802NanosecondOrdering(t *testing.T) {
 		if _, err := s.CreateClaim(ctx, claim); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at=? WHERE id=?`, tc.created, tc.id); err != nil {
+		if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at=?, updated_at=? WHERE id=?`, tc.created, tc.created, tc.id); err != nil {
 			t.Fatal(err)
 		}
 	}

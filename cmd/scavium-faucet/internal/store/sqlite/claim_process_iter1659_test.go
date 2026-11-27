@@ -32,10 +32,10 @@ func TestIter1659ClaimProcessHelper(t *testing.T) {
 	claim := testClaim(id)
 	claim.AmountWei = big.NewInt(7)
 	if os.Getenv("SCAVIUM_ITER1659_BUDGET") == "1" {
-		start := time.Unix(1800000000, 0).UTC()
+		start := time.Now().UTC().Truncate(24 * time.Hour)
 		claim.CreatedAt = start.Add(time.Minute)
 		claim.UpdatedAt = claim.CreatedAt
-		saved, _, exceeded, err := s.CreateClaimWithIdempotencyAndDailyBudget(context.Background(), claim, key, start, start.Add(time.Hour), big.NewInt(7), []domain.ClaimStatus{claim.Status})
+		saved, _, exceeded, err := s.CreateClaimWithIdempotencyAndDailyBudget(context.Background(), claim, key, start, start.Add(24*time.Hour), big.NewInt(7), []domain.ClaimStatus{claim.Status})
 		if err != nil {
 			t.Fatal(err)
 		}

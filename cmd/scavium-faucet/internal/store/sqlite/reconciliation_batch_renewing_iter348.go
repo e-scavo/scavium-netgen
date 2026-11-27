@@ -197,6 +197,21 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 			err = fmt.Errorf("renewing reconciliation lease lost after final inventory recheck: %w", fenceErr)
 		}
 	}
+	// Iter3439: the last SQLite authority read can complete immediately before
+	// the published expiry. Validate the completion boundary while the
+	// heartbeat is still active, and reject a broken renewal history even if
+	// the last SQL read happened to observe the same lease generation.
+	if err == nil {
+		tokenMu.RLock()
+		continuousAtReturn := continuous
+		finalToken := *token
+		tokenMu.RUnlock()
+		if !continuousAtReturn {
+			err = errors.New("renewing reconciliation uninterrupted lease authority lost at completion")
+		} else if completionErr := validateFenceReadCompletion2415(runCtx, finalToken, time.Now().UTC()); completionErr != nil {
+			err = fmt.Errorf("renewing reconciliation authority lost at completion: %w", completionErr)
+		}
+	}
 	// Iter381: stop heartbeat and join it before releasing the lease.
 	// A renewal must never race a release and silently revive ownership.
 	stop()
@@ -208,6 +223,22 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 	// concurrently with its last database operation.
 	if heartbeatErr != nil {
 		err = errors.Join(err, heartbeatErr)
+	}
+	// Iter3441: joining the heartbeat is a second completion boundary. The
+	// worker may have published a discontinuity or the lease may have expired
+	// between the last in-flight check and shutdown. Observe the final token
+	// under the same mutex used by renewal publication. Do not use runCtx here:
+	// it was intentionally cancelled to stop the heartbeat.
+	if err == nil {
+		tokenMu.RLock()
+		joinedContinuous := continuous
+		joinedToken := *token
+		tokenMu.RUnlock()
+		if !joinedContinuous {
+			err = errors.New("renewing reconciliation uninterrupted lease authority lost at heartbeat shutdown")
+		} else if completionErr := validateFenceReadCompletion2415(ctx, joinedToken, time.Now().UTC()); completionErr != nil {
+			err = fmt.Errorf("renewing reconciliation authority lost at heartbeat shutdown: %w", completionErr)
+		}
 	}
 	releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	// Iter1858: cleanup likewise delegates its single bounded retry budget

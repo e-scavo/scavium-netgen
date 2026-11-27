@@ -58,6 +58,7 @@ func TestApproval3426EligibilityEvidenceIntegrity(t *testing.T) {
 	tests := []struct{ name, column, value string }{
 		{"unknown branch", "eligibility_branch_3304", "rogue"},
 		{"scope mismatch", "campaign_scope", "invite"},
+		{"spurious invitation redemption", "invitation_redeemed_3313", "1"},
 		{"token mismatch", "campaign_token_id", "other-token"},
 		{"approval before start", "campaign_starts_at_3304", formatTime(now.Add(time.Minute))},
 		{"approval after end", "campaign_ends_at_3304", formatTime(now.Add(-time.Minute))},
