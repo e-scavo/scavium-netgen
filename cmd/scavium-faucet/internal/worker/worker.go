@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -362,7 +364,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			if cancelErr := ctx.Err(); cancelErr != nil && !errors.Is(err, cancelErr) {
 				failures = append(failures, cancelErr)
 			}
-			protected := signedReservationIDs2638(claims)
+			protected := signedReservationIDsAt3141(claims, time.Now())
 			seen := make(map[string]struct{}, len(claims))
 			for _, reserved := range claims {
 				if _, duplicate := seen[reserved.ID]; duplicate {
@@ -444,7 +446,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			// its response. Releasing the same ID twice may make a successful
 			// cleanup appear to have failed (or race a new reservation).
 			// Deduplicate cleanup by durable identity, not by list position.
-			protected := signedReservationIDs2638(claims)
+			protected := signedReservationIDsAt3141(claims, time.Now())
 			seen := make(map[string]struct{}, len(claims))
 			for _, reserved := range claims {
 				if _, duplicate := seen[reserved.ID]; duplicate {
@@ -564,6 +566,22 @@ func (w *Worker) processBatch(ctx context.Context) error {
 					w.metrics.IncWorkerBatchFailed()
 				}
 				return joinWorkerCancellation1934(ctx, fmt.Errorf("confirmed signed recovery after reservation for claim %s: %w", claim.ID, err))
+			}
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+		}
+		// Impl26/3110: dequeue is a durable state mutation and can overlap
+		// another process changing the canonical chain evidence. The earlier
+		// read-only audit cannot authorize Send after reservation. Repeat the
+		// audit at the last safe pre-broadcast boundary; on error preserve the
+		// sending reservation for reconciliation, never release/requeue it.
+		if w.canonicalAuditConfigured {
+			if err := w.canonicalAudit(ctx); err != nil {
+				if w.metrics != nil {
+					w.metrics.IncWorkerBatchFailed()
+				}
+				return joinWorkerCancellation1934(ctx, fmt.Errorf("canonical audit after reservation for claim %s: %w", claim.ID, err))
 			}
 			if err := ctx.Err(); err != nil {
 				return err
@@ -789,6 +807,31 @@ func validateSenderPayoutEvidence2557(claim domain.Claim, tx domain.Transaction)
 	if (!tx.CreatedAt.IsZero() && tx.CreatedAt.After(now)) || (!tx.UpdatedAt.IsZero() && tx.UpdatedAt.After(now)) {
 		return errors.New("sender transaction timestamps in future")
 	}
+	// Impl26/3150: submission evidence cannot predate the durable claim it
+	// supposedly paid. Both timestamps must be present to compare: hash-only
+	// legacy adapters and claims with missing historical timestamps remain
+	// compatible. A contradictory post-broadcast result must never be ACKed
+	// or Failed/requeued, because the network outcome is already uncertain.
+	if !claim.CreatedAt.IsZero() && !tx.CreatedAt.IsZero() && tx.CreatedAt.Before(claim.CreatedAt) {
+		return errors.New("sender transaction predates durable claim creation")
+	}
+	// Impl26/3155: the durable reservation is the authorization boundary,
+	// not merely the original intake timestamp. A transaction supposedly
+	// submitted before the latest durable reservation mutation cannot be
+	// causally attributed to this lease. Preserve it for reconciliation;
+	// post-broadcast ambiguity must never trigger Fail or a second payout.
+	// Missing historical timestamps remain compatible with legacy adapters.
+	if !claim.UpdatedAt.IsZero() && !tx.CreatedAt.IsZero() && tx.CreatedAt.Before(claim.UpdatedAt) {
+		return errors.New("sender transaction predates durable reservation update")
+	}
+	// Impl26/3176: the durable retry gate is an authorization boundary as
+	// well as a scheduler. An adapter may return a transaction timestamp
+	// predating the claim's permitted next attempt even when it postdates
+	// UpdatedAt. Never ACK that contradictory post-broadcast evidence;
+	// preserve sending for reconciliation, not a second payout.
+	if claim.NextAttemptAt != nil && !tx.CreatedAt.IsZero() && tx.CreatedAt.Before(*claim.NextAttemptAt) {
+		return errors.New("sender transaction predates durable retry eligibility")
+	}
 	if tx.To != (common.Address{}) && tx.To != claim.Address {
 		return errors.New("recipient differs from reserved claim")
 	}
@@ -799,6 +842,17 @@ func validateSenderPayoutEvidence2557(claim domain.Claim, tx domain.Transaction)
 		!(tx.TokenType == domain.TokenTypeNative && claim.TokenType == "") {
 		return errors.New("token type differs from reserved claim")
 	}
+	// Impl26/3190: token ID or symbol also explicitly identifies ERC20
+	// evidence even if the adapter omitted TokenType. Such partial evidence
+	// cannot authorize ACK without binding the durable contract.
+	// Impl26/3186: an explicit ERC20 sender identity must bind the actual
+	// contract, not just the token type. Hash-only legacy senders omit all
+	// token metadata and remain compatible; an explicit ERC20 declaration
+	// without a contract is ambiguous after broadcast and cannot be ACKed.
+	if claim.TokenType == domain.TokenTypeERC20 && tx.TokenAddress == (common.Address{}) &&
+		(tx.TokenType == domain.TokenTypeERC20 || tx.TokenID != "" || tx.TokenSymbol != "") {
+		return errors.New("explicit ERC20 sender identity missing contract address")
+	}
 	if tx.TokenAddress != (common.Address{}) && tx.TokenAddress != claim.TokenAddress {
 		return errors.New("token address differs from reserved claim")
 	}
@@ -808,7 +862,17 @@ func validateSenderPayoutEvidence2557(claim domain.Claim, tx domain.Transaction)
 	if tx.TokenSymbol != "" && tx.TokenSymbol != claim.TokenSymbol {
 		return errors.New("token symbol differs from reserved claim")
 	}
-	if tx.TokenDecimals != 0 && tx.TokenDecimals != claim.TokenDecimals {
+	// Impl26/3162: zero decimals is a real ERC20 value, not always an
+	// omitted legacy field. Once the sender explicitly supplies ERC20 token
+	// identity, compare decimals even when they are zero. Hash-only legacy
+	// adapters still omit token identity and remain compatible.
+	// Impl26/3166: some sender adapters identify ERC20 via contract/token
+	// metadata while leaving TokenType empty. Such evidence is not hash-only:
+	// an explicit token contract, ID or symbol makes zero decimals meaningful.
+	// Never ACK a different precision merely because TokenType was omitted.
+	if (tx.TokenDecimals != 0 || tx.TokenType == domain.TokenTypeERC20 ||
+		(claim.TokenType == domain.TokenTypeERC20 &&
+			(tx.TokenAddress != (common.Address{}) || tx.TokenID != "" || tx.TokenSymbol != ""))) && tx.TokenDecimals != claim.TokenDecimals {
 		return errors.New("token decimals differ from reserved claim")
 	}
 	return nil
@@ -819,10 +883,17 @@ func validateSenderPayoutEvidence2557(claim domain.Claim, tx domain.Transaction)
 // snapshots (unsent first, signed second). The signed snapshot wins regardless
 // of order: releasing the first copy could reopen an already-broadcast payout.
 func signedReservationIDs2638(claims []domain.Claim) map[string]struct{} {
+	return signedReservationIDsAt3141(claims, time.Now())
+}
+
+// signedReservationIDsAt3141 uses the same time reference for every member
+// of a malformed adapter response. A retry deadline cannot make one copy
+// eligible and another ineligible during the same cleanup decision.
+func signedReservationIDsAt3141(claims []domain.Claim, now time.Time) map[string]struct{} {
 	protected := make(map[string]struct{})
 	first := make(map[string]domain.Claim, len(claims))
 	for _, claim := range claims {
-		if claim.Transaction != nil || !validUnsentReservation2652(claim) {
+		if claim.Transaction != nil || !validUnsentReservationAt3140(claim, now) {
 			// Iter2651: an invalid lifecycle anywhere in a malformed batch
 			// protects every snapshot of this durable ID from release.
 			protected[claim.ID] = struct{}{}
@@ -832,7 +903,21 @@ func signedReservationIDs2638(claims []domain.Claim) map[string]struct{} {
 			// identities under one durable ID is not evidence of an unsent
 			// lease. Preserve it for operator reconciliation, regardless of
 			// response order; never release based on the first snapshot.
+			// Impl26/3115: a durable claim ID also binds its campaign and
+			// invitation provenance. Conflicting snapshots of these fields
+			// cannot justify releasing a lease, even when payout economics
+			// happen to match. An adapter may have mixed two persisted rows.
 			if previous.Address != claim.Address || previous.TokenID != claim.TokenID ||
+				previous.CampaignID != claim.CampaignID || previous.InvitationCode != claim.InvitationCode ||
+				// Impl26/3118: retry scheduling and creation identity are durable
+				// reservation metadata. Divergent copies can represent different
+				// revisions of the same lease, not an unsent release authorization.
+				previous.RetryCount != claim.RetryCount || previous.Reason != claim.Reason ||
+				!equalOptionalTime3118(previous.NextAttemptAt, claim.NextAttemptAt) ||
+				!previous.CreatedAt.Equal(claim.CreatedAt) ||
+				// Impl26/3122: updated-at is the persisted revision boundary. Two
+				// snapshots with different revisions cannot authorize lease release.
+				!previous.UpdatedAt.Equal(claim.UpdatedAt) ||
 				previous.TokenSymbol != claim.TokenSymbol || previous.Status != claim.Status ||
 				previous.TokenType != claim.TokenType || previous.TokenAddress != claim.TokenAddress ||
 				previous.TokenDecimals != claim.TokenDecimals ||
@@ -847,6 +932,15 @@ func signedReservationIDs2638(claims []domain.Claim) map[string]struct{} {
 	return protected
 }
 
+// equalOptionalTime3118 treats two absent retry timestamps as equal, while
+// requiring the same instant when both snapshots carry a scheduling deadline.
+func equalOptionalTime3118(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Equal(*b)
+}
+
 // validUnsentReservation2652 is deliberately stricter than merely observing
 // queued/sending. Malformed queue responses are untrusted snapshots: an absent
 // recipient, impossible amount or unsupported token identity is not proof of
@@ -854,8 +948,49 @@ func signedReservationIDs2638(claims []domain.Claim) map[string]struct{} {
 // cancellation races with reservation. The durable store/operator must decide
 // whether the identity is safe to recycle after reconciling the journal.
 func validUnsentReservation2652(claim domain.Claim) bool {
+	return validUnsentReservationAt3140(claim, time.Now())
+}
+
+// validUnsentReservationAt3140 evaluates every temporal constraint against one
+// instant. A single adapter snapshot must not change from invalid to valid
+// halfway through its validation merely because the clock crosses a retry
+// deadline; callers make one fail-closed decision for that snapshot.
+func validUnsentReservationAt3140(claim domain.Claim, now time.Time) bool {
 	if !isActiveReservation2650(claim.Status) || claim.ID == "" || strings.TrimSpace(claim.ID) != claim.ID ||
+		// Impl26/3146: control characters are not durable claim identities. They
+		// can split audit/log records and make reconciliation ambiguous. Preserve
+		// the lease instead of sending or automatically releasing it.
+		// Impl26/3173: invalid UTF-8 and Unicode line/paragraph separators can
+		// create ambiguous durable identities or split audit records without
+		// being classified as Cc/Cf. Do not send or release these leases.
+		!utf8.ValidString(claim.ID) ||
+		strings.IndexFunc(claim.ID, func(r rune) bool {
+			return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Zl, r) || unicode.Is(unicode.Zp, r)
+		}) >= 0 ||
 		claim.Address == (common.Address{}) || claim.AmountWei == nil ||
+		// Impl26/3120: a negative durable retry count cannot be a valid
+		// queued/sending lease; preserve it for reconciliation, never send or release.
+		claim.RetryCount < 0 ||
+		// Impl26/3132: an adapter snapshot dated in the future is not a
+		// trustworthy durable reservation. As with the sender ACK timestamps,
+		// do not authorize a payout or automatic lease release from it. Legacy
+		// zero-valued timestamps remain accepted.
+		(!claim.CreatedAt.IsZero() && claim.CreatedAt.After(now)) ||
+		(!claim.UpdatedAt.IsZero() && claim.UpdatedAt.After(now)) ||
+		// Impl26/3129: a scheduled retry is not yet eligible for broadcast.
+		// A broken queue adapter must not bypass its durable retry deadline;
+		// preserve the lease for reconciliation rather than requeueing it.
+		(claim.NextAttemptAt != nil && claim.NextAttemptAt.After(now)) ||
+		// Impl26/3136: a retry deadline cannot precede the durable claim
+		// creation instant. This is inconsistent adapter metadata and must
+		// not authorize Send or automatic release. Missing legacy creation
+		// timestamps remain supported.
+		(claim.NextAttemptAt != nil && !claim.CreatedAt.IsZero() && claim.NextAttemptAt.Before(claim.CreatedAt)) ||
+		// Impl26/3125: a durable revision cannot precede its creation. Such a
+		// snapshot may be stale/corrupt; neither broadcast nor lease release
+		// is safe without reconciling the persisted record. Legacy records
+		// with absent timestamps remain compatible.
+		(!claim.CreatedAt.IsZero() && !claim.UpdatedAt.IsZero() && claim.UpdatedAt.Before(claim.CreatedAt)) ||
 		claim.AmountWei.Sign() <= 0 || claim.AmountWei.BitLen() > 256 ||
 		(claim.TokenType != "" && claim.TokenType != domain.TokenTypeNative && claim.TokenType != domain.TokenTypeERC20) {
 		return false

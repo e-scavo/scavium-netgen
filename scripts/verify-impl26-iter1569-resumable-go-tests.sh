@@ -20,33 +20,14 @@ fi
 # Keep verified per-package evidence for resumption, but revoke global PASS now.
 rm -f "$logdir/full.jsonl"
 # Go toolchain identity is part of the evidence, not merely the source tree.
+# Impl26/3046: reuse the strict full-acceptance source inventory. The previous
+# resumable digest used Path.is_file()/read_bytes(), which followed symlinks and
+# did not reject nonregular entries. Reusing the canonical fingerprint also
+# binds cached package evidence to the package inventory and Go environment.
 snapshot_digest() {
-go_identity=$(go version)
-# Build/test flags change behavior even with identical source and toolchain.
-# Do not reuse evidence across different Go environments.
-go_environment=$(go env GOOS GOARCH GOFLAGS CGO_ENABLED GOEXPERIMENT GOTOOLCHAIN GOWORK GOENV GODEBUG CGO_CFLAGS CGO_CPPFLAGS CGO_CXXFLAGS CGO_LDFLAGS)
-
-# Cached PASS evidence belongs to exactly one source snapshot. Any Go source,
-# module or test fixture change invalidates all cached package results.
-local source_digest
-source_digest=$(python3 - <<'PYDIGEST'
-import hashlib
-from pathlib import Path
-root = Path('.')
-files = sorted(p for p in root.rglob('*') if p.is_file() and
-               (p.suffix in ('.go', '.sql', '.json', '.yaml', '.yml', '.toml', '.txt', '.html', '.tmpl', '.tpl', '.xml', '.csv', '.pem', '.graphql', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.css', '.template', '.wasm', '.bin', '.dat') or
-                p.name in ('go.mod', 'go.sum', 'Makefile') or
-                (p.parts[0] == 'scripts' and p.suffix in ('.sh', '.py'))) and
-               not any(part.startswith('.') for part in p.parts))
-h = hashlib.sha256()
-for p in files:
-    h.update(str(p).encode()); h.update(b'\0'); h.update(p.read_bytes()); h.update(b'\0')
-print(h.hexdigest())
-PYDIGEST
-)
-source_digest=$(printf '%s\n%s\n%s\n' "$source_digest" "$go_identity" "$go_environment" | sha256sum | cut -d' ' -f1)
-printf '%s\n' "$source_digest"
+  python3 scripts/verify-impl26-iter1580-acceptance-snapshot.py
 }
+
 source_digest=$(snapshot_digest)
 if [ "$(cat "$logdir/source.sha256" 2>/dev/null || :)" != "$source_digest" ]; then
   rm -f "$logdir/packages/"*.jsonl "$logdir/full.jsonl"

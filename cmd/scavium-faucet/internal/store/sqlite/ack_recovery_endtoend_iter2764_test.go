@@ -9,8 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Iter2764: a resolved journal timestamp must be meaningful, not merely TEXT.
@@ -40,7 +41,7 @@ func TestAck2764EmptyResolutionCannotProveLostReply(t *testing.T) {
 			t.Fatalf("invalid timestamp %q accepted: %v %v", bad, ok, e)
 		}
 	}
-	if _, err = s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at='2026-01-01T00:00:00Z' WHERE claim_id=?`, id); err != nil {
+	if _, err = s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=prepared_at WHERE claim_id=?`, id); err != nil {
 		t.Fatal(err)
 	}
 	if ok, e := s.InspectDurableAck2749(ctx, id, hash); e != nil || !ok {

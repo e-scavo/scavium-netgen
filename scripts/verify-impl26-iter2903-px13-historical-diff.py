@@ -6,7 +6,9 @@ A recent cumulative implementation delta is NOT a valid historical witness.
 """
 import argparse
 import hashlib
+import os
 import json
+import stat
 from pathlib import Path
 import sys
 import zipfile
@@ -17,24 +19,57 @@ RUNTIME_FILES = ('go.mod', 'go.sum', 'Makefile', 'Dockerfile')
 
 def snapshot(path):
     result = {}
+    if path.is_symlink():
+        raise ValueError('snapshot root symlink forbidden: ' + str(path))
     if path.is_dir():
         for file in path.rglob('*'):
+            if not file.is_file() and not file.is_dir() and not file.is_symlink():
+                raise ValueError('snapshot nonregular entry: ' + str(file.relative_to(path)))
+            if file.is_symlink():
+                raise ValueError('snapshot symlink forbidden: ' + str(file.relative_to(path)))
             if file.is_file():
                 rel = file.relative_to(path).as_posix()
                 if rel.startswith('scavium-netgen/'):
                     rel = rel[len('scavium-netgen/'):]
                 if rel in result:
                     raise ValueError('duplicate path: ' + rel)
-                result[rel] = hashlib.sha256(file.read_bytes()).hexdigest()
+                # A source file replaced by a symlink during inventory must not
+                # be dereferenced: historical comparisons are evidence gates.
+                fd = os.open(file, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+                try:
+                    if not stat.S_ISREG(os.fstat(fd).st_mode):
+                        raise ValueError('snapshot nonregular file: ' + rel)
+                    h = hashlib.sha256()
+                    with os.fdopen(fd, 'rb', closefd=False) as stream:
+                        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                            h.update(chunk)
+                    result[rel] = h.hexdigest()
+                finally:
+                    os.close(fd)
     elif path.is_file() and zipfile.is_zipfile(path):
         with zipfile.ZipFile(path) as archive:
             for item in archive.infolist():
+                mode = item.external_attr >> 16
+                if stat.S_ISLNK(mode):
+                    raise ValueError('snapshot ZIP symlink forbidden: ' + item.filename)
+                # Directory entries can also hide ambiguous or unsafe names.
+                raw = item.filename[:-1] if item.is_dir() else item.filename
+                if ('\\' in raw or raw.startswith('/') or
+                        any(part in ('', '.', '..') for part in raw.split('/')) or
+                        not raw):
+                    raise ValueError('unsafe ZIP path: ' + item.filename)
                 if item.is_dir():
+                    if stat.S_IFMT(mode) and not stat.S_ISDIR(mode):
+                        raise ValueError('ZIP directory with invalid mode: ' + item.filename)
                     continue
+                if stat.S_IFMT(mode) and not stat.S_ISREG(mode):
+                    raise ValueError('snapshot ZIP nonregular entry: ' + item.filename)
                 rel = item.filename
                 if rel.startswith('scavium-netgen/'):
                     rel = rel[len('scavium-netgen/'):]
-                if rel.startswith('/') or '..' in Path(rel).parts or not rel:
+                if ('\\' in rel or rel.startswith('/') or
+                        any(part in ('', '.', '..') for part in rel.split('/')) or
+                        not rel):
                     raise ValueError('unsafe path: ' + rel)
                 if rel in result:
                     raise ValueError('duplicate path: ' + rel)
@@ -42,7 +77,11 @@ def snapshot(path):
     else:
         raise ValueError('snapshot missing or unsupported: ' + str(path))
     if not result or not any(k.startswith('cmd/') for k in result):
-        raise ValueError('snapshot must be a complete source tree with cmd/; incremental-only ZIP is insufficient')
+        raise ValueError('snapshot must contain cmd/; incremental-only ZIP is insufficient')
+    # A minimal cmd/ fixture is not evidence of an entire historical repository.
+    # Require its module manifest and core build inventory before comparison.
+    if 'go.mod' not in result or 'go.sum' not in result:
+        raise ValueError('historical snapshot missing Go module inventory')
     return result
 
 

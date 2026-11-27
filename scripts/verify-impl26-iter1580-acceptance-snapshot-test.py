@@ -39,4 +39,30 @@ with tempfile.TemporaryDirectory() as td:
     (root / '.git').mkdir()
     (root / '.git' / 'noise.go').write_text('irrelevant\n')
     assert changed == snap(), 'ignored metadata changed snapshot'
+    # 3025: a linked source, even a dangling link, is not a stable snapshot.
+    (root / 'cmd' / 'linked.go').symlink_to(root / 'cmd' / 'a.go')
+    try:
+        snap()
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('source symlink accepted')
+    (root / 'cmd' / 'linked.go').unlink()
+    (root / 'cmd' / 'dangling.go').symlink_to(root / 'missing.go')
+    try:
+        snap()
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('dangling source symlink accepted')
+    (root / 'cmd' / 'dangling.go').unlink()
+    (root / 'cmd' / 'linked-dir').symlink_to(root / 'scripts', target_is_directory=True)
+    try:
+        snap()
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('source directory symlink accepted')
+    (root / 'cmd' / 'linked-dir').unlink()
+    assert changed == snap(), 'symlink rejection altered fingerprint' 
 print('PASS: acceptance snapshot adversarial cases')

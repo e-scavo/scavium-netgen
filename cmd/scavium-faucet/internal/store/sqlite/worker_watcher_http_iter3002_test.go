@@ -10,12 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/rpc"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/worker"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/rpc"
 )
 
 type fullRPC3002 struct {
@@ -83,9 +84,9 @@ func TestFullCycle3002WorkerJournalAckWatcherReorgRestart(t *testing.T) {
 	if e := <-done; e != nil && !errors.Is(e, context.Canceled) && !strings.Contains(e.Error(), "context canceled") {
 		t.Fatalf("worker stop: %v", e)
 	}
-	svc.mu.Lock()
+	svc.rpc2983.mu.Lock()
 	hash, calls := svc.hash, svc.calls
-	svc.mu.Unlock()
+	svc.rpc2983.mu.Unlock()
 	if calls != 1 || hash == (common.Hash{}) {
 		t.Fatalf("broadcast calls=%d hash=%s", calls, hash)
 	}
@@ -93,7 +94,9 @@ func TestFullCycle3002WorkerJournalAckWatcherReorgRestart(t *testing.T) {
 	if err != nil || !ack {
 		t.Fatalf("ACK=%v err=%v", ack, err)
 	}
+	svc.watcherRPC2999.mu.Lock()
 	svc.receipt = &types.Receipt{Type: types.LegacyTxType, Status: types.ReceiptStatusSuccessful, TxHash: hash, BlockHash: header.Hash(), BlockNumber: big.NewInt(100), GasUsed: 21000, CumulativeGasUsed: 21000, Logs: []*types.Log{}}
+	svc.watcherRPC2999.mu.Unlock()
 	cfg := chain.DefaultWatcherConfig()
 	cfg.PollInterval = 10 * time.Millisecond
 	cfg.StuckTimeout = time.Hour
@@ -113,8 +116,10 @@ func TestFullCycle3002WorkerJournalAckWatcherReorgRestart(t *testing.T) {
 		}
 	}
 	check(s, domain.ClaimStatusSent)
+	svc.watcherRPC2999.mu.Lock()
 	svc.reorg = false
 	svc.outage = true
+	svc.watcherRPC2999.mu.Unlock()
 	if e := poll(s); e == nil {
 		t.Fatal("RPC outage silently accepted")
 	}
@@ -140,7 +145,29 @@ func TestFullCycle3002WorkerJournalAckWatcherReorgRestart(t *testing.T) {
 	if e != nil || !ack {
 		t.Fatalf("reopened ACK=%v err=%v", ack, e)
 	}
+	// Iter3209: restart the payout worker against the same durable journal.
+	// The already-ACKed claim must not be broadcast a second time while the
+	// watcher has yet to establish finality after a transient RPC outage.
+	restartedSender := chain.NewEthSender(client, signer, 31337, chain.GasPolicy{})
+	restartedSender.SetJournal(reopened)
+	restartedSender.RequireDurableLiveSafety()
+	restartedWorker := worker.New(reopened, restartedSender, wc, nil)
+	restartCtx, stopRestart := context.WithTimeout(ctx, 70*time.Millisecond)
+	restartErr := restartedWorker.Run(restartCtx)
+	stopRestart()
+	if restartErr != nil && !errors.Is(restartErr, context.DeadlineExceeded) && !errors.Is(restartErr, context.Canceled) {
+		t.Fatalf("restarted payout worker: %v", restartErr)
+	}
+	svc.rpc2983.mu.Lock()
+	restartCalls := svc.calls
+	svc.rpc2983.mu.Unlock()
+	if restartCalls != 1 {
+		t.Fatalf("restarted worker repeated a durable payout: %d broadcasts", restartCalls)
+	}
+	check(reopened, domain.ClaimStatusSent)
+	svc.watcherRPC2999.mu.Lock()
 	svc.outage = false
+	svc.watcherRPC2999.mu.Unlock()
 	if e = poll(reopened); e != nil && !errors.Is(e, context.DeadlineExceeded) {
 		t.Fatal(e)
 	}
@@ -150,9 +177,9 @@ func TestFullCycle3002WorkerJournalAckWatcherReorgRestart(t *testing.T) {
 		t.Fatal(e)
 	}
 	check(reopened, domain.ClaimStatusConfirmed)
-	svc.mu.Lock()
+	svc.rpc2983.mu.Lock()
 	calls = svc.calls
-	svc.mu.Unlock()
+	svc.rpc2983.mu.Unlock()
 	if calls != 1 {
 		t.Fatalf("duplicate transmission: %d", calls)
 	}

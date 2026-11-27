@@ -942,3 +942,322 @@ Base aplicada: 2822. Diferencial acumulativo NO aplicado: 2823-3020.
 - PX1.3 baseline historico, PX6.1 aceptacion integral, finality/reorg con nodo EVM, crash/Commit y certificaciones siguen pendientes.
 - Estimacion historica sin recalibrar: 82% implementado / 18% pendiente, 0/46 E2E.
 - No pedir aplicar hasta cierre amplio. Priorizar PX1.3/PX6.1 y pruebas integrales, no ajustes RPC aislados.
+
+## Continuidad posterior al corte aplicado 3020: iteraciones 3021–3022
+
+El usuario aplicó y confirmó corte 3020, commit correctivo `567d608`, árbol Git limpio. Se reinició incremental desde 3021. PX6.1: manifiesto de aceptación offline ligado al fingerprint del código/entorno/paquetes y SHA-256 de evidencias; integración con runner 1576 y pruebas adversariales 3022 PASS, regresión gate 1581 PASS. Ver `impl26-iter3021-3022-continuity.md` y auditoría estática. Aún **no aplicar** incremental 3021–3022. No se ejecutó suite integral, EVM externo ni 46 E2E; PX1.3 y PX6.1 siguen abiertos. Estimación histórica 82%/18%, 0/46 E2E. Próxima iteración 3023: baseline histórico PX1.3 y cierre funcional más amplio.
+
+
+## Corte 3024 — endurecimiento PX6.1 (acumulado 3021–3024, base 3020)
+
+- **3023:** la auditoría adversarial detectó que `acceptance.pass` era requisito de presencia pero no estaba incluido en los hashes del manifiesto; se incorporó al inventario obligatorio y se corrigió el orden de publicación (primero PASS, después manifiesto). Una alteración posterior del marcador ahora invalida la verificación. Se detectó también que los symlinks anidados podían omitirse silenciosamente en el recorrido de evidencia; se sustituyó por recorrido explícito sin seguir enlaces y con rechazo de enlaces a cualquier profundidad, incluidos directorios. Se rechazan archivos no regulares en las etapas.
+- **3024:** pruebas adversariales extendidas: mutación de `acceptance.pass`, symlink de directorio anidado, además de los casos 3022; PASS. Regresiones `verify-impl26-iter1581-full-acceptance-gate-test.py` PASS y `verify-impl26-iter1580-acceptance-snapshot-test.py` PASS; `bash -n` y compilación Python PASS.
+- **Alcance:** protección de evidencias offline de PX6.1, no certificación EVM real, no ejecución integral normal/race, ni cierre PX1.3. Los 46 E2E siguen sin certificarse. Estimación histórica 82%/18%, sin recálculo; no aplicar todavía.
+- **Próxima tarea:** robustecer la invariancia de snapshots históricos PX1.3 con baseline reproducible y pruebas negativas; después consolidar aceptación integral PX6.1 sin elevar resultados parciales a certificación.
+
+## Corte 3026 — iteraciones 3025–3026 (acumulativo 3021–3026, base aplicada 3020)
+
+- **3025 / PX6.1:** fingerprint de aceptación 1580 endurecido para rechazar symlinks de fuente (incluidos rotos y directorios) y entradas no regulares; lectura con `O_NOFOLLOW` y `fstat` para no seguir un enlace reemplazado antes de abrir. Pruebas negativas de tres variantes y regresiones PASS.
+- **3026 / PX1.3:** el comparador histórico 2903 rechaza symlinks en árbol fuente y entradas ZIP de tipo enlace/no regular; exige `go.mod` y `go.sum` además de `cmd/`, para evitar promover fixtures incompletos a evidencia histórica. Pruebas adversariales 2904 PASS.
+- **Pruebas ejecutadas:** `python3 scripts/verify-impl26-iter2904-px13-historical-diff-test.py`, `python3 scripts/verify-impl26-iter1580-acceptance-snapshot-test.py`, `python3 scripts/verify-impl26-iter1581-full-acceptance-gate-test.py`, `python3 scripts/verify-impl26-iter3022-acceptance-attestation-test.py`: PASS. Sin suite Go integral ni EVM real.
+- **Limitación crítica:** PX1.3 no certificado porque faltan los dos snapshots completos originales que delimitan el cambio documental de PhaseX.1. PX6.1 tampoco certificado hasta ejecución integral normal/race. 0/46 E2E certificados. 82%/18% son estimaciones históricas sin recalibrar.
+- **Pendiente:** verificar snapshots históricos auténticos, cerrar semántica PX1.1/PX1.2, aceptación integral PX6.1, crash SQLite Commit, RPC/journal/ACK multiproceso, finality/reorg y certificación E2E. No aplicar aún.
+
+## Actualización de continuidad 3029 (sin cambiar base aplicada 3020)
+
+# Implementación 26 — iteraciones 3027–3029 (base aplicada 3020)
+
+## 3027 — PX1.3, lectura de snapshots históricos
+- El comparador 2903 rechaza un directorio raíz simbólico y entradas no regulares del árbol (incluidos FIFO), además de los enlaces internos previamente cubiertos.
+- La lectura de cada archivo usa `O_NOFOLLOW` y `fstat` para rechazar una sustitución por enlace o entrada especial entre el inventario y la apertura; calcula SHA-256 por streaming.
+- Se rechazan nombres ZIP con separador Windows (`\`) o segmentos vacíos/`.`/`..`, para evitar rutas ambiguas en comparaciones entre plataformas.
+
+## 3028 — PX6.1, manifiesto de aceptación
+- `verify` rechaza manifiestos simbólicos o no regulares, también si la sustitución ocurre durante la apertura (`O_NOFOLLOW` + `fstat`).
+- Se preserva el esquema y los hashes existentes; no se convierte la aceptación offline en certificación EVM real.
+
+## 3029 — pruebas adversariales y cierre documental
+- Ampliados los tests 2904 con raíz simbólica, FIFO y ruta ZIP Windows; ampliados los tests 3022 con manifiesto simbólico y JSON corrupto.
+- Pruebas focalizadas: tests 2904, 3022, 1580 y 1581 PASS; sintaxis Python y Bash PASS.
+- No se ejecutaron tests Go integrales ni race ni EVM real. PX1.3 continúa **sin certificar**: se requieren los snapshots históricos completos originales de antes/después de PhaseX.1, no el delta 3021–3029.
+- PX6.1 continúa **sin certificar** hasta ejecución integral normal/race y revisión de evidencias; 0/46 E2E formales certificados.
+- Porcentajes históricos: global 82% / pendiente 18%; avance X.5 no recalculado sin matriz de evidencia.
+- No aplicar todavía: el incremental 3021–3029 es acumulativo desde 3020, pendiente cierre funcional amplio.
+
+## Actualización de continuidad posterior al corte 3020: 3030–3034
+
+
+## Corte 3034 — PX1.3/PX6.1, iteraciones 3030–3034 (base aplicada 3020)
+
+- **3030 / PX6.1:** el manifiesto ahora inventaría todos los archivos de la carpeta de aceptación, no solo etapas preseleccionadas. Así, archivos de evidencia añadidos o eliminados invalidan la atestación. El propio manifiesto se excluye para evitar autorreferencia.
+- **3031 / PX6.1:** los archivos se abren con `O_NOFOLLOW`, se comprueban mediante `fstat` y se calculan sus SHA-256 por streaming; se rechazan symlinks y entradas especiales fuera de las etapas obligatorias.
+- **3032 / PX6.1:** se rechaza un marcador `acceptance.pass` cuyo contenido no comience con la firma textual emitida por el ejecutor 1576. Esto no sustituye la verificación de etapas ni certifica los 46 contratos.
+- **3033 / PX1.3:** el comparador histórico valida también las rutas y tipos de entradas de directorio de los ZIP, evitando que nombres como `cmd/../` queden ignorados.
+- **3034 / regresiones y cierre documental:** se extendieron los tests adversariales para evidencia adicional, symlink fuera de etapas y directorios ZIP ambiguos. Se corrigió el fixture del test para el inventario completo. Tests 2904, 3022, 1580 y 1581 PASS; compilación Python y sintaxis Bash PASS.
+- **Límites:** no se ejecutó aceptación integral Go normal/race ni EVM real. PX1.3 sigue sin certificar sin snapshots originales completos; PX6.1 sigue sin certificar sin ejecución integral. Certificaciones E2E formales 0/46. Estimación global histórica 82% / pendiente 18%; X.5 sin porcentaje verificable actualizado.
+- **Entrega:** incremental acumulativo 3021–3034 sobre corte 3020. No aplicar todavía; continuar cerrando bloques.
+
+## Actualización incremental 3039 (sin aplicar)
+
+
+## Corte 3039 — PX6.1, iteraciones 3035–3039 (base aplicada 3020)
+
+- **3035:** el marcador `acceptance.pass` debe coincidir exactamente con la ruta de la ejecución que se atesta. Se rechaza la reutilización de un marcador de otra ejecución.
+- **3036:** el manifiesto incorpora el inventario de directorios de evidencia, incluso vacíos; agregar o quitar directorios después de publicar invalida la verificación.
+- **3037:** lectura acotada del marcador mediante descriptor con `O_NOFOLLOW` y `fstat`, rechazo de bytes sobrantes y entradas no regulares.
+- **3038:** validación estricta del conjunto de campos del manifiesto para impedir atributos de certificación ajenos al esquema; pruebas adversariales ampliadas.
+- **3039:** regresiones focalizadas PASS: test adversarial 3022, comparador histórico 2904, snapshot 1580, gate de aceptación 1581, `py_compile` y `bash -n`. Sin ejecución integral Go/race ni EVM real.
+- **Límites:** PX1.3 sigue sin los dos snapshots históricos originales; PX6.1 no certificado hasta ejecución integral normal/race; E2E formal 0/46. Avance global 82% histórico, pendiente 18%; X.5 no recalculado por falta de matriz verificable.
+- **Entrega:** incremental acumulativo 3021–3039 sobre base aplicada 3020. No aplicar todavía.
+
+
+## Actualización 3040–3042 (no aplicada; base 3020)
+
+# Implementación 26 — continuidad 3040–3042
+
+**Base aplicada:** 3020. **Acumulativo no aplicado:** 3021–3042. **Próxima iteración:** 3043.
+
+- **3040 / PX6.1:** el manifiesto rechaza cambios en `scope` y exige tipos precisos para archivos de ledger, JSONL normal/race y marcador PASS, así como directorios de etapas transversal, multiproceso y owner. Pruebas adversariales de suplantación de archivo/directorio y scope: PASS.
+- **3041 / PX6.1:** el ejecutor 1576 ahora instala limpieza `EXIT` tras adquirir el lock. Un error posterior a escribir `acceptance.pass`, incluida la publicación de la atestación, revoca tanto marcador como manifiesto. Regresión de fallo simulado de publicación: PASS.
+- **3042 / PX6.1:** ampliación de la regresión para simular fallo en la verificación *después* de publicar; limpieza comprobada. Regresiones focalizadas 1581, 3022, 2904, 1580: PASS. `bash -n`, `py_compile` y CRC del ZIP: PASS.
+
+**Límites:** ninguna suite Go normal/race integral ni blockchain EVM real ejecutada; PX1.3 requiere snapshots originales; 0/46 certificaciones E2E. La atestación offline no prueba que el contenido semántico de cada etapa sea correcto por sí mismo. Avance histórico 82 % / 18 %; X.5 sin porcentaje actualizado respaldado.
+
+**Pendientes:** cerrar PX1.3 con snapshots auténticos, completar PX1.1/PX1.2, certificar PX6.1 con aceptación integral normal/race, crash SQLite Commit, recuperación multiproceso RPC/journal/ACK, finality/reorg EVM y 46 contratos E2E.
+
+**Aplicación:** NO APLICAR AÚN. Continuar iterando desde 3043, acumulando desde 3020.
+
+## Continuidad incremental 3043–3045 — NO APLICADO
+
+# Implementación 26 — continuidad 3043–3045
+
+**Base aplicada:** 3020. **Acumulativo no aplicado:** 3021–3045. **Próxima iteración:** 3046.
+
+- **3043 / PX6.1:** el verificador rechaza objetos JSON con claves repetidas, incluidas claves anidadas; evita interpretaciones ambiguas de scope, source_sha256 e inventarios.
+- **3044 / PX6.1:** validación explícita de tipos, formatos SHA-256, rutas relativas seguras y ausencia de directorios duplicados en el manifiesto.
+- **3045 / PX6.1:** regresiones adversariales y cruzadas ejecutadas: attestation 3022, runner 1581, PX1.3 2904, snapshot 1580: PASS. Compilación Python y sintaxis Bash: PASS. No se ejecutó la suite Go integral.
+
+**Límites:** el contenido semántico de las evidencias no está certificado por estos cambios. PX1.3 requiere snapshots históricos auténticos; PX6.1 requiere aceptación normal/race real; SQLite crash/Commit, recuperación multiproceso y finality/reorg EVM real siguen pendientes. 0/46 certificaciones E2E. Avance histórico 82 % / 18 %; X.5 sin cifra nueva verificable.
+
+**Aplicación:** NO APLICAR AÚN. Continuar desde 3046 sobre acumulativo 3021–3045.
+
+
+
+## Continuidad acumulativa 3046–3048 (base aplicada 3020)
+
+# Implementación 26 — continuidad 3046–3048
+
+**Base aplicada:** 3020. **Incremental acumulativo NO aplicado:** 3021–3048. **Próxima iteración:** 3049.
+
+- **3046 / PX6.1 (código):** el ejecutor de pruebas Go reanudables (`iter1569`) deja de usar un fingerprint local que seguía enlaces simbólicos y no rechazaba entradas no regulares. Reutiliza el fingerprint canónico `iter1580`, que valida contenido fuente, identidad/entorno Go e inventario de paquetes. Los resultados en caché quedan ligados al mismo criterio que la aceptación integral.
+- **3047 / PX6.1 (regresión):** nueva prueba `iter3047` que verifica mutación de código, rechazo de enlaces simbólicos, cambio de inventario de paquetes y cambio de entorno Go. PASS.
+- **3048 / revisión:** pruebas focalizadas `iter1580`, `iter1581`, `iter1397`, `iter2904`, `iter3022` y `iter3047`: PASS; `bash -n`: PASS. No se ejecutó suite Go integral, race integral ni certificación EVM externa.
+
+**Importante:** el fingerprint canónico ejecuta `go list ./...`, por lo que la reanudación realiza una comprobación adicional del inventario; es deliberada para evitar reutilización de resultados bajo paquetes diferentes. El cambio no constituye certificación semántica de los contratos E2E.
+
+**Pendientes:** PX1.3 necesita snapshots históricos auténticos; PX6.1 requiere aceptación integral normal/race; PX1.1/PX1.2 requieren evidencias semánticas; crash durante Commit SQLite, recuperación multiproceso RPC/journal/ACK, finality/reorg sobre EVM real y 46 contratos E2E continúan sin certificación formal. Estimación global histórica: 82 % implementado / 18 % pendiente; X.5 sin cifra nueva respaldada.
+
+**Aplicación:** NO APLICAR TODAVÍA. Continuar acumulando sobre 3021–3048 desde base 3020.
+
+
+### Continuidad posterior al corte aplicado 3020 — iteración 3052 (sin aplicar)
+
+El acumulativo 3021–3052 incluye endurecimiento PX6.1 del fingerprint de activos y scripts de proceso; prueba adversarial 3049 PASS y regresiones focalizadas PASS. Ver `impl26-iter3049-3052-continuity.md` y auditoría estática. La base aplicada sigue siendo 3020. Próxima iteración 3053. No solicitar aplicación ni pruebas integrales todavía; no se certificaron los 46 E2E. Avance histórico global 82% (18% pendiente), X.5 sin recálculo sustentado.
+
+
+## Continuidad posterior — corte de desarrollo 3055 (no aplicado)
+
+Base aplicada 3020; delta 3021–3055 acumulativo NO APLICADO. Próxima iteración 3056. Se eliminó la allowlist de extensiones del fingerprint PX6.1, con exclusión acotada de runtime en raíz; regresiones 3049, 1580, 3047, 1581, 3022 y 2904 PASS. Detalle en `impl26-iter3053-3055-continuity.md` y auditoría estática. Sin aceptación Go normal/race integral ni certificación EVM. Global histórico 82 % / 18 %; X.5 no recalculado. No aplicar todavía.
+
+
+## Continuidad posterior — corte de desarrollo 3055 (no aplicado)
+
+Base aplicada 3020; delta 3021–3055 acumulativo NO APLICADO. Próxima iteración 3056. Se eliminó la allowlist de extensiones del fingerprint PX6.1, con exclusión acotada de runtime en raíz; regresiones 3049, 1580, 3047, 1581, 3022 y 2904 PASS. Detalle en `impl26-iter3053-3055-continuity.md` y auditoría estática. Sin aceptación Go normal/race integral ni certificación EVM. Global histórico 82 % / 18 %; X.5 no recalculado. No aplicar todavía.
+
+## Impl26/3056–3059 — aceptación funcional RPC controlado (corte no aplicado)
+
+**Base aplicada:** 3020. **Delta acumulativo no aplicado:** 3021–3059. **Próxima iteración:** 3060.
+
+- 3056: validador JSON de eventos `go test` con identidad exacta de paquete y de 11 tests RPC/SQLite; exige 3 RUN/PASS por test, paquete PASS terminal, rechaza cero tests, fallos, eventos extraños y logs truncados.
+- 3057: regresión adversarial sintética con 18 casos negativos en dos etapas. PASS.
+- 3058: integración en `scripts/verify-impl26-iter3014-acceptance.sh`, preservando `-count=3` y generando JSONL + manifiesto de testigos por etapa.
+- 3059: ejecución real offline `go test` de ambas etapas y ejecución completa del script 3014: PASS sqlite-rpc-reorg, sqlite-worker-watcher, chain-suite, worker-suite y vet. Entorno Go 1.23.2, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local, GOMODCACHE offline.
+
+**Alcance:** 11 tests seleccionados, 3 ejecuciones cada uno, sin red EVM externa. El script 3014 no certifica los 46 E2E ni reemplaza la aceptación integral `go test ./...`/race. PX1.3 aún requiere snapshots históricos auténticos; PX1.1/PX1.2 evidencia semántica, PX6.1 normal/race, crash SQLite Commit y finality/reorg real siguen pendientes.
+
+**Estado:** 82 % global / 18 % pendiente (estimación histórica, no recalibrada). X.5 sin porcentaje verificado. **NO APLICAR TODAVÍA.**
+
+
+## Impl26 3065-3068 - Evidencia de crash/Commit (acumulativo NO aplicado)
+
+3065: el parser de testigos SQLite exige inicio de paquete, orden activo RUN/PASS, cierre sin tests activos y rechaza claves JSON duplicadas. Reprocesamiento del JSONL real de 3063: 6 testigos x 3 repeticiones, PASS. 3066: siete pruebas adversariales nuevas PASS, junto con las diez anteriores. 3067: intento -race focalizado no concluyente por tiempo de compilacion; NO CERTIFICADO. 3068: comprobaciones de sintaxis y empaquetado. No hay certificacion de power-loss, EVM real ni de los 46 E2E. Base aplicada 3020, delta 3021-3068 no aplicado; proxima iteracion 3069. Avance global historico 82%/18%; X.5 no recalculado.
+
+## Actualizacion de continuidad 3069-3073 (delta NO aplicado)
+
+# Impl26 - continuidad 3069-3073
+
+Base aplicada: 3020. Delta acumulativo NO aplicado: 3021-3073. Proxima iteracion: 3074.
+
+- 3069: ejecucion real `go test -race` focalizada TestFence2913MultiProcessSingleWinner: PASS (2.425 s).
+- 3070: seis testigos crash/Commit, fencing, SIGKILL y ACK ejecutados dos veces con `-race`: 12/12 PASS, paquete SQLite PASS (17.576 s). Evidencia local: crash3069-race.jsonl y crash3069-race.witness.json (no incluidos en ZIP incremental).
+- 3071: parser JSONL rechaza subtests huerfanos, incompletos, duplicados, sin padre activo, y padres que finalizan con hijos activos. Cinco escenarios adversariales nuevos PASS, junto a 17 previos. Revalidacion del JSONL real de race: PASS.
+- 3072: ejecutor crash-witness admite `IMPL26_RACE=1` y `IMPL26_COUNT=1..20`, exige testigos nominales por repeticion. Ejecucion real del script con race y count=2: 12/12 PASS.
+- 3073: auditoria documental, verificacion de sintaxis y ZIP acumulativo 3021-3073 desde 3020.
+
+Limites: certificacion `-race` focalizada, NO integral. No prueba perdida fisica de energia, EVM externo ni 46 contratos E2E. PX1.3 requiere snapshots historicos autenticos. PX6.1 aceptacion normal/race integral pendiente. PX1.1/PX1.2 pendientes. Avance global historico 82%/18%; X.5 no recalculado. No aplicar todavia.
+
+
+## Continuidad 3074-3078 (delta NO aplicado)
+
+# Impl26 - continuidad 3074-3078
+
+Base aplicada: 3020. Delta acumulativo NO aplicado: 3021-3078. Proxima iteracion: 3079.
+
+- 3074: perfil `extended` de seis testigos SQLite independientes: ACK2427, ACK2602, ACK2301, ACK2304, Broadcast2720 y Broadcast2932. Reutiliza el validador de ciclo de vida JSONL y mantiene el perfil `core` anterior.
+- 3075: aislamiento de perfiles y tres pruebas negativas adicionales (evidencia del perfil equivocado, testigo ausente y testigo duplicado); 22 escenarios anteriores y tres nuevos PASS.
+- 3076: ejecucion real de los seis testigos extended con `-race -count=1`: 6/6 PASS. JSONL y witness locales no se distribuyen en el delta.
+- 3077: intento de repetir extended con `-race -count=2` excedio el tiempo disponible, sin cierre de paquete: NO CERTIFICADO. El posterior core no se ejecuto debido al timeout.
+- 3078: limpieza preventiva del manifiesto de exito antes de cada intento para impedir reutilizacion de atestacion obsoleta tras error/interrupcion; regresiones Python y Bash PASS, revalidacion del JSONL 3076 PASS.
+
+Limites: no se ejecutaron suites Go integrales ni EVM externo. PX1.3 sigue requiriendo snapshots historicos originales; PX6.1 aceptacion integral pendiente. SQLite power-loss real y 46 E2E no certificados. Global historico 82% / 18%; X.5 sin medicion nueva. NO APLICAR TODAVIA.
+
+
+## Continuidad 3079-3080 (delta NO aplicado)
+
+# Impl26 - continuidad 3079-3080
+
+Base aplicada: 3020. Delta acumulativo NO aplicado: 3021-3080. Proxima iteracion: 3081.
+
+- 3079: perfil `combined` para los 12 testigos core+extended en una unica invocacion Go; verificador JSONL acepta `--profile combined` y exige los 12 nombres sin duplicados. Regresiones de perfiles incompletos PASS.
+- 3080: auditoria de ejecucion. `python3 scripts/verify-impl26-iter3062-crash-witness-test.py` PASS (incluye escenarios previos y nuevos), `bash -n` PASS. Ejecucion real del perfil combined con `IMPL26_RACE=1 IMPL26_COUNT=1` iniciada; NO CONCLUYENTE por timeout externo durante `TestVersionedPrepare2596And2597CrashBoundary/precommit`. No se genero `crash.witness.json` ni se considera aprobado el grupo combinado. Los testigos anteriores mantienen su evidencia focalizada independiente.
+
+Limites: no se ejecutaron suites Go integrales ni EVM externo. PX1.3 requiere snapshots historicos autenticos; PX6.1 aceptacion normal/race integral pendiente. SQLite power-loss real y 46 E2E no certificados. Global historico 82%/18%; X.5 no recalculado. NO APLICAR TODAVIA.
+
+
+## Continuidad 3081-3086 (delta NO aplicado)
+
+# Impl26 - continuidad 3081-3086
+
+Base aplicada: 3020. Delta acumulativo NO aplicado: 3021-3086. Proxima iteracion: 3087.
+
+- 3081: reejecucion aislada real `go test -race` de `TestVersionedPrepare2596And2597CrashBoundary` PASS (Go 1.813s). El corte 3080 combinado habia sido inconcluso, no un fallo reproducible de esta prueba aislada.
+- 3082: ejecucion real del perfil `combined` con `IMPL26_RACE=1`, `IMPL26_COUNT=1`, doce testigos SQLite y multiproceso. JSONL Go registra 12 RUN/PASS y PASS del paquete (Go 34.338s); verificador `--profile combined --repetitions 1` PASS. La espera de la herramienta externa termino con timeout, pero se verificaron el JSONL completo, su PASS final y el manifiesto generado. Certificacion SOLO focalizada offline.
+- 3083: manifiesto incluye SHA-256 de los bytes exactos del JSONL, perfil y modo race; se elimina la ambiguedad entre ejecuciones.
+- 3084: publicacion atomica del manifiesto via archivo temporal, fsync y os.replace, sin exponer JSON parcial.
+- 3085: nuevo modo `--check-manifest` que revalida JSONL y manifiesto; prueba adversarial nueva verifica alteracion de evidencia, perfil, race, count y hash. PASS. Regresiones anteriores del parser PASS.
+- 3086: empaquetado incremental acumulativo y auditoria estatica; no se ejecutaron suites Go integrales ni EVM externo.
+
+Limites: doce testigos con -race no certifican durabilidad frente a power-loss real, todo SQLite ni 46 E2E. PX1.3 sigue requiriendo snapshots historicos originales; PX6.1 aceptacion integral normal/race pendiente; PX1.1/PX1.2 semantica pendiente. Global historico 82%/18%; X.5 no recalculado. NO APLICAR TODAVIA.
+
+
+
+## Continuidad desde 3086 - corte incremental 3092 (NO aplicado)
+
+# SCAVIUM Faucet - Implementacion 26 - continuidad 3087-3092
+
+Base aplicada: 3020. Incremental acumulativo NO aplicado: 3021-3092. Proxima iteracion: 3093.
+
+- 3087: intento de `go test -count=1` sobre SQLite completo; ejecucion excedio el tiempo del entorno y se cancelo. **NO CERTIFICADO**. El runner de testigos ahora revoca el manifiesto anterior y limpia JSONL/stderr obsoletos antes de iniciar una nueva ejecucion.
+- 3088: `trap EXIT/INT/TERM` para revocar PASS si Go, el parser o la publicacion fallan; un nuevo intento fallido no puede conservar un PASS anterior.
+- 3089: el parser de testigos rechaza enlaces simbolicos para JSONL, manifiesto consultado y destino publicado, ademas de directorio de publicacion simbolico.
+- 3090: nueva prueba de integracion del runner con un binario Go simulado, cubriendo exito, error de Go, JSONL invalido, rechazo de enlace simbolico y revocacion de PASS. PASS.
+- 3091: ampliacion adversarial de `verify-impl26-iter3085-crash-attestation-test.py` para enlaces simbolicos; PASS. Revalidacion del JSONL real de 3082, 12 testigos combinados con -race: PASS (evidencia previa, NO nueva ejecucion).
+- 3092: ejecucion real `go test -race -count=1 -run '^TestFence2913MultiProcessSingleWinner$'` SQLite: PASS (2.381 s); regresiones del parser, manifiesto, runner, bash -n y py_compile PASS. Empaquetado incremental y auditoria.
+
+**Limites**: la suite SQLite completa NO concluyo; PX6.1 integral normal/race sigue pendiente. PX1.3 requiere snapshots historicos originales. PX1.1/PX1.2 requieren evidencia semantica. Nodo EVM real y 46 contratos E2E sin certificar. No atribuir la regresion con Go simulado a un test real de SQLite. Avance historico 82% / 18% sin recalibrar. X.5 sin porcentaje verificable. NO APLICAR TODAVIA.
+
+
+## Continuidad 3093-3097 (NO aplicado)
+
+# SCAVIUM Faucet - Impl26 continuidad 3093-3097
+
+Base aplicada 3020. Delta acumulativo NO aplicado 3021-3097. Proxima iteracion 3098.
+
+- 3093: cuatro pruebas funcionales nuevas de SQLite recovery (ACK2450, ACK2440, ACK2423 y Broadcast2929), go test -race -count=1 PASS (5.924s).
+- 3094: runner de testigos rechaza symlinks en cualquier componente de directorio destino, ademas de enlaces directos. Se evita escribir evidencia a traves de ancestros redirigidos.
+- 3095: regresiones nuevas con symlink de directorio intermedio, ruta con '..' y directorio usado como crash.jsonl; PASS con Go simulado. Las regresiones de parser y manifiesto tambien PASS. No confundir fake Go con prueba funcional.
+- 3096: seis pruebas adicionales de recuperacion de broadcast (2698, 2699, 2701, 2702, 2705, 2706) con -race PASS (2.694s). Total 10 escenarios funcionales adicionales con -race en este corte.
+- 3097: auditoria estatica y ZIP acumulativo con integridad CRC y verificacion byte a byte.
+
+Limitaciones: 1653 funciones Test en 909 archivos SQLite, por lo que la suite integral NO esta certificada. PX6.1 normal/race integral pendiente, PX1.3 snapshots historicos autenticos pendientes, PX1.1/PX1.2 semantica pendiente, EVM real pendiente, 0/46 E2E formales. Global historico 82% / 18% sin recalibrar. X.5 sin porcentaje verificable. NO APLICAR TODAVIA.
+
+
+## Iteraciones 3098-3102 - SQLite batches reproducibles
+
+Se extendio el script existente `scripts/verify-impl26-sqlite-batches-iter2015.sh` para modo race optativo, reanudacion con huella de codigo+toolchain+parametros y publicacion atomica del marcador por lote. Evidencia real: 2 pruebas normal PASS, repeticion SKIP valida; 2 pruebas race PASS, repeticion SKIP valida; cambio de timeout invalida marcador y ejecuta de nuevo PASS. No confundir con certificacion de 1653 pruebas. La ejecucion integral se difiere expresamente al entorno del usuario cuando corresponda aplicar. Ver `docs/scavium-faucet/impl26-iter3098-3102-continuity.md`. Global historico 82%, X.5 no medido.
+
+
+## Continuidad Impl26 3103-3106
+# SCAVIUM Faucet - Impl26 iteraciones 3103-3106
+
+Base aplicada 3020; acumulativo no aplicado 3021-3106.
+
+- 3103: el marcador de lotes SQLite ahora contiene SHA-256 del log; no se reutiliza sin log valido. Prueba real SQLite lote 1/1653 PASS.
+- 3104: la huella incorpora el propio script ejecutor. Prueba real de reanudacion: SKIP de lote aprobado PASS.
+- 3105: alteracion deliberada del log; reanudacion invalido el marcador y reejecuto el test (PASS); tercera ejecucion SKIP con log renovado (PASS).
+- 3106: auditoria y empaquetado acumulativo. La suite SQLite integral no se ejecuto. El usuario se ofrecio a correrla cuando corresponda aplicar.
+
+Pendiente: PX6.1 integral normal/race, SQLite integral normal/race, PX1.3 snapshots historicos, PX1.1/PX1.2 semantica, EVM finality/reorg real, 46 E2E formales. Global historico 82%/18%; X.5 no cuantificado. NO APLICAR TODAVIA.
+
+
+## Actualización iter3109
+
+Base aplicada 3020; acumulativo 3021–3109 pendiente de aplicación. Se agregó revocación de PASS ante mutación de archivos Go durante la ejecución de un lote SQLite y prueba adversarial `scripts/verify-impl26-iter3108-sqlite-source-drift-test.sh` PASS. SQLite integral normal/race queda para el entorno del usuario después de autorizar aplicación. Próxima tarea 3110: PX6.1 funcional y reconciliación multiproceso. Global histórico 82%, pendiente 18%; X.5 sin cifra verificable.
+
+### Actualización Impl26 3110–3114
+
+Base aplicada **3020**; acumulativo sin aplicar **3021–3114**. Se corrigió una ventana TOCTOU funcional en `worker.processBatch`: auditoría canónica post-reserva y antes de `Sender.Send`, después de recuperación confirmada. Fallo/cancelación bloquean el envío conservando la reserva para reconciliación. Suite completa del paquete `worker` PASS normal y `-race -count=3`; `go vet` PASS. Evidencia y cambios detallados en `impl26-iter3110-3114-continuity.md` y auditoría estática. No ejecutar ni exigir SQLite integral hasta que se indique aplicar; el usuario acordó ejecutarla. Pendientes PX6.1, PX1.3, PX1.1/PX1.2, EVM finality/reorg, E2E 0/46. Avance global histórico 82%, pendiente 18%; X.5 no cuantificado. Próximo hito 3115. **NO APLICAR TODAVÍA**.
+
+
+## Impl26 iteraciones 3115-3117 — identidad durable y procedencia en reservas malformadas
+
+- 3115: el worker protege una identidad durable cuando el adaptador devuelve dos snapshots con el mismo ID pero distintas CampaignID/InvitationCode, aun cuando coincidan los datos economicos. Pruebas unitarias para ambas diferencias y ambos ordenes PASS.
+- 3116: prueba funcional de cleanup con adaptador malformado: la identidad contradictoria no se libera, una reserva independiente valida si se libera, y no ocurre Send ni ACK. Suite worker completa con `go test -race -count=3` PASS. `go vet` del paquete PASS en 3115.
+- 3117: auditoria y empaquetado acumulativo. Base aplicada 3020; incremental 3021-3117 no aplicado. SQLite integral normal/race diferida al entorno del usuario cuando se autorice aplicar.
+- Pendientes: PX6.1 aceptacion integral, PX1.3 snapshots historicos autenticos, PX1.1/PX1.2 evidencia semantica, EVM finality/reorg real, 46 E2E formales. Global historico 82%/18%; X.5 no cuantificado. No declarar certificacion integral. NO APLICAR TODAVIA.
+
+
+## Continuidad Impl26/3118–3121
+Corte acumulativo 3021–3121, base aplicada 3020. Nuevos controles funcionales del worker: identidad de reintento/creación contradictoria y contador negativo bloquean envío/liberación insegura. Pruebas `go test -race -count=3` y `go vet` del paquete worker PASS. No aplicar aún. Próxima iteración 3122; SQLite integral a ejecutar por el usuario cuando se acuerde aplicar. Global histórico 82%, X.5 sin medición nueva. Ver `impl26-iter3118-3121-continuity.md`.
+
+## Continuidad Impl26/3122–3124
+Base aplicada 3020, incremental acumulativo 3021–3124 no aplicado. Proteccion de revisiones UpdatedAt contradictorias en reservas malformadas. Suite worker normal y race x3 PASS; vet PASS. SQLite integral reservada para entorno del usuario tras autorizar aplicacion. Proxima 3125. Global historico 82%; X.5 sin medicion validada. Ver impl26-iter3122-3124-continuity.md.
+
+## Impl26 iteraciones 3125-3128 — revision temporal durable de reservas
+- **3125:** `validUnsentReservation2652` ahora rechaza reservas con `UpdatedAt` anterior a `CreatedAt` cuando ambas fechas estan presentes. El rechazo es fail-closed: no se envia la transaccion ni se libera automaticamente la reserva malformada, para preservar reconciliacion durable.
+- **3126:** pruebas de reserva individual y lote malformado con y sin error del adaptador; compatibilidad con timestamps historicos ausentes, fechas iguales y representaciones de zonas horarias distintas del mismo instante.
+- **3127:** ejecucion real con Go 1.23.2 offline: `go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/worker` PASS, `go test -race -count=3 -timeout=120s ./cmd/scavium-faucet/internal/worker` PASS, `go vet ./cmd/scavium-faucet/internal/worker` PASS.
+- **3128:** consolidacion de auditoria y ZIP acumulativo desde base aplicada 3020. No se ejecutaron SQLite integral, PX6.1 integral ni los 46 contratos E2E.
+- **Pendientes:** SQLite integral normal/race (usuario ejecutara cuando se autorice aplicar), PX6.1 integral, PX1.3 snapshots autenticos, PX1.1/PX1.2 semantica, EVM finality/reorg real y 46 E2E formales. Estimacion historica global 82% implementado/18% pendiente, sin recalibracion; X.5 sin porcentaje verificable. **No aplicar aun**.
+
+
+## Iteraciones 3132–3135 (corte acumulativo sin aplicar)
+- **3132:** Corrección funcional de `validUnsentReservation2652`: rechaza `CreatedAt` y `UpdatedAt` futuros en reservas devueltas por adaptadores. Una reserva con revisión futura no puede autorizar `Send` ni liberación automática; permanece para reconciliación. Se mantienen compatibles las fechas ausentes de registros históricos.
+- **3133:** Nuevas pruebas `worker_future_revision_iter3132_test.go` cubren ambos campos, lotes con identidad independiente, error y éxito del adaptador, reserva individual y compatibilidad con fechas históricas. `go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/worker` PASS.
+- **3134:** `go test -race -count=3 -timeout=120s ./cmd/scavium-faucet/internal/worker` PASS; `go vet ./cmd/scavium-faucet/internal/worker` PASS. Go 1.23.2 y cache offline.
+- **3135:** Actualización acumulativa de auditoría y de los TRES documentos (prompt maestro, handoff y próxima tarea); ZIP acumulativo desde base aplicada 3020, sin requerir aplicar cortes intermedios.
+**Estado:** Base aplicada 3020; incremental 3021–3135 SIN APLICAR. SQLite integral normal/race será ejecutada por el usuario al autorizar aplicación. PX6.1 integral, PX1.3 históricos, PX1.1/PX1.2 semánticos, EVM finality/reorg y 46 E2E siguen pendientes. Global histórico 82%/18% sin recalibrar; X.5 sin porcentaje fiable. NO APLICAR todavía.
+**Próxima tarea 3136:** revisión y cierre funcional de las invariantes de reservas, ACK y recuperación, priorizando escenarios con pruebas reales y preparando migración de chat autocontenida.
+
+
+## Corte 3139 — Iteraciones 3136–3139 (continuidad acumulativa desde 3020)
+- 3136: se impide autorizar envío o liberar automáticamente reservas cuyo `NextAttemptAt` sea anterior a `CreatedAt` no nulo; se preserva compatibilidad de campos ausentes.
+- 3137: regresiones de compatibilidad y respuestas parciales del adaptador; suite completa `worker` PASS.
+- 3138: regresión del camino de reserva única y ejecución `go test -race -count=3 ./cmd/scavium-faucet/internal/worker` PASS; `go vet` del paquete PASS.
+- 3139: documentación, auditoría y ZIP incremental acumulativo.
+- Base aplicada por usuario: 3020. Acumulativo no aplicado: 3021–3139. NO solicitar aplicación todavía.
+- Pendiente: SQLite integral normal/race (a ejecutar por el usuario cuando se indique aplicar); PX6.1 aceptación integral; PX1.3 snapshots históricos auténticos; PX1.1/PX1.2 evidencia semántica; EVM finality/reorg real; 46 contratos E2E sin certificar.
+- Porcentaje global histórico 82 % implementado / 18 % pendiente, NO recalibrado; X.5 sin porcentaje justificable.
+- Próximo trabajo: inspeccionar y corregir contratos funcionales de recuperación/ACK/PX6.1; preparar handoff autocontenido por tamaño del chat.
+
+
+## Impl26/3140-3142 — reloj unico de autorizacion y recuperacion (corte 3142)
+
+- Base aplicada: 3020. Incremental acumulativo sin aplicar: 3021-3142.
+- 3140: validUnsentReservation2652 delega a validUnsentReservationAt3140(claim, now), evitando lecturas repetidas del reloj durante una misma decision. Prueba determinista de limites temporales, revision futura y compatibilidad legacy.
+- 3141: signedReservationIDsAt3141(claims, now) evalua todo lote malformado con un instante comun, en las dos rutas de limpieza. Prueba de orden inverso y limite de nanosegundo. La primera compilacion fallo por una asuncion incorrecta del numero de callsites; se corrigieron ambos y la prueba posterior paso.
+- Validacion real: go test -count=1 ./cmd/scavium-faucet/internal/worker PASS; go test -race -count=3 -timeout=120s ./cmd/scavium-faucet/internal/worker PASS; go vet ./cmd/scavium-faucet/internal/worker PASS. Go 1.23.2, dependencias offline.
+- Limite: pruebas focalizadas de worker, NO certificacion SQLite integral, PX6.1 integral, EVM real ni E2E (0/46).
+- Estado global historico 82% / 18% pendiente; X.5 sin porcentaje medible. No recalibrar sin evidencia integral.
+- Proxima tarea 3143: investigar autorizacion/reconciliacion durable y PX6.1, ampliar pruebas de integracion, preparar el corte de migracion de chat; no pedir aplicar el ZIP hasta cierre funcional general. La suite SQLite integral normal/race queda acordada para el entorno del usuario al aplicar.
+- Mantener docs de prompt maestro, handoff y proxima tarea, y el audit historico; NO truncar contenido anterior.

@@ -5,17 +5,20 @@ import (
 	"errors"
 	"math/big"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/rpc"
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 type watcherRPC2999 struct {
+	mu      sync.RWMutex
 	receipt *types.Receipt
 	header  *types.Header
 	missing bool
@@ -25,6 +28,8 @@ type watcherRPC2999 struct {
 
 func (*watcherRPC2999) BlockNumber(context.Context) (string, error) { return "0x66", nil }
 func (r *watcherRPC2999) GetTransactionReceipt(context.Context, common.Hash) (*types.Receipt, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	if r.outage {
 		return nil, errors.New("controlled receipt outage")
 	}
@@ -34,6 +39,8 @@ func (r *watcherRPC2999) GetTransactionReceipt(context.Context, common.Hash) (*t
 	return r.receipt, nil
 }
 func (r *watcherRPC2999) GetBlockByNumber(context.Context, string, bool) (*types.Header, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	if r.reorg {
 		return &types.Header{Number: big.NewInt(100), Difficulty: big.NewInt(3), GasLimit: 30000000}, nil
 	}

@@ -68,16 +68,48 @@ func (s *Store) InspectDurableAck2749(ctx context.Context, claimID string, hash 
 	if journalInvalidResolution != 0 || txCount > 1 || journalCount > 1 || (journalCount == 1 && journalHashMatch != 1) || invalidType > 0 || (txCount == 1 && matchCount != 1) || (journalCount == 1 && journalMatch != 1 && status == "sent") {
 		return false, errors.New("durable ack evidence contradicts requested hash or journal")
 	}
+	// Impl26/3197: a matching hash alone is not a durable ACK when the
+	// transaction row has a contradictory lifecycle. A legacy/corrupt row
+	// marked failed or confirmed while the request is still sent cannot
+	// authorize an ACK inspection. Legacy hash-only senders persist an empty
+	// transaction status, so retain that compatibility. Read the status in
+	// this same snapshot.
+	if txCount == 1 {
+		var txStatus, txStatusType string
+		if err = tx.QueryRowContext(ctx, `SELECT status,typeof(status) FROM transactions WHERE request_id=?`, claimID).Scan(&txStatus, &txStatusType); err != nil {
+			return false, fmt.Errorf("read durable ACK transaction status: %w", err)
+		}
+		if txStatusType != "text" || (txStatus != "sent" && txStatus != "") {
+			return false, fmt.Errorf("durable ACK transaction has contradictory status %q", txStatus)
+		}
+	}
 	// Iter2766: the signed journal resolution timestamp is a protocol value,
 	// not an arbitrary non-empty TEXT field. Reject malformed historical rows
 	// instead of reporting a durable commit from ambiguous evidence.
 	if journalCount == 1 && journalMatch == 1 {
-		var resolved string
-		if err = tx.QueryRowContext(ctx, `SELECT resolved_at FROM signed_transaction_attempts WHERE claim_id=?`, claimID).Scan(&resolved); err != nil {
+		var prepared, resolved string
+		if err = tx.QueryRowContext(ctx, `SELECT prepared_at,resolved_at FROM signed_transaction_attempts WHERE claim_id=?`, claimID).Scan(&prepared, &resolved); err != nil {
 			return false, fmt.Errorf("read durable ACK resolution timestamp: %w", err)
 		}
-		if _, parseErr := time.Parse(time.RFC3339Nano, resolved); parseErr != nil {
+		preparedTime, parseErr := time.Parse(time.RFC3339Nano, prepared)
+		if parseErr != nil {
+			return false, fmt.Errorf("invalid durable ACK preparation timestamp: %w", parseErr)
+		}
+		resolvedTime, parseErr := time.Parse(time.RFC3339Nano, resolved)
+		if parseErr != nil {
 			return false, fmt.Errorf("invalid durable ACK resolution timestamp: %w", parseErr)
+		}
+		if resolvedTime.Before(preparedTime) {
+			return false, errors.New("durable ACK resolution predates signed preparation")
+		}
+		// Impl26/3203: a terminal ACK cannot be certified from a journal
+		// whose resolution has not happened yet. A forged or corrupted future
+		// timestamp must not turn a lost ACK response into proof of commit.
+		// Use one clock sample for both timestamps and compare instants, not
+		// lexical RFC3339 representations with different offsets.
+		now := time.Now()
+		if preparedTime.After(now) || resolvedTime.After(now) {
+			return false, errors.New("durable ACK journal timestamps are in the future")
 		}
 	}
 	// Iter2751: a terminal ACK cannot coexist with an unresolved broadcast

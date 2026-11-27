@@ -25,6 +25,10 @@ case "$1" in
     echo "$count" > "$countfile"
     if [ "${MOCK_CHANGE_SNAPSHOT:-0}" = 1 ] && [ "$count" -gt 1 ]; then echo changed; else echo stable; fi
     ;;
+  *3021-acceptance-attestation.py)
+    [ "${MOCK_FAIL_ATTESTATION:-0}" != 1 ] || exit 1
+    if [ "${MOCK_FAIL_VERIFY:-0}" = 1 ] && [ "$2" = verify ]; then exit 1; fi
+    ;;
   *) exit 0;;
 esac
 ''')
@@ -41,6 +45,8 @@ esac
     for name, overrides, expected_success in (
         ('success', {}, True),
         ('failed-transversal', {'MOCK_FAIL_TRANSVERSAL': '1'}, False),
+        ('failed-attestation', {'MOCK_FAIL_ATTESTATION': '1'}, False),
+        ('failed-verification', {'MOCK_FAIL_VERIFY': '1'}, False),
         ('changed-snapshot', {'MOCK_CHANGE_SNAPSHOT': '1'}, False),
     ):
         case_dir = td / name

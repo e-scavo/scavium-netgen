@@ -13,8 +13,17 @@ if ! flock -n 8; then
   echo "FAIL acceptance already running: $logdir" >&2
   exit 1
 fi
+# Iter 3041: an attestation failure AFTER writing acceptance.pass must not
+# leave an unverified success marker behind. Revoke both outputs on any error.
+acceptance_complete=0
+revoke_incomplete_acceptance() {
+  if [ "$acceptance_complete" != 1 ]; then
+    rm -f "$logdir/acceptance.pass" "$logdir/acceptance-attestation.json"
+  fi
+}
+trap revoke_incomplete_acceptance EXIT
 # Remove stale success only after acquiring exclusive ownership.
-rm -f "$logdir/acceptance.pass"
+rm -f "$logdir/acceptance.pass" "$logdir/acceptance-attestation.json"
 initial_snapshot=$(python3 scripts/verify-impl26-iter1580-acceptance-snapshot.py)
 python3 scripts/verify-impl26-iter1459-contract-inventory-test.py
 python3 scripts/verify-impl26-iter1458-contract-inventory.py --output "$logdir/phasex-contract-ledger.json"
@@ -35,3 +44,7 @@ if [ "$initial_snapshot" != "$final_snapshot" ]; then
   exit 1
 fi
 printf 'PASS complete offline acceptance: %s\n' "$logdir" | tee "$logdir/acceptance.pass"
+python3 scripts/verify-impl26-iter3021-acceptance-attestation.py publish "$logdir" --snapshot "$initial_snapshot"
+python3 scripts/verify-impl26-iter3021-acceptance-attestation.py verify "$logdir"
+
+acceptance_complete=1

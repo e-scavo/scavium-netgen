@@ -112,7 +112,7 @@ func TestWorker2969CanonicalAuditRepeatedBeforeNextReservation(t *testing.T) {
 	sentinel := errors.New("canonical RPC unavailable on next reservation")
 	w := New(q, sender, DefaultConfig(), nil).WithCanonicalAudit2944(func(context.Context) error {
 		auditCalls++
-		if auditCalls == 2 {
+		if auditCalls == 3 {
 			return sentinel
 		}
 		return nil
@@ -121,7 +121,7 @@ func TestWorker2969CanonicalAuditRepeatedBeforeNextReservation(t *testing.T) {
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("expected second inspection failure, got %v", err)
 	}
-	if auditCalls != 2 || q.attempts != 1 || sender.calls != 1 {
+	if auditCalls != 3 || q.attempts != 1 || sender.calls != 1 {
 		t.Fatalf("audit=%d reservations=%d sends=%d", auditCalls, q.attempts, sender.calls)
 	}
 }

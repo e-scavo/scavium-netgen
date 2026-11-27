@@ -17,7 +17,7 @@ func TestWorker2974CanonicalFailureAfterFirstACK(t *testing.T) {
 	calls := 0
 	w := New(q, sender, DefaultConfig(), nil).WithCanonicalAudit2944(func(context.Context) error {
 		calls++
-		if calls == 2 {
+		if calls == 3 {
 			return unavailable
 		}
 		return nil
