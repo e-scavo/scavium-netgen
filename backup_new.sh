@@ -43,6 +43,7 @@ zip -r "$ZIP_NAME" "$PROJECT_NAME" \
      "$PROJECT_NAME/dist/*" \
      "$PROJECT_NAME/*.zip" \
      "$PROJECT_NAME/*.exe" \
+     "$PROJECT_NAME/logs/*" \
      "$PROJECT_NAME/*.out"
 
 echo "📂 Moviendo zip al proyecto..."
