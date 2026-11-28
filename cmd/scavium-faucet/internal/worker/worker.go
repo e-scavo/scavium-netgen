@@ -593,13 +593,15 @@ func (w *Worker) processBatch(ctx context.Context) error {
 				w.metrics.IncQueueSendFailed()
 			}
 			w.log.Warn("worker: send failed", "claim_id", claim.ID, "error", sendErr)
+			// Iter3821: canonical audit mode also means real chain evidence matters; a
+			// generic RPC error cannot authorize requeue even without recovery mode.
 			// Iter493: in production recovery mode, a generic sender error is NOT
 			// proof of pre-broadcast rejection. Only a separate, verified
 			// pre-submission protocol could safely authorize Fail/requeue.
 			// A broadcast RPC failure does not prove that the network rejected
 			// the signed transaction. Leave the claim in `sending` for manual
 			// or future hash-based reconciliation; never enqueue another payout.
-			if w.confirmedRecoveryConfigured || tx.Hash != (common.Hash{}) || ctx.Err() != nil ||
+			if w.confirmedRecoveryConfigured || w.canonicalAuditConfigured || tx.Hash != (common.Hash{}) || ctx.Err() != nil ||
 				chain.IsBroadcastUncertain(sendErr) || chain.IsSenderBlocked(sendErr) ||
 				errors.Is(sendErr, context.Canceled) || errors.Is(sendErr, context.DeadlineExceeded) {
 				// A timeout or cancellation returned by the sender does not
@@ -648,7 +650,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		// A sender returning success without a hash cannot be safely
 		// acknowledged as an on-chain payout. Preserve sending for review.
 		if tx.Hash == (common.Hash{}) {
-			return fmt.Errorf("claim %s: sender reported success without a transaction hash; reconciliation required", claim.ID)
+			return joinWorkerCancellation1934(ctx, fmt.Errorf("claim %s: sender reported success without a transaction hash; reconciliation required", claim.ID))
 		}
 		// Iter2557: a successful sender result is not permission to persist a
 		// payout for a different recipient, amount or token. Legacy adapters
@@ -656,10 +658,10 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		// production senders populate all fields. A mismatch is ambiguous
 		// post-broadcast evidence: retain sending for reconciliation, never Fail.
 		if err := validateSenderPayoutEvidence2557(claim, tx); err != nil {
-			return fmt.Errorf("claim %s: sender payout evidence mismatch; reconciliation required: %w", claim.ID, err)
+			return joinWorkerCancellation1934(ctx, fmt.Errorf("claim %s: sender payout evidence mismatch; reconciliation required: %w", claim.ID, err))
 		}
 		if priorClaim, duplicate := ackedHashes2505[tx.Hash]; duplicate {
-			return fmt.Errorf("claim %s: sender reused transaction hash already acknowledged for claim %s; reconciliation required", claim.ID, priorClaim)
+			return joinWorkerCancellation1934(ctx, fmt.Errorf("claim %s: sender reused transaction hash already acknowledged for claim %s; reconciliation required", claim.ID, priorClaim))
 		}
 		// A successful RPC send must be acknowledged even if shutdown
 		// cancelled ctx while the RPC was in flight. Bound this cleanup.
@@ -681,6 +683,11 @@ func (w *Worker) processBatch(ctx context.Context) error {
 					ackErr = errors.Join(ackErr, fmt.Errorf("durable ACK inspection inconclusive: %w", inspectErr))
 				} else if committed {
 					ackErr = fmt.Errorf("ACK response failed but matching durable commit was verified; stop for reconciliation: %w", ackErr)
+				} else {
+					// Iter3837: a negative readback is not proof that the
+					// transaction was never broadcast. Preserve sending and
+					// explicitly report the missing durable ACK for recovery.
+					ackErr = fmt.Errorf("ACK response failed and matching durable commit was not observed; stop for reconciliation: %w", ackErr)
 				}
 			}
 			if w.metrics != nil {
@@ -694,6 +701,23 @@ func (w *Worker) processBatch(ctx context.Context) error {
 				return errors.Join(fmt.Errorf("persist acknowledgement for claim %s: %w", claim.ID, ackErr), cancelErr)
 			}
 			return fmt.Errorf("persist acknowledgement for claim %s: %w", claim.ID, ackErr)
+		}
+		// Iter3841: even a nil ACK error is not proof of durable persistence
+		// when the queue exposes an authoritative readback. A broken adapter
+		// may report success before its transaction commits. Never send the
+		// next payout unless the committed claim/hash pair is observable.
+		if inspector, ok := w.queue.(interface {
+			InspectDurableAck2749(context.Context, string, common.Hash) (bool, error)
+		}); ok {
+			inspectCtx, inspectCancel := context.WithTimeout(context.WithoutCancel(ctx), postSendPersistenceTimeout)
+			committed, inspectErr := inspector.InspectDurableAck2749(inspectCtx, claim.ID, tx.Hash)
+			inspectCancel()
+			if inspectErr != nil {
+				return joinWorkerCancellation1934(ctx, fmt.Errorf("claim %s: successful ACK durable verification failed; reconciliation required: %w", claim.ID, inspectErr))
+			}
+			if !committed {
+				return joinWorkerCancellation1934(ctx, fmt.Errorf("claim %s: successful ACK has no matching durable commit; reconciliation required", claim.ID))
+			}
 		}
 		ackedHashes2505[tx.Hash] = claim.ID
 		if w.metrics != nil {
@@ -835,7 +859,7 @@ func validateSenderPayoutEvidence2557(claim domain.Claim, tx domain.Transaction)
 	if tx.To != (common.Address{}) && tx.To != claim.Address {
 		return errors.New("recipient differs from reserved claim")
 	}
-	if tx.ValueWei != nil && (tx.ValueWei.Sign() < 0 || tx.ValueWei.Cmp(claim.AmountWei) != 0) {
+	if tx.ValueWei != nil && (claim.AmountWei == nil || tx.ValueWei.Sign() < 0 || tx.ValueWei.Cmp(claim.AmountWei) != 0) {
 		return errors.New("amount differs from reserved claim")
 	}
 	if tx.TokenType != "" && tx.TokenType != claim.TokenType &&

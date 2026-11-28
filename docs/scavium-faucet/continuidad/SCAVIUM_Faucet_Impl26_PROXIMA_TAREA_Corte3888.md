@@ -1,0 +1,3 @@
+# SCAVIUM Faucet — Impl26 — Próxima tarea — Corte 3888
+
+Continuar desde incremental acumulativo 3888 sobre base aplicada 3616. Prioridad: examinar transición operador reconciliado → ACK durable y escenarios multiproceso de pérdida de lease o reorg; buscar brecha **productiva concreta**, no sumar regresiones repetidas sin necesidad. Definir matriz verificable de aceptación PX1.1/PX1.2/PX1.3 y X.5 desde fuentes del repositorio. Iterar código, pruebas focales y auditoría. Conservar tres documentos de continuidad nuevos en cada ZIP. No ejecutar SQLite integral ni race general (usuario los hará localmente). No solicitar aplicación hasta hito general cerrado. Global 82% estimado, X.5 no medido, 46 E2E externos pendientes.

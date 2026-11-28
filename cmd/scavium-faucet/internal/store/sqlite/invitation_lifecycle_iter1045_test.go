@@ -3,16 +3,17 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestInvitationLifecycle1045RollbackDoesNotEraseUsedCode(t *testing.T) {
 	s := openTempStore(t)
 	defer s.Close()
 	ctx := context.Background()
-	_, err := s.CreateCampaignWithAudit(ctx, domain.Campaign{ID: "campaign-1045", Name: "Test", Scope: domain.CampaignScopePublic}, "operator")
+	_, err := s.CreateCampaignWithAudit(ctx, domain.Campaign{ID: "campaign-1045", Name: "Test", Scope: domain.CampaignScopePublic, Enabled: true}, "operator")
 	if err != nil {
 		t.Fatal(err)
 	}

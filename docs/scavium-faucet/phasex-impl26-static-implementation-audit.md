@@ -12413,3 +12413,692 @@ Pendientes: integración ACK ambiguo en el ciclo RPC y recuperación de transacc
 - Iteraciones reales: prueba 3002 aislada `-count=3` PASS; shard 0024 completo con patron original `-count=1` PASS (9.473s); shard 0024 `-count=3` PASS (27.141s). Go 1.23.2, GOMODCACHE offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
 - El parche 3616 incluye acumulativamente los cambios 3615 respecto de base 3614. No es incremental historico desde 3427.
 - Sin certificacion de suite general, race, entorno de usuario o X.5. Progreso historico 82% global, 18% pendiente.
+
+### Iter3617 — aislamiento obligatorio en consulta contable por token (2026-11-28)
+
+- Base aplicada: ZIP integral 3616. Nuevo acumulativo reiniciado sobre 3616; no arrastra parches anteriores.
+- Hallazgo productivo PX1.3: `DailyClaimAmountWeiForToken` aceptaba identificador vacío o espacios, delegando al helper que interpreta token vacío como consulta **global**. Esto podía producir una lectura de presupuesto con ámbito diferente al solicitado, sin error explícito.
+- Corrección productiva: la API explícitamente acotada a token exige identificador no vacío tras `TrimSpace`; la API global `DailyClaimAmountWei` conserva su contrato. No se altera el helper compartido ni la contabilidad por fecha de aprobación.
+- Regresión nueva `TestClaim3617TokenScopedUsageRejectsBlankIdentifier`: tres identificadores vacíos/espacios deben fallar, token con espacios se normaliza, API global conserva su comportamiento.
+- Validación: `gofmt` ejecutado. Se intentó ejecutar prueba focal offline Go 1.23.2 con caché de dependencias del ZIP compartido, pero el comando agotó el tiempo disponible sin resultado; **NO se declara PASS**. Suite general, race, EVM externo y X.5 no ejecutados.
+- Pendientes: continuar auditoría de consumidores de consultas presupuestarias, aceptación integral PX1.3, PX6.1 externa, PX1.1/PX1.2, X.5 y 46 E2E. Progreso histórico 82% global/18% pendiente, X.5 no medido; no recalibrado por este cambio focal.
+
+### Iter3618–3620 — PX1.3: lectura de presupuesto fail-closed (2026-11-28)
+- Base aplicada: ZIP integral 3616. Incremental acumulativo nuevo contiene los cambios 3617 + 3618–3620, sin volver a incluir la base.
+- Iter3618 (producción): `PersistentReadService.dailyBudgetStatus` deja de sustituir la contabilidad por token por `DailyClaimAmountWei` global cuando el adaptador no implementa `tokenDailyBudgetStore`. Devuelve error explícito y no presenta una cifra de otro ámbito como consumo del token.
+- Iter3619 (producción): con límite diario positivo, un resultado `nil` sin error deja de equivaler a consumo cero; la ausencia de evidencia contable devuelve error. Se conserva el cero legítimo `big.NewInt(0)`.
+- Regresiones: `TestBudget3618TokenScopedReadDoesNotFallbackToGlobal` y `TestBudget3619NilScopedUsageFailsClosed`, PASS x5 offline Go 1.23.2. Paquete completo `go test ./cmd/scavium-faucet/internal/faucet -count=1` PASS.
+- Iter3620: revisión del alcance y empaquetado. No se ejecutó suite SQLite integral, `go test ./...`, `-race` ni RPC EVM externo. PX1.3 aún requiere aceptación integral de escritores/lectores y concurrencia; PX6.1 aceptación EVM externa; PX1.1/PX1.2 cierre; X.5 medición; 46 E2E externos pendientes. Referencia histórica 82% global/18% pendiente, X.5 sin medir; no recalibrar por pruebas focales. No solicitar aplicación todavía.
+
+### Iter3621–3624 — PX1.3: integridad de adaptadores contables (2026-11-28)
+- Base aplicada: ZIP integral 3616. Acumulativo nuevo conserva las modificaciones 3617–3620 y añade 3621–3624; no contiene fuentes de base sin cambios.
+- Iter3621 (producción): `dailyBudgetStatus` rechaza un consumo negativo devuelto por adaptador en lugar de aumentar el saldo disponible. Prueba `TestBudget3621NegativeUsageFailsClosed`.
+- Iter3622 (producción): presupuesto global positivo sin adaptador de contabilidad global devuelve error explícito, no consumo cero implícito. Prueba `TestBudget3622MissingGlobalAdapterFailsClosed`.
+- Iter3623 (producción): identificador compuesto exclusivamente por espacios no puede degradarse a consulta global; identificador válido se normaliza. Prueba `TestBudget3623WhitespaceTokenDoesNotBecomeGlobal`.
+- Iter3624: `go test ./cmd/scavium-faucet/internal/faucet -count=3 -timeout=120s` PASS (Go 1.23.2, GOMODCACHE offline); `go vet ./cmd/scavium-faucet/internal/faucet` PASS. Primera ejecución sin GOMODCACHE configurado falló por dependencias offline no localizadas; se corrigió entorno y se repitió con éxito.
+- Cierre local: adaptadores de lectura de presupuesto rechazan resultados ausentes, negativos, scope ambiguo y falta de soporte global/por token. No se ha certificado concurrencia de escritores ni aceptación integral PX1.3; no se ejecutó suite general, race, RPC EVM externo ni los 46 E2E.
+- Porcentajes conservadores: 82% global histórico / 18% pendiente; X.5 no medido; 0/46 E2E externos certificados. No aplicar todavía.
+
+### Iter3625–3627 — PX1.3: coherencia de ámbito presupuestario (2026-11-28)
+- Base aplicada: ZIP integral 3616; acumulativo previo 3624 no aplicado. El nuevo paquete conserva los cambios 3617–3624.
+- Iter3625 (producción): `dailyBudgetStatus` normaliza y valida el identificador antes de resolver el presupuesto; un token compuesto por espacios no puede escapar por la rama de presupuesto ausente.
+- Iter3626 (producción): `dailyBudgetForTokenID` normaliza identificadores y rechaza el ámbito compuesto por espacios también para consumidores directos; evita discrepancias entre política y contabilización.
+- Iter3627 (validación): regresiones `TestBudget3625WhitespaceScopeRejectedWithoutBudget` y `TestBudget3626DirectPolicyLookupRejectsWhitespaceScope`, junto con regresiones 3618–3623, PASS `-count=3`; paquete `internal/faucet` PASS `-count=2`; `go vet` paquete PASS. Go 1.23.2, dependencias offline.
+- Pendientes: auditoría de todos los escritores concurrentes, cierre integral PX1.3, aceptación RPC EVM externa PX6.1, cierres PX1.1/PX1.2, X.5, 46 E2E externos, SQLite integral y race. Progreso histórico 82% global/18% pendiente; X.5 sin medir. No solicitar aplicación todavía.
+
+### Iter3628–3630 — PX1.3: validación temprana y presupuesto negativo (2026-11-28)
+- Iter3628: `dailyBudgetStatus` valida el identificador de token antes de la salida temprana por ausencia de almacenamiento. Un identificador compuesto solo por espacios ya no devuelve éxito silencioso cuando `claims` es nil. Regresión `TestBudget3628InvalidScopeRejectedWithoutStore`.
+- Iter3629: el lector de presupuesto rechaza explícitamente un límite configurado negativo, en vez de tratarlo como presupuesto no configurado. Regresión `TestBudget3629NegativeConfiguredCapFailsClosed`.
+- Iter3630: ambas regresiones PASS x3; paquete `internal/faucet` PASS x2; `go vet` paquete PASS con Go 1.23.2 y caché offline. No se ejecutó suite SQLite integral, `go test ./...`, `-race` ni RPC externo.
+- **Alcance:** cierre focal de validación de lectura, no cierre integral PX1.3. Falta revisar escritores concurrentes, atomicidad de presupuesto/aprobación, fecha contable independiente de `CreatedAt`, aceptación EVM externa PX6.1, PX1.1/PX1.2, X.5 y 46 E2E. Progreso histórico 82% global/18% pendiente; X.5 sin medición. No solicitar aplicación todavía.
+
+### Iter3631–3634 — PX1.3: aislamiento del escritor legacy presupuestario (2026-11-28)
+- Iter3631 (producción): `CreateClaimWithIdempotencyAndDailyBudgetForToken` rechaza identificadores vacíos o solo espacios antes de delegar al escritor legacy. La API global `CreateClaimWithIdempotencyAndDailyBudget` conserva su contrato histórico explícito.
+- Iter3632 (producción): el escritor legacy normaliza el token de ámbito recibido y exige coincidencia con el token persistido. Se evita que un argumento con espacios cree una decisión con ámbito incorrecto.
+- Iter3633 (revisión): se endureció la comparación para rechazar `claim.TokenID` no canónico con espacios, en lugar de admitir silenciosamente una identidad persistida distinta del ámbito contable. Regresiones `TestClaim3631ScopedLegacyBudgetRejectsBlankToken`, `TestClaim3632ScopedLegacyBudgetNormalizesToken`, `TestClaim3633ScopedLegacyBudgetRejectsNoncanonicalClaimToken`.
+- Evidencia local Go 1.23.2 offline: focal 3631/3632 PASS x2; selección cruzada 3575/3585/3594/3617/3631/3632 PASS x3; selección ampliada con 3633 PASS x3; `go vet` paquete SQLite PASS. No se ejecutó suite SQLite integral ni race ni EVM externo.
+- Iter3634: auditoría y empaquetado incremental acumulativo sobre base aplicada 3616. PX1.3 sigue abierto para aceptación concurrente integral y revisión de todos los escritores; PX6.1 aceptación EVM externa, PX1.1/PX1.2, X.5, 46 E2E y suites finales pendientes. Progreso histórico 82% global/18% pendiente; X.5 no medido. No solicitar aplicación todavía.
+
+### Iter3635–3637 — PX1.3: concurrencia entre escritores y aislamiento del catálogo (2026-11-28)
+- Iter3635: regresión concurrente con barrera de arranque entre el escritor global legacy y el escritor por token; ambos comparten una transacción `BEGIN IMMEDIATE` y un presupuesto de 5 wei con solicitudes de 4 wei. Verifica exactamente una aceptación y un rechazo por límite, y consumo persistido de 4 wei. No se afirma certificación multiproceso ni de todos los escritores.
+- Iter3636: corrección productiva de `CreateClaimWithDailyCatalogBudget`: rechaza token vacío/espacios antes de entrar al escritor legacy, evitando que una API de catálogo explícitamente por token consulte presupuesto global. Regresión verifica rechazo y ausencia de escrituras.
+- Iter3637: regresiones 3635–3636 PASS x5; selección focal de regresiones de ámbito presupuestario PASS x3; `go vet` SQLite PASS con Go 1.23.2 y dependencias offline. No se ejecutó suite SQLite integral, general, race ni aceptación RPC/EVM externa.
+- Estado: PX1.3 permanece abierto para cierre concurrente entre todos los escritores, atomicidad de aprobación/campañas y aceptación integral. PX6.1, PX1.1/PX1.2, X.5 y 46 E2E externos pendientes. Referencia histórica global 82%/18%; X.5 sin medición independiente. Base aplicada 3616; acumulativo 3617–3637; no solicitar aplicación todavía.
+
+### Iter3638–3640 — PX1.3: concurrencia entre escritores de campañas, catálogo y legacy (2026-11-28)
+
+- **Iter3638:** regresión SQLite `TestClaim3638CampaignAndLegacyTokenWriterShareDailyLimit`: campaña-aware y escritor legacy token-scoped compiten bajo `BEGIN IMMEDIATE` por un límite diario común de 5 wei; dos claims de 4 wei deben producir exactamente un aceptado y un excedido, con consumo persistido de 4 wei.
+- **Iter3639:** regresión `TestClaim3639CatalogAndCampaignWriterShareDailyLimit`: escritor de catálogo y escritor con presupuestos compiten por el mismo límite de token y deben serializar la aprobación sin sobreconsumo.
+- **Iter3640:** pruebas nuevas `-count=10` PASS; selección de regresiones relacionadas `-count=3` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS, con Go 1.23.2 y caché offline. No se modificó código productivo en estas iteraciones porque los caminos examinados ya cumplen el contrato probado; no atribuir un cierre general de PX1.3 a dos pruebas focales.
+- **Pendiente PX1.3:** ampliar cobertura a escrituras con campaña real activa, invitaciones, cambios administrativos concurrentes, idempotencia entre rutas, rollback y coherencia de fecha contable. **PX6.1:** aceptación RPC/EVM externa, journal/ACK/finality/reorg. **PX1.1/PX1.2:** criterios funcionales abiertos. **X.5:** porcentaje propio no medido. **E2E externos:** 0/46 certificados. Suites generales y race no ejecutadas en este corte.
+- **Base aplicada:** 3616. ZIP acumulativo 3617–3640 incluye únicamente archivos nuevos o intervenidos respecto de la base 3616. Progreso histórico conservado: 82% global, 18% pendiente. No solicitar aplicación todavía.
+
+### Iter3641–3643 — PX1.3: identidad canónica en aprobación presupuestaria (2026-11-28)
+- **Iter3641 (productivo):** `createClaimWithBudgetsAndWallet` rechaza `tokenID` y `claim.TokenID` no canónicos, incluso si ambos coinciden con espacios. Antes podían persistirse identificadores distintos del catálogo canónico y escapar a la suma de consumo compartido.
+- **Iter3642 (regresión):** `TestClaim3641BudgetWriterRejectsNoncanonicalTokenBeforeInsert` cubre scope y claim padded, ambos padded y blank; comprueba ausencia de persistencia, consumo nulo y aprobación válida posterior con el límite completo.
+- **Iter3643 (verificación):** regresión nueva `-count=3` PASS; selección `TestClaim(3641|3635|3638|3639)` `-count=10` PASS; `go vet` SQLite PASS. No se ejecutó suite SQLite integral, `go test ./...`, `-race` ni EVM externo.
+- **Alcance:** cierre focal de identidad de token en escritor de campañas/presupuestos; no equivale a aceptación general de PX1.3. Restan campañas activas/invitaciones y administración concurrente, rollback, idempotencia entre rutas, fecha contable independiente de `CreatedAt`; PX6.1 aceptación EVM externa; PX1.1/PX1.2 y X.5; 46 E2E externos.
+- **Progreso:** referencia conservadora 82% global / 18% pendiente; X.5 sin medición independiente. Base aplicada 3616; no solicitar aplicación todavía.
+
+### Iter3644–3647 — PX1.3: invitaciones activas, administración e idempotencia (2026-11-28)
+- **Iter3644:** nueva regresión `TestClaim3644ConcurrentSingleUseInvitation`: dos escritores concurrentes compiten por una invitación con `max_uses=1`; exactamente una aprobación persiste, la otra recibe `invalid_invitation_code`, `uses=1` y consumo diario de 1 wei. PASS x3 focal y x10 ampliado.
+- **Iter3645:** nueva regresión `TestClaim3645DisabledCampaignPreservesInvitationAndBudget`: una campaña deshabilitada después del preflight no autoriza la aprobación, no consume invitación y no deja claim ni presupuesto imputado. PASS x10.
+- **Iter3646:** nueva regresión `TestClaim3646InvitationIdempotentReplayDoesNotRedeemAgain`: replay de aprobación con invitación agotada devuelve el claim original, sin incrementar `uses` ni duplicar consumo. PASS x10.
+- **Iter3647:** regresiones cruzadas de escritores presupuestarios 3635/3638/3639/3641 y nuevas 3644/3645/3646 PASS x3; `go vet` SQLite PASS. No se modificó código productivo: los contratos examinados ya se cumplen en esta base. No se ejecutó suite SQLite integral, `go test ./...`, `-race` ni RPC/EVM externo.
+- **Alcance:** cierre focal de concurrencia de invitaciones, campaña deshabilitada e idempotencia; PX1.3 permanece abierto para cambios administrativos verdaderamente concurrentes, idempotencia cruzada, fecha contable y aceptación integral. PX6.1 aceptación EVM externa; PX1.1/PX1.2 y X.5 pendientes; 0/46 E2E externos certificados. Global histórico 82%/18% y X.5 sin medición independiente. Base aplicada 3616; acumulativo 3617–3647, no solicitar aplicación todavía.
+
+### Iter3648–3650 — PX1.3: revocación administrativa y consumo directo de invitaciones (2026-11-28)
+- **Iter3648 (productivo):** `ConsumeInvitationCode` incorpora una condición `EXISTS` sobre campaña habilitada en el mismo `UPDATE` atómico; antes una invitación habilitada podía consumirse directamente tras deshabilitar su campaña. Regresión de rechazo sin mutación y rehabilitación posterior: PASS x3.
+- **Iter3649 (regresión concurrente):** carrera real entre `DisableCampaign` y `ConsumeInvitationCode` con verificación de contador y rechazo posterior al disable; 20 carreras por ejecución, PASS x5.
+- **Iter3650 (revisión):** regresiones cruzadas de invitaciones 3644–3646 y 3648–3649 PASS x3; `go vet` SQLite PASS. No se ejecutó suite general/race ni aceptación RPC/EVM externa.
+- **Alcance:** cierre focal del consumo directo tras deshabilitación; no implica cierre PX1.3. Restan cambios administrativos concurrentes de presupuesto, idempotencia entre rutas, fecha contable independiente de `CreatedAt` y aceptación integral. PX6.1 requiere aceptación externa; PX1.1/PX1.2 y X.5 siguen pendientes; 0/46 E2E externos certificados. Global histórico 82%/18%; X.5 no medido. Base aplicada 3616; acumulativo 3617–3650; no solicitar aplicación todavía.
+
+### Iter3651–3653 — PX1.3: identidad canónica de campaña en escritor transaccional (2026-11-28)
+
+- **Iter3651:** `createClaimWithBudgetsAndWallet` rechaza `campaignID` y `claim.CampaignID` no canónicos, incluso si coinciden tras `TrimSpace`; antes esa comparación permitía persistir identidades padded y separar el registro del presupuesto por campaña. La identidad vacía canónica continúa permitida para claims sin campaña.
+- **Iter3652:** regresión `TestClaim3651RejectsNoncanonicalCampaignIdentity` cubre cuatro combinaciones inválidas, ausencia de inserción, ausencia de consumo de presupuesto y aprobación posterior válida por el límite completo.
+- **Iter3653:** Go 1.23.2 offline con dependencias compartidas: regresión focal PASS x3; selección cruzada de escritores e invitaciones PASS x3 y luego PASS x5; `go vet` SQLite PASS. No se ejecutaron SQLite integral, `go test ./...`, race ni aceptación RPC/EVM externa.
+- **Alcance:** cierre focal de identidad de campaña; PX1.3 sigue abierto para cambios administrativos concurrentes de presupuesto, idempotencia entre rutas, fecha contable independiente de `CreatedAt` y aceptación integral. PX6.1 aceptación EVM externa; PX1.1/PX1.2 y X.5 pendientes; 0/46 E2E externos certificados. Global histórico 82%/18%; X.5 sin medición independiente. Base aplicada 3616; acumulativo 3617–3653, no solicitar aplicación todavía.
+
+### Iter3654–3656 — PX1.3: cambios administrativos y contabilidad de campañas (2026-11-28)
+
+- **Iter3654:** los dos escritores administrativos `UpdateCampaign` y `UpdateCampaignWithAudit` comprueban dentro de su transacción que un nuevo presupuesto finito no sea inferior al consumo ya registrado en estados contables activos. Se conserva el significado de presupuesto nulo/cero (sin límite).
+- **Iter3655:** ambos escritores impiden cambiar `token_id` de una campaña que ya tiene claims, para evitar reasignar el historial contable a otro token. La comprobación y el UPDATE se ejecutan dentro de la misma transacción SQLite.
+- **Iter3656:** regresiones `TestCampaign3654AdminBudgetCannotFallBelowCommittedUsage` y `TestCampaign3655CannotChangeTokenAfterClaim`: PASS x5 y PASS x10; `TestCampaignAuditIntegrity1039` PASS x3; `go vet` SQLite PASS. Una selección amplia `TestCampaign|TestClaim364|TestClaim363|TestClaim365` PASS x1 antes de la segunda corrección; su repetición posterior x2 agotó el timeout del ejecutor, por lo que NO se declara PASS para esa selección posterior. No se ejecutó suite SQLite integral ni race.
+- **Pendientes:** concurrencia real entre edición administrativa y aprobación, idempotencia cruzada, fecha contable independiente de `CreatedAt`, aceptación integral PX1.3; PX6.1 RPC/EVM externo; PX1.1/PX1.2 y X.5. Global histórico 82%/18%; X.5 no medido, 0/46 E2E externos certificados. Base aplicada 3616; acumulativo 3617–3656. No solicitar aplicación todavía.
+
+### Iter3657–3659 — PX1.3: carrera entre edición presupuestaria y aprobación (2026-11-28)
+
+- **Iter3657:** nueva regresión `TestCampaign3657AdminReductionRacesClaim`: carrera de reducción auditada 10→5 wei frente a aprobación de 7 wei, 12 rondas por ejecución. Se comprueba que no se confirmen ambas operaciones dejando un presupuesto inferior al consumo comprometido.
+- **Iter3658:** nueva regresión `TestCampaign3658ClaimReloadsAdministrativeBudget`: reducción administrativa no auditada confirmada antes de una aprobación con presupuesto de preflight obsoleto; el escritor debe releer el límite vigente y rechazar la aprobación sin persistir el claim.
+- **Iter3659:** ambas regresiones PASS x5 offline Go 1.23.2; selección cruzada `TestCampaign365[4578]|TestCampaignAuditIntegrity1039|TestCampaign364|TestCampaign363` PASS x2; `go vet` SQLite PASS. No se modificó código productivo en estas iteraciones, ya que las invariantes examinadas se cumplen. No se ejecutó suite SQLite integral, `go test ./...`, `-race` ni EVM externo.
+- **Alcance:** pruebas de concurrencia focales, no certificación integral de todos los escritores ni de la ausencia de errores `SQLITE_BUSY` bajo carga real. PX1.3 permanece abierto: idempotencia entre rutas, aceptación de administración/aprobaciones y separación de fecha contable. Global histórico 82%/18%; X.5 no medido; 0/46 E2E externos certificados. Base aplicada 3616; acumulativo 3617–3659. No solicitar aplicación todavía.
+
+### Iter3660–3662 — PX1.3: idempotencia cruzada entre escritores (2026-11-28)
+- **Iter3660:** regresión `TestClaim3660CrossRouteIdempotency`: escritura directa seguida de replay presupuestario y viceversa; mismo key devuelve el claim original sin segundo pago, identidad distinta es rechazada. Prueba focal PASS x2 Go 1.23.2 offline.
+- **Iter3661:** regresión `TestClaim3661ConcurrentCrossRouteSameKey`: dos escritores concurrentes compiten por una clave de idempotencia, se conserva un solo claim y el consumo contable es exactamente 4 wei. Selección 3660/3661 PASS x10 Go 1.23.2 offline.
+- **Iter3662:** revisión del contrato y acumulación sobre base 3616; no se modificó código productivo en estas iteraciones porque los caminos examinados satisfacen los contratos. Estas pruebas no certifican todas las rutas de aprobación ni carga concurrente general.
+- **Pendiente PX1.3:** idempotencia de rutas de campaña/invitación/challenge, separación de fecha contable de `CreatedAt`, aceptación integrada y administración concurrente restante. PX6.1 aceptación EVM externa; PX1.1/PX1.2 y X.5 pendientes; 0/46 E2E externos certificados. Global histórico 82%/18%; X.5 sin medición independiente. Base aplicada 3616; incremental acumulativo 3617–3662; no solicitar aplicación todavía.
+
+### Iter3663–3665 — PX1.3: idempotencia cruzada de escritores de campañas/catálogo (2026-11-28)
+- **Iter3663:** `TestClaim3663CampaignCatalogCrossRouteReplay` verifica reintentos entre `CreateClaimWithIdempotencyAndBudgets` y `CreateClaimWithCatalogBudget` en ambos sentidos, preservación del claim original, ausencia de segundo consumo y rechazo de importe conflictivo. PASS x2 Go 1.23.2 offline.
+- **Iter3664:** `TestClaim3664ConcurrentCampaignCatalogSameKey` comprueba la misma clave concurrente entre ambos escritores, una única persistencia y consumo exacto de 4 wei. Selección 3663/3664 PASS x10.
+- **Iter3665:** regresiones cruzadas de idempotencia y presupuestos `TestClaim(366[0-4]|363[589]|364[145689])` PASS x3; `go vet` SQLite PASS. No se modificó código productivo en estas iteraciones: los contratos examinados ya se cumplen. Integridad del ZIP verificada.
+- **Pendientes:** PX1.3 aún requiere idempotencia de invitaciones/wallet challenge, separación de fecha contable respecto de `CreatedAt`, aceptación integrada y administración concurrente restante. PX6.1 requiere aceptación EVM externa; PX1.1/PX1.2 y X.5 pendientes. 0/46 E2E externos certificados. Global histórico 82%/18%; X.5 sin medición independiente. Base aplicada 3616; incremental acumulativo 3617–3665; no solicitar aplicación todavía.
+
+### Iter3666–3668 — PX1.3: rechazo de escritor wallet sin prueba (2026-11-28)
+- **Iter3666:** regresión `TestClaim3666WalletWriterRejectsMissingProofWithoutSideEffects` verifica challenge ausente/vacío y fecha de verificación ausente: `ErrWalletChallengeInvalid`, sin inserción ni consumo presupuestario. PASS x2 Go 1.23.2 offline.
+- **Iter3667:** regresión `TestClaim3667WalletWriterCannotReplayWithoutProof`: un idempotency key ya utilizado por otro escritor no permite reutilizar `CreateClaimWithWalletChallenge` sin prueba, ni modificar el claim original ni su consumo contable.
+- **Iter3668:** selección focal 3666/3667 PASS x10; `go vet` SQLite PASS. No se modificó código productivo: los guardas examinados ya existían. No se ejecutó suite SQLite integral, `go test ./...`, `-race` ni RPC/EVM externo.
+- **Pendientes PX1.3:** prueba positiva y concurrente de consumo wallet challenge/invitación entre rutas, fecha contable independiente de `CreatedAt`, aceptación integral y administración concurrente restante. PX6.1 aceptación EVM externa; PX1.1/PX1.2 y X.5 pendientes. Global histórico 82%/18%; X.5 no medido, 0/46 E2E externos certificados. Base aplicada 3616; acumulativo 3617–3668; no solicitar aplicación todavía.
+
+### Iter3669–3671 — PX1.3: concurrencia wallet y rollback presupuestario (2026-11-28)
+
+- Iter3669: `TestClaim3669ConcurrentWalletChallengeSingleUse` ejecuta dos aprobaciones simultáneas con el mismo desafío wallet, verifica una única confirmación, rechazo de la segunda por desafío inválido y consumo diario exactamente igual a 4 wei.
+- Iter3670: `TestClaim3670WalletBudgetRejectPreservesChallenge` verifica que el rechazo por presupuesto diario no consuma el desafío y que el reintento autorizado lo consuma exactamente una vez.
+- Iter3671: validación focal `go test ... -run 'TestClaim(3669|3670)' -count=10` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. No se ejecutó suite general ni race. No se requirieron cambios productivos.
+- Pendiente PX1.3: fecha contable desacoplada de `CreatedAt`, idempotencia/validación wallet en reintentos más amplios, aceptación integrada y certificación E2E externa.
+
+
+### Iter3672–3674 — PX1.3: resguardo de ventana contable para claims nuevos (2026-11-28)
+
+- Iter3672: `createClaimWithBudgetsAndWallet` rechaza `CreatedAt` no nulo fuera de `[dayStart, dayEnd)` después del lookup de idempotencia. Evita que una aprobación nueva quede invisible para la suma diaria.
+- Iter3673: `createClaimWithBudgetResolved` aplica el mismo resguardo al escritor legacy/token. Los reintentos ya persistidos conservan el comportamiento histórico.
+- Iter3674: regresión `TestClaim3672RejectsBackdatedBudgetWriters` PASS x3; selección cruzada focal PASS x3; `go vet` SQLite PASS. No se ejecutó suite general ni race.
+- **Pendiente estructural:** separar fecha contable de `CreatedAt` con columna persistida, migración compatible y actualización de todas las consultas; esta protección transitoria no sustituye ese trabajo.
+
+### Iter3675–3677 — PX1.3: etapa aditiva de fecha contable independiente (2026-11-28)
+
+- **Iter3675 (producto/migración):** `042_claim_accounting_timestamp.sql` agrega `requests.accounting_at_3675` e índice, con backfill de registros existentes desde `created_at`. Esta equivalencia histórica es **solo un fallback**: no prueba la hora real de aprobación de los registros anteriores.
+- **Iter3676 (regresión):** `TestAccounting3675MigrationAddsIndependentTimestampWithoutRewritingCreation` verifica columna, índice y repetición de `Migrate`; se ejecutó junto con la regresión de rechazo de fechas anteriores.
+- **Iter3677 (revisión):** esta entrega es una **primera etapa estructural**, NO la separación funcional completa. La columna nueva todavía no gobierna la contabilización ni se escribe desde las rutas de aprobación. Antes de activar la nueva semántica se deben actualizar conjuntamente todos los escritores y lectores de presupuestos, las consultas de consumo por campaña/token/global, los casos de replay y las pruebas de upgrade de bases existentes. No atribuir a los registros históricos una hora de aprobación recuperada.
+- **Validación focal:** `go test ... -run 'TestAccounting3675Migration|TestClaim3672RejectsBackdatedBudgetWriters' -count=2` PASS. Sin suite integral/race ni certificación E2E.
+
+### Iter3678–3680 — PX1.3: fecha contable independiente en escritores y compatibilidad (2026-11-28)
+
+- **3678**: ambos escritores transaccionales presupuestarios persisten `requests.accounting_at_3675` con el instante de aprobación, conservando `created_at` original. La lectura diaria usa prioridad `claim_approval_policy_snapshots_3300.approved_at`, luego `accounting_at_3675` y por último `created_at` histórico. Se conserva la instantánea como evidencia más fuerte porque la migración 042 rellenó la nueva columna desde `created_at` para registros preexistentes.
+- **3679**: regresión `TestClaim3678BudgetWritersPersistIndependentAccountingInstant` para escritores moderno y legacy, con verificación de marca independiente y suma combinada de 8 wei.
+- **3680**: se retiraron las restricciones temporales de backdating 3672/3673, ahora incompatibles con la separación contable. La regresión 3672 fue actualizada para exigir que el claim con `CreatedAt` histórico consuma presupuesto del día de aprobación. Se mantuvo la prohibición de fechas de creación futuras y de cronologías invertidas.
+- **Pruebas reales**: regresiones 3678/3672/3675 y cruces 3585/3592/3575/3565/3651/3669/3670 PASS ×2 o ×3; `go vet` SQLite PASS. No se ejecutó suite integral, race ni aceptación RPC/EVM externa.
+- **Pendiente**: inventariar todas las lecturas históricas y rutas no presupuestarias, asegurar compatibilidad de datos pre-migración y completar aceptación integrada. El porcentaje global permanece conservador en 82%; X.5 no medido.
+
+### Iter3681–3683 — PX1.3: compatibilidad temporal entre escritores históricos y modernos (2026-11-28)
+
+- **3681 (regresión):** `claim_accounting_priority_iter3681_test.go` verifica que una aprobación presupuestaria con `CreatedAt` de dos días atrás se contabiliza únicamente en el día efectivo de aprobación (`accounting_at_3675`/snapshot) y no consume presupuesto del día de creación.
+- **3682 (regresión):** `claim_accounting_fallback_iter3682_test.go` verifica que el escritor directo no presupuestario conserva `accounting_at_3675` NULL, usa `CreatedAt` como fallback histórico, y coexiste con un escritor presupuestario moderno cuyo `CreatedAt` es anterior. El total diario esperado es 7 wei (3 históricos + 4 aprobados).
+- **3683 (validación y acumulación):** regresiones focales de migración, escritura y compatibilidad temporal PASS ×5; `go vet` SQLite PASS. No se modificó código productivo en este corte: las dos rutas examinadas ya respetaban la precedencia contable. No se ejecutó suite integral, race ni aceptación RPC/EVM. PX1.3 permanece abierto: auditoría de todas las rutas de claims, tratamiento de datos históricos no reconstruibles y aceptación integrada.
+
+### Iter3684–3686 — PX1.3: fecha contable del escritor directo y compatibilidad histórica (2026-11-28)
+
+- **Iter3684 (producto):** `CreateClaimWithIdempotency` persiste `accounting_at_3675` con el instante real de inserción, sin alterar `CreatedAt`; reintentos idempotentes conservan el timestamp persistido. Cierra la omisión de la ruta no presupuestaria en el modelo contable independiente.
+- **Iter3685 (integración):** regresiones `TestClaim3684DirectWriterAccountsAtInsertionNotHistoricalCreation` y `TestClaim3685DirectAndBudgetWritersShareApprovalDayUsage`: histórico `CreatedAt`, consumo actual, no duplicación por replay y rechazo del exceso presupuestario en la ruta cruzada. La prueba 3682 ahora construye un registro *legacy* sin `accounting_at_3675` mediante SQL, en vez de asumir que el escritor moderno sigue creando registros sin fecha contable.
+- **Iter3686 (validación):** selección `TestClaim368[45]|TestAccounting368[12]|TestClaim3660|TestClaim3661|TestClaim367` PASS x5; selección `TestClaim36|TestAccounting368` PASS x2; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. No se ejecutó suite integral, race ni aceptación RPC/EVM externa.
+- **Pendiente:** auditoría de rutas externas y SQL directo, reconciliación de datos históricos cuyo instante de aprobación es irrecuperable, aceptación integrada y certificación general PX1.3. La migración 042 usa `created_at` como fallback histórico, no como prueba de aprobación real.
+
+### Iter3687–3689 — PX1.3: integridad de fecha contable en lectores (2026-11-28)
+
+- Iter3687: regresión real para fechas contables modernas corruptas (RFC3339 inválido), verificando que la consulta de consumo diario falle cerrada en vez de omitir el gasto.
+- Iter3688: regresión real para `accounting_at_3675` almacenado como BLOB aun cuando sus bytes representan una fecha válida; la lectura debe rechazar el tipo SQLite no TEXT.
+- Iter3689: pruebas focales repetidas y auditoría del lector `claimAmountWeiForToken`: `COALESCE(p.approved_at, r.accounting_at_3675, r.created_at)` conserva precedencia de evidencia de aprobación y fallback histórico; se verificaron las regresiones de 3684–3688. No hubo cambios productivos porque ambos contratos ya se cumplen.
+- Pendiente general: revisión de todos los accesos externos y migración histórica, concurrencia administrativa y aceptación integrada; no se ejecutó suite general ni race.
+
+### Iter3690–3692 — PX1.3: contabilización cruzada y reintento de ruta directa (2026-11-28)
+
+- **3690:** `TestClaim3690DirectWriterThenBudgetedWriterUsesAccountingDay` comprueba que un claim creado por la ruta directa con `CreatedAt` histórico consume el presupuesto del día de inserción y bloquea un segundo claim presupuestario que excedería el límite. Sin cambios productivos: contrato existente confirmado.
+- **3691:** `TestClaim3691DirectReplayCannotMoveAccountingDay` comprueba que un reintento idempotente con un `CreatedAt` diferente conserva `accounting_at_3675` y no mueve el consumo a otra jornada. Sin cambios productivos.
+- **3692:** verificación focal repetida, revisión estática y acumulación sobre el último ZIP incremental. Estas regresiones no sustituyen la suite SQLite integral, `-race`, los E2E externos ni la aceptación general PX1.3.
+- **Pendientes para cerrar PX1.3:** revisión completa de escrituras/lecturas SQL y rutas externas, compatibilidad histórica no reconstruible, concurrencia administrativa residual y aceptación integrada. El porcentaje global permanece en 82% estimado y X.5 no tiene porcentaje certificado.
+
+### Iter3693–3695 — PX1.3: reloj único de inserción directa y auditoría de rutas (2026-11-28)
+
+- **3693 (producto):** `CreateClaimWithIdempotency` captura `accountingNow3693` una sola vez dentro de la transacción, reutilizándolo para `CreatedAt` cuando está ausente y para `accounting_at_3675`. Evita lecturas independientes del reloj en el borde de un día contable. Regresión `TestClaim3693DirectWriterUsesSingleAccountingInstant` comprueba igualdad persistida y que el instante queda entre los límites de la operación.
+- **3694 (auditoría):** revisión de los tres `INSERT INTO requests` productivos del paquete SQLite (`CreateClaimWithIdempotency`, escritor presupuestario legado y escritor de presupuestos/campañas/wallet); los tres persisten `accounting_at_3675`. Los `INSERT` directos de tests y herramientas históricas no son escritores de aprobación de producción y permanecen sujetos a compatibilidad legacy. El lector de consumo `claimAmountWeiForToken` prioriza `claim_approval_policy_snapshots_3300.approved_at`, luego `requests.accounting_at_3675` y por último `created_at` histórico. No se afirma reconstrucción retroactiva del instante de aprobación.
+- **3695 (verificación y empaquetado):** regresiones `TestClaim3693|TestClaim3690|TestClaim3691|TestClaim3684|TestClaim3682` PASS x3; `go vet` SQLite PASS. No se ejecutó suite integral, `-race` ni RPC/EVM externo.
+- **Resta para PX1.3:** revisar contratos de entrada de todas las rutas externas (incluidas las que invocan escritor directo), concurrencia administrativa residual y aceptación integrada; precisar semántica y política de datos históricos sin evidencia de aprobación. Global 82% estimado; X.5 no medido.
+
+
+### Iter3696–3698 — PX1.3: identidad contable canónica en escritor directo (2026-11-28)
+
+- Iter3696: `CreateClaimWithIdempotency` rechaza `TokenID` o `CampaignID` con espacios externos antes de consultar idempotencia o persistir. La ruta directa comparte el lector de consumo diario con los escritores presupuestarios y no debe ocultar consumo bajo identificadores no canónicos. No se modifica la semántica de identificadores vacíos en la ruta compatible.
+- Iter3697: regresión de reintento idempotente con token no canónico: se rechaza sin modificar el claim original ni crear un duplicado. Se cubren token, campaña y ambos campos no canónicos en el primer intento.
+- Iter3698: selección cruzada de regresiones 367x–369x PASS ×5 y `go vet` SQLite PASS. No se ejecutaron suites integrales, race ni aceptación RPC/EVM. PX1.3 permanece abierto.
+
+
+### Iter3699–3701 — PX1.3: identidad canónica de invitación e idempotencia de servicio (2026-11-28)
+
+- **3699 (productivo):** `CreateClaimWithIdempotency` rechaza códigos de invitación no canónicos antes de abrir la transacción, evitando diferencias entre la identidad solicitada y el valor persistido normalizado. Regresión `TestClaim3699DirectWriterRejectsNoncanonicalInvitation`: inserciones inválidas y reintentos con la misma clave no alteran el claim original.
+- **3700 (productivo):** `idempotentClaimMatchesRequest` rechaza identidades de token/campaña/invitación con espacios adicionales en consumidores directos del servicio; HTTP ya normaliza los tres campos. Regresión `TestIdempotency3700ServiceRejectsPaddedReplayIdentity`.
+- **3701 (validación):** regresiones focales PASS x5; selección cruzada PASS x2; `go vet` de `internal/faucet` y `internal/store/sqlite` PASS. No se ejecutó suite general, race ni aceptación RPC/EVM externa.
+- **Estado:** se cierra el contrato local de identidades no canónicas en los dos puntos auditados. PX1.3 general permanece abierto; quedan contratos HTTP/servicio completos, concurrencia administrativa y aceptación integrada. El porcentaje global histórico permanece 82%, sin medición X.5.
+
+### Iter3702–3704 — PX1.3: identidad contable canónica al ingreso del servicio (2026-11-28)
+
+- **Iter3702 (producto):** `PersistentReadService.CreateClaim` rechaza `TokenID`, `CampaignID` o `InvitationCode` con espacios no canónicos antes de consultar almacenamiento o efectuar acciones. Los handlers HTTP ya normalizan estos campos; el contrato protege llamadas directas al servicio.
+- **Iter3703 (regresión):** `TestClaim3702RejectsNoncanonicalIdentityBeforeSideEffects` cubre token, campaña, invitación y token solo espacios, con servicio sin repositorios para comprobar rechazo temprano. PASS x3 con Go 1.23.2 offline.
+- **Iter3704 (validación):** selección de servicio y HTTP (`TestClaim3702|TestIdempotency3700|TestCreateClaim`) PASS x2; `go vet` en ambos paquetes PASS. No se ejecutó suite general ni race. PX1.3 continúa abierto por aceptación integrada, concurrencia administrativa y compatibilidad histórica.
+
+### Iter3705–3707 — PX1.3: cronología administrativa canónica y rollback de presupuesto (2026-11-28)
+
+- **3705, producto:** `UpdateCampaign` descarta `UpdatedAt` aportado por el cliente y establece la fecha UTC del servidor, alineando su contrato con `UpdateCampaignWithAudit`. Se evita retrofechar o anticipar cambios administrativos.
+- **3705, regresión:** `TestCampaign3705UpdateClockServerOwned` cubre ambas rutas con fechas arbitrarias pasadas y futuras; verifica lectura persistida y timestamp de respuesta.
+- **3706, regresión:** `TestCampaign3706RejectedBudgetEditPreservesChronology` comprueba en ambas rutas que una reducción por debajo de un consumo confirmado sea rechazada sin alterar presupuesto ni `updated_at`.
+- **3707, revisión:** selección focal de regresiones administrativas PASS ×5, `go vet` SQLite PASS. No se ejecutó suite general, race ni aceptación RPC/EVM externa.
+- **Estado:** se cierra la inconsistencia local de cronología de `UpdateCampaign`, pero PX1.3 general sigue abierto; faltan aceptación integrada, revisión de concurrencia administrativa más amplia y compatibilidad histórica.
+
+### Iter3708–3710 — PX1.3: concurrencia administrativa de ambos escritores y atomicidad de auditoría (2026-11-28)
+
+- **Iter3708:** regresión `TestCampaign3708BothAdminWritersRaceClaim`: aprobación de 7 wei compite con reducción 10→5 wei por `UpdateCampaign` y `UpdateCampaignWithAudit`, ocho intentos por ruta. No se admite un presupuesto confirmado inferior a un claim aprobado. Ajuste productivo: `UpdateCampaign` ya no descarta errores de `RowsAffected()` y exige exactamente una fila modificada.
+- **Iter3709:** regresión `TestCampaign3709AuditFailureRollsBackAdministrativeEdit`: trigger que rechaza `campaign_update` en `admin_audit_logs`; el nombre, presupuesto y `updated_at` permanecen intactos y no aparece auditoría fantasma.
+- **Iter3710:** selección focal administrativa (3708, 3709, 3705, 3706, 3654, 3655, 3657, 3658) PASS ×5; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. Sin suite general, race ni certificación externa. PX1.3 general sigue abierto; no se recomienda aplicar este incremental aún.
+
+### Iter3711–3713 — PX1.3: paridad de identidades contables en memoria y HTTP (2026-11-28)
+
+- **Iter3711 (productivo):** `InMemoryReadService.CreateClaim` rechaza antes del lock y de cualquier efecto los identificadores `TokenID`, `CampaignID` e `InvitationCode` que difieran de su versión `TrimSpace`, igualando la validación temprana del servicio persistente (iter3702). Nueva regresión `claim_canonical_memory_iter3711_test.go` con token, campaña, invitación y token solo espacios.
+- **Iter3712 (productivo):** `httpapi.handleCreateClaim` rechaza con HTTP 400 las mismas identidades no canónicas antes de construir el request interno, evitando normalización silenciosa en el límite HTTP. Nueva regresión `claim_canonical_http_iter3712_test.go` con tres campos y confirmación de ruta de creación normal.
+- **Iter3713 (validación):** regresiones focales PASS x3; selección cruzada HTTP/servicio/idempotencia PASS x2; `go vet` de ambos paquetes PASS; `go test` completo de ambos paquetes PASS x1. Sin suite global, race ni aceptación RPC/EVM externa.
+- **Cierre local:** paridad de validación de identidades contables entre HTTP, servicio persistente y servicio en memoria para las tres identidades examinadas. **PX1.3 general permanece abierto**: aceptación integrada SQLite, concurrencia administrativa restante, históricos sin fecha reconstruible y certificación externa. No aplicar el incremental aún.
+
+### Iter3714–3716 — PX1.3: aceptación integrada HTTP → servicio persistente → SQLite (2026-11-28)
+
+- **Iter3714:** nueva regresión `internal/httpapi/claim_sqlite_integration_iter3714_test.go` que recorre el handler HTTP, `PersistentReadService` y un `sqlite.Store` real con base temporal; confirma persistencia, replay idempotente y rechazo HTTP de identidad no canónica.
+- **Iter3715:** extensión de la misma regresión a tres direcciones y presupuesto diario de 10 wei con claims de 4 wei: las dos primeras solicitudes se aceptan y la tercera no puede confirmarse por exceder el límite. Se verifica además que el replay no duplica el claim original.
+- **Iter3716:** regresión integrada PASS ×5; `go test` completo de `internal/httpapi` y `internal/faucet` PASS; `go vet` de ambos paquetes PASS. No se modificó código productivo en este bloque. Quedan pendientes aceptación integrada ampliada de campañas/invitaciones/wallet, concurrencia administrativa integral, históricos, SQLite general, race y certificación E2E externa. No se declara cerrado PX1.3.
+
+### Iter3717–3719 — PX1.3: aceptación integrada de campañas e invitaciones (2026-11-28)
+
+- **Iter3717:** nueva regresión HTTP -> `PersistentReadService` -> SQLite para campaña de invitación, código de uso único, reintento idempotente y rechazo de reutilización desde otra dirección. Se comprueba `Uses == 1` después del reintento y de los rechazos; HTTP rechaza invitaciones no canónicas. Durante el primer intento se detectó una omisión en el fixture (`SetCampaignStore`), corregida antes de repetir las pruebas. No se modificó código productivo.
+- **Iter3718:** nueva regresión integrada de campaña pública con presupuesto de 4 wei y presupuesto global de 100 wei; la primera aprobación consume los 4 wei y una segunda aprobación distinta no puede superar el límite de campaña.
+- **Iter3719:** `go test` de ambas regresiones `-count=5` PASS; `go test` completo de los paquetes `httpapi` y `faucet` PASS; `go vet` de ambos paquetes PASS. No se ejecutó suite SQLite integral, `-race` ni aceptación RPC/EVM externa.
+- **Pendiente PX1.3:** ampliar integración a desafíos wallet, concurrencia HTTP con administración, históricos no reconstruibles y aceptación global; no declarar cerrado PX1.3 por estos tests focales.
+
+### Iter3720–3723 — PX1.3: wallet HTTP/servicio/SQLite (2026-11-28)
+
+- Iter3720–3721: prueba de integración con desafío wallet real, firma secp256k1 válida, persistencia SQLite, replay idempotente y rechazo de segundo uso con otra clave.
+- Iter3722: prueba de firma de otra wallet rechazada, seguida de firma correcta sobre el mismo desafío, demostrando que la firma inválida no lo consume.
+- Iter3723: ejecución focal cinco veces de integraciones HTTP 3714–3722; ejecución de paquetes completos HTTP/faucet y vet. Sin cambios productivos en este bloque.
+- Pendiente: concurrencia HTTP/admin, históricos no reconstruibles, suite SQLite general/race, aceptación externa EVM/RPC y 46 E2E.
+
+### Iter3724–3726 — PX1.3: concurrencia HTTP con administración (2026-11-28)
+
+- Iter3724: prueba integrada HTTP → servicio persistente → SQLite que enfrenta una aprobación de 7 wei con reducción administrativa de 10 a 5 wei, en rutas `UpdateCampaign` y `UpdateCampaignWithAudit`; 12 escenarios por ejecución. Se exige que no se confirmen ambas operaciones incompatibles.
+- Iter3725: prueba integrada de orden secuencial: una reducción administrativa confirmada a 5 wei debe impedir la aprobación HTTP posterior de 7 wei, tanto con auditoría como sin ella.
+- Iter3726: selección de regresiones HTTP de campañas, wallet y concurrencia PASS ×5; pruebas completas de `httpapi` y `faucet` y `go vet` de ambos paquetes ejecutadas en este corte. No se afirma certificación SQLite global, race ni E2E RPC externos.
+- PX1.3 general permanece abierto: compatibilidad histórica, aceptación SQLite integral y validaciones de cierre. No aplicar incremental hasta cierre funcional general.
+
+### Iter3727–3730 — PX1.3: compatibilidad contable histórica y evidencia SQLite (2026-11-28)
+
+- Iter3727: regresión real SQLite de históricos sin `accounting_at_3675` ni snapshot; comprueba ventana contable `[start,end)` con límites de nanosegundos.
+- Iter3728: regresión fail-closed ante fecha `created_at` histórica no interpretable; no se permite contabilizar como consumo cero.
+- Iter3729: regresión de aislamiento por token entre registros históricos con ventanas coincidentes.
+- Iter3730: validación focal de las tres regresiones y pruebas anteriores de compatibilidad e integridad (PASS x5); no se modificó código productivo en estos escenarios. Este bloque **no** reconstruye fechas de aprobación inexistentes ni certifica PX1.3 integral.
+- Pendiente: aceptación SQLite integral, Go/race general, auditoría de datos históricos reales, aceptación RPC/EVM externa y 46 E2E.
+
+### Iter3731–3733 — PX1.3: aislamiento de corrupción histórica y validación SQLite (2026-11-28)
+
+- **Iter3731:** `TestAccounting3731LegacyCorruptionStatusAndTokenScope` valida que un timestamp histórico inválido sólo bloquee la contabilización si el token y estado de ese registro están seleccionados. Registros ajenos no contaminan el total; los incluidos fallan de forma segura.
+- **Iter3732:** `TestAccounting3732LegacyAmountIntegrityScoped` verifica que un importe histórico malformado produzca error al consultar su token y no afecte a otro token con consumo válido.
+- **Iter3733:** regresiones SQLite `TestAccounting3727|3728|3729|3731|3732` PASS ×5, `go vet` SQLite PASS. Intento de `go test` completo del paquete SQLite superó el timeout externo de 180 s y **no se certifica**. No hubo cambios productivos en este bloque. Se mantiene PX1.3 abierto; datos históricos sin aprobación original no admiten reconstrucción sin evidencia. No se ejecutó race ni aceptación RPC/EVM externa.
+
+### Iter3734–3737 — PX1.3: diagnóstico SQLite, compatibilidad mixta y regresiones antiguas (2026-11-28)
+
+- **Iter3734:** se ejecutó SQLite completo con salida JSON y timeout de 45 s. Se observaron tres fallos de pruebas antiguas de invitaciones (`TestInvitation1786UnlimitedCounterBoundary`, `TestInvitation1787SeparateConnectionsRespectSingleUse`, `TestInvitationLifecycle1045RollbackDoesNotEraseUsedCode`) y posteriormente timeout en `TestRenewingBatch352SurvivesSlowReceipt`. La suite **NO está aprobada**; el intento previo de 180 s tampoco finalizó. El diagnóstico no prueba que `TestRenewingBatch352` esté bloqueado: puede ser una prueba deliberadamente lenta.
+- **Iter3735:** nueva regresión `TestAccounting3734MixedHistoricalAndNewApprovalSameWindow`: suma histórica de 6 wei y aprobación moderna de 4 wei con `CreatedAt` anterior; verifica consumo conjunto de 10 wei, rechazo de aprobación adicional y conservación del total.
+- **Iter3736 (compatibilidad de tests):** tres pruebas antiguas creaban campañas con `Enabled=false` por omisión y luego esperaban consumir invitaciones. Desde la protección productiva de iter3650, el consumo exige campaña habilitada. Se corrigieron los fixtures de `invitation_counter_iter1785_test.go` y `invitation_lifecycle_iter1045_test.go` para habilitar explícitamente las campañas; no se relajó la seguridad productiva.
+- **Iter3737 (validación):** regresiones de invitaciones y contabilización mixta PASS ×5; queda pendiente repetir la suite integral en segmentos y evaluar tiempos. No se afirma `go test ./...`, race ni certificación externa.
+
+### Iter3738–3740 — PX1.3: frontera diaria histórica y diagnóstico focal de renovación (2026-11-28)
+
+- **Iter3738:** regresión SQLite `TestAccounting3738HistoricalAndNewApprovalAcrossDayBoundary`: una fila legacy con `created_at` del día anterior consume 6 wei en su día; un claim aprobado hoy con `CreatedAt` antiguo consume 4 wei únicamente en la ventana actual. La contabilización no mezcla ambas ventanas.
+- **Iter3739:** extensión de la misma regresión: un segundo claim de 1 wei, también con `CreatedAt` antiguo, se rechaza ante el límite de 4 wei del día actual, sin modificar ninguno de los totales.
+- **Iter3740:** `TestAccounting3738|TestAccounting3734|TestAccounting3727|TestAccounting3731|TestRenewingBatch352` PASS x5; selección ampliada `TestAccounting37|TestInvitation1786|TestInvitation1787|TestInvitationLifecycle1045|TestRenewingBatch35` PASS x3; `go vet` SQLite PASS. `TestRenewingBatch352` termina en aislamiento, pero esto no certifica la suite SQLite integral ni descarta interferencias de orden, tiempos acumulados o otras pruebas. Sin suite global, race ni certificación E2E externa. PX1.3 permanece abierto.
+
+### Iter3741–3744 — PX1.3: precedencia y aislamiento de evidencia de aprobación (2026-11-28)
+
+- **Iter3741:** `TestAccounting3741ApprovalSnapshotPrecedence` valida que `claim_approval_policy_snapshots_3300.approved_at` prevalece sobre `accounting_at_3675` y `created_at`, incluso si ambas fechas alternativas pertenecen a otro día.
+- **Iter3742:** `TestAccounting3742CorruptApprovalSnapshotFailsClosed` comprueba que la corrupción de la evidencia de aprobación no permite regresar silenciosamente al fallback histórico.
+- **Iter3743:** `TestAccounting3743SnapshotCorruptionIsolatedByToken` comprueba el aislamiento de corrupción por token y la detección en la consulta global.
+- **Iter3744:** pruebas `TestAccounting(374[123]|373[1248]|372[789])` PASS x5; `go vet` SQLite PASS. Solo se agregaron pruebas y auditoría: sin cambios de código productivo en estas iteraciones. No se ejecutó ni certificó la suite SQLite integral, Go general, race ni los E2E externos. PX1.3 permanece abierto. El fallback histórico no permite recuperar una fecha de aprobación que nunca fue registrada.
+
+### Iter3745–3749 — PX1.3: diagnóstico SQLite segmentado y fixtures legacy (2026-11-28)
+
+- **Iter3745:** nuevo `scripts/verify-impl26-sqlite-segments.sh` con segmentos `accounting`, `campaigns`, `budgets`, `recovery`, `all`; genera JSONL, stderr y resumen en `logs/<etiqueta>/sqlite-<segmento>`. Un fallo del segmento devuelve estado distinto de cero. El primer segmento `accounting` encontró `TestDailyClaimAmountWeiUsesUTCWindowAndIncludedStatuses` con total 0 en lugar de 70.
+- **Iter3746:** corrección exclusiva de fixture en `store_test.go`: la prueba de ventana histórica limpia `accounting_at_3675` para representar filas legacy anteriores a la migración. No se altera el escritor moderno ni la precedencia contable. Segmento `accounting`: PASS, 20 pruebas, 0 fallos.
+- **Iter3747:** segmento `campaigns` con campañas/invitaciones: PASS, 120 pruebas, 0 fallos.
+- **Iter3748:** segmento `budgets` detectó `TestDailyBudgetIdempotencyRejectsDifferentIdentity` sin `TokenID` al invocar escritor token-scoped; fixture corregido con `SCV` en ambas solicitudes. Repetición: PASS, 2 pruebas, 0 fallos. `go vet` SQLite PASS.
+- **Iter3749:** ZIP acumulativo desde la base aplicada 3616. La suite SQLite integral y el segmento `recovery` todavía NO están certificados; la aprobación segmentada no los sustituye. No se ejecutó race ni aceptación RPC/EVM externa. PX1.3 general permanece abierto; no aplicar aún.
+
+
+### Iter3750–3753 — SQLite recovery segmented acceptance and lease renewal diagnosis (2026-11-28)
+
+- Iter3750: `recovery` segment initially returned 310 PASS / 1 FAIL (`TestRenewingBatch366MaintainsLeaseThroughCompletion`: lost uninterrupted lease authority at heartbeat shutdown). Isolated rerun `-count=3` passed; intermittent behavior remains **unresolved**, not certified.
+- Iter3751: extended `scripts/verify-impl26-sqlite-segments.sh` with dedicated `renewal` segment and top-ten slow test reporting, including package-level failures. `renewal` returned 41 PASS / 0 FAIL.
+- Iter3752: reran `recovery`, obtaining 311 PASS / 0 FAIL; longest test was `TestRecovery913CrashedOwnerRequiresExpiryBeforeCanonicalResolution` (~12.08s). This does **not** eliminate the earlier intermittent failure.
+- Iter3753: packaged cumulative changes over applied 3616; no production lease semantics were weakened. Remaining: repeated renewal/recovery stability under race and contention, full SQLite suite, external RPC/EVM acceptance, historical provenance policy.
+
+### Iter3754–3755 — PX1.3: lease renewal race diagnostics (2026-11-28)
+
+- Iter3754: isolated `TestRenewingBatch366MaintainsLeaseThroughCompletion` PASS (4.05s) using offline Go 1.23.2. An attempted direct `go test -race ... -count=2` exceeded the execution wall limit without a conclusive result; **race is NOT certified**.
+- Iter3755: enhanced `scripts/verify-impl26-sqlite-segments.sh` with `lease366` selection, `SQLITE_SEGMENT_RACE=1`, `SQLITE_SEGMENT_COUNT`, and external `SQLITE_SEGMENT_WALL_TIMEOUT` (default 240s). An external timeout (exit 124) is explicitly labeled in the summary, including when compilation is slow. `bash -n` PASS and isolated verifier run PASS (1 test, 0 failures). No product lease behavior changed; intermittent lease loss remains open until repeatable race/contended acceptance.
+- General PX1.3 remains OPEN; no full SQLite or global Go/race certification, no RPC/EVM external E2E certification. Applied base remains 3616; this ZIP is cumulative and should not be applied until a broader functional milestone closes.
+
+### Iter3756–3760 — PX1.3: diagnósticos de renovación y liberación del lease (2026-11-28)
+
+- **Iter3756–3757:** `scripts/verify-impl26-sqlite-segments.sh` ahora guarda `run-metadata.txt` con tiempos UTC, duración, parámetros y estado; el resumen JSONL identifica pruebas `UNFINISHED` y conserva la última salida de cada prueba fallida. No se modifica la semántica productiva del lease.
+- **Iter3758:** `lease366` PASS x3 (`-count=3`), 0 FAIL, ejecución offline con Go 1.23.2. Esta evidencia no constituye aprobación bajo race.
+- **Iter3759:** `TestRenewingBatch366MaintainsLeaseThroughCompletion` comprueba además que, al completar la recuperación renovable, otro operador adquiere y libera inmediatamente el fence, sin esperar el TTL original.
+- **Iter3760:** `lease366` PASS x3 después de la nueva aserción. El antecedente de falla intermitente bajo carga permanece abierto; faltan repetición bajo contención y race, SQLite integral y certificación RPC/EVM externa. PX1.3 general permanece abierto.
+
+### Iter3761–3762 — PX1.3: contención cross-handle y aceptación focal (2026-11-28)
+
+- **Iter3761:** agregado `reconciliation_crosshandle_iter3761_test.go`: tres renovaciones sucesivas en una conexión SQLite con intentos de adquisición desde otra conexión al mismo archivo, comprobación cruzada de autoridad, liberación y transferencia inmediata, y rechazo de renovación por generación obsoleta. `TestFence3761|TestFence1007` PASS x3 (`-count=3`, offline Go 1.23.2).
+- **Iter3762:** aceptación focal y auditoría actualizadas. No se modificó código productivo; no se declara resuelta la falla intermitente `TestRenewingBatch366MaintainsLeaseThroughCompletion` bajo carga ni la certificación `-race`. PX1.3 general permanece ABIERTO. Base aplicada 3616; ZIP acumulativo no aplicar todavía.
+
+### Iter3763–3765 — PX1.3: contención concurrente cross-handle (2026-11-28)
+
+- **Iter3763:** `TestFence3763ConcurrentAcquisitionDuringHeartbeats` enfrenta 20 intentos concurrentes de adquisición desde otra conexión SQLite con 10 renovaciones del propietario; comprueba ausencia de robo, extensión monotónica de expiración, conservación de generación y transferencia inmediata tras liberar. `TestFence3763|TestFence3761` PASS x3.
+- **Iter3764:** agregado segmento `contention` al verificador SQLite para repetir ambas regresiones con JSONL, tiempos y diagnóstico; la validación focal no sustituye la suite SQLite integral.
+- **Iter3765:** aceptación focal y empaquetado acumulativo. La falla intermitente histórica del test de renovación 366 sigue abierta hasta ejecución sostenida bajo race y carga. Sin certificación E2E RPC/EVM, suite Go general o SQLite integral. Base aplicada 3616; no aplicar aún.
+
+### Iter3766–3769 — PX1.3: contención intercalada y race focal (2026-11-28)
+
+- **Iter3766:** agregado `TestFence3766InterleavedRenewalsAndCompetingAcquisitions`, con 24 rondas obligatorias de adquisición competidora y renovación entre dos conexiones SQLite. Cada intento debe fallar explícitamente por lease ocupado, y la transferencia final debe incrementar exactamente una generación. Corrige el punto ciego del test 3763, donde el competidor podía completar todos sus intentos antes de las renovaciones. Selección `TestFence(3761|3763|3766)` PASS `-count=5`.
+- **Iter3767:** ampliado el segmento `contention` del verificador para incluir 3766. Segmento PASS `-count=3`: 9 ejecuciones, 0 fallos; `go vet` SQLite PASS; `bash -n` PASS.
+- **Iter3768:** segmento `contention` ejecutado con `SQLITE_SEGMENT_RACE=1`: 3 pruebas PASS, 0 FAIL, sin carreras detectadas. Esta evidencia se limita al segmento focal; no certifica toda la suite SQLite ni la intermitencia de `TestRenewingBatch366MaintainsLeaseThroughCompletion`.
+- **Iter3769:** empaquetado acumulativo sobre base aplicada 3616; PX1.3 general permanece ABIERTO. No se modificaron garantías productivas del lease. Pendientes: estabilidad de renovación bajo race y carga sostenida, SQLite integral, política de históricos sin fecha reconstruible, aceptación general y RPC/EVM externa.
+
+### Iter3770–3773 — Renovación y contención SQLite bajo race (2026-11-28)
+
+- Iter3770: `go test -race` de `TestRenewingBatch366MaintainsLeaseThroughCompletion`: PASS (1 ejecución).
+- Iter3771: verificador `lease366` con `SQLITE_SEGMENT_RACE=1`, `SQLITE_SEGMENT_COUNT=3`: 3 PASS, 0 FAIL. Se preservan logs JSON y resumen bajo `logs/impl26.3771/` (no se incluyen en el incremental).
+- Iter3772: agregado el segmento `lease-stability`, que combina el caso 366 con las regresiones de contención 3761/3763/3766. Ejecutado con `-race`, `-count=2`: 8 PASS, 0 FAIL. `bash -n` PASS.
+- Iter3773: auditoría y empaquetado acumulativo. Los resultados focales no certifican la suite SQLite integral, carga prolongada, ni la aceptación RPC/EVM externa. La intermitencia original no se reprodujo en este lote; no se declara resuelta de manera definitiva.
+
+### Iter3774–3776 — PX1.3/PX6.1: aceptación SQLite segmentada de journal y watcher (2026-11-28)
+
+- **Iter3774:** agregado segmento `journal` al verificador `scripts/verify-impl26-sqlite-segments.sh`, que selecciona pruebas `Journal|Ack|Broadcast|Prepare|Sender`. Ejecución offline Go 1.23.2 sobre SQLite real: **490 PASS, 0 FAIL, 0 SKIP**, salida JSONL y resumen en `logs/impl26.3774/sqlite-journal/`.
+- **Iter3775:** agregado segmento `watcher` (`Watcher|Observation|Canonical|Confirmed|Reorg`). Ejecución offline: **298 PASS, 0 FAIL, 0 SKIP**, salida en `logs/impl26.3775/sqlite-watcher/`.
+- **Iter3776:** comprobación de sintaxis Bash y auditoría del alcance. Los segmentos pueden superponerse con otros grupos y los recuentos no deben sumarse como pruebas únicas certificadas. No se modificó código productivo; no se ejecutó suite SQLite integral ni race general, ni se certificaron los 46 E2E RPC/EVM externos. La intermitencia de lease observada anteriormente permanece como riesgo abierto hasta aceptación sostenida. Base aplicada 3616; no aplicar aún.
+
+### Iter3777–3780 — PX1.3: expansión de aceptación segmentada SQLite (2026-11-28)
+
+- **Iter3777:** segmento `admin` del verificador SQLite: 126 PASS, 0 FAIL, 0 SKIP; incluye administración, auditoría, allowlist y blocklist.
+- **Iter3778:** segmento `approval`: 157 PASS, 0 FAIL, 0 SKIP; cubre aprobaciones y regresiones de claims 35xx/36xx.
+- **Iter3779:** segmento `authority`: 157 PASS, 0 FAIL, 0 SKIP; cubre autoridad y activación.
+- **Iter3780:** agregado segmento `inventory` para permitir diagnóstico adicional de almacén, migración, esquema y compatibilidad. Los recuentos anteriores pueden incluir subpruebas y solapamientos: NO equivalen a 440 pruebas únicas. Ninguna de estas ejecuciones sustituye SQLite integral, Go general, race general ni 46 E2E externos. La política de históricos sin fecha de aprobación reconstruible sigue pendiente. Base aplicada 3616; no aplicar incremental todavía.
+
+### Iter3781–3785 — PX1.3: inventario verificable de cobertura SQLite (2026-11-28)
+
+- **Iter3781:** ejecutado segmento `inventory` contra SQLite real con Go offline 1.23.2: 219 PASS, 0 FAIL, 0 SKIP; cubre pruebas de esquema, migración, compatibilidad histórica y reconciliación.
+- **Iter3782:** creado `scripts/verify-impl26-sqlite-coverage.py`, que utiliza `go test -list '^Test'` y analiza selectores reales del verificador. Inventario inicial: 1852 tests superiores, 955 seleccionados, 897 sin selección. No confundir selección estática con pruebas ejecutadas o aprobadas.
+- **Iter3783:** incorporados segmentos `worker`, `verified` y `unowned` para atacar huecos de cobertura. Ejecuciones: worker 26 PASS; verified 22 PASS; unowned 17 PASS; 0 FAIL en los tres. Incluyen subtests, por lo que las cifras no equivalen a 65 tests superiores únicos.
+- **Iter3784:** regenerado inventario de selección tras los nuevos segmentos. Los reportes JSON de cobertura y logs de ejecución se conservan localmente, fuera del ZIP incremental. Se prioriza la brecha real en vez de repetir segmentos ya aprobados.
+- **Iter3785:** empaquetado acumulativo y auditoría. Sin cambios en lógica productiva. NO se certifica suite SQLite integral, Go general, race general, estabilidad prolongada del lease ni 46 E2E RPC/EVM. PX1.3 general permanece ABIERTO. Base aplicada 3616; no aplicar todavía.
+
+### Iter3786–3797 — PX1.3: ejecución exhaustiva de la brecha de selección SQLite (2026-11-28)
+
+- **Iter3786:** inventario regenerado con `go test -list`: 1852 pruebas superiores SQLite, 998 seleccionadas por los segmentos previos y 854 no seleccionadas. La selección estática no acredita ejecución.
+- **Iter3787:** creado `scripts/verify-impl26-sqlite-uncovered.py`: obtiene el inventario real, distribuye los tests no seleccionados en shards disjuntos y determinísticos, usa regex anclada exacta, escribe manifiesto y JSONL por shard, y verifica que cada test superior seleccionado termine en PASS. Los SKIP no se convierten silenciosamente en PASS. Se probó modo `--list-only`.
+- **Iter3788–3789:** shards 0 y 1 de 16: 54/54 y 54/54 pruebas superiores PASS. En shard 0 hubo 7 subpruebas SKIP (no contadas como PASS).
+- **Iter3790–3794:** ejecutados los 14 shards restantes. Todos terminaron con exit 0 salvo shard 7, que detectó un SKIP superior histórico. Balance antes de corrección: 853 PASS superiores, 1 SKIP superior, 0 FAIL; los 16 shards recorrieron 854 tests disjuntos. Los logs se conservan fuera del incremental.
+- **Iter3795:** corregido `TestSendingRecoveryEvidenceRejectsNoncanonicalJournalClaimID134`: el rechazo de inserción por constraint SQLite es ahora una aserción explícita fail-closed, en vez de omitir la prueba. Se conserva el chequeo de preflight de lectura cuando el esquema admite el registro. Prueba individual PASS `-count=3`.
+- **Iter3796:** reejecutado shard 7: 53/53 pruebas superiores PASS, 0 FAIL, 0 SKIP; `go vet` SQLite PASS. Resultado agregado de la brecha: **854/854 pruebas superiores PASS en ejecución segmentada**, no una corrida integral única; algunos subtests de otros shards fueron omitidos y siguen sin certificación individual.
+- **Iter3797:** auditoría y empaquetado incremental acumulativo desde la base aplicada 3616. **PX1.3 general ABIERTO**: faltan suite SQLite integral y race general, estabilidad prolongada, definición de históricos sin fecha reconstruible y aceptación funcional. PX6.1 RPC/EVM externo y 46 E2E no certificados. No aplicar todavía.
+
+### Iter3798–3801 — PX1.3: primera suite integral SQLite y verificador con contabilidad estricta (2026-11-28)
+
+- **Iter3798:** se intentó `go test -count=1 -timeout=85s ./cmd/scavium-faucet/internal/store/sqlite` con límite externo de 95s. Resultado **FAIL por timeout interno a 85.022s**; la traza activa incluye `TestFence1146ContendingRenewingProcessCannotSteal`, pero no se atribuye un defecto a ese test: el tiempo global resultó insuficiente. No hay PASS integral.
+- **Iter3799:** creado `scripts/verify-impl26-sqlite-integral.py`, independiente de los segmentos. Regenera inventario `go test -list`, ejecuta toda la suite en una única invocación `go test -json -count=1`, soporta `--race`, límites internos y externos, registra JSONL y stderr, contabiliza cada test superior y marca SKIP, missing, FAIL y timeout como no certificados.
+- **Iter3800:** modo `--list-only` validado offline con Go 1.23.2: **1852 tests superiores** inventariados, sin declarar ejecución. Compilación sintáctica Python PASS. No se realizó una nueva suite integral de mayor duración en este corte.
+- **Iter3801:** ZIP incremental acumulativo sobre base aplicada 3616. La aceptación SQLite integral y bajo race, estabilidad prolongada del lease, históricos sin fecha reconstruible y certificación RPC/EVM externa permanecen ABIERTAS. No aplicar todavía.
+
+### Iter3802–3805 — PX1.3: diagnóstico verificable de corrida SQLite integral interrumpida (2026-11-28)
+
+- **Iter3802:** ejecutado `scripts/verify-impl26-sqlite-integral.py` con límite ampliado; la ejecución no llegó a completar la suite dentro del presupuesto de ejecución disponible y fue interrumpida externamente. No existe `summary.json` de corrida finalizada; no se declara PASS integral.
+- **Iter3803:** creado `scripts/verify-impl26-sqlite-integral-report.py` para analizar inventario y eventos JSONL aun si el proceso es interrumpido. Informe de la corrida: 1852 tests superiores esperados, 410 PASS, 0 FAIL registrados, 1 inconcluso y 1441 sin iniciar; 0 subtests SKIP observados en el tramo disponible. `package_terminal=null`, `certified=false`. El test activo al corte fue `TestClaim3483NegativeStoredAmountsCannotReduceBudgetUsage`; no se infiere que sea defectuoso.
+- **Iter3804:** validadas tres variantes sintéticas del analizador: paquete completo PASS, prueba iniciada sin resultado terminal y SKIP explícito; en las dos últimas se niega certificación. Compilación sintáctica Python PASS.
+- **Iter3805:** actualización de auditoría y empaquetado acumulativo. No hubo cambios de lógica productiva. Quedan pendientes suite SQLite integral y race general, estabilidad prolongada, política de históricos sin fecha reconstruible y aceptación funcional; PX6.1 RPC/EVM externo y 46 E2E no certificados. No aplicar todavía.
+
+### Iter3806–3809 — PX1.3: certificación integral fail-closed (2026-11-28)
+
+- **Iter3806:** auditado el analizador de resultados SQLite integrales: la certificación anterior no negaba explícitamente un PASS ante JSONL malformado, fallo de subprueba o eventos terminales de paquete duplicados. Se incorporaron verificaciones de fallos de subpruebas, fallos desconocidos, líneas malformadas y exactamente un evento terminal PASS de paquete.
+- **Iter3807:** agregado `scripts/test_verify_impl26_sqlite_integral_report.py` con cinco regresiones sintéticas: PASS completo; incompleto/SKIP; subprueba omitida o fallida; JSON malformado/terminal duplicado; fallo desconocido. Cinco tests Python PASS.
+- **Iter3808:** alineado `scripts/verify-impl26-sqlite-integral.py` con la certificación estricta: la ejecución solo devuelve éxito si hay salida 0, paquete PASS único, todos los tests superiores PASS y ninguna subprueba omitida, línea JSON inválida o timeout. Compilación sintáctica Python PASS. Regresión de compatibilidad histórica `TestAccounting3682LegacyFallbackCoexistsWithModernApprovals` PASS `-count=2` offline Go 1.23.2. No se modificó lógica productiva de claims.
+- **Iter3809:** auditoría y empaquetado acumulativo. **No se ha completado SQLite integral en una única invocación ni race general**, por lo que PX1.3 general sigue ABIERTO. Política de históricos sin fecha reconstruible, aceptación funcional PX1.1/PX1.2/X.5, 46 E2E y certificación RPC/EVM externa pendientes. Base aplicada 3616; no aplicar aún.
+
+### Iter3810–3812 — PX1.3: política explícita para históricos sin aprobación reconstruible (2026-11-28)
+
+- **Iter3810:** agregado `TestAccounting3810LegacyFallbackDoesNotRewriteHistory`: tres consultas de contabilización histórica comprueban consumo consistente y que `created_at` y `accounting_at_3675` no se alteran. Pruebas focales 3810/3682/3741/3742 PASS con `-count=2` (8 ejecuciones superiores).
+- **Iter3811:** documentada en `phasex-impl26-legacy-accounting-policy.md` la política explícita: prioridad snapshot > accounting_at > created_at, fallback heredado como fecha de creación **sin inventar aprobación**, fallo cerrado para evidencia corrupta y sin mutaciones en lecturas. No se afirma reconstrucción retroactiva del instante de aprobación.
+- **Iter3812:** corte acumulativo sobre base aplicada 3616. La decisión de política histórica queda documentada y respaldada por regresiones focales, pero PX1.3 general permanece ABIERTO: SQLite integral única, race general, estabilidad prolongada y aceptación funcional. PX6.1 RPC/EVM y 46 E2E externos no certificados. No aplicar todavía.
+
+### Iter3813–3816 — PX1.3: aceptación focal de límites y corrupción histórica (2026-11-28)
+
+- **Iter3813:** agregado `claim_accounting_legacy_boundary_iter3813_test.go`: cuatro reclamos heredados en límites nanosegundo de ventana UTC, con contabilidad `[start,end)` sin doble imputación. Regresiones focales 3813/3810/3741/3742/3743 PASS `-count=2`.
+- **Iter3814:** agregado `claim_accounting_legacy_corruption_iter3814_test.go`: fecha histórica corrupta sin snapshot ni columna contable no puede desaparecer silenciosamente; consulta tokenizada válida mantiene aislamiento, consulta global rechaza evidencia corrupta. Seis regresiones 3813/3814/3810/3741/3742/3743 PASS `-count=3`; `go vet` SQLite PASS.
+- **Iter3815:** revisada la política de compatibilidad histórica: `created_at` es solo sustituto contable, NO aprobación reconstruida; el tratamiento fail-closed y los límites exactos están verificados por regresiones. No hubo cambios en código productivo en este lote.
+- **Iter3816:** empaquetado acumulativo sobre base aplicada 3616. La aceptación focal histórica NO certifica SQLite integral, race general, estabilidad prolongada, RPC/EVM externo ni los 46 E2E. PX1.3 general ABIERTO. No aplicar todavía.
+
+### Iter3817–3820 — PX1.3: trazabilidad de corrupción contable histórica (2026-11-28)
+
+- **Iter3817:** intentada nuevamente suite SQLite integral en una invocación con límite de 200s; el proceso excedió el presupuesto disponible y se detuvo, sin resultado terminal certificado. No se declara PASS integral.
+- **Iter3818:** cambio **productivo** en `store.go`: la lectura contable incluye `requests.id` en el SELECT y los errores por importe corrupto, clase de almacenamiento temporal inválida o fecha inválida identifican el reclamo concreto. Se mantiene la semántica fail-closed, prioridad de procedencia y ventana temporal.
+- **Iter3819:** nueva regresión `TestAccounting3818CorruptHistoricalEvidenceIdentifiesClaim`, que comprueba el identificador en errores de fecha e importe corruptos. Suite focal `TestAccounting(3818|3814|3813|3742|3743)` PASS `-count=2` offline Go 1.23.2. No es suite integral.
+- **Iter3820:** corte acumulativo desde la base aplicada 3616. La mejora permite localizar evidencia histórica corrupta sin consultas manuales exhaustivas. PX1.3 sigue ABIERTO por aceptación integral/race/estabilidad y criterios funcionales. PX6.1 RPC/EVM externo y 46 E2E no certificados. No aplicar todavía.
+
+### Iter3821–3823 — PX6.1: fail-closed ante error RPC con auditoria canonica y diferimiento de suites generales (2026-11-28)
+
+- **Iter3821:** cambio productivo en `worker.go`: un worker con `WithCanonicalAudit2944` habilitado y `WithConfirmedRecovery422` deshabilitado ya no llama `Fail`/requeue ante un error generico de `Sender.Send` sin hash. El resultado es ambiguo: conservar `sending`, detener lote y exigir reconciliacion. Se mantiene la semantica de compatibilidad para workers legacy sin auditoria ni recuperacion configuradas.
+- **Iter3822:** agregada regresion `TestWorker3821CanonicalOnlyGenericSendErrorStopsForReconciliation`: dos reclamos, primer envio ambiguo, 0 Fail, 0 ACK, un solo Send, dos auditorias, segundo reclamo sin enviar. Regresiones focales 3821/493/494/495/2974 PASS `-count=2`; suite completa del paquete `worker` PASS `-count=1`; `go vet` worker PASS. Se documenta diferimiento acordado de SQLite integral y race general a la maquina del usuario en `phasex-impl26-validation-deferred-3822.md`.
+- **Iter3823:** empaquetado acumulativo sobre base aplicada 3616. La correccion es funcional y local; no acredita el cierre de PX6.1 integral, RPC/EVM real, PX1.1/PX1.2/PX1.3/X.5 ni 46 E2E. No aplicar todavia; continuar con los pendientes funcionales.
+
+### Iter3824–3826 — continuidad de corte y prioridad funcional (2026-11-28)
+
+- **Iter3824:** verificada la procedencia: base integral aplicada 3616; incremental acumulativo 3823 no aplicado. Confirmado el acuerdo de diferir SQLite integral y race general al entorno local del usuario.
+- **Iter3825:** preparados los tres documentos autocontenidos de continuidad (prompt maestro, handoff, próxima tarea) para corte 3826, explicitando avances 3617–3823 y próximos defectos funcionales de PX6.1.
+- **Iter3826:** empaquetado incremental acumulativo y auditoría actualizada. **Sin modificación productiva ni nuevas pruebas funcionales en este lote**; no se declara hito general cerrado ni mejora porcentual. PX1.1/PX1.2/PX1.3/PX6.1/X.5 siguen abiertos, 46 E2E externos sin certificar. Base aplicada 3616; no aplicar aún.
+
+### Iter3827 — Corrección de empaquetado de documentos de continuidad (2026-11-28)
+
+- Corregida la omisión de los tres archivos de continuidad del ZIP 3826: prompt maestro, handoff y próxima tarea ahora están **dentro del incremental**, en `docs/scavium-faucet/continuidad/`, además de sus copias descargables independientes.
+- Sin cambios de lógica productiva ni nuevas pruebas funcionales. SQLite integral y race general diferidos al usuario; PX6.1 y los demás hitos generales abiertos. No aplicar todavía.
+
+### Iter3828–3830 — PX6.1: ACK ambiguo y continuidad acumulativa (2026-11-28)
+
+- **Iter3828:** agregada regresión `worker_canonical_ack_iter3828_test.go`: envío con hash válido seguido de respuesta ACK incierta en modo canonical-only detiene el lote sin `Fail`, sin ACK ficticio y sin segundo broadcast. `TestWorker(3828|3821|487|488)` PASS `-count=3`.
+- **Iter3829:** pruebas reales focales de integración `TestWorker3272AmbiguousHTTPRecoveryAcrossProcesses` y `TestWorker2986SQLiteSenderHTTPRPCDurableAck` PASS `-count=2`; `go vet ./cmd/scavium-faucet/internal/worker` PASS. No se ejecutó SQLite integral ni race general por acuerdo explícito con el usuario.
+- **Iter3830:** documentación de continuidad y ZIP acumulativo actualizados. **No se modificó código productivo en este lote**; la regresión 3828 confirma comportamiento existente. PX6.1 continúa ABIERTO por certificación RPC/EVM externa, ventanas de Commit no cubiertas y finality/reorg de aceptación. Base aplicada 3616; no aplicar todavía.
+
+### Iter3831–3833 — PX6.1: cancelacion y evidencia posbroadcast (2026-11-28)
+
+- **Iter3831:** cambio productivo en `worker.go`: resultados exitosos de sender con hash ausente o evidencia contradictoria, y deteccion de hash repetido, conservan tambien `context.Canceled` mediante `joinWorkerCancellation1934` cuando el sender cancelo el ciclo en vuelo. Nunca se hace ACK, Fail ni requeue en estas ramas; la reconciliacion permanece obligatoria.
+- **Iter3832:** regresion `worker_sender_cancellation_iter3831_test.go` para hash ausente y estado contradictorio con cancelacion durante Send. Regresiones focales `TestWorker(3831|2559|2560|3828|3821)` PASS `-count=2`; paquete worker completo PASS `-count=1`; `go vet` worker PASS. No se ejecutaron SQLite integral ni race general, diferidos al usuario por acuerdo.
+- **Iter3833:** ZIP acumulativo desde la base aplicada 3616; continuidad actualizada. Este lote corrige la preservacion de causas de error posbroadcast, **no** certifica recuperacion RPC/EVM externa, ventanas de Commit, finality/reorg ni 46 E2E. PX6.1 general sigue abierto. No aplicar todavia.
+
+### Iter3834–3836 — PX6.1: evidencia de importe malformada y continuidad de corte (2026-11-28)
+
+- **Iter3834:** corrección productiva en `worker.go`: `validateSenderPayoutEvidence2557` ahora rechaza explícitamente importe reservado nil cuando el sender proporciona `ValueWei`; evita panic de `big.Int.Cmp(nil)` ante adaptador malformado. Se conserva rechazo de evidencia postbroadcast y reconciliación, nunca se autoriza retry por esta discrepancia.
+- **Iter3835:** regresión `TestWorker3834NilReservedAmountFailsClosed` PASS junto a `TestWorker(3831|3828|3821)` `-count=2`; paquete worker completo PASS y `go vet` worker PASS. No se ejecutaron SQLite integral ni race general, diferidos al usuario.
+- **Iter3836:** se actualizan **los tres documentos de continuidad al corte 3836**, no se reutilizan sin actualizar los del corte 3826; ZIP acumulativo relativo a base aplicada 3616. La protección es local; PX6.1 RPC/EVM externo, PX1.1/PX1.2, PX1.3, X.5 y 46 E2E permanecen sin certificación general. No aplicar todavía.
+
+### Iter3837–3840 — PX6.1: ACK con readback negativo y cancelación (2026-11-28)
+
+- **Iter3837:** `worker.go` diferencia explícitamente el resultado `InspectDurableAck2749 == false, nil` de commit confirmado y error de inspección. Una lectura negativa **no prueba ausencia de broadcast**: se conserva `sending`, se detiene el lote y se exige reconciliación; nunca se llama `Fail` ni se autoriza segundo envío. Regresión `TestWorker3837NegativeAckReadbackDoesNotAuthorizeRetry` PASS junto a regresiones 3828/2750/3182/3194 con `-count=2`.
+- **Iter3838:** regresión `TestWorker3838NegativeReadbackPreservesCancellation`: si la inspección cancela el contexto, el error conserva simultáneamente cancelación y ausencia de ACK durable; no requeue ni segundo broadcast.
+- **Iter3839:** paquete `worker` completo PASS (`-count=1`) y `go vet` worker PASS. **No se ejecutaron SQLite integral ni race general**, diferidos por acuerdo al servidor del usuario. No se certifican RPC/EVM externo ni los 46 E2E.
+- **Iter3840:** documentación de continuidad y ZIP incremental acumulativo desde base aplicada 3616. PX6.1 general sigue abierto; el cambio cierra únicamente el diagnóstico y la seguridad del caso ACK negativo. Global estimado 82%; X.5 no medido. No aplicar todavía.
+
+
+### Iter3841–3843 — PX6.1: verificación durable tras ACK exitoso (2026-11-28)
+
+- **Iter3841:** cambio productivo en `worker.go`: cuando la cola ofrece `InspectDurableAck2749`, incluso `Ack` sin error exige comprobar el par durable claim/hash antes de autorizar el siguiente pago. Inspección falsa o fallida detiene el lote para reconciliación; no hay `Fail` ni requeue. Regresión `worker_ack_success_readback_iter3841_test.go` cubre commit ausente, lectura fallida y commit confirmado, PASS `-count=2`.
+- **Iter3842:** el paquete completo `worker` detectó una expectativa antigua en el fixture 3194, que no distinguía el primer ACK confirmado del segundo ACK ambiguo. Corregido el fixture sin alterar la política de rechazo del segundo ACK; suite completa `worker` PASS `-count=2`, `go vet` worker PASS. No se ejecutaron SQLite integral ni race general, diferidos al usuario.
+- **Iter3843:** auditoría, continuidad y ZIP acumulativo actualizados. Esta validación no certifica RPC/EVM externo, finality/reorg ni 46 E2E. Base aplicada 3616; no aplicar todavía. Global estimado 82%; X.5 no medido.
+
+### Iter3844–3846 — PX6.1: ACK SQLite y respuesta perdida (2026-11-28)
+- Iter3844: `worker_ack_commit_boundary_iter3844_test.go` integra worker real con SQLite para ACK normal y respuesta perdida despues del commit. El segundo pago no se emite ante error ambiguo; conexion nueva verifica la persistencia del primer ACK.
+- Iter3845: regresion focal TestWorker3844 y TestAck2749InspectCommittedAndInterrupted PASS -count=2; go vet worker PASS. No SQLite integral ni race general, diferidos al usuario.
+- Iter3846: auditoria y documentos de continuidad al corte; ZIP acumulativo relativo a base aplicada 3616. Sin cambio productivo en esta ronda; PX6.1 externo y otros hitos generales abiertos.
+- Global 82% estimado, X.5 no medido, 46 E2E externos no certificados. No aplicar todavia.
+
+### Iter3847–3849 — PX6.1: ACK rechazado antes de commit y reinicio (2026-11-28)
+- Iter3847: nueva integración `worker_ack_precommit_iter3847_test.go` con SQLite real: trigger ABORT durante ACK, estado `sending` preservado, inspección durable negativa y reinicio con nueva conexión sin segundo broadcast. PASS `-count=2`.
+- Iter3848: ampliación a dos ventanas de rollback (INSERT de `transactions` y transición `requests.status=sent`); ambas PASS `-count=2`. Integración complementaria al commit exitoso con respuesta perdida (3844).
+- Iter3849: regresiones 3844/3847 PASS `-count=3`; `go vet` paquete sqlite PASS. No se ejecutan SQLite integral ni race general, diferidos al usuario. No hay modificación productiva en esta ronda: se fortalece evidencia de integración, sin certificar RPC/EVM externo ni finality/reorg.
+- Global 82% estimado; X.5 no medido; 46 E2E externos no certificados. No aplicar todavía.
+
+### Iter3850–3852 — PX6.1: reinicio tras commit ACK con respuesta perdida (2026-11-28)
+- Iter3850: nueva integración `worker_ack_restart_iter3850_test.go`: SQLite real confirma primer ACK, se pierde respuesta, se cierra/reabre DB y el nuevo worker no retransmite el primero pero sí confirma el segundo. PASS `-count=2` junto a 3844/3847.
+- Iter3851: integración focal 3850/3847/3844 y recuperación multiproceso 3272 y RPC SQLite 2986 PASS `-count=2`; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS.
+- Iter3852: documentación y ZIP acumulativo actualizados. Sin cambios productivos; se amplía evidencia local de recuperación. SQLite integral y race general diferidos por acuerdo. PX6.1 externo, PX1.1/PX1.2, PX1.3, X.5 y 46 E2E siguen abiertos. Global estimado 82%; X.5 no medido. No aplicar todavía.
+
+### Iter3853–3855 — PX6.1: RPC fence persistente tras reinicio (2026-11-28)
+- Iter3853: regresión SQLite real `TestAck3853RestartCannotBypassOrphanRPCFence`: un marcador `broadcast_inflight` sobrevive cierre/reapertura y bloquea ACK; `sending` y ausencia de transacción se conservan. Se corrigió durante la iteración la consulta de test de `claim_id` a `request_id`; PASS -count=2.
+- Iter3854: `TestAck3854UnrelatedOrphanRPCFenceBlocksAck`: un marcador RPC de otro reclamo también bloquea ACK tras reinicio. Regresiones focales 3853/3854/2732/3850 PASS -count=2; `go vet` SQLite PASS.
+- Iter3855: auditoría y tres documentos de continuidad al corte; ZIP acumulativo desde base aplicada 3616. Sin cambio productivo: se prueba exclusión ya existente. PX6.1 requiere aceptación de recuperación y RPC/EVM externo, finality/reorg; PX1.1/1.2/1.3, X.5 y 46 E2E siguen abiertos. SQLite integral y race general diferidos por acuerdo. Global 82% estimado, X.5 no medido. No aplicar todavía.
+
+### Iter3856–3858 — PX6.1: inspección durable y barrera RPC global (2026-11-28)
+- Iter3856: cambio productivo en `ack_receipt_inspection_iter2749.go`. La inspección read-only de un ACK `sent` ahora rechaza confirmar operativamente el ACK cuando existe cualquier `broadcast_inflight` global, en consonancia con la barrera global de `Store.Ack`. La transacción histórica sigue persistida; la inspección vuelve a confirmar después de reconciliar el marcador. Regresión `TestAck3856ReadbackRespectsGlobalRPCFence` PASS -count=2 junto a 2749/2751.
+- Iter3857: regresiones focales 3856/3854/3853/2749/2751 y RPC SQLite 2986 PASS -count=3; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. No se ejecutan SQLite integral ni race general, diferidos al usuario.
+- Iter3858: auditoría y tres documentos de continuidad al corte; ZIP acumulativo desde base aplicada 3616. PX6.1 continúa abierto por aceptación completa de reconciliación RPC/EVM, finality/reorg y certificación externa. PX1.1/PX1.2/PX1.3, X.5 y 46 E2E siguen abiertos. Global estimado 82%; X.5 no medido. No aplicar todavía.
+
+### Iter3859–3861 — PX6.1: ChainID RPC en inspección de recuperación (2026-11-28)
+- Iter3859: validación productiva de identidad de cadena antes y después de leer recibo/cabecera cuando ChainID está disponible.
+- Iter3860: regresión de red equivocada, cambio de red y red estable PASS x3; go vet SQLite PASS.
+- Iter3861: ZIP y continuidad actualizados. SQLite integral y race general diferidos; PX6.1 externo abierto.
+
+### Iter3862–3864 — PX6.1: diagnóstico de errores ChainID RPC (2026-11-28)
+- Iter3862: cambio productivo en `sending_rpc_inspection_iter235.go`: errores RPC de ChainID antes/después de la inspección preservan la causa original mediante `%w`, distinguiéndolos de discrepancias de identidad de red. No autoriza transiciones ni retransmisión. Nueva regresión `sending_rpc_error_iter3862_test.go` verifica fallos antes y después de leer recibo.
+- Iter3863: pruebas focales `Test(Inspect3862|InspectUnresolvedSendingOnChain235|InspectUnresolvedSendingOnChainRejects|InspectUnresolvedSendingOnChainRequires)` PASS `-count=3`; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. SQLite integral y race general diferidos por acuerdo.
+- Iter3864: auditoría y continuidad actualizadas; ZIP incremental acumulativo relativo a base aplicada 3616. PX6.1, PX1.1/PX1.2, PX1.3, X.5 y 46 E2E continúan abiertos. Global estimado 82%, X.5 no medido. No aplicar todavía.
+
+
+### Actualizacion iter3865-3867 (2026-11-28)
+- Iter3865: correccion productiva en broadcast_chain_evidence_iter2703.go: segunda lectura de recibo y cabecera canonica antes de publicar finality positiva; si hay drift/reorg, se rechaza sin liberar broadcast_inflight. Nueva regresion broadcast_finality_recheck_iter3865_test.go (estable, receipt drift, header reorg).
+- Iter3866: cancelacion prioritaria del contexto despues de lecturas RPC de recibo, altura y cabecera; errores de ChainID RPC conservan la causa original. Pruebas focales TestBroadcast(3865|2703|3859|2760|2704|2705) PASS -count=3; go vet SQLite PASS.
+- Iter3867: auditoria y documentos de continuidad al corte; ZIP acumulativo relativo a base aplicada 3616. SQLite integral y race general diferidos al usuario. No certifica EVM externo, 46 E2E, ni PX6.1 general. Progreso global estimado 82%, X.5 no medido. No aplicar todavia.
+- Proxima tarea: revisar otras ventanas de reorg y aceptacion integrada PX6.1; precisar criterios PX1.1/PX1.2/PX1.3 y X.5 sin declarar cierre general.
+
+### Iter3868–3870 — PX6.1: estabilidad de altura durante finality (2026-11-28)
+- Iter3868: cambio productivo en `broadcast_chain_evidence_iter2703.go`: relectura de BlockNumber antes de publicar finality positiva; si la altura retrocede o el RPC falla, se rechaza la inspección sin liberar `broadcast_inflight`. Regresión `broadcast_finality_head_iter3868_test.go` con altura estable, rollback y fallo de proveedor; PASS -count=2.
+- Iter3869: regresiones focales `TestBroadcast(3868|3865|2703|3859|2760|2704|2705)` PASS -count=3 y `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. SQLite integral y race general diferidos por acuerdo.
+- Iter3870: auditoría y tres documentos de continuidad al corte, ZIP acumulativo relativo a base aplicada 3616. PX6.1 general sigue abierto por certificación RPC/EVM externa, recuperación multiproceso y finality/reorg integral; PX1.1/PX1.2/PX1.3, X.5 y 46 E2E también abiertos. Global estimado 82%; X.5 sin medición. No aplicar todavía.
+
+### Iter3871–3873 — PX6.1: rollback tardío de altura durante liberación RPC (2026-11-28)
+- Iter3871: corrección productiva `broadcast_recovery_release_iter2705.go`: segunda lectura de `BlockNumber` dentro de la transacción de liberación, después de revalidar recibo, profundidad y cabecera, para impedir eliminar `broadcast_inflight` ante retroceso tardío de altura. Regresión SQLite real `broadcast_release_head_iter3871_test.go`: rollback en cuarta lectura conserva marcador, altura estable permite liberar. PASS -count=2.
+- Iter3872: regresiones focales TestBroadcast(3871|2736|2737|2738|3865|3868|2705) PASS -count=3; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. SQLite integral y race general diferidos por acuerdo.
+- Iter3873: continuidad del corte y ZIP incremental acumulativo. Base aplicada 3616. Global 82% estimado, X.5 no medido, 46 E2E externos no certificados. PX6.1 general sigue abierto; no aplicar todavía.
+
+### Iter3874–3876 — PX6.1: finality tras DELETE de barrera (2026-11-28)
+- Iter3874: corrección productiva `ReleaseVerifiedBroadcastBarrier2705`: comprobación final de altura después del DELETE y triggers, antes del commit SQLite. Un retroceso revierte la transacción y restaura la barrera RPC. Regresión `TestBroadcast3874PostDeleteHeadRollbackRestoresBarrier` PASS.
+- Iter3875: regresión `TestBroadcast3875PostDeleteRPCFailureRestoresBarrier`: falla RPC en última comprobación, preservación de causa original y rollback durable. Regresiones focales 3865/3868/3871/3874/3875 PASS `-count=3`; `go vet` SQLite PASS.
+- Iter3876: continuidad de corte y ZIP incremental acumulativo. SQLite integral y race general diferidos por acuerdo. PX6.1 permanece ABIERTO por certificación RPC/EVM externa, aceptación multiproceso y finality/reorg de cadena real. Base aplicada 3616; NO aplicar todavía.
+
+### Iter3877–3879 — PX6.1: identidad RPC posterior al DELETE (2026-11-28)
+- Iter3877: corrección productiva `broadcast_recovery_release_iter2705.go`: tras el DELETE de `broadcast_inflight` y sus triggers, se revalida ChainID antes de Commit. Si hay cambio de red, RPC falla o contexto cancelado, se revierte la transacción y conserva la barrera. Nueva regresión SQLite real `broadcast_release_postdelete_chain_iter3877_test.go`: cambio tardío, error RPC original preservado y posterior recuperación estable. PASS -count=2.
+- Iter3878: regresiones focales `TestBroadcast(3877|3874|3875|3871|2742|2705|2736|2737|2738)` PASS -count=3; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. No se ejecutó SQLite integral ni race general por acuerdo.
+- Iter3879: auditoría y continuidad de corte actualizadas; ZIP incremental acumulativo relativo a base aplicada 3616. PX6.1 general sigue abierto por aceptación RPC/EVM externa, recuperación multiproceso y finality/reorg real. PX1.1/PX1.2/PX1.3, X.5 y 46 E2E abiertos. Global estimado 82%; X.5 sin medición. No aplicar todavía.
+
+### Iter3880–3882 — PX6.1: reorg tardío después del DELETE (2026-11-28)
+- Iter3880: `ReleaseVerifiedBroadcastBarrier2705` comprueba recibo y cabecera canónica después de DELETE/triggers, antes de Commit; si cambian, rollback conserva barrera RPC. Los errores RPC se preservan con `%w`.
+- Iter3881: prueba SQLite real `TestBroadcast3880PostDeleteCanonicalReorgRollback`: recibo cambiado, cabecera cambiada, errores RPC de ambas consultas y recuperación posterior estable. PASS -count=2.
+- Iter3882: regresiones focales `TestBroadcast(3880|3877|3874|3871|3868|3865|3859|3856|3218|2986)` PASS -count=3 y `go vet` SQLite PASS. SQLite integral y race general diferidos. PX6.1 general sigue ABIERTO. Base aplicada 3616; no aplicar todavía.
+
+### Iter3883–3885 — PX6.1: handoff RPC → reconciliación durable entre reinicios (2026-11-28)
+- Iter3883: nueva prueba de integración SQLite real `TestBroadcast3883ReleaseRestartFencedReconcile`: barrera RPC verificada, cierre de base, reapertura, fence, reconciliación durable, nueva reapertura idempotente. Confirma `confirmed`, journal resuelto, exactamente una confirmación, sin barrera ni rebroadcast.
+- Iter3884: `TestBroadcast3884FailedHandoffThenRestartReconcile`: trigger SQLite rechaza el DELETE, impide adquirir fence, reinicio, eliminación del fallo, liberación y reconciliación durable sin rebroadcast.
+- Iter3885: pruebas focales `Test(Broadcast(3883|3884|3880|3877|3874)|Recovery2391To2394)` PASS -count=3; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. Sin modificaciones productivas en este lote. SQLite integral y race general diferidos por acuerdo. PX6.1 NO cerrado: falta certificación RPC/EVM externa, finality/reorg de cadena real y aceptación multiproceso general.
+- Criterio de aceptación PX6.1: (1) broadcast firmado persistido, (2) barrera RPC resiste reinicio, (3) liberación solo con recibo canónico, red y profundidad, (4) fallo de Commit revierte handoff, (5) fence impide doble reconciliación, (6) journal y estado durable únicos, (7) ausencia de rebroadcast, (8) reorg/finality externos, (9) E2E real; pasos 1–7 cubiertos focalmente, 8–9 pendientes de certificación.
+- Base aplicada 3616; global estimado 82%, X.5 no medido, 46 E2E externos no certificados. No aplicar todavía.
+
+### Iter3886–3888 — PX6.1: ACK tardío tras reconciliación terminal (2026-11-28)
+- Iter3886: nueva prueba de integración SQLite `TestBroadcast3886ReconciledClaimRejectsDelayedSenderAck`: barrera RPC verificada, reinicio, reconciliación con fence, nuevo reinicio y ACK tardío del sender. Se exige estado `confirmed`, una sola prueba durable, journal resuelto y ningún rebroadcast. PASS -count=2.
+- Iter3887: reforzada regresión con tres ACK tardíos consecutivos; regresiones focales `Test(Broadcast(3886|3883|3884|3880|3877)|Recovery2391To2394)` PASS -count=3; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. Sin cambios productivos: las defensas existentes superan la prueba.
+- Iter3888: continuidad y ZIP acumulativo actualizados. PX6.1 local: handoff y terminalidad tras ACK tardío cubiertos focalmente; siguen pendientes certificación RPC/EVM externa, aceptación multiproceso general y finality/reorg de cadena real. SQLite integral y race general diferidos para el usuario. Base aplicada 3616; no aplicar todavía. Global estimado 82%; X.5 no medido, 46 E2E no certificados.
+
+### Iter3889–3891 — PX6.1: reorg y cambio de red posteriores al handoff (2026-11-28)
+- Iter3889: integración SQLite `TestBroadcast3889PostHandoffReorgBeforeReconcile`: tras liberar barrera RPC y reiniciar, una cabecera reorganizada impide confirmar, conserva `sending` y journal; al restaurar la evidencia canónica se reconcilia una sola vez. PASS -count=2 junto a 3883/3884/3886.
+- Iter3890: integración SQLite `TestBroadcast3890PostHandoffReorgBeforeReconcile`: tras el handoff y reinicio, un ChainID ajeno impide confirmar; restaurada la red, reconciliación única e idempotente. Pruebas focales 3883/3884/3886/3889/3890 PASS -count=3; `go vet` SQLite PASS. No se modificó código productivo en este lote.
+- Iter3891: auditoría y continuidad de corte; ZIP acumulativo relativo a base aplicada 3616. PX6.1 general sigue abierto por certificación RPC/EVM externa, recuperación multiproceso general y finality/reorg de cadena real. SQLite integral y race general diferidos para el usuario. Global estimado 82%; X.5 no medido; 46 E2E externos no certificados. No aplicar todavía.
+
+### Iter3892–3894 — PX6.1: autoridad de fence entre handles y matriz de aceptación (2026-11-28)
+- Iter3892: `TestBroadcast3892HandoffCompetingSQLiteHandles` usa dos conexiones SQLite reales. La primera versión de la prueba asumía erróneamente que el token fenced era exclusivo del handle; la prueba falló y se corrigió para respetar el contrato real de autoridad durable (owner/generation/expiry), sin modificar producto. Se valida competencia de lease, token falsificado, confirmación única y replay del sucesor. PASS -count=2.
+- Iter3893: ampliada regresión con rechazo de token obsoleto después del traspaso de lease. Focales `TestBroadcast(3892|3883|3884|3886|3890)` PASS -count=3; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. No SQLite integral ni race general por acuerdo.
+- Iter3894: matriz `phasex-impl26-acceptance-matrix-3894.md` con evidencia vs condiciones de cierre para PX6.1, PX1.1, PX1.2, PX1.3, X.5 y 46 E2E. No hay cierre general ni cambio productivo en este lote. Global 82% estimado, X.5 no medido, base aplicada 3616, no aplicar todavía.
+
+### Iter3895–3897 — PX6.1: reconciliación entre procesos OS independientes (2026-11-28)
+- Iter3895: nueva integración `broadcast_handoff_multiprocess_iter3895_test.go`: después de liberación de barrera RPC en proceso padre, un proceso hijo reconcilia con fence y un segundo proceso hijo confirma replay sin duplicados. Dos conexiones de procesos OS reales; estado durable `confirmed`, una prueba, journal resuelto, cero rebroadcast. Primer intento de compilación falló por import de `common`; corregido y PASS -count=2.
+- Iter3896: extensión multiproceso con RPC de ChainID equivocado en primer hijo, segundo hijo con red correcta y tercer hijo idempotente. El primer intento de prueba falló porque el error de ChainID se propaga explícitamente; expectativa corregida sin modificar producto. `TestBroadcast389[56]` PASS -count=3 y `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS.
+- Iter3897: auditoría, matriz de aceptación y documentos de continuidad actualizados, ZIP acumulativo respecto de iter3616. Sin cambios productivos en este lote; son integraciones focales con RPC simulado y SQLite real. **No equivale a RPC/EVM externo ni aceptación general multiproceso bajo fallos simultáneos.** SQLite integral y race general diferidos para el usuario. PX6.1 general sigue abierto; 82% global estimado, X.5 no medido, 46 E2E sin certificar. No aplicar todavía.
+
+### Iter3898–3900 — PX6.1: competencia simultánea multiproceso (2026-11-28)
+- Iter3898: integración `broadcast_handoff_concurrent_iter3898_test.go`: cuatro procesos OS independientes esperan una barrera de arranque y compiten por un mismo fence SQLite después del handoff RPC. Solo uno puede confirmar; estado durable `confirmed`, una prueba de reconciliación, cero intentos pendientes y cero barreras. PASS `-count=2`. RPC simulado, SQLite real.
+- Iter3899: regresiones focales `TestBroadcast(3898Concurrent|3895Handoff|3896WrongChain|3892Handoff|3889PostHandoff|3890PostHandoff)` PASS `-count=3`; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS. No SQLite integral ni race general por acuerdo.
+- Iter3900: auditoría, matriz y documentos de continuidad al corte; ZIP incremental acumulativo relativo a base aplicada 3616. Sin cambio productivo: se cerró la prueba local de competencia simultánea, no la certificación externa RPC/EVM, finality/reorg ni 46 E2E. PX6.1 sigue abierto. Global 82% estimado, X.5 no medido. No aplicar todavía.
+
+### Iter3901–3904 — PX6.1: SIGKILL después del handoff y recuperación del lease (2026-11-28)
+- Iter3901: nueva integración `broadcast_handoff_crash_iter3901_test.go`: proceso hijo OS separado observa barrera RPC ya liberada, padre lo termina abruptamente, sucesor reconcilia con evidencia canónica simulada y SQLite real. Primera regresión focal PASS -count=2.
+- Iter3902: extendido el hijo para adquirir fence antes del SIGKILL; un sucesor prematuro es rechazado, se simula expiración persistida del lease, sucesor legítimo confirma una sola vez y otro sucesor comprueba replay idempotente. PASS -count=3 con regresiones 3898/3895/3892/3889/3890. `go vet` SQLite PASS.
+- Iter3903: matriz de aceptación revisada: cobertura local de terminación abrupta después del handoff con lease activo, sin afirmar duración real de expiración ni RPC/EVM externo.
+- Iter3904: ZIP acumulativo y continuidad actualizados. Sin cambios productivos. Base aplicada 3616; no aplicar todavía. Global 82% estimado; X.5 no medido; 46 E2E sin certificar. SQLite integral y race general diferidos para ejecución local del usuario.
+
+### Iter3905–3907 — PX6.1: inventario de cobertura pre/postcommit y verificador focal (2026-11-28)
+- **Iter3905:** inspección de `reconciliation_confirmed_fenced_iter312.go`, `reconciliation_versioned_commit_sigkill_iter2610_test.go` y `broadcast_ack_crash_iter2720_test.go`. El pendiente descrito como «SIGKILL durante commit» ya estaba cubierto por pruebas con procesos OS reales en iter2720–2722, en ambos checkpoints (`precommit` y `postcommit`), con atomicidad, recuperación y rechazo de replay. No inventar una nueva brecha ni declarar implementación productiva nueva.
+- **Iter3906:** se agrega `scripts/verify-impl26-px61-crash-boundaries.sh` para ejecutar la aceptación focal pre/postcommit, recuperación de lease, cuatro procesos simultáneos y sucesión tras ChainID erróneo, sin SQLite integral ni race. Ejecución con dependencias offline: PASS -count=2; `bash -n` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS.
+- **Iter3907:** matriz de aceptación y tres documentos de continuidad actualizados. Sin cambio productivo; no se declara cierre PX6.1 general. Pendiente externo real: proveedor RPC/EVM, reorg/finality real, 46 E2E y certificación operativa. PX1.1/PX1.2 aceptación integrada, PX1.3 soak, X.5 medición individual siguen abiertos. Base aplicada 3616; global estimado 82%, X.5 no medido; no aplicar todavía.
+
+### Iter3908–3910 — PX1: corrección de trazabilidad y verificador estático (2026-11-28)
+- Iter3908: lectura del roadmap PhaseX original y matriz transversal iter1227–1229. **Corrección de clasificación:** PX1.1=roadmap, PX1.2=alcances X.1–X.7, PX1.3=ausencia de cambios runtime durante la fase documental. Los soak de leases NO son PX1.3; siguen pendientes en aceptación operacional.
+- Iter3909: `scripts/verify-impl26-px1-doc-contract.py` produce JSON por criterio y distingue evidencia estática positiva de la comparación histórica de commits pendiente. `docs/scavium-faucet/phasex-impl26-px1-traceability-3908.md` especifica criterios y límites. No se declaran falsos cierres.
+- Iter3910: auditoría y continuidad acumulativa. Sin cambios productivos. Base aplicada 3616, global 82% estimado, X.5 no medido, 46 E2E externos pendientes. No aplicar todavía. SQLite integral y race general diferidos.
+
+### Iter3911–3913 — X.5: inventario focal y PX1.3 histórico (2026-11-28)
+- Iter3911: verificador `scripts/verify-impl26-px5-focused-3911.sh` identifica y ejecuta los cinco testigos originales PX5.1–PX5.5. Cinco pruebas Go focales PASS -count=2, en httpapi/faucet/admin. No se certifica integralmente X.5 ni E2E; no se modificó código productivo.
+- Iter3912: `verify-impl26-iter2904-px13-historical-diff-test.py` PASS; `verify-impl26-iter2907-px1-semantic-test.py` PASS; verificador PX1 documental produce JSON; `bash -n` PASS. El validador histórico existe pero NO hay snapshots originales antes/después de PhaseX.1 certificados; PX1.3 permanece abierto. Documento `phasex-impl26-px5-evidence-3912.md` identifica brechas concretas de cada criterio.
+- Iter3913: continuidad y ZIP incremental acumulativo. Base aplicada 3616. Global 82% estimado, X.5 sin porcentaje individual certificable; 5/5 testigos focales y 0/5 criterios certificados integralmente. 46 E2E externos sin certificar. SQLite integral y race general diferidos para el usuario. No aplicar todavía.
+
+### Iter3914–3916 — X.5: protección de errores de mutaciones Wallet (2026-11-28)
+- Iter3914: revisión de `handleWalletOwnerCampaigns` y `handleWalletOwnerCampaignDispatch` reveló exposición de `err.Error()` en create/update/disable. Cambio productivo en `handler.go`: respuesta HTTP estable sin `reason` interno; se conserva código de error y status 400 para compatibilidad. Nueva regresión `TestOwnerCampaign3914MutationErrorsDoNotDiscloseBackendDetails` PASS `-count=2`, junto a dispatch.
+- Iter3915: verificador focal X.5 de los cinco criterios PASS (`-count=2` cada testigo); `go vet ./cmd/scavium-faucet/internal/httpapi` PASS. No SQLite integral ni race general por acuerdo.
+- Iter3916: auditoría y continuidad acumulativas; X.5 tiene una brecha productiva de divulgación mitigada, pero no se certifica el ciclo completo Wallet/backend, rollback/concurrencia ni los E2E. Base aplicada 3616; global estimado 82%; X.5 5/5 testigos focales y 0/5 certificados integralmente. No aplicar todavía.
+
+### Iter3917–3919 — X.5: paginación Wallet por propietario (2026-11-28)
+- Iter3917: defecto productivo: `GET /api/v1/wallet/campaigns` fijaba `offset=0` aunque el store soporta paginación después del filtro por propietario. `handler.go` acepta `offset` entero no negativo, rechaza errores antes de consumir el challenge de un solo uso, y propaga offset a `ListOwnerCampaigns`. API y OpenAPI actualizados. Nueva prueba `TestOwnerCampaign3917OffsetValidation` PASS -count=2 junto a regresión 3914.
+- Iter3918: regresiones HTTP focales `Test(OwnerCampaign3917|OwnerCampaign3914|WalletOwnerCampaignDispatch|AdminCampaignEndpointsRequireAuth)` PASS -count=3; `go vet ./cmd/scavium-faucet/internal/httpapi` PASS. No SQLite integral ni race general por acuerdo.
+- Iter3919: corte acumulativo sobre base aplicada 3616. La paginación de Wallet queda implementada y verificada focalmente; no se certifica el ciclo completo X.5 ni E2E. Global estimado 82%, X.5 5/5 testigos focales y 0/5 certificados integralmente; 46 E2E pendientes. No aplicar todavía.
+
+### Iter3920–3922 — X.5: paginación Wallet estricta (2026-11-28)
+- Iter3920: corrección productiva de `GET /api/v1/wallet/campaigns`: `limit` ahora se valida antes de consumir la prueba Wallet de un solo uso. Rechaza valores vacíos, no numéricos, <=0, >500 y parámetros repetidos; default 100. `TestOwnerCampaign3920StrictLimit` PASS -count=2.
+- Iter3921: rechazo de `offset` repetido para evitar ambigüedad, prueba `TestOwnerCampaign3921DuplicateOffsetRejected`, regresiones focales PASS -count=3; `go vet` HTTP API PASS. API y OpenAPI actualizados.
+- Iter3922: auditoría y continuidad acumulativa; sin SQLite integral ni race general por acuerdo. Base aplicada 3616; no aplicar aún. X.5 5/5 testigos focales, 0/5 certificados integralmente, porcentaje individual no verificado; global estimado 82%, 46 E2E externos pendientes.
+- Próxima tarea: probar integración Wallet real de ciclo create/list/update/disable con servicio SQLite y challenge de un solo uso, rollback/auditoría, concurrencia y presupuesto; no confundir cobertura focal con certificación integral. PX1.3 requiere snapshots históricos; PX6.1 RPC/EVM real.
+
+### Iter3923–3925 — X.5: prueba Wallet sin ambigüedad y ciclo SQLite owner (2026-11-28)
+- Iter3923: corrección productiva `ownerCampaignProofQuery3923` y `handler.go`: GET owner campaigns rechaza owner_address, wallet_challenge_id o wallet_signature ausentes, vacíos o duplicados antes de consumir challenge. Regresiones HTTP PASS -count=3, go vet HTTP PASS.
+- Iter3924: integración SQLite real `TestOwnerCampaign3924LifecycleAtomicAudit`: create, update presupuesto, disable, tres auditorías y rechazo de disable duplicado sin cuarta auditoría. PASS -count=2.
+- Iter3925: auditoría y continuidad; pruebas focales, sin SQLite integral ni race general por acuerdo. No se certifica X.5 completo: falta HTTP Wallet→servicio→SQLite con desafío real, fallos inyectados de commit/auditoría, concurrencia, presupuesto y E2E externo.
+- Base aplicada 3616; global estimado 82%, X.5 5/5 testigos focales y 0/5 certificados integralmente, porcentaje individual no verificable; 46 E2E externos pendientes. No aplicar todavía.
+
+### Iter3926–3928 — X.5: competencia de presupuestos y atomicidad de auditoría (2026-11-28)
+- Iter3926: `TestOwnerCampaign3926ConcurrentBudgetAuditParity` ejecuta ocho actualizaciones concurrentes SQLite reales, comprueba paridad exacta entre commits exitosos y auditorías; PASS -count=2. Errores de contención permitidos como fail-closed.
+- Iter3927: `TestOwnerCampaign3927NegativeBudgetRejectedWithoutAudit` verifica rechazo de presupuesto negativo sin cambios persistidos ni auditoría extra. Focales `TestOwnerCampaign(3926|3927|3924|1295)` PASS -count=3; `go vet` SQLite PASS. Sin modificaciones productivas.
+- Iter3928: empaquetado acumulativo y continuidad. SQLite integral y race general diferidos por acuerdo. No se declara X.5 cerrado: falta ciclo HTTP Wallet->servicio->SQLite con desafío real y certificación E2E externa. Base aplicada 3616; global estimado 82%, X.5 5/5 testigos focales y 0/5 certificados integralmente, 46 E2E externos pendientes. No aplicar todavía.
+
+### Iter3929–3931 — X.5: identidad de campaña preflight antes de consumir Wallet proof (2026-11-28)
+- Iter3929: corrección productiva `ownerCampaignUpdateID3929`: PUT rechaza discrepancia entre `campaign_id` de URL y `id` del cuerpo antes de `VerifyWalletProof`, evitando consumir prueba Wallet de un solo uso por un request contradictorio. Prueba focal de coincidencia/ausencia/discrepancia PASS -count=2.
+- Iter3930: misma validación previa para ruta de deshabilitación con ID vacío/espacios; regresiones HTTP `Test(OwnerCampaign|WalletOwnerCampaignDispatch)` PASS -count=3 y `go vet ./cmd/scavium-faucet/internal/httpapi` PASS.
+- Iter3931: corte acumulativo desde base aplicada 3616. Sigue faltando integración completa HTTP Wallet -> servicio -> SQLite con challenge real, rollback de auditoría y certificación E2E; no se ejecutaron SQLite integral ni race general por acuerdo. Global estimado 82%, X.5 cinco testigos focales y cero certificados integralmente, porcentaje individual no verificable; 46 E2E externos pendientes. No aplicar todavía.
+
+### Iter3932–3934 — X.5: preflight semántico antes del desafío Wallet (2026-11-28)
+- Iter3932: cambio productivo en `admin/campaign_preflight_iter3932.go` y `httpapi/handler.go`: create/update de campañas Wallet validan ID, nombre, alcance, presupuesto, fechas RFC3339 y orden temporal con el mismo `campaignFromRequest` que utiliza el servicio, antes de consumir el challenge Wallet de un solo uso. Autorización, ownership, duplicados y escritura atómica permanecen en el servicio/store. `TestCampaign3932PreflightMirrorsCampaignParser` PASS.
+- Iter3933: integración de handler HTTP con servicio administrativo real y prueba Wallet no disponible: `TestOwnerCampaign3933InvalidMutationBeforeWalletProof` confirma HTTP 400 `invalid_campaign` para presupuestos inválidos y fechas invertidas, en vez de intentar verificar prueba de un solo uso. Focales Admin/HTTP PASS -count=3, `go vet` de ambos paquetes PASS.
+- Iter3934: auditoría y continuidad acumulativa. No se ejecutan SQLite integral ni race general por acuerdo. Falta integrar HTTP Wallet con challenge real, servicio y SQLite en un solo E2E; no se certifica X.5. Base aplicada 3616; global 82% estimado, X.5 5/5 testigos focales y 0/5 certificados integralmente, porcentaje individual no verificable, 46 E2E externos pendientes. No aplicar todavía.
+
+### Iter3935–3937 — X.5: identidad en deshabilitación Wallet (2026-11-28)
+- Iter3935: corrección productiva `handleWalletOwnerCampaignDispatch`: disable valida ID opcional del cuerpo contra ID de ruta antes de consumir challenge Wallet; antes ignoraba `body.ID`. Prueba `TestOwnerCampaign3935DisableRejectsContradictoryBodyID`.
+- Iter3936: `TestOwnerCampaign3936DisableIdentityDoesNotConsumeProof` utiliza verificador instrumentado: ID contradictorio => HTTP 400 sin invocar verificación; ID coincidente o ausente => se invoca verificador y se devuelve 401 al rechazar prueba. Regresiones focales HTTP PASS -count=3; `go vet` HTTP API PASS.
+- Iter3937: auditoría y continuidad acumulativas; no se ejecutan SQLite integral ni race general por acuerdo. X.5 NO certificado: falta integración completa HTTP Wallet -> desafío real -> servicio -> SQLite, E2E y certificación de garantías. Base aplicada 3616; global estimado 82%, X.5 5/5 testigos focales y 0/5 certificados integralmente, porcentaje individual no verificable; 46 E2E externos pendientes. No aplicar todavía.
+
+### Iter3938–3940 — X.5: ciclo HTTP real hacia servicio y SQLite (2026-11-28)
+- Iter3938: `TestOwnerCampaign3938HTTPToSQLiteLifecycle` utiliza HTTP real de handlers owner, `SQLiteReadAdminService` y store SQLite real; crea, actualiza presupuesto/nombre, deshabilita y comprueba persistencia final. La prueba utiliza verificador Wallet instrumentado, no criptografía real; no constituye certificación E2E Wallet completa.
+- Iter3939: primera ejecución encontró que el payload PUT omitía `enabled`, lo que deshabilitaba la campaña según el contrato de actualización; se corrigió el fixture para explicitar `enabled:true`. Test PASS -count=2. Este hallazgo se registra como riesgo de semántica PUT, sin alterar contrato productivo sin especificación.
+- Iter3940: regresiones HTTP focales `Test(OwnerCampaign(3938|3936|3935|3933|3929|3923|3921|3920|3917)|WalletOwnerCampaignDispatch)` PASS -count=3; `go vet` HTTP API PASS. Sin cambios productivos. No se ejecutan SQLite integral ni race general por acuerdo.
+- Pendiente X.5: desafío Wallet criptográfico real unido al ciclo de mutaciones, auditoría y rollback inducido en la misma ruta HTTP, E2E y certificación externa. Global estimado 82%; X.5 cinco testigos focales y cero certificados integralmente, porcentaje individual no verificable; 46 E2E externos pendientes. Base aplicada 3616. No aplicar todavía.
+
+### Iter3941–3943 — X.5: desafío Wallet ECDSA real, HTTP y SQLite (2026-11-28)
+- Iter3941: `TestOwnerCampaign3941SignedChallengeHTTPToSQLite` utiliza ECDSA `personal_sign` real, `PersistentReadService`, desafío de un solo uso persistido en SQLite, handler HTTP Wallet, servicio administrativo y transacción SQLite real. Creación PASS y replay rechazado; PASS -count=2.
+- Iter3942: `TestOwnerCampaign3942InvalidSignatureThenValid` verifica que una firma de otra billetera no crea campaña ni consume el desafío; la firma correcta posterior crea la campaña y su replay se rechaza. PASS -count=3 junto a regresiones de campañas.
+- Iter3943: focales `TestOwnerCampaign(3941|3942|3938|3936|3935|3933|3929)` PASS -count=3 y `go vet ./cmd/scavium-faucet/internal/httpapi` PASS. Sin cambios productivos: ampliación de aceptación local con criptografía real. No se ejecutan SQLite integral ni race general por acuerdo.
+- Cobertura cerrada localmente: create HTTP Wallet con firma real, desafío durable de un solo uso, persistencia SQLite, firma inválida y replay. No se declara cerrado X.5: falta unir update/disable con firmas reales en la misma prueba, inyección de fallo de auditoría desde HTTP, competencia concurrente autenticada y certificación E2E externa. PX6.1 requiere RPC/EVM real. PX1.3 requiere snapshots históricos. Global estimado 82%; X.5 cinco testigos focales y cero certificados integralmente; porcentaje individual no verificable; 46 E2E externos pendientes. Base aplicada 3616. No aplicar todavía.
+
+### Iter3944–3946 — X.5: ciclo Wallet criptográfico completo hacia SQLite (2026-11-28)
+- Iter3944: `TestOwnerCampaign3944SignedLifecycleHTTPToSQLite` integra tres desafíos persistentes y tres firmas ECDSA `personal_sign` reales con POST create, PUT update y POST disable, servicio administrativo y SQLite. Comprueba nombre, presupuesto y estado final durable. PASS -count=2.
+- Iter3945: mismo test agrega nueva firma y desafío para segundo disable, que debe rechazarse HTTP 400. Regresiones `TestOwnerCampaign(3944|3941|3942|3938|3936)` PASS -count=3; `go vet ./cmd/scavium-faucet/internal/httpapi` PASS.
+- Iter3946: corte acumulativo documental. No hay cambios productivos en este lote. Falta inyectar fallo de auditoría desde HTTP, competencia autenticada y certificación E2E externa. SQLite integral y race general diferidos por acuerdo. Base aplicada 3616; global estimado 82%; X.5 5/5 testigos focales y 0/5 certificados integralmente; porcentaje individual no verificable; 46 E2E externos pendientes. No aplicar todavía.
+
+### Iter3947–3949 — X.5: rollback HTTP Wallet con firma real y auditoría (2026-11-28)
+- Iter3947: nueva integración `TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack`: firma ECDSA personal_sign y desafío persistente por cada mutación; trigger SQLite induce error en auditoría `campaign_create`, `campaign_update` y `campaign_disable`. Comprueba respuesta de error y ausencia de cambios en campaña. Se corrigió el acceso al trigger mediante segunda conexión `database/sql` (Store no expone ExecContext). PASS -count=2.
+- Iter3948: amplía el mismo test para comprobar exactamente cero auditorías ante cada fallo y exactamente una después de retirar el trigger y repetir con nueva firma válida. Regresiones `TestOwnerCampaign(3947|3944|3942|3941)` PASS -count=3; `go vet` HTTP API PASS.
+- Iter3949: corte acumulativo documental. No hay cambios productivos en este lote; se amplía cobertura integrada de garantías transaccionales HTTP/Wallet/SQLite. SQLite integral y race general diferidos por acuerdo.
+- Pendiente X.5: concurrencia HTTP con firmas independientes, certificación E2E externa, alcance integral de PX5.1–PX5.5. PX6.1 requiere RPC/EVM real y finality/reorg; PX1.3 snapshots históricos; 46 E2E externos pendientes. Base aplicada 3616; global estimado 82%; X.5 5/5 testigos focales y 0/5 certificados integralmente, porcentaje individual no verificable. No aplicar todavía.
+
+### Iter3950–3952 — X.5: competencia HTTP con desafíos ECDSA independientes (2026-11-28)
+- Iter3950: `TestOwnerCampaign3950ConcurrentSignedDisable` crea campaña habilitada en SQLite y prepara seis desafíos Wallet persistentes con firmas ECDSA reales e independientes. Ejecuta seis POST disable concurrentes sobre los handlers HTTP y el servicio administrativo SQLite; exige a lo sumo una respuesta 200, estado durable deshabilitado y exactamente una auditoría `campaign_disable`. Primera prueba descubrió fixture `enabled` omitido (campaña inicialmente deshabilitada); se corrigió explícitamente `enabled:true`. Focales PASS -count=3.
+- Iter3951: estrés focal `TestOwnerCampaign(3950|3947|3944|3942|3941)` PASS -count=8; `go vet ./cmd/scavium-faucet/internal/httpapi` PASS. Bajo contención algunas peticiones retornan HTTP 401/400 por fallos de verificación/operación; la garantía local verificada es estado final y unicidad de auditoría, no éxito HTTP de todos los competidores. Queda por investigar experiencia/reintento en contención y certificar E2E externo.
+- Iter3952: auditoría y continuidad acumulativas; sin cambio productivo en este lote. No se ejecutan SQLite integral ni race general por acuerdo. PX5.1–PX5.5 tienen cinco testigos focales y cero certificados integralmente; X.5 sigue abierto hasta aceptación E2E y certificación integral. PX1.1/PX1.2 aceptación documental; PX1.3 snapshots históricos; PX6.1 RPC/EVM real y finality/reorg; 46 E2E externos pendientes. Base aplicada 3616; global estimado 82%, porcentaje individual X.5 no verificable. No aplicar todavía.
+
+### Iter3953–3955 — X.5: recuperación HTTP tras contención autenticada (2026-11-28)
+- Iter3953: se amplía `TestOwnerCampaign3950ConcurrentSignedDisable` con una nueva operación POST create posterior a seis disables simultáneos. Emite nuevo desafío persistente, firma ECDSA personal_sign y comprueba HTTP 201, campaña habilitada y persistencia SQLite. Garantiza recuperación operativa local después de contención, sin presuponer que todas las peticiones concurrentes deban resultar exitosas.
+- Iter3954: regresiones focales `TestOwnerCampaign(3950|3947|3944|3942)` PASS -count=3; `go vet ./cmd/scavium-faucet/internal/httpapi` PASS. No se ejecutan SQLite integral ni race general, diferidos al usuario por acuerdo.
+- Iter3955: auditoría y continuidad acumulativas; sin cambio productivo en esta ronda. No constituye certificación de carga prolongada ni E2E externo. X.5 permanece abierto por aceptación integral PX5.1–PX5.5, 46 E2E externos, y validaciones diferidas. PX1.1/PX1.2: aceptación documental; PX1.3: snapshots históricos; PX6.1: RPC/EVM real y finality/reorg. Base aplicada 3616; global estimado 82%, X.5 5/5 testigos focales y 0/5 certificados integralmente; porcentaje X.5 no verificable. No aplicar todavía.
+
+### Iter3956–3959 — X.5: GET Wallet firmado, paginación, replay y aislamiento (2026-11-28)
+- Iter3956: `TestOwnerCampaign3956SignedListPaginationAndReplay` integra GET HTTP real, ECDSA personal_sign, desafíos SQLite de un solo uso, servicio administrativo y listado paginado de dos campañas; cada página devuelve un ID distinto y el replay de GET se rechaza. PASS -count=2.
+- Iter3957: se prueba que limit inválido se rechaza antes de consumir el desafío; la consulta corregida con el mismo desafío funciona. Regresiones focales 3956/3950/3947/3944/3942 PASS -count=3 y go vet HTTP API PASS.
+- Iter3958: se agrega segunda billetera con firma real independiente; el GET de esa billetera no revela campañas de la primera. Regresiones 3956/3950/3947/3944/3942/3941 PASS -count=3, go vet HTTP API PASS.
+- Iter3959: auditoría y continuidad acumulativas; sin cambios productivos. Base aplicada 3616; no aplicar todavía. SQLite integral y race general diferidos por acuerdo. Global 82% estimado, X.5 cinco testigos focales y cero certificados integralmente, porcentaje X.5 no verificable. 46 E2E externos pendientes. PX1.1/PX1.2 aceptación documental; PX1.3 snapshots históricos; PX6.1 RPC/EVM real, finality/reorg. Falta aceptación integral X.5 y pruebas externas.
+
+### Iter3960–3962 — X.5: ownership firmado y matriz de aceptación (2026-11-28)
+- Iter3960: `TestOwnerCampaign3960CrossOwnerSignedMutations` con dos claves ECDSA reales, desafíos SQLite y handlers HTTP: rechaza PUT y disable ajenos; propietario original conserva capacidad de actualizar. PASS -count=2.
+- Iter3961: la misma prueba verifica antes de la actualización legítima que nombre, presupuesto y estado SQLite no fueron alterados por el atacante autenticado. Regresiones `TestOwnerCampaign(3960|3956|3950|3947|3944)` PASS -count=3; `go vet ./cmd/scavium-faucet/internal/httpapi` PASS.
+- Iter3962: `phasex-impl26-px5-acceptance-gap-iter3962.md` distingue evidencia local de pendientes reales PX5.1–PX5.5. Sin cambios productivos. SQLite integral y race general diferidos por acuerdo. Base aplicada 3616, acumulativo sin aplicar; global 82% histórico, X.5 5/5 focal y 0/5 integral, 46 E2E externos pendientes. No aplicar todavía.
+
+### Iter3963–3965 — X.5: transferencia de titularidad del token y revocación de permisos (2026-11-28)
+- Iter3963: `TestOwnerCampaign3963TokenReassignmentRejectsOldOwner` verifica firma ECDSA y desafío persistente, transferencia de token en SQLite, rechazo de creación del propietario anterior sin campaña ni auditoría, y creación exitosa por el nuevo titular. PASS -count=2.
+- Iter3964: `TestOwnerCampaign3964TransferRevokesExistingCampaignMutations` comprueba que la transferencia de titularidad impide PUT y disable de campañas preexistentes por el anterior titular, preserva nombre, presupuesto, enabled y cero auditorías no autorizadas. Regresiones `TestOwnerCampaign(3963|3964|3960|3956|3950|3947|3944)` PASS -count=3; `go vet ./cmd/scavium-faucet/internal/httpapi` PASS. Sin cambios productivos.
+- Iter3965: consolidación documental y ZIP incremental acumulativo. SQLite integral y race general diferidos por acuerdo. PX5.3 cuenta con evidencia local de operaciones firmadas, aislamiento y transferencia; sigue pendiente aceptación integral/E2E externa. Base aplicada 3616; global estimado 82%, X.5 5/5 criterios con evidencia focal, 0/5 certificados integralmente, porcentaje X.5 no verificable; 46 E2E externos pendientes. No aplicar todavía.
+
+### Iter3966–3968 — X.5: transferencia y campañas históricas huérfanas de listado (2026-11-28)
+- Iter3966: `TestOwnerCampaign3966TransferDoesNotHijackHistoricalCampaign` crea campaña con titular antiguo, transfiere token, rechaza PUT y disable firmados del nuevo titular sobre la campaña histórica, conserva estado y cero auditorías indebidas; el nuevo titular puede crear campaña propia. PASS -count=2.
+- Iter3967: al ampliar la prueba se descubrió que el listado del antiguo titular es vacío tras transferencia, aun cuando la campaña histórica sigue persistida; el nuevo titular tampoco la ve. Se corrigió la expectativa de la prueba para reflejar el contrato actual. Se comprueba que la campaña nueva tiene una auditoría de creación y que solo aparece en el listado del nuevo titular. Regresiones 3966/3963/3964/3960/3956/3950/3947/3944 PASS -count=3; `go vet` HTTP API PASS. No se modificó código productivo.
+- Iter3968: matriz de brechas y continuidad actualizadas. **Decisión funcional abierta**: visibilidad administrativa/retención o transferencia explícita de campañas históricas después de transferir un token; no alterar ownership silenciosamente. X.5 no certificado integralmente. SQLite integral y race general diferidos por acuerdo. Base aplicada 3616; global histórico 82% estimado; X.5 5/5 evidencias focales, 0/5 certificados integralmente; 46 E2E externos pendientes. No aplicar todavía.
+
+### Iter3969–3971 — X.5: devolución de titularidad y bloqueo de disable con token inactivo (2026-11-28)
+- Iter3969: `TestOwnerCampaign3969ReturnTransferRestoresHistoricalAccess` valida transferencia de token y devolución a titular original, recuperación de listado y actualización firmada, revocación del titular intermedio. PASS -count=2. La titularidad histórica de campañas no se altera automáticamente.
+- Iter3970: **corrección productiva** en `store/sqlite/authority_activation.go`: `DisableOwnerCampaignWithAudit` exige `faucet_tokens.enabled=1`, consistente con autorización de update/create. `TestOwnerCampaign3970DisabledTokenCannotDisableCampaign` prueba POST firmado, rechazo, estado SQLite intacto y ausencia de auditoría de disable. PASS -count=3.
+- Iter3971: regresiones focales 3970/3969/3966/3963/3964/3960/3956/3950/3947/3944 PASS -count=3; `go vet` HTTP API y SQLite PASS. No SQLite integral ni race general por acuerdo. Decisión funcional abierta: visibilidad administrativa de campañas históricas durante transferencia; no modificar automáticamente ownership. Base aplicada 3616; global 82% estimado, X.5 5/5 evidencias focales, 0/5 certificados integralmente, porcentaje individual no verificable; 46 E2E externos pendientes. No aplicar todavía.
+
+### Iter3972–3974 — X.5: autorización de update con token fuente deshabilitado (2026-11-28)
+- Iter3972: corrección productiva `store/sqlite/authority_activation.go`: `UpdateOwnerCampaignWithAudit` exige `faucet_tokens.enabled=1` en el token de origen, además de titularidad y comprobación del token destino. Se evita actualizar campañas de tokens deshabilitados incluso con firma Wallet válida.
+- Iter3972: prueba HTTP ECDSA real en `owner_campaign_disabled_token_iter3970_test.go` rechaza update cuando token está inactivo, sin auditoría indebida. PASS -count=2.
+- Iter3973: reactivar el mismo token restaura el permiso de update del titular histórico; comprueba estado durable y exactamente una auditoría. Pruebas focales PASS -count=3; go vet HTTP API y SQLite PASS.
+- Iter3974: auditoría y continuidad acumulativa. No se ejecutan SQLite integral ni race general, por acuerdo. Base aplicada 3616; global estimado 82%, X.5 5/5 testigos focales y 0/5 certificados integralmente, 46 E2E externos pendientes. No aplicar todavía.

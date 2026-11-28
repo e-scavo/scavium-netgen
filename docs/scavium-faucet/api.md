@@ -853,7 +853,7 @@ Both accept **POST without a JSON body**. No caller-controlled RPC endpoint, aut
 ### Wallet token registration and owner campaigns
 
 - `POST /api/v1/wallet/tokens/register` submits a pending token registration. It requires `owner_address`, token metadata, `wallet_challenge_id`, and `wallet_signature` from the existing Phase 30 challenge flow. Existing config-backed or dynamic token IDs are rejected before challenge consumption.
-- `GET /api/v1/wallet/campaigns?owner_address=0x...&wallet_challenge_id=...&wallet_signature=...` lists owner-scoped campaigns after consuming wallet proof for the requested owner.
+- `GET /api/v1/wallet/campaigns?owner_address=0x...&wallet_challenge_id=...&wallet_signature=...` lists owner-scoped campaigns after consuming wallet proof for the requested owner. Optional `limit` and nonnegative `offset` paginate after owner filtering; invalid or duplicate pagination values are rejected before consuming the single-use proof; `limit` must be 1–500 (default 100).
 - `POST /api/v1/wallet/campaigns` creates an owner-scoped campaign and requires wallet proof. The requested `token_id` must belong to the signing owner through an enabled dynamic token record.
 - `PUT /api/v1/wallet/campaigns/{id}` updates an owner-scoped campaign and requires wallet proof plus ownership of the campaign and target token.
 - `POST /api/v1/wallet/campaigns/{id}/disable` disables an owner-scoped campaign and requires wallet proof plus ownership of the campaign.

@@ -648,6 +648,13 @@ func TestDailyClaimAmountWeiUsesUTCWindowAndIncludedStatuses(t *testing.T) {
 		t.Fatalf("create previous day: %v", err)
 	}
 
+	// Iter3746: this legacy-window test intentionally accounts by CreatedAt.
+	// Modern CreateClaim records the actual approval/accounting instant, so
+	// clear its compatibility timestamp to model pre-migration legacy rows.
+	if _, err := store.db.ExecContext(context.Background(), `UPDATE requests SET accounting_at_3675 = NULL`); err != nil {
+		t.Fatalf("prepare legacy accounting fixture: %v", err)
+	}
+
 	total, err := store.DailyClaimAmountWei(context.Background(), dayStart, dayEnd, included)
 	if err != nil {
 		t.Fatalf("daily claim amount: %v", err)
@@ -2153,11 +2160,13 @@ func TestDailyBudgetIdempotencyRejectsDifferentIdentity(t *testing.T) {
 	dayStart := time.Now().UTC().Truncate(24 * time.Hour)
 	dayEnd := dayStart.Add(24 * time.Hour)
 	first := testClaim("daily-idem-first")
+	first.TokenID = "SCV" // Iter3748: token-scoped writer requires a canonical token identity.
 	created, _, exceeded, err := store.CreateClaimWithIdempotencyAndDailyBudgetForToken(ctx, first, "daily-shared-key", first.TokenID, dayStart, dayEnd, big.NewInt(1000000000000), []domain.ClaimStatus{domain.ClaimStatusQueued})
 	if err != nil || exceeded {
 		t.Fatalf("first claim: exceeded=%v err=%v", exceeded, err)
 	}
 	second := testClaim("daily-idem-second")
+	second.TokenID = "SCV"
 	second.Address = common.HexToAddress("0x0000000000000000000000000000000000000099")
 	_, _, _, err = store.CreateClaimWithIdempotencyAndDailyBudgetForToken(ctx, second, "daily-shared-key", second.TokenID, dayStart, dayEnd, big.NewInt(1000000000000), []domain.ClaimStatus{domain.ClaimStatusQueued})
 	if err == nil {

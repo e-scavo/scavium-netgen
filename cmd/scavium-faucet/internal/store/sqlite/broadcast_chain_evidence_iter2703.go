@@ -46,10 +46,38 @@ func (s *Store) InspectBroadcastChainEvidence2703(ctx context.Context, rpc Broad
 		return out, err
 	}
 	out.BroadcastRecoveryEvidence = ev
+	// Iter3859: when the RPC exposes network identity, bind the diagnostic
+	// receipt evidence to the same chain as the signed journal. A receipt
+	// from a failover node on another network is not usable recovery proof.
+	chainRPC, hasChainID := rpc.(interface {
+		ChainID(context.Context) (*big.Int, error)
+	})
+	checkChain := func() error {
+		if !hasChainID {
+			return nil
+		} // legacy read-only fixtures
+		observed, chainErr := chainRPC.ChainID(ctx)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		if chainErr != nil {
+			return fmt.Errorf("read broadcast recovery RPC chain identity: %w", chainErr)
+		}
+		if observed == nil || observed.Cmp(big.NewInt(ev.JournalChainID)) != 0 {
+			return errors.New("broadcast recovery RPC chain identity mismatch")
+		}
+		return nil
+	}
 	if !ev.JournalPending || !ev.ClaimSending || !ev.JournalVerified {
 		return out, errors.New("broadcast recovery journal is not verified and pending")
 	}
+	if err := checkChain(); err != nil {
+		return out, err
+	}
 	receipt, err := rpc.TransactionReceipt(ctx, ev.Hash)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return BroadcastChainEvidence2703{}, ctxErr
+	}
 	if err != nil {
 		return out, fmt.Errorf("broadcast recovery receipt unavailable: %w", err)
 	}
@@ -62,6 +90,9 @@ func (s *Store) InspectBroadcastChainEvidence2703(ctx context.Context, rpc Broad
 	out.ReceiptFound = true
 	out.Successful = receipt.Status == types.ReceiptStatusSuccessful
 	head, err := rpc.BlockNumber(ctx)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return BroadcastChainEvidence2703{}, ctxErr
+	}
 	if err != nil {
 		return out, fmt.Errorf("broadcast recovery head unavailable: %w", err)
 	}
@@ -69,6 +100,9 @@ func (s *Store) InspectBroadcastChainEvidence2703(ctx context.Context, rpc Broad
 		return out, errors.New("broadcast recovery receipt beyond head")
 	}
 	header, err := rpc.HeaderByNumber(ctx, receipt.BlockNumber)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return BroadcastChainEvidence2703{}, ctxErr
+	}
 	if err != nil {
 		return out, fmt.Errorf("broadcast recovery canonical header unavailable: %w", err)
 	}
@@ -94,5 +128,45 @@ func (s *Store) InspectBroadcastChainEvidence2703(ctx context.Context, rpc Broad
 		out.Confirmations = depth + 1
 	}
 	out.FinalitySatisfied = out.Successful && out.Confirmations >= minConfirmations
+	// Iter3865: finality is not stable if the canonical block or receipt
+	// changes while the head and network identity are being inspected.
+	// Repeat both observations before returning a positive finality report.
+	if out.FinalitySatisfied {
+		second, secondErr := rpc.TransactionReceipt(ctx, ev.Hash)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return BroadcastChainEvidence2703{}, ctxErr
+		}
+		if secondErr != nil {
+			return BroadcastChainEvidence2703{}, fmt.Errorf("recheck broadcast recovery receipt: %w", secondErr)
+		}
+		if second == nil || second.TxHash != receipt.TxHash || second.BlockNumber == nil || second.BlockNumber.Cmp(receipt.BlockNumber) != 0 || second.BlockHash != receipt.BlockHash || second.Status != receipt.Status || second.GasUsed != receipt.GasUsed || second.TransactionIndex != receipt.TransactionIndex {
+			return BroadcastChainEvidence2703{}, errors.New("broadcast recovery receipt changed during finality inspection")
+		}
+		finalHeader, headerErr := rpc.HeaderByNumber(ctx, receipt.BlockNumber)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return BroadcastChainEvidence2703{}, ctxErr
+		}
+		if headerErr != nil {
+			return BroadcastChainEvidence2703{}, fmt.Errorf("recheck broadcast recovery canonical header: %w", headerErr)
+		}
+		if finalHeader == nil || finalHeader.Number == nil || finalHeader.Number.Cmp(receipt.BlockNumber) != 0 || finalHeader.Hash() != receipt.BlockHash {
+			return BroadcastChainEvidence2703{}, errors.New("broadcast recovery canonical header changed during finality inspection")
+		}
+		// Iter3868: a head rollback during the inspection can invalidate
+		// the confirmation depth even when the receipt block remains canonical.
+		finalHead, headErr := rpc.BlockNumber(ctx)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return BroadcastChainEvidence2703{}, ctxErr
+		}
+		if headErr != nil {
+			return BroadcastChainEvidence2703{}, fmt.Errorf("recheck broadcast recovery head: %w", headErr)
+		}
+		if finalHead < receipt.BlockNumber.Uint64() || finalHead < head {
+			return BroadcastChainEvidence2703{}, errors.New("broadcast recovery head changed during finality inspection")
+		}
+	}
+	if err := checkChain(); err != nil {
+		return BroadcastChainEvidence2703{}, err
+	}
 	return out, nil
 }

@@ -1,0 +1,58 @@
+# Handoff técnico — SCAVIUM Faucet Impl26 — corte 3840
+
+## Fuentes de verdad y aplicación
+Base integral **3616 aplicada por usuario**. Último ZIP incremental acumulativo **3826 NO aplicado**; cubre iteraciones 3617–3826, no es ZIP integral. Para reanudar, combinar base 3616 + incremental 3826 sobre raíz de repositorio, o solicitar al usuario el árbol integral actualizado si ya lo aplicó. No confundir numeración del corte con base aplicada.
+
+## Hitos cerrados localmente desde 3616
+- Regresiones focales de contención y renovación entre handles SQLite, incluyendo race focal; no certificación race general.
+- Inventario 1852 tests SQLite superiores; brecha 854 ejecutada en 16 shards, todos PASS tras corregir SKIP histórico; no implica suite integral PASS.
+- Política contable histórica explícita: snapshot > accounting_at > created_at como sustituto, no reconstrucción de aprobación; límites `[inicio,fin)` y corrupción fail-closed. Iter3818 mejora errores productivos con ID del claim.
+- Iter3821 cambio productivo `cmd/scavium-faucet/internal/worker/worker.go`: error RPC genérico en modo auditoría canónica sin recuperación confirmada => detener para reconciliación, no requeue. Regresión `worker_canonical_sender_iter3821_test.go` PASS focal x2; paquete worker y vet PASS en 3822.
+
+## Abiertos y decisiones
+- **SQLite integral y race general DIFERIDOS explícitamente por el usuario** para correr localmente después; no insistir con esas ejecuciones en este entorno ni contarlas como PASS.
+- PX1.1/PX1.2: criterios semánticos y aceptación integrada abiertos; examinar código y auditoría para determinar casos concretos.
+- PX1.3: aceptación funcional y estabilidad prolongada de leases pendientes; política histórica definida pero no prueba integral.
+- PX6.1: reconciliación RPC->journal->ACK multiproceso; fallos en puntos de Commit, reinicio, finality, reorg y E2E externo.
+- X.5: porcentaje individual no medido. 46 E2E: 0/46 certificados. Global histórico estimado 82%, sin nueva medición.
+
+## Validación de este corte
+Iter3824–3826 se dedicó a continuidad técnica y auditoría, **sin código productivo nuevo ni pruebas funcionales adicionales**. Integridad del ZIP verificada al empaquetar. No declarar hito general cerrado ni solicitar aplicación.
+
+## Próximo paso
+Priorizar PX6.1: revisar la ruta de recuperación firmada, persistencia de journal, ACK y ventanas de Commit entre procesos; implementar un defecto verificable con prueba focal. Luego revisar criterios semánticos PX1.1/PX1.2. Documentar avances en auditoría y actualizar los tres archivos del corte.
+
+
+## Actualización acumulativa iter3830 (2026-11-28)
+
+Base aplicada 3616; último incremental acumulativo 3830 **no aplicado**. Iter3828 agrega regresión de ACK incierto después de broadcast con hash en worker canonical-only: detiene lote, no reencola ni difunde un segundo pago. Regresiones focales PASS x3. Iter3829 repite pruebas de integración RPC/SQLite y recuperación multiproceso 2986/3272 PASS x2; go vet worker PASS. **No hubo cambio productivo en 3828–3830**. SQLite integral y race general diferidos para el servidor del usuario. PX6.1 externo, PX1.1/PX1.2, PX1.3 y X.5 siguen abiertos. Global estimado 82%; X.5 sin medición. Próxima tarea: identificar defecto real en journal/ACK ante interrupción de Commit o finality/reorg; no reiterar únicamente regresiones. Conservar estos tres archivos dentro del ZIP incremental.
+
+### Actualizacion iter3833 (2026-11-28)
+- Base aplicada: 3616. Incremental acumulativo actual: 3833, **no aplicado**.
+- Iter3831: cambio productivo en worker.go para preservar cancelacion del contexto junto a errores de evidencia posbroadcast (hash ausente, evidencia contradictoria, hash repetido); evita ocultar el estado de shutdown en rutas fail-closed.
+- Iter3832: regresiones nuevas para sender que cancela el contexto y devuelve hash ausente o estado contradictorio; focal PASS x2, paquete worker PASS, go vet worker PASS.
+- Iter3833: auditoria y empaquetado. SQLite integral y race general diferidos para el usuario. PX1.1/PX1.2/PX1.3/PX6.1/X.5 generales abiertos; 46 E2E externos pendientes. Global 82% estimado, X.5 no medido.
+- Proxima prioridad: cambios funcionales verificables de PX6.1 en puntos de interrupcion de Commit y recuperacion RPC -> journal -> ACK; evitar iteraciones dedicadas solo a herramientas de test. Conservar los tres documentos de continuidad dentro del ZIP incremental.
+
+
+## Actualización obligatoria — corte 3840 (2026-11-28)
+
+- Base integral aplicada por usuario: **3616**. Incremental acumulativo actual: **3836**, todavía NO aplicado; todos los archivos del ZIP deben colocarse sobre esa base.
+- Iter3834: cambio productivo en `cmd/scavium-faucet/internal/worker/worker.go`: `validateSenderPayoutEvidence2557` rechaza un importe de claim nil cuando el sender proporciona `ValueWei`, sin panic y sin autorizar ACK de evidencia contradictoria.
+- Iter3835: regresión `worker_evidence_nil_amount_iter3834_test.go`; focal `TestWorker(3834|3831|3828|3821)` PASS x2; paquete worker completo PASS; `go vet` worker PASS.
+- Iter3836: actualización de auditoría, **tres documentos de continuidad actualizados al mismo corte** y empaquetado incremental acumulativo.
+- **Acuerdo de validación:** SQLite integral y race general diferidos para el servidor del usuario. Mantener pruebas focales, no declarar certificación general.
+- **Hitos abiertos:** PX6.1 (Commit/RPC/journal/ACK multiproceso, finality/reorg y certificación EVM real), PX1.1/PX1.2 (aceptación semántica integrada), PX1.3 (aceptación funcional y estabilidad prolongada), X.5 (sin porcentaje individual medido), 46 E2E externos (0 certificados). Global estimado 82%, sin recálculo.
+- **Próxima tarea prioritaria:** revisar fallos reales de persistencia del journal y ACK con inyección de error de Commit; corregir defectos productivos reproducibles; después inspeccionar PX1.1/PX1.2. No solicitar aplicación del ZIP hasta un cierre funcional general.
+- **Empaquetado:** incluir `docs/scavium-faucet/continuidad/SCAVIUM_Faucet_Impl26_HANDOFF_Corte3840.md` y verificar su contenido, además de auditoría y código acumulativo.
+
+
+## Actualización obligatoria — corte 3840 (2026-11-28)
+
+- Base integral aplicada: **3616**. Incremental acumulativo **3840**, todavía NO aplicado.
+- Iter3837: cambio productivo en `cmd/scavium-faucet/internal/worker/worker.go`: cuando falla ACK y `InspectDurableAck2749` devuelve `(false, nil)`, el error explicita que no se observó commit durable; **no** significa que el broadcast no haya ocurrido. Se detiene lote sin Fail/requeue ni segundo envío.
+- Iter3838: regresiones `TestWorker3837NegativeAckReadbackDoesNotAuthorizeRetry` y `TestWorker3838NegativeReadbackPreservesCancellation` (cancelación simultánea). Focal con regresiones ACK previas PASS `-count=2`; paquete worker completo PASS; `go vet` worker PASS.
+- Iter3839–3840: auditoría y continuidad actualizadas; ZIP acumulativo con los tres documentos de **corte 3840**.
+- SQLite integral y race general diferidos para el servidor del usuario. No afirmar certificación externa RPC/EVM ni 46 E2E.
+- Hitos generales PX1.1/PX1.2/PX1.3/PX6.1/X.5 abiertos. Global estimado **82%**, X.5 sin medición propia.
+- Próxima tarea: estudiar ventanas reales de Commit en journal/ACK y reconciliación tras reinicio; corregir defectos productivos reproducibles, luego avanzar criterios funcionales PX1.1/PX1.2. No aplicar incremental hasta cierre general.

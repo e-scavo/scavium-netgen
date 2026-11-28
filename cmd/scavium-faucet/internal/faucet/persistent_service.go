@@ -603,6 +603,16 @@ func (s *PersistentReadService) dailyBudgetStatus(ctx context.Context, tokenID s
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	// Validate the requested scope even when storage is absent. Otherwise a
+	// malformed token request is indistinguishable from an unavailable budget.
+	// Resolve the same normalized scope for budget policy and usage accounting.
+	// Validate before early-returning for an unset budget: an invalid token scope
+	// must not silently look like an unlimited token.
+	normalizedTokenID := strings.TrimSpace(tokenID)
+	if tokenID != "" && normalizedTokenID == "" {
+		return nil, fmt.Errorf("token id required for token-scoped budget accounting")
+	}
+	tokenID = normalizedTokenID
 	if s.claims == nil {
 		return nil, nil
 	}
@@ -610,7 +620,10 @@ func (s *PersistentReadService) dailyBudgetStatus(ctx context.Context, tokenID s
 	if err != nil {
 		return nil, err
 	}
-	if budget == nil || budget.Sign() <= 0 {
+	if budget != nil && budget.Sign() < 0 {
+		return nil, fmt.Errorf("daily budget cannot be negative")
+	}
+	if budget == nil || budget.Sign() == 0 {
 		return nil, nil
 	}
 	dayStart, dayEnd := utcDayWindow(s.now())
@@ -618,11 +631,16 @@ func (s *PersistentReadService) dailyBudgetStatus(ctx context.Context, tokenID s
 	if tokenID != "" {
 		if store, ok := s.claims.(tokenDailyBudgetStore); ok {
 			used, err = store.DailyClaimAmountWeiForToken(ctx, tokenID, dayStart, dayEnd, dailyBudgetStatuses())
-		} else if store, ok := s.claims.(dailyBudgetStore); ok {
-			used, err = store.DailyClaimAmountWei(ctx, dayStart, dayEnd, dailyBudgetStatuses())
+		} else {
+			// Iter3618: a global total is not evidence of this token's
+			// consumption. Never substitute unscoped accounting (or zero)
+			// when a token budget is active and the adapter lacks this API.
+			return nil, fmt.Errorf("token-scoped budget accounting unavailable for %q", tokenID)
 		}
 	} else if store, ok := s.claims.(dailyBudgetStore); ok {
 		used, err = store.DailyClaimAmountWei(ctx, dayStart, dayEnd, dailyBudgetStatuses())
+	} else {
+		return nil, fmt.Errorf("global daily budget accounting unavailable")
 	}
 	if err != nil {
 		return nil, err
@@ -631,8 +649,13 @@ func (s *PersistentReadService) dailyBudgetStatus(ctx context.Context, tokenID s
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	// Iter3619: nil is not a measured zero. A configured positive cap
+	// requires an actual accounting result from the backing store.
 	if used == nil {
-		used = big.NewInt(0)
+		return nil, fmt.Errorf("daily budget accounting returned no usage")
+	}
+	if used.Sign() < 0 {
+		return nil, fmt.Errorf("daily budget accounting returned negative usage")
 	}
 	remaining := new(big.Int).Sub(copyBigInt(budget), used)
 	if remaining.Sign() < 0 {
@@ -715,6 +738,14 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 	// Iter1520: cancellation takes precedence over any lookup or side effect.
 	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, err
+	}
+	// Iter3702: enforce canonical accounting identities on new service calls too,
+	// not only on idempotent replays. HTTP normalizes these fields, but direct
+	// service consumers must not silently change the claim's accounting scope.
+	if request.TokenID != strings.TrimSpace(request.TokenID) ||
+		request.CampaignID != strings.TrimSpace(request.CampaignID) ||
+		request.InvitationCode != strings.TrimSpace(request.InvitationCode) {
+		return ClaimResponse{}, claimError(ErrClaimRejected, "noncanonical_claim_identity")
 	}
 	idempotencyKey := strings.TrimSpace(request.IdempotencyKey)
 	// Reject unsupported idempotency before any one-use Wallet proof can be
@@ -893,6 +924,13 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 // Idempotency keys are only reusable for the original claim identity.
 // Never disclose a claim belonging to a different address or campaign.
 func idempotentClaimMatchesRequest(existing domain.Claim, request ClaimRequest, defaultTokenID string) bool {
+	// Iter3700: service callers outside HTTP must not replay a claim using
+	// padded token/campaign/invitation identities that HTTP would normalize.
+	if request.TokenID != strings.TrimSpace(request.TokenID) ||
+		request.CampaignID != strings.TrimSpace(request.CampaignID) ||
+		request.InvitationCode != strings.TrimSpace(request.InvitationCode) {
+		return false
+	}
 	tokenID := strings.TrimSpace(request.TokenID)
 	if tokenID == "" {
 		tokenID = strings.TrimSpace(defaultTokenID)
@@ -1149,6 +1187,13 @@ func (s *PersistentReadService) dailyBudgetForClaim(ctx context.Context, claim d
 // Store failures are returned: proceeding without a token budget would permit
 // an otherwise forbidden claim.
 func (s *PersistentReadService) dailyBudgetForTokenID(ctx context.Context, tokenID string) (*big.Int, error) {
+	// A whitespace-only token is not a request for the global budget.
+	// Keep policy lookup and accounting on exactly the same token identifier.
+	normalized := strings.TrimSpace(tokenID)
+	if tokenID != "" && normalized == "" {
+		return nil, fmt.Errorf("token id required for token-scoped budget accounting")
+	}
+	tokenID = normalized
 	policy, err := s.runtimePolicy(ctx)
 	if err != nil {
 		return nil, err

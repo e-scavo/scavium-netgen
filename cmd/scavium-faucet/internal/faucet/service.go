@@ -401,6 +401,13 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, err
 	}
+	// Iter3711: keep the in-memory service aligned with the persistent
+	// accounting identity contract, including idempotent replays.
+	if request.TokenID != strings.TrimSpace(request.TokenID) ||
+		request.CampaignID != strings.TrimSpace(request.CampaignID) ||
+		request.InvitationCode != strings.TrimSpace(request.InvitationCode) {
+		return ClaimResponse{}, claimError(ErrClaimRejected, "noncanonical_claim_identity")
+	}
 	idempotencyKey := strings.TrimSpace(request.IdempotencyKey)
 
 	s.mu.Lock()

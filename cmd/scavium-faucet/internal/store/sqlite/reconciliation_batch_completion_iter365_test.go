@@ -50,6 +50,16 @@ func TestRenewingBatch366MaintainsLeaseThroughCompletion(t *testing.T) {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 	assertPendingWithoutProof320(t, s, id)
+	// Iter3759: successful completion must release the renewing fence.
+	// A subsequent operator must be able to acquire immediately, rather than
+	// waiting for the former owner's TTL to expire.
+	next, acquireErr := s.AcquireReconciliationFence(context.Background(), "completion-3759-next", time.Second)
+	if acquireErr != nil {
+		t.Fatalf("renewing completion retained its lease: %v", acquireErr)
+	}
+	if releaseErr := s.ReleaseReconciliationFence(context.Background(), *next); releaseErr != nil {
+		t.Fatal(releaseErr)
+	}
 	if rpc.sends != 0 {
 		t.Fatal("unexpected broadcast")
 	}

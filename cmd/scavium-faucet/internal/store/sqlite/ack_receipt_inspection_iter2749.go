@@ -152,6 +152,18 @@ func (s *Store) InspectDurableAck2749(ctx context.Context, claimID string, hash 
 	if foreignSignedOwners != 0 {
 		return false, errors.New("durable ack hash belongs to another signed journal")
 	}
+	// Iter3856: the writer rejects ACK while *any* broadcast window is
+	// unresolved. Readback must not certify a new terminal boundary while
+	// another process has an active/abandoned RPC broadcast window either.
+	// This is a conservative operational fence, not a claim that a previously
+	// committed ACK was rolled back.
+	var globalRPCWindows int
+	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM broadcast_inflight`).Scan(&globalRPCWindows); err != nil {
+		return false, fmt.Errorf("inspect global RPC windows before durable ACK: %w", err)
+	}
+	if globalRPCWindows != 0 && status == "sent" {
+		return false, errors.New("durable ACK inspection blocked by unresolved global RPC broadcast window")
+	}
 	if status == "sent" {
 		if txCount != 1 || matchCount != 1 || (journalCount == 1 && journalMatch != 1) {
 			return false, errors.New("sent claim lacks matching durable ack evidence")

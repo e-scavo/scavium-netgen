@@ -600,7 +600,13 @@ func TestSendingRecoveryEvidenceRejectsNoncanonicalJournalClaimID134(t *testing.
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "0x134")
 	if err != nil {
-		t.Skipf("schema rejects noncanonical journal: %v", err)
+		// Iter3795: modern schemas reject the malformed resolved journal at
+		// insertion time. This is a successful fail-closed boundary, not a
+		// skipped assertion. Older schemas still exercise read-time preflight.
+		if !strings.Contains(err.Error(), "constraint failed") {
+			t.Fatalf("unexpected journal insertion error: %v", err)
+		}
+		return
 	}
 	evidence, err := s.InspectSendingRecoveryEvidence(ctx)
 	if err == nil || evidence != nil {

@@ -375,7 +375,7 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 	defer tx.Rollback()
 	// Iter1404: the mutation and its audit must share one server timestamp.
 	now := formatTime(time.Now().UTC())
-	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?))`, now, id, owner.Hex(), owner.Hex())
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND faucet_tokens.enabled = 1 AND lower(faucet_tokens.owner_address) = lower(?))`, now, id, owner.Hex(), owner.Hex())
 	if err != nil {
 		return err
 	}
@@ -444,7 +444,7 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, updated_at = ?
 		WHERE id = ? AND lower(owner_address) = lower(?)
-		AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?))
+		AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND faucet_tokens.enabled = 1 AND lower(faucet_tokens.owner_address) = lower(?))
 		AND EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND lower(owner_address) = lower(?))
 		-- Iter1822: the schedule is validated at Go nanosecond precision before the write and before commit.
 		AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))))`,

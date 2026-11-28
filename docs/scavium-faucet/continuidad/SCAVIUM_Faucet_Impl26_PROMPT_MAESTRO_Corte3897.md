@@ -1,0 +1,40 @@
+# SCAVIUM Faucet — Impl26 — Prompt maestro autocontenido — Corte 3888
+
+Continuar repo `scavium-netgen`, implementación 26 PhaseX, **base integral aplicada 3616** y **ZIP incremental acumulativo 3888 NO aplicado**. No solicitar aplicación hasta cerrar hito general. Leer auditoría `docs/scavium-faucet/phasex-impl26-static-implementation-audit.md` y continuidad histórica incluida en ZIP. Mantener ZIP acumulativo relativo a 3616, cambios de código + pruebas focales + documentación, iterar internamente antes de entrega. Diferir SQLite integral y race general para usuario; no declarar PASS.
+
+Entorno Go 1.23.2 y dependencias offline del proyecto: `scavium-go123-dependencies-impl26-v2.zip`, 166 módulos, GOTOOLCHAIN=local, GOMODCACHE offline; no descargar dependencias.
+
+Progreso global estimado 82%, restante 18%; X.5 individual no medido; 46 E2E externos no certificados. PX6.1 abierto por certificación RPC/EVM real, reorg/finality y aceptación multiproceso general. PX1.1/PX1.2 aceptación integrada; PX1.3 leases prolongados; X.5 medición y certificación.
+
+
+## Actualización acumulativa — Corte 3891 (2026-11-28)
+
+- Base aplicada por usuario: **impl26 iter3616**. Último incremental acumulativo no aplicado: **iter3891**, relativo a 3616; no solicitar aplicación aún.
+- Iter3889: integración real SQLite post-handoff con reorg canónico: bloquea reconciliación, conserva journal y luego confirma una vez al recuperar cadena válida. PASS -count=2.
+- Iter3890: integración post-handoff con ChainID incorrecto: rechaza confirmación, restaura red y reconcilia una vez. Regresiones focales PASS -count=3; go vet SQLite PASS.
+- Iter3891: auditoría y continuidad. Sin cambios productivos en este lote; son nuevas pruebas de integración.
+- Pendientes PX6.1: aceptación multiproceso general y RPC/EVM real (finality/reorg); PX1.1/PX1.2: criterios y aceptación funcional integrada; PX1.3: estabilidad prolongada de leases y aceptación; X.5: medición y certificación; 46 E2E externos sin certificar. SQLite integral y race general **diferidos para ejecución local del usuario**.
+- Progreso global **82% estimado**, 18% pendiente. X.5 sin porcentaje medido. No atribuir cierre general ni certificación externa.
+- Próxima tarea: estudiar casos de reconciliación con cambios de evidencia entre procesos, y criterios verificables PX1.1/PX1.2/PX1.3; priorizar correcciones productivas sustentadas en defectos reproducibles.
+
+
+## Actualización acumulativa corte 3894 (2026-11-28)
+
+Base aplicada por el usuario: iter3616. Último incremental acumulativo producido: iter3894; **no aplicar todavía**.
+
+- Iter3892: prueba real de dos handles SQLite para handoff de barrera y competencia de lease; la suposición inicial de aislamiento por handle era incorrecta y se corrigió la prueba. El fence es una credencial durable por owner/generation/expiry, no por conexión.
+- Iter3893: rechazo de token falsificado y token obsoleto después de cambio de operador, reconciliación única y replay sin broadcast. Pruebas focales PASS -count=3; go vet SQLite PASS.
+- Iter3894: nueva matriz de aceptación `docs/scavium-faucet/phasex-impl26-acceptance-matrix-3894.md`, separa garantías focales de condiciones pendientes de cierre general. Sin cambios productivos en este lote.
+- PX6.1 abierto: RPC/EVM real, reorg/finality real, multiproceso con procesos independientes, E2E. PX1.1/PX1.2 abiertos por aceptación integrada; PX1.3 por soak/leases y aceptación; X.5 sin inventario ni porcentaje verificable; 46 E2E externos pendientes.
+- SQLite integral y race general diferidos para el usuario. Global estimado 82%, restante 18%; no asignar porcentaje X.5 sin medición.
+- Próxima tarea: diseñar y ejecutar aceptación multiproceso real sobre la transición de fence, analizar rutas productivas de reconciliación con evidencia variable y concretar criterios PX1.1/PX1.2/PX1.3.
+
+## Actualización acumulativa corte 3897 (2026-11-28)
+
+- Base aplicada: **iter3616**. Incremental acumulativo **iter3897** todavía no aplicado.
+- Iter3895: reconciliación durable entre procesos OS independientes tras liberar barrera RPC; primer hijo confirma y segundo no duplica. PASS -count=2 tras corregir import en la prueba.
+- Iter3896: ChainID incorrecto en un proceso, error explícito sin confirmar; otro proceso con ChainID correcto reconcilia una vez; sucesor idempotente. PASS -count=3 y go vet SQLite PASS.
+- Iter3897: documentación, auditoría y ZIP acumulativo; sin cambio productivo en este lote.
+- PX6.1 abierto: RPC/EVM real, reorg/finality real y aceptación multiproceso simultánea integral. PX1.1/PX1.2 abiertos: criterios de producto y aceptación integrada. PX1.3: soak leases. X.5: inventario y medición individual. 46 E2E externos pendientes.
+- SQLite integral y race general diferidos por acuerdo para el usuario. **Global estimado 82%, restante 18%; X.5 no medido. No aplicar todavía.**
+- Próxima tarea: procesos simultáneos con fallos inyectados, identificar defecto productivo concreto, precisar criterios PX1.1/PX1.2/PX1.3, y avanzar sin ejecutar suite SQLite integral ni race general.

@@ -25,7 +25,7 @@ func TestInvitation1785RejectsCorruptAndOverflowCounters(t *testing.T) {
 			s := openTempStore(t)
 			defer s.Close()
 			ctx := context.Background()
-			if _, err := s.CreateCampaignWithAudit(ctx, domain.Campaign{ID: "campaign-1785", Name: "Test", Scope: domain.CampaignScopePublic}, "operator"); err != nil {
+			if _, err := s.CreateCampaignWithAudit(ctx, domain.Campaign{ID: "campaign-1785", Name: "Test", Scope: domain.CampaignScopePublic, Enabled: true}, "operator"); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.CreateInvitationCodeWithAudit(ctx, domain.InvitationCode{Code: "invite-1785", CampaignID: "campaign-1785", Enabled: true}, "operator"); err != nil {
@@ -56,7 +56,7 @@ func TestInvitation1786UnlimitedCounterBoundary(t *testing.T) {
 	s := openTempStore(t)
 	defer s.Close()
 	ctx := context.Background()
-	if _, err := s.CreateCampaignWithAudit(ctx, domain.Campaign{ID: "campaign-1786", Name: "Test", Scope: domain.CampaignScopePublic}, "operator"); err != nil {
+	if _, err := s.CreateCampaignWithAudit(ctx, domain.Campaign{ID: "campaign-1786", Name: "Test", Scope: domain.CampaignScopePublic, Enabled: true}, "operator"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.CreateInvitationCodeWithAudit(ctx, domain.InvitationCode{Code: "invite-1786", CampaignID: "campaign-1786", Enabled: true}, "operator"); err != nil {
@@ -90,7 +90,7 @@ func TestInvitation1787SeparateConnectionsRespectSingleUse(t *testing.T) {
 	}
 	defer second.Close()
 	ctx := context.Background()
-	if _, err := first.CreateCampaignWithAudit(ctx, domain.Campaign{ID: "campaign-1787", Name: "Test", Scope: domain.CampaignScopePublic}, "operator"); err != nil {
+	if _, err := first.CreateCampaignWithAudit(ctx, domain.Campaign{ID: "campaign-1787", Name: "Test", Scope: domain.CampaignScopePublic, Enabled: true}, "operator"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := first.CreateInvitationCodeWithAudit(ctx, domain.InvitationCode{Code: "invite-1787", CampaignID: "campaign-1787", MaxUses: 1, Enabled: true}, "operator"); err != nil {

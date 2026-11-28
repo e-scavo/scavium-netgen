@@ -141,6 +141,19 @@ func (s *Store) ReleaseVerifiedBroadcastBarrier2705(ctx context.Context, rpc Bro
 	if err != nil || currentHeader == nil || currentHeader.Number == nil || currentHeader.Number.Cmp(currentReceipt.BlockNumber) != 0 || currentHeader.Hash() != currentReceipt.BlockHash {
 		return errors.New("broadcast recovery canonical block changed before release")
 	}
+	// Iter3871: the release writer epoch must not trust a single head sample.
+	// A provider can roll back after the depth check but before the marker
+	// deletion, while the receipt block and its header still look canonical.
+	finalHead, headErr := rpc.BlockNumber(ctx)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	if headErr != nil {
+		return fmt.Errorf("recheck RPC recovery head before release: %w", headErr)
+	}
+	if finalHead < currentHead {
+		return errors.New("broadcast recovery head regressed before release")
+	}
 	// Iter2743: a provider can switch networks during the second receipt,
 	// head or header call. Check the live network again after those reads,
 	// before the durable deletion commits.
@@ -201,6 +214,57 @@ func (s *Store) ReleaseVerifiedBroadcastBarrier2705(ctx context.Context, rpc Bro
 	var finalPayoutContract [4]string
 	if err = tx.QueryRowContext(ctx, `SELECT quote(token_id),quote(token_type),quote(token_address),quote(signed_payout_reservation_version) FROM requests WHERE id=? AND status='sending'`, evidence.ClaimID).Scan(&finalPayoutContract[0], &finalPayoutContract[1], &finalPayoutContract[2], &finalPayoutContract[3]); err != nil || finalPayoutContract != payoutContract {
 		return errors.New("RPC recovery asset or reservation identity changed during marker deletion")
+	}
+	// Iter3874: the marker DELETE and its triggers run after the previous
+	// canonical-depth check. A late provider rollback must still abort the
+	// writer epoch and restore the marker instead of transferring authority.
+	commitHead, commitHeadErr := rpc.BlockNumber(ctx)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	if commitHeadErr != nil {
+		return fmt.Errorf("recheck RPC recovery head after marker deletion: %w", commitHeadErr)
+	}
+	if commitHead < finalHead {
+		return errors.New("broadcast recovery head regressed after marker deletion")
+	}
+	// Iter3877: a provider can switch networks after the earlier identity
+	// checks while SQLite DELETE triggers execute. Never commit the release
+	// unless the final RPC identity still matches the signed transaction.
+	if hasChainIdentity {
+		commitChain, chainErr := identityRPC.ChainID(ctx)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		if chainErr != nil {
+			return fmt.Errorf("recheck RPC recovery chain after marker deletion: %w", chainErr)
+		}
+		if commitChain == nil || commitChain.Cmp(big.NewInt(chainID)) != 0 {
+			return errors.New("broadcast recovery RPC chain identity changed after marker deletion")
+		}
+	}
+	// Iter3880: the DELETE and its triggers can overlap a reorg that changes
+	// the receipt or canonical block without lowering the latest head. Verify
+	// the same canonical evidence again in the final writer epoch.
+	commitReceipt, receiptErr := rpc.TransactionReceipt(ctx, evidence.Hash)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	if receiptErr != nil {
+		return fmt.Errorf("recheck RPC recovery receipt after marker deletion: %w", receiptErr)
+	}
+	if commitReceipt == nil || commitReceipt.TxHash != evidence.Hash || commitReceipt.Status != types.ReceiptStatusSuccessful || commitReceipt.BlockNumber == nil || commitReceipt.BlockNumber.Cmp(currentReceipt.BlockNumber) != 0 || commitReceipt.BlockHash != evidence.ReceiptBlockHash || commitReceipt.GasUsed != evidence.ReceiptGasUsed || commitReceipt.TransactionIndex != evidence.ReceiptTxIndex {
+		return errors.New("broadcast recovery receipt changed after marker deletion")
+	}
+	commitHeader, headerErr := rpc.HeaderByNumber(ctx, commitReceipt.BlockNumber)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	if headerErr != nil {
+		return fmt.Errorf("recheck RPC recovery header after marker deletion: %w", headerErr)
+	}
+	if commitHeader == nil || commitHeader.Number == nil || commitHeader.Number.Cmp(commitReceipt.BlockNumber) != 0 || commitHeader.Hash() != commitReceipt.BlockHash {
+		return errors.New("broadcast recovery canonical block changed after marker deletion")
 	}
 	return tx.Commit()
 }

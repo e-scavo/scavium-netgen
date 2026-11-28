@@ -525,6 +525,15 @@ func handleCreateClaim(readService faucet.ReadService, trustedProxy string, wall
 			return
 		}
 
+		// Iter3712: reject malformed accounting identities at the HTTP boundary
+		// instead of silently rewriting their token/campaign/invitation scope.
+		if body.TokenID != strings.TrimSpace(body.TokenID) ||
+			body.CampaignID != strings.TrimSpace(body.CampaignID) ||
+			body.InvitationCode != strings.TrimSpace(body.InvitationCode) {
+			WriteError(w, r, http.StatusBadRequest, "noncanonical_claim_identity", "noncanonical claim identity", nil)
+			return
+		}
+
 		claimRequest := faucet.ClaimRequest{
 			Address:           address,
 			TokenID:           strings.TrimSpace(body.TokenID),
@@ -900,6 +909,19 @@ func adminListLimitFromQuery(r *http.Request, fallback int) int {
 		return maxAdminListLimit
 	}
 	return limit
+}
+
+// ownerCampaignOffset3917 validates pagination before consuming a single-use
+// wallet proof. The storage layer applies the offset after owner filtering.
+func ownerCampaignOffset3917(r *http.Request) (int, error) {
+	if values, exists := r.URL.Query()["offset"]; exists && len(values) != 1 {
+		return 0, fmt.Errorf("invalid owner campaign offset")
+	}
+	offset, err := intQueryParam(r, "offset", 0)
+	if err != nil || offset < 0 {
+		return 0, fmt.Errorf("invalid owner campaign offset")
+	}
+	return offset, nil
 }
 
 func parseAdminBlocklistKeyType(value string) (abuse.KeyType, bool) {
@@ -1837,6 +1859,13 @@ func handleAdminTokenRegistrationDispatch(svc admin.AdminService, logger *observ
 	}
 }
 
+// writeOwnerCampaignMutationError intentionally does not expose backend errors.
+// A storage or ownership failure may contain private token/campaign identifiers,
+// SQL details, or allowlist membership. Wallet callers receive a stable code.
+func writeOwnerCampaignMutationError(w http.ResponseWriter, r *http.Request, code, message string) {
+	WriteError(w, r, http.StatusBadRequest, code, message, nil)
+}
+
 func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService, trustedProxy string, allowedOrigins []string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodPost {
@@ -1863,26 +1892,45 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 				WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
 				return
 			}
+			if err := admin.ValidateOwnerCampaignRequest3932(body.CampaignRequest); err != nil {
+				WriteError(w, r, http.StatusBadRequest, "invalid_campaign", "invalid campaign", nil)
+				return
+			}
 			if !verifyWalletOwnerProof(w, r, read, owner, body.WalletChallengeID, body.WalletSignature) {
 				return
 			}
 			campaign, err := ownerSvc.CreateOwnerCampaign(r.Context(), owner, body.CampaignRequest, owner.Hex())
 			if err != nil {
-				WriteError(w, r, http.StatusBadRequest, "owner_campaign_create_failed", "owner campaign create failed", map[string]any{"reason": err.Error()})
+				writeOwnerCampaignMutationError(w, r, "owner_campaign_create_failed", "owner campaign create failed")
 				return
 			}
 			WriteJSON(w, http.StatusCreated, campaign)
 			return
 		}
-		owner, ok := parseHexAddress(r.URL.Query().Get("owner_address"))
+		ownerRaw, challengeID, signature, proofErr := ownerCampaignProofQuery3923(r)
+		if proofErr != nil {
+			WriteError(w, r, http.StatusBadRequest, "invalid_wallet_proof_query", "invalid wallet proof query", nil)
+			return
+		}
+		owner, ok := parseHexAddress(ownerRaw)
 		if !ok {
 			WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
 			return
 		}
-		if !allowWalletOrigin(w, r, allowedOrigins) || !verifyWalletOwnerProof(w, r, read, owner, r.URL.Query().Get("wallet_challenge_id"), r.URL.Query().Get("wallet_signature")) {
+		offset, err := ownerCampaignOffset3917(r)
+		if err != nil {
+			WriteError(w, r, http.StatusBadRequest, "invalid_pagination", "invalid pagination", nil)
 			return
 		}
-		campaigns, err := ownerSvc.ListOwnerCampaigns(r.Context(), owner, adminListLimitFromQuery(r, 100), 0)
+		limit, err := ownerCampaignLimit3920(r)
+		if err != nil {
+			WriteError(w, r, http.StatusBadRequest, "invalid_pagination", "invalid pagination", nil)
+			return
+		}
+		if !allowWalletOrigin(w, r, allowedOrigins) || !verifyWalletOwnerProof(w, r, read, owner, challengeID, signature) {
+			return
+		}
+		campaigns, err := ownerSvc.ListOwnerCampaigns(r.Context(), owner, limit, offset)
 		if err != nil {
 			WriteError(w, r, http.StatusInternalServerError, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
 			return
@@ -1931,6 +1979,24 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 			WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
 			return
 		}
+		if validDisable && ownerCampaignUpdateID3929(parts[0], body.ID) != nil {
+			WriteError(w, r, http.StatusBadRequest, "invalid_campaign_id", "invalid campaign id", nil)
+			return
+		}
+		if validUpdate && ownerCampaignUpdateID3929(parts[0], body.ID) != nil {
+			WriteError(w, r, http.StatusBadRequest, "invalid_campaign_id", "invalid campaign id", nil)
+			return
+		}
+		if validUpdate {
+			candidate := body.CampaignRequest
+			if candidate.ID == "" {
+				candidate.ID = parts[0]
+			}
+			if err := admin.ValidateOwnerCampaignRequest3932(candidate); err != nil {
+				WriteError(w, r, http.StatusBadRequest, "invalid_campaign", "invalid campaign", nil)
+				return
+			}
+		}
 		if !verifyWalletOwnerProof(w, r, read, owner, body.WalletChallengeID, body.WalletSignature) {
 			return
 		}
@@ -1938,13 +2004,13 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 		case len(parts) == 1 && r.Method == http.MethodPut:
 			campaign, err := ownerSvc.UpdateOwnerCampaign(r.Context(), owner, parts[0], body.CampaignRequest, owner.Hex())
 			if err != nil {
-				WriteError(w, r, http.StatusBadRequest, "owner_campaign_update_failed", "owner campaign update failed", map[string]any{"reason": err.Error()})
+				writeOwnerCampaignMutationError(w, r, "owner_campaign_update_failed", "owner campaign update failed")
 				return
 			}
 			WriteJSON(w, http.StatusOK, campaign)
 		case len(parts) == 2 && parts[1] == "disable" && r.Method == http.MethodPost:
 			if err := ownerSvc.DisableOwnerCampaign(r.Context(), owner, parts[0], owner.Hex()); err != nil {
-				WriteError(w, r, http.StatusBadRequest, "owner_campaign_disable_failed", "owner campaign disable failed", map[string]any{"reason": err.Error()})
+				writeOwnerCampaignMutationError(w, r, "owner_campaign_disable_failed", "owner campaign disable failed")
 				return
 			}
 			WriteJSON(w, http.StatusOK, map[string]string{"status": "disabled", "id": parts[0]})

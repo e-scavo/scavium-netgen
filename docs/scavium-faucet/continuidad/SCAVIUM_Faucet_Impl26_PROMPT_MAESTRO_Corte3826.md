@@ -1,0 +1,38 @@
+# SCAVIUM Faucet — Prompt maestro autocontenido — Implementación 26, corte 3826
+
+## Mandato y base
+Continuar SCAVIUM Faucet, repositorio `scavium-netgen`, **Implementación 26 / PhaseX**, sin reiniciar trabajo ni cambiar numeración. Base integral aplicada y confirmada por usuario: **3616**. Último incremental acumulativo de esta conversación: **3826**, que incorpora todos los archivos modificados/nuevos respecto de 3616; NO está aplicado. Próxima iteración **3827**. Para continuar en otro chat, cargar base integral 3616 + incremental 3826 (o un ZIP integral ya fusionado confirmado por el usuario); NO aplicar incrementales anteriores sobre 3826 ni asumir que 3826 está aplicado. El ZIP incremental tiene rutas relativas a la raíz del repo. Leer auditoría `docs/scavium-faucet/phasex-impl26-static-implementation-audit.md` y verificar el código real antes de modificarlo.
+
+## Reglas obligatorias
+- Priorizar implementación funcional real y cierres generales sobre nuevas herramientas de verificación, tests redundantes o aumentos de timeout.
+- Iterar internamente varias veces: inspección, cambio productivo cuando corresponda, regresiones focales, correcciones y auditoría; no inventar avances ni pruebas.
+- ZIP acumulativo relativo a base 3616, solo archivos intervenidos/nuevos, incluyendo auditoría actualizada. No pedir aplicación hasta un hito general suficientemente cerrado. Indicar explícitamente cuándo aplicar.
+- Informar pendientes reales por PX1.1, PX1.2, PX1.3, PX6.1, X.5 y 46 E2E; global histórico 82% estimado / 18% pendiente; X.5 sin porcentaje individual certificable. No elevar porcentajes sin evidencia.
+- **Acuerdo expreso del usuario:** DIFERIR SQLite integral y race general para ejecución posterior en su servidor; no gastar iteraciones locales intentando certificarlas. Conservar pruebas focales y vet pertinentes. Tampoco declarar Go general, E2E ni RPC/EVM externo como PASS.
+- Mantener y actualizar siempre los tres archivos de continuidad: PROMPT_MAESTRO, HANDOFF y PROXIMA_TAREA. Anticipar cambio de chat por volumen.
+- No ejecutar transacciones blockchain con fondos reales ni despliegues sin autorización.
+
+## Estado funcional hasta 3823
+- PX1.3: se consolidaron pruebas focales de lease/contención SQLite bajo race, inventario de 1852 tests superiores, ejecución segmentada de brecha de 854 tests (854 PASS en shards, no ejecución integral única). SQLite integral quedó inconclusa por límites de tiempo; diferida por usuario. Política histórica: prioridad snapshot > accounting_at > created_at, sin inventar fecha de aprobación; corrupción fail-closed y errores con ID de claim en `store.go` (iter3818). No afirmar PX1.3 cerrado: aceptación funcional y estabilidad general siguen abiertas.
+- PX6.1: iter3821 corrige `worker.go`: worker con auditoría canónica habilitada, sin recuperación confirmada, conserva en `sending` un error RPC genérico ambiguo y detiene lote, sin Fail/requeue ni segundo envío. Regresión `worker_canonical_sender_iter3821_test.go`, focal y paquete worker PASS en iter3822; falta integración RPC->journal->ACK multiproceso, crash/Commit, finality/reorg y certificación externa.
+- PX1.1/PX1.2: criterios semánticos y aceptación integrada abiertos; consultar auditoría para detalle real, no asumir que faltan implementaciones específicas sin inspección.
+- X.5: no hay medición individual verificable. 46 E2E externos: 0/46 certificados formalmente.
+- En iter3824–3826 se actualizaron continuidad y auditoría para evitar perder corte, sin cambios productivos ni nuevas certificaciones. La siguiente tarea debe ser funcional.
+
+## Entorno Go 1.23.2 y dependencias offline del proyecto
+Go `1.23.2` linux/amd64, módulo `scavium-netgen` con `go.mod` Go 1.23.2, `go-ethereum v1.15.11`, `modernc.org/sqlite v1.37.0`. Archivo compartido `scavium-go123-dependencies-impl26-v2.zip` (166 módulos). Entorno de esta conversación: `GOMODCACHE=/mnt/data/scavium-modcache`, `GOPROXY=file:///mnt/data/scavium-modcache/cache/download`, `GOSUMDB=off`, `GOTOOLCHAIN=local`. Estas rutas pueden cambiar en otro chat; comprobar antes de usarlas.
+
+## Referencias de continuidad
+Leer `SCAVIUM_Faucet_Impl26_HANDOFF_Corte3826.md`, `SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte3826.md`, `docs/scavium-faucet/phasex-impl26-validation-deferred-3822.md`, `docs/scavium-faucet/phasex-impl26-legacy-accounting-policy.md` y la auditoría estática. Corte 3826 no implica aplicar el ZIP todavía.
+
+
+## Actualización acumulativa iter3830 (2026-11-28)
+
+Base aplicada 3616; último incremental acumulativo 3830 **no aplicado**. Iter3828 agrega regresión de ACK incierto después de broadcast con hash en worker canonical-only: detiene lote, no reencola ni difunde un segundo pago. Regresiones focales PASS x3. Iter3829 repite pruebas de integración RPC/SQLite y recuperación multiproceso 2986/3272 PASS x2; go vet worker PASS. **No hubo cambio productivo en 3828–3830**. SQLite integral y race general diferidos para el servidor del usuario. PX6.1 externo, PX1.1/PX1.2, PX1.3 y X.5 siguen abiertos. Global estimado 82%; X.5 sin medición. Próxima tarea: identificar defecto real en journal/ACK ante interrupción de Commit o finality/reorg; no reiterar únicamente regresiones. Conservar estos tres archivos dentro del ZIP incremental.
+
+### Actualizacion iter3833 (2026-11-28)
+- Base aplicada: 3616. Incremental acumulativo actual: 3833, **no aplicado**.
+- Iter3831: cambio productivo en worker.go para preservar cancelacion del contexto junto a errores de evidencia posbroadcast (hash ausente, evidencia contradictoria, hash repetido); evita ocultar el estado de shutdown en rutas fail-closed.
+- Iter3832: regresiones nuevas para sender que cancela el contexto y devuelve hash ausente o estado contradictorio; focal PASS x2, paquete worker PASS, go vet worker PASS.
+- Iter3833: auditoria y empaquetado. SQLite integral y race general diferidos para el usuario. PX1.1/PX1.2/PX1.3/PX6.1/X.5 generales abiertos; 46 E2E externos pendientes. Global 82% estimado, X.5 no medido.
+- Proxima prioridad: cambios funcionales verificables de PX6.1 en puntos de interrupcion de Commit y recuperacion RPC -> journal -> ACK; evitar iteraciones dedicadas solo a herramientas de test. Conservar los tres documentos de continuidad dentro del ZIP incremental.

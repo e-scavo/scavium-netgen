@@ -495,6 +495,14 @@ func sameIdempotentClaimIdentity(existing, requested domain.Claim) bool {
 }
 
 func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Claim, idempotencyKey string) (domain.Claim, error) {
+	// Iter3699: invitation identity must also be canonical before persistence;
+	// otherwise trimming during INSERT changes the idempotent claim identity.
+	// Iter3696: the compatibility writer participates in shared token/campaign
+	// accounting. Persisting padded identities would hide claims from scoped
+	// budget readers; reject rather than silently normalizing caller input.
+	if claim.TokenID != strings.TrimSpace(claim.TokenID) || claim.CampaignID != strings.TrimSpace(claim.CampaignID) || claim.InvitationCode != strings.TrimSpace(claim.InvitationCode) {
+		return domain.Claim{}, fmt.Errorf("noncanonical claim accounting identity")
+	}
 	// Iter3572: this unbudgeted compatibility writer is also reachable from
 	// the service when policy budgets are disabled. It must not persist a
 	// status the shared reader and budget accounting cannot interpret.
@@ -538,11 +546,14 @@ func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Cla
 			return domain.Claim{}, err
 		}
 	}
+	// Iter3693: capture the direct writer accounting instant once.
+	// A second clock read at INSERT can cross the accounting-day boundary.
+	accountingNow3693 := time.Now().UTC()
 	if claim.AmountWei == nil {
 		claim.AmountWei = big.NewInt(0)
 	}
 	if claim.CreatedAt.IsZero() {
-		claim.CreatedAt = time.Now().UTC()
+		claim.CreatedAt = accountingNow3693
 	}
 	if claim.UpdatedAt.IsZero() {
 		claim.UpdatedAt = claim.CreatedAt
@@ -550,12 +561,12 @@ func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Cla
 	_, err = conn.ExecContext(ctx, `
 		INSERT INTO requests (
 			id, address, token_id, token_symbol, token_type, token_address, token_decimals,
-			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at, signed_payout_reservation_version
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, 1)
+			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at, accounting_at_3675, signed_payout_reservation_version
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, 1)
 	`, claim.ID, claim.Address.Hex(), claim.TokenID, claim.TokenSymbol, string(claim.TokenType),
 		tokenAddressHex(claim.TokenAddress), claim.TokenDecimals, claim.AmountWei.String(),
 		string(claim.Status), claim.Reason, idempotencyKey, strings.TrimSpace(claim.CampaignID),
-		strings.TrimSpace(claim.InvitationCode), formatTime(claim.CreatedAt), formatTime(claim.UpdatedAt))
+		strings.TrimSpace(claim.InvitationCode), formatTime(claim.CreatedAt), formatTime(claim.UpdatedAt), formatTime(accountingNow3693))
 	if err != nil {
 		return domain.Claim{}, err
 	}
@@ -575,6 +586,12 @@ func (s *Store) CreateClaimWithIdempotencyAndDailyBudget(ctx context.Context, cl
 // CreateClaimWithIdempotencyAndDailyBudgetForToken checks a UTC-day budget scoped
 // to the given token_id and inserts the claim in one SQLite write transaction.
 func (s *Store) CreateClaimWithIdempotencyAndDailyBudgetForToken(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus) (domain.Claim, *big.Int, bool, error) {
+	// Iter3631: this public entry point is explicitly token-scoped. Reject
+	// blank/whitespace identifiers rather than falling back to global usage.
+	tokenID = strings.TrimSpace(tokenID)
+	if tokenID == "" {
+		return domain.Claim{}, nil, false, fmt.Errorf("token id required for token-scoped budget")
+	}
 	return s.createClaimWithBudget(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, budgetWei, statuses)
 }
 
@@ -662,10 +679,17 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	// The budget and campaign scope must be the same as the persisted claim.
 	// Otherwise callers could account for one token/campaign while inserting
 	// a claim for another. Reject before opening the write transaction.
-	if strings.TrimSpace(tokenID) == "" || tokenID != claim.TokenID {
+	// Iter3641: approval-time token identity must be canonical on both sides.
+	// Otherwise a whitespace-padded persisted token can escape accounting
+	// performed by other writers using the canonical catalog identifier.
+	if tokenID == "" || tokenID != strings.TrimSpace(tokenID) ||
+		claim.TokenID != strings.TrimSpace(claim.TokenID) || tokenID != claim.TokenID {
 		return domain.Claim{}, nil, "invalid_token", nil
 	}
-	if strings.TrimSpace(campaignID) != strings.TrimSpace(claim.CampaignID) {
+	// Iter3651: a padded campaign identity must not bypass the canonical
+	// campaign accounting key used by other approval writers.
+	if campaignID != strings.TrimSpace(campaignID) ||
+		claim.CampaignID != strings.TrimSpace(claim.CampaignID) || campaignID != claim.CampaignID {
 		return domain.Claim{}, nil, "invalid_campaign", nil
 	}
 	// Iter3466: status filters are immutable approval evidence. A duplicate
@@ -754,6 +778,7 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	if !claim.CreatedAt.IsZero() && claim.CreatedAt.After(transactionNow) {
 		return domain.Claim{}, nil, "invalid_claim_timestamp", nil
 	}
+	// Iter3680: independent approval accounting permits historical CreatedAt.
 
 	var capturedCampaignScope, capturedCampaignToken string
 	var capturedCampaignStart, capturedCampaignEnd interface{}
@@ -994,8 +1019,8 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	_, err = conn.ExecContext(ctx, `
 		INSERT INTO requests (
 			id, address, token_id, token_symbol, token_type, token_address, token_decimals,
-			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at, signed_payout_reservation_version
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, 1)
+			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at, accounting_at_3675, signed_payout_reservation_version
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, 1)
 	`,
 		claim.ID,
 		claim.Address.Hex(),
@@ -1012,6 +1037,7 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		strings.TrimSpace(claim.InvitationCode),
 		formatTime(claim.CreatedAt),
 		formatTime(claim.UpdatedAt),
+		formatTime(transactionNow),
 	)
 	if err != nil {
 		return domain.Claim{}, nil, "", err
@@ -1098,6 +1124,12 @@ func (s *Store) createClaimWithBudget(ctx context.Context, claim domain.Claim, i
 }
 
 func (s *Store) CreateClaimWithDailyCatalogBudget(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool) (domain.Claim, *big.Int, bool, error) {
+	// Iter3636: catalog budgets are token-scoped; an empty identifier must
+	// never fall through to the legacy global accounting query.
+	tokenID = strings.TrimSpace(tokenID)
+	if tokenID == "" {
+		return domain.Claim{}, nil, false, fmt.Errorf("token id required for catalog budget")
+	}
 	return s.createClaimWithBudgetResolved(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, budgetWei, statuses, true, staticToken)
 }
 
@@ -1105,8 +1137,13 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 	// Iter3478: a token-scoped daily budget cannot be evaluated against a
 	// different token than the one persisted in the claim. The unscoped
 	// legacy entry point deliberately passes an empty tokenID.
-	if tokenID != "" && tokenID != claim.TokenID {
+	// Iter3632: a scoped writer must compare canonical token identifiers;
+	// the deliberately unscoped legacy writer still supplies an empty ID.
+	if tokenID != "" && strings.TrimSpace(tokenID) != claim.TokenID {
 		return domain.Claim{}, nil, false, fmt.Errorf("daily budget token mismatch")
+	}
+	if tokenID != "" {
+		tokenID = strings.TrimSpace(tokenID)
 	}
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
@@ -1169,6 +1206,7 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 	if !claim.CreatedAt.IsZero() && claim.CreatedAt.After(approvalNow3486) {
 		return domain.Claim{}, nil, false, fmt.Errorf("claim creation timestamp is in the future")
 	}
+	// Iter3680: budget usage is charged to approval time, not CreatedAt.
 
 	// Iter3481: prevent unknown or duplicate status filters from silently
 	// changing which prior claims are counted against the daily limit.
@@ -1259,8 +1297,8 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 	_, err = conn.ExecContext(ctx, `
 		INSERT INTO requests (
 			id, address, token_id, token_symbol, token_type, token_address, token_decimals,
-			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at, signed_payout_reservation_version
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, 1)
+			amount_wei, status, reason, idempotency_key, campaign_id, invitation_code, created_at, updated_at, accounting_at_3675, signed_payout_reservation_version
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, 1)
 	`,
 		claim.ID,
 		claim.Address.Hex(),
@@ -1277,6 +1315,7 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 		strings.TrimSpace(claim.InvitationCode),
 		formatTime(claim.CreatedAt),
 		formatTime(claim.UpdatedAt),
+		formatTime(approvalNow3486),
 	)
 	if err != nil {
 		return domain.Claim{}, nil, false, err
@@ -1432,6 +1471,13 @@ func (s *Store) ListClaimsByAddressPage(ctx context.Context, address common.Addr
 
 // DailyClaimAmountWeiForToken sums persisted claim amounts for one token in a UTC day window.
 func (s *Store) DailyClaimAmountWeiForToken(ctx context.Context, tokenID string, dayStart, dayEnd time.Time, statuses []domain.ClaimStatus) (*big.Int, error) {
+	// Iter3617: a token-scoped budget lookup must never silently become an
+	// all-token lookup when the caller supplies an empty identifier.
+	// The unscoped DailyClaimAmountWei API remains available explicitly.
+	tokenID = strings.TrimSpace(tokenID)
+	if tokenID == "" {
+		return nil, fmt.Errorf("token id required for token-scoped accounting")
+	}
 	return claimAmountWeiForToken(ctx, s.db, tokenID, dayStart, dayEnd, statuses)
 }
 
@@ -1978,14 +2024,14 @@ func claimAmountWeiForToken(ctx context.Context, q claimAmountQuerier, tokenID s
 	}
 
 	rows, err := q.QueryContext(ctx, `
-		SELECT r.amount_wei, typeof(r.amount_wei),
-               COALESCE(p.approved_at, r.created_at),
-               typeof(COALESCE(p.approved_at, r.created_at))
+		SELECT r.id, r.amount_wei, typeof(r.amount_wei),
+               COALESCE(p.approved_at, r.accounting_at_3675, r.created_at),
+               typeof(COALESCE(p.approved_at, r.accounting_at_3675, r.created_at))
         FROM requests AS r
         LEFT JOIN claim_approval_policy_snapshots_3300 AS p ON p.claim_id = r.id
-        WHERE ((unixepoch(COALESCE(p.approved_at, r.created_at)) >= unixepoch(?)
-            AND unixepoch(COALESCE(p.approved_at, r.created_at)) <= unixepoch(?))
-            OR unixepoch(COALESCE(p.approved_at, r.created_at)) IS NULL)`+whereToken+`
+        WHERE ((unixepoch(COALESCE(p.approved_at, r.accounting_at_3675, r.created_at)) >= unixepoch(?)
+            AND unixepoch(COALESCE(p.approved_at, r.accounting_at_3675, r.created_at)) <= unixepoch(?))
+            OR unixepoch(COALESCE(p.approved_at, r.accounting_at_3675, r.created_at)) IS NULL)`+whereToken+`
 			AND r.status IN (`+strings.Join(placeholders, ", ")+`)
 	`, args...)
 	if err != nil {
@@ -1995,13 +2041,13 @@ func claimAmountWeiForToken(ctx context.Context, q claimAmountQuerier, tokenID s
 
 	total := big.NewInt(0)
 	for rows.Next() {
-		var amountWei, storageClass, createdAt, timestampClass string
-		if err := rows.Scan(&amountWei, &storageClass, &createdAt, &timestampClass); err != nil {
+		var claimID, amountWei, storageClass, createdAt, timestampClass string
+		if err := rows.Scan(&claimID, &amountWei, &storageClass, &createdAt, &timestampClass); err != nil {
 			return nil, err
 		}
 		amount, ok := new(big.Int).SetString(amountWei, 10)
 		if !ok || amount.Sign() < 0 || amountWei != amount.String() || storageClass != "text" {
-			return nil, fmt.Errorf("invalid stored amount wei: %s", amountWei)
+			return nil, fmt.Errorf("invalid stored amount wei for claim %q: %s", claimID, amountWei)
 		}
 		// Iter3565: approved claims are accounted by their immutable approval
 		// snapshot time, not caller-controlled historical CreatedAt. Legacy
@@ -2009,14 +2055,14 @@ func claimAmountWeiForToken(ctx context.Context, q claimAmountQuerier, tokenID s
 		// Iter3535: reject timestamps stored as BLOB/numeric even if their
 		// bytes happen to parse as RFC3339; persisted audit evidence is TEXT.
 		if timestampClass != "text" {
-			return nil, fmt.Errorf("invalid stored claim timestamp storage class: %s", timestampClass)
+			return nil, fmt.Errorf("invalid stored claim timestamp storage class for claim %q: %s", claimID, timestampClass)
 		}
 		// Iter3519: RFC3339Nano strings are not lexicographically ordered when
 		// fractional precision differs. SQLite selects a coarse second range;
 		// Go enforces the exact nanosecond [start,end) boundary.
 		created, err := parseTime(createdAt)
 		if err != nil {
-			return nil, fmt.Errorf("invalid stored claim timestamp: %w", err)
+			return nil, fmt.Errorf("invalid stored claim timestamp for claim %q: %w", claimID, err)
 		}
 		if !created.Before(dayStart) && created.Before(dayEnd) {
 			total.Add(total, amount)
@@ -5387,6 +5433,42 @@ func (s *Store) CreateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 }
 
 // UpdateCampaignWithAudit atomically updates an admin campaign and its audit record.
+// validateCampaignBudgetReduction3654 prevents an administrative edit from
+// setting a finite campaign budget below already committed accounting usage.
+// This check runs inside the same SQLite write transaction as the update.
+func validateCampaignAdminAccounting3655(ctx context.Context, tx *sql.Tx, campaignID, tokenID string, proposed *big.Int) error {
+	var storedToken string
+	if err := tx.QueryRowContext(ctx, `SELECT token_id FROM campaigns WHERE id = ?`, campaignID).Scan(&storedToken); err != nil {
+		return err
+	}
+	if storedToken != tokenID {
+		var exists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM requests WHERE campaign_id = ?)`, campaignID).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			return fmt.Errorf("campaign token cannot change after claim activity")
+		}
+	}
+	if proposed == nil || proposed.Sign() == 0 {
+		return nil
+	} // unlimited budget
+	statuses := []domain.ClaimStatus{
+		domain.ClaimStatusReceived, domain.ClaimStatusValidated,
+		domain.ClaimStatusQueued, domain.ClaimStatusSending,
+		domain.ClaimStatusSent, domain.ClaimStatusConfirmed,
+		domain.ClaimStatusPaused,
+	}
+	used, err := claimAmountWeiForCampaign(ctx, tx, campaignID, statuses)
+	if err != nil {
+		return fmt.Errorf("campaign budget accounting: %w", err)
+	}
+	if used.Cmp(proposed) > 0 {
+		return fmt.Errorf("campaign budget below existing usage")
+	}
+	return nil
+}
+
 func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Campaign, actor string) (domain.Campaign, error) {
 	// An audited mutation without an operator identity cannot be attributed.
 	actor = strings.TrimSpace(actor)
@@ -5427,6 +5509,9 @@ func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 		return domain.Campaign{}, err
 	}
 	defer tx.Rollback()
+	if err := validateCampaignAdminAccounting3655(ctx, tx, campaign.ID, campaign.TokenID, campaign.BudgetWei); err != nil {
+		return domain.Campaign{}, err
+	}
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET name=?,token_id=?,scope=?,budget_wei=?,enabled=?,starts_at=?,ends_at=?,owner_address=?,updated_at=?
  WHERE id=? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
@@ -5489,9 +5574,10 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	if err := validateCampaignWriteSchedule1034(campaign); err != nil {
 		return domain.Campaign{}, err
 	}
-	if campaign.UpdatedAt.IsZero() {
-		campaign.UpdatedAt = time.Now().UTC()
-	}
+	// Iter3705: admin mutation chronology is server-owned on both update
+	// paths. A caller-supplied timestamp must not backdate or future-date
+	// an edit relative to its persisted administrative state.
+	campaign.UpdatedAt = time.Now().UTC()
 	budget := ""
 	if campaign.BudgetWei != nil {
 		if campaign.BudgetWei.Sign() < 0 {
@@ -5504,6 +5590,9 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 		return domain.Campaign{}, fmt.Errorf("begin campaign update: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck
+	if err := validateCampaignAdminAccounting3655(ctx, tx, campaign.ID, campaign.TokenID, campaign.BudgetWei); err != nil {
+		return domain.Campaign{}, err
+	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE campaigns
 		SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, owner_address = ?, updated_at = ?
@@ -5512,8 +5601,11 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	if err != nil {
 		return domain.Campaign{}, err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return domain.Campaign{}, fmt.Errorf("campaign update affected rows: %w", err)
+	}
+	if n != 1 {
 		if campaign.Enabled {
 			var blocked bool
 			checkErr := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))`, campaign.TokenID).Scan(&blocked)
@@ -5804,7 +5896,8 @@ func (s *Store) ConsumeInvitationCode(ctx context.Context, code string) error {
 		  AND typeof(enabled) = 'integer' AND enabled = 1
 		  AND typeof(code) = 'text' AND typeof(campaign_id) = 'text'
 		  AND typeof(created_at) = 'text' AND typeof(updated_at) = 'text'
-		  AND (max_uses = 0 OR uses < max_uses)`, formatTime(time.Now().UTC()), strings.TrimSpace(code), int64(math.MaxInt64))
+		  AND (max_uses = 0 OR uses < max_uses)
+		  AND EXISTS (SELECT 1 FROM campaigns WHERE campaigns.id = invitation_codes.campaign_id AND campaigns.enabled = 1)`, formatTime(time.Now().UTC()), strings.TrimSpace(code), int64(math.MaxInt64))
 	if err != nil {
 		return err
 	}
