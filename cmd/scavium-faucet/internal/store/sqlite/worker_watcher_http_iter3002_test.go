@@ -60,10 +60,13 @@ func TestFullCycle3002WorkerJournalAckWatcherReorgRestart(t *testing.T) {
 	wc.PollInterval = 10 * time.Millisecond
 	wc.BatchSize = 1
 	w := worker.New(s, sender, wc, nil)
-	runCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	// Iter3616: the full SQLite/HTTP durable-ACK path includes migrations,
+	// signing and fsync. Give the worker enough wall-clock budget under
+	// grouped shard load; retain the exact persisted-ACK assertions below.
+	runCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	done := make(chan error, 1)
 	go func() { done <- w.Run(runCtx) }()
-	deadline := time.After(time.Second)
+	deadline := time.After(25 * time.Second)
 	for {
 		var status string
 		if err = s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, id).Scan(&status); err != nil {

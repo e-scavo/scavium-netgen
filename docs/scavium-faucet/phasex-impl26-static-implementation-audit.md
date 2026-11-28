@@ -12405,3 +12405,11 @@ Pendientes: integración ACK ambiguo en el ciclo RPC y recuperación de transacc
 - `worker_rpc_multiprocess_iter3272_test.go`: el lease de la prueba de proceso matado duraba 200ms y expiraba antes de alcanzar el RPC. Se amplia a 2s y la espera de recuperacion a 2.2s. El SIGKILL real, la validacion de estado durable y el fencing siguen siendo obligatorios.
 - Se intento ejecutar la prueba focalizada con Go 1.23.2 y dependencias offline; la ejecucion no concluyo dentro del tiempo disponible. No se afirma PASS ni certificacion de shard, SQLite general o race.
 - Paquete 3615 relativo a 3614; no acumulativo desde 3427. Avance historico 82% global; X.5 no certificado.
+
+### Corte 3616 - cierre local de shard 0024 (2026-11-28)
+
+- Entrada: log de usuario de 3615: 2986/accepted, 3272 y 3268 PASS; unico FAIL `TestFullCycle3002WorkerJournalAckWatcherReorgRestart` por ACK timeout con `sending`.
+- Causa en fixture: presupuesto de 2 segundos del worker y deadline de 1 segundo para observar ACK; la ruta durable SQLite + RPC puede tardar mas bajo carga agrupada. Se amplian exclusivamente los presupuestos del test a 30 y 25 segundos. No se modifica la semantica productiva ni las aserciones de ACK durable, ausencia de doble envio, restart y finality.
+- Iteraciones reales: prueba 3002 aislada `-count=3` PASS; shard 0024 completo con patron original `-count=1` PASS (9.473s); shard 0024 `-count=3` PASS (27.141s). Go 1.23.2, GOMODCACHE offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+- El parche 3616 incluye acumulativamente los cambios 3615 respecto de base 3614. No es incremental historico desde 3427.
+- Sin certificacion de suite general, race, entorno de usuario o X.5. Progreso historico 82% global, 18% pendiente.
