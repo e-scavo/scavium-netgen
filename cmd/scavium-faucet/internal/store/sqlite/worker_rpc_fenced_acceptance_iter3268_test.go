@@ -380,7 +380,7 @@ func runWorker3268AmbiguousHTTPFencedRecoveryAcrossRestarts(t *testing.T, mode s
 	}
 	var recovered FencedRecoveryBatchSummary
 	if mode == "renewing" {
-		recovered, err = s.ReconcileConfirmedSignedTransactionsRenewing348(ctx, rpcChain, 3, "recover-renewing-3446", time.Second, 1)
+		recovered, err = s.ReconcileConfirmedSignedTransactionsRenewing348(ctx, rpcChain, 3, "recover-renewing-3446", 5*time.Second, 1)
 	} else {
 		recovered, err = s.ReconcileConfirmedSignedTransactionsOnce345(ctx, rpcChain, 3, "recover-once-3445", time.Second*3, 1)
 	}

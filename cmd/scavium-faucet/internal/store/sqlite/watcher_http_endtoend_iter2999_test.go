@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math/big"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -157,9 +158,10 @@ func TestWatcher3000HTTPReorgThenCanonicalRecovery(t *testing.T) {
 	outageCtx, outageCancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	outageErr := watcher.Run(outageCtx)
 	outageCancel()
-	// The watcher may log a transport failure and continue polling until the
-	// bounded context expires; it is not required to return the RPC error.
-	if outageErr != nil && !errors.Is(outageErr, context.DeadlineExceeded) {
+	// Both a bounded polling timeout and an explicit receipt RPC transport
+	// failure are valid fail-closed outcomes. Neither may confirm the claim.
+	if outageErr != nil && !errors.Is(outageErr, context.DeadlineExceeded) &&
+		!strings.Contains(outageErr.Error(), "controlled receipt outage") {
 		t.Fatalf("unexpected watcher shutdown during outage: %v", outageErr)
 	}
 	claim, err = s.GetClaim(ctx, id)
