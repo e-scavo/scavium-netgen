@@ -12378,3 +12378,14 @@ Pendientes: integración ACK ambiguo en el ciclo RPC y recuperación de transacc
 - Iter3603 (aceptación focalizada): selección combinada de campañas, aprobación presupuestaria y recuperación PX6.1 PASS x2; `go vet` SQLite PASS. No se ejecutaron suites integrales ni race integral por acuerdo de ejecución externa posterior.
 - Hitos cerrados localmente: integridad de lectura de uso de campaña con filtro vacío e integridad de propietario persistido. No equivale al cierre global PX1.3 ni PX6.1.
 - Estimación global heredada 82% / pendiente 18%, sin recalibración; X.5 no medido y 0/46 E2E certificados externamente. No solicitar aplicación todavía.
+
+
+## Corte 3612 — Correcciones posteriores a validación externa 3603 (2026-11-27)
+
+**Fuente:** ZIP integral aplicado 3603 y `logs-impl26.3603.zip` enviados por el usuario. La suite general y `-race` fallaron; `go vet` general pasó; SQLite count=3 no produjo log utilizable. Se identificaron 11 fallos principales en Faucet y 9 en SQLite. El `-race` general agotó el timeout, sin evidencia explícita de DATA RACE en los registros revisados.
+
+**Causas y cambios:** pruebas legacy con reloj fijo de mayo 2026 enfrentaban validación productiva de hora real; se usa reloj actual en el fixture de servicio y timestamps pasados en los casos que generan solicitudes. Los tests de ventana presupuestaria se alinearon con la hora de aprobación sin relajar validaciones. Se actualizaron expectativas de auditoría canónica (header incoherente = RPC no fiable), pérdida de autoridad de lease (release debe informar error), identidad inválida, diagnóstico específico de destinatario, inspección directa del estado de una fila deliberadamente corrupta y timestamps canónicos UTC para cola. Los cambios se limitan a archivos `_test.go`, sin modificaciones de producción.
+
+**Pruebas locales ejecutadas:** `TestPersistentReadService*` PASS x2; selección de 9 familias SQLite afectadas PASS x5; `go vet` de paquetes Faucet y SQLite PASS. No se ejecutó suite general ni `-race` general: reservado para el usuario. Estos resultados no certifican el conjunto completo ni la aceptación externa EVM.
+
+**Corte:** base aplicada por usuario 3603; parche siguiente 3604-3612. Global histórico 82%, pendiente 18%, no recalibrado. X.5 no certificado independientemente. E2E externo 0/46. Se requiere reaplicar y revalidar antes de considerar 3612 base certificada.

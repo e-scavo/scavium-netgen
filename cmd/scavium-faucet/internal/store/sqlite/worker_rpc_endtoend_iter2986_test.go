@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"github.com/ethereum/go-ethereum/rpc"
 	"net/http/httptest"
 	"path/filepath"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
@@ -11,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum/rpc"
 )
 
 // Iter2986: run the real polling worker, SQLite reservation and ACK, signed
@@ -79,7 +80,7 @@ func TestWorker2986SQLiteSenderHTTPRPCDurableAck(t *testing.T) {
 					}
 				}
 				cancel()
-				if err := <-done; err != nil {
+				if err := <-done; err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !strings.Contains(err.Error(), "context canceled") {
 					t.Fatalf("worker shutdown: %v", err)
 				}
 			} else {
