@@ -30,8 +30,8 @@ func TestCanonicalLease2948ExclusiveCrashRecoveryAndCycle(t *testing.T) {
 	if err != nil || second == first {
 		t.Fatalf("stale takeover: %s %v", second, err)
 	}
-	if err := s.releaseCanonicalAuditLease2948(first); err != nil {
-		t.Fatal(err)
+	if err := s.releaseCanonicalAuditLease2948(first); err == nil {
+		t.Fatal("stale owner release must report lost authority")
 	}
 	if _, err := s.acquireCanonicalAuditLease2948(ctx); !errors.Is(err, ErrCanonicalAuditBusy2948) {
 		t.Fatalf("stale release deleted lease: %v", err)

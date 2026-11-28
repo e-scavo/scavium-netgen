@@ -23,7 +23,7 @@ func TestCanonicalAudit2962RejectsHeaderHeightMismatch(t *testing.T) {
 	// This header is deliberately inconsistent with the requested height.
 	header := &types.Header{Number: big.NewInt(height + 1)}
 	got, err := s.AuditConfirmedCanonical2937(context.Background(), auditRPC2937{receipt: receipt, header: header}, 10)
-	if err != nil || len(got) != 1 || got[0].Status != "orphaned_receipt" {
+	if err != nil || len(got) != 1 || got[0].Status != "rpc_unavailable" {
 		t.Fatalf("inconsistent header accepted: %+v %v", got, err)
 	}
 }

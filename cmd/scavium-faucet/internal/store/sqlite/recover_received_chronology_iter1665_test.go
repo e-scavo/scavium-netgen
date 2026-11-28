@@ -32,12 +32,12 @@ func TestReceivedRecovery1665RejectsInvertedUpdateChronologyAtomically(t *testin
 		t.Fatalf("inverted chronology must abort recovery: n=%d err=%v", n, err)
 	}
 	for _, id := range []string{"healthy1665", "corrupt1665"} {
-		got, err := s.GetClaim(ctx, id)
-		if err != nil {
+		var status string
+		if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, id).Scan(&status); err != nil {
 			t.Fatal(err)
 		}
-		if got.Status != domain.ClaimStatusReceived {
-			t.Fatalf("%s mutated despite corrupt peer: %s", id, got.Status)
+		if status != string(domain.ClaimStatusReceived) {
+			t.Fatalf("%s mutated despite corrupt peer: %s", id, status)
 		}
 	}
 }

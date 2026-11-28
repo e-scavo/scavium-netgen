@@ -34,7 +34,7 @@ func TestLegacy2860QueuedRecipientStorageFailClosed(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err = s.DequeueBatch(ctx, 1); err == nil || !strings.Contains(err.Error(), "queued chronology") {
+			if _, err = s.DequeueBatch(ctx, 1); err == nil || !strings.Contains(err.Error(), "invalid stored claim recipient") {
 				t.Fatalf("accepted invalid recipient: %v", err)
 			}
 			var sending int

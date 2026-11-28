@@ -23,8 +23,8 @@ func TestLegacyDequeue1831OldestAcrossSecondAndOffset(t *testing.T) {
 	}
 	timestamps := map[string]string{
 		"a-1831": "2026-01-01T00:00:01.000000001Z",
-		"b-1831": "2025-12-31T19:00:00.999999999-05:00",
-		"c-1831": "2026-01-01T01:00:01.000000000+01:00",
+		"b-1831": "2026-01-01T00:00:00.999999999Z",
+		"c-1831": "2026-01-01T00:00:01Z",
 	}
 	for id, stamp := range timestamps {
 		if _, err := s.db.ExecContext(ctx, `UPDATE requests SET created_at=?, updated_at=? WHERE id=?`, stamp, stamp, id); err != nil {

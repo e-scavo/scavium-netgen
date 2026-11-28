@@ -255,7 +255,7 @@ func TestPersistentReadServiceAddressHistoryReturnsBoundedPage(t *testing.T) {
 	if _, err := service.CreateClaim(context.Background(), ClaimRequest{Address: persistentTestAddress()}); err != nil {
 		t.Fatalf("create first claim: %v", err)
 	}
-	later := newPersistentTestService(t, store, persistentTestConfig(), persistentTestNow().Add(time.Minute))
+	later := newPersistentTestService(t, store, persistentTestConfig(), persistentTestNow())
 	later.SetClaimIDGenerator(func() (string, error) { return "claim_test_b", nil })
 	if _, err := later.CreateClaim(context.Background(), ClaimRequest{Address: persistentTestAddress()}); err != nil {
 		t.Fatalf("create second claim: %v", err)
@@ -722,7 +722,7 @@ func TestPersistentReadServiceCooldownIsTokenScoped(t *testing.T) {
 		t.Fatalf("create native claim: %v", err)
 	}
 
-	laterService := newPersistentTestService(t, store, cfg, persistentTestNow().Add(time.Minute))
+	laterService := newPersistentTestService(t, store, cfg, persistentTestNow())
 	nextLaterID := 1
 	laterService.SetClaimIDGenerator(func() (string, error) {
 		nextLaterID++
@@ -778,7 +778,7 @@ func persistentTestConfig() config.Config {
 }
 
 func persistentTestNow() time.Time {
-	return time.Date(2026, 5, 3, 12, 0, 0, 0, time.UTC)
+	return time.Now().UTC()
 }
 
 func persistentTestAddress() common.Address {

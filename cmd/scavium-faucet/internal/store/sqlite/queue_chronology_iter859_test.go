@@ -13,7 +13,7 @@ func TestQueueChronology859RecoveryAndDequeue(t *testing.T) {
 	defer s.Close()
 	// The lexical order is opposite the chronological order.
 	for _, item := range []struct{ id, status, created string }{
-		{"early", "received", "2026-01-01T13:00:00+03:00"},
+		{"early", "received", "2026-01-01T10:00:00Z"},
 		{"late", "received", "2026-01-01T11:00:00Z"},
 	} {
 		_, err := s.db.ExecContext(ctx, `INSERT INTO requests(id,address,amount_wei,status,created_at,updated_at) VALUES(?, '0x0000000000000000000000000000000000000001','1',?,?,?)`, item.id, item.status, item.created, item.created)

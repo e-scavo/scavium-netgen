@@ -661,11 +661,14 @@ func TestCreateClaimWithIdempotencyAndDailyBudgetBlocksExceeded(t *testing.T) {
 	store := openTempStore(t)
 	defer store.Close()
 
-	dayStart := time.Date(2026, 5, 3, 0, 0, 0, 0, time.UTC)
-	dayEnd := dayStart.Add(24 * time.Hour)
+	dayStart, dayEnd := func() (time.Time, time.Time) {
+		now := time.Now().UTC()
+		start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+		return start, start.Add(24 * time.Hour)
+	}()
 	existing := testClaim("existing")
 	existing.AmountWei = big.NewInt(60)
-	existing.CreatedAt = dayStart.Add(time.Hour)
+	existing.CreatedAt = time.Now().UTC().Add(-2 * time.Minute)
 	existing.UpdatedAt = existing.CreatedAt
 	if _, err := store.CreateClaim(context.Background(), existing); err != nil {
 		t.Fatalf("create existing: %v", err)
@@ -673,7 +676,7 @@ func TestCreateClaimWithIdempotencyAndDailyBudgetBlocksExceeded(t *testing.T) {
 
 	next := testClaim("next")
 	next.AmountWei = big.NewInt(50)
-	next.CreatedAt = dayStart.Add(2 * time.Hour)
+	next.CreatedAt = time.Now().UTC().Add(-time.Minute)
 	next.UpdatedAt = next.CreatedAt
 	_, used, exceeded, err := store.CreateClaimWithIdempotencyAndDailyBudget(context.Background(), next, "", dayStart, dayEnd, big.NewInt(100), []domain.ClaimStatus{domain.ClaimStatusQueued})
 	if err != nil {
@@ -1660,7 +1663,7 @@ func TestCreateClaimWithIdempotencyAndBudgetsRejectsCampaignBudgetAtomically(t *
 	store := openTempStore(t)
 	defer store.Close()
 
-	now := time.Date(2026, 5, 7, 12, 0, 0, 0, time.UTC)
+	now := time.Now().UTC()
 	_, err := store.CreateCampaign(context.Background(), domain.Campaign{ID: "atomic-budget", Name: "Atomic Budget", Scope: domain.CampaignScopePublic, BudgetWei: big.NewInt(50), Enabled: true, CreatedAt: now, UpdatedAt: now})
 	if err != nil {
 		t.Fatalf("create campaign: %v", err)

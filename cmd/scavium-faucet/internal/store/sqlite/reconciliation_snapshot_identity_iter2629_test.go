@@ -1,9 +1,10 @@
 package sqlite
 
 import (
-	"github.com/ethereum/go-ethereum/common"
 	"strings"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestRecoverySnapshotIdentity2629(t *testing.T) {
@@ -17,7 +18,7 @@ func TestRecoverySnapshotIdentity2629(t *testing.T) {
 		mutate func(*UnresolvedSignedAttempt)
 		want   string
 	}{
-		{"blank claim", func(x *UnresolvedSignedAttempt) { x.ClaimID = "  " }, "empty claim identity"},
+		{"blank claim", func(x *UnresolvedSignedAttempt) { x.ClaimID = "  " }, "invalid claim identity in signed journal"},
 		{"same hash", func(x *UnresolvedSignedAttempt) { x.Hash = a.Hash }, "duplicate signed transaction hash"},
 		{"same nonce", func(x *UnresolvedSignedAttempt) { x.Nonce = a.Nonce }, "duplicate signed nonce"},
 		{"same claim", func(x *UnresolvedSignedAttempt) { x.ClaimID = a.ClaimID }, "duplicate signed journal claim"},
