@@ -44,7 +44,7 @@ func TestWorker3272RecoveryChild(t *testing.T) {
 	mode := os.Getenv("SCAVIUM_3272_MODE")
 	ttl := 20 * time.Second
 	if strings.HasPrefix(mode, "kill-") {
-		ttl = 200 * time.Millisecond
+		ttl = 2 * time.Second
 	}
 	lease, err := s.AcquireReconciliationFence(ctx, "child-"+os.Getenv("SCAVIUM_3272_OWNER"), ttl)
 	if err != nil { // Competing processes may correctly lose the exclusive lease.
@@ -178,7 +178,7 @@ func TestWorker3272AmbiguousHTTPRecoveryAcrossProcesses(t *testing.T) {
 			}
 			// Lease expiry is deliberate: killing a process cannot run its
 			// deferred ReleaseReconciliationFence cleanup.
-			time.Sleep(350 * time.Millisecond)
+			time.Sleep(2200 * time.Millisecond)
 			// Iter3282: verify durable state from a fresh SQLite connection
 			// before any successor attempts reconciliation.
 			inspect, openErr := Open(path)

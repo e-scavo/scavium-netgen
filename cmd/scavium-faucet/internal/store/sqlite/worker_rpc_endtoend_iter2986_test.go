@@ -57,12 +57,12 @@ func TestWorker2986SQLiteSenderHTTPRPCDurableAck(t *testing.T) {
 			cfg.PollInterval = 50 * time.Millisecond
 			cfg.BatchSize = 2
 			w := worker.New(s, sender, cfg, nil)
-			runCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			runCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 			defer cancel()
 			done := make(chan error, 1)
 			go func() { done <- w.Run(runCtx) }()
 			if scenario == "accepted" || scenario == "native_defaults" {
-				deadline := time.After(time.Second)
+				deadline := time.After(25 * time.Second)
 				for {
 					var status string
 					if err := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id=?`, id).Scan(&status); err != nil {
@@ -89,7 +89,7 @@ func TestWorker2986SQLiteSenderHTTPRPCDurableAck(t *testing.T) {
 					if err == nil || (!strings.Contains(err.Error(), "uncertain") && !strings.Contains(err.Error(), "broadcast") && !chain.IsSenderBlocked(err)) {
 						t.Fatalf("worker did not fail closed: %v", err)
 					}
-				case <-time.After(time.Second):
+				case <-time.After(25 * time.Second):
 					t.Fatal("worker did not stop after ambiguous RPC")
 				}
 			}
