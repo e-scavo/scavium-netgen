@@ -712,8 +712,8 @@ func TestSQLiteReadAdminServiceRollsBackRuntimePolicyWhenAuditFails(t *testing.T
 	svc := NewSQLiteReadAdminService(store)
 
 	_, err := svc.SetRuntimePolicy(context.Background(), SetRuntimePolicyRequest{CooldownSeconds: 90, DailyBudgetWei: "200"}, "operator")
-	if !errors.Is(err, auditErr) {
-		t.Fatalf("SetRuntimePolicy error = %v, want audit error", err)
+	if !errors.Is(err, ErrAtomicAuditRequired) {
+		t.Fatalf("SetRuntimePolicy error = %v, want atomic audit capability", err)
 	}
 	if store.policy.CooldownSeconds != 30 || store.policy.DailyBudgetWei == nil || store.policy.DailyBudgetWei.String() != "100" {
 		t.Fatalf("policy after failed audited set = %#v, want original", store.policy)
@@ -729,8 +729,8 @@ func TestSQLiteReadAdminServiceRollsBackRuntimePolicyClearWhenAuditFails(t *test
 	svc := NewSQLiteReadAdminService(store)
 
 	err := svc.ClearRuntimePolicy(context.Background(), "operator")
-	if !errors.Is(err, auditErr) {
-		t.Fatalf("ClearRuntimePolicy error = %v, want audit error", err)
+	if !errors.Is(err, ErrAtomicAuditRequired) {
+		t.Fatalf("ClearRuntimePolicy error = %v, want atomic audit capability", err)
 	}
 	if store.policy.CooldownSeconds != 30 || store.policy.TokenDailyBudgetWei["native"] == nil || store.policy.TokenDailyBudgetWei["native"].String() != "100" {
 		t.Fatalf("policy after failed audited clear = %#v, want original", store.policy)
@@ -1011,8 +1011,8 @@ func TestSQLiteReadAdminServiceRollsBackCampaignCreateWhenAuditFails(t *testing.
 	svc := NewSQLiteReadAdminService(store)
 
 	_, err := svc.CreateCampaign(context.Background(), CampaignRequest{ID: "camp-a", Name: "Campaign A", Scope: string(domain.CampaignScopePublic), Enabled: true}, "operator")
-	if !errors.Is(err, auditErr) {
-		t.Fatalf("CreateCampaign error = %v, want audit error", err)
+	if !errors.Is(err, ErrAtomicAuditRequired) {
+		t.Fatalf("CreateCampaign error = %v, want atomic audit capability", err)
 	}
 	if _, ok := store.campaigns["camp-a"]; ok {
 		t.Fatalf("campaign persisted after failed audit")
@@ -1028,8 +1028,8 @@ func TestSQLiteReadAdminServiceRollsBackCampaignDisableWhenAuditFails(t *testing
 	svc := NewSQLiteReadAdminService(store)
 
 	err := svc.DisableCampaign(context.Background(), "camp-a", "operator")
-	if !errors.Is(err, auditErr) {
-		t.Fatalf("DisableCampaign error = %v, want audit error", err)
+	if !errors.Is(err, ErrAtomicAuditRequired) {
+		t.Fatalf("DisableCampaign error = %v, want atomic audit capability", err)
 	}
 	got := store.campaigns["camp-a"]
 	if !got.Enabled {
@@ -1047,8 +1047,8 @@ func TestSQLiteReadAdminServiceRollsBackInvitationAndAllowlistWhenAuditFails(t *
 	svc := NewSQLiteReadAdminService(store)
 
 	_, err := svc.CreateInvitationCode(context.Background(), InvitationCodeRequest{Code: "INVITE", CampaignID: "camp-a", MaxUses: 1, Enabled: true}, "operator")
-	if !errors.Is(err, auditErr) {
-		t.Fatalf("CreateInvitationCode error = %v, want audit error", err)
+	if !errors.Is(err, ErrAtomicAuditRequired) {
+		t.Fatalf("CreateInvitationCode error = %v, want atomic audit capability", err)
 	}
 	if _, ok := store.invitations["INVITE"]; ok {
 		t.Fatalf("invitation persisted after failed audit")
@@ -1056,8 +1056,8 @@ func TestSQLiteReadAdminServiceRollsBackInvitationAndAllowlistWhenAuditFails(t *
 
 	addr := "0x52908400098527886E0F7030069857D2E4169EE7"
 	err = svc.AddAllowlistEntry(context.Background(), AllowlistAddRequest{CampaignID: "camp-a", Address: addr}, "operator")
-	if !errors.Is(err, auditErr) {
-		t.Fatalf("AddAllowlistEntry error = %v, want audit error", err)
+	if !errors.Is(err, ErrAtomicAuditRequired) {
+		t.Fatalf("AddAllowlistEntry error = %v, want atomic audit capability", err)
 	}
 	allowed, _ := store.IsAddressAllowlisted(context.Background(), "camp-a", common.HexToAddress(addr))
 	if allowed {
@@ -1093,8 +1093,8 @@ func TestSQLiteReadAdminServiceRollsBackCampaignUpdateWhenAuditFails(t *testing.
 	svc := NewSQLiteReadAdminService(store)
 
 	_, err := svc.UpdateCampaign(context.Background(), "camp-a", CampaignRequest{Name: "After", Scope: "invite", Enabled: true}, "operator")
-	if !errors.Is(err, auditErr) {
-		t.Fatalf("UpdateCampaign error = %v, want audit error", err)
+	if !errors.Is(err, ErrAtomicAuditRequired) {
+		t.Fatalf("UpdateCampaign error = %v, want atomic audit capability", err)
 	}
 	if got := store.campaigns["camp-a"]; got.Name != "Before" || got.Scope != domain.CampaignScopePublic {
 		t.Fatalf("campaign after rollback = %#v", got)

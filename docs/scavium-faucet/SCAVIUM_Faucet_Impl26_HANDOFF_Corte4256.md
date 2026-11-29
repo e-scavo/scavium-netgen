@@ -1,0 +1,29 @@
+SCAVIUM Faucet - Implementacion 26 - Corte 4250
+Base aplicada: 3974. Incremental acumulativo NO APLICADO: 3975-4250. NO APLICAR TODAVIA.
+Trabajo efectivo 4245-4250: ledger SQLite de retry/cancel, transaccion unica con auditoria, replay/conflicto de estado, integracion Admin/HTTP, regresiones SQLite y HTTP, concurrencia de tres procesos independientes.
+Pruebas: SQLite focal PASS x3; HTTP focal PASS x3; multiproceso PASS x3; suites HTTP/Admin PASS; go vet SQLite/HTTP/Admin PASS. Suites SQLite integral y race general diferidas por acuerdo.
+Estado: hito focal retry/cancel cerrado; PX5.4 general sigue abierto. Global historico 82% completo, 18% pendiente; PX5.5 5/5 criterios focales, 0/5 certificados integralmente.
+Pendientes generales: PX1.1/PX1.2 documental, PX1.3 snapshots, PX5.1 API integral, PX5.2 Wallet real, PX5.3 paridad/roles, PX5.4 otras mutaciones postcommit, PX5.5 Wallet y certificacion, PX6.1 RPC/EVM, 46 E2E externos.
+No aplicar hasta aviso explicito. Proxima iteracion 4251.
+Handoff: migracion 050_admin_claim_control_results.sql; metodo sqlite.AdminClaimControlWithAuditKey; admin.SQLiteReadAdminService.ClaimControlWithAuditKey; handler HTTP. Guardias fail-closed sin adaptador.
+
+
+## Corte 4253 - continuidad
+Base aplicada 3974; incremental 3975-4253 NO APLICADO. NO APLICAR TODAVIA.
+4251: receipts de retry/cancel inmutables mediante migracion 051, pruebas PASS x3.
+4252: concurrencia multiproceso de cancel PASS x3; regresiones focales retry/cancel PASS x2.
+4253: go vet SQLite PASS; ZIP acumulativo verificado. SQLite integral y race general diferidos.
+Pendientes: PX1.1/1.2 documental; PX1.3 snapshots; PX5.1 API integral; PX5.2 Wallet; PX5.3 paridad/roles; PX5.4 otras mutaciones; PX5.5 Wallet/retencion/certificacion; PX6.1 RPC/EVM; 46 E2E externos.
+Global historico 82% completo, 18% pendiente. PX5.5 5/5 focales, 0/5 certificados.
+Proxima iteracion 4254: evaluar runtime policy y otras mutaciones administrativas con recuperacion postcommit.
+
+
+## Corte 4256 - iteraciones 4254-4256
+Base aplicada 3974; incremental acumulativo 3975-4256 NO APLICADO. NO APLICAR TODAVIA.
+- 4254: guardia fail-closed para Idempotency-Key en POST modo administrativo y PUT/DELETE runtime policy. Clave invalida 400, valida sin ledger duradero 503, ausencia de cabecera conserva comportamiento previo. Prueba focal PASS x2, con GOMODCACHE offline recuperado.
+- 4255: prueba de compatibilidad sin clave, lectura GET y claves HTTP duplicadas; regresiones focales PASS x3; suites HTTP/Admin PASS; go vet HTTP/Admin PASS.
+- 4256: auditoria y ZIP acumulativo. No se ejecutaron SQLite integral ni race general, diferidas por acuerdo.
+- Hito parcial: fail-closed en mode/runtime policy; NO se implemento ledger persistente para estas operaciones.
+- Pendientes: PX1.1/PX1.2 documental, PX1.3 snapshots, PX5.1 API integral, PX5.2 Wallet real, PX5.3 roles/paridad, PX5.4 ledger postcommit para mode/runtime policy y otras mutaciones, PX5.5 Wallet/certificacion, PX6.1 RPC/EVM, 46 E2E externos.
+- Global historico 82% completo, 18% pendiente (sin recalcular); PX5.5 5/5 criterios focales y 0/5 certificados integralmente.
+- Proxima iteracion 4257: ledger transaccional persistente para runtime policy y mode; verificar estado/replay/concurrencia.

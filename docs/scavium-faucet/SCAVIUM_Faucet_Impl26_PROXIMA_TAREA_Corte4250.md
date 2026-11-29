@@ -1,0 +1,8 @@
+SCAVIUM Faucet - Implementacion 26 - Corte 4250
+Base aplicada: 3974. Incremental acumulativo NO APLICADO: 3975-4250. NO APLICAR TODAVIA.
+Trabajo efectivo 4245-4250: ledger SQLite de retry/cancel, transaccion unica con auditoria, replay/conflicto de estado, integracion Admin/HTTP, regresiones SQLite y HTTP, concurrencia de tres procesos independientes.
+Pruebas: SQLite focal PASS x3; HTTP focal PASS x3; multiproceso PASS x3; suites HTTP/Admin PASS; go vet SQLite/HTTP/Admin PASS. Suites SQLite integral y race general diferidas por acuerdo.
+Estado: hito focal retry/cancel cerrado; PX5.4 general sigue abierto. Global historico 82% completo, 18% pendiente; PX5.5 5/5 criterios focales, 0/5 certificados integralmente.
+Pendientes generales: PX1.1/PX1.2 documental, PX1.3 snapshots, PX5.1 API integral, PX5.2 Wallet real, PX5.3 paridad/roles, PX5.4 otras mutaciones postcommit, PX5.5 Wallet y certificacion, PX6.1 RPC/EVM, 46 E2E externos.
+No aplicar hasta aviso explicito. Proxima iteracion 4251.
+Priorizar inventario y cierre de la siguiente mutacion administrativa sin ledger durable; validar casos de replay obsoleto, autorizacion y concurrencia; revisar retencion del ledger y paridad de fallback.

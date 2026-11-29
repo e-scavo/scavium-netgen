@@ -14,7 +14,8 @@ func TestInMemoryAdminPaginationBoundariesIter37(t *testing.T) {
 	s := NewInMemoryAdminService()
 	s.AddClaim(domain.Claim{ID: "one"})
 	owner := common.HexToAddress("0x0000000000000000000000000000000000000123")
-	s.campaigns["one"] = domain.Campaign{ID: "one", OwnerAddress: owner}
+	s.campaigns["one"] = domain.Campaign{ID: "one", OwnerAddress: owner, TokenID: "token"}
+	s.dynamicTokens["token"] = domain.FaucetTokenCatalogEntry{ID: "token", OwnerAddress: owner}
 	s.tokenRegistrations["one"] = domain.FaucetTokenRegistration{ID: "one"}
 	ctx := context.Background()
 	for _, offset := range []int{-1, 0, 1, math.MaxInt - 1, math.MaxInt} {

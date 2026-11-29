@@ -11,14 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/accounts"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // A token transfer must not silently transfer ownership of campaigns created
@@ -146,16 +147,27 @@ func TestOwnerCampaign3970DisabledTokenCannotDisableCampaign(t *testing.T) {
 	if err := raw.QueryRowContext(ctx, "SELECT COUNT(*) FROM admin_audit_logs WHERE target=? AND action='campaign_update'", "campaign3970-old").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("disabled source token produced update audit: count=%d err=%v", count, err)
 	}
+	// Iter4115: disabling is a risk-reducing operation. The current campaign
+	// and token owner may disable a campaign even if its token is inactive;
+	// an inactive token still cannot authorize updates or creation.
 	blocked := call(0, http.MethodPost, "/api/v1/wallet/campaigns/campaign3970-old/disable", `"id":"campaign3970-old"`)
-	if blocked.Code >= 200 && blocked.Code < 300 {
-		t.Fatalf("disabled token authorized disable: %d %s", blocked.Code, blocked.Body.String())
+	if blocked.Code != http.StatusOK {
+		t.Fatalf("current owner cannot disable inactive-token campaign: %d %s", blocked.Code, blocked.Body.String())
 	}
 	unchanged, err := db.GetCampaign(ctx, "campaign3970-old")
-	if err != nil || !unchanged.Enabled {
-		t.Fatalf("disabled token modified campaign: %+v %v", unchanged, err)
+	if err != nil || unchanged.Enabled {
+		t.Fatalf("inactive-token campaign not disabled: %+v %v", unchanged, err)
 	}
-	if err := raw.QueryRowContext(ctx, "SELECT COUNT(*) FROM admin_audit_logs WHERE target=? AND action='campaign_disable'", "campaign3970-old").Scan(&count); err != nil || count != 0 {
-		t.Fatalf("disabled token produced audit: count=%d err=%v", count, err)
+	if err := raw.QueryRowContext(ctx, "SELECT COUNT(*) FROM admin_audit_logs WHERE target=? AND action='campaign_disable'", "campaign3970-old").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("inactive-token disable audit: count=%d err=%v", count, err)
+	}
+	// A repeated disable must not create another audit.
+	replayed := call(0, http.MethodPost, "/api/v1/wallet/campaigns/campaign3970-old/disable", `"id":"campaign3970-old"`)
+	if replayed.Code >= 200 && replayed.Code < 300 {
+		t.Fatalf("duplicate disable unexpectedly succeeded: %d", replayed.Code)
+	}
+	if err := raw.QueryRowContext(ctx, "SELECT COUNT(*) FROM admin_audit_logs WHERE target=? AND action='campaign_disable'", "campaign3970-old").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("duplicate disable audit: count=%d err=%v", count, err)
 	}
 	// Iter3973: re-enabling the same token restores the legitimate owner's
 	// ability to update the existing campaign, without changing its ownership.
@@ -172,5 +184,23 @@ func TestOwnerCampaign3970DisabledTokenCannotDisableCampaign(t *testing.T) {
 	}
 	if err := raw.QueryRowContext(ctx, "SELECT COUNT(*) FROM admin_audit_logs WHERE target=? AND action='campaign_update'", "campaign3970-old").Scan(&count); err != nil || count != 1 {
 		t.Fatalf("restored update audit count=%d err=%v", count, err)
+	}
+	// Iter4116: exercise CAS through the real signed wallet HTTP request,
+	// including an obsolete version and the absence of an audit on conflict.
+	var version string
+	if err := raw.QueryRowContext(ctx, "SELECT updated_at FROM campaigns WHERE id=?", "campaign3970-old").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	casFields := `"id":"campaign3970-old","name":"cas-updated","token_id":"token3970","scope":"public","budget_wei":"125","enabled":true,"expected_updated_at":"` + version + `"`
+	casOK := call(0, http.MethodPut, "/api/v1/wallet/campaigns/campaign3970-old", casFields)
+	if casOK.Code != http.StatusOK {
+		t.Fatalf("CAS HTTP update: %d %s", casOK.Code, casOK.Body.String())
+	}
+	stale := call(0, http.MethodPut, "/api/v1/wallet/campaigns/campaign3970-old", casFields)
+	if stale.Code != http.StatusConflict || !strings.Contains(stale.Body.String(), "campaign_version_conflict") {
+		t.Fatalf("stale CAS HTTP response: %d %s", stale.Code, stale.Body.String())
+	}
+	if err := raw.QueryRowContext(ctx, "SELECT COUNT(*) FROM admin_audit_logs WHERE target=? AND action='campaign_update'", "campaign3970-old").Scan(&count); err != nil || count != 2 {
+		t.Fatalf("CAS HTTP audit count=%d err=%v", count, err)
 	}
 }

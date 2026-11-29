@@ -3,6 +3,7 @@ package sqlite
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"math/big"
 	"net/url"
 	"os"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -1789,8 +1791,119 @@ func (s *Store) AppendAdminAudit(ctx context.Context, entry domain.AdminAuditEnt
 	return nil
 }
 
+// LatestAuditedFaucetModeVersion returns the durable audit sequence used for
+// optimistic cross-process mode updates. Zero means no prior mode transition.
+func (s *Store) LatestAuditedFaucetModeVersion(ctx context.Context) (int64, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return 0, err
+	}
+	var version int64
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(id),0) FROM admin_audit_logs WHERE action='set_mode' AND target='faucet'`).Scan(&version)
+	return version, err
+}
+
+// AppendFaucetModeIfVersion atomically appends a transition only when the
+// latest committed mode version still matches the caller's observation.
+func (s *Store) AppendFaucetModeIfVersion(ctx context.Context, expected int64, entry domain.AdminAuditEntry) (bool, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return false, err
+	}
+	if expected < 0 || entry.Action != "set_mode" || entry.Target != "faucet" || strings.TrimSpace(entry.Actor) == "" || (entry.Detail != "active" && entry.Detail != "paused" && entry.Detail != "maintenance") {
+		return false, fmt.Errorf("invalid mode CAS audit entry")
+	}
+	timestamp, err := parseTime(strings.TrimSpace(entry.CreatedAt))
+	if err != nil {
+		return false, err
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO admin_audit_logs (action,actor,target,detail,created_at)
+ SELECT 'set_mode', ?, 'faucet', ?, ? WHERE (SELECT COALESCE(MAX(id),0) FROM admin_audit_logs WHERE action='set_mode' AND target='faucet') = ?`, strings.TrimSpace(entry.Actor), entry.Detail, formatTime(timestamp), expected)
+	if err != nil {
+		return false, fmt.Errorf("append mode CAS: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+// AppendFaucetModeWithRequestKey atomically commits the mode CAS audit and its
+// durable idempotency receipt. A matching replay is only accepted while its
+// audit remains the latest mode transition; older receipts remain reserved.
+// status is one of committed, replay, conflict, or stale.
+func (s *Store) AppendFaucetModeWithRequestKey(ctx context.Context, expected int64, entry domain.AdminAuditEntry, key string) (status string, err error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return "", err
+	}
+	if expected < 0 || entry.Action != "set_mode" || entry.Target != "faucet" || strings.TrimSpace(entry.Actor) == "" || (entry.Detail != "active" && entry.Detail != "paused" && entry.Detail != "maintenance") || len(key) == 0 || len(key) > 128 {
+		return "", fmt.Errorf("invalid mode request")
+	}
+	timestamp, err := parseTime(strings.TrimSpace(entry.CreatedAt))
+	if err != nil {
+		return "", err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	var savedMode string
+	var savedAudit int64
+	receiptErr := tx.QueryRowContext(ctx, `SELECT requested_mode,audit_id FROM admin_mode_request_results WHERE actor=? AND request_key=?`, strings.TrimSpace(entry.Actor), key).Scan(&savedMode, &savedAudit)
+	if receiptErr != nil && !errors.Is(receiptErr, sql.ErrNoRows) {
+		return "", receiptErr
+	}
+	var current int64
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(id),0) FROM admin_audit_logs WHERE action='set_mode' AND target='faucet'`).Scan(&current); err != nil {
+		return "", err
+	}
+	if receiptErr == nil {
+		if savedMode != entry.Detail {
+			return "conflict", nil
+		}
+		if savedAudit != current {
+			return "stale", nil
+		}
+		return "replay", nil
+	}
+	if current != expected {
+		return "conflict", nil
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO admin_audit_logs(action,actor,target,detail,created_at) VALUES('set_mode',?,'faucet',?,?)`, strings.TrimSpace(entry.Actor), entry.Detail, formatTime(timestamp))
+	if err != nil {
+		return "", err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO admin_mode_request_results(actor,request_key,requested_mode,audit_id,created_at) VALUES(?,?,?,?,?)`, strings.TrimSpace(entry.Actor), key, entry.Detail, id, formatTime(timestamp)); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return "committed", nil
+}
+
 // ListAdminAudit returns recent persisted admin audit entries in chronological
 // order up to limit items.
+// LatestAuditedFaucetMode returns the most recently committed mode transition.
+// A dedicated query avoids truncating history when other admin actions dominate.
+func (s *Store) LatestAuditedFaucetMode(ctx context.Context) (string, bool, error) {
+	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
+		return "", false, err
+	}
+	var mode string
+	err := s.db.QueryRowContext(ctx, `SELECT detail FROM admin_audit_logs
+ WHERE action='set_mode' AND target='faucet'
+ ORDER BY id DESC LIMIT 1`).Scan(&mode)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("latest audited faucet mode: %w", err)
+	}
+	return mode, true, nil
+}
+
 func (s *Store) ListAdminAudit(ctx context.Context, limit int) ([]domain.AdminAuditEntry, error) {
 	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
 		return nil, err
@@ -5470,6 +5583,18 @@ func validateCampaignAdminAccounting3655(ctx context.Context, tx *sql.Tx, campai
 }
 
 func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Campaign, actor string) (domain.Campaign, error) {
+	return s.updateCampaignAuditKey4402(ctx, campaign, actor, "")
+}
+
+// UpdateCampaignKey4402 binds a request key to the exact persisted campaign policy.
+func (s *Store) UpdateCampaignKey4402(ctx context.Context, campaign domain.Campaign, actor, key string) (domain.Campaign, error) {
+	if key == "" || len(key) > 200 || strings.TrimSpace(key) != key || strings.IndexFunc(key, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+		return domain.Campaign{}, errors.New("invalid campaign update key")
+	}
+	return s.updateCampaignAuditKey4402(ctx, campaign, actor, key)
+}
+
+func (s *Store) updateCampaignAuditKey4402(ctx context.Context, campaign domain.Campaign, actor, key string) (domain.Campaign, error) {
 	// An audited mutation without an operator identity cannot be attributed.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
@@ -5509,6 +5634,26 @@ func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 		return domain.Campaign{}, err
 	}
 	defer tx.Rollback()
+	if key != "" {
+		var oldID, oldActor, oldHash string
+		e := tx.QueryRowContext(ctx, `SELECT campaign_id,actor,request_hash FROM admin_campaign_mutation_results WHERE operation='update' AND request_key=?`, key).Scan(&oldID, &oldActor, &oldHash)
+		if e == nil {
+			if oldID != campaign.ID || oldActor != actor || oldHash != campaignUpdateFingerprint4402(campaign) {
+				return domain.Campaign{}, ErrCampaignMutationKeyConflict4399
+			}
+			persisted, e := scanCampaign(tx.QueryRowContext(ctx, `SELECT id,name,token_id,scope,budget_wei,enabled,starts_at,ends_at,owner_address,created_at,updated_at FROM campaigns WHERE id=?`, campaign.ID))
+			if e != nil {
+				return domain.Campaign{}, e
+			}
+			if campaignUpdateFingerprint4402(persisted) != oldHash {
+				return domain.Campaign{}, errors.New("campaign modified after update receipt")
+			}
+			return persisted, nil
+		}
+		if !errors.Is(e, sql.ErrNoRows) {
+			return domain.Campaign{}, e
+		}
+	}
 	if err := validateCampaignAdminAccounting3655(ctx, tx, campaign.ID, campaign.TokenID, campaign.BudgetWei); err != nil {
 		return domain.Campaign{}, err
 	}
@@ -5534,6 +5679,11 @@ func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	persisted, err := scanCampaign(tx.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, campaign.ID))
 	if err != nil {
 		return domain.Campaign{}, err
+	}
+	if key != "" {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO admin_campaign_mutation_results(operation,request_key,campaign_id,actor,created_at,request_hash) VALUES('update',?,?,?,?,?)`, key, campaign.ID, actor, formatTime(campaign.UpdatedAt), campaignUpdateFingerprint4402(persisted)); err != nil {
+			return domain.Campaign{}, err
+		}
 	}
 	if err = ctx.Err(); err != nil {
 		return domain.Campaign{}, err
@@ -6488,6 +6638,19 @@ func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 
 // UpdateFaucetTokenWithAudit commits a token mutation and its audit entry together.
 func (s *Store) UpdateFaucetTokenWithAudit(ctx context.Context, token domain.FaucetTokenCatalogEntry, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	return s.updateFaucetTokenWithAuditKey(ctx, token, actor, "")
+}
+
+// UpdateFaucetTokenWithAuditKey persists the request result in the same transaction
+// as the catalog update and audit, allowing replay after a lost HTTP response.
+func (s *Store) UpdateFaucetTokenWithAuditKey(ctx context.Context, token domain.FaucetTokenCatalogEntry, actor, requestKey string) (domain.FaucetTokenCatalogEntry, error) {
+	if strings.TrimSpace(requestKey) == "" || len(strings.TrimSpace(requestKey)) > 128 {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("invalid token update request key")
+	}
+	return s.updateFaucetTokenWithAuditKey(ctx, token, actor, strings.TrimSpace(requestKey))
+}
+
+func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.FaucetTokenCatalogEntry, actor, requestKey string) (domain.FaucetTokenCatalogEntry, error) {
 	// A privileged catalog mutation must have a live context and attributable operator.
 	if s == nil || s.db == nil || ctx == nil {
 		return domain.FaucetTokenCatalogEntry{}, errors.New("token audit requires store and context")
@@ -6499,7 +6662,7 @@ func (s *Store) UpdateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 	if actor == "" {
 		return domain.FaucetTokenCatalogEntry{}, errors.New("token audit actor required")
 	}
-	if token.Enabled {
+	if requestKey == "" && token.Enabled {
 		blocked, err := s.autoApprovedTokenActivationBlocked(ctx, token.ID)
 		if err != nil {
 			return domain.FaucetTokenCatalogEntry{}, err
@@ -6526,7 +6689,7 @@ func (s *Store) UpdateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
-	if immutableMismatch {
+	if immutableMismatch && requestKey == "" {
 		return domain.FaucetTokenCatalogEntry{}, ErrVerifiedTokenIdentityImmutable
 	}
 	// The audited mutation and its audit record share a server-owned instant.
@@ -6537,12 +6700,69 @@ func (s *Store) UpdateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
 	defer tx.Rollback()
+	var requestHash string
+	if requestKey != "" {
+		// The key namespace is shared with token disable: cross-operation reuse conflicts.
+		raw, _ := json.Marshal([]string{"token_update", actor, token.ID, token.Symbol, token.Name, string(token.Type), tokenAddressHex(token.Address), fmt.Sprint(token.Decimals), bigString(token.AmountWei), bigString(token.DailyBudgetWei), fmt.Sprint(token.Enabled), tokenAddressHex(token.OwnerAddress), token.Source, token.Metadata})
+		digest := sha256.Sum256(raw)
+		requestHash = hex.EncodeToString(digest[:])
+		var oldHash, result string
+		lookupErr := tx.QueryRowContext(ctx, `SELECT request_hash,result_json FROM admin_token_request_results WHERE actor=? AND request_key=?`, actor, requestKey).Scan(&oldHash, &result)
+		if lookupErr == nil {
+			if oldHash != requestHash {
+				return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenRequestKeyConflict
+			}
+			var saved domain.FaucetTokenCatalogEntry
+			if json.Unmarshal([]byte(result), &saved) != nil || saved.ID != token.ID {
+				return domain.FaucetTokenCatalogEntry{}, errors.New("invalid persisted token update result")
+			}
+			current, readErr := scanFaucetToken(tx.QueryRowContext(ctx, `SELECT id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at FROM faucet_tokens WHERE id=?`, token.ID))
+			if readErr != nil {
+				return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
+			}
+			if !reflect.DeepEqual(current, saved) {
+				return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
+			}
+			if err := ctx.Err(); err != nil {
+				return domain.FaucetTokenCatalogEntry{}, err
+			}
+			if err := tx.Commit(); err != nil {
+				return domain.FaucetTokenCatalogEntry{}, err
+			}
+			return saved, nil
+		}
+		if !errors.Is(lookupErr, sql.ErrNoRows) {
+			return domain.FaucetTokenCatalogEntry{}, lookupErr
+		}
+		if immutableMismatch {
+			return domain.FaucetTokenCatalogEntry{}, ErrVerifiedTokenIdentityImmutable
+		}
+
+	}
+	// A keyed first write must obey the same activation gate as an unkeyed
+	// update. Check inside the transaction, after replay lookup, so an already
+	// committed request can still be recovered without a second mutation.
+	if requestKey != "" && token.Enabled {
+		var blocked bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))`, strings.TrimSpace(token.ID)).Scan(&blocked); err != nil {
+			return domain.FaucetTokenCatalogEntry{}, err
+		}
+		if blocked {
+			return domain.FaucetTokenCatalogEntry{}, ErrAuthorityRevalidationRequired
+		}
+	}
 	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = ?, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) OR (token_type = ? AND token_address = ? AND owner_address = ? AND symbol = ? AND name = ? AND decimals = ?)) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1))`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), token.Decimals, boolInt(token.Enabled))
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {
+		// Release the write transaction before querying through the store.
+		// Otherwise a single-connection pool can deadlock on its own held
+		// connection, and a multi-connection pool can observe SQLITE_BUSY.
+		if rollbackErr := tx.Rollback(); rollbackErr != nil {
+			return domain.FaucetTokenCatalogEntry{}, rollbackErr
+		}
 		if _, lookupErr := s.GetFaucetToken(ctx, token.ID); lookupErr == nil {
 			if token.Enabled {
 				blocked, checkErr := s.autoApprovedTokenActivationBlocked(ctx, token.ID)
@@ -6566,6 +6786,15 @@ func (s *Store) UpdateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 	persisted, err := scanFaucetToken(tx.QueryRowContext(ctx, `SELECT id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at FROM faucet_tokens WHERE id = ?`, strings.TrimSpace(token.ID)))
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	if requestKey != "" {
+		result, marshalErr := json.Marshal(persisted)
+		if marshalErr != nil {
+			return domain.FaucetTokenCatalogEntry{}, marshalErr
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO admin_token_request_results(actor,request_key,request_hash,result_json,created_at) VALUES(?,?,?,?,?)`, actor, requestKey, requestHash, string(result), formatTime(now)); err != nil {
+			return domain.FaucetTokenCatalogEntry{}, err
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
@@ -6995,6 +7224,21 @@ func (s *Store) SetTokenRegistrationStatus(ctx context.Context, id string, statu
 // ReviewTokenRegistrationAtomic applies a registration decision, optional token creation,
 // and its durable audit in one SQLite transaction. No partial approval is visible.
 func (s *Store) ReviewTokenRegistrationAtomic(ctx context.Context, id string, status domain.TokenRegistrationStatus, reason, actor string, now time.Time) (domain.FaucetTokenRegistration, error) {
+	return s.reviewTokenRegistrationAtomic4305(ctx, id, status, reason, actor, now, "")
+}
+
+// ReviewTokenRegistrationAtomicKey4305 stores the decision and its replay receipt
+// in the same transaction. An actor/key pair is never reusable for another decision.
+func (s *Store) ReviewTokenRegistrationAtomicKey4305(ctx context.Context, id string, status domain.TokenRegistrationStatus, reason, actor string, now time.Time, key string) (domain.FaucetTokenRegistration, error) {
+	if strings.TrimSpace(key) == "" {
+		return domain.FaucetTokenRegistration{}, errors.New("registration review request key required")
+	}
+	return s.reviewTokenRegistrationAtomic4305(ctx, id, status, reason, actor, now, key)
+}
+
+var ErrRegistrationReviewKeyConflict4305 = errors.New("registration review idempotency key conflict")
+
+func (s *Store) reviewTokenRegistrationAtomic4305(ctx context.Context, id string, status domain.TokenRegistrationStatus, reason, actor string, now time.Time, key string) (domain.FaucetTokenRegistration, error) {
 	if s == nil || s.db == nil {
 		return domain.FaucetTokenRegistration{}, errors.New("registration review store unavailable")
 	}
@@ -7026,6 +7270,24 @@ func (s *Store) ReviewTokenRegistrationAtomic(ctx context.Context, id string, st
 		return domain.FaucetTokenRegistration{}, err
 	}
 	defer tx.Rollback()
+	if key != "" {
+		var oldID, oldStatus, oldReason string
+		err := tx.QueryRowContext(ctx, `SELECT registration_id, status, reason FROM admin_registration_review_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldID, &oldStatus, &oldReason)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return domain.FaucetTokenRegistration{}, err
+		}
+		if err == nil {
+			if oldID != strings.TrimSpace(id) || oldStatus != string(status) || oldReason != strings.TrimSpace(reason) {
+				return domain.FaucetTokenRegistration{}, ErrRegistrationReviewKeyConflict4305
+			}
+			// The reviewed registration is immutable through the administrative API.
+			// Read it after closing the read transaction to avoid connection starvation.
+			if err := tx.Commit(); err != nil {
+				return domain.FaucetTokenRegistration{}, err
+			}
+			return s.GetTokenRegistration(ctx, id)
+		}
+	}
 	var reg domain.FaucetTokenRegistration
 	var typ, addr, owner, amount, budget, oldStatus, created, updated string
 	var challengeID, remoteIP, fingerprint string
@@ -7103,6 +7365,12 @@ func (s *Store) ReviewTokenRegistrationAtomic(ctx context.Context, id string, st
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES ('token_registration_review', ?, ?, ?, ?)`, strings.TrimSpace(actor), reg.ID, string(status), now.UTC().Format(time.RFC3339))
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
+	}
+	if key != "" {
+		_, err = tx.ExecContext(ctx, `INSERT INTO admin_registration_review_results(actor,request_key,registration_id,status,reason,created_at) VALUES(?,?,?,?,?,?)`, actor, key, reg.ID, string(status), reg.Reason, formatTime(now))
+		if err != nil {
+			return domain.FaucetTokenRegistration{}, err
+		}
 	}
 	if err = ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err

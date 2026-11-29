@@ -1,0 +1,30 @@
+# SCAVIUM Faucet - Implementacion 26 - Corte 4174
+
+**Base aplicada:** 3974. **Incremental acumulativo:** 3975-4174. **NO APLICAR AUN.**
+
+## Iteraciones verificadas 4172-4174
+- 4172: corregida huella de idempotencia en actualizaciones CAS de campañas: los limites starts_at y ends_at se normalizan a UTC antes de serializar el fingerprint, evitando falsos conflictos para el mismo instante en zonas horarias diferentes.
+- 4173: regresion `TestOwnerCampaign4172UpdateKeyEquivalentTimezones` cubre replay con versiones CAS y limites de calendario en offsets distintos, conflicto por instante diferente y auditoria unica. Regresiones focales 4172,4170,4145,4148,4159,4162 PASS x3.
+- Admin, App, HTTP completos PASS x2; go vet Admin, App, HTTP y SQLite PASS. No se ejecutaron SQLite integral ni race general, diferidos por acuerdo.
+- 4174: documentos de continuidad y ZIP acumulativo, verificacion de integridad ZIP.
+
+## Cambios de produccion
+- `cmd/scavium-faucet/internal/store/sqlite/authority_activation.go`: normalizacion UTC de limites de calendario en huella de UpdateOwnerCampaignWithAuditCASKey.
+- Prueba nueva: `cmd/scavium-faucet/internal/store/sqlite/owner_campaign_update_timezone_iter4172_test.go`.
+
+## Hitos pendientes y cierre real
+- PX1.1/PX1.2: aceptaciones documentales; PX1.3: snapshots originales.
+- PX5.1/PX5.2: aceptacion integral API y Wallet externa real.
+- PX5.3: paridad SQLite/fallback, autorizaciones y roles.
+- PX5.4: rollback y recuperacion post-commit para otras mutaciones administrativas.
+- PX5.5: integrar Wallet real, extender idempotencia persistente a otras operaciones, retencion segura/archivado, certificar concurrencia integral y errores de commit.
+- PX6.1: RPC/EVM real, finality y reorganizaciones.
+- Validacion final: 46 E2E externos, SQLite integral y race general diferidos para ejecucion local del usuario.
+
+## Retencion y seguridad
+No eliminar automaticamente registros confirmados sin tombstones durables que impidan reutilizar `request_key`.
+
+## Proxima tarea
+Priorizar la integracion real con Wallet y el mecanismo de idempotencia de otras mutaciones, sin declarar cierres generales prematuros. Continuar desde 4175 con base aplicada 3974. No pedir aplicar hasta cierre amplio.
+
+**Avance global historico:** 82%, restante 18% (estimacion sin recalcular). **X.5:** 5/5 criterios con evidencia focal, 0/5 certificados integralmente.

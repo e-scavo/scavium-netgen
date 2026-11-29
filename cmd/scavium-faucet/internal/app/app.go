@@ -221,6 +221,15 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 	}
 	adminService.SetReservedTokenIDs(configTokenIDs(cfg))
 	adminService.SetModeController(readService)
+	if err := adminService.RestoreAuditedMode(ctx); err != nil {
+		_ = store.Close()
+		if senderBundle.chainClient != nil {
+			senderBundle.chainClient.Close()
+		}
+		cancel()
+		return nil, fmt.Errorf("restore audited faucet mode: %w", err)
+	}
+
 	readinessChecks := runtimeChecks(cfg, store, senderBundle.chainClient, senderBundle.signer)
 	metrics := observability.NewRuntimeMetrics(version.Current())
 	app := &App{
@@ -260,6 +269,12 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 			return nil
 		})
 	}
+
+	// Iter4045: automatically reconcile mode committed by other active instances.
+	// Unexpected persistent read errors fail-stop through App.start.
+	app.start("audited-mode-sync", func(ctx context.Context) error {
+		return runAuditedModeSync4045(ctx, adminService, 2*time.Second)
+	})
 
 	if cfg.WorkerEnabled {
 		workerCfg := worker.DefaultConfig()

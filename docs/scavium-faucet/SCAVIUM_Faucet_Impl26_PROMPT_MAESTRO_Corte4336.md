@@ -1,0 +1,195 @@
+# SCAVIUM Faucet - Implementacion 26 - PROMPT MAESTRO Corte 4276
+
+Continuar Implementacion 26 PhaseX del repo scavium-netgen. Base aplicada hasta 3974. Incremental acumulativo NO APLICADO 3975-4276. Comenzar 4277.
+Iterar internamente con implementaciones reales, pruebas focales, correcciones y auditoria antes de entregar ZIP incremental acumulativo relativo a 3974. No pedir aplicar hasta cierre funcional amplio.
+Diferir suites SQLite integral y race general; usuario las ejecuta localmente. Informar hitos y porcentajes sin inventar certificaciones.
+Corte 4276: ledger de modo administrativo SQLite+Admin+HTTP con CAS, replay, conflictos, stale y triggers de inmutabilidad; focal PASS x3; go vet PASS. Falta multiproceso y recuperacion postcommit.
+Hitos pendientes: PX1.1-1.3 documental, PX5.1 API integral, PX5.2 Wallet real, PX5.3 roles/fallback, PX5.4 otras mutaciones, PX5.5 Wallet/certificacion, PX6.1 RPC/EVM, 46 E2E externos.
+Avance historico 82% completo / 18% pendiente; PX5.5 5/5 focal, 0/5 integral.
+
+
+## Corte 4279 - continuidad
+Base aplicada 3974; incremental acumulativo 3975-4279 NO APLICADO. NO APLICAR TODAVIA.
+4277: tres procesos mismo modo/clave, unico receipt/auditoria PASS x3.
+4278: tres procesos modos conflictivos/clave compartida, unico receipt/auditoria PASS x3.
+4279: go vet SQLite/Admin/HTTP PASS, regresiones focales combinadas PASS x2.
+Siguiente 4280: reconciliacion postcommit, autorizacion y mutaciones restantes.
+Global historico 82%/18%; PX5.5 5/5 focal, 0/5 integral. SQLite integral y race general diferidos.
+
+
+## Corte 4282 - iteraciones 4280-4282
+Base aplicada 3974; incremental acumulativo 3975-4282 NO APLICADO. NO APLICAR TODAVIA.
+- 4280: regresion nueva de respuesta perdida despues del commit y reinicio SQLite; replay recuperado sin duplicar auditoria, invalidez de receipt antiguo aun tras restaurar mismo modo. PASS x2.
+- 4281: correccion de AdminService para reconciliar el modo local tras conflicto de clave/stale, sin duplicar mutacion. Regresion nueva PASS x3 (primer escenario corregido para reproducir conflicto real).
+- 4282: regresiones focales de modo SQLite/multiproceso PASS x2, suites Admin y HTTP PASS, go vet Admin/HTTP/SQLite PASS. ZIP acumulativo e integridad comprobados.
+- Hito focal completado: recuperacion por replay despues de perder respuesta y reinicio; reconciliacion de modo local al perder por conflicto. No equivale a inyeccion completa de fallo de publicacion postcommit ni certificacion integral.
+- Pendientes: PX1.1/PX1.2 aceptacion documental, PX1.3 snapshots, PX5.1 API integral, PX5.2 Wallet real, PX5.3 roles/paridad, PX5.4 mutaciones restantes y fallo de publicacion postcommit, PX5.5 Wallet/certificacion, PX6.1 RPC/EVM, 46 E2E externos.
+- Global historico 82% completo, 18% pendiente (sin recalcular). PX5.5 5/5 criterios focales y 0/5 certificados integralmente. SQLite integral y race general diferidos.
+- Proxima iteracion 4283: inyeccion controlada de fallo de lectura postcommit y recuperacion de runtime, autorizacion HTTP del modo, otras mutaciones.
+
+
+## Corte 4285 - iteraciones 4283-4285
+Base aplicada 3974; incremental acumulativo 3975-4285 NO APLICADO. NO APLICAR TODAVIA.
+- 4283: nueva prueba de fallo doble de lectura postcommit, con confirmacion persistente y recuperacion por replay sin duplicar auditoria; PASS x3.
+- 4284: nueva prueba de fallo transitorio de lectura durante conflicto y reconciliacion al segundo intento; PASS x3.
+- 4285: suites Admin y HTTP PASS, go vet Admin/HTTP/SQLite PASS. Integridad de ZIP comprobada.
+- Alcance: pruebas de inyeccion de fallo, no nueva funcionalidad de produccion; no declarar PX5.4 cerrado. Falta cobertura de fallo persistente de publicacion y otras mutaciones.
+- Pendientes: PX1.1/PX1.2 aceptacion documental, PX1.3 snapshots, PX5.1 API integral, PX5.2 Wallet real, PX5.3 roles/paridad, PX5.4 otras mutaciones y fallo persistente de publicacion postcommit, PX5.5 Wallet/certificacion, PX6.1 RPC/EVM, 46 E2E externos.
+- Global historico 82% completo, 18% pendiente (sin recalcular). PX5.5 5/5 criterios focales y 0/5 certificados integralmente. SQLite integral y race general diferidos.
+- Proxima iteracion 4286: fallo persistente de reconciliacion y revision de otras mutaciones administrativas.
+
+
+## Corte 4288 — Iteraciones 4286–4288
+
+Se incorpora clasificación explícita ErrModeReconciliationRequired para fallos de lectura posteriores a una transición de modo confirmada o conflictiva. HTTP devuelve 503 mode_reconciliation_required, preservando la clave para un reintento seguro. Pruebas focales 4286–4287 PASS x3; suites Admin/HTTP PASS y go vet Admin/HTTP PASS. SQLite integral y race general diferidas para validación local. No aplicar todavía.
+
+
+### Corte 4290 — validación de claves en invitaciones y allowlist
+
+- Iter4289: las mutaciones de invitaciones y allowlist ahora utilizan claimControlKey4247, validación común de Idempotency-Key. Se rechazan espacios internos, comas, controles, no ASCII, valores mayores a 128 bytes y encabezados múltiples.
+- Iter4290: regresión TestAdminKey4289InvitationAndAllowlistRejectAmbiguousKeys PASS x2; suites HTTP/Admin PASS; go vet HTTP/Admin PASS. Una primera compilación falló por referencias de variable introducidas durante el cambio y fue corregida antes de estas verificaciones.
+- La mejora es funcional y acotada; no implica cierre integral PX5.4. No se ejecutaron SQLite integral ni race general, por acuerdo.
+- Pendientes: PX1.1–1.3 aceptación/snapshots, PX5.1 certificación API, PX5.2 Wallet real, PX5.3 roles/paridad, PX5.4 mutaciones administrativas restantes y publicación runtime, PX5.5 Wallet/certificación, PX6.1 RPC/EVM, 46 E2E externos.
+- Global histórico 82% completado, 18% pendiente. PX5.5: 5/5 criterios focales y 0/5 certificados integralmente.
+- Próxima iteración 4291: revisar uniformidad de validación y garantías durables de otras mutaciones, priorizando cierres funcionales. No aplicar todavía.
+
+
+### Corte 4293 — uniformidad de validación administrativa
+
+- Iter4291: blocklist POST/DELETE y token update/disable adoptan claimControlKey4247 para validación uniforme de Idempotency-Key; se rechazan claves con espacios internos, controles, comas, bytes no ASCII, longitud mayor a 128 y encabezados múltiples. Se conserva el comportamiento legacy sin clave y la selección de adaptadores persistentes.
+- Iter4292: regresión TestAdminKey4291BlocklistRejectAmbiguousKeys PASS x3, incluidos encabezados duplicados. Suites completas de paquetes HTTP y Admin PASS, go vet HTTP/Admin PASS.
+- Iter4293: auditoría y continuidad acumulativa, empaquetado con integridad ZIP. No se ejecutaron SQLite integral ni race general, diferidas por acuerdo.
+- Este bloque de uniformidad de claves es parcial: faltan revisar durabilidad, reconciliación y publicación del runtime de otras mutaciones.
+- Pendientes: PX1.1–1.3 aceptaciones/snapshots; PX5.1 certificación API; PX5.2 Wallet real; PX5.3 roles/paridad; PX5.4 mutaciones y publicación; PX5.5 Wallet/certificación; PX6.1 RPC/EVM; 46 E2E externos.
+- Global histórico 82% completado, 18% pendiente. PX5.5: 5/5 criterios focales y 0/5 certificados integralmente. No aplicar todavía.
+- Próxima iteración 4294: revisar persistencia y reconciliación de mutaciones administrativas adicionales.
+
+
+### Corte 4296 — validación duradera de claves en creación de tokens
+
+- Iter4294: POST /api/v1/admin/tokens deja de utilizar una comprobación permisiva de Idempotency-Key y adopta claimControlKey4247, como actualización/deshabilitación. Se rechazan comas, espacios internos, controles, no ASCII y longitud superior a 128 bytes antes de mutar.
+- Iter4295: regresiones con SQLite real TestTokenCreate4294RejectsAmbiguousIdempotencyKeys y TestTokenCreate4295RejectsDuplicateKeys PASS x3; suites HTTP/Admin PASS; go vet HTTP/Admin PASS. Se restauró la caché Go offline antes de ejecutar pruebas.
+- Iter4296: actualización de auditoría estática, documentos de continuidad y ZIP acumulativo sobre base aplicada 3974.
+- Hito parcial: validación consistente de claves para creación, actualización y deshabilitación de tokens. No certifica recuperación postcommit de todas las mutaciones.
+- SQLite integral y race general diferidas para pruebas locales del usuario.
+- Pendientes: PX1.1–1.3 aceptaciones/snapshots; PX5.1 certificación API; PX5.2 Wallet real; PX5.3 roles/paridad; PX5.4 mutaciones y publicación runtime; PX5.5 Wallet/certificación; PX6.1 RPC/EVM; 46 E2E externos.
+- Avance global histórico 82% completado, 18% pendiente; PX5.5 5/5 criterios focales y 0/5 certificados integralmente. No aplicar todavía.
+- Próxima iteración 4297: garantías de persistencia y recuperación de mutaciones administrativas adicionales.
+
+
+## Corte 4299 (iteraciones 4297-4299)
+
+- Base aplicada 3974; incremental acumulativo 3975-4299. No aplicar todavia.
+- Iter4297: `enable-verified` y `token-registrations/{id}/review` rechazan Idempotency-Key valido con HTTP 503 hasta disponer de ledger durable; clave invalida/duplicada: HTTP 400. Operaciones sin clave mantienen compatibilidad.
+- Iter4298: regresion de precedencia 404/405; pruebas focales PASS x3; suites HTTP/Admin PASS; go vet HTTP/Admin PASS.
+- Iter4299: empaquetado, auditoria y continuidad. SQLite integral y race general diferidas para usuario.
+- PX5.4 abierto: ledger durable para estas dos mutaciones y revision de otras operaciones, fallos post-commit y runtime. Global historico 82%, pendiente 18%. PX5.5 5/5 focal, 0/5 integral.
+
+
+## Corte 4301 — Iteraciones 4300–4301
+- Iter4300: regresión SQLite de rollback de rechazo de registro cuando falla auditoría; después del fallo, el estado continúa pendiente; reintento exitoso y auditoría única; revisión repetida rechazada. PASS x3.
+- Iter4301: go vet SQLite PASS; suites Admin y HTTP PASS.
+- Hallazgo: ReviewTokenRegistrationAtomic ya transacciona decisión y auditoría, pero no posee ledger persistente para Idempotency-Key. No declarar PX5.4 cerrado.
+- Pendiente prioritario: ledger transaccional de revisión de registros, incluyendo recuperación postcommit y concurrencia; luego activación verificada.
+- Se difieren SQLite integral y race general para validación local.
+- Avance histórico estimado 82%; restante 18%; PX5.5 evidencia focal 5/5, certificación integral 0/5.
+- Base aplicada 3974. Incremental acumulativo 3975–4301. No aplicar todavía.
+
+
+## Corte 4304 — Iteraciones 4302–4304
+- Iter4302: nueva regresión SQLite de aprobación con fallo de auditoría. Verifica rollback de token habilitado, decisión y auditoría; reintento posterior exitoso y ausencia de duplicados. PASS x3.
+- Iter4303: el escenario de colisión inicial demostró que CreateTokenRegistration ya bloquea dos solicitudes pendientes del mismo token. Se corrigió el test para comprobar esa precondición. PASS x3.
+- Iter4304: go vet SQLite PASS. No se modificó código de producción; el ledger transaccional de decisiones continúa pendiente.
+- Pendiente prioritario: idempotencia durable de ReviewTokenRegistrationAtomic (decisión, token opcional, auditoría y receipt en una transacción), integración Admin/HTTP, replay postcommit y multiproceso; después activación verificada.
+- SQLite integral y race general diferidas para ejecución local.
+- Avance histórico estimado 82%; restante 18%; PX5.5 evidencia focal 5/5, certificación integral 0/5.
+- Base aplicada 3974. Incremental acumulativo 3975–4304. No aplicar todavía.
+
+
+## Corte 4308 — Iteraciones 4305–4308
+- Iter4305: migration 057 + ledger SQLite de revisión de registros. Decisión, token opcional, auditoría y receipt en una transacción. Replay igual, conflicto de clave, inmutabilidad. Regresión PASS x3.
+- Iter4306: integración keyed AdminService y HTTP, rechazo seguro de adaptador no compatible; suite HTTP inicial detectó regresión de precedencia, corregida. Admin/HTTP PASS.
+- Iter4307: aprobación con auditoría fallida revierte token, decisión y receipt; reintento y replay crean una sola auditoría/token/receipt. PASS x3. go vet SQLite/Admin/HTTP PASS.
+- Iter4308: empaquetado acumulativo, revisión de documentos y ZIP.
+- Pendiente PX5.4: validar concurrencia multiproceso keyed review, recuperación después de pérdida de respuesta HTTP, reconciliación de cache de auditoría, ledger de activación verificada, otras mutaciones.
+- SQLite integral y race general diferidas para ejecución local. Avance histórico estimado 82%, restante 18%; PX5.5 evidencia focal 5/5, certificación 0/5.
+- Base aplicada 3974, incremental acumulativo 3975–4308. No aplicar todavía.
+
+
+## Corte 4311 — Iteraciones 4309–4311
+- Iter4309: regresión de pérdida de respuesta de revisión keyed: replay idéntico, conflicto de decisión y conteos de receipt/auditoría/token. PASS x2.
+- Iter4310: regresión de fallo de inserción de receipt: rollback de decisión y auditoría, recuperación posterior. PASS x2.
+- Iter4311: regresiones combinadas 4305/4307/4309/4310 PASS x3; go vet SQLite PASS; empaquetado acumulativo.
+- Pendiente PX5.4: concurrencia multiproceso keyed review, recuperación HTTP real, ledger activación verificada, otras mutaciones.
+- Suites SQLite integral y race general diferidas para ejecución local. Avance histórico estimado 82%, restante 18%; PX5.5 evidencia focal 5/5, certificación 0/5.
+- Base aplicada 3974, incremental acumulativo 3975–4311. No aplicar todavía.
+
+
+## Corte 4314 — Iteraciones 4312–4314
+- Iter4312: prueba real de tres procesos independientes, misma clave y decisión de rechazo; exactamente un receipt, una auditoría, cero tokens. PASS x2.
+- Iter4313: tres procesos independientes, decisiones contrapuestas aprobar/rechazar con misma clave; una decisión y un receipt; conteo de tokens consistente con decisión ganadora. PASS x2.
+- Iter4314: regresiones SQLite focales 4309/4310/4312/4313 PASS x3; go vet SQLite PASS; empaquetado acumulativo y auditoría actualizada.
+- Hito focal cerrado: concurrencia multiproceso keyed review. No se modificó código de producción en este corte.
+- PX5.4 pendiente: integración HTTP de recuperación de respuesta perdida, ledger de activación verificada, revisión de otras mutaciones.
+- SQLite integral y race general diferidas para ejecución local. Avance histórico estimado 82%, restante 18%; PX5.5 evidencia focal 5/5, certificación 0/5.
+- Base aplicada 3974, incremental acumulativo 3975–4314. No aplicar todavía.
+
+
+## Corte 4317 — iteraciones 4315–4317
+- Iter4315: corregida clasificación HTTP para fallo no concluyente en revisión administrativa keyed: 503 registration_review_retry_required en lugar de 400, indicando reintento con la misma Idempotency-Key. Regresión focal PASS x2.
+- Iter4316: suites completas de paquetes HTTP y Admin PASS; go vet de ambos paquetes PASS.
+- Iter4317: auditoría y empaquetado incremental acumulativo desde la base aplicada 3974, sin reemplazar los resultados históricos.
+- Hito focal cerrado: respuesta HTTP segura para resultado incierto de revisión de registros. Ledger de activación verificada continúa pendiente.
+- SQLite integral y race general diferidas para ejecución local. Avance histórico estimado 82%, restante 18%; PX5.5 evidencia focal 5/5, certificación 0/5.
+- Base aplicada 3974, incremental acumulativo 3975–4317. No aplicar todavía.
+
+
+## Corte 4320 — iteraciones 4318–4320
+- Iter4318: regresión SQLite real para activación verificada de token: trigger de fallo de auditoría, rollback de enabled y reintento con exactamente una auditoría. PASS x3.
+- Iter4319: regresión equivalente para activación verificada de campaña, rollback y reintento. PASS x3.
+- Iter4320: go vet SQLite PASS; empaquetado acumulativo sobre 3975–4317 y verificación de integridad.
+- Hito focal cerrado: atomicidad de token y campaña ante fallo de auditoría. No se implementó aún el ledger keyed de activación verificada ni la recuperación de respuestas perdidas.
+- SQLite integral y race general diferidas para ejecución local. Avance histórico estimado 82%, restante 18%; PX5.5 evidencia focal 5/5, certificación 0/5.
+- Base aplicada 3974, incremental acumulativo 3975–4320. No aplicar todavía.
+
+
+## Corte 4323 — iteraciones 4321–4323
+- Iter4321: regresión SQLite para activación de token sin clave: segundo intento rechazado, auditoría única; PASS x2.
+- Iter4322: regresión equivalente para campaña, auditoría única; PASS x2.
+- Iter4323: empaquetado y auditoría del acumulativo; este corte NO implementa todavía ledger keyed ni recuperación de respuesta perdida para activación verificada.
+- Pendientes PX5.4: receipt atómico de activación verificada con validación de autoridad RPC en cada transición, integración HTTP/Admin, concurrencia multiproceso y recuperación tras respuesta perdida.
+- SQLite integral y race general diferidas. Avance histórico estimado 82%, restante 18%; PX5.5 evidencia focal 5/5, certificación 0/5.
+- Base aplicada 3974, incremental acumulativo 3975–4323. No aplicar todavía.
+
+
+## Corte 4327 — iteraciones 4324–4327
+- Iter4324: cambio de producción en AdminService: bloqueo reservedMu antes de GetCampaign, evitando refresh de tokens reservados entre consulta y activación; regresión concurrente PASS x3.
+- Iter4325: rechazo explícito de contextos nil en EnableVerifiedToken/EnableVerifiedCampaign, evitando panic; regresión PASS x3.
+- Iter4326: cancelación durante lookup libera ambos bloqueos y evita activar; tres regresiones PASS x5.
+- Iter4327: suites completas Admin y HTTP PASS, go vet Admin/HTTP PASS; ZIP acumulativo e integridad comprobados.
+- Hito focal cerrado: consistencia de políticas de autoridad y tokens reservados durante lookup, verificación y commit de activación.
+- PX5.4 general sigue ABIERTO: falta ledger keyed de activación verificada (token y campaña), recuperación postcommit, concurrencia multiproceso y revisión de mutaciones restantes. No confundir rechazo de segundo intento sin clave con replay keyed.
+- SQLite integral y race general diferidas para ejecución local. Avance histórico 82%, pendiente 18%; PX5.5 evidencia focal 5/5, certificación integral 0/5.
+- Base aplicada 3974, incremental acumulativo 3975–4327. No aplicar todavía.
+
+
+## Corte 4329 — iteraciones 4328–4329
+- Iter4328: correccion de produccion HTTP en activacion verificada de campanas: rechaza Idempotency-Key cuando no hay receipt persistente, sin ejecutar activacion; 503 admin_idempotency_unavailable. Conserva prioridad 405, valida header invalido/duplicado con 400 y permite ruta legacy sin clave. TestAdmin4328CampaignVerifiedActivationFailsClosedForKeys PASS x3.
+- Iter4329: suites completas HTTP y Admin PASS, go vet HTTP/Admin PASS; empaquetado acumulativo y validacion ZIP.
+- Hito focal cerrado: no se prometen garantias de idempotencia inexistentes para activacion de campanas. El ledger transaccional keyed de activacion de token/campana sigue PENDIENTE y no debe declararse cerrado.
+- PX5.4 abierto: ledger durable de activacion verificada, revalidacion de autoridad blockchain en replay, recuperacion postcommit, concurrencia multiproceso y otras mutaciones.
+- SQLite integral y race general diferidas para usuario. Estimacion historica 82% global, 18% pendiente; PX5.5 5/5 focal y 0/5 integral.
+- Base aplicada 3974, incremental acumulativo 3975–4329. No aplicar todavia.
+
+
+## Corte 4336 — iteraciones 4330–4336
+- Iter4330: migracion 058 admin_verified_activation_results (kind, request_key), recibos inmutables mediante triggers y wrappers SQLite RevalidateAndEnableTokenKey4330 / RevalidateAndEnableCampaignKey4330; receipt y grant/auditoria dentro de una transaccion. Revalidacion RPC incluso en replay.
+- Iter4331: AdminService keyed y HTTP para activaciones verificadas token/campana, preservando rutas legacy sin clave y 503 para adapters no persistentes. Se corrigio regresion HTTP 4328 durante el ciclo.
+- Iter4332: TestAuthority4332DurableKeyedTokenReplay, prueba SQLite real, replay y conflicto de actor, auditoria unica.
+- Iter4333: TestAuthority4333DurableKeyedCampaignReplay, replay y conflicto, auditoria unica.
+- Iter4334: TestAuthority4334ReceiptFailureRollsBackGrant, fallo inyectado en receipt revierte grant y audit, reintento seguro. HTTP keyed devuelve 409 para conflicto de clave, 503 retry_required para resultados inciertos.
+- Iter4335: replay exige que token/campana permanezca habilitado; TestAuthority4335ReplayCannotResurrectDisabledToken.
+- Iter4336: suites Admin/HTTP completas PASS; regresiones SQLite 4332-4335 PASS x3; go vet focal PASS; ZIP acumulativo e integridad comprobados.
+- Hito funcional parcial: ledger durable de activacion verificada para tokens/campanas con revalidacion RPC, atomicidad y replay. No se certifica aun PX5.4: falta multiproceso, HTTP e2e real, politica/revocacion de autoridad en replay y otras mutaciones.
+- Pruebas SQLite integral y race general diferidas para usuario. Estimacion historica 82% global, 18% pendiente. PX5.5 5/5 focal y 0/5 integral.
+- Base aplicada 3974, incremental acumulativo 3975–4336. No aplicar todavia.

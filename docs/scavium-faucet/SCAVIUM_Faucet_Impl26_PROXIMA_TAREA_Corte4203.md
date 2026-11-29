@@ -1,0 +1,217 @@
+# SCAVIUM Faucet - Implementacion 26 - Corte 4174
+
+**Base aplicada:** 3974. **Incremental acumulativo:** 3975-4174. **NO APLICAR AUN.**
+
+## Iteraciones verificadas 4172-4174
+- 4172: corregida huella de idempotencia en actualizaciones CAS de campañas: los limites starts_at y ends_at se normalizan a UTC antes de serializar el fingerprint, evitando falsos conflictos para el mismo instante en zonas horarias diferentes.
+- 4173: regresion `TestOwnerCampaign4172UpdateKeyEquivalentTimezones` cubre replay con versiones CAS y limites de calendario en offsets distintos, conflicto por instante diferente y auditoria unica. Regresiones focales 4172,4170,4145,4148,4159,4162 PASS x3.
+- Admin, App, HTTP completos PASS x2; go vet Admin, App, HTTP y SQLite PASS. No se ejecutaron SQLite integral ni race general, diferidos por acuerdo.
+- 4174: documentos de continuidad y ZIP acumulativo, verificacion de integridad ZIP.
+
+## Cambios de produccion
+- `cmd/scavium-faucet/internal/store/sqlite/authority_activation.go`: normalizacion UTC de limites de calendario en huella de UpdateOwnerCampaignWithAuditCASKey.
+- Prueba nueva: `cmd/scavium-faucet/internal/store/sqlite/owner_campaign_update_timezone_iter4172_test.go`.
+
+## Hitos pendientes y cierre real
+- PX1.1/PX1.2: aceptaciones documentales; PX1.3: snapshots originales.
+- PX5.1/PX5.2: aceptacion integral API y Wallet externa real.
+- PX5.3: paridad SQLite/fallback, autorizaciones y roles.
+- PX5.4: rollback y recuperacion post-commit para otras mutaciones administrativas.
+- PX5.5: integrar Wallet real, extender idempotencia persistente a otras operaciones, retencion segura/archivado, certificar concurrencia integral y errores de commit.
+- PX6.1: RPC/EVM real, finality y reorganizaciones.
+- Validacion final: 46 E2E externos, SQLite integral y race general diferidos para ejecucion local del usuario.
+
+## Retencion y seguridad
+No eliminar automaticamente registros confirmados sin tombstones durables que impidan reutilizar `request_key`.
+
+## Proxima tarea
+Priorizar la integracion real con Wallet y el mecanismo de idempotencia de otras mutaciones, sin declarar cierres generales prematuros. Continuar desde 4175 con base aplicada 3974. No pedir aplicar hasta cierre amplio.
+
+**Avance global historico:** 82%, restante 18% (estimacion sin recalcular). **X.5:** 5/5 criterios con evidencia focal, 0/5 certificados integralmente.
+
+
+## Corte 4178 - Iteraciones 4175-4178
+
+Base aplicada: 3974. Incremental acumulativo: 3975-4178. NO APLICAR AUN.
+
+- 4175: produccion en `authority_activation.go`: replay de creacion y actualizacion CAS comprueba ID, owner y token del resultado persistido antes de devolverlo. Regresion `owner_campaign_ledger_integrity_iter4175_test.go` altera deliberadamente JSON de ambos resultados y exige rechazo.
+- 4176: regresion `owner_campaign_update_rollback_iter4176_test.go`: un trigger SQLite falla al insertar el registro de idempotencia de actualizacion CAS. Se comprueba rollback de mutacion, version y auditoria; luego reintento exitoso y replay sin duplicar auditoria.
+- 4177: regresiones 4175/4176/4172 PASS x3; Admin/App/HTTP completos PASS x2; go vet Admin/App/HTTP/SQLite PASS.
+- 4178: consolidacion de documentos y ZIP acumulativo con integridad verificada. SQLite integral y race general no ejecutados, diferidos por acuerdo del usuario.
+
+Pendientes reales:
+- PX1.1/PX1.2: aceptaciones documentales; PX1.3: snapshots originales.
+- PX5.1/PX5.2: aceptacion API integral y Wallet externa.
+- PX5.3: paridad SQLite/fallback y roles.
+- PX5.4: rollback/post-commit de otras mutaciones.
+- PX5.5: ampliar idempotencia a otras mutaciones, integrar Wallet, retencion segura y certificacion integral.
+- PX6.1: RPC/EVM real, finality/reorg.
+- Validacion final: 46 E2E externos, SQLite integral y race general diferidos.
+
+Avance global historico 82%, restante 18% (estimacion sin recalcular). X.5: 5/5 criterios con evidencia focal, 0/5 certificados integralmente.
+Proxima tarea: extender idempotencia a otras mutaciones y verificar flujo Wallet externo. Mantener el incremental sin aplicar hasta cierre amplio.
+
+
+## Corte 4181 - Iteraciones 4179-4181
+
+Base aplicada: 3974. Incremental acumulativo: 3975-4181. NO APLICAR AUN.
+
+- 4179: regresion `owner_campaign_cross_operation_iter4179_test.go`: reutilizar una request_key de create para update/disable, de update para disable y de disable para update rechaza con ErrCampaignRequestKeyConflict; se verifican exactamente tres auditorias y tres registros persistidos. PASS x2.
+- 4180: regresion `owner_campaign_disable_rollback_iter4180_test.go`: trigger SQLite fuerza fallo en insercion del resultado idempotente tras intentar deshabilitar; rollback conserva estado, version, cero auditorias y cero ledger. Tras retirar trigger, primera deshabilitacion y replay tienen una sola auditoria. PASS x2.
+- 4181: Admin/App/HTTP completos PASS x2; go vet Admin/App/HTTP/SQLite PASS. Integridad ZIP comprobada. SQLite integral y race general diferidos por acuerdo del usuario.
+
+Estas iteraciones aportan cobertura de integridad, no cambios de produccion ni cierre de hitos generales.
+
+Pendientes reales:
+- PX1.1/PX1.2: aceptaciones documentales; PX1.3: snapshots originales.
+- PX5.1/PX5.2: aceptacion API integral y Wallet externa.
+- PX5.3: paridad SQLite/fallback y roles.
+- PX5.4: rollback/post-commit de otras mutaciones.
+- PX5.5: ampliar idempotencia a otras mutaciones, integrar Wallet, retencion segura y certificacion integral.
+- PX6.1: RPC/EVM real, finality/reorg.
+- Validacion final: 46 E2E externos, SQLite integral y race general diferidos.
+
+Avance global historico 82%, restante 18% (estimacion sin recalcular). X.5: 5/5 criterios con evidencia focal, 0/5 certificados integralmente.
+Proxima tarea: implementar idempotencia persistente en otra mutacion administrativa y pruebas de reintento/revocacion, no limitarse a pruebas de campañas. Mantener el incremental sin aplicar hasta cierre amplio.
+
+
+## Corte 4186 - Iteraciones 4182-4186
+
+Base aplicada 3974. Incremental acumulativo 3975-4186. NO APLICAR AUN.
+
+- 4182: revision de semantica de replay; se descarto alterar la semantica historica de resultados confirmados. Normalizacion de request_key en los adaptadores admin update CAS y disable (consistente con SQLite).
+- 4183: nueva migracion `044_admin_token_request_results.sql`; implementacion `DisableTokenWithAuditKey` en SQLite con auditoria, cascade de campañas y ledger atomicos, replay duradero y rechazo de colisiones por actor/key. Codigo de produccion.
+- 4184: adaptador `SQLiteReadAdminService.DisableTokenKey` fail-closed y ruta HTTP POST disable con `Idempotency-Key` optativo, HTTP 409 por conflicto; ruta historica sin key permanece. Codigo de produccion.
+- 4185: prueba `TestTokenDisable4183DurableReplayConflictAndRollback`, con dos tokens, replay, colision, trigger de fallo del ledger y rollback. Ampliada con cascade de campañas y rollback de cascade. PASS x3.
+- 4186: Admin/App/HTTP completos PASS x1; go vet Admin/App/HTTP/SQLite PASS. Integridad ZIP verificada. SQLite integral y race general diferidos por acuerdo del usuario.
+
+Hito parcial: PX5.5 extiende idempotencia persistente fuera de campañas a deshabilitacion administrativa de tokens. Falta cobertura HTTP extremo a extremo con autenticacion, multiproceso y otras mutaciones.
+
+Pendientes reales:
+- PX1.1/PX1.2: aceptaciones documentales; PX1.3: snapshots originales.
+- PX5.1/PX5.2: aceptacion API integral y Wallet externa.
+- PX5.3: paridad SQLite/fallback y roles.
+- PX5.4: rollback/post-commit de otras mutaciones.
+- PX5.5: ampliar idempotencia a otras mutaciones, integrar Wallet, retencion segura y certificacion integral.
+- PX6.1: RPC/EVM real, finality/reorg.
+- Validacion final: 46 E2E externos, SQLite integral y race general diferidos.
+
+Avance global historico 82%, restante 18% (estimacion sin recalcular). X.5: 5/5 criterios con evidencia focal, 0/5 certificados integralmente.
+Proxima tarea: prueba HTTP real y concurrencia multiproceso del token disable keyed, luego idempotencia persistente para otras mutaciones administrativas. No aplicar hasta cierre amplio.
+
+
+## Corte 4189 - Iteraciones 4187-4189
+
+Base aplicada 3974. Incremental acumulativo 3975-4189. NO APLICAR AUN.
+
+- 4187: produccion `DisableTokenWithAuditKey` comprueba en replay que token siga deshabilitado y que ninguna campana dependiente este habilitada; evita respuesta exitosa obsoleta. Regresion `TestTokenDisable4187ReplayRejectsReenabledState`, PASS x2 junto con 4183.
+- 4188: test multiproceso con tres procesos Go independientes compitiendo por primera escritura del mismo token/key; comprueba unico ledger/auditoria y cascada. PASS x3.
+- 4189: suites completas Admin, App, HTTP PASS x2; go vet Admin/App/HTTP/SQLite PASS. Integridad ZIP verificada. SQLite integral y race general diferidos por acuerdo del usuario.
+
+Hito parcial PX5.5: proteccion de replay frente a reactivaciones posteriores y concurrencia real de primeras escrituras para token disable. No implica certificacion integral.
+
+Pendientes reales:
+- PX1.1/PX1.2: aceptaciones documentales; PX1.3: snapshots originales.
+- PX5.1/PX5.2: aceptacion API integral y Wallet externa.
+- PX5.3: paridad SQLite/fallback y roles.
+- PX5.4: rollback/post-commit de otras mutaciones.
+- PX5.5: prueba HTTP con autenticacion real de token disable, extender idempotencia a otras mutaciones, integrar Wallet, retencion segura y certificacion integral.
+- PX6.1: RPC/EVM real, finality/reorg.
+- Validacion final: 46 E2E externos, SQLite integral y race general diferidos.
+
+Avance global historico 82%, restante 18% (estimacion sin recalcular). X.5: 5/5 criterios con evidencia focal, 0/5 certificados integralmente.
+Proxima tarea: integracion HTTP autenticada token disable, extender idempotencia persistente a otra mutacion administrativa y pruebas de concurrencia/rollback. No aplicar hasta cierre amplio.
+
+
+## Corte 4192 - Iteraciones 4190-4192
+
+Base aplicada 3974. Incremental acumulativo 3975-4192. NO APLICAR AUN.
+
+- 4190: nueva prueba HTTP real sobre SQLite y AdminService para POST /api/v1/admin/tokens/{id}/disable con Idempotency-Key: primer commit, replay, colision entre tokens (409), clave en blanco (400), cascada y auditoria/ledger unicos. PASS x2 inicialmente.
+- 4191: produccion: nuevo ErrAdminTokenReplayStateConflict para replay de token reactivado o campana dependiente reactivada; HTTP responde 409 token_replay_state_conflict. Regresion HTTP cubre ambos casos. PASS x3 junto con 4190.
+- 4192: suites completas Admin, App, HTTP PASS x2; go vet Admin/App/HTTP/SQLite PASS. Integridad ZIP verificada. SQLite integral y race general diferidos por acuerdo del usuario.
+
+Hito parcial PX5.5: integracion HTTP de token disable con idempotencia durable y conflicto explicito ante estado posterior incompatible. No certificacion integral.
+
+Pendientes reales:
+- PX1.1/PX1.2: aceptaciones documentales; PX1.3: snapshots originales.
+- PX5.1/PX5.2: aceptacion API integral y Wallet externa.
+- PX5.3: paridad SQLite/fallback y roles.
+- PX5.4: rollback/post-commit de otras mutaciones.
+- PX5.5: ampliar idempotencia a otras mutaciones administrativas, integrar Wallet, retencion segura y certificacion integral. HTTP token disable ahora tiene prueba focal, pero no E2E externo de autenticacion de despliegue.
+- PX6.1: RPC/EVM real, finality/reorg.
+- Validacion final: 46 E2E externos, SQLite integral y race general diferidos.
+
+Avance global historico 82%, restante 18% (estimacion sin recalcular). X.5: 5/5 criterios con evidencia focal, 0/5 certificados integralmente.
+Proxima tarea: extender idempotencia persistente a otra mutacion administrativa, cubrir roles/autenticacion real y post-commit, sin ejecutar SQLite integral ni race general. No aplicar hasta cierre amplio.
+
+
+## Corte 4195 - Iteraciones 4193-4195
+
+Base aplicada 3974. Incremental acumulativo 3975-4195. NO APLICAR AUN.
+
+- 4193: produccion HTTP rechaza Idempotency-Key en PUT de tokens: 503 token_update_idempotency_unavailable, porque no existe ledger durable para esa operacion; no se permite ignorar la clave. Regresion de clave presente y vacia.
+- 4194: produccion HTTP rechaza multiples valores Idempotency-Key en POST de deshabilitacion de tokens: 400 invalid_request_key. Regresion. Pruebas focales PASS x2.
+- 4195: suites completas Admin, App, HTTP PASS x2; go vet Admin/App/HTTP/SQLite PASS. Integridad ZIP verificada. SQLite integral y race general diferidos por acuerdo del usuario.
+
+Hito parcial PX5.5: fail-closed para solicitudes keyed no implementadas y encabezados ambiguos. No se ha implementado idempotencia durable para update de tokens. No certificacion integral.
+
+Pendientes reales:
+- PX1.1/PX1.2: aceptaciones documentales; PX1.3: snapshots originales.
+- PX5.1/PX5.2: aceptacion API integral y Wallet externa.
+- PX5.3: paridad SQLite/fallback y roles.
+- PX5.4: rollback/post-commit de otras mutaciones.
+- PX5.5: implementar actualizacion idempotente de tokens, otras mutaciones administrativas, integrar Wallet, retencion segura y certificacion integral.
+- PX6.1: RPC/EVM real, finality/reorg.
+- Validacion final: 46 E2E externos, SQLite integral y race general diferidos.
+
+Avance global historico 82%, restante 18% (estimacion sin recalcular). X.5: 5/5 criterios con evidencia focal, 0/5 certificados integralmente.
+Proxima tarea: implementar ledger y commit atomico para actualizacion de tokens, agregar recuperacion post-commit y pruebas multiproceso; despues Wallet. No aplicar hasta cierre amplio.
+
+
+## Corte 4200 - Iteraciones 4196-4200
+
+Base aplicada 3974. Incremental acumulativo 3975-4200. NO APLICAR AUN.
+
+- 4196: SQLite UpdateFaucetTokenWithAuditKey implementa huella de payload, lookup de ledger admin_token_request_results compartido con disable, replay con verificacion de estado actual, y escritura de ledger en misma transaccion de update+audit. Conserva camino sin clave.
+- 4197: admin SQLiteReadAdminService.UpdateTokenKey fail-closed con validacion de entrada y adaptador transaccional; HTTP PUT de tokens acepta Idempotency-Key solo cuando existe servicio persistente, valida encabezado y devuelve 409 para conflictos; fallback no lo ignora.
+- 4198: pruebas SQLite de replay, conflicto por payload, conflicto entre update/disable y rollback ante fallo forzado de ledger. PASS x3.
+- 4199: prueba HTTP real SQLite de primera escritura, replay, colision 409, auditoria unica y cambio externo 409. PASS x2.
+- 4200: Admin/App/HTTP completos PASS x2; go vet Admin/App/HTTP/SQLite PASS; integridad ZIP verificada. SQLite integral y race general diferidos por acuerdo del usuario.
+
+Hito funcional parcial PX5.5: actualizacion administrativa de tokens con idempotencia durable y recuperacion post-commit. No se certifica aun primera escritura multiproceso para token update ni Wallet externa ni retencion segura.
+
+Pendientes reales:
+- PX1.1/PX1.2: aceptaciones documentales; PX1.3: snapshots originales.
+- PX5.1/PX5.2: aceptacion API integral y Wallet externa.
+- PX5.3: paridad SQLite/fallback y roles.
+- PX5.4: rollback/post-commit de otras mutaciones.
+- PX5.5: concurrencia multiproceso de token update, otras mutaciones administrativas, Wallet, retencion segura y certificacion integral.
+- PX6.1: RPC/EVM real, finality/reorg.
+- Validacion final: 46 E2E externos, SQLite integral y race general diferidos.
+
+Avance global historico 82%, restante 18% (estimacion sin recalcular). X.5: 5/5 criterios con evidencia focal, 0/5 certificados integralmente.
+Proxima tarea: concurrencia multiproceso y reintentos de token update; ampliar otras mutaciones y Wallet. No aplicar hasta cierre amplio.
+
+
+## Corte 4203 - Iteraciones 4201-4203
+
+Base aplicada 3974. Incremental acumulativo 3975-4203. NO APLICAR AUN.
+
+- 4201: corregida omision del gate de revalidacion de autoridad en primera escritura de token update con Idempotency-Key. Comprobacion en la transaccion despues de lookup de replay. Regresion real con token aprobado por autoridad on-chain: rechaza reactivacion, no muta ni escribe ledger. PASS.
+- 4202: tres procesos Go independientes compiten por primera actualizacion de token con la misma clave; una unica auditoria y ledger. PASS x3.
+- 4203: regresiones focales token update 4198/4201/4202 PASS x3; Admin/App/HTTP completos PASS x2; go vet Admin/App/HTTP/SQLite PASS; integridad ZIP verificada.
+
+Hito parcial PX5.5: primera escritura multiproceso para token update y proteccion de autoridad en actualizacion idempotente. No certifica PX5.5 integral.
+
+Pendientes reales:
+- PX1.1/PX1.2: aceptaciones documentales; PX1.3: snapshots originales.
+- PX5.1/PX5.2: aceptacion API integral y Wallet externa.
+- PX5.3: paridad SQLite/fallback y roles.
+- PX5.4: rollback/post-commit de otras mutaciones.
+- PX5.5: extender a otras mutaciones, Wallet, retencion segura y certificacion integral.
+- PX6.1: RPC/EVM real, finality/reorg.
+- Validacion final: 46 E2E externos, SQLite integral y race general diferidos por acuerdo del usuario.
+
+Avance global historico 82%, restante 18% (estimacion sin recalcular). X.5: 5/5 criterios con evidencia focal, 0/5 certificados integralmente.
+Proxima tarea: idempotencia persistente en otra mutacion administrativa y validacion de autorizacion/roles y Wallet. No aplicar hasta cierre amplio.

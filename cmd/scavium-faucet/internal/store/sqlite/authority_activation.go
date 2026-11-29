@@ -2,6 +2,10 @@ package sqlite
 
 import (
 	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -15,6 +19,8 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 )
+
+var ErrVerifiedActivationKeyConflict4330 = errors.New("verified activation key conflicts with prior request")
 
 // invalidActivationRPC984 rejects both nil interfaces and interfaces holding a
 // nil pointer. Reject before catalog lookups to avoid accessing the database
@@ -35,6 +41,10 @@ func invalidActivationRPC984(rpc chain.AuthorityReader) bool {
 // and atomically enables the exact token identity that was verified, with audit.
 // The caller must separately enforce administrator authentication and authorization.
 func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, rpc chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash) error {
+	return s.RevalidateAndEnableTokenKey4330(ctx, id, actor, rpc, chainID, confirmations, role, "")
+}
+
+func (s *Store) RevalidateAndEnableTokenKey4330(ctx context.Context, id, actor string, rpc chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash, key string) error {
 	// Fail closed before RPC or database access, including typed nil stores.
 	if s == nil || s.db == nil {
 		return errors.New("authority activation requires sqlite store")
@@ -46,6 +56,9 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 		return err
 	}
 	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
+	if len(key) > 200 || strings.TrimSpace(key) != key || strings.IndexFunc(key, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+		return errors.New("invalid verified activation key")
+	}
 	if id == "" || actor == "" || invalidActivationRPC984(rpc) || chainID <= 0 || confirmations == 0 || confirmations > math.MaxInt64 {
 		return errors.New("missing activation inputs")
 	}
@@ -85,6 +98,34 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 	if err := validateActivationEvidence(ctx, evidence); err != nil {
 		return err
 	}
+	if key != "" {
+		var savedActor, savedTarget, savedTokenSnapshot string
+		err := tx.QueryRowContext(ctx, `SELECT actor, target_id, token_snapshot_hash FROM admin_verified_activation_results WHERE kind = ? AND request_key = ?`, "token", key).Scan(&savedActor, &savedTarget, &savedTokenSnapshot)
+		if err == nil {
+			if savedActor != actor || savedTarget != id {
+				return ErrVerifiedActivationKeyConflict4330
+			}
+			var enabled bool
+			if err := tx.QueryRowContext(ctx, `SELECT enabled FROM faucet_tokens WHERE id = ?`, id).Scan(&enabled); err != nil {
+				return err
+			}
+			if !enabled {
+				return errors.New("verified activation was subsequently disabled")
+			}
+			// The catalog read before RPC can be stale. A replay must not
+			// certify a token whose payout policy or on-chain identity changed.
+			if savedTokenSnapshot == "" || savedTokenSnapshot != tokenActivationSnapshot4361(token) {
+				return errors.New("verified activation token changed since receipt")
+			}
+			if err := validateActivationTokenSnapshot4360(ctx, tx, token); err != nil {
+				return err
+			}
+			return nil // RPC authority was revalidated above; no new audit or grant.
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
 	activationAt := formatTime(time.Now().UTC())
 	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 1, updated_at = ? WHERE id = ? AND enabled = 0 AND updated_at = ? AND amount_wei = ? AND daily_budget_wei = ? AND source = ? AND metadata = ? AND token_type = 'erc20' AND lower(token_address) = lower(?) AND lower(owner_address) = lower(?) AND symbol = ? AND name = ? AND decimals = ? AND EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(owner_address) = lower(?) AND lower(token_address) = lower(?) AND token_type = faucet_tokens.token_type AND symbol = faucet_tokens.symbol AND name = faucet_tokens.name AND decimals = faucet_tokens.decimals AND amount_wei = faucet_tokens.amount_wei AND daily_budget_wei = faucet_tokens.daily_budget_wei) AND NOT EXISTS (SELECT 1 FROM token_registrations conflicting WHERE conflicting.token_id = faucet_tokens.id AND conflicting.status = 'approved' AND (lower(conflicting.owner_address) != lower(faucet_tokens.owner_address) OR lower(conflicting.token_address) != lower(faucet_tokens.token_address) OR conflicting.token_type != faucet_tokens.token_type OR conflicting.symbol != faucet_tokens.symbol OR conflicting.name != faucet_tokens.name OR conflicting.decimals != faucet_tokens.decimals OR conflicting.amount_wei != faucet_tokens.amount_wei OR conflicting.daily_budget_wei != faucet_tokens.daily_budget_wei))`, activationAt, id, formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.OwnerAddress.Hex(), token.Address.Hex())
 	if err != nil {
@@ -106,6 +147,11 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 	if err := validateActivationEvidence(ctx, evidence); err != nil {
 		return err
 	}
+	if key != "" {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO admin_verified_activation_results (kind, request_key, actor, target_id, created_at, token_snapshot_hash) VALUES (?, ?, ?, ?, ?, ?)`, "token", key, actor, id, activationAt, tokenActivationSnapshot4361(token)); err != nil {
+			return fmt.Errorf("verified activation receipt: %w", err)
+		}
+	}
 	return tx.Commit()
 }
 
@@ -113,6 +159,10 @@ func (s *Store) RevalidateAndEnableToken(ctx context.Context, id, actor string, 
 // a campaign. An enabled catalog token is required; activation and audit commit
 // together, and identity changes during RPC verification invalidate the write.
 func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, actor string, rpc chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash) error {
+	return s.RevalidateAndEnableCampaignKey4330(ctx, campaignID, actor, rpc, chainID, confirmations, role, "")
+}
+
+func (s *Store) RevalidateAndEnableCampaignKey4330(ctx context.Context, campaignID, actor string, rpc chain.AuthorityReader, chainID int64, confirmations uint64, role common.Hash, key string) error {
 	// Fail closed before RPC or database access, including typed nil stores.
 	if s == nil || s.db == nil {
 		return errors.New("authority activation requires sqlite store")
@@ -124,6 +174,9 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 		return err
 	}
 	campaignID, actor = strings.TrimSpace(campaignID), strings.TrimSpace(actor)
+	if len(key) > 200 || strings.TrimSpace(key) != key || strings.IndexFunc(key, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+		return errors.New("invalid verified activation key")
+	}
 	if campaignID == "" || actor == "" || invalidActivationRPC984(rpc) || chainID <= 0 || confirmations == 0 || confirmations > math.MaxInt64 {
 		return errors.New("missing campaign activation inputs")
 	}
@@ -180,6 +233,60 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 	}
 	// Iter1407: the authority grant and its audit must identify the same
 	// server-side mutation instant inside this atomic transaction.
+	if key != "" {
+		var savedActor, savedTarget, savedTokenID, savedSnapshot, savedTokenSnapshot string
+		err := tx.QueryRowContext(ctx, `SELECT actor, target_id, verified_token_id, campaign_snapshot_hash, token_snapshot_hash FROM admin_verified_activation_results WHERE kind = ? AND request_key = ?`, "campaign", key).Scan(&savedActor, &savedTarget, &savedTokenID, &savedSnapshot, &savedTokenSnapshot)
+		if err == nil {
+			if savedActor != actor || savedTarget != campaignID || savedTokenID != campaign.TokenID {
+				return ErrVerifiedActivationKeyConflict4330
+			}
+			if savedTokenSnapshot == "" || savedTokenSnapshot != tokenActivationSnapshot4361(token) {
+				return errors.New("verified activation token changed since receipt")
+			}
+			if savedSnapshot == "" || savedSnapshot != campaignActivationSnapshot4358(campaign) {
+				return errors.New("verified activation campaign changed since receipt")
+			}
+			var enabled bool
+			var persistedTokenID string
+			if err := tx.QueryRowContext(ctx, `SELECT enabled, token_id FROM campaigns WHERE id = ?`, campaignID).Scan(&enabled, &persistedTokenID); err != nil {
+				return err
+			}
+			if !enabled {
+				return errors.New("verified activation was subsequently disabled")
+			}
+			if persistedTokenID != campaign.TokenID {
+				return errors.New("verified activation campaign token changed during replay")
+			}
+			// The pre-RPC campaign snapshot may be stale. Replays must not
+			// certify a schedule changed while authority was being checked.
+			var scheduleMatches int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns WHERE id = ? AND starts_at IS ? AND ends_at IS ? AND name = ? AND scope = ? AND budget_wei = ? AND owner_address = ?`, campaignID, nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), campaign.Name, string(campaign.Scope), bigString(campaign.BudgetWei), tokenAddressHex(campaign.OwnerAddress)).Scan(&scheduleMatches); err != nil {
+				return err
+			}
+			if scheduleMatches != 1 {
+				return errors.New("verified activation campaign changed during replay")
+			}
+			// Replay is not a permanent authorization: check the token state
+			// and schedule again within the same SQLite snapshot.
+			var tokenEnabled bool
+			if err := tx.QueryRowContext(ctx, `SELECT enabled FROM faucet_tokens WHERE id = ?`, campaign.TokenID).Scan(&tokenEnabled); err != nil {
+				return err
+			}
+			if !tokenEnabled {
+				return errors.New("verified activation token was subsequently disabled")
+			}
+			if err := validateActivationTokenSnapshot4360(ctx, tx, token); err != nil {
+				return err
+			}
+			if err := validateCampaignActivationSchedule1017(campaign.StartsAt, campaign.EndsAt, time.Now()); err != nil {
+				return err
+			}
+			return nil // RPC authority was revalidated above; no new audit or grant.
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
 	activationAt := formatTime(time.Now().UTC())
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 1, updated_at = ? WHERE id = ? AND token_id = ? AND enabled = 0 AND updated_at = ? AND name = ? AND scope = ? AND budget_wei = ? AND owner_address = ? AND (owner_address = '' OR lower(owner_address) = lower(?)) AND starts_at IS ? AND ends_at IS ? AND EXISTS (SELECT 1 FROM faucet_tokens t JOIN token_registrations r ON r.token_id = t.id WHERE t.id = campaigns.token_id AND t.enabled = 1 AND t.updated_at = ? AND t.amount_wei = ? AND t.daily_budget_wei = ? AND t.source = ? AND t.metadata = ? AND t.token_type = 'erc20' AND lower(t.token_address) = lower(?) AND lower(t.owner_address) = lower(?) AND t.symbol = ? AND t.name = ? AND t.decimals = ? AND r.status = 'approved' AND r.reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(r.token_address) = lower(?) AND lower(r.owner_address) = lower(?) AND r.token_type = t.token_type AND r.symbol = t.symbol AND r.name = t.name AND r.decimals = t.decimals AND r.amount_wei = t.amount_wei AND r.daily_budget_wei = t.daily_budget_wei) AND NOT EXISTS (SELECT 1 FROM token_registrations conflicting JOIN faucet_tokens approved_token ON approved_token.id = conflicting.token_id WHERE conflicting.token_id = campaigns.token_id AND conflicting.status = 'approved' AND (lower(conflicting.owner_address) != lower(approved_token.owner_address) OR lower(conflicting.token_address) != lower(approved_token.token_address) OR conflicting.token_type != approved_token.token_type OR conflicting.symbol != approved_token.symbol OR conflicting.name != approved_token.name OR conflicting.decimals != approved_token.decimals OR conflicting.amount_wei != approved_token.amount_wei OR conflicting.daily_budget_wei != approved_token.daily_budget_wei))`, activationAt, campaignID, campaign.TokenID, formatTime(campaign.UpdatedAt), campaign.Name, string(campaign.Scope), bigString(campaign.BudgetWei), tokenAddressHex(campaign.OwnerAddress), token.OwnerAddress.Hex(), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.Address.Hex(), token.OwnerAddress.Hex())
 	if err != nil {
@@ -208,7 +315,42 @@ func (s *Store) RevalidateAndEnableCampaign(ctx context.Context, campaignID, act
 	if err := validateCampaignActivationSchedule1017(campaign.StartsAt, campaign.EndsAt, time.Now()); err != nil {
 		return err
 	}
+	if key != "" {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO admin_verified_activation_results (kind, request_key, actor, target_id, created_at, verified_token_id, campaign_snapshot_hash, token_snapshot_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, "campaign", key, actor, campaignID, activationAt, campaign.TokenID, campaignActivationSnapshot4358(campaign), tokenActivationSnapshot4361(token)); err != nil {
+			return fmt.Errorf("verified activation receipt: %w", err)
+		}
+	}
 	return tx.Commit()
+}
+
+// tokenActivationSnapshot4361 binds receipts to the payout policy and
+// on-chain identity originally revalidated, not just the current catalog.
+func tokenActivationSnapshot4361(token domain.FaucetTokenCatalogEntry) string {
+	payload, _ := json.Marshal([]any{token.ID, token.Name, token.Symbol, string(token.Type), token.Address.Hex(), token.OwnerAddress.Hex(), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata})
+	sum := sha256.Sum256(payload)
+	return hex.EncodeToString(sum[:])
+}
+
+// validateActivationTokenSnapshot4360 ensures replay uses the same token
+// catalog snapshot that was checked by RPC, even across concurrent writers.
+func validateActivationTokenSnapshot4360(ctx context.Context, tx *sql.Tx, token domain.FaucetTokenCatalogEntry) error {
+	var matches int
+	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM faucet_tokens WHERE id=? AND enabled=1 AND updated_at=? AND amount_wei=? AND daily_budget_wei=? AND source=? AND metadata=? AND token_type='erc20' AND lower(token_address)=lower(?) AND lower(owner_address)=lower(?) AND symbol=? AND name=? AND decimals=?`, token.ID, formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals).Scan(&matches)
+	if err != nil {
+		return err
+	}
+	if matches != 1 {
+		return errors.New("verified activation token changed during replay")
+	}
+	return nil
+}
+
+// campaignActivationSnapshot4358 binds replay to the campaign identity and
+// schedule originally authorized. The receipt is immutable across updates.
+func campaignActivationSnapshot4358(c domain.Campaign) string {
+	payload, _ := json.Marshal([]any{c.ID, c.TokenID, c.Name, string(c.Scope), bigString(c.BudgetWei), tokenAddressHex(c.OwnerAddress), nullableTime(c.StartsAt), nullableTime(c.EndsAt)})
+	sum := sha256.Sum256(payload)
+	return hex.EncodeToString(sum[:])
 }
 
 // validateCampaignActivationSchedule1017 guards the final commit against an
@@ -373,9 +515,30 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 		return err
 	}
 	defer tx.Rollback()
-	// Iter1404: the mutation and its audit must share one server timestamp.
+	// Iter4128: disabling must also advance the optimistic version. Otherwise
+	// a backwards clock can resurrect a previously issued CAS token after a
+	// disable/re-enable cycle. Read under the same write transaction and keep
+	// the mutation and audit timestamp identical.
 	now := formatTime(time.Now().UTC())
-	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND faucet_tokens.enabled = 1 AND lower(faucet_tokens.owner_address) = lower(?))`, now, id, owner.Hex(), owner.Hex())
+	var currentVersion string
+	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?))`, id, owner.Hex(), owner.Hex()).Scan(&currentVersion); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	previous, err := parseTime(currentVersion)
+	if err != nil {
+		return err
+	}
+	next, err := parseTime(now)
+	if err != nil {
+		return err
+	}
+	if !next.After(previous) {
+		now = formatTime(previous.Add(time.Nanosecond))
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND updated_at = ? AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?))`, now, id, owner.Hex(), currentVersion, owner.Hex())
 	if err != nil {
 		return err
 	}
@@ -396,6 +559,98 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 	return tx.Commit()
 }
 
+// DisableOwnerCampaignWithAuditKey atomically persists the disable and its
+// replay result. The request ledger shares the owner/key namespace with CAS
+// updates, so reusing a key for a different operation is a conflict.
+func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner common.Address, id, actor, requestKey string) error {
+	if err := s.requireAuditWriteContext844(ctx); err != nil {
+		return err
+	}
+	id, actor, requestKey = strings.TrimSpace(id), strings.TrimSpace(actor), strings.TrimSpace(requestKey)
+	if id == "" || actor == "" || owner == (common.Address{}) {
+		return ErrNotFound
+	}
+	if requestKey == "" || len(requestKey) > 128 {
+		return errors.New("invalid campaign request key")
+	}
+	fingerprint, err := json.Marshal([]string{"campaign_disable", owner.Hex(), id, actor})
+	if err != nil {
+		return err
+	}
+	digest := sha256.Sum256(fingerprint)
+	hash := hex.EncodeToString(digest[:])
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var existingHash, result string
+	err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &result)
+	if err == nil {
+		var authorized int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=? AND lower(c.owner_address)=lower(?) AND lower(t.owner_address)=lower(?)`, id, owner.Hex(), owner.Hex()).Scan(&authorized); err != nil {
+			return err
+		}
+		if authorized != 1 {
+			return ErrNotFound
+		}
+		if existingHash != hash {
+			return ErrCampaignRequestKeyConflict
+		}
+		if result != `{"status":"disabled"}` {
+			return errors.New("invalid persisted campaign disable result")
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	now := formatTime(time.Now().UTC())
+	var previousText string
+	err = tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id=? AND lower(owner_address)=lower(?) AND enabled=1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id=campaigns.token_id AND lower(faucet_tokens.owner_address)=lower(?))`, id, owner.Hex(), owner.Hex()).Scan(&previousText)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	previous, err := parseTime(previousText)
+	if err != nil {
+		return err
+	}
+	next, err := parseTime(now)
+	if err != nil {
+		return err
+	}
+	if !next.After(previous) {
+		now = formatTime(previous.Add(time.Nanosecond))
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled=0, updated_at=? WHERE id=? AND lower(owner_address)=lower(?) AND enabled=1 AND updated_at=? AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id=campaigns.token_id AND lower(faucet_tokens.owner_address)=lower(?))`, now, id, owner.Hex(), previousText, owner.Hex())
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrNotFound
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_disable", actor, id, "owner_authorized", now); err != nil {
+		return fmt.Errorf("owner campaign disable audit: %w", err)
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)`, owner.Hex(), requestKey, hash, `{"status":"disabled"}`, now); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // validateOwnerCampaignSchedule985 rejects impossible schedules before any
 // privileged SQL mutation. Disabled campaigns may retain past schedules for
 // historical editing, but a newly enabled campaign must not already be expired.
@@ -409,9 +664,60 @@ func validateOwnerCampaignSchedule985(campaign domain.Campaign, now time.Time) e
 	return nil
 }
 
+var ErrCampaignVersionConflict = errors.New("campaign version conflict")
+var ErrCampaignRequestKeyConflict = errors.New("campaign request key conflict")
+
 // UpdateOwnerCampaignWithAudit binds both campaign ownership and enabled token
 // ownership to the SQL write, avoiding authorization TOCTOU races.
 func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.Address, campaign domain.Campaign, actor string) (domain.Campaign, error) {
+	return s.updateOwnerCampaignWithAuditVersion(ctx, owner, campaign, actor, "")
+}
+
+// UpdateOwnerCampaignWithAuditCAS requires the version read by the client.
+func (s *Store) UpdateOwnerCampaignWithAuditCAS(ctx context.Context, owner common.Address, campaign domain.Campaign, actor, expectedUpdatedAt string) (domain.Campaign, error) {
+	// Iter4143: check store/context before parsing the client version, so
+	// cancelled or invalid direct calls never proceed into persistence.
+	if err := s.requireAuditWriteContext844(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
+	// Iter4140: direct callers may supply padded RFC3339 timestamps; normalize
+	// them without allowing whitespace-only input to become an unguarded write.
+	expectedUpdatedAt = strings.TrimSpace(expectedUpdatedAt)
+	if expectedUpdatedAt == "" {
+		return domain.Campaign{}, errors.New("missing expected campaign version")
+	}
+	if _, err := parseTime(expectedUpdatedAt); err != nil {
+		return domain.Campaign{}, err
+	}
+	return s.updateOwnerCampaignWithAuditVersion(ctx, owner, campaign, actor, expectedUpdatedAt)
+}
+
+// UpdateOwnerCampaignWithAuditCASKey adds durable request-key replay to the CAS
+// operation. A committed result is returned after a lost HTTP response without
+// executing the mutation or duplicating the audit record.
+func (s *Store) UpdateOwnerCampaignWithAuditCASKey(ctx context.Context, owner common.Address, campaign domain.Campaign, actor, expectedUpdatedAt, requestKey string) (domain.Campaign, error) {
+	if err := s.requireAuditWriteContext844(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
+	requestKey = strings.TrimSpace(requestKey)
+	if requestKey == "" || len(requestKey) > 128 {
+		return domain.Campaign{}, errors.New("invalid campaign request key")
+	}
+	expectedUpdatedAt = strings.TrimSpace(expectedUpdatedAt)
+	if expectedUpdatedAt == "" {
+		return domain.Campaign{}, errors.New("missing expected campaign version")
+	}
+	if _, err := parseTime(expectedUpdatedAt); err != nil {
+		return domain.Campaign{}, err
+	}
+	return s.updateOwnerCampaignWithAuditVersionKey(ctx, owner, campaign, actor, expectedUpdatedAt, requestKey)
+}
+
+func (s *Store) updateOwnerCampaignWithAuditVersion(ctx context.Context, owner common.Address, campaign domain.Campaign, actor, expectedUpdatedAt string) (domain.Campaign, error) {
+	return s.updateOwnerCampaignWithAuditVersionKey(ctx, owner, campaign, actor, expectedUpdatedAt, "")
+}
+
+func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owner common.Address, campaign domain.Campaign, actor, expectedUpdatedAt, requestKey string) (domain.Campaign, error) {
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return domain.Campaign{}, err
 	}
@@ -425,15 +731,17 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	if owner == (common.Address{}) || campaign.ID == "" || campaign.TokenID == "" || actor == "" || campaign.Name == "" || !domain.IsValidCampaignScope(campaign.Scope) {
 		return domain.Campaign{}, ErrNotFound
 	}
-	if err := validateOwnerCampaignSchedule985(campaign, time.Now()); err != nil {
-		return domain.Campaign{}, err
-	}
 	budget := ""
 	if campaign.BudgetWei != nil {
 		if campaign.BudgetWei.Sign() < 0 {
 			return domain.Campaign{}, errors.New("invalid campaign budget")
 		}
 		budget = campaign.BudgetWei.String()
+	}
+	// Iter4141: avoid opening a write transaction after cancellation even when
+	// a direct adapter caller bypasses the administrative preflight.
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
 	}
 	// Iter1406: use a single server timestamp for the owner mutation and audit.
 	mutationAt := formatTime(time.Now().UTC())
@@ -442,13 +750,170 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 		return domain.Campaign{}, err
 	}
 	defer tx.Rollback()
+	// Iter4145: request-key fingerprint binds the owner, actor, campaign payload
+	// and CAS version. It is checked inside the same transaction as the write.
+	var requestHash string
+	if requestKey != "" {
+		// Exclude server-generated chronology: an identical HTTP retry is
+		// reconstructed at a different wall-clock instant.
+		stableCampaign := campaign
+		stableCampaign.CreatedAt = time.Time{}
+		stableCampaign.UpdatedAt = time.Time{}
+		// Iter4172: request identity depends on instants, not client timezone.
+		// Canonicalize optional schedule bounds just as keyed creation does.
+		if stableCampaign.StartsAt != nil {
+			instant := stableCampaign.StartsAt.UTC()
+			stableCampaign.StartsAt = &instant
+		}
+		if stableCampaign.EndsAt != nil {
+			instant := stableCampaign.EndsAt.UTC()
+			stableCampaign.EndsAt = &instant
+		}
+		stableExpected, err := parseTime(expectedUpdatedAt)
+		if err != nil {
+			return domain.Campaign{}, err
+		}
+		fingerprint, err := json.Marshal(struct {
+			Owner    string          `json:"owner"`
+			Actor    string          `json:"actor"`
+			Campaign domain.Campaign `json:"campaign"`
+			Expected string          `json:"expected"`
+		}{owner.Hex(), actor, stableCampaign, formatTime(stableExpected.UTC())})
+		if err != nil {
+			return domain.Campaign{}, err
+		}
+		digest := sha256.Sum256(fingerprint)
+		requestHash = hex.EncodeToString(digest[:])
+		var existingHash, resultJSON string
+		err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &resultJSON)
+		if err == nil {
+			// A replay must not revive authority after campaign/token transfer.
+			var authorized int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns c JOIN faucet_tokens t ON t.id = c.token_id WHERE c.id = ? AND lower(c.owner_address) = lower(?) AND lower(t.owner_address) = lower(?)`, campaign.ID, owner.Hex(), owner.Hex()).Scan(&authorized); err != nil {
+				return domain.Campaign{}, err
+			}
+			if authorized != 1 {
+				return domain.Campaign{}, ErrNotFound
+			}
+			if existingHash != requestHash {
+				return domain.Campaign{}, ErrCampaignRequestKeyConflict
+			}
+			var replay domain.Campaign
+			if err := json.Unmarshal([]byte(resultJSON), &replay); err != nil {
+				return domain.Campaign{}, err
+			}
+			// Iter4175: never return a corrupted or cross-campaign replay
+			// record even when its request fingerprint still matches.
+			if replay.ID != campaign.ID || replay.OwnerAddress != owner || replay.TokenID != campaign.TokenID {
+				return domain.Campaign{}, errors.New("invalid persisted campaign update result")
+			}
+			if err := ctx.Err(); err != nil {
+				return domain.Campaign{}, err
+			}
+			if err := tx.Commit(); err != nil {
+				return domain.Campaign{}, err
+			}
+			return replay, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return domain.Campaign{}, err
+		}
+	}
+	// Iter4110: optimistic version precondition is checked inside the same
+	// transaction as the mutation and audit. A stale writer cannot overwrite
+	// a newer commit, even if its requested values happen to match.
+	if expectedUpdatedAt != "" {
+		var actual string
+		if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id = ? AND lower(owner_address) = lower(?)`, campaign.ID, owner.Hex()).Scan(&actual); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return domain.Campaign{}, ErrNotFound
+			}
+			return domain.Campaign{}, err
+		}
+		// Iter4134: a CAS version is a timestamp, not a byte-for-byte
+		// encoding. RFC3339 offsets and fractional precision may differ
+		// between clients while denoting the same stored version.
+		actualTime, actualErr := parseTime(actual)
+		expectedTime, expectedErr := parseTime(expectedUpdatedAt)
+		if actualErr != nil {
+			return domain.Campaign{}, actualErr
+		}
+		if expectedErr != nil {
+			return domain.Campaign{}, expectedErr
+		}
+		if !actualTime.Equal(expectedTime) {
+			return domain.Campaign{}, ErrCampaignVersionConflict
+		}
+		// Preserve the exact database representation in the SQL predicate,
+		// so a semantically equivalent client encoding does not spuriously
+		// fail the guarded write.
+		expectedUpdatedAt = actual
+	}
+	// Iter4124: keep the optimistic version strictly increasing even if the
+	// system clock moves backwards or two writes share the same timestamp.
+	// The version must never be reused after a successful mutation.
+	var currentVersion string
+	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id = ? AND lower(owner_address) = lower(?)`, campaign.ID, owner.Hex()).Scan(&currentVersion); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.Campaign{}, ErrNotFound
+		}
+		return domain.Campaign{}, err
+	}
+	if previous, err := parseTime(currentVersion); err != nil {
+		return domain.Campaign{}, err
+	} else if next, parseErr := parseTime(mutationAt); parseErr != nil {
+		return domain.Campaign{}, parseErr
+	} else if !next.After(previous) {
+		mutationAt = formatTime(previous.Add(time.Nanosecond))
+	}
+	// Iter4104: an identical owner update is a successful replay, not a new
+	// business mutation. Verify ownership and both token bindings inside this
+	// transaction before returning, so retries cannot bypass authority checks.
+	var unchanged int
+	err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns c
+		WHERE c.id = ? AND lower(c.owner_address) = lower(?)
+		AND c.name = ? AND c.token_id = ? AND c.scope = ?
+		AND c.budget_wei = ? AND c.enabled = ?
+		AND c.starts_at IS ? AND c.ends_at IS ?
+		AND EXISTS (SELECT 1 FROM faucet_tokens t WHERE t.id = c.token_id AND t.enabled = 1 AND lower(t.owner_address) = lower(?))
+		AND EXISTS (SELECT 1 FROM faucet_tokens t WHERE t.id = ? AND t.enabled = 1 AND lower(t.owner_address) = lower(?))
+		AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations r WHERE r.token_id = ? AND r.status = 'approved' AND r.reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations r WHERE r.token_id = c.token_id AND r.status = 'approved' AND r.reason IN ('verified_owner_onchain', 'verified_role_onchain'))))`,
+		campaign.ID, owner.Hex(), campaign.Name, campaign.TokenID, string(campaign.Scope), budget,
+		boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt),
+		owner.Hex(), campaign.TokenID, owner.Hex(), boolInt(campaign.Enabled), campaign.TokenID).Scan(&unchanged)
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	if unchanged == 1 {
+		persisted, lookupErr := scanCampaign(tx.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, campaign.ID))
+		if lookupErr != nil {
+			return domain.Campaign{}, lookupErr
+		}
+		if err := ctx.Err(); err != nil {
+			return domain.Campaign{}, err
+		}
+		if requestKey != "" {
+			encoded, err := json.Marshal(persisted)
+			if err != nil {
+				return domain.Campaign{}, err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)`, owner.Hex(), requestKey, requestHash, string(encoded), mutationAt); err != nil {
+				return domain.Campaign{}, err
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			return domain.Campaign{}, err
+		}
+		return persisted, nil
+	}
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, updated_at = ?
 		WHERE id = ? AND lower(owner_address) = lower(?)
 		AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND faucet_tokens.enabled = 1 AND lower(faucet_tokens.owner_address) = lower(?))
 		AND EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND lower(owner_address) = lower(?))
 		-- Iter1822: the schedule is validated at Go nanosecond precision before the write and before commit.
+		AND (? = '' OR updated_at = ?)
 		AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))))`,
-		campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), mutationAt, campaign.ID, owner.Hex(), owner.Hex(), campaign.TokenID, owner.Hex(), boolInt(campaign.Enabled), campaign.TokenID)
+		campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), mutationAt, campaign.ID, owner.Hex(), owner.Hex(), campaign.TokenID, owner.Hex(), expectedUpdatedAt, expectedUpdatedAt, boolInt(campaign.Enabled), campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -473,6 +938,15 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	if err != nil {
 		return domain.Campaign{}, err
 	}
+	if requestKey != "" {
+		encoded, err := json.Marshal(persisted)
+		if err != nil {
+			return domain.Campaign{}, err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)`, owner.Hex(), requestKey, requestHash, string(encoded), mutationAt); err != nil {
+			return domain.Campaign{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return domain.Campaign{}, err
 	}
@@ -482,6 +956,29 @@ func (s *Store) UpdateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 // CreateOwnerCampaignWithAudit binds token ownership to the INSERT itself and
 // commits the campaign and its audit record in a single SQLite transaction.
 func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.Address, campaign domain.Campaign, actor string) (domain.Campaign, error) {
+	return s.createOwnerCampaignWithAuditKey(ctx, owner, campaign, actor, "")
+}
+
+// CreateOwnerCampaignWithAuditKey persists creation, audit and replay result
+// atomically, allowing recovery after a committed response was lost.
+// canonicalCampaignRequestTime4170 treats equivalent timezone representations
+// of a schedule as the same idempotent request. A nil bound remains distinct.
+func canonicalCampaignRequestTime4170(bound *time.Time) string {
+	if bound == nil {
+		return ""
+	}
+	return bound.UTC().Format(time.RFC3339Nano)
+}
+
+func (s *Store) CreateOwnerCampaignWithAuditKey(ctx context.Context, owner common.Address, campaign domain.Campaign, actor, requestKey string) (domain.Campaign, error) {
+	requestKey = strings.TrimSpace(requestKey)
+	if requestKey == "" || len(requestKey) > 128 {
+		return domain.Campaign{}, errors.New("invalid campaign request key")
+	}
+	return s.createOwnerCampaignWithAuditKey(ctx, owner, campaign, actor, requestKey)
+}
+
+func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner common.Address, campaign domain.Campaign, actor, requestKey string) (domain.Campaign, error) {
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return domain.Campaign{}, err
 	}
@@ -492,15 +989,22 @@ func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	if owner == (common.Address{}) || campaign.ID == "" || campaign.Name == "" || campaign.TokenID == "" || actor == "" || !domain.IsValidCampaignScope(campaign.Scope) {
 		return domain.Campaign{}, domain.ErrNotFound
 	}
-	if err := validateOwnerCampaignSchedule985(campaign, time.Now()); err != nil {
-		return domain.Campaign{}, err
-	}
 	budget := ""
 	if campaign.BudgetWei != nil {
 		if campaign.BudgetWei.Sign() < 0 {
 			return domain.Campaign{}, errors.New("invalid campaign budget")
 		}
 		budget = campaign.BudgetWei.String()
+	}
+	// Hash the canonical requested fields, never server-generated timestamps.
+	var requestHash string
+	if requestKey != "" {
+		fingerprint, err := json.Marshal([]string{"campaign_create", owner.Hex(), campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, fmt.Sprint(campaign.Enabled), canonicalCampaignRequestTime4170(campaign.StartsAt), canonicalCampaignRequestTime4170(campaign.EndsAt), actor})
+		if err != nil {
+			return domain.Campaign{}, err
+		}
+		digest := sha256.Sum256(fingerprint)
+		requestHash = hex.EncodeToString(digest[:])
 	}
 	// Iter1400: owner-facing creation must never trust caller-supplied audit
 	// chronology. Persist server timestamps so a request cannot backdate or
@@ -515,6 +1019,44 @@ func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 		return domain.Campaign{}, err
 	}
 	defer tx.Rollback()
+	if requestKey != "" {
+		var oldHash, resultJSON string
+		err := tx.QueryRowContext(ctx, `SELECT request_hash, result_json FROM owner_campaign_request_results WHERE owner_address=? AND request_key=?`, owner.Hex(), requestKey).Scan(&oldHash, &resultJSON)
+		if err == nil {
+			// Re-check present ownership before revealing a historical result.
+			var authorized int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=? AND lower(c.owner_address)=lower(?) AND lower(t.owner_address)=lower(?)`, campaign.ID, owner.Hex(), owner.Hex()).Scan(&authorized); err != nil {
+				return domain.Campaign{}, err
+			}
+			if authorized != 1 {
+				return domain.Campaign{}, ErrNotFound
+			}
+			if oldHash != requestHash {
+				return domain.Campaign{}, ErrCampaignRequestKeyConflict
+			}
+			var persisted domain.Campaign
+			if err := json.Unmarshal([]byte(resultJSON), &persisted); err != nil {
+				return domain.Campaign{}, err
+			}
+			// Iter4175: a damaged replay ledger must never disclose a
+			// result belonging to another campaign or owner.
+			if persisted.ID != campaign.ID || persisted.OwnerAddress != owner || persisted.TokenID != campaign.TokenID {
+				return domain.Campaign{}, errors.New("invalid persisted campaign create result")
+			}
+			if err := ctx.Err(); err != nil {
+				return domain.Campaign{}, err
+			}
+			return persisted, tx.Commit()
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return domain.Campaign{}, err
+		}
+	}
+	// A committed keyed create must remain replayable after its schedule expires.
+	// Validate the schedule only when performing a fresh insertion.
+	if err := validateOwnerCampaignSchedule985(campaign, time.Now()); err != nil {
+		return domain.Campaign{}, err
+	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO campaigns (id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at)
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 		WHERE EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND lower(owner_address) = lower(?))
@@ -543,6 +1085,18 @@ func (s *Store) CreateOwnerCampaignWithAudit(ctx context.Context, owner common.A
 	}
 	persisted, err := scanCampaign(tx.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, campaign.ID))
 	if err != nil {
+		return domain.Campaign{}, err
+	}
+	if requestKey != "" {
+		encoded, err := json.Marshal(persisted)
+		if err != nil {
+			return domain.Campaign{}, err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)`, owner.Hex(), requestKey, requestHash, string(encoded), formatTime(now)); err != nil {
+			return domain.Campaign{}, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
 		return domain.Campaign{}, err
 	}
 	if err := tx.Commit(); err != nil {

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -11,14 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/accounts"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // A token transfer must not silently transfer ownership of campaigns created
@@ -126,6 +128,44 @@ func TestOwnerCampaign3966TransferDoesNotHijackHistoricalCampaign(t *testing.T) 
 	if len(oldList) != 0 || len(newList) != 1 || newList[0].ID != "campaign3966-new" {
 		t.Fatalf("historical owner isolation lost: old=%+v new=%+v", oldList, newList)
 	}
+	// Historical visibility uses the existing authenticated administrative route.
+	deps := testAdminDeps()
+	deps.AdminService = svc
+	handler := NewHandler(deps)
+	for _, credential := range []string{"", "Bearer wrong-token", "Bearer " + testAdminToken} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/campaigns", nil)
+		req.Header.Set("Authorization", credential)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if credential != "Bearer "+testAdminToken {
+			if rec.Code != http.StatusUnauthorized || strings.Contains(rec.Body.String(), "campaign3966-old") {
+				t.Fatalf("history leaked: %d %s", rec.Code, rec.Body.String())
+			}
+			continue
+		}
+		var result struct {
+			Campaigns []domain.Campaign `json:"campaigns"`
+		}
+		if rec.Code != http.StatusOK {
+			t.Fatalf("admin history: %d %s", rec.Code, rec.Body.String())
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Campaigns) != 2 {
+			t.Fatalf("history count: %d", len(result.Campaigns))
+		}
+		found := false
+		for _, c := range result.Campaigns {
+			if c.ID == "campaign3966-old" {
+				found = c.OwnerAddress == oldOwner && c.TokenID == "token3966" && c.Name == "original"
+			}
+		}
+		if !found {
+			t.Fatal("historical attribution missing")
+		}
+	}
+
 	if err := raw.QueryRowContext(ctx, "SELECT COUNT(*) FROM admin_audit_logs WHERE target=? AND action='campaign_create'", "campaign3966-new").Scan(&count); err != nil {
 		t.Fatal(err)
 	}

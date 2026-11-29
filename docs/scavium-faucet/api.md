@@ -419,7 +419,7 @@ Wrong or missing token returns `401`. Empty configured token returns `503`.
 
 The following endpoints are protected by the existing admin bearer-token middleware and use the same JSON error envelope as the rest of the admin plane.
 
-- `GET /api/v1/admin/campaigns` lists durable campaigns. Query parameters: `limit` (bounded to 500) and `offset`.
+- `GET /api/v1/admin/campaigns` lists durable campaigns. Query parameters: `limit` (bounded to 500) and `offset`. This authenticated administrative listing includes historical campaigns even after token ownership changes; it preserves the recorded campaign owner and does not transfer ownership or mutate campaign state. Wallet listings require both recorded campaign ownership and current token ownership (disabled tokens remain readable); Wallet updates require active source and destination tokens, and Wallet disable requires an active source token and an enabled campaign. The administrative bearer credential is privileged, not a separate read-only role.
 - `POST /api/v1/admin/campaigns` creates a campaign with `id`, `name`, `scope` (`public`, `invite`, or `allowlist`), optional `token_id`, optional `budget_wei`, optional RFC3339 `starts_at` / `ends_at`, and `enabled`.
 - `PUT /api/v1/admin/campaigns/{id}` updates the same mutable campaign fields and preserves historical claim attribution. The path id must match an optional body `id` when one is supplied.
 - `POST /api/v1/admin/campaigns/{id}/disable` disables a campaign without deleting historical attribution.
@@ -855,7 +855,7 @@ Both accept **POST without a JSON body**. No caller-controlled RPC endpoint, aut
 - `POST /api/v1/wallet/tokens/register` submits a pending token registration. It requires `owner_address`, token metadata, `wallet_challenge_id`, and `wallet_signature` from the existing Phase 30 challenge flow. Existing config-backed or dynamic token IDs are rejected before challenge consumption.
 - `GET /api/v1/wallet/campaigns?owner_address=0x...&wallet_challenge_id=...&wallet_signature=...` lists owner-scoped campaigns after consuming wallet proof for the requested owner. Optional `limit` and nonnegative `offset` paginate after owner filtering; invalid or duplicate pagination values are rejected before consuming the single-use proof; `limit` must be 1–500 (default 100).
 - `POST /api/v1/wallet/campaigns` creates an owner-scoped campaign and requires wallet proof. The requested `token_id` must belong to the signing owner through an enabled dynamic token record.
-- `PUT /api/v1/wallet/campaigns/{id}` updates an owner-scoped campaign and requires wallet proof plus ownership of the campaign and target token.
-- `POST /api/v1/wallet/campaigns/{id}/disable` disables an owner-scoped campaign and requires wallet proof plus ownership of the campaign.
+- `PUT /api/v1/wallet/campaigns/{id}` updates an owner-scoped campaign and requires wallet proof, recorded campaign ownership, and current ownership of both the enabled source token and enabled destination token.
+- `POST /api/v1/wallet/campaigns/{id}/disable` disables an owner-scoped campaign and requires wallet proof, recorded campaign ownership, and current ownership of the enabled source token; repeated disable is rejected.
 
 Browser wallets must satisfy the configured wallet origin policy. Desktop/mobile clients without an `Origin` header continue to work with Phase 30 semantics. Owner campaign list/create/update/disable operations intentionally consume a challenge, so clients must request a fresh challenge for each operation.

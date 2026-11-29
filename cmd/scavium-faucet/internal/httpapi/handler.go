@@ -23,6 +23,7 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/iputil"
 	"scavium-netgen/cmd/scavium-faucet/internal/observability"
 	"scavium-netgen/cmd/scavium-faucet/internal/ready"
+	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 	"scavium-netgen/cmd/scavium-faucet/internal/version"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -1022,6 +1023,59 @@ func handleAdminDashboard(svc admin.AdminService) http.HandlerFunc {
 // changing the existing claim-specific admin endpoints.
 //   - POST /api/v1/admin/queue/retry  {"id":"<claim_id>"}
 //   - POST /api/v1/admin/queue/cancel {"id":"<claim_id>"}
+//
+// claimControlKey4247 validates the optional key without treating a valid key
+// as evidence of durable support. The adapter is checked at mutation time.
+// validAdminIdempotencyKey4270 rejects ambiguous comma-separated values and
+// non-printable or non-ASCII bytes before a key reaches any durable ledger.
+// A single ASCII visible-token key remains compatible with existing clients.
+func validAdminIdempotencyKey4270(raw string) bool {
+	key := raw
+	if key == "" || len(key) > 128 || key != strings.TrimSpace(key) {
+		return false
+	}
+	for i := 0; i < len(key); i++ {
+		if key[i] < 0x21 || key[i] > 0x7e || key[i] == ',' {
+			return false
+		}
+	}
+	return true
+}
+
+func claimControlKey4247(w http.ResponseWriter, r *http.Request) (string, bool, bool) {
+	values, present := r.Header[http.CanonicalHeaderKey(idempotencyKeyHeader)]
+	if !present {
+		return "", false, true
+	}
+	if len(values) != 1 || !validAdminIdempotencyKey4270(values[0]) {
+		WriteError(w, r, http.StatusBadRequest, "invalid_request_key", "invalid idempotency key", nil)
+		return "", true, false
+	}
+	return strings.TrimSpace(values[0]), true, true
+}
+
+func runClaimControlKey4247(svc admin.AdminService, ctx context.Context, retry bool, id, actor, key string) error {
+	adapter, ok := svc.(interface {
+		ClaimControlWithAuditKey(context.Context, bool, string, string, string) error
+	})
+	if !ok {
+		return admin.ErrAtomicAuditRequired
+	}
+	return adapter.ClaimControlWithAuditKey(ctx, retry, id, actor, key)
+}
+
+func writeClaimControlKeyError4247(w http.ResponseWriter, r *http.Request, err error) bool {
+	switch {
+	case errors.Is(err, sqlite.ErrClaimControlRequestKeyConflict), errors.Is(err, sqlite.ErrClaimControlReplayStateConflict), errors.Is(err, sqlite.ErrClaimControlNotEligible):
+		WriteError(w, r, http.StatusConflict, "queue_idempotency_conflict", "claim control request conflicts with persisted result or current state", nil)
+	case errors.Is(err, admin.ErrAtomicAuditRequired):
+		WriteError(w, r, http.StatusServiceUnavailable, "queue_idempotency_unavailable", "durable queue idempotency unavailable", nil)
+	default:
+		return false
+	}
+	return true
+}
+
 func handleAdminQueueDispatch(svc admin.AdminService, logger *observability.Logger, trustedProxy, prefix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Preserve empty path segments: //retry is not the retry resource.
@@ -1036,6 +1090,11 @@ func handleAdminQueueDispatch(svc admin.AdminService, logger *observability.Logg
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+			return
+		}
+
+		key, keyed, valid := claimControlKey4247(w, r)
+		if !valid {
 			return
 		}
 
@@ -1057,14 +1116,32 @@ func handleAdminQueueDispatch(svc admin.AdminService, logger *observability.Logg
 		actor := actorFromRequest(r, trustedProxy)
 		switch action {
 		case "retry":
-			if err := svc.RetryClaim(r.Context(), body.ID, actor); err != nil {
+			var err error
+			if keyed {
+				err = runClaimControlKey4247(svc, r.Context(), true, body.ID, actor, key)
+			} else {
+				err = svc.RetryClaim(r.Context(), body.ID, actor)
+			}
+			if err != nil {
+				if keyed && writeClaimControlKeyError4247(w, r, err) {
+					return
+				}
 				handleAdminServiceError(w, r, err)
 				return
 			}
 			logAdminAudit(logger, r, "queue_retry", actor, body.ID, map[string]any{"result": "success"})
 			WriteJSON(w, http.StatusOK, map[string]string{"status": "retried", "id": body.ID})
 		case "cancel":
-			if err := svc.CancelClaim(r.Context(), body.ID, actor); err != nil {
+			var err error
+			if keyed {
+				err = runClaimControlKey4247(svc, r.Context(), false, body.ID, actor, key)
+			} else {
+				err = svc.CancelClaim(r.Context(), body.ID, actor)
+			}
+			if err != nil {
+				if keyed && writeClaimControlKeyError4247(w, r, err) {
+					return
+				}
 				handleAdminServiceError(w, r, err)
 				return
 			}
@@ -1143,17 +1220,39 @@ func handleAdminClaimDispatch(svc admin.AdminService, logger *observability.Logg
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
 			return
 		}
+		key, keyed, valid := claimControlKey4247(w, r)
+		if !valid {
+			return
+		}
 		actor := actorFromRequest(r, trustedProxy)
 		switch action {
 		case "retry":
-			if err := svc.RetryClaim(r.Context(), id, actor); err != nil {
+			var err error
+			if keyed {
+				err = runClaimControlKey4247(svc, r.Context(), true, id, actor, key)
+			} else {
+				err = svc.RetryClaim(r.Context(), id, actor)
+			}
+			if err != nil {
+				if keyed && writeClaimControlKeyError4247(w, r, err) {
+					return
+				}
 				handleAdminServiceError(w, r, err)
 				return
 			}
 			logAdminAudit(logger, r, "claim_retry", actor, id, map[string]any{"result": "success"})
 			WriteJSON(w, http.StatusOK, map[string]string{"status": "retried"})
 		case "cancel":
-			if err := svc.CancelClaim(r.Context(), id, actor); err != nil {
+			var err error
+			if keyed {
+				err = runClaimControlKey4247(svc, r.Context(), false, id, actor, key)
+			} else {
+				err = svc.CancelClaim(r.Context(), id, actor)
+			}
+			if err != nil {
+				if keyed && writeClaimControlKeyError4247(w, r, err) {
+					return
+				}
 				handleAdminServiceError(w, r, err)
 				return
 			}
@@ -1163,6 +1262,21 @@ func handleAdminClaimDispatch(svc admin.AdminService, logger *observability.Logg
 			handleNotFound(w, r)
 		}
 	}
+}
+
+// rejectUnpersistedAdminKey4254 prevents clients from assuming post-commit
+// replay safety for admin mutations which do not yet persist request results.
+// A missing header retains the legacy non-idempotent behavior.
+func rejectUnpersistedAdminKey4254(w http.ResponseWriter, r *http.Request) bool {
+	_, present, valid := claimControlKey4247(w, r)
+	if !valid {
+		return true
+	}
+	if !present {
+		return false
+	}
+	WriteError(w, r, http.StatusServiceUnavailable, "admin_idempotency_unavailable", "durable idempotency is not available for this admin mutation", nil)
+	return true
 }
 
 func handleAdminSetMode(svc admin.AdminService, logger *observability.Logger, trustedProxy string) http.HandlerFunc {
@@ -1187,7 +1301,40 @@ func handleAdminSetMode(svc admin.AdminService, logger *observability.Logger, tr
 			return
 		}
 		actor := actorFromRequest(r, trustedProxy)
-		if err := svc.SetMode(r.Context(), body.Mode, actor); err != nil {
+		key, present, valid := claimControlKey4247(w, r)
+		if !valid {
+			return
+		}
+		var setErr error
+		if present {
+			if durable, ok := svc.(interface {
+				SetModeWithAuditKey(context.Context, string, string, string) error
+			}); ok {
+				setErr = durable.SetModeWithAuditKey(r.Context(), body.Mode, actor, key)
+			} else {
+				WriteError(w, r, http.StatusServiceUnavailable, "admin_idempotency_unavailable", "durable idempotency is not available for this admin mutation", nil)
+				return
+			}
+		} else {
+			setErr = svc.SetMode(r.Context(), body.Mode, actor)
+		}
+		if err := setErr; err != nil {
+			if errors.Is(err, admin.ErrAtomicAuditRequired) {
+				WriteError(w, r, http.StatusServiceUnavailable, "admin_idempotency_unavailable", "durable idempotency is not available for this admin mutation", nil)
+				return
+			}
+			if errors.Is(err, admin.ErrModeReconciliationRequired) {
+				WriteError(w, r, http.StatusServiceUnavailable, "mode_reconciliation_required", "mode result may be committed; retry with the same idempotency key after service recovery", nil)
+				return
+			}
+			if errors.Is(err, admin.ErrModeRequestConflict) {
+				WriteError(w, r, http.StatusConflict, "mode_request_conflict", "idempotency key conflicts with an existing or superseded mode transition", nil)
+				return
+			}
+			if errors.Is(err, admin.ErrModeConflict) {
+				WriteError(w, r, http.StatusConflict, "mode_conflict", "faucet mode changed concurrently; refresh and retry", nil)
+				return
+			}
 			if errors.Is(err, admin.ErrInvalidMode) {
 				WriteError(w, r, http.StatusBadRequest, "invalid_mode", "mode must be active, paused, or maintenance", nil)
 				return
@@ -1211,6 +1358,10 @@ func handleAdminPolicy(svc admin.AdminService, logger *observability.Logger, tru
 			}
 			WriteJSON(w, http.StatusOK, policy)
 		case http.MethodPut:
+			key, keyed, valid := claimControlKey4247(w, r)
+			if !valid {
+				return
+			}
 			if !requireJSONContentType(w, r) {
 				return
 			}
@@ -1220,7 +1371,23 @@ func handleAdminPolicy(svc admin.AdminService, logger *observability.Logger, tru
 				return
 			}
 			actor := actorFromRequest(r, trustedProxy)
-			policy, err := svc.SetRuntimePolicy(r.Context(), body, actor)
+			var policy admin.RuntimePolicyResponse
+			var err error
+			if keyed {
+				adapter, ok := svc.(interface {
+					RuntimePolicyWithAuditKey(context.Context, bool, admin.SetRuntimePolicyRequest, string, string) (admin.RuntimePolicyResponse, error)
+				})
+				if !ok {
+					WriteError(w, r, http.StatusServiceUnavailable, "admin_idempotency_unavailable", "durable policy idempotency unavailable", nil)
+					return
+				}
+				policy, err = adapter.RuntimePolicyWithAuditKey(r.Context(), false, body, actor, key)
+			} else {
+				policy, err = svc.SetRuntimePolicy(r.Context(), body, actor)
+			}
+			if keyed && writePolicyKeyError4260(w, r, err) {
+				return
+			}
 			if err != nil {
 				if errors.Is(err, admin.ErrInvalidRuntimePolicy) {
 					WriteError(w, r, http.StatusBadRequest, "invalid_runtime_policy", "runtime policy values must be non-negative integers", nil)
@@ -1232,8 +1399,28 @@ func handleAdminPolicy(svc admin.AdminService, logger *observability.Logger, tru
 			logAdminAudit(logger, r, "set_runtime_policy", actor, "policy", map[string]any{"result": "success"})
 			WriteJSON(w, http.StatusOK, policy)
 		case http.MethodDelete:
+			key, keyed, valid := claimControlKey4247(w, r)
+			if !valid {
+				return
+			}
 			actor := actorFromRequest(r, trustedProxy)
-			if err := svc.ClearRuntimePolicy(r.Context(), actor); err != nil {
+			var err error
+			if keyed {
+				adapter, ok := svc.(interface {
+					RuntimePolicyWithAuditKey(context.Context, bool, admin.SetRuntimePolicyRequest, string, string) (admin.RuntimePolicyResponse, error)
+				})
+				if !ok {
+					WriteError(w, r, http.StatusServiceUnavailable, "admin_idempotency_unavailable", "durable policy idempotency unavailable", nil)
+					return
+				}
+				_, err = adapter.RuntimePolicyWithAuditKey(r.Context(), true, admin.SetRuntimePolicyRequest{}, actor, key)
+			} else {
+				err = svc.ClearRuntimePolicy(r.Context(), actor)
+			}
+			if keyed && writePolicyKeyError4260(w, r, err) {
+				return
+			}
+			if err != nil {
 				WriteError(w, r, http.StatusInternalServerError, "runtime_policy_clear_failed", "runtime policy clear failed", nil)
 				return
 			}
@@ -1244,6 +1431,28 @@ func handleAdminPolicy(svc admin.AdminService, logger *observability.Logger, tru
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
 		}
 	}
+}
+
+func keyedBlocklistMutation(ctx context.Context, svc admin.AdminService, add bool, kt abuse.KeyType, value, reason, actor, key string) error {
+	adapter, ok := svc.(interface {
+		BlocklistWithAuditKey(context.Context, bool, abuse.KeyType, string, string, string, string) error
+	})
+	if !ok {
+		return admin.ErrAtomicAuditRequired
+	}
+	return adapter.BlocklistWithAuditKey(ctx, add, kt, value, reason, actor, key)
+}
+
+func writeBlocklistKeyError(w http.ResponseWriter, r *http.Request, err error) bool {
+	switch {
+	case errors.Is(err, sqlite.ErrBlocklistRequestKeyConflict), errors.Is(err, sqlite.ErrBlocklistReplayStateConflict):
+		WriteError(w, r, http.StatusConflict, "blocklist_idempotency_conflict", "blocklist request conflicts with persisted result or current state", nil)
+	case errors.Is(err, admin.ErrAtomicAuditRequired):
+		WriteError(w, r, http.StatusServiceUnavailable, "blocklist_idempotency_unavailable", "durable blocklist idempotency unavailable", nil)
+	default:
+		return false
+	}
+	return true
 }
 
 func handleAdminBlocklist(svc admin.AdminService, logger *observability.Logger, trustedProxy string) http.HandlerFunc {
@@ -1258,6 +1467,10 @@ func handleAdminBlocklist(svc admin.AdminService, logger *observability.Logger, 
 			WriteJSON(w, http.StatusOK, map[string]any{"entries": entries})
 
 		case http.MethodPost:
+			requestKey, keyed, validKey := claimControlKey4247(w, r)
+			if !validKey {
+				return
+			}
 			if !requireJSONContentType(w, r) {
 				return
 			}
@@ -1277,7 +1490,16 @@ func handleAdminBlocklist(svc admin.AdminService, logger *observability.Logger, 
 				return
 			}
 			actor := actorFromRequest(r, trustedProxy)
-			if err := svc.BlocklistAdd(r.Context(), kt, body.Value, body.Reason, actor); err != nil {
+			var err error
+			if keyed {
+				err = keyedBlocklistMutation(r.Context(), svc, true, kt, body.Value, body.Reason, actor, requestKey)
+			} else {
+				err = svc.BlocklistAdd(r.Context(), kt, body.Value, body.Reason, actor)
+			}
+			if err != nil {
+				if writeBlocklistKeyError(w, r, err) {
+					return
+				}
 				WriteError(w, r, http.StatusInternalServerError, "blocklist_add_failed", "blocklist add failed", nil)
 				return
 			}
@@ -1285,6 +1507,10 @@ func handleAdminBlocklist(svc admin.AdminService, logger *observability.Logger, 
 			WriteJSON(w, http.StatusCreated, map[string]string{"status": "blocked"})
 
 		case http.MethodDelete:
+			requestKey, keyed, validKey := claimControlKey4247(w, r)
+			if !validKey {
+				return
+			}
 			// Accept key_type and value as query parameters for DELETE.
 			kt := r.URL.Query().Get("key_type")
 			value := r.URL.Query().Get("value")
@@ -1298,7 +1524,16 @@ func handleAdminBlocklist(svc admin.AdminService, logger *observability.Logger, 
 				return
 			}
 			actor := actorFromRequest(r, trustedProxy)
-			if err := svc.BlocklistRemove(r.Context(), keyType, value, actor); err != nil {
+			var err error
+			if keyed {
+				err = keyedBlocklistMutation(r.Context(), svc, false, keyType, value, "", actor, requestKey)
+			} else {
+				err = svc.BlocklistRemove(r.Context(), keyType, value, actor)
+			}
+			if err != nil {
+				if writeBlocklistKeyError(w, r, err) {
+					return
+				}
 				WriteError(w, r, http.StatusInternalServerError, "blocklist_remove_failed", "blocklist remove failed", nil)
 				return
 			}
@@ -1385,6 +1620,18 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 				WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
 				return
 			}
+			key, keyed, valid := claimControlKey4247(w, r)
+			if !valid {
+				return
+			}
+			if keyed {
+				if _, ok := svc.(interface {
+					UpdateCampaignKey4402(context.Context, string, admin.CampaignRequest, string, string) (domain.Campaign, error)
+				}); !ok {
+					WriteError(w, r, http.StatusServiceUnavailable, "campaign_idempotency_unavailable", "durable campaign update idempotency unavailable", nil)
+					return
+				}
+			}
 			if !requireJSONContentType(w, r) {
 				return
 			}
@@ -1394,8 +1641,29 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 				return
 			}
 			actor := actorFromRequest(r, trustedProxy)
-			campaign, err := svc.UpdateCampaign(r.Context(), parts[0], body, actor)
+			var campaign domain.Campaign
+			var err error
+			if keyed {
+				adapter, ok := svc.(interface {
+					UpdateCampaignKey4402(context.Context, string, admin.CampaignRequest, string, string) (domain.Campaign, error)
+				})
+				if !ok {
+					WriteError(w, r, http.StatusServiceUnavailable, "campaign_idempotency_unavailable", "durable campaign update idempotency unavailable", nil)
+					return
+				}
+				campaign, err = adapter.UpdateCampaignKey4402(r.Context(), parts[0], body, actor, key)
+			} else {
+				campaign, err = svc.UpdateCampaign(r.Context(), parts[0], body, actor)
+			}
 			if err != nil {
+				if errors.Is(err, sqlite.ErrCampaignMutationKeyConflict4399) {
+					WriteError(w, r, http.StatusConflict, "campaign_idempotency_conflict", "campaign update key conflict", nil)
+					return
+				}
+				if keyed && err != nil && !errors.Is(err, admin.ErrNotFound) && !errors.Is(err, admin.ErrInvalidCampaign) {
+					WriteError(w, r, http.StatusServiceUnavailable, "campaign_update_uncertain", "retry campaign update with same key", nil)
+					return
+				}
 				if errors.Is(err, admin.ErrNotFound) {
 					WriteError(w, r, http.StatusNotFound, "campaign_not_found", "campaign not found", nil)
 					return
@@ -1415,6 +1683,30 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 			if r.Method != http.MethodPost {
 				w.Header().Set("Allow", http.MethodPost)
 				WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+				return
+			}
+			key, keyed, valid := claimControlKey4247(w, r)
+			if !valid {
+				return
+			}
+			if keyed {
+				adapter, ok := svc.(interface {
+					EnableVerifiedCampaignKey4331(context.Context, string, string, string) error
+				})
+				if !ok {
+					WriteError(w, r, http.StatusServiceUnavailable, "admin_idempotency_unavailable", "durable verified activation unavailable", nil)
+					return
+				}
+				actor := actorFromRequest(r, trustedProxy)
+				if err := adapter.EnableVerifiedCampaignKey4331(r.Context(), parts[0], actor, key); err != nil {
+					if errors.Is(err, sqlite.ErrVerifiedActivationKeyConflict4330) {
+						WriteError(w, r, http.StatusConflict, "admin_idempotency_key_conflict", "activation key conflict", nil)
+					} else {
+						WriteError(w, r, http.StatusServiceUnavailable, "verified_activation_retry_required", "retry with the same idempotency key", nil)
+					}
+					return
+				}
+				WriteJSON(w, http.StatusOK, map[string]string{"status": "enabled", "id": parts[0]})
 				return
 			}
 			activation, ok := svc.(admin.AuthorityActivationService)
@@ -1438,6 +1730,30 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+			return
+		}
+		key, keyed, valid := claimControlKey4247(w, r)
+		if !valid {
+			return
+		}
+		if keyed {
+			adapter, ok := svc.(interface {
+				DisableCampaignKey4399(context.Context, string, string, string) error
+			})
+			if !ok {
+				WriteError(w, r, http.StatusServiceUnavailable, "campaign_idempotency_unavailable", "durable campaign disable idempotency unavailable", nil)
+				return
+			}
+			actor := actorFromRequest(r, trustedProxy)
+			if err := adapter.DisableCampaignKey4399(r.Context(), parts[0], actor, key); err != nil {
+				if errors.Is(err, sqlite.ErrCampaignMutationKeyConflict4399) {
+					WriteError(w, r, http.StatusConflict, "admin_idempotency_key_conflict", "campaign disable key conflict", nil)
+				} else {
+					WriteError(w, r, http.StatusServiceUnavailable, "campaign_disable_retry_required", "retry with the same idempotency key", nil)
+				}
+				return
+			}
+			WriteJSON(w, http.StatusOK, map[string]string{"status": "disabled", "id": parts[0]})
 			return
 		}
 		actor := actorFromRequest(r, trustedProxy)
@@ -1465,6 +1781,10 @@ func handleAdminInvitations(svc admin.AdminService, logger *observability.Logger
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
 			return
 		}
+		requestKey, keyedRequest, validKey := claimControlKey4247(w, r)
+		if !validKey {
+			return
+		}
 		if !requireJSONContentType(w, r) {
 			return
 		}
@@ -1474,8 +1794,33 @@ func handleAdminInvitations(svc admin.AdminService, logger *observability.Logger
 			return
 		}
 		actor := actorFromRequest(r, trustedProxy)
-		code, err := svc.CreateInvitationCode(r.Context(), body, actor)
+		var code domain.InvitationCode
+		var err error
+		if keyedRequest {
+			keyed, ok := svc.(interface {
+				CreateInvitationCodeWithKey(context.Context, admin.InvitationCodeRequest, string, string) (domain.InvitationCode, error)
+			})
+			if !ok {
+				WriteError(w, r, http.StatusServiceUnavailable, "invitation_idempotency_unavailable", "durable invitation idempotency unavailable", nil)
+				return
+			}
+			code, err = keyed.CreateInvitationCodeWithKey(r.Context(), body, actor, requestKey)
+		} else {
+			code, err = svc.CreateInvitationCode(r.Context(), body, actor)
+		}
 		if err != nil {
+			if errors.Is(err, sqlite.ErrAdminInvitationRequestKeyConflict) {
+				WriteError(w, r, http.StatusConflict, "invitation_request_key_conflict", "invitation request key conflict", nil)
+				return
+			}
+			if errors.Is(err, sqlite.ErrAdminInvitationReplayStateConflict) {
+				WriteError(w, r, http.StatusConflict, "invitation_replay_state_conflict", "invitation replay state conflict", nil)
+				return
+			}
+			if errors.Is(err, admin.ErrAtomicAuditRequired) {
+				WriteError(w, r, http.StatusServiceUnavailable, "invitation_idempotency_unavailable", "durable invitation idempotency unavailable", nil)
+				return
+			}
 			if errors.Is(err, admin.ErrInvalidCampaign) {
 				WriteError(w, r, http.StatusBadRequest, "invalid_invitation", "invalid invitation", nil)
 				return
@@ -1495,6 +1840,10 @@ func handleAdminAllowlist(svc admin.AdminService, logger *observability.Logger, 
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
 			return
 		}
+		requestKey, keyedRequest, validKey := claimControlKey4247(w, r)
+		if !validKey {
+			return
+		}
 		if !requireJSONContentType(w, r) {
 			return
 		}
@@ -1504,7 +1853,28 @@ func handleAdminAllowlist(svc admin.AdminService, logger *observability.Logger, 
 			return
 		}
 		actor := actorFromRequest(r, trustedProxy)
-		if err := svc.AddAllowlistEntry(r.Context(), body, actor); err != nil {
+		var err error
+		if keyedRequest {
+			keyed, ok := svc.(interface {
+				AddAllowlistEntryWithKey(context.Context, admin.AllowlistAddRequest, string, string) error
+			})
+			if !ok {
+				WriteError(w, r, http.StatusServiceUnavailable, "allowlist_idempotency_unavailable", "durable allowlist idempotency unavailable", nil)
+				return
+			}
+			err = keyed.AddAllowlistEntryWithKey(r.Context(), body, actor, requestKey)
+		} else {
+			err = svc.AddAllowlistEntry(r.Context(), body, actor)
+		}
+		if err != nil {
+			if errors.Is(err, sqlite.ErrAllowlistRequestKeyConflict) || errors.Is(err, sqlite.ErrAllowlistReplayStateConflict) {
+				WriteError(w, r, http.StatusConflict, "allowlist_request_conflict", "allowlist idempotency conflict", nil)
+				return
+			}
+			if errors.Is(err, admin.ErrAtomicAuditRequired) {
+				WriteError(w, r, http.StatusServiceUnavailable, "allowlist_idempotency_unavailable", "durable allowlist idempotency unavailable", nil)
+				return
+			}
 			if errors.Is(err, admin.ErrInvalidCampaign) {
 				WriteError(w, r, http.StatusBadRequest, "invalid_allowlist_entry", "invalid allowlist entry", nil)
 				return
@@ -1691,6 +2061,10 @@ func handleAdminTokens(svc admin.AdminService, logger *observability.Logger, tru
 			}
 			WriteJSON(w, http.StatusOK, map[string]any{"tokens": tokens})
 		case http.MethodPost:
+			keyedValue, keyPresent, validKey := claimControlKey4247(w, r)
+			if !validKey {
+				return
+			}
 			if !requireJSONContentType(w, r) {
 				return
 			}
@@ -1700,8 +2074,33 @@ func handleAdminTokens(svc admin.AdminService, logger *observability.Logger, tru
 				return
 			}
 			actor := actorFromRequest(r, trustedProxy)
-			token, err := tokenSvc.CreateToken(r.Context(), body, actor)
+			var token domain.FaucetTokenCatalogEntry
+			var err error
+			if keyPresent {
+				keyed, ok := tokenSvc.(interface {
+					CreateTokenWithKey(context.Context, admin.TokenRequest, string, string) (domain.FaucetTokenCatalogEntry, error)
+				})
+				if !ok {
+					WriteError(w, r, http.StatusServiceUnavailable, "token_create_idempotency_unavailable", "durable token creation idempotency unavailable", nil)
+					return
+				}
+				token, err = keyed.CreateTokenWithKey(r.Context(), body, actor, keyedValue)
+			} else {
+				token, err = tokenSvc.CreateToken(r.Context(), body, actor)
+			}
 			if err != nil {
+				if errors.Is(err, sqlite.ErrAdminTokenRequestKeyConflict) {
+					WriteError(w, r, http.StatusConflict, "token_request_key_conflict", "token request key conflict", nil)
+					return
+				}
+				if errors.Is(err, sqlite.ErrAdminTokenReplayStateConflict) {
+					WriteError(w, r, http.StatusConflict, "token_replay_state_conflict", "token replay state conflict", nil)
+					return
+				}
+				if errors.Is(err, admin.ErrAtomicAuditRequired) {
+					WriteError(w, r, http.StatusServiceUnavailable, "token_create_idempotency_unavailable", "durable token creation idempotency unavailable", nil)
+					return
+				}
 				WriteError(w, r, http.StatusBadRequest, "token_create_failed", "token create failed", nil)
 				return
 			}
@@ -1722,6 +2121,30 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 			if r.Method != http.MethodPost {
 				w.Header().Set("Allow", http.MethodPost)
 				WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+				return
+			}
+			key, keyed, valid := claimControlKey4247(w, r)
+			if !valid {
+				return
+			}
+			if keyed {
+				adapter, ok := svc.(interface {
+					EnableVerifiedTokenKey4331(context.Context, string, string, string) error
+				})
+				if !ok {
+					WriteError(w, r, http.StatusServiceUnavailable, "admin_idempotency_unavailable", "durable verified activation unavailable", nil)
+					return
+				}
+				actor := actorFromRequest(r, trustedProxy)
+				if err := adapter.EnableVerifiedTokenKey4331(r.Context(), parts[0], actor, key); err != nil {
+					if errors.Is(err, sqlite.ErrVerifiedActivationKeyConflict4330) {
+						WriteError(w, r, http.StatusConflict, "admin_idempotency_key_conflict", "activation key conflict", nil)
+					} else {
+						WriteError(w, r, http.StatusServiceUnavailable, "verified_activation_retry_required", "retry with the same idempotency key", nil)
+					}
+					return
+				}
+				WriteJSON(w, http.StatusOK, map[string]string{"status": "enabled", "id": parts[0]})
 				return
 			}
 			activation, ok := svc.(admin.AuthorityActivationService)
@@ -1761,6 +2184,10 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 			return
 		}
 		if len(parts) == 1 && parts[0] != "" && r.Method == http.MethodPut {
+			keyedValue, keyPresent, validKey := claimControlKey4247(w, r)
+			if !validKey {
+				return
+			}
 			if !requireJSONContentType(w, r) {
 				return
 			}
@@ -1770,8 +2197,25 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 				return
 			}
 			actor := actorFromRequest(r, trustedProxy)
-			token, err := tokenSvc.UpdateToken(r.Context(), parts[0], body, actor)
+			var token domain.FaucetTokenCatalogEntry
+			var err error
+			if keyPresent {
+				keyed, ok := tokenSvc.(interface {
+					UpdateTokenKey(context.Context, string, admin.TokenRequest, string, string) (domain.FaucetTokenCatalogEntry, error)
+				})
+				if !ok {
+					WriteError(w, r, http.StatusServiceUnavailable, "token_update_idempotency_unavailable", "durable token update idempotency unavailable", nil)
+					return
+				}
+				token, err = keyed.UpdateTokenKey(r.Context(), parts[0], body, actor, keyedValue)
+			} else {
+				token, err = tokenSvc.UpdateToken(r.Context(), parts[0], body, actor)
+			}
 			if err != nil {
+				if errors.Is(err, sqlite.ErrAdminTokenRequestKeyConflict) || errors.Is(err, sqlite.ErrAdminTokenReplayStateConflict) {
+					WriteError(w, r, http.StatusConflict, "token_request_key_conflict", "token request replay conflict", nil)
+					return
+				}
 				WriteError(w, r, http.StatusBadRequest, "token_update_failed", "token update failed", nil)
 				return
 			}
@@ -1781,7 +2225,32 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 		}
 		if len(parts) == 2 && parts[1] == "disable" && r.Method == http.MethodPost {
 			actor := actorFromRequest(r, trustedProxy)
-			if err := tokenSvc.DisableToken(r.Context(), parts[0], actor); err != nil {
+			requestKey, keyPresent, validKey := claimControlKey4247(w, r)
+			if !validKey {
+				return
+			}
+			var err error
+			if keyPresent {
+				keyed, ok := tokenSvc.(interface {
+					DisableTokenKey(context.Context, string, string, string) error
+				})
+				if !ok {
+					WriteError(w, r, http.StatusServiceUnavailable, "token_idempotency_unavailable", "durable token idempotency unavailable", nil)
+					return
+				}
+				err = keyed.DisableTokenKey(r.Context(), parts[0], actor, requestKey)
+			} else {
+				err = tokenSvc.DisableToken(r.Context(), parts[0], actor)
+			}
+			if err != nil {
+				if errors.Is(err, sqlite.ErrAdminTokenReplayStateConflict) {
+					WriteError(w, r, http.StatusConflict, "token_replay_state_conflict", "token state changed since the idempotent request", nil)
+					return
+				}
+				if errors.Is(err, sqlite.ErrAdminTokenRequestKeyConflict) {
+					WriteError(w, r, http.StatusConflict, "token_request_key_conflict", "idempotency key reused for another operation", nil)
+					return
+				}
 				WriteError(w, r, http.StatusBadRequest, "token_disable_failed", "token disable failed", nil)
 				return
 			}
@@ -1835,6 +2304,18 @@ func handleAdminTokenRegistrationDispatch(svc admin.AdminService, logger *observ
 		}
 		// Resolve capability only after route and method validation: an absent
 		// optional store cannot mask a malformed URL or unsupported HTTP verb.
+		key, hasKey, validKey := claimControlKey4247(w, r)
+		if !validKey {
+			return
+		}
+		if hasKey {
+			if _, ok := svc.(interface {
+				ReviewTokenRegistrationWithAuditKey4306(context.Context, string, admin.RegistrationReviewRequest, string, string) (domain.FaucetTokenRegistration, error)
+			}); !ok {
+				WriteError(w, r, http.StatusServiceUnavailable, "admin_idempotency_unavailable", "durable registration review idempotency unavailable", nil)
+				return
+			}
+		}
 		tokenSvc, ok := svc.(admin.TokenAdminService)
 		if !ok {
 			WriteError(w, r, http.StatusServiceUnavailable, "token_registrations_unavailable", "token registrations unavailable", nil)
@@ -1849,8 +2330,37 @@ func handleAdminTokenRegistrationDispatch(svc admin.AdminService, logger *observ
 			return
 		}
 		actor := actorFromRequest(r, trustedProxy)
-		reg, err := tokenSvc.ReviewTokenRegistration(r.Context(), parts[0], body, actor)
+		var reg domain.FaucetTokenRegistration
+		var err error
+		if hasKey {
+			adapter, ok := svc.(interface {
+				ReviewTokenRegistrationWithAuditKey4306(context.Context, string, admin.RegistrationReviewRequest, string, string) (domain.FaucetTokenRegistration, error)
+			})
+			if !ok {
+				WriteError(w, r, http.StatusServiceUnavailable, "admin_idempotency_unavailable", "durable registration review idempotency unavailable", nil)
+				return
+			}
+			reg, err = adapter.ReviewTokenRegistrationWithAuditKey4306(r.Context(), parts[0], body, actor, key)
+			if errors.Is(err, sqlite.ErrRegistrationReviewKeyConflict4305) {
+				WriteError(w, r, http.StatusConflict, "registration_review_key_conflict", "registration review key conflicts with persisted decision", nil)
+				return
+			}
+			if errors.Is(err, admin.ErrAtomicAuditRequired) {
+				WriteError(w, r, http.StatusServiceUnavailable, "admin_idempotency_unavailable", "durable registration review idempotency unavailable", nil)
+				return
+			}
+		} else {
+			reg, err = tokenSvc.ReviewTokenRegistration(r.Context(), parts[0], body, actor)
+		}
 		if err != nil {
+			// With a durable request key, a storage/commit error may occur
+			// after the decision was committed. Do not label the outcome as
+			// a bad request: the caller must retry the *same* key to recover
+			// the receipt without creating a second decision.
+			if hasKey {
+				WriteError(w, r, http.StatusServiceUnavailable, "registration_review_retry_required", "registration review outcome uncertain; retry with the same idempotency key", nil)
+				return
+			}
 			WriteError(w, r, http.StatusBadRequest, "token_registration_review_failed", "token registration review failed", nil)
 			return
 		}
@@ -1864,6 +2374,20 @@ func handleAdminTokenRegistrationDispatch(svc admin.AdminService, logger *observ
 // SQL details, or allowlist membership. Wallet callers receive a stable code.
 func writeOwnerCampaignMutationError(w http.ResponseWriter, r *http.Request, code, message string) {
 	WriteError(w, r, http.StatusBadRequest, code, message, nil)
+}
+
+// writeOwnerCampaignUpdateError maps stale optimistic writes to a stable 409
+// without exposing SQL or wallet ownership details.
+func writeOwnerCampaignUpdateError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, sqlite.ErrCampaignVersionConflict) {
+		WriteError(w, r, http.StatusConflict, "campaign_version_conflict", "campaign version conflict", nil)
+		return
+	}
+	if errors.Is(err, sqlite.ErrCampaignRequestKeyConflict) {
+		WriteError(w, r, http.StatusConflict, "campaign_request_key_conflict", "campaign request key conflict", nil)
+		return
+	}
+	writeOwnerCampaignMutationError(w, r, "owner_campaign_update_failed", "owner campaign update failed")
 }
 
 func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService, trustedProxy string, allowedOrigins []string) http.HandlerFunc {
@@ -1892,6 +2416,10 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 				WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
 				return
 			}
+			if body.RequestKey != "" && (strings.TrimSpace(body.RequestKey) == "" || len(strings.TrimSpace(body.RequestKey)) > 128) {
+				WriteError(w, r, http.StatusBadRequest, "invalid_campaign_request_key", "invalid campaign request key", nil)
+				return
+			}
 			if err := admin.ValidateOwnerCampaignRequest3932(body.CampaignRequest); err != nil {
 				WriteError(w, r, http.StatusBadRequest, "invalid_campaign", "invalid campaign", nil)
 				return
@@ -1900,6 +2428,10 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 				return
 			}
 			campaign, err := ownerSvc.CreateOwnerCampaign(r.Context(), owner, body.CampaignRequest, owner.Hex())
+			if errors.Is(err, sqlite.ErrCampaignRequestKeyConflict) {
+				WriteError(w, r, http.StatusConflict, "campaign_request_key_conflict", "campaign request key conflict", nil)
+				return
+			}
 			if err != nil {
 				writeOwnerCampaignMutationError(w, r, "owner_campaign_create_failed", "owner campaign create failed")
 				return
@@ -1997,6 +2529,10 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 				return
 			}
 		}
+		if (validDisable || validUpdate) && body.RequestKey != "" && (strings.TrimSpace(body.RequestKey) == "" || len(strings.TrimSpace(body.RequestKey)) > 128) {
+			WriteError(w, r, http.StatusBadRequest, "invalid_campaign_request_key", "invalid campaign request key", nil)
+			return
+		}
 		if !verifyWalletOwnerProof(w, r, read, owner, body.WalletChallengeID, body.WalletSignature) {
 			return
 		}
@@ -2004,12 +2540,29 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 		case len(parts) == 1 && r.Method == http.MethodPut:
 			campaign, err := ownerSvc.UpdateOwnerCampaign(r.Context(), owner, parts[0], body.CampaignRequest, owner.Hex())
 			if err != nil {
-				writeOwnerCampaignMutationError(w, r, "owner_campaign_update_failed", "owner campaign update failed")
+				writeOwnerCampaignUpdateError(w, r, err)
 				return
 			}
 			WriteJSON(w, http.StatusOK, campaign)
 		case len(parts) == 2 && parts[1] == "disable" && r.Method == http.MethodPost:
-			if err := ownerSvc.DisableOwnerCampaign(r.Context(), owner, parts[0], owner.Hex()); err != nil {
+			var err error
+			if body.RequestKey != "" {
+				keyed, ok := ownerSvc.(interface {
+					DisableOwnerCampaignKey(context.Context, common.Address, string, string, string) error
+				})
+				if !ok {
+					WriteError(w, r, http.StatusServiceUnavailable, "owner_campaign_key_unavailable", "owner campaign keyed mutation unavailable", nil)
+					return
+				}
+				err = keyed.DisableOwnerCampaignKey(r.Context(), owner, parts[0], owner.Hex(), body.RequestKey)
+			} else {
+				err = ownerSvc.DisableOwnerCampaign(r.Context(), owner, parts[0], owner.Hex())
+			}
+			if err != nil {
+				if errors.Is(err, sqlite.ErrCampaignRequestKeyConflict) {
+					WriteError(w, r, http.StatusConflict, "campaign_request_key_conflict", "campaign request key conflict", nil)
+					return
+				}
 				writeOwnerCampaignMutationError(w, r, "owner_campaign_disable_failed", "owner campaign disable failed")
 				return
 			}
