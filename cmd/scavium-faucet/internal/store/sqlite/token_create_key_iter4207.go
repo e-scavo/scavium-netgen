@@ -24,8 +24,12 @@ func (s *Store) CreateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 	if err := ctx.Err(); err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
-	actor, key = strings.TrimSpace(actor), strings.TrimSpace(key)
-	if actor == "" || key == "" || len(key) > 128 {
+	actor = strings.TrimSpace(actor)
+	// The persisted ID is canonical; reject aliases before hashing a durable receipt.
+	if token.ID == "" || token.ID != strings.TrimSpace(token.ID) {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("invalid token creation identifier")
+	}
+	if actor == "" || !validAdminTokenKey4463(key) {
 		return domain.FaucetTokenCatalogEntry{}, errors.New("invalid token create request key or actor")
 	}
 	raw, _ := json.Marshal([]string{"token_create", actor, strings.TrimSpace(token.ID), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), fmt.Sprint(token.Decimals), bigString(token.AmountWei), bigString(token.DailyBudgetWei), fmt.Sprint(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata)})

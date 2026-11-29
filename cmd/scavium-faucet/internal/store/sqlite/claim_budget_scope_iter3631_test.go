@@ -36,7 +36,7 @@ func TestClaim3631ScopedLegacyBudgetRejectsBlankToken(t *testing.T) {
 	}
 }
 
-func TestClaim3632ScopedLegacyBudgetNormalizesToken(t *testing.T) {
+func TestClaim3632ScopedLegacyBudgetRejectsTokenAlias(t *testing.T) {
 	s, err := Open(filepath.Join(t.TempDir(), "scope3632.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -50,11 +50,11 @@ func TestClaim3632ScopedLegacyBudgetNormalizesToken(t *testing.T) {
 	claim.UpdatedAt = now
 	statuses := []domain.ClaimStatus{domain.ClaimStatusQueued}
 	_, _, exceeded, err := s.CreateClaimWithIdempotencyAndDailyBudgetForToken(context.Background(), claim, "scope-3632", " native ", now.Add(-time.Hour), now.Add(time.Hour), big.NewInt(10), statuses)
-	if err != nil || exceeded {
-		t.Fatalf("normalized token: exceeded=%v err=%v", exceeded, err)
+	if err == nil || exceeded {
+		t.Fatalf("token alias must be rejected: exceeded=%v err=%v", exceeded, err)
 	}
 	used, err := s.DailyClaimAmountWeiForToken(context.Background(), "native", now.Add(-time.Hour), now.Add(time.Hour), statuses)
-	if err != nil || used.Cmp(big.NewInt(3)) != 0 {
+	if err != nil || used.Sign() != 0 {
 		t.Fatalf("used: %v %v", used, err)
 	}
 }

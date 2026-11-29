@@ -21,8 +21,8 @@ func (s *Store) AdminClaimControlWithAuditKey(ctx context.Context, retry bool, i
 	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
 		return err
 	}
-	id, actor, key = strings.TrimSpace(id), strings.TrimSpace(actor), strings.TrimSpace(key)
-	if id == "" || actor == "" || key == "" || len(key) > 128 {
+	actor = strings.TrimSpace(actor)
+	if id == "" || id != strings.TrimSpace(id) || actor == "" || !validAdminTokenKey4463(key) {
 		return errors.New("invalid claim control idempotency inputs")
 	}
 	operation, status, reason, action := "cancel", string(domain.ClaimStatusRejected), "cancelled by admin", "cancel_claim"

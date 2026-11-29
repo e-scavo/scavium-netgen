@@ -22,8 +22,8 @@ func (s *Store) AdminBlocklistWithAuditKey(ctx context.Context, add bool, kt abu
 	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
 		return err
 	}
-	actor, requestKey, reason = strings.TrimSpace(actor), strings.TrimSpace(requestKey), strings.TrimSpace(reason)
-	if actor == "" || requestKey == "" || len(requestKey) > 128 {
+	actor, reason = strings.TrimSpace(actor), strings.TrimSpace(reason)
+	if actor == "" || !validAdminTokenKey4463(requestKey) {
 		return errors.New("invalid blocklist idempotency inputs")
 	}
 	if !abuse.ValidKeyType(kt) {

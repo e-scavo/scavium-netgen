@@ -5,8 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A former token owner must not disable a campaign after token ownership changes.
@@ -52,11 +53,15 @@ func TestOwnerCampaign1296DisableRejectsTransferredToken(t *testing.T) {
 	if _, err = s.db.ExecContext(ctx, `UPDATE faucet_tokens SET owner_address=?,enabled=1 WHERE id='t1296'`, owner.Hex()); err != nil {
 		t.Fatal(err)
 	}
-	// Disabling a campaign must remain possible when its token was disabled.
+	// Revocation must prevent further owner mutations even if the owner address remains unchanged.
 	if _, err = s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled=0 WHERE id='t1296'`); err != nil {
 		t.Fatal(err)
 	}
-	if err = s.DisableOwnerCampaignWithAudit(ctx, owner, c.ID, "actor"); err != nil {
-		t.Fatal(err)
+	if err = s.DisableOwnerCampaignWithAudit(ctx, owner, c.ID, "actor"); err == nil {
+		t.Fatal("revoked token permitted owner mutation")
+	}
+	got, err := s.GetCampaign(ctx, c.ID)
+	if err != nil || !got.Enabled {
+		t.Fatalf("campaign changed after revocation: %+v %v", got, err)
 	}
 }

@@ -17,6 +17,16 @@ import (
 // campaign or actor. Never interpret it as a successful retry.
 var ErrCampaignMutationKeyConflict4399 = errors.New("campaign mutation idempotency key conflict")
 
+// ErrCampaignUpdateReplayStale4427 indicates a committed update receipt whose
+// policy has since been superseded; retrying it must not change current state.
+var ErrCampaignUpdateReplayStale4427 = errors.New("campaign update receipt superseded by a later mutation")
+
+// ErrCampaignDisableReplayStale4431 means an earlier disable receipt cannot be replayed after a later activation.
+var ErrCampaignDisableReplayStale4431 = errors.New("campaign disable receipt superseded by later activation")
+
+// ErrCampaignAlreadyDisabled4424 distinguishes an existing disabled campaign from a missing one.
+var ErrCampaignAlreadyDisabled4424 = errors.New("campaign already disabled without matching receipt")
+
 // DisableCampaignKey4399 atomically records the state transition, audit and
 // immutable receipt. Replays never write a second audit entry.
 func (s *Store) DisableCampaignKey4399(ctx context.Context, id, actor, key string) error {
@@ -24,7 +34,7 @@ func (s *Store) DisableCampaignKey4399(ctx context.Context, id, actor, key strin
 		return err
 	}
 	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
-	if id == "" || actor == "" || key == "" || len(key) > 200 || strings.TrimSpace(key) != key || strings.IndexFunc(key, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+	if id == "" || actor == "" || !validAdminTokenKey4463(key) {
 		return errors.New("invalid campaign disable inputs")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -32,18 +42,20 @@ func (s *Store) DisableCampaignKey4399(ctx context.Context, id, actor, key strin
 		return err
 	}
 	defer tx.Rollback()
-	var oldID, oldActor string
-	err = tx.QueryRowContext(ctx, `SELECT campaign_id,actor FROM admin_campaign_mutation_results WHERE operation='disable' AND request_key=?`, key).Scan(&oldID, &oldActor)
+	var oldID, oldActor, receiptAt string
+	err = tx.QueryRowContext(ctx, `SELECT campaign_id,actor,created_at FROM admin_campaign_mutation_results WHERE operation='disable' AND request_key=?`, key).Scan(&oldID, &oldActor, &receiptAt)
 	if err == nil {
 		if oldID != id || oldActor != actor {
 			return ErrCampaignMutationKeyConflict4399
 		}
 		var enabled int
-		if err := tx.QueryRowContext(ctx, `SELECT enabled FROM campaigns WHERE id=?`, id).Scan(&enabled); err != nil {
+		var updatedAt string
+		if err := tx.QueryRowContext(ctx, `SELECT enabled,updated_at FROM campaigns WHERE id=?`, id).Scan(&enabled, &updatedAt); err != nil {
 			return err
 		}
-		if enabled != 0 {
-			return errors.New("campaign changed after disable receipt")
+		// A later edit or disable after reactivation supersedes this receipt.
+		if enabled != 0 || updatedAt != receiptAt {
+			return ErrCampaignDisableReplayStale4431
 		}
 		return nil
 	}
@@ -51,6 +63,24 @@ func (s *Store) DisableCampaignKey4399(ctx context.Context, id, actor, key strin
 		return err
 	}
 	now := formatTime(time.Now().UTC())
+	// The receipt timestamp must advance beyond the prior campaign version,
+	// including a future-dated version restored from another process.
+	var priorText string
+	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id=? AND enabled=1`, id).Scan(&priorText); err == nil {
+		prior, parseErr := parseTime(priorText)
+		if parseErr != nil {
+			return parseErr
+		}
+		current, parseErr := parseTime(now)
+		if parseErr != nil {
+			return parseErr
+		}
+		if !current.After(prior) {
+			now = formatTime(prior.Add(time.Nanosecond))
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled=0,updated_at=? WHERE id=? AND enabled=1`, now, id)
 	if err != nil {
 		return err
@@ -60,7 +90,18 @@ func (s *Store) DisableCampaignKey4399(ctx context.Context, id, actor, key strin
 		return err
 	}
 	if n != 1 {
-		return ErrNotFound
+		var enabled int
+		checkErr := tx.QueryRowContext(ctx, `SELECT enabled FROM campaigns WHERE id=?`, id).Scan(&enabled)
+		if errors.Is(checkErr, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if checkErr != nil {
+			return checkErr
+		}
+		if enabled == 0 {
+			return ErrCampaignAlreadyDisabled4424
+		}
+		return errors.New("campaign disable did not change active row")
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs(action,actor,target,detail,created_at) VALUES(?,?,?,?,?)`, "campaign_disable", actor, id, "", now); err != nil {
 		return fmt.Errorf("campaign disable audit: %w", err)

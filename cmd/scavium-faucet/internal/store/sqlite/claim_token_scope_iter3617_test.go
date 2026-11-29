@@ -33,7 +33,10 @@ func TestClaim3617TokenScopedUsageRejectsBlankIdentifier(t *testing.T) {
 			t.Fatalf("blank token %q: amount=%v err=%v", token, amount, err)
 		}
 	}
-	got, err := s.DailyClaimAmountWeiForToken(ctx, " native ", now.Add(-time.Hour), now.Add(time.Hour), statuses)
+	if amount, err := s.DailyClaimAmountWeiForToken(ctx, " native ", now.Add(-time.Hour), now.Add(time.Hour), statuses); err == nil || amount != nil {
+		t.Fatalf("noncanonical token accepted: %v %v", amount, err)
+	}
+	got, err := s.DailyClaimAmountWeiForToken(ctx, "native", now.Add(-time.Hour), now.Add(time.Hour), statuses)
 	if err != nil || got.Cmp(big.NewInt(7)) != 0 {
 		t.Fatalf("scoped: %v %v", got, err)
 	}

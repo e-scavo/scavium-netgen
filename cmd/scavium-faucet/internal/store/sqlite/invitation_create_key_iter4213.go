@@ -23,9 +23,9 @@ func (s *Store) CreateInvitationCodeWithAuditKey(ctx context.Context, code domai
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return domain.InvitationCode{}, err
 	}
-	actor, key = strings.TrimSpace(actor), strings.TrimSpace(key)
+	actor = strings.TrimSpace(actor)
 	code.Code, code.CampaignID = strings.TrimSpace(code.Code), strings.TrimSpace(code.CampaignID)
-	if actor == "" || key == "" || len(key) > 128 || code.Code == "" || code.CampaignID == "" || code.MaxUses < 0 || code.Uses < 0 || (code.MaxUses > 0 && code.Uses > code.MaxUses) {
+	if actor == "" || !validAdminTokenKey4463(key) || code.Code == "" || code.CampaignID == "" || code.MaxUses < 0 || code.Uses < 0 || (code.MaxUses > 0 && code.Uses > code.MaxUses) {
 		return domain.InvitationCode{}, errors.New("invalid invitation creation request")
 	}
 	raw, err := json.Marshal([]any{"invitation_create", actor, code.Code, code.CampaignID, code.MaxUses, code.Uses, code.Enabled})

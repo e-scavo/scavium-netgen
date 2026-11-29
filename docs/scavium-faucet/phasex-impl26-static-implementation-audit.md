@@ -14502,3 +14502,251 @@ Base aplicada 3974; incremental acumulativo 3975-4285 NO APLICADO. NO APLICAR TO
 - Iteracion 4406: replay de update anterior a disable no reactiva campana. PASS x4.
 - Iteracion 4407: suites admin/http PASS, go vet admin/http PASS, empaquetado unico sin duplicados.
 - Pendiente: concurrencia multiproceso, revocacion on-chain, certificacion integral local.
+
+## Corte 4408 - base aplicada 4407 (nuevo incremental desde cero)
+- TestCampaign4408MutationReceiptsAcrossProcesses: procesos Go independientes, SQLite compartido, update y disable keyed con replay tras reinicio de proceso; ocho replays paralelos de disable, una auditoria y receipt por operacion. PASS -count=3.
+- Regresiones focales TestCampaign4402/4403/4408 PASS -count=3; go vet paquete SQLite PASS.
+- Limite: no se prueba aun competencia simultanea de primeras escrituras update/disable ni revocacion on-chain. SQLite integral y race general diferidas para usuario.
+- Global historico 82% completo, 18% pendiente. PX5.4 abierto; PX5.5 5/5 focal y 0/5 integral.
+
+## Corte 4410 - iteraciones 4409-4410, base aplicada 4407
+- 4409: ampliada regresion multiproceso de campanas: replay de update obsoleto tras disable no puede reactivar; actor distinto no puede reaprovechar receipts update/disable. PASS -count=3.
+- 4410: regresiones SQLite focales TestCampaign(4399|4400|4402|4403|4408) PASS -count=5; go vet SQLite PASS. ZIP acumulativo desde 4407 con prefijo unico y sin rutas repetidas.
+- Pendiente explicito: carreras de primera escritura entre procesos, integracion de revocacion on-chain, PX5.1/PX5.2/PX5.3/PX5.4/PX5.5/PX6.1, PX1.1-1.3 y 46 E2E externos. SQLite integral y race general diferidas para usuario.
+- Estimacion historica: global 82% completo, 18% pendiente; PX5.5 5/5 focal y 0/5 integral. No aplicar todavia.
+
+## Iteraciones 4411-4413 (base aplicada 4407)
+- 4411: carrera de primera escritura real entre cuatro procesos independientes para update y disable de campana, con barrera de arranque, convergencia de clave y comprobacion de un solo receipt/audit.
+- 4412: carrera de dos actores distintos por la misma clave disable, identificacion del ganador durable, replay del ganador, conflicto del perdedor y cardinalidad exacta de audit/receipt.
+- 4413: regresiones focales TestCampaign(4411|4412|4408) count=5 PASS; go vet SQLite PASS. No ejecutadas suite SQLite integral ni race general, diferidas para usuario.
+- PX5.4 aun abierto: falta revocacion on-chain, otras mutaciones, paridad fallback/roles y certificacion externa. No aplicar aun. Global historico 82% completo, 18% pendiente.
+
+### Iteraciones 4414-4416 (base aplicada 4407)
+- 4414: `campaign_update_actor_multiprocess_iter4414_test.go`: carrera de primeras escrituras `update` con actores distintos, un solo recibo y auditoria, conflicto de actor y replay del ganador.
+- 4415: `campaign_mutation_cross_operation_iter4415_test.go`: mismo request key para operaciones distintas, update obsoleto no reactivable tras disable, persistencia y conteos exactos.
+- 4416: pruebas focales seleccionadas 4408/4411/4412/4414/4415 x5 OK; no ejecutadas suites SQLite integral ni race general.
+- Estado global estimado: 82% completado / 18% pendiente; PX5.4 todavia abierto, sin certificacion externa.
+
+### Impl26.4417–4419 — Atomicidad de mutaciones administrativas con clave
+- 4417: falla forzada de auditoría `campaign_update` y `campaign_disable`; transacción revierte el estado y no consume recibo.
+- 4418: falla forzada del recibo por trigger SQL; no quedan estado ni auditoría huérfanos; reintento recupera la operación.
+- 4419: cancelación de `DisableCampaignKey4399` antes de iniciar transacción; estado y recibo intactos, clave reutilizable.
+- Focales 4408/4411/4412/4414/4415/4417/4418/4419: `-count=5` OK. `go vet` SQLite OK. Suites integrales y race general diferidas.
+- PX5.4 aún abierto; progreso global estimado 82% (18% pendiente), sin cambio por cobertura focal.
+
+### Impl26.4420-4423 — claves administrativas y actualizaciones obsoletas
+- 4420: disable rechazado por campana inexistente no reserva recibo y admite reintento despues de crearla.
+- 4421: clave de disable no se transfiere entre campanas; sin auditoria secundaria.
+- 4422: claves invalidas para update/disable no modifican estado ni emiten recibos.
+- 4423: replay de update anterior a un update posterior falla sin sobrescribir estado; recibos/auditorias conservados.
+- Validacion focal acumulada (4408,4411,4412,4414,4415,4417-4423) 5 repeticiones OK; go vet paquete SQLite OK. Sin suite SQLite integral ni race general.
+- PX5.4 abierto; no confundir garantias focales con certificacion integral. Base aplicada 4407, acumulativo 4408-4423; no aplicar aun.
+
+
+### Iteraciones 4424–4426 — clasificación de deshabilitación idempotente HTTP
+
+Corrección en `campaign_disable_key_iter4399.go` y `httpapi/handler.go`: diferenciar campaña inexistente (`404`) de campaña existente ya deshabilitada sin recibo (`409`); evitar que ambas respuestas se confundan con incertidumbre transitoria (`503`). `campaign_disable_status_iter4424_test.go` verifica claves no consumidas por fallos, reintentos y auditoría única. Focal HTTP 5 repeticiones OK; SQLite seleccionado 2 repeticiones OK. Sin suite SQLite integral ni race general. Base 4407; incremental acumulativo 4408–4426. PX5.4 sigue abierto.
+
+
+## Corte 4430 — mutacion administrativa y replay obsoleto
+- Iter4427: UpdateCampaignKey4402 ahora emite ErrCampaignUpdateReplayStale4427 cuando un receipt valido fue superado por cambios posteriores. HTTP devuelve 409 campaign_update_superseded; los fallos no concluyentes siguen siendo 503.
+- Iter4428: regresion HTTP de dos updates keyed sucesivos, replay de primera clave y conteo de auditorias PASS x5.
+- Iter4429: regresion SQLite de error tipificado, estado final y auditoria PASS x5.
+- Iter4430: go vet SQLite/HTTP PASS. Suites SQLite integral y race general no ejecutadas, reservadas para validacion local.
+- Estado global historico 82%, restante 18%; PX5.4 abierto; PX5.5 5/5 focal y 0/5 integral. Base aplicada 4407; incremental acumulativo 4408-4430; no aplicar todavia.
+
+
+### Impl26.4431–4434
+Error tipificado para recibo de disable obsoleto tras activación posterior; HTTP 409 `campaign_disable_superseded`, sin sobrescritura de estado. Pruebas focales SQLite y HTTP (reactivación simulada) 5 repeticiones OK; go vet de ambos paquetes OK. No certifica RPC real ni suites integrales. Base aplicada 4407, acumulativo 4408–4434. Global estimado 82%, PX5.4 abierto.
+
+### Impl26.4435-4437
+Nuevo flujo de regresion HTTP/admin/SQLite con activacion verificada y disable keyed, reapertura SQLite, rechazo de autoridad RPC incorrecta, recuperacion con RPC simulado correcto y replay obsoleto de disable con HTTP 409. Audits: enable token=1, enable campaign=2, disable campaign=1. Focal HTTP x5 y go vet HTTP PASS. No representa EVM real ni certificacion integral. Base aplicada 4407; incremental acumulativo 4408-4437; global estimado 82%; PX5.4 abierto.
+
+
+## Corte 4441 - continuidad desde base aplicada 4407
+- Iter4438: error tipificado ErrVerifiedActivationReplayStale4438 para activaciones de campana o token revocadas, con HTTP 409 verified_activation_superseded en endpoints keyed. La clave antigua no reautoriza.
+- Iter4439: regresion HTTP de reactivacion posterior a disable, conflicto de recibo obsoleto y rutas token/campana; pruebas con RPC simulado, no chain real.
+- Iter4440: TestAdmin(4349|4369|4372|4435) -count=5 PASS; go vet HTTP y SQLite PASS. No SQLite integral ni race general.
+- Iter4441: auditoria y empaquetado acumulativo; base aplicada 4407; ZIP 4408-4441.
+- PX5.4 abierto: revocacion on-chain real, otras mutaciones, aceptacion externa. PX6.1 RPC/EVM real pendiente. Global historico 82% completado, 18% pendiente. PX5.5 5/5 focales, 0/5 integrales. No aplicar aun.
+
+## Corte 4446 - continuidad desde base aplicada 4407
+- Iter4442: TestAdmin4442TokenDisableVerifiedReactivationStaleReplay: token enable keyed, disable keyed, replay, stale enable HTTP 409, reapertura SQLite, RPC de autoridad equivocada rechazado, nueva verificacion con RPC simulado, stale disable HTTP 409 y auditoria exacta.
+- Iter4443: TestAdmin4443CampaignActivationBlockedByRevokedToken: revocacion del token impide reactivar campana; la nueva verificacion del token permite reactivacion posterior sin duplicar auditorias.
+- Iter4444: se incorporo reapertura de SQLite tras revocar token antes del intento de reactivacion de campana.
+- Iter4445: TestAdmin(4442|4443|4435) -count=5 PASS; go vet HTTP y SQLite PASS. No SQLite integral, race general, Wallet real ni RPC/EVM real.
+- Iter4446: documentacion de continuidad y ZIP acumulativo 4408-4446 desde base 4407. Solo los tres documentos de continuidad mas recientes.
+- Estado: 82% global estimado, 18% pendiente. PX5.4 abierto: revocacion real on-chain, otras mutaciones, aceptacion externa. PX5.5 5/5 focales, 0/5 integrales. PX6.1 RPC/EVM real y 46 E2E externos pendientes. No aplicar aun.
+
+
+## Corte 4449 - continuidad desde base aplicada 4407
+- Iter4447: regresion HTTP/SQLite de update keyed -> disable keyed -> reapertura SQLite -> replay disable -> update antiguo 409. PASS x3.
+- Iter4448: hallazgo funcional: update administrativo con clave podia reactivar token deshabilitado sin enable-verified. Corregido en store transaccional para actualizaciones keyed y legacy; HTTP 409 token_activation_verification_required. Regresion de clave no consumida y replay de disable PASS x3.
+- Iter4449: regresiones focales seleccionadas HTTP x5 y go vet HTTP/SQLite PASS. Suites SQLite integral y race general diferidas.
+- Hito focal: bloqueo de reactivacion de token revocado por ruta de edicion ordinaria. Falta certificar RPC/EVM real y Wallet real.
+- Base aplicada 4407, ZIP acumulativo 4408-4449, no aplicar todavia. Global historico 82% completado, 18% pendiente. PX5.5 5/5 focal y 0/5 integral.
+- Pendientes: PX1.1-PX1.3 aceptacion/snapshots; PX5.1 API integral; PX5.2 Wallet real; PX5.3 SQLite/fallback/roles; PX5.4 mutaciones restantes y revocacion on-chain; PX5.5 certificaciones; PX6.1 RPC/EVM finality/reorg; 46 E2E externos.
+- Proximo: verificar rutas legacy de update y la autorizacion de reactivacion verificada, especialmente recuperacion con cambios de autoridad.
+
+## Corte 4453 — HTTP token update reactivation guard
+- Iter4450: HTTP token update keyed/legacy ahora traduce ErrAuthorityRevalidationRequired a 409 token_activation_verification_required, en vez de 400 token_update_failed.
+- Iter4451: prueba de ambos caminos sin modificación, auditoría ni consumo de clave. PASS x5.
+- Iter4452: regresiones focales HTTP x5 y go vet HTTP/SQLite PASS; SQLite integral y race general diferidas.
+- Iter4453: base aplicada 4407, acumulativo 4408–4453. Hito PX5.4 todavía abierto, RPC simulado no equivale a blockchain real. Estimación global 82% / pendiente 18%.
+
+
+### Impl26.4454–4458 — token disable HTTP y claves
+- 4454: HTTP token disable clasifica `sqlite.ErrNotFound`/`admin.ErrNotFound` como `404 token_not_found_or_disabled`, evitando el `400` genérico.
+- 4455–4456: regresión HTTP para token inexistente, creación posterior, replay idempotente y token ya deshabilitado. Primera ejecución detectó cabecera vacía en test; corregida.
+- 4457: regresión de clave compartida entre dos tokens; el segundo recibe 409 y permanece habilitado.
+- 4458: pruebas focales HTTP `TestToken(4455|4457|4447|4448|4451)` con `-count=5` OK; `go vet` HTTP/SQLite OK. Sin suite SQLite integral ni race general.
+- Pendientes sin certificar: PX1.1–PX1.3, PX5.1–PX5.5 integrales, PX6.1 RPC real y 46 E2E externos. Avance global estimado 82%; no aplicar aún.
+
+### Corte 4462 - Atomicidad de revocacion administrativa de tokens
+Se incorporo `token_disable_atomic_iter4459_test.go` con tres grupos focales: 4459 prueba rollback completo de token, campana dependiente, auditoria y recibo ante fallos inyectados en cascada, auditoria y recibo, mas reintento; 4460 comprueba conflicto de replay al reaparecer campana dependiente habilitada; 4461 prueba rollback y reintento de la ruta sin clave. Cinco repeticiones focales correctas y `go vet` SQLite correcto. No certifica blockchain real ni suites integrales. Estimacion global 82%/18%; no aplicar todavia.
+
+
+### Impl26.4463-4465 - validacion de claves de tokens en almacenamiento
+Se incorpora validacion de claves sin normalizacion implicita para create/update/disable con recibo, consistente con la frontera HTTP. Regresion de claves ambiguas sin efectos secundarios y replay valido. Pruebas focales SQLite x5 PASS y go vet SQLite PASS. Suites integrales y race general diferidas; PX5.4 abierto.
+
+
+### Impl26.4466-4468 (focal)
+
+Se elimina el trim silencioso de request_key en `AddCampaignAllowlistEntryWithAuditKey`: la capa SQLite ahora rechaza claves invalidas con la misma politica de caracteres usada en tokens, sin reservar recibos ni modificar allowlist/auditoria. `TestAllowlist4466DirectKeyValidationNoAliasOrSideEffects` valida rechazo, ausencia de efectos y replay correcto. Focal allowlist 4466/4234/4236/4240/4241 x5 OK; `go vet` SQLite OK tras corregir advertencia de autoasignacion. No se corrieron suites integrales ni race general. PX5.4 sigue abierto.
+
+### Impl26.4469-4473 - fronteras de idempotencia de mutaciones administrativas (focal)
+Se elimina el trim silencioso de claves y se aplica validAdminTokenKey4463 a invitaciones, blocklist, runtime policy, claim control y owner campaign create/update CAS/disable. Regresiones directas SQLite cubren claves vacias, espacios, coma, controles y longitud excesiva; verifican ausencia de efectos y replays validos. Cinco repeticiones focales PASS. No se realizaron SQLite integral ni race general. PX5.4 abierto; no implica RPC real.
+
+### Impl26.4474-4476 — fronteras de idempotencia modo y revisión de registros (focal)
+Se aplica validAdminTokenKey4463 a AppendFaucetModeWithRequestKey y ReviewTokenRegistrationAtomicKey4305, antes de cualquier escritura. TestAdmin4474ModeAndReviewRejectAmbiguousKeys comprueba rechazo de claves vacías, con espacios, coma, controles y longitud excesiva; sin auditorías ni recibos, y conserva commit/replay válido. Regresiones focales modo/revisión x5 PASS y go vet SQLite PASS. No se ejecutaron SQLite integral ni race general. Base aplicada 4407, acumulativo 4408-4476. PX5.4 abierto; no certifica RPC real.
+
+### Impl26.4477-4480 — validación uniforme de claves de autoridad y campañas (focal)
+4477-4478: las activaciones verificadas de token/campaña conservan la clave vacía opcional, pero rechazan claves no vacías que no cumplan validAdminTokenKey4463 (espacios, coma, controles, no ASCII, >128). Regresión TestAuthority4477ActivationKeysMatchAdminBoundary comprueba rechazo y ausencia de recibos/auditoría.
+4479-4480: DisableCampaignKey4399 y UpdateCampaignKey4402 adoptan la misma frontera; TestCampaign4479MutationKeysMatchAdminBoundary verifica ausencia de mutaciones, recibos y auditoría con claves inválidas. Regresiones focales seleccionadas x5 PASS y go vet SQLite PASS. No se corrieron suites integrales ni race general. Base aplicada 4407, acumulativo 4408-4480. PX5.4 abierto; no certifica RPC real. Global estimado 82%, restante 18%; PX5.5 focal 5/5, integral 0/5. No aplicar todavía.
+
+### Impl26.4481-4484 — protecciones de activacion verificada keyed
+Cuatro pruebas focales nuevas en `internal/admin/authority_activation_key_guard_iter4481_test.go`: contexto nil; locks de autoridad/reservados durante lookup; cancelacion sin fugas de locks; token reservado sin activacion. `go test` focal cinco repeticiones OK y `go vet` admin OK. Sin cambios en produccion en estas iteraciones. No se certifican RPC real, suites SQLite integrales ni race general. Global historico 82%/18%; PX5.4 permanece abierto.
+
+### Impl26.4485-4488 — recibos de deshabilitacion supersedidos (PX5.4)
+4485-4486: la repeticion de DisableCampaignKey4399 ahora exige que el updated_at de la campana coincida con created_at del recibo original, ademas de continuar deshabilitada. Impide certificar un disable anterior despues de otra mutacion. TestCampaign4485DisableReceiptRejectsSubsequentDisabledMutation verifica replay inmediato y rechazo posterior.
+4487-4488: DisableTokenWithAuditKey exige que el token deshabilitado conserve la version updated_at del recibo, ademas de no tener campanas activas. TestToken4487DisableReceiptRejectsSubsequentDisabledMutation cubre replay inmediato y rechazo tras cambio de version. Pruebas focales seleccionadas x5 PASS y go vet SQLite PASS. No se ejecutaron SQLite integral ni race general. Base aplicada 4407, acumulativo 4408-4488. PX5.4 abierto: revocacion on-chain real, cambios de autoridad y aceptacion externa pendientes. Global estimado 82%, restante 18%; PX5.5 focal 5/5, integral 0/5. No aplicar aun.
+
+### Impl26.4489-4492 — cierre focal de replay de deshabilitación por propietario
+4489: detectado defecto funcional en DisableOwnerCampaignWithAuditKey: el replay verificaba propiedad pero no estado/version de la campaña, permitiendo aceptar recibos anteriores tras reactivación o edición. Se incorpora lectura de created_at del recibo y comprobación enabled=0 AND updated_at=created_at; ante desactualización retorna ErrCampaignDisableReplayStale4431 sin auditoría adicional.
+4490: TestOwner4489DisableReceiptRejectsLaterMutation verifica reactivación y edición posterior manteniendo propiedad, además de replay inmediato válido.
+4491: TestOwner4491OldDisableReceiptStaysStaleAfterNewDisable verifica ciclo reactivar-deshabilitar con nueva clave; recibo anterior rechazado, nuevo recibo válido, exactamente dos auditorías.
+4492: regresiones focales TestOwner(4489|4491|4155|4156), TestCampaign4485, TestToken4487 x5 PASS; go vet SQLite PASS. No se ejecutaron SQLite integral ni race general. Base aplicada 4407, ZIP acumulativo 4408-4492. Hito parcial: comprobación de vigencia de recibos de deshabilitación en tres rutas (token, campaña admin, campaña owner); PX5.4 no certificado, falta RPC real, revocación y aceptación externa. Global estimado 82%, pendiente 18%; PX5.5 focal 5/5, integral 0/5. No aplicar todavía.
+
+### Impl26.4493-4496 — versiones monotónicas de deshabilitación
+4493: DisableCampaignKey4399 ahora lee la versión previa y garantiza que updated_at de deshabilitación sea posterior, incluso ante timestamp futuro, sin alterar la clasificación de campaña ausente o deshabilitada.
+4494: DisableTokenWithAuditKey incorpora la misma garantía para la versión del token, conservando cascada, auditoría y recibo en la transacción existente.
+4495: TestCampaign4493DisableVersionMonotonicFuture y TestToken4494DisableVersionMonotonicFuture verifican avance de versión y replay idempotente; regresiones TestCampaign4432 y TestToken4487 x3 PASS.
+4496: pruebas focales Test(Campaign4493|Token4494|Campaign4432|Token4487|Owner4489|Owner4491|Token4459|Token4460) x5 PASS; go vet SQLite PASS. No SQLite integral ni race general. Base aplicada 4407, acumulativo 4408-4496. Hito parcial: versiones monotónicas en deshabilitación administrativa de tokens y campañas. PX5.4 abierto: revocación efectiva on-chain, autoridad externa y aceptación. Global estimado 82%, pendiente 18%; PX5.5 focal 5/5, integral 0/5. No aplicar todavía.
+
+### Impl26.4497-4499 — monotonicidad de revocación en cascada
+4497: DisableTokenWithAuditKey ahora calcula una versión superior a la del token y a todas las campañas activas dependientes antes de deshabilitarlas en la misma transacción; evita retrocesos de updated_at en campañas con fechas futuras.
+4498: TestToken4497DisableCascadeMonotonicFutureCampaign y TestToken4498CascadeMultipleCampaignsAndRollback verifican una o varias campañas con versiones futuras, rollback ante fallo del recibo y ausencia de recibos parciales.
+4499: pruebas focales Test(Token4497|Token4498|Token4494|Token4459|Token4460|Token4487|Campaign4493|Owner4489) x5 PASS, go vet SQLite PASS. No SQLite integral ni race general. Base aplicada 4407, acumulativo 4408-4499. Hito parcial: monotonicidad de versiones de token y campañas en revocación transaccional local. No implica revocación efectiva on-chain. PX5.4 abierto. Global estimado 82%, pendiente 18%; PX5.5 focal 5/5, integral 0/5. No aplicar todavía.
+
+### Impl26.4500-4501 — versiones monotónicas en activaciones verificadas
+4500: RevalidateAndEnableTokenKey4330 y RevalidateAndEnableCampaignKey4330 generan updated_at estrictamente posterior a la versión previa incluso ante datos importados con fechas futuras. Helper monotonicActivationVersion4500 y TestActivation4500MonotonicFutureVersion. Sin modificar verificaciones de autoridad RPC ni CAS.
+4501: regresiones focales de activación, concurrencia, rollback, cronología y revocación x5 PASS; go vet SQLite PASS. No SQLite integral ni race general. Base aplicada 4407, incremental acumulativo 4408-4501. Hito parcial: monotonicidad de versiones en activación verificada y deshabilitaciones revisadas. Revocación on-chain real y certificaciones integrales pendientes. Global estimado 82%, pendiente 18%; PX5.5 focal 5/5, integral 0/5. No aplicar todavía.
+
+### Impl26.4502-4505 — replay de cascada y versiones dependientes
+4502: DisableTokenWithAuditKey ahora comprueba versiones de todas las campañas dependientes deshabilitadas contra el recibo original, para impedir replays obsoletos tras reactivar/deshabilitar de nuevo o editar una campaña. Rechaza de forma conservadora versiones futuras importadas; versiones malformadas fallan cerradas.
+4503: cobertura de múltiples campañas dependientes y modificación posterior de la segunda.
+4504: cobertura de versión inválida sin escritura de auditoría adicional.
+4505: regresiones focales seleccionadas x5 PASS y go vet SQLite PASS. No SQLite integral ni race general. Base aplicada 4407, incremental acumulativo 4408-4505. Hito parcial: vigencia de recibos de revocación en cascada. No implica certificación de revocación on-chain. Global estimado 82%, pendiente 18%; PX5.5 focal 5/5, integral 0/5. No aplicar todavía.
+
+### Impl26.4506-4510 — monotonicidad en deshabilitaciones administrativas sin clave
+4506: DisableTokenWithAudit sin clave calcula una version superior a la del token y todas las campanas activas dependientes dentro de la misma transaccion; token, campanas y auditoria comparten version.
+4507: DisableCampaignWithAudit sin clave avanza version CAS aun ante timestamps futuros.
+4508: prueba de version dependiente malformada, rollback sin deshabilitacion ni auditoria.
+4509: prueba de multiples campanas con versiones futuras diferentes.
+4510: regresiones focales seleccionadas x5 PASS y go vet SQLite PASS. No SQLite integral ni race general. Base aplicada 4407, incremental acumulativo 4408-4510. Hito parcial: monotonicidad de deshabilitaciones administrativas keyed y unkeyed. No certificacion on-chain. Global estimado 82%, pendiente 18%; PX5.5 focal 5/5, integral 0/5. No aplicar todavia.
+
+### Impl26.4511-4514 — actualizaciones administrativas monotónicas
+4511: UpdateCampaignWithAudit/UpdateCampaignKey4402 garantizan version estrictamente posterior al estado persistido, dentro de la transaccion y despues de recuperar recibos previos.
+4512: UpdateFaucetTokenWithAudit/UpdateFaucetTokenWithAuditKey calculan updated_at monotónico dentro de la transaccion, preservando replay previo, audit y recibo.
+4513: pruebas nuevas con versiones futuras para ambos recursos, con y sin clave, mas replay de claves.
+4514: regresiones focales seleccionadas x5 PASS y go vet SQLite PASS. No SQLite integral ni race general. Base aplicada 4407, incremental acumulativo 4408-4514. Hito parcial: versiones monotónicas de mutaciones auditadas de campañas y tokens. No certificacion on-chain. Global estimado 82%, pendiente 18%; PX5.5 focal 5/5, integral 0/5. No aplicar todavia.
+
+### Impl26.4515-4517 — certificacion focal de CAS y deshabilitacion owner con versiones futuras
+4515: nueva regresion owner campaign CAS con y sin clave, version futura, replay idempotente y auditoria unica. PASS x3.
+4516: nueva regresion owner campaign disable con y sin clave, version futura, version monotona, auditoria unica y replay valido.
+4517: pruebas focales seleccionadas x5 PASS y go vet SQLite PASS. No fue necesaria correccion de produccion en este bloque: las garantias existentes se verificaron. No SQLite integral ni race general. Base aplicada 4407, incremental acumulativo 4408-4517. Hito parcial: cobertura de CAS y disable owner con versiones futuras. No certificacion on-chain. Global estimado 82%, pendiente 18%; PX5.5 focal 5/5, integral 0/5. No aplicar todavia.
+
+### Impl26.4518-4520 - replay de CAS por propietario
+El replay keyed de update CAS verifica version persistida y token habilitado en la misma transaccion. Se rechazan replays tras mutaciones posteriores o revocacion. Regresiones focales x5 PASS y go vet SQLite PASS. Sin suite integral ni race general. PX5.4 abierto.
+
+### Impl26.4521-4524 - create replay por propietario
+Create keyed de campana verifica version actual, enabled y token habilitado antes de devolver resultado persistido. Se rechazan replays tras cambios posteriores o revocacion. Pruebas focales x5 PASS y go vet SQLite PASS. No SQLite integral ni race general; PX5.4 abierto.
+
+### Impl26.4525-4527 - identificadores canonicos de tokens
+Create keyed y update auditado keyed/unkeyed rechazan IDs con espacios exteriores o vacios antes de mutar. Pruebas focales x5 PASS y go vet SQLite PASS. No SQLite integral ni race general. PX5.4 abierto.
+
+### Impl26.4528-4530 - rutas directas de catalogo de tokens
+CreateFaucetToken y UpdateFaucetToken rechazan IDs no canonicos y contextos nil/cancelados, ademas de store nil. Pruebas focales seleccionadas x5 PASS y go vet SQLite PASS. No SQLite integral ni race general. PX5.4 abierto.
+
+### Impl26.4531-4533 - identificadores canonicos de campanas
+CreateCampaign/UpdateCampaign y CreateCampaignWithAudit/UpdateCampaignWithAudit rechazan IDs con espacios externos antes de mutar. Pruebas focales seleccionadas x5 PASS; go vet SQLite PASS. Seleccion ampliada de OwnerCampaign fallo en TestOwnerCampaign985RejectsInvalidScheduleBeforeSQL, pendiente de diagnostico. SQLite integral y race general diferidas. PX5.4 abierto.
+
+### Impl26.4534-4536 - agenda CAS propietario
+Se reprodujo y corrigio TestOwnerCampaign985RejectsInvalidScheduleBeforeSQL: update nuevo rechaza agenda invalida antes de consultar fila CAS; replay keyed se mantiene previo a validacion para no invalidar recuperaciones historicas. Nueva regresion TestOwnerCampaign4535InvalidScheduleBeforeMissingCASRow. Seleccion focal x5 PASS y go vet SQLite PASS. SQLite integral y race general diferidas. PX5.4 abierto.
+
+### Impl26.4537-4540 - revocacion de autoridad en disable propietario
+Se corrigio DisableOwnerCampaignWithAuditKey para comprobar t.enabled=1 en replay y nueva escritura; DisableOwnerCampaignWithAudit sin clave tambien exige token habilitado. Regresiones TestOwnerCampaign4537DisableReplayAfterTokenRevocation y TestOwnerCampaign4538FreshDisableRequiresActiveToken, junto con 4155/4516/4489, x5 PASS. go vet SQLite PASS. No SQLite integral ni race general. PX5.4 abierto.
+
+### Impl26.4541-4543 - identidades canonicas de propietario y deshabilitaciones
+Se rechazan identificadores no canonicos en creacion/actualizacion CAS/deshabilitacion por propietario, DisableTokenWithAudit, DisableTokenWithAuditKey y DisableCampaignWithAudit. Pruebas TestOwner4541CanonicalIdentityAllMutations y TestAdmin4542DisableRejectsAliasedIdentity mas regresiones x5 PASS; go vet SQLite PASS. No SQLite integral ni race general. PX5.4 abierto.
+
+### Impl26.4544-4546 - identidad canonica de activaciones verificadas
+RevalidateAndEnableTokenKey4330 y RevalidateAndEnableCampaignKey4330 rechazan IDs no canonicos antes de DB/RPC. TestActivation4544RejectsAliasedIdentityBeforeRPC y regresiones focales x5 PASS; go vet SQLite PASS. No SQLite integral ni race general. PX5.4 abierto.
+
+### Impl26.4547-4549 - referencias token canonicas en campanas
+Las cuatro rutas administrativas de creacion/actualizacion de campanas rechazan TokenID no canonico antes de DB. TestCampaign4547RejectsNoncanonicalTokenReference x3 PASS; go vet SQLite PASS. No SQLite integral ni race general. PX5.4 abierto.
+
+### Impl26.4550-4552 - identidad canonica en rollback y ciclo de vida
+Cinco operaciones internas de campanas y tokens rechazan alias no canonicos. TestRollback4550 y TestRollback4551 focal x5 PASS; go vet SQLite PASS. No SQLite integral ni race general. PX5.4 abierto.
+
+### Impl26.4553-4555 - identidad y autoridad en registros
+Rutas directas, auditadas, challenge y verificadas exigen identidad canonica. Escritura auditada valida Store/contexto/pending antes de BeginTx. Tests registro x3 PASS, seleccion ampliada x2 PASS; go vet SQLite PASS. Suites integrales diferidas. PX5.4 abierto.
+
+### Impl26.4556-4558 - identidad en revision administrativa de registros
+Lectura y revision con/sin key rechazan IDs no canonicos, incluso en replay. Get valida Store/contexto vivo. Regresion de ausencia de efectos laterales; seleccion ampliada x3 PASS y go vet SQLite PASS. Suites integrales diferidas. PX5.4 abierto.
+
+### Impl26.4559-4562 - lecturas, desafios Wallet y contratos de error
+GetCampaign/GetFaucetToken rechazan IDs no canonicos y validan precondiciones. GetWalletChallenge/ConsumeWalletChallenge rechazan alias antes de lectura/consumo; pruebas validan challenge real y replay. Regresion ampliada de token disable detectada y corregida: sql.ErrNoRows se traduce a ErrNotFound en helpers de version monotona de token/campana. Seleccion ampliada Wallet/Catalog/Registration/Token x2 PASS; go vet SQLite PASS. Suites integrales diferidas. PX5.4 abierto.
+
+### Impl26.4563-4565 - allowlist y contabilidad canonica
+Allowlist add/read/remove, CampaignUsage y DailyClaimAmountWeiForToken rechazan IDs no canonicos. DailyClaimAmountWeiForToken exige contexto/Store validos. Regresiones iter4563/4564 y seleccion focal x3 PASS; go vet SQLite PASS. Suites integrales diferidas. PX5.4 abierto.
+
+### Impl26.4566-4568 - claims e invitaciones canonicas
+LastClaimByAddressAndToken valida token/contexto/Store; LastClaimByAddress protege contexto/Store. Invitaciones create/get/consume/delete rechazan alias sin alterar contadores. Regresiones iter4566/4567 y seleccion focal x3 PASS; go vet SQLite PASS. Suites integrales diferidas. PX5.4 abierto.
+
+### Impl26.4569-4572 - politicas runtime canonicas
+SetRuntimePolicy rechaza alias token budget sin reemplazar politica; Set/Clear requieren Store/contexto valido; lectura ignora claves token no canonicas persistidas. Regresiones iter4569/4570, TestRuntimePolicy x5 PASS, go vet SQLite PASS. Suites integrales diferidas. PX5.4 abierto.
+
+### Impl26.4573-4576 - identidades en claims y Wallet
+Escritor Wallet rechaza alias de challengeID; escritor catalogo rechaza invitaciones no canonicas; presupuesto diario exige token y referencias de claim canonicos sin normalizacion. Regresiones iter4573-4575 x3 PASS, go vet SQLite PASS. Suites integrales diferidas. PX5.4 abierto.
+
+### Impl26.4577-4579 - identidad en control administrativo de claims
+Retry/cancel directos, auditados e idempotentes, lectura y rechazo directo exigen ID canonico. Regresion sin efectos laterales y cancelacion valida PASS x5; go vet SQLite PASS. Suites integrales diferidas. PX5.4 abierto.
+
+### Impl26.4580-4583 - identidad canonica de pagos y cancelacion de registro
+ReleaseUnsentClaim, Enqueue, Ack y Fail rechazan claim ID no canonico antes de transacciones; DeleteTokenRegistration respeta contexto cancelado. Pruebas focales x5 PASS; seleccion ampliada x3 PASS; go vet SQLite PASS. SQLite integral y race general diferidas. PX5.4 abierto.
+
+### Impl26.4584-4586 - terminal payout y contratos historicos
+ConfirmTransaction, FailTransaction y terminalObserved642 rechazan claim IDs no canonicos antes de transaccion. Se actualizaron tres regresiones historicas contradictorias con reglas canonicas/revocacion vigentes (989, 3617, 1296). Focal x5 PASS, seleccion ampliada PASS, go vet SQLite PASS. SQLite integral y race general diferidas. PX5.4 abierto.
+
+### Impl26.4587-4592 - writers de claims, presupuestos e idempotencia
+CreateClaimWithIdempotency valida Store/contexto e ID canonico antes del replay. Budget diario token-scoped y catalogo rechazan token scope no canonico. Writers de presupuesto/Wallet y presupuesto heredado validan contexto e ID canonico; orden de errores especificos de invitacion preservado. Focal x3 PASS, go vet SQLite PASS. SQLite integral y race general diferidas. PX5.4 abierto.
+
+### Impl26.4593-4596 - lectores internos de contabilidad y scopes canonicos
+Los lectores internos claimAmountWeiForToken y campaignUsageRows3541 rechazan scopes no canonicos antes de consultar, validan contexto y origen de consulta; se elimina la normalizacion silenciosa. Prueba historica 3632 actualizada para rechazo de alias y ausencia de escritura. Focal nuevas x3 PASS, seleccion Budget/Usage x2 PASS, go vet SQLite PASS. SQLite integral y race general diferidas. PX5.4 abierto.
+
+### Impl26.4597-4599 - consultas de claims y recuperacion idempotente
+GetClaimByIdempotencyKey valida clave canonica, contexto y Store. ListClaimsByAddressPage valida contexto y Store. Pruebas focales nuevas x3 PASS; seleccion ampliada de claims x2 PASS; go vet SQLite PASS. SQLite integral y race general diferidas. PX5.4 abierto.
+
+### Impl26.4600-4602 - claves de escritura idempotente
+Los escritores de claims directos, presupuesto diario y presupuesto compartido/Wallet rechazan claves idempotentes no canonicas antes de transacciones. Regresion nueva y concurrencia/conflictos x3 PASS; seleccion ampliada x1 PASS; go vet SQLite PASS. SQLite integral y race general diferidas. PX5.4 abierto.

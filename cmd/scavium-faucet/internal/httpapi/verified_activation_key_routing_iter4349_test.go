@@ -69,6 +69,10 @@ func TestAdmin4349VerifiedActivationKeyHTTPRouting(t *testing.T) {
 			if code, body := call("activation4349"); code != 409 || !strings.Contains(body, "admin_idempotency_key_conflict") {
 				t.Fatalf("conflict: %d %s", code, body)
 			}
+			svc.failure = sqlite.ErrVerifiedActivationReplayStale4438
+			if code, body := call("activation4349"); code != 409 || !strings.Contains(body, "verified_activation_superseded") {
+				t.Fatalf("superseded: %d %s", code, body)
+			}
 			svc.failure = errors.New("uncertain commit")
 			if code, body := call("activation4349"); code != 503 || !strings.Contains(body, "verified_activation_retry_required") {
 				t.Fatalf("uncertain: %d %s", code, body)

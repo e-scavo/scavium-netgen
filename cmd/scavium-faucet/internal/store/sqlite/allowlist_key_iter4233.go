@@ -10,8 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 var ErrAllowlistRequestKeyConflict = errors.New("allowlist request key conflict")
@@ -23,8 +24,8 @@ func (s *Store) AddCampaignAllowlistEntryWithAuditKey(ctx context.Context, entry
 	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
 		return err
 	}
-	entry.CampaignID, entry.Note, actor, key = strings.TrimSpace(entry.CampaignID), strings.TrimSpace(entry.Note), strings.TrimSpace(actor), strings.TrimSpace(key)
-	if entry.CampaignID == "" || entry.Address == (common.Address{}) || actor == "" || key == "" || len(key) > 128 {
+	entry.CampaignID, entry.Note, actor = strings.TrimSpace(entry.CampaignID), strings.TrimSpace(entry.Note), strings.TrimSpace(actor)
+	if entry.CampaignID == "" || entry.Address == (common.Address{}) || actor == "" || !validAdminTokenKey4463(key) {
 		return errors.New("invalid keyed allowlist inputs")
 	}
 	address := entry.Address.Hex()

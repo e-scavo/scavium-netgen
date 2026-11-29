@@ -22,6 +22,11 @@ import (
 
 var ErrVerifiedActivationKeyConflict4330 = errors.New("verified activation key conflicts with prior request")
 
+// ErrVerifiedActivationReplayStale4438 means a previously successful grant was
+// revoked. Replaying its receipt cannot reactivate it; use a new key and
+// complete a fresh authority verification.
+var ErrVerifiedActivationReplayStale4438 = errors.New("verified activation receipt superseded by revocation")
+
 // invalidActivationRPC984 rejects both nil interfaces and interfaces holding a
 // nil pointer. Reject before catalog lookups to avoid accessing the database
 // for an RPC client that can never provide on-chain authority evidence.
@@ -55,8 +60,11 @@ func (s *Store) RevalidateAndEnableTokenKey4330(ctx context.Context, id, actor s
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
-	if len(key) > 200 || strings.TrimSpace(key) != key || strings.IndexFunc(key, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+	actor = strings.TrimSpace(actor)
+	if id == "" || id != strings.TrimSpace(id) {
+		return errors.New("invalid token identity")
+	}
+	if key != "" && !validAdminTokenKey4463(key) {
 		return errors.New("invalid verified activation key")
 	}
 	if id == "" || actor == "" || invalidActivationRPC984(rpc) || chainID <= 0 || confirmations == 0 || confirmations > math.MaxInt64 {
@@ -110,7 +118,7 @@ func (s *Store) RevalidateAndEnableTokenKey4330(ctx context.Context, id, actor s
 				return err
 			}
 			if !enabled {
-				return errors.New("verified activation was subsequently disabled")
+				return ErrVerifiedActivationReplayStale4438
 			}
 			// The catalog read before RPC can be stale. A replay must not
 			// certify a token whose payout policy or on-chain identity changed.
@@ -126,7 +134,7 @@ func (s *Store) RevalidateAndEnableTokenKey4330(ctx context.Context, id, actor s
 			return err
 		}
 	}
-	activationAt := formatTime(time.Now().UTC())
+	activationAt := formatTime(monotonicActivationVersion4500(time.Now().UTC(), token.UpdatedAt))
 	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 1, updated_at = ? WHERE id = ? AND enabled = 0 AND updated_at = ? AND amount_wei = ? AND daily_budget_wei = ? AND source = ? AND metadata = ? AND token_type = 'erc20' AND lower(token_address) = lower(?) AND lower(owner_address) = lower(?) AND symbol = ? AND name = ? AND decimals = ? AND EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(owner_address) = lower(?) AND lower(token_address) = lower(?) AND token_type = faucet_tokens.token_type AND symbol = faucet_tokens.symbol AND name = faucet_tokens.name AND decimals = faucet_tokens.decimals AND amount_wei = faucet_tokens.amount_wei AND daily_budget_wei = faucet_tokens.daily_budget_wei) AND NOT EXISTS (SELECT 1 FROM token_registrations conflicting WHERE conflicting.token_id = faucet_tokens.id AND conflicting.status = 'approved' AND (lower(conflicting.owner_address) != lower(faucet_tokens.owner_address) OR lower(conflicting.token_address) != lower(faucet_tokens.token_address) OR conflicting.token_type != faucet_tokens.token_type OR conflicting.symbol != faucet_tokens.symbol OR conflicting.name != faucet_tokens.name OR conflicting.decimals != faucet_tokens.decimals OR conflicting.amount_wei != faucet_tokens.amount_wei OR conflicting.daily_budget_wei != faucet_tokens.daily_budget_wei))`, activationAt, id, formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.OwnerAddress.Hex(), token.Address.Hex())
 	if err != nil {
 		return err
@@ -173,8 +181,11 @@ func (s *Store) RevalidateAndEnableCampaignKey4330(ctx context.Context, campaign
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	campaignID, actor = strings.TrimSpace(campaignID), strings.TrimSpace(actor)
-	if len(key) > 200 || strings.TrimSpace(key) != key || strings.IndexFunc(key, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+	actor = strings.TrimSpace(actor)
+	if campaignID == "" || campaignID != strings.TrimSpace(campaignID) {
+		return errors.New("invalid campaign identity")
+	}
+	if key != "" && !validAdminTokenKey4463(key) {
 		return errors.New("invalid verified activation key")
 	}
 	if campaignID == "" || actor == "" || invalidActivationRPC984(rpc) || chainID <= 0 || confirmations == 0 || confirmations > math.MaxInt64 {
@@ -252,7 +263,7 @@ func (s *Store) RevalidateAndEnableCampaignKey4330(ctx context.Context, campaign
 				return err
 			}
 			if !enabled {
-				return errors.New("verified activation was subsequently disabled")
+				return ErrVerifiedActivationReplayStale4438
 			}
 			if persistedTokenID != campaign.TokenID {
 				return errors.New("verified activation campaign token changed during replay")
@@ -273,7 +284,7 @@ func (s *Store) RevalidateAndEnableCampaignKey4330(ctx context.Context, campaign
 				return err
 			}
 			if !tokenEnabled {
-				return errors.New("verified activation token was subsequently disabled")
+				return ErrVerifiedActivationReplayStale4438
 			}
 			if err := validateActivationTokenSnapshot4360(ctx, tx, token); err != nil {
 				return err
@@ -287,7 +298,7 @@ func (s *Store) RevalidateAndEnableCampaignKey4330(ctx context.Context, campaign
 			return err
 		}
 	}
-	activationAt := formatTime(time.Now().UTC())
+	activationAt := formatTime(monotonicActivationVersion4500(time.Now().UTC(), campaign.UpdatedAt))
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 1, updated_at = ? WHERE id = ? AND token_id = ? AND enabled = 0 AND updated_at = ? AND name = ? AND scope = ? AND budget_wei = ? AND owner_address = ? AND (owner_address = '' OR lower(owner_address) = lower(?)) AND starts_at IS ? AND ends_at IS ? AND EXISTS (SELECT 1 FROM faucet_tokens t JOIN token_registrations r ON r.token_id = t.id WHERE t.id = campaigns.token_id AND t.enabled = 1 AND t.updated_at = ? AND t.amount_wei = ? AND t.daily_budget_wei = ? AND t.source = ? AND t.metadata = ? AND t.token_type = 'erc20' AND lower(t.token_address) = lower(?) AND lower(t.owner_address) = lower(?) AND t.symbol = ? AND t.name = ? AND t.decimals = ? AND r.status = 'approved' AND r.reason IN ('verified_owner_onchain','verified_role_onchain') AND lower(r.token_address) = lower(?) AND lower(r.owner_address) = lower(?) AND r.token_type = t.token_type AND r.symbol = t.symbol AND r.name = t.name AND r.decimals = t.decimals AND r.amount_wei = t.amount_wei AND r.daily_budget_wei = t.daily_budget_wei) AND NOT EXISTS (SELECT 1 FROM token_registrations conflicting JOIN faucet_tokens approved_token ON approved_token.id = conflicting.token_id WHERE conflicting.token_id = campaigns.token_id AND conflicting.status = 'approved' AND (lower(conflicting.owner_address) != lower(approved_token.owner_address) OR lower(conflicting.token_address) != lower(approved_token.token_address) OR conflicting.token_type != approved_token.token_type OR conflicting.symbol != approved_token.symbol OR conflicting.name != approved_token.name OR conflicting.decimals != approved_token.decimals OR conflicting.amount_wei != approved_token.amount_wei OR conflicting.daily_budget_wei != approved_token.daily_budget_wei))`, activationAt, campaignID, campaign.TokenID, formatTime(campaign.UpdatedAt), campaign.Name, string(campaign.Scope), bigString(campaign.BudgetWei), tokenAddressHex(campaign.OwnerAddress), token.OwnerAddress.Hex(), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals, token.Address.Hex(), token.OwnerAddress.Hex())
 	if err != nil {
 		return err
@@ -417,7 +428,10 @@ func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) err
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return err
 	}
-	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
+	if id == "" || id != strings.TrimSpace(id) {
+		return errors.New("invalid token identifier")
+	}
+	actor = strings.TrimSpace(actor)
 	if id == "" || actor == "" {
 		return errors.New("missing token disable inputs")
 	}
@@ -427,7 +441,10 @@ func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) err
 	}
 	defer tx.Rollback()
 	// Iter1413: token, dependent campaigns and audit share the same server timestamp.
-	disableAt := formatTime(time.Now().UTC())
+	disableAt, err := s.monotonicTokenCascadeDisable4506(ctx, tx, id)
+	if err != nil {
+		return err
+	}
 	// Only an actual enabled -> disabled transition is auditable. A repeated
 	// request must not manufacture another successful disable event.
 	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 0, updated_at = ? WHERE id = ? AND enabled = 1`, disableAt, id)
@@ -467,7 +484,10 @@ func (s *Store) DisableCampaignWithAudit(ctx context.Context, id, actor string) 
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return err
 	}
-	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
+	if id == "" || id != strings.TrimSpace(id) {
+		return errors.New("invalid campaign identifier")
+	}
+	actor = strings.TrimSpace(actor)
 	if id == "" || actor == "" {
 		return errors.New("missing campaign disable inputs")
 	}
@@ -477,7 +497,10 @@ func (s *Store) DisableCampaignWithAudit(ctx context.Context, id, actor string) 
 	}
 	defer tx.Rollback()
 	// Iter1404: the mutation and its audit must share one server timestamp.
-	now := formatTime(time.Now().UTC())
+	now, err := s.monotonicCampaignDisable4507(ctx, tx, id)
+	if err != nil {
+		return err
+	}
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND enabled = 1`, now, id)
 	if err != nil {
 		return err
@@ -506,8 +529,11 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return err
 	}
-	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
-	if id == "" || actor == "" || owner == (common.Address{}) {
+	if id == "" || id != strings.TrimSpace(id) {
+		return errors.New("invalid owner campaign identifier")
+	}
+	actor = strings.TrimSpace(actor)
+	if actor == "" || owner == (common.Address{}) {
 		return ErrNotFound
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -521,7 +547,7 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 	// the mutation and audit timestamp identical.
 	now := formatTime(time.Now().UTC())
 	var currentVersion string
-	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?))`, id, owner.Hex(), owner.Hex()).Scan(&currentVersion); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?) AND faucet_tokens.enabled = 1)`, id, owner.Hex(), owner.Hex()).Scan(&currentVersion); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -538,7 +564,7 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 	if !next.After(previous) {
 		now = formatTime(previous.Add(time.Nanosecond))
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND updated_at = ? AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?))`, now, id, owner.Hex(), currentVersion, owner.Hex())
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND updated_at = ? AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?) AND faucet_tokens.enabled = 1)`, now, id, owner.Hex(), currentVersion, owner.Hex())
 	if err != nil {
 		return err
 	}
@@ -566,11 +592,14 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return err
 	}
-	id, actor, requestKey = strings.TrimSpace(id), strings.TrimSpace(actor), strings.TrimSpace(requestKey)
-	if id == "" || actor == "" || owner == (common.Address{}) {
+	if id == "" || id != strings.TrimSpace(id) {
+		return errors.New("invalid owner campaign identifier")
+	}
+	actor = strings.TrimSpace(actor)
+	if actor == "" || owner == (common.Address{}) {
 		return ErrNotFound
 	}
-	if requestKey == "" || len(requestKey) > 128 {
+	if !validAdminTokenKey4463(requestKey) {
 		return errors.New("invalid campaign request key")
 	}
 	fingerprint, err := json.Marshal([]string{"campaign_disable", owner.Hex(), id, actor})
@@ -584,11 +613,11 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 		return err
 	}
 	defer tx.Rollback()
-	var existingHash, result string
-	err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &result)
+	var existingHash, result, receiptAt string
+	err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json, created_at FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &result, &receiptAt)
 	if err == nil {
 		var authorized int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=? AND lower(c.owner_address)=lower(?) AND lower(t.owner_address)=lower(?)`, id, owner.Hex(), owner.Hex()).Scan(&authorized); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=? AND lower(c.owner_address)=lower(?) AND lower(t.owner_address)=lower(?) AND t.enabled=1`, id, owner.Hex(), owner.Hex()).Scan(&authorized); err != nil {
 			return err
 		}
 		if authorized != 1 {
@@ -600,6 +629,16 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 		if result != `{"status":"disabled"}` {
 			return errors.New("invalid persisted campaign disable result")
 		}
+		// A receipt is valid only for the exact disable transition it recorded.
+		// Ownership alone is insufficient: reactivation or subsequent editing
+		// must not make an old idempotency key appear successful.
+		var stateCount int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns WHERE id=? AND enabled=0 AND updated_at=?`, id, receiptAt).Scan(&stateCount); err != nil {
+			return err
+		}
+		if stateCount != 1 {
+			return ErrCampaignDisableReplayStale4431
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -610,7 +649,7 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 	}
 	now := formatTime(time.Now().UTC())
 	var previousText string
-	err = tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id=? AND lower(owner_address)=lower(?) AND enabled=1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id=campaigns.token_id AND lower(faucet_tokens.owner_address)=lower(?))`, id, owner.Hex(), owner.Hex()).Scan(&previousText)
+	err = tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id=? AND lower(owner_address)=lower(?) AND enabled=1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id=campaigns.token_id AND lower(faucet_tokens.owner_address)=lower(?) AND faucet_tokens.enabled=1)`, id, owner.Hex(), owner.Hex()).Scan(&previousText)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -628,7 +667,7 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 	if !next.After(previous) {
 		now = formatTime(previous.Add(time.Nanosecond))
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled=0, updated_at=? WHERE id=? AND lower(owner_address)=lower(?) AND enabled=1 AND updated_at=? AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id=campaigns.token_id AND lower(faucet_tokens.owner_address)=lower(?))`, now, id, owner.Hex(), previousText, owner.Hex())
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled=0, updated_at=? WHERE id=? AND lower(owner_address)=lower(?) AND enabled=1 AND updated_at=? AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id=campaigns.token_id AND lower(faucet_tokens.owner_address)=lower(?) AND faucet_tokens.enabled=1)`, now, id, owner.Hex(), previousText, owner.Hex())
 	if err != nil {
 		return err
 	}
@@ -699,8 +738,7 @@ func (s *Store) UpdateOwnerCampaignWithAuditCASKey(ctx context.Context, owner co
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return domain.Campaign{}, err
 	}
-	requestKey = strings.TrimSpace(requestKey)
-	if requestKey == "" || len(requestKey) > 128 {
+	if !validAdminTokenKey4463(requestKey) {
 		return domain.Campaign{}, errors.New("invalid campaign request key")
 	}
 	expectedUpdatedAt = strings.TrimSpace(expectedUpdatedAt)
@@ -721,11 +759,11 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return domain.Campaign{}, err
 	}
-	// Keep update identity normalization consistent with campaign creation.
-	// Without this, an otherwise valid owner update can silently fail its
-	// SQL ownership predicate when IDs contain surrounding whitespace.
-	campaign.ID = strings.TrimSpace(campaign.ID)
-	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
+	// Identity must not be silently rewritten: receipts and authorization
+	// predicates must refer to the exact requested campaign and token.
+	if campaign.ID == "" || campaign.ID != strings.TrimSpace(campaign.ID) || campaign.TokenID == "" || campaign.TokenID != strings.TrimSpace(campaign.TokenID) {
+		return domain.Campaign{}, errors.New("invalid owner campaign identifier")
+	}
 	campaign.Name = strings.TrimSpace(campaign.Name)
 	actor = strings.TrimSpace(actor)
 	if owner == (common.Address{}) || campaign.ID == "" || campaign.TokenID == "" || actor == "" || campaign.Name == "" || !domain.IsValidCampaignScope(campaign.Scope) {
@@ -807,6 +845,26 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 			if replay.ID != campaign.ID || replay.OwnerAddress != owner || replay.TokenID != campaign.TokenID {
 				return domain.Campaign{}, errors.New("invalid persisted campaign update result")
 			}
+			// Iter4518: a keyed update receipt is valid only while the campaign
+			// still has the version committed by that update. A later mutation
+			// (including disable/re-enable) invalidates the old success result.
+			// Also require the bound token to remain enabled: an owner cannot
+			// replay a previously authorized update after token revocation.
+			var currentVersion string
+			var activeToken int
+			if err := tx.QueryRowContext(ctx, `SELECT c.updated_at, t.enabled FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=? AND lower(c.owner_address)=lower(?) AND lower(t.owner_address)=lower(?)`, campaign.ID, owner.Hex(), owner.Hex()).Scan(&currentVersion, &activeToken); err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					return domain.Campaign{}, ErrNotFound
+				}
+				return domain.Campaign{}, err
+			}
+			currentTime, err := parseTime(currentVersion)
+			if err != nil {
+				return domain.Campaign{}, err
+			}
+			if !currentTime.Equal(replay.UpdatedAt) || activeToken != 1 {
+				return domain.Campaign{}, ErrCampaignVersionConflict
+			}
 			if err := ctx.Err(); err != nil {
 				return domain.Campaign{}, err
 			}
@@ -818,6 +876,12 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 		if !errors.Is(err, sql.ErrNoRows) {
 			return domain.Campaign{}, err
 		}
+	}
+	// Iter4534: reject an invalid requested schedule before consulting the
+	// campaign row. Keyed replays are checked above so an already committed
+	// update remains recoverable after its schedule expires.
+	if err := validateOwnerCampaignSchedule985(campaign, time.Now()); err != nil {
+		return domain.Campaign{}, err
 	}
 	// Iter4110: optimistic version precondition is checked inside the same
 	// transaction as the mutation and audit. A stale writer cannot overwrite
@@ -971,8 +1035,7 @@ func canonicalCampaignRequestTime4170(bound *time.Time) string {
 }
 
 func (s *Store) CreateOwnerCampaignWithAuditKey(ctx context.Context, owner common.Address, campaign domain.Campaign, actor, requestKey string) (domain.Campaign, error) {
-	requestKey = strings.TrimSpace(requestKey)
-	if requestKey == "" || len(requestKey) > 128 {
+	if !validAdminTokenKey4463(requestKey) {
 		return domain.Campaign{}, errors.New("invalid campaign request key")
 	}
 	return s.createOwnerCampaignWithAuditKey(ctx, owner, campaign, actor, requestKey)
@@ -982,9 +1045,10 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return domain.Campaign{}, err
 	}
-	campaign.ID = strings.TrimSpace(campaign.ID)
+	if campaign.ID == "" || campaign.ID != strings.TrimSpace(campaign.ID) || campaign.TokenID == "" || campaign.TokenID != strings.TrimSpace(campaign.TokenID) {
+		return domain.Campaign{}, errors.New("invalid owner campaign identifier")
+	}
 	campaign.Name = strings.TrimSpace(campaign.Name)
-	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
 	actor = strings.TrimSpace(actor)
 	if owner == (common.Address{}) || campaign.ID == "" || campaign.Name == "" || campaign.TokenID == "" || actor == "" || !domain.IsValidCampaignScope(campaign.Scope) {
 		return domain.Campaign{}, domain.ErrNotFound
@@ -1042,6 +1106,18 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 			// result belonging to another campaign or owner.
 			if persisted.ID != campaign.ID || persisted.OwnerAddress != owner || persisted.TokenID != campaign.TokenID {
 				return domain.Campaign{}, errors.New("invalid persisted campaign create result")
+			}
+			// A create receipt describes the original committed state, not a
+			// permanent authorization to return success after later mutations.
+			// Compare the version and enabled state, and re-check token authority.
+			var currentVersion string
+			var currentEnabled int
+			var tokenEnabled int
+			if err := tx.QueryRowContext(ctx, `SELECT c.updated_at,c.enabled,t.enabled FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=?`, campaign.ID).Scan(&currentVersion, &currentEnabled, &tokenEnabled); err != nil {
+				return domain.Campaign{}, err
+			}
+			if currentVersion != formatTime(persisted.UpdatedAt) || ((currentEnabled == 1) != persisted.Enabled) || tokenEnabled != 1 {
+				return domain.Campaign{}, ErrCampaignVersionConflict
 			}
 			if err := ctx.Err(); err != nil {
 				return domain.Campaign{}, err
@@ -1348,8 +1424,8 @@ func (s *Store) AdminRetryClaimWithAudit(ctx context.Context, id, actor string) 
 	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
 		return false, err
 	}
-	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
-	if id == "" || actor == "" {
+	actor = strings.TrimSpace(actor)
+	if id == "" || id != strings.TrimSpace(id) || actor == "" {
 		return false, errors.New("administrative audit write requires actor")
 	}
 
@@ -1394,8 +1470,8 @@ func (s *Store) AdminCancelClaimWithAudit(ctx context.Context, id, actor string)
 	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
 		return false, err
 	}
-	id, actor = strings.TrimSpace(id), strings.TrimSpace(actor)
-	if id == "" || actor == "" {
+	actor = strings.TrimSpace(actor)
+	if id == "" || id != strings.TrimSpace(id) || actor == "" {
 		return false, errors.New("administrative audit write requires actor")
 	}
 

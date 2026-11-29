@@ -1660,6 +1660,10 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 					WriteError(w, r, http.StatusConflict, "campaign_idempotency_conflict", "campaign update key conflict", nil)
 					return
 				}
+				if errors.Is(err, sqlite.ErrCampaignUpdateReplayStale4427) {
+					WriteError(w, r, http.StatusConflict, "campaign_update_superseded", "campaign changed after the original update", nil)
+					return
+				}
 				if keyed && err != nil && !errors.Is(err, admin.ErrNotFound) && !errors.Is(err, admin.ErrInvalidCampaign) {
 					WriteError(w, r, http.StatusServiceUnavailable, "campaign_update_uncertain", "retry campaign update with same key", nil)
 					return
@@ -1701,6 +1705,8 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 				if err := adapter.EnableVerifiedCampaignKey4331(r.Context(), parts[0], actor, key); err != nil {
 					if errors.Is(err, sqlite.ErrVerifiedActivationKeyConflict4330) {
 						WriteError(w, r, http.StatusConflict, "admin_idempotency_key_conflict", "activation key conflict", nil)
+					} else if errors.Is(err, sqlite.ErrVerifiedActivationReplayStale4438) {
+						WriteError(w, r, http.StatusConflict, "verified_activation_superseded", "activation was subsequently revoked", nil)
 					} else {
 						WriteError(w, r, http.StatusServiceUnavailable, "verified_activation_retry_required", "retry with the same idempotency key", nil)
 					}
@@ -1748,6 +1754,12 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 			if err := adapter.DisableCampaignKey4399(r.Context(), parts[0], actor, key); err != nil {
 				if errors.Is(err, sqlite.ErrCampaignMutationKeyConflict4399) {
 					WriteError(w, r, http.StatusConflict, "admin_idempotency_key_conflict", "campaign disable key conflict", nil)
+				} else if errors.Is(err, sqlite.ErrCampaignDisableReplayStale4431) {
+					WriteError(w, r, http.StatusConflict, "campaign_disable_superseded", "campaign was re-enabled after the original disable", nil)
+				} else if errors.Is(err, sqlite.ErrCampaignAlreadyDisabled4424) {
+					WriteError(w, r, http.StatusConflict, "campaign_already_disabled", "campaign already disabled without matching receipt", nil)
+				} else if errors.Is(err, domain.ErrNotFound) || errors.Is(err, admin.ErrNotFound) {
+					WriteError(w, r, http.StatusNotFound, "campaign_not_found", "campaign not found", nil)
 				} else {
 					WriteError(w, r, http.StatusServiceUnavailable, "campaign_disable_retry_required", "retry with the same idempotency key", nil)
 				}
@@ -2089,6 +2101,10 @@ func handleAdminTokens(svc admin.AdminService, logger *observability.Logger, tru
 				token, err = tokenSvc.CreateToken(r.Context(), body, actor)
 			}
 			if err != nil {
+				if errors.Is(err, sqlite.ErrAuthorityRevalidationRequired) {
+					WriteError(w, r, http.StatusConflict, "token_activation_verification_required", "use verified activation to re-enable a disabled token", nil)
+					return
+				}
 				if errors.Is(err, sqlite.ErrAdminTokenRequestKeyConflict) {
 					WriteError(w, r, http.StatusConflict, "token_request_key_conflict", "token request key conflict", nil)
 					return
@@ -2139,6 +2155,8 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 				if err := adapter.EnableVerifiedTokenKey4331(r.Context(), parts[0], actor, key); err != nil {
 					if errors.Is(err, sqlite.ErrVerifiedActivationKeyConflict4330) {
 						WriteError(w, r, http.StatusConflict, "admin_idempotency_key_conflict", "activation key conflict", nil)
+					} else if errors.Is(err, sqlite.ErrVerifiedActivationReplayStale4438) {
+						WriteError(w, r, http.StatusConflict, "verified_activation_superseded", "activation was subsequently revoked", nil)
 					} else {
 						WriteError(w, r, http.StatusServiceUnavailable, "verified_activation_retry_required", "retry with the same idempotency key", nil)
 					}
@@ -2212,6 +2230,10 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 				token, err = tokenSvc.UpdateToken(r.Context(), parts[0], body, actor)
 			}
 			if err != nil {
+				if errors.Is(err, sqlite.ErrAuthorityRevalidationRequired) {
+					WriteError(w, r, http.StatusConflict, "token_activation_verification_required", "use verified activation to re-enable a disabled token", nil)
+					return
+				}
 				if errors.Is(err, sqlite.ErrAdminTokenRequestKeyConflict) || errors.Is(err, sqlite.ErrAdminTokenReplayStateConflict) {
 					WriteError(w, r, http.StatusConflict, "token_request_key_conflict", "token request replay conflict", nil)
 					return
@@ -2243,6 +2265,10 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 				err = tokenSvc.DisableToken(r.Context(), parts[0], actor)
 			}
 			if err != nil {
+				if errors.Is(err, sqlite.ErrNotFound) || errors.Is(err, admin.ErrNotFound) {
+					WriteError(w, r, http.StatusNotFound, "token_not_found_or_disabled", "token not found or already disabled", nil)
+					return
+				}
 				if errors.Is(err, sqlite.ErrAdminTokenReplayStateConflict) {
 					WriteError(w, r, http.StatusConflict, "token_replay_state_conflict", "token state changed since the idempotent request", nil)
 					return

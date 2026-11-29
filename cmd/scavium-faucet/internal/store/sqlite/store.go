@@ -497,6 +497,22 @@ func sameIdempotentClaimIdentity(existing, requested domain.Claim) bool {
 }
 
 func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Claim, idempotencyKey string) (domain.Claim, error) {
+	// Iter4600: a write key must match the canonical recovery key exactly.
+	if idempotencyKey != strings.TrimSpace(idempotencyKey) {
+		return domain.Claim{}, errors.New("noncanonical claim idempotency key")
+	}
+
+	// Iter4587: reject malformed identities and invalid callers before the
+	// idempotency lookup; neither may alias an existing payout.
+	if s == nil || s.db == nil || ctx == nil {
+		return domain.Claim{}, errors.New("claim creation requires sqlite store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Claim{}, err
+	}
+	if claim.ID == "" || claim.ID != strings.TrimSpace(claim.ID) {
+		return domain.Claim{}, errors.New("claim id must be canonical")
+	}
 	// Iter3699: invitation identity must also be canonical before persistence;
 	// otherwise trimming during INSERT changes the idempotent claim identity.
 	// Iter3696: the compatibility writer participates in shared token/campaign
@@ -590,9 +606,9 @@ func (s *Store) CreateClaimWithIdempotencyAndDailyBudget(ctx context.Context, cl
 func (s *Store) CreateClaimWithIdempotencyAndDailyBudgetForToken(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus) (domain.Claim, *big.Int, bool, error) {
 	// Iter3631: this public entry point is explicitly token-scoped. Reject
 	// blank/whitespace identifiers rather than falling back to global usage.
-	tokenID = strings.TrimSpace(tokenID)
-	if tokenID == "" {
-		return domain.Claim{}, nil, false, fmt.Errorf("token id required for token-scoped budget")
+	// Iter4588: token-scoped accounting must not silently change its key.
+	if tokenID == "" || tokenID != strings.TrimSpace(tokenID) {
+		return domain.Claim{}, nil, false, fmt.Errorf("canonical token id required for token-scoped budget")
 	}
 	return s.createClaimWithBudget(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, budgetWei, statuses)
 }
@@ -667,7 +683,7 @@ func (s *Store) CreateClaimWithCatalogBudget(ctx context.Context, claim domain.C
 func (s *Store) CreateClaimWithWalletChallenge(ctx context.Context, claim domain.Claim, idempotencyKey, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool, challengeID string, now time.Time) (domain.Claim, *big.Int, string, error) {
 	// This exported writer must never silently fall back to a proofless claim.
 	// Non-Wallet claims use the dedicated budget-aware writers instead.
-	if strings.TrimSpace(challengeID) == "" || now.IsZero() {
+	if challengeID == "" || challengeID != strings.TrimSpace(challengeID) || now.IsZero() {
 		return domain.Claim{}, nil, "", domain.ErrWalletChallengeInvalid
 	}
 	return s.createClaimWithBudgetsAndWallet(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, true, staticToken, challengeID, now)
@@ -678,6 +694,26 @@ func (s *Store) createClaimWithBudgets(ctx context.Context, claim domain.Claim, 
 }
 
 func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domain.Claim, idempotencyKey, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog, staticToken bool, challengeID string, now time.Time) (domain.Claim, *big.Int, string, error) {
+	// Iter4600: a write key must match the canonical recovery key exactly.
+	if idempotencyKey != strings.TrimSpace(idempotencyKey) {
+		return domain.Claim{}, nil, "invalid_idempotency_key", nil
+	}
+
+	// Iter4589: all budget/Wallet writers share the same immutable claim identity.
+	if s == nil || s.db == nil || ctx == nil {
+		return domain.Claim{}, nil, "invalid_context", errors.New("claim budget writer requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Claim{}, nil, "invalid_context", err
+	}
+	// Iter4574: the write path must never reinterpret a challenge or invitation
+	// alias after idempotent recovery or before redeeming a code.
+	if challengeID != strings.TrimSpace(challengeID) {
+		return domain.Claim{}, nil, "invalid_wallet_challenge", nil
+	}
+	if claim.InvitationCode != strings.TrimSpace(claim.InvitationCode) {
+		return domain.Claim{}, nil, "invalid_invitation_code", nil
+	}
 	// The budget and campaign scope must be the same as the persisted claim.
 	// Otherwise callers could account for one token/campaign while inserting
 	// a claim for another. Reject before opening the write transaction.
@@ -693,6 +729,9 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	if campaignID != strings.TrimSpace(campaignID) ||
 		claim.CampaignID != strings.TrimSpace(claim.CampaignID) || campaignID != claim.CampaignID {
 		return domain.Claim{}, nil, "invalid_campaign", nil
+	}
+	if claim.ID == "" || claim.ID != strings.TrimSpace(claim.ID) {
+		return domain.Claim{}, nil, "invalid_claim", nil
 	}
 	// Iter3466: status filters are immutable approval evidence. A duplicate
 	// or unknown status would create a snapshot that the historical reader
@@ -1128,24 +1167,43 @@ func (s *Store) createClaimWithBudget(ctx context.Context, claim domain.Claim, i
 func (s *Store) CreateClaimWithDailyCatalogBudget(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool) (domain.Claim, *big.Int, bool, error) {
 	// Iter3636: catalog budgets are token-scoped; an empty identifier must
 	// never fall through to the legacy global accounting query.
-	tokenID = strings.TrimSpace(tokenID)
-	if tokenID == "" {
-		return domain.Claim{}, nil, false, fmt.Errorf("token id required for catalog budget")
+	// Iter4591: catalog token scope must be exact, not normalized.
+	if tokenID == "" || tokenID != strings.TrimSpace(tokenID) {
+		return domain.Claim{}, nil, false, fmt.Errorf("canonical token id required for catalog budget")
 	}
 	return s.createClaimWithBudgetResolved(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, budgetWei, statuses, true, staticToken)
 }
 
 func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog bool, staticToken bool) (domain.Claim, *big.Int, bool, error) {
+	// Iter4600: a write key must match the canonical recovery key exactly.
+	if idempotencyKey != strings.TrimSpace(idempotencyKey) {
+		return domain.Claim{}, nil, false, errors.New("noncanonical claim idempotency key")
+	}
+
+	// Iter4590: the legacy daily-budget writer must not create an alias claim.
+	if s == nil || s.db == nil || ctx == nil {
+		return domain.Claim{}, nil, false, errors.New("daily budget writer requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Claim{}, nil, false, err
+	}
+	if claim.ID == "" || claim.ID != strings.TrimSpace(claim.ID) {
+		return domain.Claim{}, nil, false, errors.New("claim id must be canonical")
+	}
 	// Iter3478: a token-scoped daily budget cannot be evaluated against a
 	// different token than the one persisted in the claim. The unscoped
 	// legacy entry point deliberately passes an empty tokenID.
 	// Iter3632: a scoped writer must compare canonical token identifiers;
 	// the deliberately unscoped legacy writer still supplies an empty ID.
-	if tokenID != "" && strings.TrimSpace(tokenID) != claim.TokenID {
+	if tokenID != "" && tokenID != claim.TokenID {
 		return domain.Claim{}, nil, false, fmt.Errorf("daily budget token mismatch")
 	}
-	if tokenID != "" {
-		tokenID = strings.TrimSpace(tokenID)
+	// Iter4575: the unscoped legacy writer must also preserve canonical
+	// accounting identities, including campaign and invitation references.
+	if claim.TokenID != strings.TrimSpace(claim.TokenID) ||
+		claim.CampaignID != strings.TrimSpace(claim.CampaignID) ||
+		claim.InvitationCode != strings.TrimSpace(claim.InvitationCode) {
+		return domain.Claim{}, nil, false, fmt.Errorf("noncanonical claim accounting identity")
 	}
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
@@ -1347,6 +1405,12 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 
 // GetClaimByIdempotencyKey returns the claim previously created for idempotencyKey.
 func (s *Store) GetClaimByIdempotencyKey(ctx context.Context, idempotencyKey string) (domain.Claim, error) {
+	if s == nil || s.db == nil || ctx == nil || idempotencyKey == "" || idempotencyKey != strings.TrimSpace(idempotencyKey) {
+		return domain.Claim{}, errors.New("claim idempotency lookup requires canonical key, store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Claim{}, err
+	}
 	row := s.db.QueryRowContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
@@ -1361,6 +1425,12 @@ func (s *Store) GetClaimByIdempotencyKey(ctx context.Context, idempotencyKey str
 }
 
 func (s *Store) GetClaim(ctx context.Context, id string) (domain.Claim, error) {
+	if s == nil || s.db == nil || ctx == nil || id == "" || id != strings.TrimSpace(id) {
+		return domain.Claim{}, errors.New("claim lookup requires canonical id, store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Claim{}, err
+	}
 	row := s.db.QueryRowContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
@@ -1384,7 +1454,7 @@ func (s *Store) UpdateClaimStatus(ctx context.Context, id string, status domain.
 	if err := ctx.Err(); err != nil {
 		return domain.Claim{}, err
 	}
-	if id == "" || status != domain.ClaimStatusRejected {
+	if id == "" || id != strings.TrimSpace(id) || status != domain.ClaimStatusRejected {
 		return domain.Claim{}, errors.New("direct claim status update only permits unsigned rejection")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -1438,6 +1508,12 @@ func (s *Store) ListClaimsByAddress(ctx context.Context, address common.Address,
 // ListClaimsByAddressPage returns persisted claims for one address with bounded
 // offset pagination in reverse creation order.
 func (s *Store) ListClaimsByAddressPage(ctx context.Context, address common.Address, limit, offset int) ([]domain.Claim, error) {
+	if s == nil || s.db == nil || ctx == nil {
+		return nil, errors.New("claim address listing requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if limit <= 0 {
 		limit = 50
 	}
@@ -1473,12 +1549,14 @@ func (s *Store) ListClaimsByAddressPage(ctx context.Context, address common.Addr
 
 // DailyClaimAmountWeiForToken sums persisted claim amounts for one token in a UTC day window.
 func (s *Store) DailyClaimAmountWeiForToken(ctx context.Context, tokenID string, dayStart, dayEnd time.Time, statuses []domain.ClaimStatus) (*big.Int, error) {
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return nil, err
+	}
 	// Iter3617: a token-scoped budget lookup must never silently become an
 	// all-token lookup when the caller supplies an empty identifier.
 	// The unscoped DailyClaimAmountWei API remains available explicitly.
-	tokenID = strings.TrimSpace(tokenID)
-	if tokenID == "" {
-		return nil, fmt.Errorf("token id required for token-scoped accounting")
+	if tokenID == "" || tokenID != strings.TrimSpace(tokenID) {
+		return nil, fmt.Errorf("canonical token id required for token-scoped accounting")
 	}
 	return claimAmountWeiForToken(ctx, s.db, tokenID, dayStart, dayEnd, statuses)
 }
@@ -1653,8 +1731,7 @@ func (s *Store) AdminRetryClaim(ctx context.Context, id string) (bool, error) {
 	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
 		return false, err
 	}
-	id = strings.TrimSpace(id)
-	if id == "" {
+	if id == "" || id != strings.TrimSpace(id) {
 		return false, fmt.Errorf("admin retry claim requires claim id")
 	}
 	// Iter1048: administrative queue transitions share the same SQLite
@@ -1704,8 +1781,7 @@ func (s *Store) AdminCancelClaim(ctx context.Context, id, reason string) (bool, 
 	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
 		return false, err
 	}
-	id = strings.TrimSpace(id)
-	if id == "" {
+	if id == "" || id != strings.TrimSpace(id) {
 		return false, fmt.Errorf("admin cancel claim requires claim id")
 	}
 	// Administrative cancellation must use the same durable marker as the
@@ -1832,7 +1908,7 @@ func (s *Store) AppendFaucetModeWithRequestKey(ctx context.Context, expected int
 	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
 		return "", err
 	}
-	if expected < 0 || entry.Action != "set_mode" || entry.Target != "faucet" || strings.TrimSpace(entry.Actor) == "" || (entry.Detail != "active" && entry.Detail != "paused" && entry.Detail != "maintenance") || len(key) == 0 || len(key) > 128 {
+	if expected < 0 || entry.Action != "set_mode" || entry.Target != "faucet" || strings.TrimSpace(entry.Actor) == "" || (entry.Detail != "active" && entry.Detail != "paused" && entry.Detail != "maintenance") || !validAdminTokenKey4463(key) {
 		return "", fmt.Errorf("invalid mode request")
 	}
 	timestamp, err := parseTime(strings.TrimSpace(entry.CreatedAt))
@@ -2065,13 +2141,25 @@ func (s *Store) IsBlocked(ctx context.Context, keyType abuse.KeyType, value stri
 
 // LastClaimByAddressAndToken returns the latest persisted claim for one address and token_id.
 func (s *Store) LastClaimByAddressAndToken(ctx context.Context, address common.Address, tokenID string) (domain.Claim, error) {
+	if s == nil || s.db == nil {
+		return domain.Claim{}, errors.New("claim store unavailable")
+	}
+	if ctx == nil {
+		return domain.Claim{}, errors.New("claim context unavailable")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Claim{}, err
+	}
+	if tokenID == "" || tokenID != strings.TrimSpace(tokenID) {
+		return domain.Claim{}, errors.New("token id must be canonical")
+	}
 	row := s.db.QueryRowContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
 		WHERE address = ? AND token_id = ?
 		ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id DESC
 		LIMIT 1
-	`, address.Hex(), strings.TrimSpace(tokenID))
+	`, address.Hex(), tokenID)
 
 	claim, err := scanClaim(row)
 	if err != nil {
@@ -2081,6 +2169,15 @@ func (s *Store) LastClaimByAddressAndToken(ctx context.Context, address common.A
 }
 
 func (s *Store) LastClaimByAddress(ctx context.Context, address common.Address) (domain.Claim, error) {
+	if s == nil || s.db == nil {
+		return domain.Claim{}, errors.New("claim store unavailable")
+	}
+	if ctx == nil {
+		return domain.Claim{}, errors.New("claim context unavailable")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Claim{}, err
+	}
 	row := s.db.QueryRowContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
@@ -2110,6 +2207,20 @@ func claimAmountWei(ctx context.Context, q claimAmountQuerier, dayStart, dayEnd 
 }
 
 func claimAmountWeiForToken(ctx context.Context, q claimAmountQuerier, tokenID string, dayStart, dayEnd time.Time, statuses []domain.ClaimStatus) (*big.Int, error) {
+	// Iter4593: the internal budget reader must not reinterpret a malformed
+	// token scope as another token (or as the unscoped aggregate).
+	if tokenID != strings.TrimSpace(tokenID) {
+		return nil, fmt.Errorf("canonical token id required for accounting")
+	}
+	if ctx == nil {
+		return nil, errors.New("claim accounting requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if q == nil {
+		return nil, errors.New("claim accounting requires query source")
+	}
 	// Iter3525: the public usage API must fail closed on invalid accounting
 	// intervals. Otherwise an inverted or zero window silently reports zero
 	// consumption, which is unsafe for any caller using it as a budget guard.
@@ -2127,9 +2238,9 @@ func claimAmountWeiForToken(ctx context.Context, q claimAmountQuerier, tokenID s
 	args := make([]any, 0, len(statuses)+3)
 	args = append(args, formatBudgetBound(dayStart), formatBudgetBound(dayEnd))
 	whereToken := ""
-	if strings.TrimSpace(tokenID) != "" {
+	if tokenID != "" {
 		whereToken = " AND r.token_id = ?"
-		args = append(args, strings.TrimSpace(tokenID))
+		args = append(args, tokenID)
 	}
 	for i, status := range statuses {
 		placeholders[i] = "?"
@@ -2314,6 +2425,9 @@ func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if claimID == "" || claimID != strings.TrimSpace(claimID) {
+		return errors.New("payout claim id must be canonical")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -2992,6 +3106,9 @@ func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if claimID == "" || claimID != strings.TrimSpace(claimID) {
+		return errors.New("release claim id must be canonical")
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -3125,6 +3242,9 @@ func (s *Store) Ack(ctx context.Context, claimID string, tx domain.Transaction) 
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if claimID == "" || claimID != strings.TrimSpace(claimID) {
+		return errors.New("payout claim id must be canonical")
 	}
 	now := formatTime(time.Now().UTC())
 
@@ -3671,6 +3791,9 @@ func (s *Store) Fail(ctx context.Context, claimID string, reason string, maxRetr
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if claimID == "" || claimID != strings.TrimSpace(claimID) {
+		return errors.New("payout claim id must be canonical")
 	}
 	if maxRetries <= 0 {
 		return fmt.Errorf("max retries must be positive")
@@ -4667,6 +4790,10 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if claimID == "" || claimID != strings.TrimSpace(claimID) {
+		return errors.New("terminal payout transition requires canonical claim ID")
+	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin observed terminal transition: %w", err)
@@ -4817,6 +4944,10 @@ func (s *Store) ConfirmTransaction(ctx context.Context, claimID string, blockNum
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if claimID == "" || claimID != strings.TrimSpace(claimID) {
+		return errors.New("terminal payout transition requires canonical claim ID")
+	}
+
 	// Iter1748: a receipt's unsigned counters must be representable by
 	// SQLite's signed INTEGER. Reject before any terminal state transition.
 	if blockNumber > math.MaxInt64 || gasUsed > math.MaxInt64 {
@@ -4912,6 +5043,10 @@ func (s *Store) FailTransaction(ctx context.Context, claimID string, reason stri
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if claimID == "" || claimID != strings.TrimSpace(claimID) {
+		return errors.New("terminal payout transition requires canonical claim ID")
+	}
+
 	terminalNow := time.Now().UTC()
 	now := formatTime(terminalNow)
 	dbTx, err := s.db.BeginTx(ctx, nil)
@@ -5266,8 +5401,8 @@ func readRuntimePolicy(ctx context.Context, q interface {
 			policy.DailyBudgetWei = parseRuntimePolicyBig(value)
 		default:
 			if strings.HasPrefix(key, runtimePolicyTokenBudgetPrefix) {
-				tokenID := strings.TrimSpace(strings.TrimPrefix(key, runtimePolicyTokenBudgetPrefix))
-				if tokenID != "" {
+				tokenID := strings.TrimPrefix(key, runtimePolicyTokenBudgetPrefix)
+				if tokenID != "" && tokenID == strings.TrimSpace(tokenID) {
 					if parsed := parseRuntimePolicyBig(value); parsed != nil {
 						policy.TokenDailyBudgetWei[tokenID] = parsed
 					}
@@ -5288,6 +5423,15 @@ func readRuntimePolicy(ctx context.Context, q interface {
 // Invalid negative values are rejected at the persistence boundary as a final
 // defense even when callers normally validate through the admin/domain layer.
 func (s *Store) SetRuntimePolicy(ctx context.Context, policy domain.RuntimePolicy) error {
+	if s == nil || s.db == nil {
+		return errors.New("runtime policy requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("runtime policy requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := validateRuntimePolicyForPersistence(policy); err != nil {
 		return err
 	}
@@ -5335,8 +5479,7 @@ func replaceRuntimePolicyTx(ctx context.Context, tx *sql.Tx, policy domain.Runti
 		}
 	}
 	for tokenID, budget := range policy.TokenDailyBudgetWei {
-		tokenID = strings.TrimSpace(tokenID)
-		if tokenID == "" || budget == nil {
+		if budget == nil {
 			continue
 		}
 		if err := insert(runtimePolicyTokenBudgetPrefix+tokenID, budget.String()); err != nil {
@@ -5348,6 +5491,15 @@ func replaceRuntimePolicyTx(ctx context.Context, tx *sql.Tx, policy domain.Runti
 
 // ClearRuntimePolicy removes all runtime overrides so env/default config takes effect.
 func (s *Store) ClearRuntimePolicy(ctx context.Context) error {
+	if s == nil || s.db == nil {
+		return errors.New("runtime policy requires sqlite store")
+	}
+	if ctx == nil {
+		return errors.New("runtime policy requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	_, err := s.db.ExecContext(ctx, `DELETE FROM runtime_policy`)
 	if err != nil {
 		return fmt.Errorf("clear runtime policy: %w", err)
@@ -5363,8 +5515,8 @@ func validateRuntimePolicyForPersistence(policy domain.RuntimePolicy) error {
 		return fmt.Errorf("invalid runtime policy: daily budget must be non-negative")
 	}
 	for tokenID, budget := range policy.TokenDailyBudgetWei {
-		if strings.TrimSpace(tokenID) == "" {
-			return fmt.Errorf("invalid runtime policy: token budget id is required")
+		if tokenID == "" || tokenID != strings.TrimSpace(tokenID) {
+			return fmt.Errorf("invalid runtime policy: canonical token budget id is required")
 		}
 		if budget != nil && budget.Sign() < 0 {
 			return fmt.Errorf("invalid runtime policy: token budget must be non-negative")
@@ -5418,9 +5570,13 @@ func (s *Store) CreateCampaign(ctx context.Context, campaign domain.Campaign) (d
 		return domain.Campaign{}, err
 	}
 
-	campaign.ID = strings.TrimSpace(campaign.ID)
+	if campaign.ID == "" || campaign.ID != strings.TrimSpace(campaign.ID) {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign identifier")
+	}
+	if campaign.TokenID != strings.TrimSpace(campaign.TokenID) {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign token identifier")
+	}
 	campaign.Name = strings.TrimSpace(campaign.Name)
-	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
 	if campaign.ID == "" || campaign.Name == "" || !domain.IsValidCampaignScope(campaign.Scope) {
 		return domain.Campaign{}, fmt.Errorf("invalid campaign")
 	}
@@ -5488,9 +5644,13 @@ func (s *Store) CreateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 		return domain.Campaign{}, err
 	}
 
-	campaign.ID = strings.TrimSpace(campaign.ID)
+	if campaign.ID == "" || campaign.ID != strings.TrimSpace(campaign.ID) {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign identifier")
+	}
+	if campaign.TokenID != strings.TrimSpace(campaign.TokenID) {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign token identifier")
+	}
 	campaign.Name = strings.TrimSpace(campaign.Name)
-	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
 	if campaign.ID == "" || campaign.Name == "" || !domain.IsValidCampaignScope(campaign.Scope) {
 		return domain.Campaign{}, fmt.Errorf("invalid campaign")
 	}
@@ -5588,7 +5748,7 @@ func (s *Store) UpdateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 
 // UpdateCampaignKey4402 binds a request key to the exact persisted campaign policy.
 func (s *Store) UpdateCampaignKey4402(ctx context.Context, campaign domain.Campaign, actor, key string) (domain.Campaign, error) {
-	if key == "" || len(key) > 200 || strings.TrimSpace(key) != key || strings.IndexFunc(key, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+	if !validAdminTokenKey4463(key) {
 		return domain.Campaign{}, errors.New("invalid campaign update key")
 	}
 	return s.updateCampaignAuditKey4402(ctx, campaign, actor, key)
@@ -5610,9 +5770,13 @@ func (s *Store) updateCampaignAuditKey4402(ctx context.Context, campaign domain.
 		return domain.Campaign{}, err
 	}
 
-	campaign.ID = strings.TrimSpace(campaign.ID)
+	if campaign.ID == "" || campaign.ID != strings.TrimSpace(campaign.ID) {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign identifier")
+	}
+	if campaign.TokenID != strings.TrimSpace(campaign.TokenID) {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign token identifier")
+	}
 	campaign.Name = strings.TrimSpace(campaign.Name)
-	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
 	if campaign.ID == "" || campaign.Name == "" || !domain.IsValidCampaignScope(campaign.Scope) || campaign.CreatedAt.IsZero() {
 		return domain.Campaign{}, fmt.Errorf("invalid campaign")
 	}
@@ -5646,13 +5810,28 @@ func (s *Store) updateCampaignAuditKey4402(ctx context.Context, campaign domain.
 				return domain.Campaign{}, e
 			}
 			if campaignUpdateFingerprint4402(persisted) != oldHash {
-				return domain.Campaign{}, errors.New("campaign modified after update receipt")
+				return domain.Campaign{}, ErrCampaignUpdateReplayStale4427
 			}
 			return persisted, nil
 		}
 		if !errors.Is(e, sql.ErrNoRows) {
 			return domain.Campaign{}, e
 		}
+	}
+	// Iter4511: an administrative edit must not reuse or regress the persisted version.
+	var previousVersion string
+	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id=?`, campaign.ID).Scan(&previousVersion); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.Campaign{}, ErrNotFound
+		}
+		return domain.Campaign{}, err
+	}
+	previous, err := parseTime(previousVersion)
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	if !campaign.UpdatedAt.After(previous) {
+		campaign.UpdatedAt = previous.Add(time.Nanosecond)
 	}
 	if err := validateCampaignAdminAccounting3655(ctx, tx, campaign.ID, campaign.TokenID, campaign.BudgetWei); err != nil {
 		return domain.Campaign{}, err
@@ -5712,9 +5891,13 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 		return domain.Campaign{}, err
 	}
 
-	campaign.ID = strings.TrimSpace(campaign.ID)
+	if campaign.ID == "" || campaign.ID != strings.TrimSpace(campaign.ID) {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign identifier")
+	}
+	if campaign.TokenID != strings.TrimSpace(campaign.TokenID) {
+		return domain.Campaign{}, fmt.Errorf("invalid campaign token identifier")
+	}
 	campaign.Name = strings.TrimSpace(campaign.Name)
-	campaign.TokenID = strings.TrimSpace(campaign.TokenID)
 	if campaign.ID == "" || campaign.Name == "" || !domain.IsValidCampaignScope(campaign.Scope) {
 		return domain.Campaign{}, fmt.Errorf("invalid campaign")
 	}
@@ -5793,8 +5976,11 @@ func (s *Store) GetCampaign(ctx context.Context, id string) (domain.Campaign, er
 	if err := ctx.Err(); err != nil {
 		return domain.Campaign{}, err
 	}
+	if id == "" || id != strings.TrimSpace(id) {
+		return domain.Campaign{}, errors.New("campaign id must be canonical")
+	}
 
-	row := s.db.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, strings.TrimSpace(id))
+	row := s.db.QueryRowContext(ctx, `SELECT id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at FROM campaigns WHERE id = ?`, id)
 	return scanCampaign(row)
 }
 
@@ -5882,7 +6068,7 @@ func (s *Store) DisableCampaign(ctx context.Context, id string) error {
 	if err := s.requireLifecycleWrite1043(ctx); err != nil {
 		return err
 	}
-	if strings.TrimSpace(id) == "" {
+	if id == "" || id != strings.TrimSpace(id) {
 		return ErrNotFound
 	}
 	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ?`, formatTime(time.Now().UTC()), strings.TrimSpace(id))
@@ -5903,8 +6089,7 @@ func (s *Store) SetCampaignEnabled(ctx context.Context, id string, enabled bool)
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return err
 	}
-	id = strings.TrimSpace(id)
-	if id == "" {
+	if id == "" || id != strings.TrimSpace(id) {
 		return ErrNotFound
 	}
 	// Iter1824: The rollback activation path must validate the stored schedule
@@ -5981,7 +6166,7 @@ func (s *Store) DeleteCampaign(ctx context.Context, id string) error {
 	if err := s.requireLifecycleWrite1043(ctx); err != nil {
 		return err
 	}
-	if strings.TrimSpace(id) == "" {
+	if id == "" || id != strings.TrimSpace(id) {
 		return ErrNotFound
 	}
 	res, err := s.db.ExecContext(ctx, `DELETE FROM campaigns WHERE id = ? AND NOT EXISTS (SELECT 1 FROM admin_audit_logs WHERE action = 'campaign_create' AND target = campaigns.id)`, strings.TrimSpace(id))
@@ -5999,9 +6184,7 @@ func (s *Store) CreateInvitationCode(ctx context.Context, code domain.Invitation
 	if err := s.requireLifecycleWrite1043(ctx); err != nil {
 		return domain.InvitationCode{}, err
 	}
-	code.Code = strings.TrimSpace(code.Code)
-	code.CampaignID = strings.TrimSpace(code.CampaignID)
-	if code.Code == "" || code.CampaignID == "" || code.MaxUses < 0 || code.Uses < 0 || (code.MaxUses > 0 && code.Uses > code.MaxUses) {
+	if code.Code == "" || code.CampaignID == "" || code.Code != strings.TrimSpace(code.Code) || code.CampaignID != strings.TrimSpace(code.CampaignID) || code.MaxUses < 0 || code.Uses < 0 || (code.MaxUses > 0 && code.Uses > code.MaxUses) {
 		return domain.InvitationCode{}, fmt.Errorf("invalid invitation code")
 	}
 	if _, err := s.GetCampaign(ctx, code.CampaignID); err != nil {
@@ -6022,10 +6205,13 @@ func (s *Store) CreateInvitationCode(ctx context.Context, code domain.Invitation
 }
 
 func (s *Store) GetInvitationCode(ctx context.Context, code string) (domain.InvitationCode, error) {
+	if code == "" || code != strings.TrimSpace(code) {
+		return domain.InvitationCode{}, ErrNotFound
+	}
 	if err := s.requireLifecycleWrite1043(ctx); err != nil {
 		return domain.InvitationCode{}, err
 	}
-	row := s.db.QueryRowContext(ctx, `SELECT code, campaign_id, max_uses, uses, enabled, created_at, updated_at FROM invitation_codes WHERE code = ?`, strings.TrimSpace(code))
+	row := s.db.QueryRowContext(ctx, `SELECT code, campaign_id, max_uses, uses, enabled, created_at, updated_at FROM invitation_codes WHERE code = ?`, code)
 	return scanInvitationCode(row)
 }
 
@@ -6033,7 +6219,7 @@ func (s *Store) ConsumeInvitationCode(ctx context.Context, code string) error {
 	if err := s.requireLifecycleWrite1043(ctx); err != nil {
 		return err
 	}
-	if strings.TrimSpace(code) == "" {
+	if code == "" || code != strings.TrimSpace(code) {
 		return ErrNotFound
 	}
 	// Iter1785: a malformed SQLite counter must never be coerced by arithmetic,
@@ -6047,7 +6233,7 @@ func (s *Store) ConsumeInvitationCode(ctx context.Context, code string) error {
 		  AND typeof(code) = 'text' AND typeof(campaign_id) = 'text'
 		  AND typeof(created_at) = 'text' AND typeof(updated_at) = 'text'
 		  AND (max_uses = 0 OR uses < max_uses)
-		  AND EXISTS (SELECT 1 FROM campaigns WHERE campaigns.id = invitation_codes.campaign_id AND campaigns.enabled = 1)`, formatTime(time.Now().UTC()), strings.TrimSpace(code), int64(math.MaxInt64))
+		  AND EXISTS (SELECT 1 FROM campaigns WHERE campaigns.id = invitation_codes.campaign_id AND campaigns.enabled = 1)`, formatTime(time.Now().UTC()), code, int64(math.MaxInt64))
 	if err != nil {
 		return err
 	}
@@ -6061,10 +6247,13 @@ func (s *Store) ConsumeInvitationCode(ctx context.Context, code string) error {
 // DeleteInvitationCode removes an invitation created by an admin operation that
 // could not be durably audited.
 func (s *Store) DeleteInvitationCode(ctx context.Context, code string) error {
+	if code == "" || code != strings.TrimSpace(code) {
+		return ErrNotFound
+	}
 	if err := s.requireLifecycleWrite1043(ctx); err != nil {
 		return err
 	}
-	res, err := s.db.ExecContext(ctx, `DELETE FROM invitation_codes WHERE code = ? AND uses = 0 AND NOT EXISTS (SELECT 1 FROM requests WHERE invitation_code = invitation_codes.code)`, strings.TrimSpace(code))
+	res, err := s.db.ExecContext(ctx, `DELETE FROM invitation_codes WHERE code = ? AND uses = 0 AND NOT EXISTS (SELECT 1 FROM requests WHERE invitation_code = invitation_codes.code)`, code)
 	if err != nil {
 		return err
 	}
@@ -6079,8 +6268,7 @@ func (s *Store) AddCampaignAllowlistEntry(ctx context.Context, entry domain.Camp
 	if err := s.requireLifecycleWrite1043(ctx); err != nil {
 		return err
 	}
-	entry.CampaignID = strings.TrimSpace(entry.CampaignID)
-	if entry.CampaignID == "" || entry.Address == (common.Address{}) {
+	if entry.CampaignID == "" || entry.CampaignID != strings.TrimSpace(entry.CampaignID) || entry.Address == (common.Address{}) {
 		return fmt.Errorf("invalid allowlist entry")
 	}
 	if _, err := s.GetCampaign(ctx, entry.CampaignID); err != nil {
@@ -6097,8 +6285,11 @@ func (s *Store) IsAddressAllowlisted(ctx context.Context, campaignID string, add
 	if err := s.requireLifecycleWrite1043(ctx); err != nil {
 		return false, err
 	}
+	if campaignID == "" || campaignID != strings.TrimSpace(campaignID) {
+		return false, fmt.Errorf("campaign id must be canonical")
+	}
 	var count int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaign_allowlist WHERE campaign_id = ? AND address = ?`, strings.TrimSpace(campaignID), address.Hex()).Scan(&count)
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaign_allowlist WHERE campaign_id = ? AND address = ?`, campaignID, address.Hex()).Scan(&count)
 	return count > 0, err
 }
 
@@ -6107,7 +6298,10 @@ func (s *Store) RemoveCampaignAllowlistEntry(ctx context.Context, campaignID str
 	if err := s.requireLifecycleWrite1043(ctx); err != nil {
 		return err
 	}
-	res, err := s.db.ExecContext(ctx, `DELETE FROM campaign_allowlist WHERE campaign_id = ? AND address = ?`, strings.TrimSpace(campaignID), address.Hex())
+	if campaignID == "" || campaignID != strings.TrimSpace(campaignID) {
+		return fmt.Errorf("campaign id must be canonical")
+	}
+	res, err := s.db.ExecContext(ctx, `DELETE FROM campaign_allowlist WHERE campaign_id = ? AND address = ?`, campaignID, address.Hex())
 	if err != nil {
 		return err
 	}
@@ -6140,11 +6334,23 @@ func validateUsageStatuses3528(statuses []domain.ClaimStatus) error {
 // unknown status from a campaign's budget evidence (fail-open accounting).
 // Both approval and the public usage API share this exact interpretation.
 func campaignUsageRows3541(ctx context.Context, q claimAmountQuerier, campaignID string, statuses []domain.ClaimStatus) (*big.Int, int, error) {
+	// Iter4594: internal campaign budget readers must preserve the exact scope.
+	if campaignID != strings.TrimSpace(campaignID) {
+		return nil, 0, fmt.Errorf("campaign id must be canonical")
+	}
+	if ctx == nil {
+		return nil, 0, errors.New("campaign usage requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
+	}
+	if q == nil {
+		return nil, 0, errors.New("campaign usage requires query source")
+	}
 	if err := validateUsageStatuses3528(statuses); err != nil {
 		return nil, 0, err
 	}
 	used := big.NewInt(0)
-	campaignID = strings.TrimSpace(campaignID)
 	if campaignID == "" {
 		return used, 0, nil
 	}
@@ -6197,8 +6403,13 @@ func claimAmountWeiForCampaign(ctx context.Context, q claimAmountQuerier, campai
 }
 
 func (s *Store) CampaignUsage(ctx context.Context, campaignID string, statuses []domain.ClaimStatus) (domain.CampaignUsage, error) {
-	campaignID = strings.TrimSpace(campaignID)
 	usage := domain.CampaignUsage{CampaignID: campaignID, UsedWei: big.NewInt(0)}
+	if err := s.requireLifecycleWrite1043(ctx); err != nil {
+		return usage, err
+	}
+	if campaignID == "" || campaignID != strings.TrimSpace(campaignID) {
+		return usage, fmt.Errorf("campaign id must be canonical")
+	}
 	used, count, err := campaignUsageRows3541(ctx, s.db, campaignID, statuses)
 	if err != nil {
 		return usage, err
@@ -6378,13 +6589,16 @@ func (s *Store) GetWalletChallenge(ctx context.Context, id string, address commo
 	if err := ctx.Err(); err != nil {
 		return domain.WalletChallenge{}, err
 	}
+	if id == "" || id != strings.TrimSpace(id) {
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
+	}
 	var c domain.WalletChallenge
 	var addressText, expiresAt, consumedAt, createdAt string
 	err := s.db.QueryRowContext(ctx, `
 		SELECT id, address, nonce, message, expires_at, COALESCE(consumed_at, ''), created_at
 		FROM wallet_challenges
 		WHERE id = ?
-	`, strings.TrimSpace(id)).Scan(&c.ID, &addressText, &c.Nonce, &c.Message, &expiresAt, &consumedAt, &createdAt)
+	`, id).Scan(&c.ID, &addressText, &c.Nonce, &c.Message, &expiresAt, &consumedAt, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
@@ -6427,6 +6641,9 @@ func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address c
 	if err := ctx.Err(); err != nil {
 		return domain.WalletChallenge{}, err
 	}
+	if id == "" || id != strings.TrimSpace(id) {
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.WalletChallenge{}, err
@@ -6439,7 +6656,7 @@ func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address c
 		SELECT id, address, nonce, message, expires_at, COALESCE(consumed_at, ''), created_at
 		FROM wallet_challenges
 		WHERE id = ?
-	`, strings.TrimSpace(id)).Scan(&c.ID, &addressText, &c.Nonce, &c.Message, &expiresAt, &consumedAt, &createdAt)
+	`, id).Scan(&c.ID, &addressText, &c.Nonce, &c.Message, &expiresAt, &consumedAt, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
@@ -6510,6 +6727,15 @@ func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address c
 // same id remain authoritative in service-layer precedence, but duplicate
 // dynamic ids are rejected by SQLite.
 func (s *Store) CreateFaucetToken(ctx context.Context, token domain.FaucetTokenCatalogEntry) (domain.FaucetTokenCatalogEntry, error) {
+	if s == nil || s.db == nil || ctx == nil {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("token creation requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	if token.ID == "" || token.ID != strings.TrimSpace(token.ID) {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("invalid token creation identifier")
+	}
 	if token.CreatedAt.IsZero() {
 		token.CreatedAt = time.Now().UTC()
 	}
@@ -6534,6 +6760,9 @@ func (s *Store) CreateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
 	actor = strings.TrimSpace(actor)
+	if token.ID == "" || token.ID != strings.TrimSpace(token.ID) {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("invalid token update identifier")
+	}
 	if actor == "" {
 		return domain.FaucetTokenCatalogEntry{}, errors.New("token audit actor required")
 	}
@@ -6578,6 +6807,15 @@ func (s *Store) autoApprovedTokenActivationBlocked(ctx context.Context, id strin
 
 // UpdateFaucetToken replaces mutable metadata for a runtime-managed token.
 func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenCatalogEntry) (domain.FaucetTokenCatalogEntry, error) {
+	if s == nil || s.db == nil || ctx == nil {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("token update requires store and context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	if token.ID == "" || token.ID != strings.TrimSpace(token.ID) {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("invalid token update identifier")
+	}
 	if token.Enabled {
 		blocked, err := s.autoApprovedTokenActivationBlocked(ctx, token.ID)
 		if err != nil {
@@ -6644,10 +6882,10 @@ func (s *Store) UpdateFaucetTokenWithAudit(ctx context.Context, token domain.Fau
 // UpdateFaucetTokenWithAuditKey persists the request result in the same transaction
 // as the catalog update and audit, allowing replay after a lost HTTP response.
 func (s *Store) UpdateFaucetTokenWithAuditKey(ctx context.Context, token domain.FaucetTokenCatalogEntry, actor, requestKey string) (domain.FaucetTokenCatalogEntry, error) {
-	if strings.TrimSpace(requestKey) == "" || len(strings.TrimSpace(requestKey)) > 128 {
+	if !validAdminTokenKey4463(requestKey) {
 		return domain.FaucetTokenCatalogEntry{}, errors.New("invalid token update request key")
 	}
-	return s.updateFaucetTokenWithAuditKey(ctx, token, actor, strings.TrimSpace(requestKey))
+	return s.updateFaucetTokenWithAuditKey(ctx, token, actor, requestKey)
 }
 
 func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.FaucetTokenCatalogEntry, actor, requestKey string) (domain.FaucetTokenCatalogEntry, error) {
@@ -6659,6 +6897,9 @@ func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
 	actor = strings.TrimSpace(actor)
+	if token.ID == "" || token.ID != strings.TrimSpace(token.ID) {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("invalid token update identifier")
+	}
 	if actor == "" {
 		return domain.FaucetTokenCatalogEntry{}, errors.New("token audit actor required")
 	}
@@ -6751,6 +6992,33 @@ func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 			return domain.FaucetTokenCatalogEntry{}, ErrAuthorityRevalidationRequired
 		}
 	}
+	// A catalog edit is not an activation endpoint. In particular a revoked
+	// token cannot be re-enabled by a fresh update key after disable.
+	if token.Enabled {
+		var currentlyEnabled bool
+		if err := tx.QueryRowContext(ctx, `SELECT enabled FROM faucet_tokens WHERE id=?`, token.ID).Scan(&currentlyEnabled); err != nil {
+			return domain.FaucetTokenCatalogEntry{}, err
+		}
+		if !currentlyEnabled {
+			return domain.FaucetTokenCatalogEntry{}, ErrAuthorityRevalidationRequired
+		}
+	}
+	// Iter4512: retain a strictly increasing version after the replay/authority gates.
+	var previousVersion string
+	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM faucet_tokens WHERE id=?`, strings.TrimSpace(token.ID)).Scan(&previousVersion); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.FaucetTokenCatalogEntry{}, ErrNotFound
+		}
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	previous, err := parseTime(previousVersion)
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	if !token.UpdatedAt.After(previous) {
+		token.UpdatedAt = previous.Add(time.Nanosecond)
+	}
+	now = token.UpdatedAt
 	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = ?, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) OR (token_type = ? AND token_address = ? AND owner_address = ? AND symbol = ? AND name = ? AND decimals = ?)) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1))`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), token.Decimals, boolInt(token.Enabled))
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
@@ -6806,7 +7074,19 @@ func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 }
 
 func (s *Store) GetFaucetToken(ctx context.Context, id string) (domain.FaucetTokenCatalogEntry, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at FROM faucet_tokens WHERE id = ?`, strings.TrimSpace(id))
+	if s == nil || s.db == nil {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("token lookup requires sqlite store")
+	}
+	if ctx == nil {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("token lookup requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	if id == "" || id != strings.TrimSpace(id) {
+		return domain.FaucetTokenCatalogEntry{}, errors.New("token id must be canonical")
+	}
+	row := s.db.QueryRowContext(ctx, `SELECT id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at FROM faucet_tokens WHERE id = ?`, id)
 	return scanFaucetToken(row)
 }
 
@@ -6864,8 +7144,7 @@ func (s *Store) SetFaucetTokenEnabled(ctx context.Context, id string, enabled bo
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return err
 	}
-	id = strings.TrimSpace(id)
-	if id == "" {
+	if id == "" || id != strings.TrimSpace(id) {
 		return ErrNotFound
 	}
 	if enabled {
@@ -6905,7 +7184,7 @@ func (s *Store) DeleteFaucetToken(ctx context.Context, id string) error {
 	if err := s.requireLifecycleWrite1043(ctx); err != nil {
 		return err
 	}
-	if strings.TrimSpace(id) == "" {
+	if id == "" || id != strings.TrimSpace(id) {
 		return ErrNotFound
 	}
 	res, err := s.db.ExecContext(ctx, `DELETE FROM faucet_tokens WHERE id = ? AND NOT EXISTS (SELECT 1 FROM admin_audit_logs WHERE action = 'token_create' AND target = faucet_tokens.id) AND NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id)`, strings.TrimSpace(id))
@@ -6918,6 +7197,15 @@ func (s *Store) DeleteFaucetToken(ctx context.Context, id string) error {
 	}
 	if n == 0 {
 		return ErrNotFound
+	}
+	return nil
+}
+
+// validateRegistrationIdentity4553 keeps pending, audited and verified writers
+// consistent: registration and token identities must not change in transit.
+func validateRegistrationIdentity4553(reg domain.FaucetTokenRegistration) error {
+	if reg.ID == "" || reg.TokenID == "" || reg.ID != strings.TrimSpace(reg.ID) || reg.TokenID != strings.TrimSpace(reg.TokenID) {
+		return errors.New("registration id and token id must be canonical")
 	}
 	return nil
 }
@@ -6937,8 +7225,8 @@ func (s *Store) CreateTokenRegistration(ctx context.Context, registration domain
 	if registration.Status != domain.TokenRegistrationPending {
 		return domain.FaucetTokenRegistration{}, errors.New("direct registration creation requires pending status")
 	}
-	if strings.TrimSpace(registration.ID) == "" || strings.TrimSpace(registration.TokenID) == "" {
-		return domain.FaucetTokenRegistration{}, errors.New("registration id and token id required")
+	if err := validateRegistrationIdentity4553(registration); err != nil {
+		return domain.FaucetTokenRegistration{}, err
 	}
 	if registration.CreatedAt.IsZero() {
 		registration.CreatedAt = time.Now().UTC()
@@ -7032,6 +7320,21 @@ func (s *Store) CreateTokenRegistrationWithAudit(ctx context.Context, registrati
 }
 
 func (s *Store) createTokenRegistrationWithAudit(ctx context.Context, registration domain.FaucetTokenRegistration, audit domain.AdminAuditEntry, challengeNow *time.Time) (domain.FaucetTokenRegistration, error) {
+	if s == nil || s.db == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("registration store unavailable")
+	}
+	if ctx == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("registration context unavailable")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if err := validateRegistrationIdentity4553(registration); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if registration.Status != domain.TokenRegistrationPending {
+		return domain.FaucetTokenRegistration{}, errors.New("audited registration creation requires pending status")
+	}
 	if registration.CreatedAt.IsZero() {
 		registration.CreatedAt = time.Now().UTC()
 	}
@@ -7092,6 +7395,9 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 		return domain.FaucetTokenRegistration{}, errors.New("verified registration requires context")
 	}
 	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if err := validateRegistrationIdentity4553(reg); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
 	if reg.Type != domain.TokenTypeERC20 || reg.Status != domain.TokenRegistrationPending ||
@@ -7179,7 +7485,19 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 }
 
 func (s *Store) GetTokenRegistration(ctx context.Context, id string) (domain.FaucetTokenRegistration, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at FROM token_registrations WHERE id = ?`, strings.TrimSpace(id))
+	if s == nil || s.db == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("registration store unavailable")
+	}
+	if ctx == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("registration context unavailable")
+	}
+	if id == "" || id != strings.TrimSpace(id) {
+		return domain.FaucetTokenRegistration{}, errors.New("registration id must be canonical")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	row := s.db.QueryRowContext(ctx, `SELECT id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at FROM token_registrations WHERE id = ?`, id)
 	return scanTokenRegistration(row)
 }
 
@@ -7230,8 +7548,8 @@ func (s *Store) ReviewTokenRegistrationAtomic(ctx context.Context, id string, st
 // ReviewTokenRegistrationAtomicKey4305 stores the decision and its replay receipt
 // in the same transaction. An actor/key pair is never reusable for another decision.
 func (s *Store) ReviewTokenRegistrationAtomicKey4305(ctx context.Context, id string, status domain.TokenRegistrationStatus, reason, actor string, now time.Time, key string) (domain.FaucetTokenRegistration, error) {
-	if strings.TrimSpace(key) == "" {
-		return domain.FaucetTokenRegistration{}, errors.New("registration review request key required")
+	if !validAdminTokenKey4463(key) {
+		return domain.FaucetTokenRegistration{}, errors.New("invalid registration review request key")
 	}
 	return s.reviewTokenRegistrationAtomic4305(ctx, id, status, reason, actor, now, key)
 }
@@ -7245,8 +7563,8 @@ func (s *Store) reviewTokenRegistrationAtomic4305(ctx context.Context, id string
 	if ctx == nil {
 		return domain.FaucetTokenRegistration{}, errors.New("registration review context unavailable")
 	}
-	if strings.TrimSpace(id) == "" {
-		return domain.FaucetTokenRegistration{}, errors.New("registration review id required")
+	if id == "" || id != strings.TrimSpace(id) {
+		return domain.FaucetTokenRegistration{}, errors.New("registration review id must be canonical")
 	}
 	if status != domain.TokenRegistrationApproved && status != domain.TokenRegistrationRejected {
 		return domain.FaucetTokenRegistration{}, fmt.Errorf("invalid registration status: %s", status)
@@ -7277,7 +7595,7 @@ func (s *Store) reviewTokenRegistrationAtomic4305(ctx context.Context, id string
 			return domain.FaucetTokenRegistration{}, err
 		}
 		if err == nil {
-			if oldID != strings.TrimSpace(id) || oldStatus != string(status) || oldReason != strings.TrimSpace(reason) {
+			if oldID != id || oldStatus != string(status) || oldReason != strings.TrimSpace(reason) {
 				return domain.FaucetTokenRegistration{}, ErrRegistrationReviewKeyConflict4305
 			}
 			// The reviewed registration is immutable through the administrative API.
@@ -7291,7 +7609,7 @@ func (s *Store) reviewTokenRegistrationAtomic4305(ctx context.Context, id string
 	var reg domain.FaucetTokenRegistration
 	var typ, addr, owner, amount, budget, oldStatus, created, updated string
 	var challengeID, remoteIP, fingerprint string
-	err = tx.QueryRowContext(ctx, `SELECT id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at FROM token_registrations WHERE id = ?`, strings.TrimSpace(id)).Scan(&reg.ID, &reg.TokenID, &reg.Symbol, &reg.Name, &typ, &addr, &reg.Decimals, &amount, &budget, &owner, &oldStatus, &reg.Reason, &challengeID, &remoteIP, &fingerprint, &created, &updated)
+	err = tx.QueryRowContext(ctx, `SELECT id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at FROM token_registrations WHERE id = ?`, id).Scan(&reg.ID, &reg.TokenID, &reg.Symbol, &reg.Name, &typ, &addr, &reg.Decimals, &amount, &budget, &owner, &oldStatus, &reg.Reason, &challengeID, &remoteIP, &fingerprint, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.FaucetTokenRegistration{}, ErrNotFound
 	}
@@ -7388,9 +7706,11 @@ func (s *Store) DeleteTokenRegistration(ctx context.Context, id string) error {
 	if ctx == nil {
 		return errors.New("registration context unavailable")
 	}
-	id = strings.TrimSpace(id)
-	if id == "" {
-		return errors.New("registration id required")
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if id == "" || id != strings.TrimSpace(id) {
+		return errors.New("registration id must be canonical")
 	}
 	// This operation exists for rollback of pending submissions only.
 	// Approved/rejected decisions must retain their audit provenance.

@@ -5,8 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestOwnerCampaign989UpdateNormalizesIdentityLikeCreate(t *testing.T) {
@@ -26,9 +27,14 @@ func TestOwnerCampaign989UpdateNormalizesIdentityLikeCreate(t *testing.T) {
 	c.ID = " c989 "
 	c.TokenID = " t989 "
 	c.Name = " after "
+	if _, err := s.UpdateOwnerCampaignWithAudit(ctx, owner, c, " admin "); err == nil {
+		t.Fatal("noncanonical owner identifiers accepted")
+	}
+	c.ID = "c989"
+	c.TokenID = "t989"
 	updated, err := s.UpdateOwnerCampaignWithAudit(ctx, owner, c, " admin ")
 	if err != nil {
-		t.Fatalf("update should normalize owner inputs: %v", err)
+		t.Fatalf("update should preserve canonical identifiers and normalize display fields: %v", err)
 	}
 	if updated.ID != "c989" || updated.TokenID != "t989" || updated.Name != "after" {
 		t.Fatalf("unexpected updated identity: %+v", updated)

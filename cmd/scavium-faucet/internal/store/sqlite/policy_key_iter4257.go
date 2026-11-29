@@ -22,8 +22,8 @@ func (s *Store) AdminRuntimePolicyWithAuditKey(ctx context.Context, clear bool, 
 	if err := s.validateAuditWriteBoundary845(ctx); err != nil {
 		return err
 	}
-	actor, key = strings.TrimSpace(actor), strings.TrimSpace(key)
-	if actor == "" || key == "" || len(key) > 128 || summarize == nil {
+	actor = strings.TrimSpace(actor)
+	if actor == "" || !validAdminTokenKey4463(key) || summarize == nil {
 		return errors.New("invalid keyed policy mutation")
 	}
 	if !clear {

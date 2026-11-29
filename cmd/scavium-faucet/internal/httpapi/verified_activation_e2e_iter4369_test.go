@@ -10,11 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Exercises the actual HTTP handler, admin service, RPC verifier, SQLite
@@ -135,12 +136,12 @@ func TestAdmin4372VerifiedActivationReplayAfterAdministrativeDisable(t *testing.
 		t.Fatal(err)
 	}
 	handler = makeHandler()
-	call(campaign, "disable-key-campaign", http.StatusServiceUnavailable)
+	call(campaign, "disable-key-campaign", http.StatusConflict)
 	if err = db.DisableTokenWithAudit(ctx, "disable-token", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	handler = makeHandler()
-	call(token, "disable-key-token", http.StatusServiceUnavailable)
+	call(token, "disable-key-token", http.StatusConflict)
 	call(campaign, "disable-key-campaign", http.StatusServiceUnavailable)
 	entries, err := db.ListAdminAudit(ctx, 100)
 	if err != nil {
