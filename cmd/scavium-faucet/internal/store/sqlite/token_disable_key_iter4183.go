@@ -8,8 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
-	"time"
 )
 
 var ErrAdminTokenRequestKeyConflict = errors.New("admin token request key conflict")
@@ -44,13 +44,106 @@ func (s *Store) DisableTokenWithAuditKey(ctx context.Context, id, actor, request
 			return ErrAdminTokenRequestKeyConflict
 		}
 		if result != `{"status":"disabled"}` {
-			return errors.New("invalid persisted token disable result")
+			return ErrAdminTokenReplayStateConflict
+		}
+		// Iter5030: the durable receipt timestamp is a shared CAS version
+		// for token, dependent campaigns and audit. Validate it before
+		// consulting dependent records, and reject non-canonical encodings
+		// that could otherwise compare equal as timestamps but differ as
+		// SQLite TEXT values. Corrupt receipts must fail closed.
+		receiptVersion, parseErr := parseTime(receiptAt)
+		if parseErr != nil || formatTime(receiptVersion) != receiptAt {
+			return ErrAdminTokenReplayStateConflict
 		}
 		var exists int
 		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM faucet_tokens WHERE id=? AND enabled=0 AND updated_at=?`, id, receiptAt).Scan(&exists); err != nil {
 			return err
 		}
 		if exists != 1 {
+			return ErrAdminTokenReplayStateConflict
+		}
+		// Iter5041: the token itself must predate the durable disable receipt.
+		// A restored/replaced token row with the same ID and copied version
+		// must not inherit an older administrative revocation proof.
+		var tokenCreatedText string
+		if err = tx.QueryRowContext(ctx, `SELECT created_at FROM faucet_tokens WHERE id=?`, id).Scan(&tokenCreatedText); err != nil {
+			return err
+		}
+		tokenCreatedAt, parseErr := parseTime(tokenCreatedText)
+		if parseErr != nil || formatTime(tokenCreatedAt) != tokenCreatedText || tokenCreatedAt.After(receiptVersion) {
+			return ErrAdminTokenReplayStateConflict
+		}
+		// Iter5019: a durable receipt cannot certify a revocation if its
+		// corresponding audit record was removed or altered. Verify the
+		// original actor and exact cascade version before accepting replay.
+		// A matching audit identity alone is insufficient if its cascade
+		// evidence has been corrupted. Validate the original detail format
+		// rather than accepting an arbitrary audit row as proof of disable.
+		var auditDetail string
+		if err = tx.QueryRowContext(ctx, `SELECT detail FROM admin_audit_logs WHERE action='token_disable' AND actor=? AND target=? AND created_at=?`, actor, id, receiptAt).Scan(&auditDetail); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrAdminTokenReplayStateConflict
+			}
+			return err
+		}
+		// Reject ambiguous duplicate audit evidence rather than relying on
+		// whichever row QueryRow happens to return first.
+		var matchingAudits int
+		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_audit_logs WHERE action='token_disable' AND actor=? AND target=? AND created_at=?`, actor, id, receiptAt).Scan(&matchingAudits); err != nil {
+			return err
+		}
+		if matchingAudits != 1 {
+			return ErrAdminTokenReplayStateConflict
+		}
+		const prefix = "dependent_campaigns_disabled="
+		if !strings.HasPrefix(auditDetail, prefix) {
+			return ErrAdminTokenReplayStateConflict
+		}
+		cascadeCount, countErr := strconv.ParseUint(strings.TrimPrefix(auditDetail, prefix), 10, 64)
+		if countErr != nil || fmt.Sprintf("%s%d", prefix, cascadeCount) != auditDetail {
+			return ErrAdminTokenReplayStateConflict
+		}
+		// Iter5026: the audit count must be backed by exactly that many
+		// dependent campaigns still carrying the original cascade version.
+		// A syntactically valid but inflated count must not certify replay.
+		// Later edits intentionally invalidate the old proof (fail closed).
+		var originalCascadeVersions int64
+		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns WHERE token_id=? AND enabled=0 AND updated_at=?`, id, receiptAt).Scan(&originalCascadeVersions); err != nil {
+			return err
+		}
+		if cascadeCount != uint64(originalCascadeVersions) {
+			return ErrAdminTokenReplayStateConflict
+		}
+		// Iter5038: a campaign inserted after the original disable must not
+		// masquerade as an original cascade participant by copying its version.
+		// Validate creation chronology for every campaign counted as evidence.
+		var cascadeRows *sql.Rows
+		cascadeRows, err = tx.QueryContext(ctx, `SELECT created_at FROM campaigns WHERE token_id=? AND enabled=0 AND updated_at=?`, id, receiptAt)
+		if err != nil {
+			return err
+		}
+		invalidCreation := false
+		for cascadeRows.Next() {
+			var createdText string
+			if err = cascadeRows.Scan(&createdText); err != nil {
+				break
+			}
+			createdAt, parseErr := parseTime(createdText)
+			if parseErr != nil || formatTime(createdAt) != createdText || createdAt.After(receiptVersion) {
+				invalidCreation = true
+				break
+			}
+		}
+		if err == nil {
+			err = cascadeRows.Err()
+		}
+		if closeErr := cascadeRows.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			return err
+		}
+		if invalidCreation {
 			return ErrAdminTokenReplayStateConflict
 		}
 		var activeCampaigns int
@@ -64,23 +157,24 @@ func (s *Store) DisableTokenWithAuditKey(ctx context.Context, id, actor, request
 		// original cascade. Counting active campaigns alone would accept that
 		// superseded receipt. Reject any dependent version newer than the receipt.
 		// This intentionally fails closed for externally imported future versions.
-		cascadeAt, parseErr := parseTime(receiptAt)
-		if parseErr != nil {
-			return parseErr
-		}
-		rows, queryErr := tx.QueryContext(ctx, `SELECT updated_at FROM campaigns WHERE token_id=? AND enabled=0`, id)
+		cascadeAt := receiptVersion
+		rows, queryErr := tx.QueryContext(ctx, `SELECT created_at,updated_at FROM campaigns WHERE token_id=? AND enabled=0`, id)
 		if queryErr != nil {
 			return queryErr
 		}
 		stale := false
 		for rows.Next() {
-			var versionText string
-			if queryErr = rows.Scan(&versionText); queryErr != nil {
+			var createdText, versionText string
+			if queryErr = rows.Scan(&createdText, &versionText); queryErr != nil {
 				break
 			}
-			var version time.Time
-			version, queryErr = parseTime(versionText)
-			if queryErr != nil {
+			version, versionErr := parseTime(versionText)
+			created, createdErr := parseTime(createdText)
+			// Iter5046: all dependent campaigns, including those disabled
+			// before the cascade, must have a valid chronological history.
+			// A corrupted older campaign must not certify a clean replay.
+			if versionErr != nil || createdErr != nil || formatTime(version) != versionText || formatTime(created) != createdText || created.After(version) {
+				queryErr = ErrAdminTokenReplayStateConflict
 				break
 			}
 			if version.After(cascadeAt) {
@@ -91,7 +185,11 @@ func (s *Store) DisableTokenWithAuditKey(ctx context.Context, id, actor, request
 		if queryErr == nil {
 			queryErr = rows.Err()
 		}
-		rows.Close()
+		// Iter5045: a failed cursor close is a failed proof inspection.
+		// Do not certify a durable replay after an incomplete SQLite read.
+		if closeErr := rows.Close(); queryErr == nil {
+			queryErr = closeErr
+		}
 		if queryErr != nil {
 			return queryErr
 		}
@@ -106,59 +204,13 @@ func (s *Store) DisableTokenWithAuditKey(ctx context.Context, id, actor, request
 	if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	now := formatTime(time.Now().UTC())
-	// Preserve monotonic versions so a disable receipt never predates the
-	// enabled token version that it actually superseded.
-	var priorText string
-	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM faucet_tokens WHERE id=? AND enabled=1`, id).Scan(&priorText); err == nil {
-		prior, parseErr := parseTime(priorText)
-		if parseErr != nil {
-			return parseErr
-		}
-		current, parseErr := parseTime(now)
-		if parseErr != nil {
-			return parseErr
-		}
-		if !current.After(prior) {
-			now = formatTime(prior.Add(time.Nanosecond))
-		}
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return err
-	}
-	// A token revocation also disables dependent campaigns. Advance the shared
-	// version beyond every affected campaign, not only beyond the token, so
-	// campaign CAS clients cannot observe a timestamp rollback after cascade.
-	rows, err := tx.QueryContext(ctx, `SELECT updated_at FROM campaigns WHERE token_id=? AND enabled=1`, id)
+	// Iter5034: keyed and unkeyed revocations must use the same monotonic
+	// cascade version calculation. In particular, both paths now propagate
+	// cursor-close failures and reject a missing enabled token before writes.
+	now, err := s.monotonicTokenCascadeDisable4506(ctx, tx, id)
 	if err != nil {
 		return err
 	}
-	maxVersion, err := parseTime(now)
-	if err != nil {
-		rows.Close()
-		return err
-	}
-	for rows.Next() {
-		var text string
-		if err = rows.Scan(&text); err != nil {
-			break
-		}
-		var version time.Time
-		version, err = parseTime(text)
-		if err != nil {
-			break
-		}
-		if !maxVersion.After(version) {
-			maxVersion = version.Add(time.Nanosecond)
-		}
-	}
-	if err == nil {
-		err = rows.Err()
-	}
-	rows.Close()
-	if err != nil {
-		return err
-	}
-	now = formatTime(maxVersion)
 	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled=0,updated_at=? WHERE id=? AND enabled=1`, now, id)
 	if err != nil {
 		return err

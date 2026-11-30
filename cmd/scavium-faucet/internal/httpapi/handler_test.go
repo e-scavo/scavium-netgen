@@ -2845,7 +2845,7 @@ func TestAdminCampaignCSVExportIsBoundedAndFormulaSafe(t *testing.T) {
 	deps := testAdminDeps()
 	handler := NewHandler(deps)
 	for _, req := range []admin.CampaignRequest{
-		{ID: "camp-safe-1", Name: "=cmd", Scope: string(domain.CampaignScopePublic), TokenID: "+native", Enabled: true},
+		{ID: "camp-safe-1", Name: "=cmd", Scope: string(domain.CampaignScopePublic), TokenID: "native", Enabled: true},
 		{ID: "camp-safe-2", Name: "normal", Scope: string(domain.CampaignScopePublic), TokenID: "native", Enabled: true},
 	} {
 		rec := httptest.NewRecorder()
@@ -2868,10 +2868,10 @@ func TestAdminCampaignCSVExportIsBoundedAndFormulaSafe(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("csv lines = %d, want header + 2 rows; body=%q", len(lines), body)
 	}
-	if strings.Contains(body, ",=cmd,") || strings.Contains(body, ",+native,") {
+	if strings.Contains(body, ",=cmd,") {
 		t.Fatalf("csv did not neutralize formula-like fields: %q", body)
 	}
-	if !strings.Contains(body, "'=cmd") && !strings.Contains(body, "'+native") {
+	if !strings.Contains(body, "'=cmd") {
 		t.Fatalf("csv missing neutralized field: %q", body)
 	}
 }

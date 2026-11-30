@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/big"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,7 +29,7 @@ func TestClaim3641BudgetWriterRejectsNoncanonicalTokenBeforeInsert(t *testing.T)
 			c.TokenID = tc.persisted
 			c.AmountWei = big.NewInt(1)
 			c.CreatedAt, c.UpdatedAt = now, now
-			_, _, reason, err := s.CreateClaimWithIdempotencyAndBudgets(context.Background(), c, c.ID, tc.scope, now.Add(-time.Hour), now.Add(time.Hour), big.NewInt(10), "", nil, []domain.ClaimStatus{domain.ClaimStatusQueued})
+			_, _, reason, err := s.CreateClaimWithIdempotencyAndBudgets(context.Background(), c, "scope-3641-"+strings.ReplaceAll(tc.name, " ", "-"), tc.scope, now.Add(-time.Hour), now.Add(time.Hour), big.NewInt(10), "", nil, []domain.ClaimStatus{domain.ClaimStatusQueued})
 			if err != nil || reason != "invalid_token" {
 				t.Fatalf("reason=%q err=%v", reason, err)
 			}

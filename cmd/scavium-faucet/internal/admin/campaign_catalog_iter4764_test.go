@@ -46,10 +46,18 @@ func TestCampaign4765RegisteredNativeActivation(t *testing.T) {
 	if _, err := s.CreateCampaign(ctx, r, "actor"); !errors.Is(err, ErrInvalidCampaign) {
 		t.Fatalf("disabled token: %v", err)
 	}
+	// Iter4969: generic UpdateToken must not reactivate a disabled token;
+	// activation requires verified authority. Test the enabled catalog path
+	// with a separately registered enabled token instead.
 	token.Enabled = true
-	if _, err := s.UpdateToken(ctx, token.ID, token, "actor"); err != nil {
+	if _, err := s.UpdateToken(ctx, token.ID, token, "actor"); !errors.Is(err, ErrInvalidCampaign) {
+		t.Fatalf("unverified reactivation: %v", err)
+	}
+	token.ID = "catalog-native-enabled-4765"
+	if _, err := s.CreateToken(ctx, token, "actor"); err != nil {
 		t.Fatal(err)
 	}
+	r.TokenID = token.ID
 	if _, err := s.CreateCampaign(ctx, r, "actor"); err != nil {
 		t.Fatalf("enabled registered native: %v", err)
 	}

@@ -15248,3 +15248,542 @@ Base aplicada 4602. Incremental acumulativo 4603-4676.
 - Subhito focalizado cerrado: procedencia persistente inmutable y prevención de reactivación por actualización directa. PX5.3/PX5.4 generales continúan abiertos.
 - Pendientes: PX5.3 paridad SQLite/fallback, rutas, roles y persistencia; PX5.4 autoridad, idempotencia y recuperación; PX5.1 API; PX5.2 Wallet real; PX6.1 RPC/EVM; PX1 aceptación; PX5.5 certificación diferida; 46 E2E externos.
 - SQLite integral y race general diferidos para ejecución local. Avance histórico 82%, pendiente 18%, no recalculados. No aplicar todavía; siguiente 4802.
+
+## Corte 4804 — iteraciones 4802–4804 (base aplicada 4801)
+- 4802: paridad de errores de revocación en las rutas directa, auditada y auditada con clave de idempotencia. Una actualización de metadatos no puede reactivar un token deshabilitado. Se reforzó la condición SQL de la ruta auditada para que el bloqueo también sea atómico.
+- 4803: regresión de recuperación keyed: una activación rechazada no reserva la clave de solicitud; una posterior edición segura con esa clave persiste y se reproduce sin nueva mutación.
+- 4804: validación focalizada SQLite (tres y cinco pasadas), go vet SQLite y auditoría de archivos cambiados. No se ejecutaron SQLite integral ni race general, reservados al usuario.
+- Subhito focalizado cerrado: paridad de rechazo por revocación y recuperación de clave keyed en actualización SQLite. No equivale al cierre general de PX5.3/PX5.4.
+- Pendientes: PX5.3 paridad SQLite/fallback restante, roles/rutas/persistencia; PX5.4 autoridad transversal, idempotencia y recuperación integral; PX5.1 API; PX5.2 Wallet real; PX6.1 RPC/EVM; PX1 aceptación; PX5.5 certificación diferida; 46 E2E externos.
+- Avance global estimado histórico 82%, pendiente 18%, sin recálculo cuantitativo; PX5.5 focal 5/5, certificación integral 0/5. Próxima iteración 4805. No aplicar todavía si se prioriza el cierre de un bloque mayor.
+
+
+## Corte 4807 — iteraciones 4805–4807 (base aplicada 4801)
+- 4805: la actualización auditada de token habilitado inexistente traduce `sql.ErrNoRows` a `ErrNotFound`, igual que la actualización directa. Regresión de paridad directa/auditada/keyed y reutilización segura de clave tras creación posterior.
+- 4806: regresión adicional para token inexistente deshabilitado: una escritura keyed fallida no genera auditoría ni resultado de idempotencia. Tres pasadas focales aprobadas.
+- 4807: cinco pasadas de regresiones focales combinadas (4802, 4803, 4805, 4806, 4798–4800), go vet SQLite aprobado, auditoría y empaquetado acumulativo desde la base aplicada 4801.
+- Subhito focalizado cerrado: paridad de ausencia y ausencia de efectos laterales en actualización auditada de catálogo. No constituye cierre integral de PX5.3/PX5.4.
+- SQLite integral y race general diferidos para ejecución local. Avance global histórico 82%, pendiente 18%, no recalculado. NO aplicar todavía; siguiente iteración 4808.
+
+
+## Corte 4811 — iteraciones 4808–4811 (base aplicada 4801)
+- 4808: `UpdateFaucetToken` directo deja de confiar en `UpdatedAt` del cliente y calcula versión posterior a la persistida, alineando su comportamiento secuencial con la ruta auditada. Regresión de snapshot obsoleto y timestamp futuro del cliente.
+- 4809: regresión de versión futura persistida; las ediciones directa y auditada avanzan estrictamente sin retroceder.
+- 4810: regresión de versión persistida inválida: la ruta directa falla cerrada sin modificar metadata.
+- 4811: cinco pasadas focales combinadas, `go vet` SQLite, auditoría y empaquetado acumulativo 4802–4811. No se ejecutaron SQLite integral ni race general.
+- Subhito focalizado cerrado: monotonicidad secuencial de versión de catálogo SQLite y rechazo de timestamp persistido inválido. No se certifica monotonicidad bajo todas las intercalaciones concurrentes; PX5.3/PX5.4 generales continúan abiertos.
+- Pendientes: PX5.3 paridad SQLite/fallback, rutas, roles y persistencia; PX5.4 autoridad transversal, idempotencia y recuperación; PX5.1 certificación API; PX5.2 Wallet Flutter real; PX6.1 RPC/EVM; PX1 aceptación y snapshots; PX5.5 pruebas integrales diferidas; 46 E2E externos.
+- Avance global histórico 82%, pendiente 18%, no recalculado; PX5.5 focal 5/5, certificación integral 0/5. Base aplicada 4801, incremental 4802–4811 NO aplicado. Próxima iteración 4812. NO aplicar todavía: acumular cierres funcionales.
+- Empaquetado: tres archivos de código/auditoría modificados respecto de 4801 y tres documentos de continuidad dentro de `docs/scavium-faucet/cortes/`, además de copias descargables individuales. No incluye archivos ajenos.
+
+
+## Corte 4815 — iteraciones 4812–4815 (base aplicada 4801)
+- 4812: la actualización directa de catálogo SQLite usa CAS (`updated_at = previousVersion`) en el UPDATE para impedir que una versión leída antes de una escritura concurrente sobrescriba la versión persistida. Si el guard falla y cambió la versión, se informa conflicto de estado; si hubo revocación, se preserva el error específico de autoridad.
+- 4813: regresión focalizada con trigger de rechazo de UPDATE para verificar que una operación sin filas afectadas no se considera exitosa y no cambia metadatos. La prueba NO simula exhaustivamente un escritor concurrente.
+- 4814: cinco pasadas de las regresiones 4798–4813 y `go vet` SQLite aprobados offline; sin suites integrales ni race general.
+- 4815: auditoría y empaquetado acumulativo desde la base aplicada 4801, incluyendo los tres documentos de continuidad dentro del ZIP.
+- Subhito focal: protección CAS de versión en actualización directa; sigue pendiente certificar todas las intercalaciones concurrentes y la paridad de la ruta auditada. PX5.3 y PX5.4 generales abiertos.
+- Estado histórico 82% global, 18% pendiente; PX5.5 focal 5/5, integral 0/5. Pendientes: PX5.3 paridad SQLite/fallback, roles/rutas/persistencia; PX5.4 autoridad, idempotencia, recuperación y concurrencia; PX5.1 API; PX5.2 Wallet Flutter; PX6.1 RPC/EVM; PX1 aceptación; PX5.5 certificación diferida; 46 E2E externos.
+- No aplicar todavía; siguiente iteración 4816, acumulando desde 4801.
+
+
+### Corte 4819 — Implementación 26, iteraciones 4816–4819 (base aplicada 4801)
+
+- **Iter4816:** la ruta SQLite `updateFaucetTokenWithAuditKey` agrega un predicado CAS `updated_at = previousVersion` al UPDATE, igualando la protección de la ruta directa. Cuando el UPDATE no afecta filas, después del rollback distingue revocación (`ErrAuthorityRevalidationRequired`) de conflicto de versión (`ErrAdminTokenReplayStateConflict`). La auditoría y el resultado idempotente siguen dentro de la misma transacción.
+- **Iter4817:** regresión con trigger SQLite `RAISE(IGNORE)` para las variantes auditada sin clave y auditada con clave; verifica error, metadatos intactos, cero auditorías de actualización y cero resultados de idempotencia.
+- **Iter4818:** regresión de versión persistida futura en actualización auditada con clave, replay idéntico y exactamente una auditoría.
+- **Iter4819:** cinco ejecuciones focalizadas consecutivas aprobadas y `go vet ./cmd/scavium-faucet/internal/store/sqlite` aprobado, usando dependencias offline. `gofmt` aplicado. Se difieren las suites SQLite integral y race general por acuerdo con el usuario.
+
+**Estado:** cierre focalizado de paridad de CAS entre actualización directa y auditada, con prueba determinista de supresión y replay; **PX5.3 y PX5.4 permanecen abiertos**. No se certifican intercalaciones concurrentes reales ni fallback. Avance global histórico **82%**, pendiente **18%** (estimación no recalculada). **No aplicar todavía**: acumular próximos cierres sobre base 4801. Próxima iteración 4820.
+
+## Implementacion 26 - corte 4824 (base aplicada 4801)
+
+- Iter4820: regression de veto transitorio en UPDATE auditado con clave; se verifica que una clave fallida pueda reutilizarse tras retirar el veto, con una sola auditoria y un solo resultado persistido.
+- Iter4821: regression de fallo de INSERT de auditoria tras UPDATE; la transaccion revierte el catalogo y no reserva la clave; reintento posterior exitoso.
+- Iter4822: regression de conflicto de payload con clave ya confirmada; se conserva el snapshot y no se duplica auditoria.
+- Iter4823: misma garantia de rollback de auditoria para la ruta sin clave.
+- Iter4824: limpieza de chequeos de revocacion duplicados en los dos manejadores de UPDATE sin filas afectadas; no altera su precedencia de errores. Cinco pasadas focales 4820-4823 y tres pasadas de regresiones seleccionadas de la serie 4800-4823: PASS. go vet del paquete SQLite: PASS. Sin SQLite integral ni race general, por acuerdo.
+- Alcance: refuerzo focalizado de recuperacion de idempotencia y atomicidad de auditoria. No equivale al cierre general de PX5.3/PX5.4 ni certificacion de concurrencia multiproceso.
+- Estado historico global: 82% completado, 18% pendiente (no recalculado). Base aplicada 4801; acumulativo 4802-4824; no solicitar aplicacion todavia.
+
+## Implementacion 26 - corte 4829 (base aplicada 4801)
+
+- Iter4825: regresion reproducible (FAIL antes de la correccion) de replay con clave cuando el cliente cambia `Source`, campo de procedencia persistida que el UPDATE ignora (`source = source`). El fingerprint anterior incluia esa entrada no mutable y rechazaba una repeticion semanticamente identica.
+- Iter4826: el hash de nuevas solicitudes `token_update` excluye `Source` y conserva los demas campos mutables y la identidad de actor/objetivo. La ruta de replay acepta ademas el hash historico con `Source`, exclusivamente cuando coincide con la entrada legacy original; las solicitudes con cambios de metadatos siguen rechazadas.
+- Iter4827: regresion de compatibilidad que simula un hash ya persistido con formato historico; replay identico exitoso, cambio de Source legacy rechazado. No hay migracion de tabla ni reescritura de hashes existentes.
+- Iter4828: cinco pasadas focales de las pruebas 4825/4827 y regresiones 4822/4820/4818, todas PASS; `go vet` SQLite PASS. No se ejecutan SQLite integral ni race general.
+- Iter4829: auditoria y empaquetado acumulativo con documentos de continuidad dentro del ZIP. Se verifican las rutas del ZIP y su diferencia frente a base 4801.
+- Subhito cerrado focalmente: coherencia del fingerprint de idempotencia con los campos efectivamente mutables y compatibilidad de claves historicas. No equivale al cierre general de PX5.3/PX5.4 ni certifica multiproceso.
+- Pendientes: PX5.3 paridad SQLite/fallback, roles/rutas/persistencia; PX5.4 autoridad transversal, recuperacion y concurrencia; PX5.1 API; PX5.2 Wallet Flutter; PX6.1 RPC/EVM; PX1 aceptacion; PX5.5 integrales locales; 46 E2E externos. Avance historico 82%, pendiente 18%, no recalculado. Base aplicada 4801; no aplicar aun.
+
+
+## Implementación 26 — corte 4834 (base aplicada 4801)
+- Iter4830: fingerprint de actualizaciones keyed ahora canoniza los campos de texto conforme a la persistencia SQL (Symbol, Name, Metadata). Regresión de replay con espacios y conflicto por metadatos distintos.
+- Iter4831: compatibilidad con hash previo sin Source y sin normalización, además del hash histórico con Source; las claves ya confirmadas no se reescriben. Regresión de replay histórico.
+- Iter4832: regresión de frontera entre procedencia inmutable y metadatos efectivos; conserva una sola auditoría.
+- Iter4833: cinco pasadas focalizadas PASS (selección 4798, 4802, 4818, 4822, 4825, 4827, 4830–4832) y go vet SQLite PASS; suites integrales y race general diferidas.
+- Iter4834: auditoría y paquete acumulativo desde 4801, con documentos de continuidad dentro del ZIP.
+- Alcance: subhito focal de canonización de idempotencia y compatibilidad histórica; PX5.3/PX5.4 generales continúan abiertos. Global histórico 82%, pendiente 18%, sin recálculo. No aplicar todavía.
+
+## Implementación 26 — corte 4839 (base aplicada 4801)
+- Iter4835: `SetFaucetTokenEnabled` usa la versión persistida para calcular un `updated_at` estrictamente creciente y aplica fence CAS en el UPDATE; regresión con versión futura.
+- Iter4836: un timestamp persistido inválido rechaza la operación sin modificar el estado; cuando el fence no afecta filas, se diferencia conflicto de versión de ausencia.
+- Iter4837: regresión para token inexistente en ambos sentidos del toggle: `ErrNotFound`.
+- Iter4838: regresión de toggles repetidos y actualización directa posterior; cinco pasadas focalizadas seleccionadas PASS; `go vet` SQLite PASS. No se ejecutó SQLite integral ni race general.
+- Iter4839: auditoría y empaquetado acumulativo con tres documentos de continuidad.
+- Subhito cerrado focalmente: monotonicidad de versión en el toggle SQLite y rechazo de versiones inválidas; concurrencia multiproceso real no certificada.
+- PX5.3 sigue abierto: paridad SQLite/fallback, roles/rutas/persistencia. PX5.4 abierto: autoridad transversal, idempotencia y recuperación multiproceso. PX5.1 API, PX5.2 Wallet Flutter, PX6.1 RPC/EVM, PX1 aceptación, PX5.5 integrales locales y 46 E2E externos pendientes.
+- Estado global histórico: 82% completo, 18% pendiente (no recalculado). Base aplicada 4801; próximo 4840. No aplicar todavía.
+
+## Corte 4844 — Implementación 26 (base aplicada 4801)
+
+- Iter4840: `SetFaucetTokenEnabled` diferencia el token existente bloqueado por predicados SQL (conflicto de estado) del token ausente (`ErrNotFound`). No modifica las protecciones de autoridad ni la semántica de cascada auditada.
+- Iter4841: regresión de token existente con campaña activa; el intento directo de deshabilitar devuelve `ErrAdminTokenReplayStateConflict` y conserva `enabled`.
+- Iter4842: regresión de ausencia real y deshabilitación permitida sin campañas activas.
+- Iter4843: regresión de `RAISE(IGNORE)` para un UPDATE suprimido: conflicto tipado y ninguna mutación.
+- Iter4844: cinco pasadas focales PASS (`4841–4843` y `4835–4838`), `go vet` SQLite PASS, `gofmt` aplicado; no se ejecutaron SQLite integral ni race general.
+- Subhito focal cerrado: distinción correcta entre ausencia, conflicto y deshabilitación válida en la ruta directa de toggle SQLite. **PX5.3 y PX5.4 generales continúan abiertos**; no se certifica concurrencia multiproceso general ni paridad fallback.
+- Estado global histórico 82% completado / 18% pendiente, sin recálculo. Base aplicada 4801; próximo 4845; no aplicar todavía.
+
+## Corte 4850 — Implementación 26 (base aplicada 4801)
+
+- Iter4845: `UpdateFaucetToken` deja de clasificar como identidad verificada inmutable un UPDATE suprimido sin prueba de identidad; devuelve `ErrAdminTokenReplayStateConflict`, preservando las verificaciones explícitas de identidad y autoridad.
+- Iter4846: regresión directa con trigger `RAISE(IGNORE)` confirma conflicto y ausencia de mutación.
+- Iter4847: paridad de clasificación en `updateFaucetTokenWithAuditKey`, manteniendo rollback antes de consultar estado externo.
+- Iter4848: regresión auditada con y sin request key comprueba conflicto, rollback del catálogo, cero auditorías de actualización y cero resultados de idempotencia.
+- Iter4849: cinco pasadas focales PASS; `go vet` SQLite PASS. No se ejecutó SQLite integral ni race general.
+- Iter4850: auditoría acumulativa y empaquetado con los tres documentos de continuidad, manteniendo base aplicada 4801.
+- Subhito cerrado focalmente: clasificación de actualizaciones SQL suprimidas y ausencia de efectos laterales en rutas directas/auditadas. No implica cierre general PX5.3/PX5.4 ni certificación multiproceso.
+- Global histórico: 82% completado / 18% pendiente, sin recálculo. Próxima iteración 4851. No aplicar todavía.
+
+
+## Corte 4854 — Implementación 26 (base aplicada 4801)
+
+- **Iter4851:** corrección transversal de contrato HTTP en `PUT /api/v1/admin/tokens/{id}`: ausencias reales ahora producen HTTP 404 `token_not_found`; los conflictos de clave y de estado se diferencian mediante códigos `token_request_key_conflict` y `token_replay_state_conflict` (ambos HTTP 409). Se mantiene el error específico de revalidación de autoridad.
+- **Iter4852:** regresión de integración HTTP → servicio administrativo → SQLite para token ausente, tanto sin clave como con clave de idempotencia. Ambos caminos responden 404, sin confundir la ausencia con validación de payload.
+- **Iter4853:** tres ejecuciones focales de las pruebas nuevas PASS; regresiones HTTP seleccionadas de actualizaciones y deshabilitación PASS; `go vet` del paquete HTTP PASS. No se ejecutan suites SQLite integrales ni race general.
+- **Iter4854:** auditoría estática y empaquetado acumulativo 4802–4854, con los tres documentos de continuidad dentro del ZIP. Se verifican SHA256 de los archivos previos frente al corte 4850 y la integridad del ZIP.
+- **Subhito focal cerrado:** propagación HTTP de ausencia/conflictos de actualización desde SQLite a la API administrativa. No se declara cerrado PX5.1, PX5.3 ni PX5.4: aún faltan otras rutas y evidencia integral de API/autoridad/multiproceso.
+- **Prioridad siguiente:** ampliar paridad de códigos HTTP en operaciones administrativas restantes, contrastar rutas de autoridad y completar pruebas focales entre capas, no limitarse a `store.go`. Próxima iteración **4855**.
+- **Estado histórico global:** 82% completo, 18% pendiente (no recalculado). Base aplicada 4801. No aplicar todavía; se busca cierre funcional más general. PX5.5 SQLite integral y race general diferidas para ejecución local del usuario. PX5.2 Wallet Flutter real, PX6.1 RPC/EVM, PX1 aceptación y 46 E2E externos pendientes.
+
+
+## Corte 4858 — Implementación 26 (base aplicada 4801)
+
+- Iter4855: `POST /api/v1/admin/tokens/{id}/disable` distingue falta de auditoría atómica (`admin.ErrAtomicAuditRequired`) como HTTP 503 `token_disable_audit_unavailable`, no como validación 400. Regresión de cinco categorías de error, con y sin idempotencia.
+- Iter4856: `PUT /api/v1/admin/tokens/{id}` clasifica falta de auditoría atómica como HTTP 503 `token_update_audit_unavailable`. Regresión de contrato ampliada. Tres pasadas focales PASS; `go vet` HTTP PASS.
+- Iter4857: contrato de precedencia HTTP 404/405 frente a capacidades opcionales, con cinco pasadas focales PASS.
+- Iter4858: auditoría y empaquetado acumulativo. No se ejecutan SQLite integral ni race general.
+- Cierre focal: errores HTTP coherentes para indisponibilidad de auditoría atómica en actualización y deshabilitación. PX5.1, PX5.3 y PX5.4 continúan abiertos: faltan otros endpoints, permisos, fallback y pruebas multiproceso.
+- Base aplicada 4801; próximo 4859. Global histórico 82% completo / 18% pendiente, sin recálculo. No aplicar todavía.
+
+## Corte 4862 — Implementación 26 (base aplicada 4801)
+
+- **Iter4859:** contrato de activación verificada de token (`POST /api/v1/admin/tokens/{id}/enable-verified`) corregido: ausencia tipada -> HTTP 404; falta de auditoría atómica -> HTTP 503; conflictos de clave y revocación mantienen HTTP 409. Regresión de ambas rutas (con/sin clave).
+- **Iter4860:** misma distinción para activación verificada de campañas (`POST /api/v1/admin/campaigns/{id}/enable-verified`), incluyendo el caso de lectura de campaña inexistente. Regresión de ambas rutas (con/sin clave).
+- **Iter4861:** tres pasadas de regresiones focales de activación verificada y rutas administrativas anteriores, todas PASS; `go vet ./cmd/scavium-faucet/internal/httpapi` PASS. Sin SQLite integral ni race general.
+- **Iter4862:** actualización documental y ZIP acumulativo desde 4801, incluyendo tres documentos de continuidad y verificación de integridad. Los errores genéricos de verificación conservan la distinción preexistente: 409 sin clave y 503 reintentable con clave.
+- **Cierre focal transversal:** clasificación coherente de recursos ausentes e indisponibilidad de auditoría en las dos activaciones verificadas, con/sin idempotencia. **No** se declara cerrado PX5.1/PX5.3/PX5.4: quedan otras rutas, integración con autoridad real, persistencia alternativa y concurrencia multiproceso.
+- **Estado:** histórico 82% completo / 18% pendiente (sin recálculo). Base aplicada 4801. Próxima iteración 4863. No aplicar todavía.
+
+## Corte 4867 — Implementación 26 (base aplicada 4801)
+
+- **Iter4863:** se corrigió una brecha real de paridad: el servicio administrativo InMemory permitía reactivar un token deshabilitado mediante UpdateToken ordinario. Ahora rechaza esa transición, sin cambiar el estado ni emitir auditoría. La actualización de metadatos de un token que sigue deshabilitado permanece permitida.
+- **Iter4864:** la versión UpdatedAt de UpdateToken en memoria ahora es estrictamente creciente incluso si el reloj inyectado retrocede, preservando la propiedad aplicada a la ruta SQLite.
+- **Iter4865:** DisableToken en memoria conserva la misma monotonicidad, incluidas deshabilitaciones repetidas.
+- **Iter4866:** regresión de aislamiento de auditoría: la reactivación rechazada no genera evidencia falsa, mientras que la actualización permitida genera exactamente una entrada.
+- **Iter4867:** cinco pasadas focales PASS de las tres nuevas regresiones; go vet del paquete admin PASS; auditoría y empaquetado acumulativo. SQLite integral y race general diferidas por acuerdo.
+- **Subhito focal transversal:** paridad de revocación y monotonicidad del catálogo entre SQLite y fallback InMemory. No se afirma certificación multiproceso ni cierre completo PX5.3/PX5.4.
+- **Pendientes para cierre general:** PX5.3 requiere paridad restante de campañas/roles/persistencia y pruebas entre adaptadores; PX5.4 autoridad, recuperación y concurrencia multiproceso; PX5.1 contratos API y permisos restantes; PX5.2 Wallet Flutter real; PX6.1 RPC/EVM; PX1 aceptación y snapshots; PX5.5 integrales locales y 46 E2E externos.
+- **Estado:** base aplicada 4801, próximo 4868; 82% global histórico / 18% pendiente sin recálculo. No aplicar todavía.
+
+
+## Corte 4873 — Implementación 26 (base aplicada 4801)
+
+- **Iter4868:** las actualizaciones de campañas de propietario en fallback InMemory conservan UpdatedAt estrictamente creciente aunque el reloj retroceda.
+- **Iter4869:** deshabilitar campañas de propietario también mantiene la versión monotónica.
+- **Iter4870:** regresión focalizada de ciclo completo crear -> actualizar -> deshabilitar campaña de propietario con reloj regresivo; PASS.
+- **Iter4871:** paridad de versiones extendida a actualizaciones de campañas administrativas generales en fallback.
+- **Iter4872:** deshabilitaciones administrativas generales, incluidas las repetidas, preservan UpdatedAt creciente; regresión focalizada PASS.
+- **Iter4873:** cinco pasadas de regresiones nuevas PASS; tres pasadas de regresiones nuevas e históricas seleccionadas PASS; go vet admin PASS. Auditoría y ZIP acumulativo desde 4801 verificados. No se ejecutó SQLite integral ni race general.
+- **Cierre focal:** monotonicidad de versiones para operaciones de campañas owner y administrativas en fallback. No implica certificación de paridad completa con SQLite, concurrencia multiproceso ni cierre general PX5.3/PX5.4.
+- **Pendientes:** PX5.3 paridad de campañas SQLite/fallback, roles y rutas; PX5.4 autoridad, recuperación, idempotencia multiproceso; PX5.1 contratos API; PX5.2 Wallet Flutter; PX6.1 RPC/EVM; PX1 aceptación; PX5.5 integrales locales y 46 E2E externos.
+- **Estado:** histórico 82% completo / 18% pendiente (sin recálculo). Base aplicada 4801; próxima iteración 4874. No aplicar todavía.
+
+
+## Corte 4876 — iteraciones 4874–4876 (base aplicada 4801)
+
+- **4874:** `Store.DisableCampaign` SQLite ahora valida el `updated_at` persistido, ejecuta la deshabilitación dentro de una transacción con comparación de versión y genera una versión estrictamente posterior, incluso si el timestamp anterior está en el futuro. Los timestamps persistidos inválidos se rechazan sin mutación.
+- **4875:** regresión de continuidad tras cerrar y reabrir SQLite, además de inexistencia, deshabilitación repetida y cronología inválida.
+- **4876:** cinco pasadas focalizadas aprobadas para las nuevas regresiones; `go vet` SQLite aprobado. Auditoría y ZIP acumulativo.
+
+**Límite:** no se certifica todavía la paridad integral SQLite/fallback ni concurrencia multiproceso. No se ejecutaron SQLite integral ni race general por acuerdo. PX5.3 y PX5.4 permanecen abiertos. Avance global histórico 82% (18% pendiente), sin recálculo. **No aplicar todavía**: corte de desarrollo focalizado. Próxima iteración 4877.
+
+
+## Corte 4880 — iteraciones 4877–4880 (base aplicada 4801)
+
+- **4877:** `Store.UpdateCampaign` directo incorpora lectura de versión SQLite dentro de su transacción y asegura `updated_at` estrictamente creciente, incluso si la versión persistida está en el futuro. Rechaza versiones persistidas malformadas antes de modificar la campaña.
+- **4878:** regresión de inexistencia, rollback ante versión malformada y preservación de nombre/versión persistidos; junto a actualizaciones repetidas y versiones futuras.
+- **4879:** tres ejecuciones focalizadas PASS de regresiones 4874, 4877 y 4878; `go vet` SQLite PASS. No se ejecutaron SQLite integral ni race general.
+- **4880:** corte documental y ZIP incremental acumulativo.
+- **Cierre focal:** paridad de monotonicidad de las operaciones directas SQLite de actualización y deshabilitación de campañas. Sigue pendiente certificar el flujo administrativo integral entre adaptadores, permisos, auditoría, idempotencia y recuperación multiproceso.
+- **Estado:** histórico 82% global / 18% pendiente, sin recálculo. Base aplicada 4801; próxima iteración 4881. No aplicar todavía.
+
+
+## Corte 4884 — iteraciones 4881–4884 (base aplicada 4801)
+
+- **4881:** contrato HTTP uniforme para fallas de auditoría atómica de creación, actualización y deshabilitación de campañas: 503 con códigos diferenciados. Actualización y deshabilitación sin clave reconocen también `domain.ErrNotFound` como 404. La actualización con clave preserva el 404 de dominio en lugar de tratarlo como estado incierto.
+- **4882:** regresiones HTTP de cinco escenarios de fallos tipados y ausencia real SQLite, verificando que las operaciones fallidas no creen campañas.
+- **4883:** prueba integrada HTTP -> servicio admin -> SQLite para crear, actualizar y deshabilitar una campaña habilitada; verifica entradas de auditoría persistente y estado tras reabrir SQLite. Se corrigió el fixture inicial (campaña ya deshabilitada no es un ciclo de deshabilitación válido).
+- **4884:** cinco pasadas focalizadas con regresiones seleccionadas PASS; `go vet` HTTP PASS; auditoría y empaquetado incremental acumulativo.
+- **Subhito focal cerrado:** ciclo administrativo de campañas sin clave de idempotencia y auditoría persistida, bajo SQLite. No certifica permisos de la envoltura HTTP, flujo con clave, multiproceso ni equivalencia funcional total con fallback.
+- **Estado:** histórico 82% completo / 18% pendiente (sin recálculo). No se ejecutó SQLite integral ni race general. Base aplicada 4801, siguiente 4885. No aplicar todavía.
+
+
+### Iter4885–4888 — Ciclo administrativo de campañas con clave, persistencia y roles
+- Iter4885: regresión real HTTP → admin → SQLite para actualización y deshabilitación con claves; reintentos idénticos, rechazo de payload diferente, cierre y reapertura de SQLite, estado final y cardinalidad exacta de auditorías.
+- Iter4886: replay de actualización antigua tras actualización posterior y reapertura; HTTP 409 `campaign_update_superseded`, sin sobrescritura ni auditoría adicional.
+- Iter4887: rutas reales `NewHandler` con credenciales operator/viewer; denegación 403 de creación, actualización, deshabilitación y activación verificada, sin filas ni auditorías.
+- Iter4888: cinco pasadas de las tres nuevas pruebas, dos pasadas de regresiones seleccionadas (incluida autoridad verificada y replay), y `go vet` de HTTP aprobados. No se ejecutaron SQLite integral ni race general.
+- Alcance: subflujo administrativo de campañas focalmente certificado para claves, reintentos, roles y reapertura. NO se certifican concurrencia multiproceso real, integrales, paridad completa fallback ni autoridad EVM externa. Avance global histórico 82%; base aplicada 4801.
+
+
+## Corte 4891 - iteraciones 4889-4891
+Base aplicada 4801; incremental acumulativo 4802-4891 NO APLICADO.
+- 4889: regresion HTTP/admin/SQLite con dos conexiones y servicios independientes compitiendo por la misma clave de actualizacion. Se observo 200/503 campaign_update_uncertain; recuperacion con la misma clave sin duplicar auditoria, PASS x5. No se modifico el comportamiento de produccion: el 503 es recuperable y exige reintento seguro.
+- 4890: regresion cruzada entre conexiones: update keyed, disable keyed, replay obsoleto 409 campaign_update_superseded, replay disable 200, tercera conexion comprueba estado y tres auditorias. PASS x5.
+- 4891: go vet HTTP PASS, empaquetado y auditoria acumulativa. No se corrieron suites SQLite integral ni race general.
+- Hito focal: recuperacion concurrente entre conexiones SQLite y rechazo de replay obsoleto tras deshabilitar. NO equivale a certificacion multiproceso real ni cierre general PX5.4.
+- Pendientes: PX5.1 matriz completa de rutas/permisos; PX5.3 paridad fallback/SQLite restante; PX5.4 procesos independientes reales, autoridad y fallos postcommit; PX5.2 Wallet Flutter; PX6.1 RPC/reorg; PX1 snapshots/aceptacion; PX5.5 integrales locales; 46 E2E externos.
+- Avance global historico 82%, restante 18% (sin recalcular). Proxima iteracion 4892. NO APLICAR TODAVIA.
+
+
+## Corte 4894 - iteraciones 4892-4894 (base aplicada 4801)
+
+- **4892:** prueba de concurrencia real con dos procesos Go independientes, cada uno con conexión SQLite y servicio administrativo propios; ambos usan una misma clave de idempotencia para actualizar la misma campaña. El proceso hijo recupera respuestas 503 `campaign_update_uncertain` reintentando con la misma clave.
+- **4893:** cinco pasadas focalizadas del nuevo caso junto con los casos 4889/4890, PASS; `go vet` HTTP PASS. Tras terminar ambos procesos se reabre SQLite y se comprueba estado y exactamente dos auditorías (creación y una actualización).
+- **4894:** documentación y ZIP acumulativo; no se ejecutaron SQLite integral ni race general.
+- **Subhito focal:** concurrencia entre procesos OS para actualización keyed con recuperación idempotente. **No equivale a PX5.4 completo**: faltan disable/activation multiproceso, fallos postcommit, autoridad y certificación general.
+- **Estado:** histórico 82% global, 18% pendiente, sin recálculo. Base aplicada 4801, siguiente 4895. NO APLICAR TODAVIA.
+
+
+## Corte 4897 - iteraciones 4895-4897 (base aplicada 4801)
+- 4895: dos procesos Go independientes deshabilitan concurrentemente una campaña SQLite con la misma clave durable; cada proceso reintenta 503 con la misma clave. Persisten una sola deshabilitación y una sola auditoría de disable. PASS x3.
+- 4896: tres procesos independientes ejecutan actualización keyed, deshabilitación keyed y replay obsoleto; este último responde 409 campaign_update_superseded. La lectura posterior confirma campaña deshabilitada y exactamente tres auditorías. PASS x5.
+- 4897: regresiones seleccionadas de campañas 4885-4896 PASS x3; go vet HTTP PASS. Se actualiza auditoría y continuidad y se empaqueta incremental acumulativo.
+- Hito focal: concurrencia real multiproceso para update/disable keyed y replay obsoleto. NO certifica activación verificada multiproceso, fallos postcommit inyectados ni cierre PX5.4.
+- Pendientes: PX5.1 API/permisos restantes; PX5.3 paridad fallback/SQLite; PX5.4 autoridad, activación y fallos postcommit; PX5.2 Wallet Flutter; PX6.1 RPC/reorg; PX1 snapshots; PX5.5 integrales locales; 46 E2E externos.
+- Histórico 82% global, 18% pendiente. SQLite integral y race general diferidos. Próxima iteración 4898. NO APLICAR TODAVÍA.
+
+
+## Corte 4901 (iteraciones 4898-4901)
+- Iter4898: regresion HTTP/admin/SQLite de activacion verificada y replay durable entre procesos Go independientes.
+- Iter4899: rechazo de autoridad RPC con owner incorrecto en proceso separado, sin efectos persistentes.
+- Iter4900: tres pasadas focales conjuntas 4892/4895/4896/4898 aprobadas y go vet HTTP aprobado.
+- Iter4901: auditoria y empaquetado incremental acumulativo.
+- No se ejecutaron SQLite integral ni race general, diferidas al usuario.
+- Base aplicada: 4801. Proxima iteracion: 4902. No aplicar aun.
+- PX5.4: autoridad multiproceso con RPC simulado cubierta focalmente; faltan fallos postcommit inyectados, RPC real y certificacion global.
+
+
+## Corte 4904 — iteraciones 4902–4904 (base aplicada 4801)
+
+- Iter4902: regresion HTTP/SQLite de respuesta perdida despues del commit en actualizacion y deshabilitacion con clave; reapertura y replay desde proceso Go independiente. Primer intento de prueba detecto uso incorrecto de un handler asociado a una conexion ya cerrada; corregido y PASS x5. No se modifico codigo productivo.
+- Iter4903: regresion de terminacion del proceso inmediatamente despues del commit, seguida de replay desde otro proceso independiente para ambas operaciones. PASS x5. No es una interrupcion durante COMMIT ni una falla RPC real.
+- Iter4904: regresiones seleccionadas de procesos 4892/4895/4896/4898 y 4902/4903 PASS x2; go vet HTTP PASS. Integridad y acumulacion de ZIP verificadas.
+- Subhito focal: recuperacion de actualizacion/deshabilitacion ante respuesta perdida y terminacion postcommit, sin auditorias duplicadas. PX5.4 general sigue abierto: fallas internas de commit/publicacion, RPC real, autoridad y cobertura restante.
+- Global historico 82% completo, 18% pendiente (no recalculado). SQLite integral y race general diferidas para ejecucion local. No aplicar todavia; siguiente iteracion 4905.
+
+
+## Corte 4908 (iteraciones 4905-4908)
+
+Base aplicada: 4801. Incremental acumulativo: 4802-4908.
+
+- Iter4905: prueba HTTP/admin/SQLite de rollback atómico cuando falla la inserción de auditoría, para actualización y deshabilitación con clave.
+- Iter4906: misma matriz con fallo al insertar el comprobante durable de idempotencia, después de la escritura y la auditoría; se comprueba que todo revierte.
+- Iter4907: recuperación tras retirar el fallo y reabrir el servicio SQLite; reintento con la misma clave y replay sin duplicación.
+- Iter4908: regresiones multiproceso y postcommit seleccionadas, go vet HTTP, auditoría y empaquetado.
+
+Validación focal: TestCampaign4905 (4 escenarios x 5 pasadas) PASS; TestCampaign(4905|4903|4902|4898|4895|4892) (2 pasadas) PASS; go vet HTTP PASS. No se ejecutaron SQLite integral ni race general.
+
+Subhito focal: rollback atómico de estado, auditoría y recibo de idempotencia ante fallos de auditoría y de recibo, con recuperación después de reabrir SQLite. No equivale a certificar fallos de proceso durante fsync/commit ni autoridad RPC real.
+
+Avance global histórico: 82%; pendiente 18%, sin recálculo. PX5.1: rutas/permisos restantes; PX5.3: paridad SQLite/fallback restante; PX5.4: fallos internos de commit, autoridad real y recuperación restante; PX5.2: Flutter Wallet; PX6.1: RPC/EVM; PX1: aceptación/snapshots; PX5.5: integrales locales diferidas; 46 E2E externos pendientes.
+
+No aplicar aún. Próxima iteración: 4909. Mantener nombres exactos de los tres documentos de corte y auditoría en el ZIP.
+
+
+## Corte 4911 — autoridad verificada: rollback y recuperación
+
+- Iter4909: regresiones SQLite de activación verificada de campañas ante fallos de inserción de auditoría o comprobante durable; rollback de estado y clave reutilizable.
+- Iter4910: misma matriz de fallos para activación verificada de tokens; reintento y replay sin duplicación de auditoría.
+- Iter4911: cinco pasadas focalizadas y go vet SQLite aprobados. No se ejecutaron SQLite integral ni race general, diferidas a ejecución local.
+- Base aplicada: 4801. El incremental continúa acumulativo desde 4802.
+- Cierre focal: atomicidad de activaciones verificadas token/campaña ante errores de escritura de auditoría y recibo. PX5.4 permanece abierto por RPC real, fallos internos de commit y matriz restante de autoridad.
+- Avance global histórico: 82%; pendiente 18%, sin recalibración por cierre general.
+- Próxima iteración: 4912. No aplicar aún.
+
+
+## Corte 4915 — iteraciones 4912-4915 (base aplicada 4801)
+
+- Iter4912: regresion SQLite de activacion verificada durable para token y campana: cierre de conexion escritora, reapertura de handle independiente, replay con la misma clave sin auditoria adicional.
+- Iter4913: revocacion posterior y replay obsoleto: se exige ErrVerifiedActivationReplayStale4438, sin nuevo grant ni auditoria de activacion.
+- Iter4914: cinco pasadas de TestAuthority(4909|4910|4912), go vet SQLite PASS; dos pasadas de regresiones HTTP seleccionadas de campañas 4898/4903/4905 PASS.
+- Iter4915: auditoria y ZIP acumulativo; comprobacion de miembros y SHA-256 de los archivos anteriores.
+- Alcance: recuperacion tras cierre limpio de la conexion y revocacion, no simula perdida de energia, fallos internos de fsync/commit ni RPC real.
+- PX5.4 y PX5.3 permanecen abiertos; no se certifica un hito general.
+- Base aplicada 4801; avance historico 82%, pendiente 18%; NO APLICAR TODAVIA. Proxima iteracion 4916.
+- SQLite integral y race general diferidos para ejecucion local del usuario.
+
+## Iteraciones 4916-4918 — matriz transversal y hallazgo abierto
+
+- Iter4916: script focal `scripts/verify-impl26-authority-recovery-focal.sh` que verifica rutas HTTP, administración y SQLite, con `go vet` de las tres capas. No ejecuta SQLite integral ni race general.
+- Iter4917: al ampliar la matriz con `TestAuthority4343KeyedTokenAcrossProcesses`, la segunda ejecución falló: `verified activation token changed during replay` en un hijo multiproceso. La activación concurrente con la misma clave todavía NO está certificada. No se ha modificado la implementación para resolverlo.
+- Iter4918: se dejó fuera del baseline verde el test 4343 con comentario explícito, sin declararlo corregido. Tres ejecuciones focales de la matriz restante: PASS; `go vet` HTTP/SQLite/admin: PASS. La regresión 4343 debe investigarse y volver a incluirse antes de cerrar PX5.4.
+- Estado: base aplicada 4801, incremental acumulativo desde 4802; global histórico 82%, pendiente 18%, no recalculado. No aplicar todavía. Siguiente iteración 4919: corregir la carrera de snapshot de activación verificada y probar repetidamente los procesos competidores.
+
+## Corte 4922 — correccion de replay de autoridad multiproceso
+
+- Iter4919: corregida validacion de token en replay: la activacion incrementa updated_at y ese campo no puede compararse con la version pre-RPC. Se mantienen comparaciones de enabled, identidad y politica de payout y hash durable. TestAuthority4343KeyedTokenAcrossProcesses PASS 5 pasadas.
+- Iter4920: matriz de autoridad 4343/4344/4346/4347 y regresiones 4909/4910/4912 PASS 3 pasadas; go vet SQLite PASS.
+- Iter4921: regresion 4343 reincorporada al script transversal; HTTP, SQLite y admin PASS 2 pasadas, go vet de las tres capas PASS.
+- Iter4922: auditoria y empaquetado acumulativo, incluyendo los tres documentos de continuidad.
+- Cierre focal: regresion multiproceso de replay 4343 restaurada en matriz verde. NO equivale a certificar toda PX5.4 ni RPC real. Base aplicada 4801, 82% global historico y 18% pendiente. No aplicar aun; siguiente 4923. SQLite integral y race general diferidos.
+
+
+## Corte 4926 — matriz transversal de replay y politica de autoridad
+
+- Iter4923: nueva regresion SQLite de replay de token tras avance aislado de updated_at. El comprobante sigue siendo idempotente y no duplica auditoria. PASS x5 junto a regresiones de snapshot.
+- Iter4924: regresion equivalente para campana, manteniendo identidad, schedule y politica. PASS x5.
+- Iter4925: script transversal ampliado con regresiones 4332-4361, 4909-4912 y 4923-4924, conservando HTTP y admin. PASS x2 de las tres capas; go vet de las tres capas PASS.
+- Iter4926: documentacion de continuidad y paquete acumulativo desde base aplicada 4801. No hubo modificacion de codigo productivo: se agregaron pruebas y se amplio la matriz de certificacion.
+- Cierre focal: invariantes de replay de autoridad ante avance aislado de timestamp y rechazo historico de cambios de politica/schedule/revocacion, verificados juntos. NO se certifica RPC real ni PX5.4 completo.
+- Avance historico 82%, pendiente 18%, sin recalculo. SQLite integral y race general diferidos; NO APLICAR TODAVIA. Proxima iteracion 4927.
+
+
+## Corte 4931 - iteraciones 4927-4931: revocacion de aprobacion y replay de autoridad
+- Iter4927: regresion nueva demostro fallo real (token y campana) al repetir activacion con receipt durable despues de revocar registro aprobado. Ambos escenarios FALLARON antes de corregir.
+- Iter4928: corregido validateActivationTokenSnapshot4360 en produccion; dentro de la misma transaccion de replay exige aprobacion vigente compatible y ausencia de aprobaciones conflictivas, sin usar updated_at como identidad.
+- Iter4929: regresion de aprobacion contradictoria y recuperacion despues de restaurar aprobacion, con auditoria unica. Pruebas focales 4927/4929 PASS x5.
+- Iter4930: matriz transversal ampliada con 4927/4929, HTTP+SQLite+Admin PASS x2; go vet de las tres capas PASS.
+- Iter4931: auditoria y empaquetado acumulativo con tres documentos de continuidad y verificacion byte a byte.
+- Cierre funcional focal: receipt de activacion verificada ya no sustituye aprobacion revocada o conflictiva para token ni campana. No equivale a cierre PX5.4 general ni certificacion RPC real.
+- Base aplicada 4801, incremental 4802-4931 NO APLICADO. Global historico 82% completo, 18% pendiente. Suites SQLite integral y race general diferidas para usuario.
+
+
+## Corte 4935 — Iteraciones 4932–4935
+
+- Iter4932: regresion de revocacion/restauracion de aprobacion en replays verificados token y campana; una aprobacion revocada invalida el receipt y restaurarla habilita replay sin duplicar auditoria.
+- Iter4933: aprobacion contradictoria invalida replay de campana; restauracion permite replay sin duplicar auditoria.
+- Iter4934: matriz focal conjunta HTTP/SQLite/admin extendida con 4932/4933; PASS x2; Go vet de las tres capas PASS. Nuevas regresiones 4932/4933 junto con 4927/4929 PASS x5.
+- Iter4935: auditoria y empaquetado incremental acumulativo. Sin cambios productivos. No se realizaron SQLite integral ni race general.
+- Limite: esta entrega no certifica commit/fsync real, RPC/EVM real ni la paridad SQLite/fallback restante; no se declara cerrado PX5.4. Base aplicada 4801, avance historico 82%, pendiente 18%, E2E externos 46.
+
+## Corte 4940 — iteraciones 4936-4940: recuperación al reabrir y fallo de COMMIT diferido
+
+- Iter4936-4938: nueva regresión token/campaña tras cierre de conexión y reapertura SQLite. Revocación, restauración, aprobación contradictoria y recuperación de replay: PASS x3. Se comprueba un solo audit y receipt.
+- Iter4939: se construyó una restricción FK diferida con trigger para forzar error real en COMMIT, no solamente en INSERT. La prueba inicial detectó que después del error de COMMIT la misma conexión SQLite todavía veía el grant como habilitado: problema de ciclo de vida de transacción abierta en el driver después de que database/sql consume sql.Tx.
+- Iter4940: la prueba de commit diferido pasa x5 solamente con ROLLBACK explícito de limpieza sobre conexión única; esto NO es una corrección productiva. La matriz focal incluye 4936/4939.
+- BLOQUEO PX5.4: investigar y corregir cierre/rollback automático del COMMIT fallido antes de certificar atomicidad. No confundir esta prueba controlada con tolerancia a fsync o corte de energía.
+- Base aplicada 4801, global histórico 82%, pendiente 18%; no aplicar todavía. SQLite integral y race general diferidos.
+
+
+### Iter4941-4943: recuperacion de COMMIT diferido en activaciones verificadas
+- Iter4941: las rutas de activacion verificada de token/campana fijan una conexion sql.Conn hasta finalizar COMMIT o su limpieza; ROLLBACK se ejecuta en esa misma conexion tras rechazo de COMMIT, no mediante el pool.
+- Iter4942: prueba 4939 modificada para exigir recuperacion automatica sin ROLLBACK manual del test; cinco ejecuciones focales correctas para token y campana.
+- Iter4943: regresiones de autoridad/recuperacion seleccionadas (dos pasadas) y go vet HTTP/SQLite/admin correctos.
+- Limite: si tambien falla el ROLLBACK, se devuelve el error compuesto; no se certifica el estado durable. RPC real, fsync y suites generales pendientes.
+- Base aplicada: 4801. Proximo corte: 4944. No aplicar aun. Avance global historico 82%, pendiente 18%.
+
+### Iter4944-4946: COMMIT diferido con pool SQLite multiple
+- Iter4944: se amplio la prueba de fallo diferido de COMMIT para pools de una y cuatro conexiones, activando PRAGMA foreign_keys en cada conexion (configuracion local de SQLite).
+- Iter4945: los escenarios de token y campana pasan cinco repeticiones con ambos tamanos de pool; verifican rollback de grant/audit/receipt y recuperacion con replay idempotente.
+- Iter4946: matriz focal HTTP + SQLite + admin y go vet aprobados. No se ejecutaron SQLite integral ni race general.
+- Limite: prueba de error diferido de COMMIT, no inyeccion de fallo de ROLLBACK ni de fsync; no se cierra PX5.4. Base aplicada 4801, global historico 82%, pendiente 18%; no aplicar aun.
+
+
+## Iter4947-4950 — COMMIT diferido con y sin clave
+
+Iter4947: se amplió la prueba 4939 a token/campaña, solicitud keyed/unkeyed y pool de 1/4 conexiones. La primera pasada reveló que el disparador sobre admin_verified_activation_results no se ejecuta en solicitudes sin clave, por diseño. Iter4948: inyección corregida sobre admin_audit_logs para unkeyed, y sobre recibos para keyed; los ocho escenarios x5 pasadas OK. Iter4949: matriz focal HTTP/SQLite/admin x1 y go vet SQLite OK. Iter4950: paquete acumulativo, documentación de continuidad y verificación de integridad. No hubo cambio productivo. No se ejecutaron SQLite integral ni race general. PX5.4 sigue abierto por errores de limpieza no recuperables y RPC real. Base aplicada 4801, avance histórico 82%, sin cierre general, no aplicar todavía.
+
+
+### Iter4951-4954: claim BEGIN IMMEDIATE rollback cleanup and pool quarantine
+
+- Iter4951: Three manual BEGIN IMMEDIATE claim writers now share rollbackImmediateConnection4951; rollback uses pinned sql.Conn with bounded background timeout and discards driver connection via driver.ErrBadConn if cleanup fails. Prevents potentially dirty transaction state from returning to the connection pool.
+- Iter4952: New TestClaim4951RollbackConnectionRecovery checks successful rollback retains clean connection, while rejected rollback discards the connection (using TEMP table identity). Initial test found that Close on discarded connection may report already closed; adjusted assertion.
+- Iter4953: TestClaim4951 and TestAuthority4939 five passes OK; go vet sqlite/httpapi/admin OK. A wider Claim selection exposed historical canonical-identity tests expecting invalid_token/invalid_campaign but receiving invalid_idempotency_key; this is not caused by the new cleanup helper and remains unverified against the baseline. Do not mark the wider selection green.
+- Iter4954: cumulative package and continuity. SQLite integral/general race deferred. This is a partial PX5.4/PX5.3 hardening, not a general closure.
+
+### Iteraciones 4955-4957: cierre focal de validación de claims y regresión transversal
+- Iter4955: TestClaim3641 y TestClaim3651 reproducían invalid_idempotency_key antes de invalid_token/invalid_campaign por utilizar como claves de escritura identificadores con espacios. La validación canónica vigente es correcta; se corrigieron exclusivamente las claves de prueba, manteniendo los ámbitos de token/campaña inválidos y la comprobación de ausencia de persistencia.
+- Iter4956: `go test ./cmd/scavium-faucet/internal/store/sqlite -run '^TestClaim' -count=3 -timeout=90s` OK; matriz HTTP/SQLite/admin de autoridad y recuperación `scripts/verify-impl26-authority-recovery-focal.sh 1` OK, incluyendo go vet. No se ejecutó SQLite integral ni race general.
+- Iter4957: empaquetado acumulativo con comparación byte a byte; sin cambios productivos. Este corte cierra la regresión focal de precedencia histórica de claims, pero NO cierra PX5.4 ni los hitos generales.
+
+### Iteraciones 4958-4962: limpieza fallida tras COMMIT, aislamiento de conexiones
+- Iter4958: se detectó una brecha productiva en `commitVerifiedActivation4941`: ante un fallo simultáneo de COMMIT y ROLLBACK se informaba el resultado pero no se expulsaba explícitamente del pool la conexión potencialmente contaminada. Se agregó `driver.ErrBadConn` sobre la conexión fijada, con error contextual conservado. Aplica tanto a tokens como campañas, keyed y unkeyed, porque comparten el helper.
+- Iter4959: nueva prueba `TestAuthority4958CommitRollbackFailureDiscardsConnection` con driver simulado: COMMIT fallido y ROLLBACK exitoso conserva conexión; COMMIT y ROLLBACK fallidos fuerzan nueva conexión. Cinco pasadas aprobadas.
+- Iter4960: regresiones SQLite de autoridad y recuperación (4958/4939/4936/4932/4927/4912) tres pasadas aprobadas; HTTP 4905/4903/4902/4898 dos pasadas aprobadas; go vet de SQLite, HTTP y admin OK.
+- Iter4961: la regresión 4958 se incorporó a `scripts/verify-impl26-authority-recovery-focal.sh`; matriz transversal ejecutada una vez y aprobada en las tres capas con vet.
+- Iter4962: auditoría y continuidad acumulativas; ZIP verificado contra árbol. No se corrieron SQLite integral ni race general. Subhito cerrado: descarte del pool ante fallo conjunto de COMMIT/ROLLBACK. PX5.4 sigue abierto por autoridad RPC real, fallos de durabilidad y certificación integral externa; PX5.3 y PX5.1 siguen pendientes. Avance global histórico 82%, restante 18%, sin recálculo.
+
+
+## Corte 4967 — Iteraciones 4963–4967: RPC canonical postflight en SQLite
+
+- **4963 (producción):** `chain.RecheckAuthorityCanonicalBeforeCommit4963` reutiliza las comprobaciones de identidad de cadena, profundidad de confirmaciones y hash de bloque canónico después de la verificación de autoridad, inmediatamente antes de aceptar una mutación SQLite. Se integra en las activaciones verificadas de token/campaña. Un fallo impide confirmar auditoría, activación y comprobante de idempotencia. No garantiza irreversibilidad posterior al COMMIT.
+- **4964 (producción + pruebas):** la misma comprobación protege los reintentos de comprobantes durables de activación, sin duplicar la auditoría. El RPC debe seguir disponible para revalidar autoridad.
+- **4965 (pruebas):** mock determinista reproduce tanto pérdida de confirmaciones como reorganización del hash canónico a igual altura después de que el verificador inicial aprobó; verifica rollback y ausencia de recibos parciales para tokens y campañas.
+- **4966 (matriz):** regresiones 4963/4964/4965 incorporadas a `scripts/verify-impl26-authority-recovery-focal.sh`; matriz HTTP+SQLite+admin dos pasadas y go vet tres capas OK. Las regresiones nuevas pasaron cinco veces.
+- **4967 (entrega):** actualización de continuidad y paquete acumulativo; base aplicada 4801, no aplicar todavía.
+- **Límite explícito:** esta comprobación RPC es un postflight focal sobre cliente simulado, no una prueba con RPC EVM real, no prueba ausencia de reorg después de COMMIT y no sustituye pruebas SQLite integrales ni race general (diferidas al usuario).
+- **Pendientes PX5.4:** autoridad RPC real con reorg/finality, pruebas externas de durabilidad, cierre funcional conjunto; PX5.3 paridad fallback; PX5.1 contratos/permisos; PX5.2 Wallet Flutter; PX6.1 EVM; PX1 aceptación; PX5.5 integrales locales; 46 E2E externos. Global histórico 82%/18% sin recalcular.
+
+
+## Corte 4972 - iteraciones 4968-4972 (paridad fallback)
+- 4968: fallback DisableCampaign registra auditoria con la version UpdatedAt persistida, no con una segunda lectura de reloj.
+- 4969: se ajusta regresion 4765: UpdateToken generico no puede reactivar un token deshabilitado; se prueba token habilitado distinto.
+- 4970: se ajusta regresion 4726 con la misma politica de autoridad, sin relajar validacion productiva.
+- 4971: seleccion completa de Test.*Campaign tres pasadas OK; seleccion Test.*(Campaign|Token) dos pasadas OK; go vet admin OK.
+- 4972: paquete acumulativo, integridad y continuidad.
+- No se ejecutaron SQLite integral ni race general. No se cierra PX5.3 general. Base aplicada 4801; avance historico 82%, pendiente 18%.
+
+
+## Corte 4976 — iteraciones 4973–4976 — paridad de preflight de consultas
+- 4973: `ListCampaigns` y `ListTokenRegistrations` en adaptador SQLite validan contextos nulos/cancelados antes de elegir capacidades o fallback.
+- 4974: se extiende el preflight a `ListTokens`, `ListClaims` y `GetClaim`; se evita enmascarar `context.Canceled` con `ErrAtomicAuditRequired` y se evita invocar fallback con contexto nulo.
+- 4975: regresión `TestAdmin4973ListContextParity` cubre 5 rutas × 3 modos (SQLite, capacidades incompletas, fallback); dos pasadas de selección focal `TestAdmin(4973|4668)|Test.*(Campaign|Token)` OK; `go vet` admin OK.
+- 4976: auditoría y empaquetado acumulativo, sin ejecutar SQLite integral ni race general.
+- Alcance: corrección productiva de contrato de cancelación; **PX5.3 general sigue abierto**. Base aplicada 4801; avance histórico 82%, pendiente 18%.
+
+
+## Corte 4981 — iteraciones 4977–4981 — preflight de mutaciones SQLite/fallback
+- 4977: preflight de contexto antes de parseo/reloj para cinco mutaciones fallback: crear/actualizar campañas y tokens, crear invitaciones; se mantiene precedencia de actor y precondiciones de idempotencia.
+- 4978: preflight temprano en creación/actualización de campañas de propietario fallback; elimina desreferencia potencial de contexto nil y errores de estado que ocultaban cancelación.
+- 4979: regresiones `TestAdmin4977MutationPreflight` y `TestAdmin4978OwnerMutationPreflight`; selección de campañas/tokens aprobada dos pasadas y matriz transversal HTTP+SQLite+admin una pasada.
+- 4980: selección focal de campañas/tokens tres pasadas y `go vet` admin/httpapi/sqlite OK.
+- 4981: auditoría y continuidad acumulativas; ZIP desde base 4801, sin ejecutar SQLite integral ni race general.
+- Subhito cerrado: preflight consistente de cancelación para siete mutaciones fallback. PX5.3 general permanece abierto; autoridad real PX5.4/PX6.1 y 46 E2E externos pendientes. Avance global histórico 82%, restante 18%, sin recálculo.
+
+
+## Corte 4986 — iteraciones 4982–4986 — paridad de política y allowlist
+- 4982: SQLiteReadAdminService.RuntimePolicy valida contexto antes de seleccionar capacidad persistente/fallback.
+- 4983: InMemoryAdminService.SetRuntimePolicy y ClearRuntimePolicy rechazan contexto cancelado/nulo antes de validar payload o actor.
+- 4984: InMemoryAdminService.AddAllowlistEntry valida contexto antes de parsear dirección o leer reloj.
+- 4985: regresión TestAdmin4982PolicyAndAllowlistContextParity y selección ampliada de campañas/tokens/política/allowlist/contextos dos pasadas OK; go vet de admin/httpapi/sqlite OK.
+- 4986: auditoría y ZIP acumulativo verificados; sin SQLite integral ni race general.
+- Base aplicada 4801, siguiente 4987. Avance histórico 82%, pendiente 18%. PX5.3 general no cerrado; se completó el subhito de preflight de cuatro rutas adicionales.
+
+
+## Corte 4989 — iteraciones 4987–4989 — registro y auditoría fallback
+- 4987: ReviewTokenRegistration fallback prioriza cancelación/nil sobre actor inválido; contrato coherente con preflight SQLite.
+- 4988: decisión de registro, creación de token y auditoría comparten una única marca temporal monotónica, incluso ante retroceso del reloj inyectado.
+- 4989: regresión TestAdmin4987ReviewFallbackParity, selección focal 2 pasadas, selección ampliada campañas/tokens/política/allowlist 2 pasadas, go vet tres capas OK.
+- SQLite integral y race general diferidas. PX5.3 general sigue abierto; base aplicada 4801, siguiente 4990. Avance histórico 82%, restante 18%. No aplicar hasta cierre transversal general.
+
+
+### Corte 4994 — iteraciones 4990–4994 (PX5.3, auditoría de creación fallback)
+Se elimina la segunda lectura de reloj en la auditoría de creación de campañas, tokens y campañas de propietario, y en alta de allowlist. La auditoría usa la marca temporal de la entidad escrita. Regresiones `TestAdmin4990CreationAuditClock` y `TestAdmin4991AllowlistAuditClock` con reloj regresivo: tres pasadas de selección focal. Selección ampliada `Test.*(Campaign|Token|Allowlist|AuditClock)` dos pasadas; `go vet` admin aprobado. No se ejecutan suites SQLite integral ni race general. Sin cierre de PX5.3 general.
+
+
+## Corte 4998 — iteraciones 4995–4998 — paridad de mutaciones y allowlist
+- 4995: siete mutaciones genericas fallback validan cancelacion/contexto nulo antes de actor y precondiciones, manteniendo las reglas de autorizacion. Nueva regresion TestAdmin4995ActorContextPrecedence.
+- 4996: alta repetida de allowlist en fallback es no-op sin nueva auditoria, igual que SQLite INSERT OR IGNORE; preserva nota original. Nueva regresion TestAdmin4996AllowlistReplayParity.
+- 4997: seleccion ampliada admin Campaign/Token/Allowlist/Policy/Context dos pasadas OK; go vet admin/httpapi/sqlite OK. Pruebas focales combinadas tres pasadas OK.
+- 4998: auditoria y empaquetado acumulativo, verificacion de entradas y bytes. No se ejecutan SQLite integral ni race general.
+- Base aplicada 4801, siguiente 4999. Avance historico 82%, pendiente 18%. PX5.3 general sigue abierto; ningun hito general cerrado. No aplicar hasta cierre transversal.
+
+
+## Corte 5003 — iteraciones 4999–5003 — paridad de disable y auditoría
+- 4999: fallback DisableCampaign rechaza deshabilitación repetida con ErrNotFound, sin modificar versión ni auditar, como SQLite.
+- 5000: fallback DisableToken rechaza deshabilitación repetida con ErrNotFound, sin modificar versión ni auditar.
+- 5001: regresión TestAdmin4999DisableReplayParity para campañas y tokens, tres pasadas OK.
+- 5002: selección ampliada de campañas/tokens/allowlist/policy/contextos dos pasadas OK; corregida fixture histórica TestCampaign4871 para reflejar transición real. Matriz focal HTTP+SQLite+admin una pasada OK; go vet tres capas OK.
+- 5003: documentación y ZIP acumulativo, comprobación de integridad.
+- No ejecutar SQLite integral ni race general. Base aplicada 4801, siguiente 5004. Avance global histórico 82%, pendiente 18%. PX5.3 general aún abierto.
+
+
+## Corte 5008 — iteraciones 5004–5008 — divergencia de política y preflight de deshabilitación
+- 5004: se detectó una divergencia transversal: SQLite deshabilita en cascada tokens/campañas, mientras fallback rechaza revocar tokens verificados o con campañas activas. La propuesta de cascada fallback fue revertida al comprobar cuatro regresiones de seguridad; **la divergencia de política queda abierta y no se considera resuelta**.
+- 5005: corrección productiva de precedencia de contexto nulo/cancelado en SQLiteReadAdminService.DisableCampaign, DisableCampaignKey4399 y DisableToken, antes de validar actor.
+- 5006: nueva regresión TestAdmin5005DisableContextParity; tres pasadas de selección focal OK.
+- 5007: selección ampliada Campaign/Token/Allowlist/Policy/Context dos pasadas OK; matriz transversal HTTP/SQLite/admin una pasada OK; go vet de las tres capas OK. SQLite integral y race general diferidas.
+- 5008: auditoría y empaquetado acumulativo. Base aplicada 4801, siguiente 5009. Global histórico 82%, pendiente 18%. PX5.3 general no cerrado; ningún hito general cerrado. No aplicar todavía.
+
+### Pendiente de diseño explícito
+Resolver el contrato de revocación verificada y cascada en ambos adaptadores (seguridad, autoridad, auditoría, campañas de propietario), implementar una política única y certificarla por HTTP + SQLite + fallback antes de declarar cerrado PX5.3.
+
+## Corte 5011 — iteraciones 5009–5011 — HTTP revocación
+- 5009: handler de disable token ahora traduce `admin.ErrInvalidCampaign` a HTTP 409 `token_disable_state_conflict`, tanto keyed como unkeyed. La validación ordinaria sigue HTTP 400.
+- 5010: contrato HTTP extendido y aprobado 3 veces; focal HTTP 2 veces, admin 2 veces; `go vet` de httpapi y admin aprobado. No se corrieron suites integrales SQLite ni race general.
+- 5011: corte acumulativo desde base aplicada 4801. **PX5.3 no cerrado**: persiste divergencia de política SQLite cascade / fallback rechazo; requiere resolución explícita y certificación conjunta. Global histórico 82%, pendiente 18%.
+
+## Corte 5015 — iteraciones 5012–5015 — cascada fallback limitada por autoridad
+- 5012: fallback DisableToken admite cascada de campañas ordinarias bajo mutex y registra dependent_campaigns_disabled; mantiene bloqueo de aprobaciones verificadas y campañas activas de propietario. La primera variante sin protección de propietario falló la regresión histórica 4749 y fue corregida antes de entrega.
+- 5013: timestamp monotónico único para token, campañas dependientes y auditoría; preserva versiones con reloj retrocediendo.
+- 5014: regresión TestAdmin5012TokenCascadeContract (cascada, aislamiento, auditoría, replay y protección de propietario), selección admin 3 pasadas, HTTP 2 pasadas, go vet tres capas OK.
+- 5015: auditoría y empaquetado. Base aplicada 4801. PX5.3 general ABIERTO: falta política unificada de autoridad verificada entre SQLite/fallback y certificación HTTP + SQLite + fallback. No ejecutar SQLite integral ni race general; usuario los corre localmente. Avance histórico 82%, pendiente 18%. No aplicar todavía.
+
+
+## Corte 5018 — iteraciones 5016–5018 — precisión de auditoría de cascada fallback
+- 5016: inspección de la trazabilidad temporal del disable de token y campañas dependientes en fallback; identificado truncamiento de la versión auditada a segundos.
+- 5017: `InMemoryAdminService.DisableToken` emite `CreatedAt` con `RFC3339Nano`, conservando exactamente la versión monotónica del token/campañas. Se amplía `TestAdmin5012TokenCascadeContract` para exigir igualdad temporal exacta. Selección focal de token/disable dos pasadas OK.
+- 5018: selección ampliada de campañas/tokens/disable/audit dos pasadas OK; `go vet` admin/httpapi/sqlite OK. ZIP acumulativo e integridad comprobados.
+- No se ejecutan SQLite integral ni race general. Base aplicada 4801; próximo 5019. Avance global histórico 82%, restante 18%; PX5.3 general permanece abierto por la divergencia de autoridad verificada SQLite/fallback. No aplicar hasta cierre transversal.
+
+## Corte 5022 — iteraciones 5019–5022 — auditoría de replay durable
+- 5019: `DisableTokenWithAuditKey` comprueba en el replay que exista exactamente una auditoría de la revocación original, con actor, token y timestamp de receipt coincidentes. Si falta o difiere, `ErrAdminTokenReplayStateConflict`, sin nueva mutación.
+- 5020: regresión `TestTokenDisable5020ReplayRequiresOriginalAudit` prueba replay válido, eliminación de auditoría, rechazo posterior y conservación del receipt.
+- 5021: regresión `TestTokenDisable5021ReplayRejectsAlteredAudit` cubre alteración de actor y timestamp; selección focal 3 pasadas OK y `go vet` SQLite OK.
+- 5022: corte acumulativo desde base aplicada 4801, documentos de continuidad actualizados, ZIP auditado. No se corrieron SQLite integral ni race general. Global histórico 82%, restante 18%; PX5.4 y PX5.3 generales abiertos. No aplicar todavía.
+
+
+## Corte 5025 — iteraciones 5023–5025 — evidencia de auditoría de revocación
+- 5023: replay SQLite valida formato canónico y contador no negativo del detalle de cascada en auditoría original; cinco casos de corrupción cubiertos.
+- 5024: replay SQLite rechaza evidencia duplicada con misma acción, actor, token y fecha; nueva regresión.
+- 5025: pruebas focales TestTokenDisable(5020|5021|5023|5024|4187) tres pasadas OK; go vet SQLite OK; ZIP acumulativo e integridad verificados.
+- No ejecutar SQLite integral ni race general. Base aplicada 4801; próximo 5026. Global histórico 82%, restante 18%; PX5.4 y PX5.3 generales abiertos.
+- Pendientes para cierre general: PX5.4 autoridad RPC, recuperación multiproceso y durabilidad; PX5.3 paridad de revocación verificada SQLite/fallback; PX5.1 permisos y HTTP; PX6.1 finality/reorg; PX5.2 Wallet Flutter; PX1 aceptación; PX5.5 integrales locales; 46 E2E externos.
+
+
+## Corte 5029 — iteraciones 5026–5029 — evidencia de cascada en replay SQLite
+- 5026: validación productiva de cantidad de campañas con versión original del comprobante idempotente.
+- 5027: regresiones para auditoría inflada y campaña con versión alterada.
+- 5028: contrato endurecido a igualdad exacta entre conteo auditado y campañas persistidas con versión de cascada; regresión para auditoría disminuida.
+- 5029: regresiones focales tres pasadas OK y go vet SQLite OK; ZIP acumulativo y continuidad.
+- Base aplicada 4801, siguiente 5030. No se ejecutó SQLite integral ni race general. Global histórico 82%, restante 18%; PX5.4 y PX5.3 generales abiertos.
+
+
+## Corte 5033 — iteraciones 5030–5033 — revocación owner y comprobantes durables
+- 5030: replay durable de deshabilitación de token rechaza resultado persistido inválido y timestamp no canónico con `ErrAdminTokenReplayStateConflict`; valida versiones de campañas deshabilitadas.
+- 5031: corrección productiva de `DisableOwnerCampaignWithAudit` y variante keyed: la revocación de campaña activa no exige token habilitado, pero conserva identidad del propietario de campaña y token. Se mantiene la prohibición de creación/actualización con token inactivo.
+- 5032: nuevas regresiones `TestTokenDisableReceiptIntegrity5030` y `TestOwnerDisableInactiveToken5032` (owner ajeno, owner autorizado, auditoría única y replay durable). Se actualiza expectativa HTTP de 503 a 409 en replay de actualización superada.
+- 5033: selección focal SQLite/administración/HTTP dos pasadas OK y `go vet` de los tres paquetes OK; ZIP acumulativo e integridad comprobados.
+- Suites SQLite integral y race general diferidas a ejecución local del usuario. Base aplicada 4801; próximo 5034. Avance global histórico 82%, restante 18%; PX5.1/PX5.3/PX5.4 generales abiertos, subhito owner-disable cerrado focalmente.
+
+
+## Corte 5037 — iteraciones 5034–5037
+- 5034: unificacion de calculo de version monotónica entre revocación SQLite keyed y unkeyed; se reutiliza monotonicTokenCascadeDisable4506, incluida comprobacion de errores de cierre del cursor. Primer intento de compilacion detectó importación time omitida, corregida.
+- 5035: selección HTTP ampliada detectó fixture histórico CSV con token +native inválido. Se mantiene la validación productiva y se corrige únicamente el fixture; la prueba sigue comprobando neutralización de fórmulas en nombre =cmd.
+- 5036: SQLite focal tres pasadas OK, HTTP focal dos pasadas OK, administración focal una pasada OK, go vet SQLite/admin/httpapi OK.
+- 5037: ZIP acumulativo y continuidad, sin SQLite integral ni race general.
+- Base aplicada 4801, siguiente 5038. Avance global histórico 82%, restante 18%. No se declara cerrado PX5.3 ni PX5.4. No aplicar hasta cierre transversal.
+- Pendientes: PX5.3 revocación verificada SQLite/fallback; PX5.1 contratos HTTP/permisos; PX5.4 RPC real/recuperación multiproceso/durabilidad; PX6.1 finality/reorg; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E externos.
+
+
+## Corte 5040 — iteraciones 5038–5040 — integridad temporal de replay
+- 5038: `DisableTokenWithAuditKey` comprueba `created_at` de todas las campañas que acreditan la cascada; debe ser timestamp canónico y anterior o igual a la versión de revocación. Rechaza evidencia insertada después y retrofechada en `updated_at`.
+- 5039: se amplía `TestTokenDisableReceiptIntegrity5030` con `campaign-created-after-revocation` y `campaign-created-invalid`. Pruebas focales de integridad/replay dos pasadas OK, selección SQLite `TestTokenDisable|TestDisableTokenCascadesCampaignsAtomically|TestToken4487DisableReceipt` dos pasadas OK; `go vet` SQLite OK.
+- 5040: auditoría y continuidad acumulativas. Sin SQLite integral ni race general. Base aplicada 4801; avance histórico 82%, pendiente 18%; ningún hito general cerrado.
+
+
+## Corte 5044 — iteraciones 5041–5044
+- 5041: replay durable SQLite verifica que `faucet_tokens.created_at` sea canónico y no posterior al timestamp del comprobante de deshabilitación. Nuevos casos de regresión para creación posterior y timestamp inválido; selección focal dos pasadas OK.
+- 5042: selección SQLite ampliada detectó tres pruebas históricas incompatibles con la política de deshabilitación de campañas por propietario autorizada en 5031–5033. Se corrigieron expectativas de las pruebas, sin relajar autorización productiva.
+- 5043: selección SQLite de tokens/campañas dos pasadas OK, administración focal OK y `go vet` SQLite/admin/httpapi OK.
+- 5044: continuidad y empaquetado acumulativo. SQLite integral y race general diferidas. Base aplicada 4801, siguiente 5045. Avance global histórico 82%, restante 18%; PX5.3/PX5.4 generales aún abiertos.
+
+## Corte 5047 — iteraciones 5045–5047
+- 5045: se propaga el error de cierre del cursor al verificar las versiones de campañas en replay idempotente SQLite; no se certifica una lectura incompleta.
+- 5046: el replay valida cronologia canonica `created_at <= updated_at` para todas las campanas dependientes deshabilitadas, incluidas las anteriores a la cascada. Nueva regresion `TestTokenDisable5046PriorDisabledCampaignChronology` con tres mutaciones.
+- 5047: regresion nueva tres pasadas OK; seleccion SQLite ampliada dos pasadas OK; seleccion admin focal OK; go vet SQLite/admin/httpapi OK. Sin SQLite integral ni race general.
+- Base aplicada 4801; incremental acumulativo 4802-5047. Avance historico 82%, pendiente 18%. No se cierra hito general ni se recomienda aplicar aun.
+- Proximo foco: politica de revocacion verificada SQLite/fallback, autorizacion HTTP y autoridad RPC; evitar prolongar solo endurecimiento de recibos.

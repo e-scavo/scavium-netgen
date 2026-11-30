@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -93,7 +94,12 @@ func (s *Store) RevalidateAndEnableTokenKey4330(ctx context.Context, id, actor s
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
@@ -128,7 +134,9 @@ func (s *Store) RevalidateAndEnableTokenKey4330(ctx context.Context, id, actor s
 			if err := validateActivationTokenSnapshot4360(ctx, tx, token); err != nil {
 				return err
 			}
-			return nil // RPC authority was revalidated above; no new audit or grant.
+			// The original RPC check can become stale while waiting for SQLite.
+			// Revalidate the canonical block before accepting a durable replay.
+			return chain.RecheckAuthorityCanonicalBeforeCommit4963(ctx, rpc, evidence, confirmations)
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -160,7 +168,15 @@ func (s *Store) RevalidateAndEnableTokenKey4330(ctx context.Context, id, actor s
 			return fmt.Errorf("verified activation receipt: %w", err)
 		}
 	}
-	return tx.Commit()
+	// Do not persist a grant against a block reorganized while SQLite was
+	// preparing the audit and receipt. The transaction rolls back on failure.
+	if err := chain.RecheckAuthorityCanonicalBeforeCommit4963(ctx, rpc, evidence, confirmations); err != nil {
+		return fmt.Errorf("authority changed before activation commit: %w", err)
+	}
+	if err := validateActivationEvidence(ctx, evidence); err != nil {
+		return err
+	}
+	return commitVerifiedActivation4941(conn, tx)
 }
 
 // RevalidateAndEnableCampaign independently checks authority before activating
@@ -229,7 +245,12 @@ func (s *Store) RevalidateAndEnableCampaignKey4330(ctx context.Context, campaign
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
@@ -292,7 +313,9 @@ func (s *Store) RevalidateAndEnableCampaignKey4330(ctx context.Context, campaign
 			if err := validateCampaignActivationSchedule1017(campaign.StartsAt, campaign.EndsAt, time.Now()); err != nil {
 				return err
 			}
-			return nil // RPC authority was revalidated above; no new audit or grant.
+			// The original RPC check can become stale while waiting for SQLite.
+			// Revalidate the canonical block before accepting a durable replay.
+			return chain.RecheckAuthorityCanonicalBeforeCommit4963(ctx, rpc, evidence, confirmations)
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -331,7 +354,15 @@ func (s *Store) RevalidateAndEnableCampaignKey4330(ctx context.Context, campaign
 			return fmt.Errorf("verified activation receipt: %w", err)
 		}
 	}
-	return tx.Commit()
+	// Do not persist a grant against a block reorganized while SQLite was
+	// preparing the audit and receipt. The transaction rolls back on failure.
+	if err := chain.RecheckAuthorityCanonicalBeforeCommit4963(ctx, rpc, evidence, confirmations); err != nil {
+		return fmt.Errorf("authority changed before activation commit: %w", err)
+	}
+	if err := validateActivationEvidence(ctx, evidence); err != nil {
+		return err
+	}
+	return commitVerifiedActivation4941(conn, tx)
 }
 
 // tokenActivationSnapshot4361 binds receipts to the payout policy and
@@ -343,15 +374,46 @@ func tokenActivationSnapshot4361(token domain.FaucetTokenCatalogEntry) string {
 }
 
 // validateActivationTokenSnapshot4360 ensures replay uses the same token
-// catalog snapshot that was checked by RPC, even across concurrent writers.
+// catalog policy that was checked by RPC, even across concurrent writers.
+// The activation itself advances updated_at, so replay must compare immutable
+// identity and payout policy rather than the pre-activation version.
 func validateActivationTokenSnapshot4360(ctx context.Context, tx *sql.Tx, token domain.FaucetTokenCatalogEntry) error {
 	var matches int
-	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM faucet_tokens WHERE id=? AND enabled=1 AND updated_at=? AND amount_wei=? AND daily_budget_wei=? AND source=? AND metadata=? AND token_type='erc20' AND lower(token_address)=lower(?) AND lower(owner_address)=lower(?) AND symbol=? AND name=? AND decimals=?`, token.ID, formatTime(token.UpdatedAt), bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals).Scan(&matches)
+	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM faucet_tokens WHERE id=? AND enabled=1 AND amount_wei=? AND daily_budget_wei=? AND source=? AND metadata=? AND token_type='erc20' AND lower(token_address)=lower(?) AND lower(owner_address)=lower(?) AND symbol=? AND name=? AND decimals=?`, token.ID, bigString(token.AmountWei), bigString(token.DailyBudgetWei), token.Source, token.Metadata, token.Address.Hex(), token.OwnerAddress.Hex(), token.Symbol, token.Name, token.Decimals).Scan(&matches)
 	if err != nil {
 		return err
 	}
 	if matches != 1 {
 		return errors.New("verified activation token changed during replay")
+	}
+	// Iter4928: an immutable activation receipt is not a permanent approval.
+	// A later rejection/revocation of the verified registration must invalidate
+	// both token and campaign replays even if the catalog still says enabled.
+	// Match the original activation's approval and conflicting-approval guards
+	// within the same transaction snapshot as the catalog policy comparison.
+	err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM faucet_tokens t
+		WHERE t.id = ? AND EXISTS (
+		 SELECT 1 FROM token_registrations r WHERE r.token_id=t.id
+		 AND r.status='approved' AND r.reason IN ('verified_owner_onchain','verified_role_onchain')
+		 AND lower(r.owner_address)=lower(t.owner_address)
+		 AND lower(r.token_address)=lower(t.token_address)
+		 AND r.token_type=t.token_type AND r.symbol=t.symbol AND r.name=t.name
+		 AND r.decimals=t.decimals AND r.amount_wei=t.amount_wei
+		 AND r.daily_budget_wei=t.daily_budget_wei)
+		AND NOT EXISTS (
+		 SELECT 1 FROM token_registrations conflicting WHERE conflicting.token_id=t.id
+		 AND conflicting.status='approved' AND (
+		 lower(conflicting.owner_address)!=lower(t.owner_address)
+		 OR lower(conflicting.token_address)!=lower(t.token_address)
+		 OR conflicting.token_type!=t.token_type OR conflicting.symbol!=t.symbol
+		 OR conflicting.name!=t.name OR conflicting.decimals!=t.decimals
+		 OR conflicting.amount_wei!=t.amount_wei
+		 OR conflicting.daily_budget_wei!=t.daily_budget_wei))`, token.ID).Scan(&matches)
+	if err != nil {
+		return err
+	}
+	if matches != 1 {
+		return errors.New("verified activation registration approval changed during replay")
 	}
 	return nil
 }
@@ -541,13 +603,17 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 		return err
 	}
 	defer tx.Rollback()
+	// Iter5031: owner-authorized disable is risk-reducing. Require the
+	// campaign and token to retain the same owner, but do not require
+	// the token to remain enabled: disabling an inactive-token campaign
+	// must remain possible without permitting updates or creation.
 	// Iter4128: disabling must also advance the optimistic version. Otherwise
 	// a backwards clock can resurrect a previously issued CAS token after a
 	// disable/re-enable cycle. Read under the same write transaction and keep
 	// the mutation and audit timestamp identical.
 	now := formatTime(time.Now().UTC())
 	var currentVersion string
-	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?) AND faucet_tokens.enabled = 1)`, id, owner.Hex(), owner.Hex()).Scan(&currentVersion); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?))`, id, owner.Hex(), owner.Hex()).Scan(&currentVersion); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -564,7 +630,7 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 	if !next.After(previous) {
 		now = formatTime(previous.Add(time.Nanosecond))
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND updated_at = ? AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?) AND faucet_tokens.enabled = 1)`, now, id, owner.Hex(), currentVersion, owner.Hex())
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND lower(owner_address) = lower(?) AND enabled = 1 AND updated_at = ? AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id = campaigns.token_id AND lower(faucet_tokens.owner_address) = lower(?))`, now, id, owner.Hex(), currentVersion, owner.Hex())
 	if err != nil {
 		return err
 	}
@@ -617,7 +683,7 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 	err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json, created_at FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &result, &receiptAt)
 	if err == nil {
 		var authorized int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=? AND lower(c.owner_address)=lower(?) AND lower(t.owner_address)=lower(?) AND t.enabled=1`, id, owner.Hex(), owner.Hex()).Scan(&authorized); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=? AND lower(c.owner_address)=lower(?) AND lower(t.owner_address)=lower(?)`, id, owner.Hex(), owner.Hex()).Scan(&authorized); err != nil {
 			return err
 		}
 		if authorized != 1 {
@@ -649,7 +715,7 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 	}
 	now := formatTime(time.Now().UTC())
 	var previousText string
-	err = tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id=? AND lower(owner_address)=lower(?) AND enabled=1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id=campaigns.token_id AND lower(faucet_tokens.owner_address)=lower(?) AND faucet_tokens.enabled=1)`, id, owner.Hex(), owner.Hex()).Scan(&previousText)
+	err = tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id=? AND lower(owner_address)=lower(?) AND enabled=1 AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id=campaigns.token_id AND lower(faucet_tokens.owner_address)=lower(?))`, id, owner.Hex(), owner.Hex()).Scan(&previousText)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -667,7 +733,7 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 	if !next.After(previous) {
 		now = formatTime(previous.Add(time.Nanosecond))
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled=0, updated_at=? WHERE id=? AND lower(owner_address)=lower(?) AND enabled=1 AND updated_at=? AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id=campaigns.token_id AND lower(faucet_tokens.owner_address)=lower(?) AND faucet_tokens.enabled=1)`, now, id, owner.Hex(), previousText, owner.Hex())
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled=0, updated_at=? WHERE id=? AND lower(owner_address)=lower(?) AND enabled=1 AND updated_at=? AND EXISTS (SELECT 1 FROM faucet_tokens WHERE faucet_tokens.id=campaigns.token_id AND lower(faucet_tokens.owner_address)=lower(?))`, now, id, owner.Hex(), previousText, owner.Hex())
 	if err != nil {
 		return err
 	}
@@ -1521,4 +1587,25 @@ func (s *Store) validateAuditWriteBoundary845(ctx context.Context) error {
 		return errors.New("administrative audit write requires context")
 	}
 	return ctx.Err()
+}
+
+// commitVerifiedActivation4941 pins the SQLite connection until a failed
+// deferred COMMIT has been cleaned up. A DB-level ROLLBACK could run on a
+// different pooled connection and must never be used for this purpose.
+func commitVerifiedActivation4941(conn *sql.Conn, tx *sql.Tx) error {
+	if err := tx.Commit(); err != nil {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if _, rollbackErr := conn.ExecContext(cleanupCtx, "ROLLBACK"); rollbackErr != nil {
+			// A failed COMMIT can leave SQLite's underlying transaction open.
+			// If cleanup also fails, this connection must never be reused by
+			// another claim or administrative mutation. Raw's ErrBadConn marks
+			// the pinned driver connection for removal from database/sql's pool.
+			// This is conservative even when SQLite already auto-rolled back.
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+			return fmt.Errorf("verified activation commit failed: %w; rollback outcome: %v (connection discarded)", err, rollbackErr)
+		}
+		return fmt.Errorf("verified activation commit failed (rolled back): %w", err)
+	}
+	return nil
 }

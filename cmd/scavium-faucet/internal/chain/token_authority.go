@@ -129,6 +129,19 @@ func VerifyERC20Authority(ctx context.Context, rpc AuthorityReader, chainID int6
 	return base, nil
 }
 
+// RecheckAuthorityCanonicalBeforeCommit4963 verifies that the chain identity,
+// confirmation depth and canonical block hash still match a verified grant at
+// the persistence boundary. VerifyERC20Authority already performs this check
+// before returning, but a database lock or slow audit can outlive that RPC
+// snapshot. Callers must fail closed if this check fails; it cannot guarantee
+// that the chain will never reorganize after the database commit.
+func RecheckAuthorityCanonicalBeforeCommit4963(ctx context.Context, rpc AuthorityReader, evidence AuthorityEvidence, confirmations uint64) error {
+	if evidence.ChainID <= 0 || evidence.Block == 0 || evidence.BlockHash == (common.Hash{}) || confirmations == 0 {
+		return errors.New("incomplete authority evidence for persistence")
+	}
+	return recheckAuthorityNetwork(ctx, rpc, evidence.ChainID, evidence.Block, confirmations, evidence.BlockHash)
+}
+
 // recheckAuthorityNetwork rejects RPC endpoint drift and head regression after
 // authority calls. A numeric block tag alone does not pin a chain snapshot.
 // The pinned header hash is rechecked after authority calls. This is a

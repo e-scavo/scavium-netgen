@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/big"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,7 +32,7 @@ func TestClaim3651RejectsNoncanonicalCampaignIdentity(t *testing.T) {
 			claim.CampaignID = tc.persisted
 			claim.AmountWei = big.NewInt(1)
 			claim.CreatedAt, claim.UpdatedAt = now, now
-			_, _, reason, err := s.CreateClaimWithIdempotencyAndBudgets(context.Background(), claim, claim.ID, "native", now.Add(-time.Hour), now.Add(time.Hour), big.NewInt(10), tc.scope, nil, []domain.ClaimStatus{domain.ClaimStatusQueued})
+			_, _, reason, err := s.CreateClaimWithIdempotencyAndBudgets(context.Background(), claim, "scope-3651-"+strings.ReplaceAll(tc.name, " ", "-"), "native", now.Add(-time.Hour), now.Add(time.Hour), big.NewInt(10), tc.scope, nil, []domain.ClaimStatus{domain.ClaimStatusQueued})
 			if err != nil || reason != "invalid_campaign" {
 				t.Fatalf("reason=%q err=%v", reason, err)
 			}

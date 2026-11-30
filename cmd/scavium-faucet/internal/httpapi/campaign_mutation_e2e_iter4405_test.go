@@ -121,7 +121,7 @@ func TestAdmin4406UpdateReceiptCannotUndoDisable(t *testing.T) {
 	body := admin.CampaignRequest{ID: "ordered-4406", Name: "After", Scope: "public", Enabled: true}
 	send(http.MethodPut, update, "ordered-update-4406", body, http.StatusOK)
 	send(http.MethodPost, update+"/disable", "ordered-disable-4406", nil, http.StatusOK)
-	send(http.MethodPut, update, "ordered-update-4406", body, http.StatusServiceUnavailable)
+	send(http.MethodPut, update, "ordered-update-4406", body, http.StatusConflict)
 	campaign, err := db.GetCampaign(ctx, "ordered-4406")
 	if err != nil {
 		t.Fatal(err)

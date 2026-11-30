@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -41,6 +42,26 @@ var _ domain.AbuseSignalReporter = (*Store)(nil)
 var _ domain.QueueStore = (*Store)(nil)
 var _ domain.RuntimePolicyStore = (*Store)(nil)
 var _ domain.CampaignStore = (*Store)(nil)
+
+// rollbackImmediateConnection4951 is used by the three manual BEGIN IMMEDIATE
+// claim writers. A failed COMMIT can leave SQLite's underlying transaction
+// open even when the caller has received an error. The rollback must run on
+// the pinned connection, not on the pool. If SQLite refuses the rollback, the
+// connection is unsafe to reuse: tell database/sql to discard its driver
+// connection instead of handing an unknown transaction state to another claim.
+func rollbackImmediateConnection4951(conn *sql.Conn) {
+	if conn == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := conn.ExecContext(ctx, `ROLLBACK`); err != nil {
+		// A missing transaction is harmless, but an actual failed cleanup
+		// cannot be distinguished reliably from an interrupted rollback.
+		// Discard conservatively. Raw propagates ErrBadConn to database/sql.
+		_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+	}
+}
 
 // ErrNotFound reports that the requested record does not exist.
 var ErrNotFound = domain.ErrNotFound
@@ -558,7 +579,7 @@ func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Cla
 	committed := false
 	defer func() {
 		if !committed {
-			_, _ = conn.ExecContext(context.Background(), `ROLLBACK`)
+			rollbackImmediateConnection4951(conn)
 		}
 	}()
 	if idempotencyKey != "" {
@@ -782,7 +803,7 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	committed := false
 	defer func() {
 		if !committed {
-			_, _ = conn.ExecContext(context.Background(), `ROLLBACK`)
+			rollbackImmediateConnection4951(conn)
 		}
 	}()
 
@@ -1234,7 +1255,7 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 	committed := false
 	defer func() {
 		if !committed {
-			_, _ = conn.ExecContext(context.Background(), `ROLLBACK`)
+			rollbackImmediateConnection4951(conn)
 		}
 	}()
 
@@ -5944,6 +5965,23 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 		return domain.Campaign{}, fmt.Errorf("begin campaign update: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck
+	// Iter4877: the direct campaign writer must use the same persisted-version
+	// fence as audited updates and disables. Read inside this transaction so a
+	// failed parse cannot partially publish an update or advance its version.
+	var priorVersion string
+	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id = ?`, campaign.ID).Scan(&priorVersion); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.Campaign{}, ErrNotFound
+		}
+		return domain.Campaign{}, err
+	}
+	previous, err := parseTime(priorVersion)
+	if err != nil {
+		return domain.Campaign{}, fmt.Errorf("invalid persisted campaign version: %w", err)
+	}
+	if !campaign.UpdatedAt.After(previous) {
+		campaign.UpdatedAt = previous.Add(time.Nanosecond)
+	}
 	if err := validateCampaignAdminAccounting3655(ctx, tx, campaign.ID, campaign.TokenID, campaign.BudgetWei); err != nil {
 		return domain.Campaign{}, err
 	}
@@ -6092,7 +6130,30 @@ func (s *Store) DisableCampaign(ctx context.Context, id string) error {
 	if id == "" || id != strings.TrimSpace(id) {
 		return ErrNotFound
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ?`, formatTime(time.Now().UTC()), strings.TrimSpace(id))
+	// Iter4874: Keep direct SQLite campaign revocations monotonic just like
+	// fallback campaign revocations. Read and write in the same transaction;
+	// malformed stored chronology fails closed instead of being overwritten.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	var stored string
+	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM campaigns WHERE id = ?`, id).Scan(&stored); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	previous, err := parseTime(stored)
+	if err != nil {
+		return fmt.Errorf("invalid persisted campaign updated_at: %w", err)
+	}
+	now := time.Now().UTC()
+	if !now.After(previous) {
+		now = previous.Add(time.Nanosecond)
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE id = ? AND updated_at = ?`, formatTime(now), id, stored)
 	if err != nil {
 		return err
 	}
@@ -6100,10 +6161,10 @@ func (s *Store) DisableCampaign(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf("sqlite affected rows: %w", err)
 	}
-	if n == 0 {
-		return ErrNotFound
+	if n != 1 {
+		return errors.New("campaign disable version conflict")
 	}
-	return nil
+	return tx.Commit()
 }
 
 // SetCampaignEnabled updates only the enabled flag. It is used by the
@@ -6919,10 +6980,25 @@ func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 	if immutableMismatch {
 		return domain.FaucetTokenCatalogEntry{}, ErrVerifiedTokenIdentityImmutable
 	}
-	if token.UpdatedAt.IsZero() {
-		token.UpdatedAt = time.Now().UTC()
+	// Iter4808: callers may submit a stale catalog snapshot (including its
+	// UpdatedAt). A direct edit must never move the persisted version backward;
+	// align with the audited path, which already advances past the last version.
+	var previousVersion string
+	if err := s.db.QueryRowContext(ctx, `SELECT updated_at FROM faucet_tokens WHERE id=?`, token.ID).Scan(&previousVersion); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.FaucetTokenCatalogEntry{}, ErrNotFound
+		}
+		return domain.FaucetTokenCatalogEntry{}, err
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = source, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) OR (token_type = ? AND token_address = ? AND owner_address = ? AND symbol = ? AND name = ? AND decimals = ?)) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1)) AND (NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1) OR (token_type = ? AND token_address = ? AND owner_address = ?)) AND (? = 0 OR enabled = 1)`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), token.Decimals, boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), boolInt(token.Enabled))
+	previous, err := parseTime(previousVersion)
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	token.UpdatedAt = time.Now().UTC()
+	if !token.UpdatedAt.After(previous) {
+		token.UpdatedAt = previous.Add(time.Nanosecond)
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = source, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) OR (token_type = ? AND token_address = ? AND owner_address = ? AND symbol = ? AND name = ? AND decimals = ?)) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1)) AND (NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1) OR (token_type = ? AND token_address = ? AND owner_address = ?)) AND (? = 0 OR enabled = 1) AND updated_at = ?`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), token.Decimals, boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), boolInt(token.Enabled), previousVersion)
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
@@ -6931,7 +7007,17 @@ func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 		return domain.FaucetTokenCatalogEntry{}, fmt.Errorf("sqlite token update affected rows: %w", err)
 	}
 	if n == 0 {
-		if _, lookupErr := s.GetFaucetToken(ctx, token.ID); lookupErr == nil {
+		if current, lookupErr := s.GetFaucetToken(ctx, token.ID); lookupErr == nil {
+			// Iter4812: the version read before the UPDATE is a compare-and-swap
+			// guard. Another writer may have committed between that read and
+			// this statement; never overwrite it with an older computed version.
+			// Preserve the more specific revocation error below.
+			if token.Enabled && !current.Enabled {
+				return domain.FaucetTokenCatalogEntry{}, ErrAuthorityRevalidationRequired
+			}
+			if formatTime(current.UpdatedAt) != previousVersion {
+				return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
+			}
 			if token.Enabled {
 				blocked, checkErr := s.autoApprovedTokenActivationBlocked(ctx, token.ID)
 				if checkErr != nil {
@@ -6941,7 +7027,10 @@ func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 					return domain.FaucetTokenCatalogEntry{}, ErrAuthorityRevalidationRequired
 				}
 			}
-			return domain.FaucetTokenCatalogEntry{}, ErrVerifiedTokenIdentityImmutable
+			// Iter4845: a suppressed UPDATE or an intervening state gate is
+			// not evidence of an immutable verified identity mismatch. That
+			// error is reserved for the explicit identity check above.
+			return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
 		} else if !errors.Is(lookupErr, ErrNotFound) {
 			return domain.FaucetTokenCatalogEntry{}, lookupErr
 		}
@@ -7020,13 +7109,27 @@ func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 	var requestHash string
 	if requestKey != "" {
 		// The key namespace is shared with token disable: cross-operation reuse conflicts.
-		raw, _ := json.Marshal([]string{"token_update", actor, token.ID, token.Symbol, token.Name, string(token.Type), tokenAddressHex(token.Address), fmt.Sprint(token.Decimals), bigString(token.AmountWei), bigString(token.DailyBudgetWei), fmt.Sprint(token.Enabled), tokenAddressHex(token.OwnerAddress), token.Source, token.Metadata})
+		raw, _ := json.Marshal([]string{"token_update", actor, token.ID, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), fmt.Sprint(token.Decimals), bigString(token.AmountWei), bigString(token.DailyBudgetWei), fmt.Sprint(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Metadata)})
 		digest := sha256.Sum256(raw)
 		requestHash = hex.EncodeToString(digest[:])
 		var oldHash, result string
 		lookupErr := tx.QueryRowContext(ctx, `SELECT request_hash,result_json FROM admin_token_request_results WHERE actor=? AND request_key=?`, actor, requestKey).Scan(&oldHash, &result)
 		if lookupErr == nil {
-			if oldHash != requestHash {
+			// Iter4826: retain replay compatibility for request hashes committed
+			// before Source was excluded from the update fingerprint. New keys
+			// ignore this immutable input; old keys still accept their exact
+			// original payload, without weakening conflict detection.
+			legacyRaw, _ := json.Marshal([]string{"token_update", actor, token.ID, token.Symbol, token.Name, string(token.Type), tokenAddressHex(token.Address), fmt.Sprint(token.Decimals), bigString(token.AmountWei), bigString(token.DailyBudgetWei), fmt.Sprint(token.Enabled), tokenAddressHex(token.OwnerAddress), token.Source, token.Metadata})
+			legacyDigest := sha256.Sum256(legacyRaw)
+			legacyHash := hex.EncodeToString(legacyDigest[:])
+			// Iter4830: before canonicalization, new-format fingerprints still
+			// hashed untrimmed text, even though SQL persisted trimmed values.
+			// Accept those exact historic requests without allowing a changed
+			// effective payload to replay.
+			priorRaw, _ := json.Marshal([]string{"token_update", actor, token.ID, token.Symbol, token.Name, string(token.Type), tokenAddressHex(token.Address), fmt.Sprint(token.Decimals), bigString(token.AmountWei), bigString(token.DailyBudgetWei), fmt.Sprint(token.Enabled), tokenAddressHex(token.OwnerAddress), token.Metadata})
+			priorDigest := sha256.Sum256(priorRaw)
+			priorHash := hex.EncodeToString(priorDigest[:])
+			if oldHash != requestHash && oldHash != priorHash && oldHash != legacyHash {
 				return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenRequestKeyConflict
 			}
 			var saved domain.FaucetTokenCatalogEntry
@@ -7073,6 +7176,12 @@ func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 	if token.Enabled {
 		var currentlyEnabled bool
 		if err := tx.QueryRowContext(ctx, `SELECT enabled FROM faucet_tokens WHERE id=?`, token.ID).Scan(&currentlyEnabled); err != nil {
+			// Iter4805: a missing catalog row is a domain-level absence,
+			// regardless of whether the caller used an audit or replay key.
+			// Do not expose sql.ErrNoRows through the administrative API.
+			if errors.Is(err, sql.ErrNoRows) {
+				return domain.FaucetTokenCatalogEntry{}, ErrNotFound
+			}
 			return domain.FaucetTokenCatalogEntry{}, err
 		}
 		if !currentlyEnabled {
@@ -7095,7 +7204,7 @@ func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 		token.UpdatedAt = previous.Add(time.Nanosecond)
 	}
 	now = token.UpdatedAt
-	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = source, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) OR (token_type = ? AND token_address = ? AND owner_address = ? AND symbol = ? AND name = ? AND decimals = ?)) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1)) AND (NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1) OR (token_type = ? AND token_address = ? AND owner_address = ?))`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), token.Decimals, boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress))
+	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = source, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) OR (token_type = ? AND token_address = ? AND owner_address = ? AND symbol = ? AND name = ? AND decimals = ?)) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1)) AND (NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1) OR (token_type = ? AND token_address = ? AND owner_address = ?)) AND (? = 0 OR enabled = 1) AND updated_at = ?`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), token.Decimals, boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), boolInt(token.Enabled), previousVersion)
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
@@ -7110,7 +7219,17 @@ func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 		if rollbackErr := tx.Rollback(); rollbackErr != nil {
 			return domain.FaucetTokenCatalogEntry{}, rollbackErr
 		}
-		if _, lookupErr := s.GetFaucetToken(ctx, token.ID); lookupErr == nil {
+		if current, lookupErr := s.GetFaucetToken(ctx, token.ID); lookupErr == nil {
+			// Iter4816: the audited update also uses the exact persisted
+			// version as a CAS fence. A competing writer cannot silently
+			// overwrite a newer catalog state, nor can a no-op count as success.
+			// Revocation remains the more specific authorization failure.
+			if token.Enabled && !current.Enabled {
+				return domain.FaucetTokenCatalogEntry{}, ErrAuthorityRevalidationRequired
+			}
+			if formatTime(current.UpdatedAt) != previousVersion {
+				return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
+			}
 			if token.Enabled {
 				blocked, checkErr := s.autoApprovedTokenActivationBlocked(ctx, token.ID)
 				if checkErr != nil {
@@ -7120,7 +7239,10 @@ func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 					return domain.FaucetTokenCatalogEntry{}, ErrAuthorityRevalidationRequired
 				}
 			}
-			return domain.FaucetTokenCatalogEntry{}, ErrVerifiedTokenIdentityImmutable
+			// Iter4847: a suppressed audited UPDATE is a state conflict, not
+			// proof of a verified identity mismatch. The transaction is
+			// already rolled back, so neither audit nor replay key is saved.
+			return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
 		} else if !errors.Is(lookupErr, ErrNotFound) {
 			return domain.FaucetTokenCatalogEntry{}, lookupErr
 		}
@@ -7235,7 +7357,25 @@ func (s *Store) SetFaucetTokenEnabled(ctx context.Context, id string, enabled bo
 			return ErrAuthorityRevalidationRequired
 		}
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1)) AND (? = 0 OR token_type IN ('native', 'erc20'))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled), boolInt(enabled), boolInt(enabled))
+	// Iter4835: toggling enabled is also a catalog mutation. Read and fence the
+	// persisted version so a future-dated version cannot move backward, and a
+	// concurrent writer cannot be overwritten by a stale toggle.
+	var previousVersion string
+	if err := s.db.QueryRowContext(ctx, `SELECT updated_at FROM faucet_tokens WHERE id=?`, id).Scan(&previousVersion); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	previous, err := parseTime(previousVersion)
+	if err != nil {
+		return err
+	}
+	next := time.Now().UTC()
+	if !next.After(previous) {
+		next = previous.Add(time.Nanosecond)
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1)) AND (? = 0 OR token_type IN ('native', 'erc20')) AND updated_at = ?`, boolInt(enabled), formatTime(next), id, boolInt(enabled), boolInt(enabled), boolInt(enabled), previousVersion)
 	if err != nil {
 		return err
 	}
@@ -7244,6 +7384,15 @@ func (s *Store) SetFaucetTokenEnabled(ctx context.Context, id string, enabled bo
 		return fmt.Errorf("SetFaucetTokenEnabled rows affected: %w", err)
 	}
 	if n == 0 {
+		// Iter4836: distinguish a failed optimistic version fence from a
+		// missing token, without misreporting a suppressed authority gate.
+		if current, lookupErr := s.GetFaucetToken(ctx, id); lookupErr == nil {
+			if formatTime(current.UpdatedAt) != previousVersion {
+				return ErrAdminTokenReplayStateConflict
+			}
+		} else if !errors.Is(lookupErr, ErrNotFound) {
+			return lookupErr
+		}
 		if enabled {
 			blocked, checkErr := s.autoApprovedTokenActivationBlocked(ctx, id)
 			if checkErr != nil {
@@ -7256,6 +7405,14 @@ func (s *Store) SetFaucetTokenEnabled(ctx context.Context, id string, enabled bo
 					return lookupErr
 				}
 			}
+		}
+		// Iter4840: an existing token rejected by the atomic campaign/type
+		// predicates is a state conflict, not a missing catalog entry. The
+		// caller must not interpret a failed disable as successful deletion.
+		if _, lookupErr := s.GetFaucetToken(ctx, id); lookupErr == nil {
+			return ErrAdminTokenReplayStateConflict
+		} else if !errors.Is(lookupErr, ErrNotFound) {
+			return lookupErr
 		}
 		return ErrNotFound
 	}

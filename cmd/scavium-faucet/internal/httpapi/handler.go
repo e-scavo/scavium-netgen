@@ -1607,6 +1607,10 @@ func handleAdminCampaigns(svc admin.AdminService, logger *observability.Logger, 
 			actor := actorFromRequest(r, trustedProxy)
 			campaign, err := svc.CreateCampaign(r.Context(), body, actor)
 			if err != nil {
+				if errors.Is(err, admin.ErrAtomicAuditRequired) {
+					WriteError(w, r, http.StatusServiceUnavailable, "campaign_create_audit_unavailable", "durable campaign audit unavailable", nil)
+					return
+				}
 				if errors.Is(err, admin.ErrInvalidCampaign) {
 					WriteError(w, r, http.StatusBadRequest, "invalid_campaign", "invalid campaign", nil)
 					return
@@ -1678,11 +1682,15 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 					WriteError(w, r, http.StatusConflict, "campaign_update_superseded", "campaign changed after the original update", nil)
 					return
 				}
-				if keyed && err != nil && !errors.Is(err, admin.ErrNotFound) && !errors.Is(err, admin.ErrInvalidCampaign) {
+				if errors.Is(err, admin.ErrAtomicAuditRequired) {
+					WriteError(w, r, http.StatusServiceUnavailable, "campaign_update_audit_unavailable", "durable campaign audit unavailable", nil)
+					return
+				}
+				if keyed && !errors.Is(err, domain.ErrNotFound) && !errors.Is(err, admin.ErrNotFound) && !errors.Is(err, admin.ErrInvalidCampaign) {
 					WriteError(w, r, http.StatusServiceUnavailable, "campaign_update_uncertain", "retry campaign update with same key", nil)
 					return
 				}
-				if errors.Is(err, admin.ErrNotFound) {
+				if errors.Is(err, domain.ErrNotFound) || errors.Is(err, admin.ErrNotFound) {
 					WriteError(w, r, http.StatusNotFound, "campaign_not_found", "campaign not found", nil)
 					return
 				}
@@ -1717,7 +1725,11 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 				}
 				actor := actorFromRequest(r, trustedProxy)
 				if err := adapter.EnableVerifiedCampaignKey4331(r.Context(), parts[0], actor, key); err != nil {
-					if errors.Is(err, sqlite.ErrVerifiedActivationKeyConflict4330) {
+					if errors.Is(err, sqlite.ErrNotFound) || errors.Is(err, admin.ErrNotFound) {
+						WriteError(w, r, http.StatusNotFound, "verified_campaign_not_found", "verified campaign not found", nil)
+					} else if errors.Is(err, admin.ErrAtomicAuditRequired) {
+						WriteError(w, r, http.StatusServiceUnavailable, "verified_activation_audit_unavailable", "durable activation audit unavailable", nil)
+					} else if errors.Is(err, sqlite.ErrVerifiedActivationKeyConflict4330) {
 						WriteError(w, r, http.StatusConflict, "admin_idempotency_key_conflict", "activation key conflict", nil)
 					} else if errors.Is(err, sqlite.ErrVerifiedActivationReplayStale4438) {
 						WriteError(w, r, http.StatusConflict, "verified_activation_superseded", "activation was subsequently revoked", nil)
@@ -1736,7 +1748,13 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 			}
 			actor := actorFromRequest(r, trustedProxy)
 			if err := activation.EnableVerifiedCampaign(r.Context(), parts[0], actor); err != nil {
-				WriteError(w, r, http.StatusConflict, "authority_revalidation_failed", "authority revalidation or activation failed", nil)
+				if errors.Is(err, sqlite.ErrNotFound) || errors.Is(err, admin.ErrNotFound) {
+					WriteError(w, r, http.StatusNotFound, "verified_campaign_not_found", "verified campaign not found", nil)
+				} else if errors.Is(err, admin.ErrAtomicAuditRequired) {
+					WriteError(w, r, http.StatusServiceUnavailable, "verified_activation_audit_unavailable", "durable activation audit unavailable", nil)
+				} else {
+					WriteError(w, r, http.StatusConflict, "authority_revalidation_failed", "authority revalidation or activation failed", nil)
+				}
 				return
 			}
 			logAdminAudit(logger, r, "campaign_enable_authority_revalidated", actor, parts[0], map[string]any{"result": "success"})
@@ -1784,7 +1802,11 @@ func handleAdminCampaignDispatch(svc admin.AdminService, logger *observability.L
 		}
 		actor := actorFromRequest(r, trustedProxy)
 		if err := svc.DisableCampaign(r.Context(), parts[0], actor); err != nil {
-			if errors.Is(err, admin.ErrNotFound) {
+			if errors.Is(err, admin.ErrAtomicAuditRequired) {
+				WriteError(w, r, http.StatusServiceUnavailable, "campaign_disable_audit_unavailable", "durable campaign audit unavailable", nil)
+				return
+			}
+			if errors.Is(err, domain.ErrNotFound) || errors.Is(err, admin.ErrNotFound) {
 				WriteError(w, r, http.StatusNotFound, "campaign_not_found", "campaign not found", nil)
 				return
 			}
@@ -2167,7 +2189,11 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 				}
 				actor := actorFromRequest(r, trustedProxy)
 				if err := adapter.EnableVerifiedTokenKey4331(r.Context(), parts[0], actor, key); err != nil {
-					if errors.Is(err, sqlite.ErrVerifiedActivationKeyConflict4330) {
+					if errors.Is(err, sqlite.ErrNotFound) || errors.Is(err, admin.ErrNotFound) {
+						WriteError(w, r, http.StatusNotFound, "verified_token_not_found", "verified token not found", nil)
+					} else if errors.Is(err, admin.ErrAtomicAuditRequired) {
+						WriteError(w, r, http.StatusServiceUnavailable, "verified_activation_audit_unavailable", "durable activation audit unavailable", nil)
+					} else if errors.Is(err, sqlite.ErrVerifiedActivationKeyConflict4330) {
 						WriteError(w, r, http.StatusConflict, "admin_idempotency_key_conflict", "activation key conflict", nil)
 					} else if errors.Is(err, sqlite.ErrVerifiedActivationReplayStale4438) {
 						WriteError(w, r, http.StatusConflict, "verified_activation_superseded", "activation was subsequently revoked", nil)
@@ -2186,7 +2212,15 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 			}
 			actor := actorFromRequest(r, trustedProxy)
 			if err := activation.EnableVerifiedToken(r.Context(), parts[0], actor); err != nil {
-				WriteError(w, r, http.StatusConflict, "authority_revalidation_failed", "authority revalidation or activation failed", nil)
+				// Match the keyed route for missing resources and unavailable durable
+				// persistence; authority validation failures remain conflicts.
+				if errors.Is(err, sqlite.ErrNotFound) || errors.Is(err, admin.ErrNotFound) {
+					WriteError(w, r, http.StatusNotFound, "verified_token_not_found", "verified token not found", nil)
+				} else if errors.Is(err, admin.ErrAtomicAuditRequired) {
+					WriteError(w, r, http.StatusServiceUnavailable, "verified_activation_audit_unavailable", "durable activation audit unavailable", nil)
+				} else {
+					WriteError(w, r, http.StatusConflict, "authority_revalidation_failed", "authority revalidation or activation failed", nil)
+				}
 				return
 			}
 			logAdminAudit(logger, r, "token_enable_authority_revalidated", actor, parts[0], map[string]any{"result": "success"})
@@ -2244,12 +2278,27 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 				token, err = tokenSvc.UpdateToken(r.Context(), parts[0], body, actor)
 			}
 			if err != nil {
+				// Preserve the store's distinction between a missing resource,
+				// an idempotency-key collision and a stale/blocked catalog state.
+				// Conflating these errors hides actionable conflicts from clients.
+				if errors.Is(err, sqlite.ErrNotFound) || errors.Is(err, admin.ErrNotFound) {
+					WriteError(w, r, http.StatusNotFound, "token_not_found", "token not found", nil)
+					return
+				}
 				if errors.Is(err, sqlite.ErrAuthorityRevalidationRequired) {
 					WriteError(w, r, http.StatusConflict, "token_activation_verification_required", "use verified activation to re-enable a disabled token", nil)
 					return
 				}
-				if errors.Is(err, sqlite.ErrAdminTokenRequestKeyConflict) || errors.Is(err, sqlite.ErrAdminTokenReplayStateConflict) {
-					WriteError(w, r, http.StatusConflict, "token_request_key_conflict", "token request replay conflict", nil)
+				if errors.Is(err, sqlite.ErrAdminTokenRequestKeyConflict) {
+					WriteError(w, r, http.StatusConflict, "token_request_key_conflict", "token request key conflict", nil)
+					return
+				}
+				if errors.Is(err, sqlite.ErrAdminTokenReplayStateConflict) {
+					WriteError(w, r, http.StatusConflict, "token_replay_state_conflict", "token state changed or update was rejected", nil)
+					return
+				}
+				if errors.Is(err, admin.ErrAtomicAuditRequired) {
+					WriteError(w, r, http.StatusServiceUnavailable, "token_update_audit_unavailable", "atomic token update audit unavailable", nil)
 					return
 				}
 				WriteError(w, r, http.StatusBadRequest, "token_update_failed", "token update failed", nil)
@@ -2289,6 +2338,20 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 				}
 				if errors.Is(err, sqlite.ErrAdminTokenRequestKeyConflict) {
 					WriteError(w, r, http.StatusConflict, "token_request_key_conflict", "idempotency key reused for another operation", nil)
+					return
+				}
+				// A persistent store without atomic audit support is unavailable,
+				// not an invalid client request. This distinction also applies
+				// to unkeyed disables, which must never silently use fallback.
+				if errors.Is(err, admin.ErrAtomicAuditRequired) {
+					WriteError(w, r, http.StatusServiceUnavailable, "token_disable_audit_unavailable", "atomic token disable audit unavailable", nil)
+					return
+				}
+				// Iter5009: an existing token blocked by verified authority or live
+				// campaigns is a state conflict, not malformed input. Preserve the
+				// same HTTP contract for keyed and unkeyed disable requests.
+				if errors.Is(err, admin.ErrInvalidCampaign) {
+					WriteError(w, r, http.StatusConflict, "token_disable_state_conflict", "token cannot be disabled in its current state", nil)
 					return
 				}
 				WriteError(w, r, http.StatusBadRequest, "token_disable_failed", "token disable failed", nil)

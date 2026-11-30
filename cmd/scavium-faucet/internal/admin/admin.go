@@ -1134,6 +1134,11 @@ func (s *SQLiteReadAdminService) Queue(ctx context.Context, limit int) (QueueRes
 }
 
 func (s *SQLiteReadAdminService) ListClaims(ctx context.Context, limit, offset int) ([]domain.Claim, error) {
+	// Iter4974: context preflight precedes capability/fallback selection.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return nil, err
+	}
+
 	if s.reads == nil {
 		return s.fallback.ListClaims(ctx, limit, offset)
 	}
@@ -1154,6 +1159,11 @@ func (s *SQLiteReadAdminService) ListClaims(ctx context.Context, limit, offset i
 }
 
 func (s *SQLiteReadAdminService) GetClaim(ctx context.Context, id string) (domain.Claim, bool, error) {
+	// Iter4974: context preflight precedes capability/fallback selection.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.Claim{}, false, err
+	}
+
 	if s.reads == nil {
 		return s.fallback.GetClaim(ctx, id)
 	}
@@ -1819,6 +1829,10 @@ func (s *InMemoryAdminService) RuntimePolicy(ctx context.Context) (RuntimePolicy
 }
 
 func (s *InMemoryAdminService) SetRuntimePolicy(ctx context.Context, req SetRuntimePolicyRequest, actor string) (RuntimePolicyResponse, error) {
+	// Iter4983: reject cancellation before parsing policy input.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return RuntimePolicyResponse{}, err
+	}
 	// Iter4781: runtime policy changes require attributable audit actors.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
@@ -1844,6 +1858,10 @@ func (s *InMemoryAdminService) SetRuntimePolicy(ctx context.Context, req SetRunt
 }
 
 func (s *InMemoryAdminService) ClearRuntimePolicy(ctx context.Context, actor string) error {
+	// Iter4983: reject canceled or nil contexts before actor validation.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	// Iter4781: runtime policy changes require attributable audit actors.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
@@ -1864,6 +1882,10 @@ func (s *InMemoryAdminService) ClearRuntimePolicy(ctx context.Context, actor str
 }
 
 func (s *SQLiteReadAdminService) RuntimePolicy(ctx context.Context) (RuntimePolicyResponse, error) {
+	// Iter4982: preserve context cancellation before capability selection.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return RuntimePolicyResponse{}, err
+	}
 	store, ok := s.reads.(RuntimePolicyStore)
 	if !ok {
 		// Iter4671: a persistent adapter must not report an in-memory policy.
@@ -2042,6 +2064,12 @@ func runtimePolicyChangeSummary(before, after RuntimePolicyResponse) string {
 }
 
 func (s *InMemoryAdminService) CreateCampaign(ctx context.Context, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Iter4995: cancellation/nil context precedes actor and request validation,
+	// consistently with the SQLite adapter and registration review.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
+
 	// Iter4745: generic campaign APIs do not implement request-body replay or CAS.
 	// Reject these preconditions rather than silently accepting an unprotected write.
 	if req.RequestKey != "" || req.ExpectedUpdatedAt != "" {
@@ -2052,6 +2080,11 @@ func (s *InMemoryAdminService) CreateCampaign(ctx context.Context, req CampaignR
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
 		return domain.Campaign{}, ErrInvalidCampaign
+	}
+	// Iter4977: match the persistent adapter: cancellation takes precedence
+	// over request parsing and clock access, with no transient side effects.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.Campaign{}, err
 	}
 
 	campaign, err := campaignFromRequest(req, s.now().UTC())
@@ -2074,11 +2107,17 @@ func (s *InMemoryAdminService) CreateCampaign(ctx context.Context, req CampaignR
 		return domain.Campaign{}, ErrInvalidCampaign
 	}
 	s.campaigns[campaign.ID] = copyCampaign(campaign)
-	s.auditLog.Append(AuditEntry{Action: "campaign_create", Actor: actor, Target: campaign.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)})
+	s.auditLog.Append(AuditEntry{Action: "campaign_create", Actor: actor, Target: campaign.ID, CreatedAt: campaign.UpdatedAt.Format(time.RFC3339)})
 	return copyCampaign(campaign), nil
 }
 
 func (s *InMemoryAdminService) UpdateCampaign(ctx context.Context, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Iter4995: cancellation/nil context precedes actor and request validation,
+	// consistently with the SQLite adapter and registration review.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
+
 	// Iter4745: generic campaign APIs do not implement request-body replay or CAS.
 	// Reject these preconditions rather than silently accepting an unprotected write.
 	if req.RequestKey != "" || req.ExpectedUpdatedAt != "" {
@@ -2089,6 +2128,11 @@ func (s *InMemoryAdminService) UpdateCampaign(ctx context.Context, id string, re
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
 		return domain.Campaign{}, ErrInvalidCampaign
+	}
+	// Iter4977: match the persistent adapter: cancellation takes precedence
+	// over request parsing and clock access, with no transient side effects.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.Campaign{}, err
 	}
 
 	id = strings.TrimSpace(id)
@@ -2123,6 +2167,10 @@ func (s *InMemoryAdminService) UpdateCampaign(ctx context.Context, id string, re
 	}
 	campaign.CreatedAt = previous.CreatedAt
 	campaign.UpdatedAt = s.now().UTC()
+	// Iter4871: generic fallback updates share the monotonic version contract.
+	if !campaign.UpdatedAt.After(previous.UpdatedAt) {
+		campaign.UpdatedAt = previous.UpdatedAt.Add(time.Nanosecond)
+	}
 	s.campaigns[id] = copyCampaign(campaign)
 	s.auditLog.Append(AuditEntry{Action: "campaign_update", Actor: actor, Target: id, CreatedAt: campaign.UpdatedAt.Format(time.RFC3339)})
 	return copyCampaign(campaign), nil
@@ -2171,6 +2219,12 @@ func (s *InMemoryAdminService) ListCampaigns(ctx context.Context, limit, offset 
 }
 
 func (s *InMemoryAdminService) DisableCampaign(ctx context.Context, id, actor string) error {
+	// Iter4995: cancellation/nil context precedes actor and request validation,
+	// consistently with the SQLite adapter and registration review.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
+
 	// Iter4739: reject unattributable authority changes before state or RPC access.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
@@ -2191,22 +2245,42 @@ func (s *InMemoryAdminService) DisableCampaign(ctx context.Context, id, actor st
 		return err
 	}
 	campaign, ok := s.campaigns[id]
-	if !ok {
+	// Iter4999: persistent disable only succeeds for an enabled-to-disabled transition.
+	// Replays must not advance the version or append a second audit entry.
+	if !ok || !campaign.Enabled {
 		return ErrNotFound
 	}
 	campaign.Enabled = false
 	campaign.UpdatedAt = s.now().UTC()
+	// Iter4872: disable and repeated disable cannot roll back a version.
+	if !campaign.UpdatedAt.After(s.campaigns[id].UpdatedAt) {
+		campaign.UpdatedAt = s.campaigns[id].UpdatedAt.Add(time.Nanosecond)
+	}
 	s.campaigns[id] = campaign
-	s.auditLog.Append(AuditEntry{Action: "campaign_disable", Actor: actor, Target: id, CreatedAt: s.now().UTC().Format(time.RFC3339)})
+	// Iter4968: use the committed version timestamp for the audit, matching
+	// owner campaigns and preventing clock drift between mutation and audit.
+	s.auditLog.Append(AuditEntry{Action: "campaign_disable", Actor: actor, Target: id, CreatedAt: campaign.UpdatedAt.Format(time.RFC3339)})
 	return nil
 }
 
 func (s *InMemoryAdminService) CreateInvitationCode(ctx context.Context, req InvitationCodeRequest, actor string) (domain.InvitationCode, error) {
+	// Iter4995: cancellation/nil context precedes actor and request validation,
+	// consistently with the SQLite adapter and registration review.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.InvitationCode{}, err
+	}
+
 	// Iter4786: reject unattributed invitation/allowlist writes before touching state or storage.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
 		return domain.InvitationCode{}, ErrInvalidCampaign
 	}
+	// Iter4977: match the persistent adapter: cancellation takes precedence
+	// over request parsing and clock access, with no transient side effects.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.InvitationCode{}, err
+	}
+
 	now := s.now().UTC()
 	code := domain.InvitationCode{Code: strings.TrimSpace(req.Code), CampaignID: strings.TrimSpace(req.CampaignID), MaxUses: req.MaxUses, Enabled: req.Enabled, CreatedAt: now, UpdatedAt: now}
 	if code.Code == "" || code.CampaignID == "" || code.MaxUses < 0 {
@@ -2232,6 +2306,10 @@ func (s *InMemoryAdminService) CreateInvitationCode(ctx context.Context, req Inv
 }
 
 func (s *InMemoryAdminService) AddAllowlistEntry(ctx context.Context, req AllowlistAddRequest, actor string) error {
+	// Iter4984: do not parse addresses or consult the clock on canceled requests.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	// Iter4786: reject unattributed invitation/allowlist writes before touching state or storage.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
@@ -2259,10 +2337,14 @@ func (s *InMemoryAdminService) AddAllowlistEntry(ctx context.Context, req Allowl
 	if s.allowlist[entry.CampaignID] == nil {
 		s.allowlist[entry.CampaignID] = make(map[string]domain.CampaignAllowlistEntry)
 	}
-	if _, exists := s.allowlist[entry.CampaignID][entry.Address.Hex()]; !exists {
-		s.allowlist[entry.CampaignID][entry.Address.Hex()] = entry
+	if _, exists := s.allowlist[entry.CampaignID][entry.Address.Hex()]; exists {
+		// Iter4996: mirror SQLite INSERT OR IGNORE: an existing address is
+		// an idempotent no-op, not a second auditable mutation. Preserve
+		// the original note and creation time without publishing a new audit.
+		return nil
 	}
-	s.auditLog.Append(AuditEntry{Action: "campaign_allowlist_add", Actor: actor, Target: entry.CampaignID, CreatedAt: s.now().UTC().Format(time.RFC3339)})
+	s.allowlist[entry.CampaignID][entry.Address.Hex()] = entry
+	s.auditLog.Append(AuditEntry{Action: "campaign_allowlist_add", Actor: actor, Target: entry.CampaignID, CreatedAt: entry.CreatedAt.Format(time.RFC3339)})
 	return nil
 }
 
@@ -2427,6 +2509,11 @@ func (s *SQLiteReadAdminService) updateCampaignKey4402(ctx context.Context, id s
 }
 
 func (s *SQLiteReadAdminService) ListCampaigns(ctx context.Context, limit, offset int) ([]domain.Campaign, error) {
+	// Iter4973: reject nil/canceled contexts before capability checks or fallback.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return nil, err
+	}
+
 	store, ok := s.reads.(CampaignStore)
 	if !ok {
 		if _, persistent := s.reads.(AuditStore); persistent {
@@ -2450,6 +2537,13 @@ func (s *SQLiteReadAdminService) ListCampaigns(ctx context.Context, limit, offse
 // DisableCampaignKey4399 requires a durable SQLite receipt; never falls back
 // to a non-idempotent administrative mutation.
 func (s *SQLiteReadAdminService) DisableCampaignKey4399(ctx context.Context, id, actor, key string) error {
+	// Iter5005: cancellation/nil context precedes actor validation in every
+	// persistent and fallback disable path, including keyed requests.
+
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
+
 	// Iter4739: reject unattributable authority changes before state or RPC access.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
@@ -2457,9 +2551,6 @@ func (s *SQLiteReadAdminService) DisableCampaignKey4399(ctx context.Context, id,
 	}
 
 	// Iter4701: a canceled or nil request must never reach a durable keyed adapter.
-	if err := adminContextPreflight4684(ctx); err != nil {
-		return err
-	}
 	// Iter4702: require a bounded nonempty idempotency key before touching storage.
 	key = strings.TrimSpace(key)
 	if key == "" || len(key) > 128 {
@@ -2475,6 +2566,13 @@ func (s *SQLiteReadAdminService) DisableCampaignKey4399(ctx context.Context, id,
 }
 
 func (s *SQLiteReadAdminService) DisableCampaign(ctx context.Context, id, actor string) error {
+	// Iter5005: cancellation/nil context precedes actor validation in every
+	// persistent and fallback disable path, including keyed requests.
+
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
+
 	// Iter4739: reject unattributable authority changes before state or RPC access.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
@@ -2482,9 +2580,6 @@ func (s *SQLiteReadAdminService) DisableCampaign(ctx context.Context, id, actor 
 	}
 
 	// Iter4723: reject nil/canceled contexts before touching persistent or fallback state.
-	if err := adminContextPreflight4684(ctx); err != nil {
-		return err
-	}
 	store, ok := s.reads.(CampaignStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -2900,10 +2995,21 @@ func (s *InMemoryAdminService) ListTokens(ctx context.Context, includeDisabled b
 }
 
 func (s *InMemoryAdminService) CreateToken(ctx context.Context, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	// Iter4995: cancellation/nil context precedes actor and request validation,
+	// consistently with the SQLite adapter and registration review.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+
 	// Iter4735: token mutations require an attributable audit actor.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
 		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+	// Iter4977: match the persistent adapter: cancellation takes precedence
+	// over request parsing and clock access, with no transient side effects.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
 	}
 
 	token, err := tokenFromRequest(req, s.now().UTC(), "admin")
@@ -2926,7 +3032,7 @@ func (s *InMemoryAdminService) CreateToken(ctx context.Context, req TokenRequest
 		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
 	}
 	s.dynamicTokens[token.ID] = token
-	s.auditLog.Append(AuditEntry{Action: "token_create", Actor: actor, Target: token.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)})
+	s.auditLog.Append(AuditEntry{Action: "token_create", Actor: actor, Target: token.ID, CreatedAt: token.UpdatedAt.Format(time.RFC3339)})
 	return token, nil
 }
 
@@ -2966,10 +3072,21 @@ func (s *InMemoryAdminService) activeTokenCampaignLocked(id string) bool {
 }
 
 func (s *InMemoryAdminService) UpdateToken(ctx context.Context, id string, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	// Iter4995: cancellation/nil context precedes actor and request validation,
+	// consistently with the SQLite adapter and registration review.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+
 	// Iter4735: token mutations require an attributable audit actor.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
 		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+	// Iter4977: match the persistent adapter: cancellation takes precedence
+	// over request parsing and clock access, with no transient side effects.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
 	}
 
 	req.ID = id
@@ -2993,6 +3110,12 @@ func (s *InMemoryAdminService) UpdateToken(ctx context.Context, id string, req T
 	if !ok {
 		return domain.FaucetTokenCatalogEntry{}, ErrNotFound
 	}
+	// Iter4863: the fallback must not bypass durable revocation. A disabled
+	// catalog entry can only be reactivated through the authority-verified
+	// activation flow, never through an ordinary metadata update.
+	if !previous.Enabled && token.Enabled {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
 	// Iter4758: catalog provenance is immutable across metadata updates.
 	// The persistent adapter already carries forward prev.Source.
 	token.Source = previous.Source
@@ -3010,12 +3133,23 @@ func (s *InMemoryAdminService) UpdateToken(ctx context.Context, id string, req T
 		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
 	}
 	token.CreatedAt = previous.CreatedAt
+	// Iter4864: keep fallback versions monotonic even with an injected clock
+	// that moves backwards; SQLite applies the same version invariant.
 	token.UpdatedAt = s.now().UTC()
+	if !token.UpdatedAt.After(previous.UpdatedAt) {
+		token.UpdatedAt = previous.UpdatedAt.Add(time.Nanosecond)
+	}
 	s.dynamicTokens[id] = token
 	s.auditLog.Append(AuditEntry{Action: "token_update", Actor: actor, Target: id, CreatedAt: token.UpdatedAt.Format(time.RFC3339)})
 	return token, nil
 }
 func (s *InMemoryAdminService) DisableToken(ctx context.Context, id string, actor string) error {
+	// Iter4995: cancellation/nil context precedes actor and request validation,
+	// consistently with the SQLite adapter and registration review.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
+
 	// Iter4735: token mutations require an attributable audit actor.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
@@ -3032,18 +3166,52 @@ func (s *InMemoryAdminService) DisableToken(ctx context.Context, id string, acto
 		return err
 	}
 	token, ok := s.dynamicTokens[id]
-	if !ok {
+	if !ok || !token.Enabled {
+		// Iter5000: SQLite disables only enabled tokens, never auditing a replay.
 		return ErrNotFound
 	}
 	// Iter4773: SQLite rejects disabling a token bound to an on-chain
 	// verified registration, even when no campaign is active.
-	if s.verifiedTokenLocked(id) || s.activeTokenCampaignLocked(id) {
+	if s.verifiedTokenLocked(id) {
 		return ErrInvalidCampaign
 	}
+	// Owner-managed campaigns retain their explicit owner authority fence.
+	// An ordinary admin disable must not silently revoke an owner's campaign.
+	for _, campaign := range s.campaigns {
+		if campaign.TokenID == id && campaign.Enabled && campaign.OwnerAddress != (common.Address{}) {
+			return ErrInvalidCampaign
+		}
+	}
+	// Iter5012: mirror the persistent transaction's dependent-campaign cascade
+	// for unverified tokens. The in-memory mutex makes the token, campaigns and
+	// audit a single visible transition. Verified registrations remain protected
+	// by the explicit fallback authority guard above.
+	// Iter5013: a single monotonic version is shared by the token, dependent
+	// campaigns and audit, matching SQLite's transactional cascade timestamp.
+	disableAt := s.now().UTC()
+	if !disableAt.After(token.UpdatedAt) {
+		disableAt = token.UpdatedAt.Add(time.Nanosecond)
+	}
+	for _, campaign := range s.campaigns {
+		if campaign.TokenID == id && campaign.Enabled && !disableAt.After(campaign.UpdatedAt) {
+			disableAt = campaign.UpdatedAt.Add(time.Nanosecond)
+		}
+	}
+	disabledCampaigns := 0
+	for campaignID, campaign := range s.campaigns {
+		if campaign.TokenID != id || !campaign.Enabled {
+			continue
+		}
+		campaign.Enabled = false
+		campaign.UpdatedAt = disableAt
+		s.campaigns[campaignID] = campaign
+		disabledCampaigns++
+	}
 	token.Enabled = false
-	token.UpdatedAt = s.now().UTC()
+	// Iter5013: one timestamp for the entire cascade and its audit.
+	token.UpdatedAt = disableAt
 	s.dynamicTokens[id] = token
-	s.auditLog.Append(AuditEntry{Action: "token_disable", Actor: actor, Target: id, CreatedAt: token.UpdatedAt.Format(time.RFC3339)})
+	s.auditLog.Append(AuditEntry{Action: "token_disable", Actor: actor, Target: id, Detail: fmt.Sprintf("dependent_campaigns_disabled=%d", disabledCampaigns), CreatedAt: token.UpdatedAt.Format(time.RFC3339Nano)})
 	return nil
 }
 
@@ -3123,6 +3291,11 @@ func (s *InMemoryAdminService) ListTokenRegistrations(ctx context.Context, statu
 	return append([]domain.FaucetTokenRegistration(nil), out[offset:end]...), nil
 }
 func (s *InMemoryAdminService) ReviewTokenRegistration(ctx context.Context, id string, req RegistrationReviewRequest, actor string) (domain.FaucetTokenRegistration, error) {
+	// Iter4987: reject canceled/nil contexts before actor or payload checks,
+	// matching the persistent adapter's mutation preflight contract.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	// Iter4778: review decisions must have an attributable actor in every adapter.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
@@ -3159,10 +3332,16 @@ func (s *InMemoryAdminService) ReviewTokenRegistration(ctx context.Context, id s
 	}
 	reg.Status = status
 	reg.Reason = strings.TrimSpace(req.Reason)
-	reg.UpdatedAt = s.now().UTC()
+	// Iter4988: use one monotonic decision timestamp for registration,
+	// derived catalog token and audit, even when the injected clock regresses.
+	decisionAt := s.now().UTC()
+	if !decisionAt.After(previous.UpdatedAt) {
+		decisionAt = previous.UpdatedAt.Add(time.Nanosecond)
+	}
+	reg.UpdatedAt = decisionAt
 	s.tokenRegistrations[id] = reg
 	if status == domain.TokenRegistrationApproved {
-		token := mustTokenFromRegistration(reg, s.now().UTC())
+		token := mustTokenFromRegistration(reg, decisionAt)
 		if _, exists := s.dynamicTokens[token.ID]; exists {
 			s.tokenRegistrations[id] = previous
 			return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
@@ -3174,6 +3353,11 @@ func (s *InMemoryAdminService) ReviewTokenRegistration(ctx context.Context, id s
 }
 
 func (s *SQLiteReadAdminService) ListTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error) {
+	// Iter4974: context preflight precedes capability/fallback selection.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return nil, err
+	}
+
 	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
 	if !ok {
 		if _, persistent := s.reads.(AuditStore); persistent {
@@ -3322,6 +3506,13 @@ func (s *SQLiteReadAdminService) UpdateToken(ctx context.Context, id string, req
 	return domain.FaucetTokenCatalogEntry{}, ErrAtomicAuditRequired
 }
 func (s *SQLiteReadAdminService) DisableToken(ctx context.Context, id, actor string) error {
+	// Iter5005: cancellation/nil context precedes actor validation in every
+	// persistent and fallback disable path, including keyed requests.
+
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
+
 	// Iter4735: token mutations require an attributable audit actor.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
@@ -3329,9 +3520,6 @@ func (s *SQLiteReadAdminService) DisableToken(ctx context.Context, id, actor str
 	}
 
 	// Iter4723: reject nil/canceled contexts before touching persistent or fallback state.
-	if err := adminContextPreflight4684(ctx); err != nil {
-		return err
-	}
 	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -3368,6 +3556,11 @@ func (s *SQLiteReadAdminService) DisableToken(ctx context.Context, id, actor str
 	return ErrAtomicAuditRequired
 }
 func (s *SQLiteReadAdminService) ListTokenRegistrations(ctx context.Context, status string, limit, offset int) ([]domain.FaucetTokenRegistration, error) {
+	// Iter4973: reject nil/canceled contexts before capability checks or fallback.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return nil, err
+	}
+
 	store, ok := s.reads.(domain.FaucetTokenRegistrationStore)
 	if !ok {
 		if _, persistent := s.reads.(AuditStore); persistent {
@@ -3579,6 +3772,12 @@ func (s *InMemoryAdminService) ListOwnerCampaigns(ctx context.Context, owner com
 	return campaigns[offset:end], nil
 }
 func (s *InMemoryAdminService) CreateOwnerCampaign(ctx context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Iter4978: owner fallback must not dereference a nil context or
+	// expose validation/state results after cancellation.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
+
 	// Iter4168: the in-memory fallback has no durable replay ledger. Reject
 	// keyed creation rather than silently dropping the idempotency contract.
 	if req.RequestKey != "" {
@@ -3620,10 +3819,16 @@ func (s *InMemoryAdminService) CreateOwnerCampaign(ctx context.Context, owner co
 		return domain.Campaign{}, err
 	}
 	s.campaigns[campaign.ID] = copyCampaign(campaign)
-	s.auditLog.Append(AuditEntry{Action: "campaign_create", Actor: actor, Target: campaign.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)})
+	s.auditLog.Append(AuditEntry{Action: "campaign_create", Actor: actor, Target: campaign.ID, CreatedAt: campaign.UpdatedAt.Format(time.RFC3339)})
 	return copyCampaign(campaign), nil
 }
 func (s *InMemoryAdminService) UpdateOwnerCampaign(ctx context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Iter4978: owner fallback must not dereference a nil context or
+	// expose validation/state results after cancellation.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
+
 	// Iter4147: unsupported request keys must never be silently discarded.
 	if req.RequestKey != "" {
 		return domain.Campaign{}, ErrAtomicAuditRequired
@@ -3672,6 +3877,10 @@ func (s *InMemoryAdminService) UpdateOwnerCampaign(ctx context.Context, owner co
 	}
 	campaign.CreatedAt = previous.CreatedAt
 	campaign.UpdatedAt = s.now().UTC()
+	// Iter4868: fallback owner updates must not regress persisted versions.
+	if !campaign.UpdatedAt.After(previous.UpdatedAt) {
+		campaign.UpdatedAt = previous.UpdatedAt.Add(time.Nanosecond)
+	}
 	if err := ctx.Err(); err != nil {
 		return domain.Campaign{}, err
 	}
@@ -3707,6 +3916,10 @@ func (s *InMemoryAdminService) DisableOwnerCampaign(ctx context.Context, owner c
 	}
 	campaign.Enabled = false
 	campaign.UpdatedAt = s.now().UTC()
+	// Iter4869: repeated disable also advances the owner campaign version.
+	if !campaign.UpdatedAt.After(s.campaigns[id].UpdatedAt) {
+		campaign.UpdatedAt = s.campaigns[id].UpdatedAt.Add(time.Nanosecond)
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
