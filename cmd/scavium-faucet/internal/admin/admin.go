@@ -19,6 +19,14 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
+// adminContextPreflight4684 rejects nil and canceled requests consistently.
+func adminContextPreflight4684(ctx context.Context) error {
+	if ctx == nil {
+		return errors.New("admin: nil context")
+	}
+	return ctx.Err()
+}
+
 // --- Role ---------------------------------------------------------------
 
 // Role represents an admin permission level.
@@ -395,8 +403,15 @@ func (s *SQLiteReadAdminService) authoritySnapshot() (chain.AuthorityReader, int
 }
 
 func (s *SQLiteReadAdminService) EnableVerifiedToken(ctx context.Context, id, actor string) error {
-	if ctx == nil {
-		return errors.New("verified activation requires context")
+	// Iter4783: token authority activation must carry an attributable actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4685: reject canceled authority requests before locking or RPC.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
 	}
 	// Hold the policy read lock through the durable commit. Merely copying a
 	// snapshot permits a concurrent policy revocation before activation.
@@ -422,8 +437,15 @@ func (s *SQLiteReadAdminService) EnableVerifiedToken(ctx context.Context, id, ac
 }
 
 func (s *SQLiteReadAdminService) EnableVerifiedCampaign(ctx context.Context, id, actor string) error {
-	if ctx == nil {
-		return errors.New("verified activation requires context")
+	// Iter4739: reject unattributable authority changes before state or RPC access.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4685: reject canceled authority requests before locking or RPC.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
 	}
 	// Serialize policy replacement with the full verification and commit.
 	s.authorityMu.RLock()
@@ -464,8 +486,15 @@ func (s *SQLiteReadAdminService) EnableVerifiedCampaign(ctx context.Context, id,
 // EnableVerifiedTokenKey4363 pins both policies through the RPC check and
 // durable receipt commit; it refuses adapters without persistent key support.
 func (s *SQLiteReadAdminService) EnableVerifiedTokenKey4331(ctx context.Context, id, actor, key string) error {
-	if ctx == nil {
-		return errors.New("verified activation requires context")
+	// Iter4783: token authority activation must carry an attributable actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4685: reject canceled authority requests before locking or RPC.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
 	}
 	s.authorityMu.RLock()
 	defer s.authorityMu.RUnlock()
@@ -492,8 +521,15 @@ func (s *SQLiteReadAdminService) EnableVerifiedTokenKey4331(ctx context.Context,
 // EnableVerifiedCampaignKey4331 preserves campaign and reserved-token policy
 // across the entire keyed activation transaction.
 func (s *SQLiteReadAdminService) EnableVerifiedCampaignKey4331(ctx context.Context, id, actor, key string) error {
-	if ctx == nil {
-		return errors.New("verified activation requires context")
+	// Iter4739: reject unattributable authority changes before state or RPC access.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4685: reject canceled authority requests before locking or RPC.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
 	}
 	s.authorityMu.RLock()
 	defer s.authorityMu.RUnlock()
@@ -826,6 +862,12 @@ func (s *InMemoryAdminService) GetClaim(ctx context.Context, id string) (domain.
 }
 
 func (s *InMemoryAdminService) SetMode(ctx context.Context, mode, actor string) error {
+	// Iter4779: runtime and abuse-control mutations require attributable audit actors.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
 	mode = strings.TrimSpace(mode)
 	if !ValidMode(mode) {
 		return ErrInvalidMode
@@ -854,6 +896,12 @@ func (s *InMemoryAdminService) SetMode(ctx context.Context, mode, actor string) 
 }
 
 func (s *InMemoryAdminService) RetryClaim(ctx context.Context, id, actor string) error {
+	// Iter4780: operator claim transitions must have an attributable actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
 	// Iter2379: rejected/cancelled administrative writes must never mutate state
 	// or emit audit entries when their request context is invalid.
 	if ctx == nil {
@@ -893,6 +941,12 @@ func (s *InMemoryAdminService) RetryClaim(ctx context.Context, id, actor string)
 }
 
 func (s *InMemoryAdminService) CancelClaim(ctx context.Context, id, actor string) error {
+	// Iter4780: operator claim transitions must have an attributable actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
 	// Iter2382: do not apply cancellation or audit when context has expired.
 	if ctx == nil {
 		return errors.New("cancel claim: nil context")
@@ -948,6 +1002,12 @@ func (s *InMemoryAdminService) BlocklistList(ctx context.Context) ([]abuse.Block
 }
 
 func (s *InMemoryAdminService) BlocklistAdd(ctx context.Context, kt abuse.KeyType, value, reason, actor string) error {
+	// Iter4779: runtime and abuse-control mutations require attributable audit actors.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
 	if ctx == nil {
 		return errors.New("BlocklistAdd: nil context")
 	}
@@ -966,6 +1026,12 @@ func (s *InMemoryAdminService) BlocklistAdd(ctx context.Context, kt abuse.KeyTyp
 }
 
 func (s *InMemoryAdminService) BlocklistRemove(ctx context.Context, kt abuse.KeyType, value, actor string) error {
+	// Iter4779: runtime and abuse-control mutations require attributable audit actors.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
 	if ctx == nil {
 		return errors.New("BlocklistRemove: nil context")
 	}
@@ -1114,6 +1180,16 @@ func (s *SQLiteReadAdminService) GetClaim(ctx context.Context, id string) (domai
 var ErrModeConflict = errors.New("concurrent faucet mode transition")
 
 func (s *SQLiteReadAdminService) SetMode(ctx context.Context, mode, actor string) error {
+	// Iter4779: runtime and abuse-control mutations require attributable audit actors.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4685: canceled mode changes must not reach runtime or durable storage.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	mode = strings.TrimSpace(mode)
 	if !ValidMode(mode) {
 		return ErrInvalidMode
@@ -1219,6 +1295,10 @@ var ErrModeReconciliationRequired = errors.New("mode reconciliation required")
 // SetModeWithAuditKey commits the mode transition and durable request receipt
 // together. It deliberately refuses legacy adapters without this capability.
 func (s *SQLiteReadAdminService) SetModeWithAuditKey(ctx context.Context, mode, actor, key string) error {
+	// Iter4685: canceled mode changes must not reach runtime or durable storage.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	mode = strings.TrimSpace(mode)
 	if !ValidMode(mode) {
 		return ErrInvalidMode
@@ -1296,6 +1376,16 @@ func (s *SQLiteReadAdminService) SetModeWithAuditKey(ctx context.Context, mode, 
 }
 
 func (s *SQLiteReadAdminService) RetryClaim(ctx context.Context, id, actor string) error {
+	// Iter4780: operator claim transitions must have an attributable actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4684: reject invalid requests before consulting persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	if s.reads == nil {
 		return s.fallback.RetryClaim(ctx, id, actor)
 	}
@@ -1377,6 +1467,16 @@ func adminClaimCancellable(status domain.ClaimStatus) bool {
 }
 
 func (s *SQLiteReadAdminService) CancelClaim(ctx context.Context, id, actor string) error {
+	// Iter4780: operator claim transitions must have an attributable actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4684: reject invalid requests before consulting persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	if s.reads == nil {
 		return s.fallback.CancelClaim(ctx, id, actor)
 	}
@@ -1448,6 +1548,10 @@ func (s *SQLiteReadAdminService) CancelClaim(ctx context.Context, id, actor stri
 }
 
 func (s *SQLiteReadAdminService) BlocklistList(ctx context.Context) ([]abuse.BlocklistEntry, error) {
+	// Iter4684: reject invalid requests before consulting persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return nil, err
+	}
 	if s.reads != nil {
 		if blocklist, ok := s.reads.(BlocklistStore); ok {
 			if err := ctx.Err(); err != nil {
@@ -1463,11 +1567,19 @@ func (s *SQLiteReadAdminService) BlocklistList(ctx context.Context) ([]abuse.Blo
 			return entries, nil
 		}
 	}
+	// Iter4672: a persisted blocklist cannot be represented by an empty fallback.
+	if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
+		return nil, ErrAtomicAuditRequired
+	}
 	return s.fallback.BlocklistList(ctx)
 }
 
 // BlocklistWithAuditKey requires a persistent atomic adapter; no fallback is permitted.
 func (s *SQLiteReadAdminService) BlocklistWithAuditKey(ctx context.Context, add bool, kt abuse.KeyType, value, reason, actor, key string) error {
+	// Iter4684: reject invalid requests before consulting persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	if s.reads == nil {
 		return ErrAtomicAuditRequired
 	}
@@ -1481,6 +1593,16 @@ func (s *SQLiteReadAdminService) BlocklistWithAuditKey(ctx context.Context, add 
 }
 
 func (s *SQLiteReadAdminService) BlocklistAdd(ctx context.Context, kt abuse.KeyType, value, reason, actor string) error {
+	// Iter4779: runtime and abuse-control mutations require attributable audit actors.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4684: reject invalid requests before consulting persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	if s.reads != nil {
 		if _, ok := s.reads.(BlocklistStore); ok {
 			if atomicStore, ok := s.reads.(interface {
@@ -1498,6 +1620,16 @@ func (s *SQLiteReadAdminService) BlocklistAdd(ctx context.Context, kt abuse.KeyT
 }
 
 func (s *SQLiteReadAdminService) BlocklistRemove(ctx context.Context, kt abuse.KeyType, value, actor string) error {
+	// Iter4779: runtime and abuse-control mutations require attributable audit actors.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4684: reject invalid requests before consulting persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	if s.reads != nil {
 		if _, ok := s.reads.(BlocklistStore); ok {
 			if atomicStore, ok := s.reads.(interface {
@@ -1540,6 +1672,10 @@ func (s *SQLiteReadAdminService) RecentAuditLog(ctx context.Context, limit int) 
 			return out, nil
 		}
 	}
+	// Iter4674: never return transient audit entries for a persistent reader.
+	if s.reads != nil {
+		return nil, ErrAtomicAuditRequired
+	}
 	return s.fallback.RecentAuditLog(ctx, limit)
 }
 
@@ -1549,6 +1685,9 @@ func (s *SQLiteReadAdminService) appendAudit(ctx context.Context, entry AuditEnt
 			if err := audits.AppendAdminAudit(ctx, domain.AdminAuditEntry(entry)); err != nil {
 				return err
 			}
+		} else {
+			// Iter4675: do not report an audit write as durable when only memory was updated.
+			return ErrAtomicAuditRequired
 		}
 	}
 	s.fallback.auditLog.Append(entry)
@@ -1562,23 +1701,100 @@ func (s *SQLiteReadAdminService) appendAudit(ctx context.Context, entry AuditEnt
 //   - If token is empty, all requests respond 503 (admin API not configured).
 //   - Comparison is constant-time to prevent timing side-channels.
 //   - Never log the token value.
-func TokenAuthMiddleware(token string, next http.Handler) http.Handler {
+//
+// RoleFromContext returns the authenticated role, if the request passed through
+// a role-aware authentication middleware.
+type authenticatedRoleKey4687 struct{}
+
+func RoleFromContext(ctx context.Context) (Role, bool) {
+	if ctx == nil {
+		return "", false
+	}
+	role, ok := ctx.Value(authenticatedRoleKey4687{}).(Role)
+	return role, ok
+}
+
+// RoleAuthMiddleware authenticates distinct bearer credentials and enforces a
+// conservative permission model. Viewer may only read, operator may read and
+// mutate operational resources, while security/catalog mutations require admin.
+// A missing credential for a configured role never grants that role.
+func RoleAuthMiddleware(tokens map[Role]string, next http.Handler) http.Handler {
+	credentials := make(map[Role]string, len(tokens))
+	for role, token := range tokens {
+		if (role == RoleAdmin || role == RoleOperator || role == RoleViewer) && token != "" {
+			credentials[role] = token
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if token == "" {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(`{"code":"admin_disabled","message":"admin api is not configured"}`))
+		if len(credentials) == 0 {
+			http.Error(w, `{"code":"admin_disabled"}`, http.StatusServiceUnavailable)
 			return
 		}
-		bearer := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
-		if subtle.ConstantTimeCompare([]byte(bearer), []byte(token)) != 1 {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write([]byte(`{"code":"unauthorized","message":"invalid or missing admin token"}`))
+		authorization := r.Header.Get("Authorization")
+		if !strings.HasPrefix(authorization, "Bearer ") {
+			http.Error(w, `{"code":"unauthorized"}`, http.StatusUnauthorized)
 			return
 		}
-		next.ServeHTTP(w, r)
+		bearer := strings.TrimPrefix(authorization, "Bearer ")
+		var matched Role
+		matches := 0
+		for role, token := range credentials {
+			if subtle.ConstantTimeCompare([]byte(bearer), []byte(token)) == 1 {
+				matched = role
+				matches++
+			}
+		}
+		// Duplicate credentials across roles are ambiguous: fail closed.
+		if matches != 1 {
+			http.Error(w, `{"code":"unauthorized"}`, http.StatusUnauthorized)
+			return
+		}
+		if !RoleAllowsRequest(matched, r.Method, r.URL.Path) {
+			http.Error(w, `{"code":"forbidden"}`, http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), authenticatedRoleKey4687{}, matched)))
 	})
+}
+
+// RoleAllowsRequest is deny-by-default for non-admin writes. Operational
+// actions are deliberately enumerated rather than inferred from path prefixes.
+func RoleAllowsRequest(role Role, method, path string) bool {
+	if role == RoleAdmin {
+		return true
+	}
+	if method == http.MethodGet || method == http.MethodHead {
+		return role == RoleOperator || role == RoleViewer
+	}
+	if role != RoleOperator || method != http.MethodPost {
+		return false
+	}
+	// An operator may retry/cancel queued claims, but cannot change catalog,
+	// campaigns, permissions, policy, mode, or on-chain authority.
+	if !strings.HasPrefix(path, "/api/v1/admin/claim/") {
+		return false
+	}
+	parts := strings.Split(strings.TrimPrefix(path, "/api/v1/admin/claim/"), "/")
+	return len(parts) == 2 && validOperatorClaimID4698(parts[0]) && (parts[1] == "retry" || parts[1] == "cancel")
+}
+
+// validOperatorClaimID4698 rejects ambiguous path segments before they can
+// reach the claim dispatcher. Operational credentials must not authorize
+// encoded separators, control characters, or alternate path spellings.
+func validOperatorClaimID4698(id string) bool {
+	if id == "" || len(id) > 256 || id == "." || id == ".." {
+		return false
+	}
+	for _, c := range id {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+func TokenAuthMiddleware(token string, next http.Handler) http.Handler {
+	return RoleAuthMiddleware(map[Role]string{RoleAdmin: token}, next)
 }
 
 func (s *InMemoryAdminService) RuntimePolicy(ctx context.Context) (RuntimePolicyResponse, error) {
@@ -1603,6 +1819,12 @@ func (s *InMemoryAdminService) RuntimePolicy(ctx context.Context) (RuntimePolicy
 }
 
 func (s *InMemoryAdminService) SetRuntimePolicy(ctx context.Context, req SetRuntimePolicyRequest, actor string) (RuntimePolicyResponse, error) {
+	// Iter4781: runtime policy changes require attributable audit actors.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return RuntimePolicyResponse{}, ErrInvalidCampaign
+	}
+
 	policy, err := runtimePolicyFromRequest(req)
 	if err != nil {
 		return RuntimePolicyResponse{}, err
@@ -1622,6 +1844,12 @@ func (s *InMemoryAdminService) SetRuntimePolicy(ctx context.Context, req SetRunt
 }
 
 func (s *InMemoryAdminService) ClearRuntimePolicy(ctx context.Context, actor string) error {
+	// Iter4781: runtime policy changes require attributable audit actors.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ctx == nil {
@@ -1638,6 +1866,10 @@ func (s *InMemoryAdminService) ClearRuntimePolicy(ctx context.Context, actor str
 func (s *SQLiteReadAdminService) RuntimePolicy(ctx context.Context) (RuntimePolicyResponse, error) {
 	store, ok := s.reads.(RuntimePolicyStore)
 	if !ok {
+		// Iter4671: a persistent adapter must not report an in-memory policy.
+		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
+			return RuntimePolicyResponse{}, ErrAtomicAuditRequired
+		}
 		return s.fallback.RuntimePolicy(ctx)
 	}
 	policy, err := store.GetRuntimePolicy(ctx)
@@ -1651,6 +1883,16 @@ func (s *SQLiteReadAdminService) RuntimePolicy(ctx context.Context) (RuntimePoli
 }
 
 func (s *SQLiteReadAdminService) SetRuntimePolicy(ctx context.Context, req SetRuntimePolicyRequest, actor string) (RuntimePolicyResponse, error) {
+	// Iter4781: runtime policy changes require attributable audit actors.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return RuntimePolicyResponse{}, ErrInvalidCampaign
+	}
+
+	// Iter4684: reject invalid requests before consulting persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return RuntimePolicyResponse{}, err
+	}
 	store, ok := s.reads.(RuntimePolicyStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -1693,6 +1935,16 @@ func (s *SQLiteReadAdminService) SetRuntimePolicy(ctx context.Context, req SetRu
 }
 
 func (s *SQLiteReadAdminService) ClearRuntimePolicy(ctx context.Context, actor string) error {
+	// Iter4781: runtime policy changes require attributable audit actors.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4684: reject invalid requests before consulting persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	store, ok := s.reads.(RuntimePolicyStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -1790,6 +2042,18 @@ func runtimePolicyChangeSummary(before, after RuntimePolicyResponse) string {
 }
 
 func (s *InMemoryAdminService) CreateCampaign(ctx context.Context, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Iter4745: generic campaign APIs do not implement request-body replay or CAS.
+	// Reject these preconditions rather than silently accepting an unprotected write.
+	if req.RequestKey != "" || req.ExpectedUpdatedAt != "" {
+		return domain.Campaign{}, ErrAtomicAuditRequired
+	}
+
+	// Iter4738: every administrative campaign mutation requires an attributable actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
+
 	campaign, err := campaignFromRequest(req, s.now().UTC())
 	if err != nil {
 		return domain.Campaign{}, err
@@ -1806,7 +2070,7 @@ func (s *InMemoryAdminService) CreateCampaign(ctx context.Context, req CampaignR
 	if _, exists := s.campaigns[campaign.ID]; exists {
 		return domain.Campaign{}, ErrInvalidCampaign
 	}
-	if campaign.Enabled && s.verifiedTokenLocked(campaign.TokenID) {
+	if campaign.Enabled && (s.verifiedTokenLocked(campaign.TokenID) || !s.campaignTokenAllowedLocked(campaign.TokenID)) {
 		return domain.Campaign{}, ErrInvalidCampaign
 	}
 	s.campaigns[campaign.ID] = copyCampaign(campaign)
@@ -1815,6 +2079,18 @@ func (s *InMemoryAdminService) CreateCampaign(ctx context.Context, req CampaignR
 }
 
 func (s *InMemoryAdminService) UpdateCampaign(ctx context.Context, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Iter4745: generic campaign APIs do not implement request-body replay or CAS.
+	// Reject these preconditions rather than silently accepting an unprotected write.
+	if req.RequestKey != "" || req.ExpectedUpdatedAt != "" {
+		return domain.Campaign{}, ErrAtomicAuditRequired
+	}
+
+	// Iter4738: every administrative campaign mutation requires an attributable actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
+
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return domain.Campaign{}, ErrInvalidCampaign
@@ -1842,7 +2118,7 @@ func (s *InMemoryAdminService) UpdateCampaign(ctx context.Context, id string, re
 	if !exists {
 		return domain.Campaign{}, ErrNotFound
 	}
-	if campaign.Enabled && (s.verifiedTokenLocked(campaign.TokenID) || s.verifiedTokenLocked(previous.TokenID)) {
+	if campaign.Enabled && (s.verifiedTokenLocked(campaign.TokenID) || s.verifiedTokenLocked(previous.TokenID) || !s.campaignTokenAllowedLocked(campaign.TokenID)) {
 		return domain.Campaign{}, ErrInvalidCampaign
 	}
 	campaign.CreatedAt = previous.CreatedAt
@@ -1895,6 +2171,12 @@ func (s *InMemoryAdminService) ListCampaigns(ctx context.Context, limit, offset 
 }
 
 func (s *InMemoryAdminService) DisableCampaign(ctx context.Context, id, actor string) error {
+	// Iter4739: reject unattributable authority changes before state or RPC access.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return ErrInvalidCampaign
@@ -1920,6 +2202,11 @@ func (s *InMemoryAdminService) DisableCampaign(ctx context.Context, id, actor st
 }
 
 func (s *InMemoryAdminService) CreateInvitationCode(ctx context.Context, req InvitationCodeRequest, actor string) (domain.InvitationCode, error) {
+	// Iter4786: reject unattributed invitation/allowlist writes before touching state or storage.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.InvitationCode{}, ErrInvalidCampaign
+	}
 	now := s.now().UTC()
 	code := domain.InvitationCode{Code: strings.TrimSpace(req.Code), CampaignID: strings.TrimSpace(req.CampaignID), MaxUses: req.MaxUses, Enabled: req.Enabled, CreatedAt: now, UpdatedAt: now}
 	if code.Code == "" || code.CampaignID == "" || code.MaxUses < 0 {
@@ -1945,6 +2232,11 @@ func (s *InMemoryAdminService) CreateInvitationCode(ctx context.Context, req Inv
 }
 
 func (s *InMemoryAdminService) AddAllowlistEntry(ctx context.Context, req AllowlistAddRequest, actor string) error {
+	// Iter4786: reject unattributed invitation/allowlist writes before touching state or storage.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
 	addr, err := domain.ValidateAddress(req.Address)
 	if err != nil {
 		return ErrInvalidCampaign
@@ -1983,6 +2275,22 @@ func isDuplicateOrConstraintError(err error) bool {
 }
 
 func (s *SQLiteReadAdminService) CreateCampaign(ctx context.Context, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Iter4745: generic campaign APIs do not implement request-body replay or CAS.
+	// Reject these preconditions rather than silently accepting an unprotected write.
+	if req.RequestKey != "" || req.ExpectedUpdatedAt != "" {
+		return domain.Campaign{}, ErrAtomicAuditRequired
+	}
+
+	// Iter4738: every administrative campaign mutation requires an attributable actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
+
+	// Iter4723: reject nil/canceled contexts before touching persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
 	store, ok := s.reads.(CampaignStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -2011,35 +2319,46 @@ func (s *SQLiteReadAdminService) CreateCampaign(ctx context.Context, req Campaig
 		}
 		return created, err
 	}
-	if _, audited := s.reads.(AuditStore); audited {
-		return domain.Campaign{}, ErrAtomicAuditRequired
-	}
-	created, err := store.CreateCampaign(ctx, campaign)
-	if err != nil {
-		if isDuplicateOrConstraintError(err) {
-			return domain.Campaign{}, ErrInvalidCampaign
-		}
-		return domain.Campaign{}, err
-	}
-	if err := s.appendAudit(ctx, AuditEntry{Action: "campaign_create", Actor: actor, Target: created.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
-		if rollback, ok := store.(campaignRollbackStore); ok {
-			_ = rollback.DeleteCampaign(ctx, created.ID)
-		}
-		return domain.Campaign{}, err
-	}
-	return created, nil
+	// Iter4662: a persistent campaign mutation without a transactionally
+	// committed audit must fail closed. Best-effort rollback cannot undo a
+	// concurrently observed write or restore the original state reliably.
+	return domain.Campaign{}, ErrAtomicAuditRequired
 }
 
 func (s *SQLiteReadAdminService) UpdateCampaign(ctx context.Context, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
 	return s.updateCampaignKey4402(ctx, id, req, actor, "")
 }
 func (s *SQLiteReadAdminService) UpdateCampaignKey4402(ctx context.Context, id string, req CampaignRequest, actor, key string) (domain.Campaign, error) {
-	if key == "" {
+	// Iter4701: a canceled or nil request must never reach a durable keyed adapter.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
+	// Iter4702: require a bounded nonempty idempotency key before touching storage.
+	key = strings.TrimSpace(key)
+	if key == "" || len(key) > 128 {
 		return domain.Campaign{}, ErrAtomicAuditRequired
 	}
+
 	return s.updateCampaignKey4402(ctx, id, req, actor, key)
 }
 func (s *SQLiteReadAdminService) updateCampaignKey4402(ctx context.Context, id string, req CampaignRequest, actor, key string) (domain.Campaign, error) {
+	// Iter4745: generic campaign APIs do not implement request-body replay or CAS.
+	// Reject these preconditions rather than silently accepting an unprotected write.
+	if req.RequestKey != "" || req.ExpectedUpdatedAt != "" {
+		return domain.Campaign{}, ErrAtomicAuditRequired
+	}
+
+	// Iter4738: every administrative campaign mutation requires an attributable actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
+
+	// Iter4724: unkeyed campaign updates share the keyed preflight contract.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
+
 	store, ok := s.reads.(CampaignStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -2047,12 +2366,12 @@ func (s *SQLiteReadAdminService) updateCampaignKey4402(ctx context.Context, id s
 		}
 		return s.fallback.UpdateCampaign(ctx, id, req, actor)
 	}
-	updater, ok := store.(campaignUpdateStore)
+	_, ok = store.(campaignUpdateStore)
 	if !ok {
-		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
-			return domain.Campaign{}, ErrAtomicAuditRequired
-		}
-		return s.fallback.UpdateCampaign(ctx, id, req, actor)
+		// Iter4659: a persistent campaign reader without a matching writer
+		// must not redirect an update to unrelated in-memory state, even
+		// when the adapter does not expose a durable audit interface.
+		return domain.Campaign{}, ErrAtomicAuditRequired
 	}
 	id = strings.TrimSpace(id)
 	if id == "" {
@@ -2102,26 +2421,17 @@ func (s *SQLiteReadAdminService) updateCampaignKey4402(ctx context.Context, id s
 		}
 		return updated, err
 	}
-	if _, audited := s.reads.(AuditStore); audited {
-		return domain.Campaign{}, ErrAtomicAuditRequired
-	}
-	updated, err := updater.UpdateCampaign(ctx, campaign)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Campaign{}, ErrNotFound
-		}
-		return domain.Campaign{}, err
-	}
-	if err := s.appendAudit(ctx, AuditEntry{Action: "campaign_update", Actor: actor, Target: updated.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
-		_, _ = updater.UpdateCampaign(ctx, previous)
-		return domain.Campaign{}, err
-	}
-	return updated, nil
+	// Iter4662: do not mutate a persistent campaign and attempt to repair
+	// it after a separate audit append fails.
+	return domain.Campaign{}, ErrAtomicAuditRequired
 }
 
 func (s *SQLiteReadAdminService) ListCampaigns(ctx context.Context, limit, offset int) ([]domain.Campaign, error) {
 	store, ok := s.reads.(CampaignStore)
 	if !ok {
+		if _, persistent := s.reads.(AuditStore); persistent {
+			return nil, ErrAtomicAuditRequired
+		}
 		return s.fallback.ListCampaigns(ctx, limit, offset)
 	}
 	if err := ctx.Err(); err != nil {
@@ -2140,6 +2450,22 @@ func (s *SQLiteReadAdminService) ListCampaigns(ctx context.Context, limit, offse
 // DisableCampaignKey4399 requires a durable SQLite receipt; never falls back
 // to a non-idempotent administrative mutation.
 func (s *SQLiteReadAdminService) DisableCampaignKey4399(ctx context.Context, id, actor, key string) error {
+	// Iter4739: reject unattributable authority changes before state or RPC access.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4701: a canceled or nil request must never reach a durable keyed adapter.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
+	// Iter4702: require a bounded nonempty idempotency key before touching storage.
+	key = strings.TrimSpace(key)
+	if key == "" || len(key) > 128 {
+		return ErrAtomicAuditRequired
+	}
+
 	if store, ok := s.reads.(interface {
 		DisableCampaignKey4399(context.Context, string, string, string) error
 	}); ok {
@@ -2149,6 +2475,16 @@ func (s *SQLiteReadAdminService) DisableCampaignKey4399(ctx context.Context, id,
 }
 
 func (s *SQLiteReadAdminService) DisableCampaign(ctx context.Context, id, actor string) error {
+	// Iter4739: reject unattributable authority changes before state or RPC access.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4723: reject nil/canceled contexts before touching persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	store, ok := s.reads.(CampaignStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -2160,7 +2496,7 @@ func (s *SQLiteReadAdminService) DisableCampaign(ctx context.Context, id, actor 
 	if id == "" {
 		return ErrInvalidCampaign
 	}
-	previous, getErr := store.GetCampaign(ctx, id)
+	_, getErr := store.GetCampaign(ctx, id)
 	if getErr != nil {
 		if errors.Is(getErr, domain.ErrNotFound) {
 			return ErrNotFound
@@ -2181,46 +2517,28 @@ func (s *SQLiteReadAdminService) DisableCampaign(ctx context.Context, id, actor 
 		}
 		return err
 	}
-	if _, audited := s.reads.(AuditStore); audited {
-		return ErrAtomicAuditRequired
-	}
-	updater, hasUpdater := store.(campaignUpdateStore)
-	if hasUpdater {
-		disabled := copyCampaign(previous)
-		disabled.Enabled = false
-		disabled.UpdatedAt = s.now().UTC()
-		if _, err := updater.UpdateCampaign(ctx, disabled); err != nil {
-			if errors.Is(err, domain.ErrNotFound) {
-				return ErrNotFound
-			}
-			return err
-		}
-	} else {
-		if err := store.DisableCampaign(ctx, id); err != nil {
-			if errors.Is(err, domain.ErrNotFound) {
-				return ErrNotFound
-			}
-			return err
-		}
-	}
-	if err := s.appendAudit(ctx, AuditEntry{Action: "campaign_disable", Actor: actor, Target: id, CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
-		if hasUpdater {
-			_, _ = updater.UpdateCampaign(ctx, previous)
-		} else if rollback, ok := store.(campaignRollbackStore); ok {
-			_ = rollback.SetCampaignEnabled(ctx, id, previous.Enabled)
-		}
-		return err
-	}
-	return nil
+	// Iter4662: disable and audit must be one durable transaction.
+	// Compensating a failed audit with a second write is not atomic.
+	return ErrAtomicAuditRequired
 }
 
 // CreateInvitationCodeWithKey requires a durable transaction-capable store.
 func (s *SQLiteReadAdminService) CreateInvitationCodeWithKey(ctx context.Context, req InvitationCodeRequest, actor, key string) (domain.InvitationCode, error) {
+	// Iter4786: reject unattributed invitation/allowlist writes before touching state or storage.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.InvitationCode{}, ErrInvalidCampaign
+	}
 	if ctx == nil {
 		return domain.InvitationCode{}, errors.New("nil invitation context")
 	}
 	if err := ctx.Err(); err != nil {
 		return domain.InvitationCode{}, err
+	}
+	// Iter4787: never forward an empty or oversized replay key to a durable adapter.
+	key = strings.TrimSpace(key)
+	if key == "" || len(key) > 128 {
+		return domain.InvitationCode{}, ErrAtomicAuditRequired
 	}
 	keyed, ok := s.reads.(interface {
 		CreateInvitationCodeWithAuditKey(context.Context, domain.InvitationCode, string, string) (domain.InvitationCode, error)
@@ -2236,6 +2554,15 @@ func (s *SQLiteReadAdminService) CreateInvitationCodeWithKey(ctx context.Context
 }
 
 func (s *SQLiteReadAdminService) CreateInvitationCode(ctx context.Context, req InvitationCodeRequest, actor string) (domain.InvitationCode, error) {
+	// Iter4788: fail before adapter access on nil/canceled contexts.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.InvitationCode{}, err
+	}
+	// Iter4786: reject unattributed invitation/allowlist writes before touching state or storage.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.InvitationCode{}, ErrInvalidCampaign
+	}
 	store, ok := s.reads.(CampaignStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -2268,26 +2595,26 @@ func (s *SQLiteReadAdminService) CreateInvitationCode(ctx context.Context, req I
 		}
 		return created, err
 	}
-	if _, audited := s.reads.(AuditStore); audited {
-		return domain.InvitationCode{}, ErrAtomicAuditRequired
-	}
-	created, err := store.CreateInvitationCode(ctx, code)
-	if err != nil {
-		if isDuplicateOrConstraintError(err) {
-			return domain.InvitationCode{}, ErrInvalidCampaign
-		}
-		return domain.InvitationCode{}, err
-	}
-	if err := s.appendAudit(ctx, AuditEntry{Action: "invitation_create", Actor: actor, Target: created.Code, Detail: created.CampaignID, CreatedAt: now.Format(time.RFC3339)}); err != nil {
-		if rollback, ok := store.(campaignRollbackStore); ok {
-			_ = rollback.DeleteInvitationCode(ctx, created.Code)
-		}
-		return domain.InvitationCode{}, err
-	}
-	return created, nil
+	// Iter4663: invitation creation and its audit must commit together.
+	return domain.InvitationCode{}, ErrAtomicAuditRequired
 }
 
 func (s *SQLiteReadAdminService) AddAllowlistEntryWithKey(ctx context.Context, req AllowlistAddRequest, actor, key string) error {
+	// Iter4786: reject unattributed invitation/allowlist writes before touching state or storage.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+	// Iter4701: a canceled or nil request must never reach a durable keyed adapter.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
+	// Iter4702: require a bounded nonempty idempotency key before touching storage.
+	key = strings.TrimSpace(key)
+	if key == "" || len(key) > 128 {
+		return ErrAtomicAuditRequired
+	}
+
 	keyed, ok := s.reads.(interface {
 		AddCampaignAllowlistEntryWithAuditKey(context.Context, domain.CampaignAllowlistEntry, string, string) error
 	})
@@ -2316,6 +2643,15 @@ func (s *SQLiteReadAdminService) AddAllowlistEntryWithKey(ctx context.Context, r
 }
 
 func (s *SQLiteReadAdminService) AddAllowlistEntry(ctx context.Context, req AllowlistAddRequest, actor string) error {
+	// Iter4788: fail before adapter access on nil/canceled contexts.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
+	// Iter4786: reject unattributed invitation/allowlist writes before touching state or storage.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
 	store, ok := s.reads.(CampaignStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -2342,25 +2678,9 @@ func (s *SQLiteReadAdminService) AddAllowlistEntry(ctx context.Context, req Allo
 	}); ok {
 		return atomicStore.AddCampaignAllowlistEntryWithAudit(ctx, entry, actor)
 	}
-	if _, audited := s.reads.(AuditStore); audited {
-		return ErrAtomicAuditRequired
-	}
-	existed, err := store.IsAddressAllowlisted(ctx, entry.CampaignID, entry.Address)
-	if err != nil {
-		return err
-	}
-	if err := store.AddCampaignAllowlistEntry(ctx, entry); err != nil {
-		return err
-	}
-	if err := s.appendAudit(ctx, AuditEntry{Action: "campaign_allowlist_add", Actor: actor, Target: entry.CampaignID, CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
-		if !existed {
-			if rollback, ok := store.(campaignRollbackStore); ok {
-				_ = rollback.RemoveCampaignAllowlistEntry(ctx, entry.CampaignID, entry.Address)
-			}
-		}
-		return err
-	}
-	return nil
+	// Iter4663: never insert allowlist state before an independently
+	// failing audit append; rollback is not an atomic substitute.
+	return ErrAtomicAuditRequired
 }
 
 func copyCampaign(c domain.Campaign) domain.Campaign {
@@ -2580,6 +2900,12 @@ func (s *InMemoryAdminService) ListTokens(ctx context.Context, includeDisabled b
 }
 
 func (s *InMemoryAdminService) CreateToken(ctx context.Context, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	// Iter4735: token mutations require an attributable audit actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+
 	token, err := tokenFromRequest(req, s.now().UTC(), "admin")
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
@@ -2616,6 +2942,18 @@ func (s *InMemoryAdminService) verifiedTokenLocked(id string) bool {
 	return false
 }
 
+// campaignTokenAllowedLocked mirrors SQLite campaign activation guards for
+// dynamic catalog tokens. A missing catalog entry is allowed only for the
+// built-in native token, which is not stored in faucet_tokens.
+// Caller must hold s.mu.
+func (s *InMemoryAdminService) campaignTokenAllowedLocked(id string) bool {
+	if id == "" || id == "native" {
+		return true
+	}
+	token, ok := s.dynamicTokens[id]
+	return ok && token.Enabled && token.Type == domain.TokenTypeNative
+}
+
 // activeTokenCampaignLocked prevents disabling a token with live campaigns.
 // Caller must hold s.mu.
 func (s *InMemoryAdminService) activeTokenCampaignLocked(id string) bool {
@@ -2628,6 +2966,12 @@ func (s *InMemoryAdminService) activeTokenCampaignLocked(id string) bool {
 }
 
 func (s *InMemoryAdminService) UpdateToken(ctx context.Context, id string, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	// Iter4735: token mutations require an attributable audit actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+
 	req.ID = id
 	token, err := tokenFromRequest(req, s.now().UTC(), "admin")
 	if err != nil {
@@ -2649,14 +2993,20 @@ func (s *InMemoryAdminService) UpdateToken(ctx context.Context, id string, req T
 	if !ok {
 		return domain.FaucetTokenCatalogEntry{}, ErrNotFound
 	}
+	// Iter4758: catalog provenance is immutable across metadata updates.
+	// The persistent adapter already carries forward prev.Source.
+	token.Source = previous.Source
 	if s.verifiedTokenLocked(id) {
-		if token.Enabled || token.Type != previous.Type || token.Address != previous.Address ||
+		// Iter4790: verified identity is immutable, but an enabled token may
+		// still update budgets and metadata, matching the SQLite guard.
+		if !token.Enabled || token.Type != previous.Type || token.Address != previous.Address ||
 			token.OwnerAddress != previous.OwnerAddress || token.Symbol != previous.Symbol ||
 			token.Name != previous.Name || token.Decimals != previous.Decimals {
 			return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
 		}
 	}
-	if !token.Enabled && s.activeTokenCampaignLocked(id) {
+	// Iter4751: active owner campaigns also bind the token owner; prevent silent authority transfer.
+	if s.activeTokenCampaignLocked(id) && (!token.Enabled || token.Type != previous.Type || token.Address != previous.Address || token.OwnerAddress != previous.OwnerAddress) {
 		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
 	}
 	token.CreatedAt = previous.CreatedAt
@@ -2666,6 +3016,12 @@ func (s *InMemoryAdminService) UpdateToken(ctx context.Context, id string, req T
 	return token, nil
 }
 func (s *InMemoryAdminService) DisableToken(ctx context.Context, id string, actor string) error {
+	// Iter4735: token mutations require an attributable audit actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Iter3998: fail closed before any mutation or audit publication.
@@ -2679,7 +3035,9 @@ func (s *InMemoryAdminService) DisableToken(ctx context.Context, id string, acto
 	if !ok {
 		return ErrNotFound
 	}
-	if s.activeTokenCampaignLocked(id) {
+	// Iter4773: SQLite rejects disabling a token bound to an on-chain
+	// verified registration, even when no campaign is active.
+	if s.verifiedTokenLocked(id) || s.activeTokenCampaignLocked(id) {
 		return ErrInvalidCampaign
 	}
 	token.Enabled = false
@@ -2765,6 +3123,12 @@ func (s *InMemoryAdminService) ListTokenRegistrations(ctx context.Context, statu
 	return append([]domain.FaucetTokenRegistration(nil), out[offset:end]...), nil
 }
 func (s *InMemoryAdminService) ReviewTokenRegistration(ctx context.Context, id string, req RegistrationReviewRequest, actor string) (domain.FaucetTokenRegistration, error) {
+	// Iter4778: review decisions must have an attributable actor in every adapter.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ctx == nil {
@@ -2812,6 +3176,9 @@ func (s *InMemoryAdminService) ReviewTokenRegistration(ctx context.Context, id s
 func (s *SQLiteReadAdminService) ListTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error) {
 	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
 	if !ok {
+		if _, persistent := s.reads.(AuditStore); persistent {
+			return nil, ErrAtomicAuditRequired
+		}
 		return s.fallback.ListTokens(ctx, includeDisabled, limit, offset)
 	}
 	if ctx == nil {
@@ -2832,6 +3199,17 @@ func (s *SQLiteReadAdminService) ListTokens(ctx context.Context, includeDisabled
 
 // CreateTokenWithKey requires a durable SQLite-backed atomic creation adapter.
 func (s *SQLiteReadAdminService) CreateTokenWithKey(ctx context.Context, req TokenRequest, actor, key string) (domain.FaucetTokenCatalogEntry, error) {
+	// Iter4735: token mutations require an attributable audit actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+
+	// Iter4741: keyed creation must never forward an empty or unbounded replay key.
+	key = strings.TrimSpace(key)
+	if key == "" || len(key) > 128 {
+		return domain.FaucetTokenCatalogEntry{}, ErrAtomicAuditRequired
+	}
 	if s == nil || ctx == nil {
 		return domain.FaucetTokenCatalogEntry{}, ErrAtomicAuditRequired
 	}
@@ -2855,7 +3233,17 @@ func (s *SQLiteReadAdminService) CreateTokenWithKey(ctx context.Context, req Tok
 }
 
 func (s *SQLiteReadAdminService) CreateToken(ctx context.Context, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error) {
-	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
+	// Iter4735: token mutations require an attributable audit actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+
+	// Iter4723: reject nil/canceled contexts before touching persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
+	_, ok := s.reads.(domain.FaucetTokenCatalogStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
 			return domain.FaucetTokenCatalogEntry{}, ErrAtomicAuditRequired
@@ -2881,23 +3269,20 @@ func (s *SQLiteReadAdminService) CreateToken(ctx context.Context, req TokenReque
 		}
 		return created, err
 	}
-	if _, audited := s.reads.(AuditStore); audited {
-		return domain.FaucetTokenCatalogEntry{}, ErrAtomicAuditRequired
-	}
-	created, err := store.CreateFaucetToken(ctx, token)
-	if err != nil {
-		if isDuplicateOrConstraintError(err) {
-			return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
-		}
-		return domain.FaucetTokenCatalogEntry{}, err
-	}
-	if err := s.appendAudit(ctx, AuditEntry{Action: "token_create", Actor: actor, Target: created.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
-		_ = store.DeleteFaucetToken(ctx, created.ID)
-		return domain.FaucetTokenCatalogEntry{}, err
-	}
-	return created, nil
+	// A persistent catalog must commit the token and its audit together.
+	return domain.FaucetTokenCatalogEntry{}, ErrAtomicAuditRequired
 }
 func (s *SQLiteReadAdminService) UpdateToken(ctx context.Context, id string, req TokenRequest, actor string) (domain.FaucetTokenCatalogEntry, error) {
+	// Iter4735: token mutations require an attributable audit actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.FaucetTokenCatalogEntry{}, ErrInvalidCampaign
+	}
+
+	// Iter4723: reject nil/canceled contexts before touching persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.FaucetTokenCatalogEntry{}, err
+	}
 	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -2933,23 +3318,20 @@ func (s *SQLiteReadAdminService) UpdateToken(ctx context.Context, id string, req
 		}
 		return updated, err
 	}
-	if _, audited := s.reads.(AuditStore); audited {
-		return domain.FaucetTokenCatalogEntry{}, ErrAtomicAuditRequired
-	}
-	updated, err := store.UpdateFaucetToken(ctx, token)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.FaucetTokenCatalogEntry{}, ErrNotFound
-		}
-		return domain.FaucetTokenCatalogEntry{}, err
-	}
-	if err := s.appendAudit(ctx, AuditEntry{Action: "token_update", Actor: actor, Target: updated.ID, CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
-		_, _ = store.UpdateFaucetToken(ctx, prev)
-		return domain.FaucetTokenCatalogEntry{}, err
-	}
-	return updated, nil
+	// Reject legacy persistent writers rather than mutate and compensate.
+	return domain.FaucetTokenCatalogEntry{}, ErrAtomicAuditRequired
 }
 func (s *SQLiteReadAdminService) DisableToken(ctx context.Context, id, actor string) error {
+	// Iter4735: token mutations require an attributable audit actor.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return ErrInvalidCampaign
+	}
+
+	// Iter4723: reject nil/canceled contexts before touching persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
 	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -2960,7 +3342,7 @@ func (s *SQLiteReadAdminService) DisableToken(ctx context.Context, id, actor str
 	if s.isReservedTokenID(id) {
 		return ErrInvalidCampaign
 	}
-	prev, err := store.GetFaucetToken(ctx, id)
+	_, err := store.GetFaucetToken(ctx, id)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ErrNotFound
@@ -2982,24 +3364,15 @@ func (s *SQLiteReadAdminService) DisableToken(ctx context.Context, id, actor str
 		}
 		return err
 	}
-	if _, audited := s.reads.(AuditStore); audited {
-		return ErrAtomicAuditRequired
-	}
-	if err := store.SetFaucetTokenEnabled(ctx, id, false); err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return ErrNotFound
-		}
-		return err
-	}
-	if err := s.appendAudit(ctx, AuditEntry{Action: "token_disable", Actor: actor, Target: id, CreatedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
-		_, _ = store.UpdateFaucetToken(ctx, prev)
-		return err
-	}
-	return nil
+	// Disabling and auditing must share one transaction.
+	return ErrAtomicAuditRequired
 }
 func (s *SQLiteReadAdminService) ListTokenRegistrations(ctx context.Context, status string, limit, offset int) ([]domain.FaucetTokenRegistration, error) {
 	store, ok := s.reads.(domain.FaucetTokenRegistrationStore)
 	if !ok {
+		if _, persistent := s.reads.(AuditStore); persistent {
+			return nil, ErrAtomicAuditRequired
+		}
 		return s.fallback.ListTokenRegistrations(ctx, status, limit, offset)
 	}
 	if err := ctx.Err(); err != nil {
@@ -3018,6 +3391,16 @@ func (s *SQLiteReadAdminService) ListTokenRegistrations(ctx context.Context, sta
 // ReviewTokenRegistrationWithAuditKey4306 uses the durable SQLite decision ledger.
 // A non-persistent adapter must not silently accept a keyed request.
 func (s *SQLiteReadAdminService) ReviewTokenRegistrationWithAuditKey4306(ctx context.Context, id string, req RegistrationReviewRequest, actor, key string) (domain.FaucetTokenRegistration, error) {
+	// Iter4742: a durable registration decision requires a bounded replay key
+	// and an attributable actor before touching the adapter.
+	actor = strings.TrimSpace(actor)
+	key = strings.TrimSpace(key)
+	if actor == "" {
+		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+	}
+	if key == "" || len(key) > 128 {
+		return domain.FaucetTokenRegistration{}, ErrAtomicAuditRequired
+	}
 	if ctx == nil {
 		return domain.FaucetTokenRegistration{}, errors.New("nil review context")
 	}
@@ -3056,6 +3439,20 @@ func (s *SQLiteReadAdminService) ReviewTokenRegistrationWithAuditKey4306(ctx con
 }
 
 func (s *SQLiteReadAdminService) ReviewTokenRegistration(ctx context.Context, id string, req RegistrationReviewRequest, actor string) (domain.FaucetTokenRegistration, error) {
+	// Iter4778: review decisions must have an attributable actor in every adapter.
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+	}
+
+	// Iter4682: reject canceled and nil requests before selecting any adapter.
+	if ctx == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("nil context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+
 	store, ok := s.reads.(domain.FaucetTokenRegistrationStore)
 	if !ok {
 		if _, persistentAudit := s.reads.(AuditStore); persistentAudit {
@@ -3187,6 +3584,10 @@ func (s *InMemoryAdminService) CreateOwnerCampaign(ctx context.Context, owner co
 	if req.RequestKey != "" {
 		return domain.Campaign{}, ErrAtomicAuditRequired
 	}
+	// Iter4733: creation has no existing version to compare.
+	if req.ExpectedUpdatedAt != "" {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
 	if ctx == nil {
 		return domain.Campaign{}, errors.New("nil context")
 	}
@@ -3225,6 +3626,11 @@ func (s *InMemoryAdminService) CreateOwnerCampaign(ctx context.Context, owner co
 func (s *InMemoryAdminService) UpdateOwnerCampaign(ctx context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
 	// Iter4147: unsupported request keys must never be silently discarded.
 	if req.RequestKey != "" {
+		return domain.Campaign{}, ErrAtomicAuditRequired
+	}
+	// Iter4732: fallback cannot guarantee compare-and-swap semantics.
+	// Reject an optimistic version rather than silently ignoring it.
+	if req.ExpectedUpdatedAt != "" {
 		return domain.Campaign{}, ErrAtomicAuditRequired
 	}
 
@@ -3310,6 +3716,14 @@ func (s *InMemoryAdminService) DisableOwnerCampaign(ctx context.Context, owner c
 }
 
 func (s *SQLiteReadAdminService) ListOwnerCampaigns(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {
+	// Iter4680: reject nil contexts before any read, mutation or fallback.
+	if ctx == nil {
+		return nil, errors.New("nil context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	if owner == (common.Address{}) {
 		return nil, ErrNotFound
 	}
@@ -3328,6 +3742,9 @@ func (s *SQLiteReadAdminService) ListOwnerCampaigns(ctx context.Context, owner c
 		}
 		return campaigns, nil
 	}
+	if _, persistent := s.reads.(AuditStore); persistent {
+		return nil, ErrAtomicAuditRequired
+	}
 	return s.fallback.ListOwnerCampaigns(ctx, owner, limit, offset)
 }
 func (s *SQLiteReadAdminService) ownerCanManageToken(ctx context.Context, owner common.Address, tokenID string) bool {
@@ -3336,6 +3753,11 @@ func (s *SQLiteReadAdminService) ownerCanManageToken(ctx context.Context, owner 
 	}
 	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
 	if !ok {
+		// A persisted owner operation must not authorize against a transient
+		// token when its adapter omits the durable catalog capability.
+		if _, persistent := s.reads.(AuditStore); persistent {
+			return false
+		}
 		s.fallback.mu.RLock()
 		defer s.fallback.mu.RUnlock()
 		return s.fallback.ownerCanManageTokenLocked(owner, tokenID)
@@ -3345,6 +3767,14 @@ func (s *SQLiteReadAdminService) ownerCanManageToken(ctx context.Context, owner 
 }
 
 func (s *SQLiteReadAdminService) CreateOwnerCampaign(ctx context.Context, owner common.Address, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Iter4684: reject invalid requests before consulting persistent or fallback state.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return domain.Campaign{}, err
+	}
+	// Iter4733: creation has no existing version to compare.
+	if req.ExpectedUpdatedAt != "" {
+		return domain.Campaign{}, ErrInvalidCampaign
+	}
 	if ctx == nil {
 		return domain.Campaign{}, errors.New("nil context")
 	}
@@ -3417,6 +3847,14 @@ func (s *SQLiteReadAdminService) CreateOwnerCampaign(ctx context.Context, owner 
 	return domain.Campaign{}, ErrInvalidCampaign
 }
 func (s *SQLiteReadAdminService) UpdateOwnerCampaign(ctx context.Context, owner common.Address, id string, req CampaignRequest, actor string) (domain.Campaign, error) {
+	// Iter4680: reject nil contexts before any read, mutation or fallback.
+	if ctx == nil {
+		return domain.Campaign{}, errors.New("nil context")
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.Campaign{}, err
+	}
+
 	// Owner mutations must never persist an audit entry without an actor.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
@@ -3504,14 +3942,26 @@ func (s *SQLiteReadAdminService) UpdateOwnerCampaign(ctx context.Context, owner 
 // DisableOwnerCampaignKey provides durable replay when the SQLite adapter
 // supports keyed transactions; unsupported adapters must fail closed.
 func (s *SQLiteReadAdminService) DisableOwnerCampaignKey(ctx context.Context, owner common.Address, id, actor, requestKey string) error {
+	// Iter4701: a canceled or nil request must never reach a durable keyed adapter.
+	if err := adminContextPreflight4684(ctx); err != nil {
+		return err
+	}
+
 	if ctx == nil {
 		return errors.New("nil context")
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if strings.TrimSpace(actor) == "" || strings.TrimSpace(requestKey) == "" || len(strings.TrimSpace(requestKey)) > 128 {
+	// Iter4743: canonicalize actor, campaign ID and replay key consistently.
+	actor = strings.TrimSpace(actor)
+	id = strings.TrimSpace(id)
+	requestKey = strings.TrimSpace(requestKey)
+	if actor == "" || id == "" {
 		return ErrInvalidCampaign
+	}
+	if requestKey == "" || len(requestKey) > 128 {
+		return ErrAtomicAuditRequired
 	}
 	if owner == (common.Address{}) {
 		return ErrNotFound
@@ -3522,7 +3972,7 @@ func (s *SQLiteReadAdminService) DisableOwnerCampaignKey(ctx context.Context, ow
 	if !ok {
 		return ErrAtomicAuditRequired
 	}
-	err := keyed.DisableOwnerCampaignWithAuditKey(ctx, owner, id, actor, strings.TrimSpace(requestKey))
+	err := keyed.DisableOwnerCampaignWithAuditKey(ctx, owner, id, actor, requestKey)
 	if errors.Is(err, domain.ErrNotFound) {
 		return ErrNotFound
 	}
@@ -3530,6 +3980,14 @@ func (s *SQLiteReadAdminService) DisableOwnerCampaignKey(ctx context.Context, ow
 }
 
 func (s *SQLiteReadAdminService) DisableOwnerCampaign(ctx context.Context, owner common.Address, id, actor string) error {
+	// Iter4680: reject nil contexts before any read, mutation or fallback.
+	if ctx == nil {
+		return errors.New("nil context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	// Owner mutations must never persist an audit entry without an actor.
 	actor = strings.TrimSpace(actor)
 	if actor == "" {

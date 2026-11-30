@@ -115,6 +115,9 @@ type Dependencies struct {
 	// If empty, admin endpoints respond 503 (disabled).
 	// Never log this value.
 	AdminToken string
+	// AdminRoleTokens optionally enables distinct admin/operator/viewer credentials.
+	// When unset, the legacy AdminToken continues to grant admin-only access.
+	AdminRoleTokens map[admin.Role]string
 	// TrustedProxy enables X-Forwarded-For/X-Real-IP processing when RemoteAddr
 	// matches this proxy address.
 	TrustedProxy string
@@ -212,7 +215,18 @@ func NewHandler(deps Dependencies) http.Handler {
 	adminMux.HandleFunc("/api/v1/admin/invitations", handleAdminInvitations(deps.AdminService, deps.Logger, deps.TrustedProxy))
 	adminMux.HandleFunc("/api/v1/admin/allowlist", handleAdminAllowlist(deps.AdminService, deps.Logger, deps.TrustedProxy))
 	adminMux.HandleFunc("/api/v1/admin/audit", handleAdminAuditLog(deps.AdminService))
-	mux.Handle("/api/v1/admin/", admin.TokenAuthMiddleware(deps.AdminToken, adminMux))
+	if deps.AdminRoleTokens[admin.RoleOperator] != "" || deps.AdminRoleTokens[admin.RoleViewer] != "" {
+		roleTokens := make(map[admin.Role]string, len(deps.AdminRoleTokens)+1)
+		for role, token := range deps.AdminRoleTokens {
+			roleTokens[role] = token
+		}
+		if deps.AdminToken != "" {
+			roleTokens[admin.RoleAdmin] = deps.AdminToken
+		}
+		mux.Handle("/api/v1/admin/", admin.RoleAuthMiddleware(roleTokens, adminMux))
+	} else {
+		mux.Handle("/api/v1/admin/", admin.TokenAuthMiddleware(deps.AdminToken, adminMux))
+	}
 
 	var handler http.Handler = mux
 	if deps.Logger != nil {

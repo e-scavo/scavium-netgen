@@ -78,7 +78,9 @@ const (
 
 	// EnvAdminToken is the bearer token required to access admin endpoints.
 	// If empty, admin endpoints are disabled.  Never log this value.
-	EnvAdminToken = "SCAVIUM_FAUCET_ADMIN_TOKEN"
+	EnvAdminToken         = "SCAVIUM_FAUCET_ADMIN_TOKEN"
+	EnvAdminOperatorToken = "SCAVIUM_FAUCET_ADMIN_OPERATOR_TOKEN"
+	EnvAdminViewerToken   = "SCAVIUM_FAUCET_ADMIN_VIEWER_TOKEN"
 )
 
 // TokenConfig describes one claimable faucet asset.
@@ -165,7 +167,9 @@ type Config struct {
 
 	// AdminToken is the bearer token for admin endpoints.
 	// Empty means admin API is disabled.  Never log this value.
-	AdminToken string
+	AdminToken         string
+	AdminOperatorToken string
+	AdminViewerToken   string
 }
 
 // LoadFromEnv loads configuration from the process environment and validates it.
@@ -425,6 +429,8 @@ func FromEnv(lookup func(string) string) (Config, error) {
 	cfg.CaptchaVerifyURL = envOrDefault(lookup, EnvCaptchaVerifyURL, cfg.CaptchaVerifyURL)
 	cfg.FaucetMode = envOrDefault(lookup, EnvFaucetMode, cfg.FaucetMode)
 	cfg.AdminToken = strings.TrimSpace(lookup(EnvAdminToken))
+	cfg.AdminOperatorToken = strings.TrimSpace(lookup(EnvAdminOperatorToken))
+	cfg.AdminViewerToken = strings.TrimSpace(lookup(EnvAdminViewerToken))
 
 	return cfg, nil
 }

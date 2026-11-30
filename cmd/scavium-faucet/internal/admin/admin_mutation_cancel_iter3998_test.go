@@ -10,7 +10,7 @@ import (
 func TestAdmin3998CanceledMutationsAreAtomic(t *testing.T) {
 	s := NewInMemoryAdminService()
 	live := context.Background()
-	campaign := CampaignRequest{ID: "admin3998", Name: "Original", TokenID: "token3998", Scope: "public", Enabled: true}
+	campaign := CampaignRequest{ID: "admin3998", Name: "Original", TokenID: "native", Scope: "public", Enabled: true}
 	token := TokenRequest{ID: "token3998", Name: "Token", Symbol: "TST", Type: "erc20", Address: "0x3333333333333333333333333333333333333333", Decimals: 18, AmountWei: "100", Enabled: true}
 	ctx, cancel := context.WithCancel(live)
 	cancel()

@@ -235,11 +235,15 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 	app := &App{
 		Config: cfg,
 		Handler: httpapi.NewHandler(httpapi.Dependencies{
-			ReadinessChecks:       readinessChecks,
-			ReadService:           readService,
-			AdminService:          adminService,
-			CanonicalAlertReader:  store,
-			AdminToken:            cfg.AdminToken,
+			ReadinessChecks:      readinessChecks,
+			ReadService:          readService,
+			AdminService:         adminService,
+			CanonicalAlertReader: store,
+			AdminToken:           cfg.AdminToken,
+			AdminRoleTokens: map[admin.Role]string{
+				admin.RoleOperator: cfg.AdminOperatorToken,
+				admin.RoleViewer:   cfg.AdminViewerToken,
+			},
 			TrustedProxy:          cfg.TrustedProxy,
 			CORSOrigins:           cfg.CORSAllowedOrigins,
 			WalletAllowedOrigins:  cfg.WalletAllowedOrigins,

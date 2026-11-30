@@ -496,9 +496,26 @@ func sameIdempotentClaimIdentity(existing, requested domain.Claim) bool {
 	return existing.AmountWei.Cmp(requested.AmountWei) == 0
 }
 
+// canonicalClaimKey4603 prevents different callers from persisting or recovering
+// an ambiguous key. Empty keys remain valid only for legacy unkeyed writers.
+func canonicalClaimKey4603(key string, allowEmpty bool) bool {
+	if key == "" {
+		return allowEmpty
+	}
+	if len(key) > 128 || key != strings.TrimSpace(key) {
+		return false
+	}
+	for _, b := range []byte(key) {
+		if b < 0x21 || b > 0x7e || b == ',' {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Store) CreateClaimWithIdempotency(ctx context.Context, claim domain.Claim, idempotencyKey string) (domain.Claim, error) {
 	// Iter4600: a write key must match the canonical recovery key exactly.
-	if idempotencyKey != strings.TrimSpace(idempotencyKey) {
+	if !canonicalClaimKey4603(idempotencyKey, true) {
 		return domain.Claim{}, errors.New("noncanonical claim idempotency key")
 	}
 
@@ -695,7 +712,7 @@ func (s *Store) createClaimWithBudgets(ctx context.Context, claim domain.Claim, 
 
 func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domain.Claim, idempotencyKey, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog, staticToken bool, challengeID string, now time.Time) (domain.Claim, *big.Int, string, error) {
 	// Iter4600: a write key must match the canonical recovery key exactly.
-	if idempotencyKey != strings.TrimSpace(idempotencyKey) {
+	if !canonicalClaimKey4603(idempotencyKey, true) {
 		return domain.Claim{}, nil, "invalid_idempotency_key", nil
 	}
 
@@ -1405,7 +1422,7 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 
 // GetClaimByIdempotencyKey returns the claim previously created for idempotencyKey.
 func (s *Store) GetClaimByIdempotencyKey(ctx context.Context, idempotencyKey string) (domain.Claim, error) {
-	if s == nil || s.db == nil || ctx == nil || idempotencyKey == "" || idempotencyKey != strings.TrimSpace(idempotencyKey) {
+	if s == nil || s.db == nil || ctx == nil || !canonicalClaimKey4603(idempotencyKey, false) {
 		return domain.Claim{}, errors.New("claim idempotency lookup requires canonical key, store and context")
 	}
 	if err := ctx.Err(); err != nil {
@@ -5605,13 +5622,17 @@ func (s *Store) CreateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO campaigns (id, name, token_id, scope, budget_wei, enabled, starts_at, ends_at, owner_address, created_at, updated_at)
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-		WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))
-	`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
+		WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20')) AND (? = 0 OR ? IN ('', 'native') OR EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND token_type = 'native'))
+	`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
-	if n, err := res.RowsAffected(); err != nil || n != 1 {
-		return domain.Campaign{}, errors.New("campaign activation requires fresh on-chain authority verification")
+	n, err := res.RowsAffected()
+	if err != nil {
+		return domain.Campaign{}, err
+	}
+	if n != 1 {
+		return domain.Campaign{}, ErrAuthorityRevalidationRequired
 	}
 	// Iter1827: close the gap between pre-write schedule validation and
 	// commit. The check must run while the transaction is still active.
@@ -5676,7 +5697,7 @@ func (s *Store) CreateCampaignWithAudit(ctx context.Context, campaign domain.Cam
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `INSERT INTO campaigns (id,name,token_id,scope,budget_wei,enabled,starts_at,ends_at,owner_address,created_at,updated_at)
- SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
+ SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20')) AND (? = 0 OR ? IN ('', 'native') OR EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND token_type = 'native'))`, campaign.ID, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.CreatedAt), formatTime(campaign.UpdatedAt), boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -5837,7 +5858,7 @@ func (s *Store) updateCampaignAuditKey4402(ctx context.Context, campaign domain.
 		return domain.Campaign{}, err
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE campaigns SET name=?,token_id=?,scope=?,budget_wei=?,enabled=?,starts_at=?,ends_at=?,owner_address=?,updated_at=?
- WHERE id=? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
+ WHERE id=? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain','verified_role_onchain')))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20')) AND (? = 0 OR ? IN ('', 'native') OR EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND token_type = 'native'))`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -5929,8 +5950,8 @@ func (s *Store) UpdateCampaign(ctx context.Context, campaign domain.Campaign) (d
 	res, err := tx.ExecContext(ctx, `
 		UPDATE campaigns
 		SET name = ?, token_id = ?, scope = ?, budget_wei = ?, enabled = ?, starts_at = ?, ends_at = ?, owner_address = ?, updated_at = ?
-		WHERE id = ? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20'))
-	`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID)
+		WHERE id = ? AND (? = 0 OR (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND token_type = 'erc20')) AND (? = 0 OR ? IN ('', 'native') OR EXISTS (SELECT 1 FROM faucet_tokens WHERE id = ? AND enabled = 1 AND token_type = 'native'))
+	`, campaign.Name, campaign.TokenID, string(campaign.Scope), budget, boolInt(campaign.Enabled), nullableTime(campaign.StartsAt), nullableTime(campaign.EndsAt), tokenAddressHex(campaign.OwnerAddress), formatTime(campaign.UpdatedAt), campaign.ID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, boolInt(campaign.Enabled), campaign.TokenID, campaign.TokenID)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -6075,7 +6096,10 @@ func (s *Store) DisableCampaign(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("sqlite affected rows: %w", err)
+	}
 	if n == 0 {
 		return ErrNotFound
 	}
@@ -6127,7 +6151,7 @@ func (s *Store) SetCampaignEnabled(ctx context.Context, id string, enabled bool)
 	}
 	// Compare schedule columns against the snapshot: a concurrent edit cannot
 	// silently change the window between the Go validation and this UPDATE.
-	query := `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR ((starts_at IS ? OR starts_at = ?) AND (ends_at IS ? OR ends_at = ?))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = campaigns.token_id AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = campaigns.token_id AND token_type = 'erc20'))`
+	query := `UPDATE campaigns SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR ((starts_at IS ? OR starts_at = ?) AND (ends_at IS ? OR ends_at = ?))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = campaigns.token_id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = campaigns.token_id AND enabled = 0)) AND (? = 0 OR NOT EXISTS (SELECT 1 FROM faucet_tokens WHERE id = campaigns.token_id AND token_type = 'erc20')) AND (? = 0 OR campaigns.token_id IN ('', 'native') OR EXISTS (SELECT 1 FROM faucet_tokens WHERE id = campaigns.token_id AND enabled = 1 AND token_type = 'native'))`
 	var startValue, endValue interface{}
 	if starts.Valid {
 		startValue = starts.String
@@ -6135,11 +6159,14 @@ func (s *Store) SetCampaignEnabled(ctx context.Context, id string, enabled bool)
 	if ends.Valid {
 		endValue = ends.String
 	}
-	res, err := s.db.ExecContext(ctx, query, boolInt(enabled), formatTime(time.Now().UTC()), id, boolInt(enabled), startValue, startValue, endValue, endValue, boolInt(enabled), boolInt(enabled), boolInt(enabled))
+	res, err := s.db.ExecContext(ctx, query, boolInt(enabled), formatTime(time.Now().UTC()), id, boolInt(enabled), startValue, startValue, endValue, endValue, boolInt(enabled), boolInt(enabled), boolInt(enabled), boolInt(enabled))
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("SetCampaignEnabled rows affected: %w", err)
+	}
 	if n == 0 {
 		if enabled {
 			campaign, lookupErr := s.GetCampaign(ctx, id)
@@ -6169,11 +6196,30 @@ func (s *Store) DeleteCampaign(ctx context.Context, id string) error {
 	if id == "" || id != strings.TrimSpace(id) {
 		return ErrNotFound
 	}
-	res, err := s.db.ExecContext(ctx, `DELETE FROM campaigns WHERE id = ? AND NOT EXISTS (SELECT 1 FROM admin_audit_logs WHERE action = 'campaign_create' AND target = campaigns.id)`, strings.TrimSpace(id))
+	res, err := s.db.ExecContext(ctx, `DELETE FROM campaigns WHERE id = ?
+        AND NOT EXISTS (SELECT 1 FROM admin_audit_logs WHERE target = campaigns.id)
+        -- Iter4636: invitation-create audits store the campaign in detail,
+        -- while target identifies the invitation; preserve orphaned audit history.
+        AND NOT EXISTS (SELECT 1 FROM admin_audit_logs WHERE action = 'invitation_create' AND detail = campaigns.id)
+        AND NOT EXISTS (SELECT 1 FROM admin_campaign_mutation_results WHERE campaign_id = campaigns.id)
+        AND NOT EXISTS (SELECT 1 FROM admin_allowlist_request_results WHERE campaign_id = campaigns.id)
+        -- Iter4635: a keyed invitation replay may outlive its invitation row;
+        -- preserve the campaign referenced by that durable replay receipt.
+        AND NOT EXISTS (SELECT 1 FROM admin_invitation_request_results
+            WHERE json_valid(result_json) = 1
+              AND json_extract(result_json, '$.CampaignID') = campaigns.id)
+        -- Iter4630: compensation cannot erase a campaign with durable dependent state.
+        -- Keep the checks in the DELETE to close the concurrent writer window.
+        AND NOT EXISTS (SELECT 1 FROM invitation_codes WHERE campaign_id = campaigns.id)
+        AND NOT EXISTS (SELECT 1 FROM campaign_allowlist WHERE campaign_id = campaigns.id)
+        AND NOT EXISTS (SELECT 1 FROM requests WHERE campaign_id = campaigns.id)`, strings.TrimSpace(id))
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("sqlite affected rows: %w", err)
+	}
 	if n == 0 {
 		return ErrNotFound
 	}
@@ -6237,7 +6283,10 @@ func (s *Store) ConsumeInvitationCode(ctx context.Context, code string) error {
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("sqlite affected rows: %w", err)
+	}
 	if n == 0 {
 		return ErrNotFound
 	}
@@ -6253,11 +6302,24 @@ func (s *Store) DeleteInvitationCode(ctx context.Context, code string) error {
 	if err := s.requireLifecycleWrite1043(ctx); err != nil {
 		return err
 	}
-	res, err := s.db.ExecContext(ctx, `DELETE FROM invitation_codes WHERE code = ? AND uses = 0 AND NOT EXISTS (SELECT 1 FROM requests WHERE invitation_code = invitation_codes.code)`, code)
+	// Iter4606: administrative rollback must fail closed on corrupted counters.
+	// SQLite's numeric affinity can otherwise treat a coerced zero as unused.
+	res, err := s.db.ExecContext(ctx, `DELETE FROM invitation_codes
+		WHERE code = ? AND typeof(uses) = 'integer' AND uses = 0
+		  AND typeof(max_uses) = 'integer' AND max_uses >= 0
+		  AND typeof(enabled) = 'integer' AND enabled IN (0, 1)
+		  AND typeof(campaign_id) = 'text' AND typeof(created_at) = 'text'
+		  AND typeof(updated_at) = 'text'
+		  AND NOT EXISTS (SELECT 1 FROM requests WHERE invitation_code = invitation_codes.code)
+          AND NOT EXISTS (SELECT 1 FROM admin_audit_logs WHERE target = invitation_codes.code)
+          AND NOT EXISTS (SELECT 1 FROM admin_invitation_request_results WHERE json_valid(result_json) = 1 AND json_extract(result_json, '$.Code') = invitation_codes.code)`, code)
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("sqlite affected rows: %w", err)
+	}
 	if n == 0 {
 		return ErrNotFound
 	}
@@ -6301,11 +6363,22 @@ func (s *Store) RemoveCampaignAllowlistEntry(ctx context.Context, campaignID str
 	if campaignID == "" || campaignID != strings.TrimSpace(campaignID) {
 		return fmt.Errorf("campaign id must be canonical")
 	}
-	res, err := s.db.ExecContext(ctx, `DELETE FROM campaign_allowlist WHERE campaign_id = ? AND address = ?`, campaignID, address.Hex())
+	// Iter4613: this is a compensation-only API. A keyed replay receipt
+	// identifies the exact entry; a campaign-level audit has no address field,
+	// so conservatively preserve entries whenever such an audit exists.
+	res, err := s.db.ExecContext(ctx, `DELETE FROM campaign_allowlist
+		WHERE campaign_id = ? AND address = ?
+		  AND NOT EXISTS (SELECT 1 FROM admin_allowlist_request_results
+		    WHERE campaign_id = campaign_allowlist.campaign_id AND address = campaign_allowlist.address)
+		  AND NOT EXISTS (SELECT 1 FROM admin_audit_logs
+		    WHERE action = 'campaign_allowlist_add' AND target = campaign_allowlist.campaign_id)`, campaignID, address.Hex())
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("sqlite affected rows: %w", err)
+	}
 	if n == 0 {
 		return ErrNotFound
 	}
@@ -6849,11 +6922,14 @@ func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 	if token.UpdatedAt.IsZero() {
 		token.UpdatedAt = time.Now().UTC()
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = ?, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) OR (token_type = ? AND token_address = ? AND owner_address = ? AND symbol = ? AND name = ? AND decimals = ?)) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1))`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), token.Decimals, boolInt(token.Enabled))
+	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = source, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) OR (token_type = ? AND token_address = ? AND owner_address = ? AND symbol = ? AND name = ? AND decimals = ?)) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1)) AND (NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1) OR (token_type = ? AND token_address = ? AND owner_address = ?)) AND (? = 0 OR enabled = 1)`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), token.Decimals, boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), boolInt(token.Enabled))
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, fmt.Errorf("sqlite token update affected rows: %w", err)
+	}
 	if n == 0 {
 		if _, lookupErr := s.GetFaucetToken(ctx, token.ID); lookupErr == nil {
 			if token.Enabled {
@@ -7019,11 +7095,14 @@ func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 		token.UpdatedAt = previous.Add(time.Nanosecond)
 	}
 	now = token.UpdatedAt
-	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = ?, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) OR (token_type = ? AND token_address = ? AND owner_address = ? AND symbol = ? AND name = ? AND decimals = ?)) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1))`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), token.Decimals, boolInt(token.Enabled))
+	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET symbol = ?, name = ?, token_type = ?, token_address = ?, decimals = ?, amount_wei = ?, daily_budget_wei = ?, enabled = ?, owner_address = ?, source = source, metadata = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain')) OR (token_type = ? AND token_address = ? AND owner_address = ? AND symbol = ? AND name = ? AND decimals = ?)) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1)) AND (NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1) OR (token_type = ? AND token_address = ? AND owner_address = ?))`, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), token.Decimals, bigString(token.AmountWei), bigString(token.DailyBudgetWei), boolInt(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Metadata), formatTime(token.UpdatedAt), strings.TrimSpace(token.ID), boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), token.Decimals, boolInt(token.Enabled), string(token.Type), tokenAddressHex(token.Address), tokenAddressHex(token.OwnerAddress))
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return domain.FaucetTokenCatalogEntry{}, fmt.Errorf("sqlite token update affected rows: %w", err)
+	}
 	if n == 0 {
 		// Release the write transaction before querying through the store.
 		// Otherwise a single-connection pool can deadlock on its own held
@@ -7156,11 +7235,14 @@ func (s *Store) SetFaucetTokenEnabled(ctx context.Context, id string, enabled bo
 			return ErrAuthorityRevalidationRequired
 		}
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled), boolInt(enabled))
+	res, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = ?, updated_at = ? WHERE id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id AND status = 'approved' AND reason IN ('verified_owner_onchain', 'verified_role_onchain'))) AND (? = 1 OR NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id AND enabled = 1)) AND (? = 0 OR token_type IN ('native', 'erc20'))`, boolInt(enabled), formatTime(time.Now().UTC()), strings.TrimSpace(id), boolInt(enabled), boolInt(enabled), boolInt(enabled))
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("SetFaucetTokenEnabled rows affected: %w", err)
+	}
 	if n == 0 {
 		if enabled {
 			blocked, checkErr := s.autoApprovedTokenActivationBlocked(ctx, id)
@@ -7187,7 +7269,7 @@ func (s *Store) DeleteFaucetToken(ctx context.Context, id string) error {
 	if id == "" || id != strings.TrimSpace(id) {
 		return ErrNotFound
 	}
-	res, err := s.db.ExecContext(ctx, `DELETE FROM faucet_tokens WHERE id = ? AND NOT EXISTS (SELECT 1 FROM admin_audit_logs WHERE action = 'token_create' AND target = faucet_tokens.id) AND NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id)`, strings.TrimSpace(id))
+	res, err := s.db.ExecContext(ctx, `DELETE FROM faucet_tokens WHERE id = ? AND NOT EXISTS (SELECT 1 FROM admin_audit_logs WHERE target = faucet_tokens.id) AND NOT EXISTS (SELECT 1 FROM admin_token_request_results WHERE json_valid(result_json) = 1 AND json_extract(result_json, '$.ID') = faucet_tokens.id) AND NOT EXISTS (SELECT 1 FROM campaigns WHERE token_id = faucet_tokens.id) AND NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = faucet_tokens.id) AND NOT EXISTS (SELECT 1 FROM requests WHERE token_id = faucet_tokens.id)`, strings.TrimSpace(id))
 	if err != nil {
 		return err
 	}
@@ -7714,7 +7796,7 @@ func (s *Store) DeleteTokenRegistration(ctx context.Context, id string) error {
 	}
 	// This operation exists for rollback of pending submissions only.
 	// Approved/rejected decisions must retain their audit provenance.
-	result, err := s.db.ExecContext(ctx, `DELETE FROM token_registrations WHERE id = ? AND status = 'pending'`, id)
+	result, err := s.db.ExecContext(ctx, `DELETE FROM token_registrations WHERE id = ? AND status = 'pending' AND NOT EXISTS (SELECT 1 FROM admin_audit_logs WHERE target = token_registrations.id) AND NOT EXISTS (SELECT 1 FROM admin_registration_review_results WHERE registration_id = token_registrations.id)`, id)
 	if err != nil {
 		return err
 	}
