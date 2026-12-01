@@ -2332,6 +2332,13 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 					WriteError(w, r, http.StatusNotFound, "token_not_found_or_disabled", "token not found or already disabled", nil)
 					return
 				}
+				// Iter5106: a malformed imported chronology is a state
+				// conflict for both keyed and ordinary disable, not a
+				// client-input error or a misleading replay-only failure.
+				if errors.Is(err, sqlite.ErrTokenDisableChronologyConflict) {
+					WriteError(w, r, http.StatusConflict, "token_disable_chronology_conflict", "token or dependent campaign chronology is inconsistent", nil)
+					return
+				}
 				if errors.Is(err, sqlite.ErrAdminTokenReplayStateConflict) {
 					WriteError(w, r, http.StatusConflict, "token_replay_state_conflict", "token state changed since the idempotent request", nil)
 					return
@@ -2347,10 +2354,17 @@ func handleAdminTokenDispatch(svc admin.AdminService, logger *observability.Logg
 					WriteError(w, r, http.StatusServiceUnavailable, "token_disable_audit_unavailable", "atomic token disable audit unavailable", nil)
 					return
 				}
+				// Iter5063: malformed token IDs, actor or replay keys are client
+				// errors, not an authority conflict. Check the specific sentinel
+				// before the legacy ErrInvalidCampaign umbrella.
+				if errors.Is(err, admin.ErrInvalidTokenDisableInput) {
+					WriteError(w, r, http.StatusBadRequest, "token_disable_invalid_input", "invalid token disable input", nil)
+					return
+				}
 				// Iter5009: an existing token blocked by verified authority or live
 				// campaigns is a state conflict, not malformed input. Preserve the
 				// same HTTP contract for keyed and unkeyed disable requests.
-				if errors.Is(err, admin.ErrInvalidCampaign) {
+				if errors.Is(err, sqlite.ErrTokenDisableAuthorityConflict) || errors.Is(err, admin.ErrInvalidCampaign) {
 					WriteError(w, r, http.StatusConflict, "token_disable_state_conflict", "token cannot be disabled in its current state", nil)
 					return
 				}

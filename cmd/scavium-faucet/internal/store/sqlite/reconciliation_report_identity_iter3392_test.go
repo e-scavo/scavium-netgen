@@ -1,16 +1,17 @@
 package sqlite
 
 import (
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 // Iter3392: malformed opaque keys must fail the entire initial precommit
 // report batch, even when the malformed report would otherwise remain pending.
 func TestReconciliation3392ReportIdentityFailsClosed(t *testing.T) {
-	good := chain.SignedAttemptReport{ClaimID: "good", Inspection: chain.SignedAttemptInspection{Hash: common.HexToHash("0x11"), ReceiptFound: true, Confirmed: true, ReceiptStatus: types.ReceiptStatusSuccessful, Confirmations: 3, BlockHash: common.HexToHash("0x22"), ReceiptEvidenceHash: common.HexToHash("0x33")}}
+	good := chain.SignedAttemptReport{ClaimID: "good", Inspection: chain.SignedAttemptInspection{Hash: common.HexToHash("0x11"), ReceiptFound: true, Confirmed: true, ReceiptStatus: types.ReceiptStatusSuccessful, Confirmations: 3, BlockHash: common.HexToHash("0x22"), ReceiptEvidenceHash: common.HexToHash("0x33"), BlockNumber: 100, GasUsed: 21000}}
 	for _, id := range []string{"", " bad", "bad ", "ba\u200bd", "ba\ufffdd", "ba\x00d", "ba\nd", "ba" + string([]byte{0xff})} {
 		for _, reports := range [][]chain.SignedAttemptReport{{good, {ClaimID: id}}, {{ClaimID: id}, good}} {
 			if err := validateReconciliationReports2620(reports, 3); err == nil {

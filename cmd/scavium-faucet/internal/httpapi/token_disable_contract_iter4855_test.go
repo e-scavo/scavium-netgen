@@ -32,10 +32,12 @@ func TestToken4855HTTPDisableErrorContractBothPaths(t *testing.T) {
 	}{
 		{"missing", admin.ErrNotFound, 404, "token_not_found_or_disabled"},
 		{"state", sqlite.ErrAdminTokenReplayStateConflict, 409, "token_replay_state_conflict"},
+		{"chronology", sqlite.ErrTokenDisableChronologyConflict, 409, "token_disable_chronology_conflict"},
 		{"key", sqlite.ErrAdminTokenRequestKeyConflict, 409, "token_request_key_conflict"},
 		{"audit", admin.ErrAtomicAuditRequired, 503, "token_disable_audit_unavailable"},
 		{"authority-or-campaign-blocked", admin.ErrInvalidCampaign, 409, "token_disable_state_conflict"},
 		{"validation", errors.New("bad input"), 400, "token_disable_failed"},
+		{"canonical-input", admin.ErrInvalidTokenDisableInput, 400, "token_disable_invalid_input"},
 	}
 	for _, c := range cases {
 		for _, keyed := range []bool{false, true} {

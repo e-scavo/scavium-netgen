@@ -38,7 +38,7 @@ func TestRecovery744StableAliasedReceipt(t *testing.T) {
 	base.receipt.CumulativeGasUsed = 21000
 	c := &aliasRecovery744{recoveryRecheckClient699: base}
 	out, err := InspectSignedAttempt(context.Background(), c, 31337, h, raw, 2)
-	if err != nil || !out.Confirmed || c.receiptCalls != 2 {
+	if err != nil || !out.Confirmed || c.receiptCalls != 3 {
 		t.Fatalf("stable alias rejected: %+v err=%v", out, err)
 	}
 }

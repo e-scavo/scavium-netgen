@@ -66,7 +66,7 @@ func TestPersisted735StableAdditionalReceiptChecks(t *testing.T) {
 	receipt := &types.Receipt{TxHash: common.HexToHash(ref.TxHash), BlockHash: header.Hash(), BlockNumber: big.NewInt(50), Status: types.ReceiptStatusSuccessful, GasUsed: 21000, CumulativeGasUsed: 21000}
 	c := &persistedDrift735{inspectionClient: &inspectionClient{fakeClient: fakeClient{chainID: 31337, blockNumber: 51}, receipt: receipt}, header: header}
 	got, err := InspectPersistedPayout(context.Background(), c, ref, raw, 2)
-	if err != nil || !got.Confirmed || c.reads != 4 {
+	if err != nil || !got.Confirmed || c.reads != 6 {
 		t.Fatalf("stable evidence rejected: %+v err=%v reads=%d", got, err, c.reads)
 	}
 }

@@ -15787,3 +15787,391 @@ Resolver el contrato de revocación verificada y cascada en ambos adaptadores (s
 - 5047: regresion nueva tres pasadas OK; seleccion SQLite ampliada dos pasadas OK; seleccion admin focal OK; go vet SQLite/admin/httpapi OK. Sin SQLite integral ni race general.
 - Base aplicada 4801; incremental acumulativo 4802-5047. Avance historico 82%, pendiente 18%. No se cierra hito general ni se recomienda aplicar aun.
 - Proximo foco: politica de revocacion verificada SQLite/fallback, autorizacion HTTP y autoridad RPC; evitar prolongar solo endurecimiento de recibos.
+
+
+# SCAVIUM Faucet — Implementación 26 — corte nuevo 4 (base aplicada 5047)
+
+Iteración 1: se incorporó un guard de autoridad transaccional compartido por deshabilitación SQLite keyed/unkeyed. Se rechazan registros aprobados con verificación on-chain y campañas owner activas. La comprobación ocurre en la misma transacción de escritura, antes de modificar tokens, campañas, auditoría o recibos.
+
+Iteración 2: se revisó la regresión histórica de cascada sobre token verificado, que ahora debe rechazar la operación sin efectos parciales. Primera ejecución detectó expectativa histórica incompatible; corregida la expectativa, la prueba focal pasó.
+
+Iteración 3: se añadieron pruebas keyed/unkeyed de rechazo y ausencia de recibo; se actualizaron dos pruebas históricas de autoridad para no exigir una revocación administrativa de tokens verificados. Selección SQLite de Test.*(DisableToken|TokenDisable) aprobada dos pasadas.
+
+Iteración 4: contrato HTTP conserva 409 token_disable_state_conflict para el nuevo error; prueba focal HTTP OK; selección focal admin OK; go vet de SQLite, admin y HTTP OK.
+
+Pendiente: certificar cascada no verificada y campañas owner en matriz completa; revisar semántica de revocación extraordinaria con autorización explícita, sin reutilizar la deshabilitación ordinaria; RPC real, recuperación, Flutter, aceptación, E2E externos. SQLite integral y race general diferidas al usuario. Hitos generales aún abiertos. Global histórico 82%, restante 18% (estimación no recalculada).
+
+NO APLICAR todavía: corte intermedio, no cierre funcional transversal. Próxima iteración: 5. El ZIP se acumula desde la nueva base 5047, sin archivos anteriores ya aplicados.
+
+
+## Corte 5050 — iteraciones 5048–5050 (base aplicada 5047)
+- 5048: continuidad del guard transaccional de autoridad del primer incremental 1–4, con nombres de archivos alineados a la numeración histórica.
+- 5049: corrección productiva de precedencia: token inexistente o ya deshabilitado retorna ErrNotFound antes de examinar registros verificados, como fallback; sin escribir auditoría ni recibo.
+- 5050: regresión keyed/unkeyed de token deshabilitado con aprobación conservada; prueba nueva y guard previo OK. Selección focal SQLite DisableToken/TokenDisable dos pasadas OK y go vet SQLite OK.
+- No se ejecutaron SQLite integral ni race general. PX5.3 general sigue ABIERTO. Global histórico 82%, restante 18%. No aplicar todavía.
+- Convención restablecida: incremental acumulativo desde la base aplicada 5047 con nombre 5048–5050. El primer ZIP 1–4 está incluido íntegramente en este corte; no se deben aplicar ambos.
+
+
+## Corte 5053 — iteraciones 5051–5053 (base aplicada 5047)
+- 5051: corrección productiva de la frontera administrativa DisableTokenKey: no normalizar ID ni clave durable. Se rechazan espacios de borde en ID y caracteres de control, espacios, coma o longitud >128 en clave, alineando el adaptador con el escritor SQLite y evitando alias de claves antes del ledger. Actor mantiene normalización histórica.
+- 5052: nueva regresión TestDisableTokenKey5051CanonicalBoundary para entradas inválidas y límites válidos; prueba focal admin OK. Selección de regresiones de claves/autoridad admin dos pasadas OK.
+- 5053: regresiones SQLite de autoridad y precedencia keyed/unkeyed dos pasadas OK; contrato HTTP focal OK; go vet admin OK. No se ejecutaron SQLite integral ni race general.
+- ZIP acumulativo desde 5048, base aplicada 5047. Próxima iteración 5054. Ningún hito general cerrado. Global histórico 82%, restante 18%. No aplicar aún.
+- PX5.3 sigue abierto: paridad de política de autoridad verificada, cascada y owner entre SQLite/fallback con certificación HTTP. PX5.4/PX6.1 RPC real, recuperación multiproceso y finality; PX5.1 permisos; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E externos.
+
+
+## Corte 5056 — iteraciones 5054–5056 (base aplicada 5047)
+- 5054: matriz nueva TestTokenDisable5054PolicyMatrix para cascada ordinaria y bloqueo de campaña owner, en rutas keyed y unkeyed; verifica token, campaña, auditoría y recibo durable en conjunto. Tres pasadas OK.
+- 5055: selección focal transversal SQLite (autoridad, cascada, rollback), administración (cascada fallback, claves) y HTTP (409 de conflicto), dos pasadas OK por capa; go vet de SQLite/admin/httpapi OK.
+- 5056: auditoría y empaquetado acumulativo con control explícito de los archivos intervenidos desde 5048.
+- No se ejecutaron SQLite integral ni race general. No hubo cambios productivos en este corte; se amplió la evidencia de contrato existente. PX5.3 general sigue ABIERTO: falta validación de paridad con un harness común de SQLite/fallback, revocación extraordinaria explícita y recuperación RPC. No afirmar cierre funcional general.
+- Base aplicada 5047; incremental 5048–5056; próxima iteración 5057. Avance histórico 82%, restante 18%, sin recalcular. NO APLICAR todavía.
+
+
+## Corte 5059 — iteraciones 5057–5059 (base aplicada 5047)
+- 5057: corrección productiva de normalización de owner_address en guardia SQLite de revocación: lower(trim(owner_address)) evita considerar autoridad real una dirección cero con espacios laterales. El owner no cero continúa bloqueado. No se modifican las reglas de autoridad verificada.
+- 5058: regresión TestTokenDisable5057OwnerNormalization: cuatro escenarios (zero/nonzero x keyed/unkeyed), dos pasadas OK. Matriz TestTokenDisable5054PolicyMatrix repetida dos pasadas OK.
+- 5059: regresiones administrativas de aprobación verificada/no verificada y cascada focal dos pasadas OK; contrato HTTP focal OK; go vet sqlite/admin/httpapi OK; auditoría y empaquetado.
+- SQLite integral y race general NO ejecutadas, por acuerdo. PX5.3 general ABIERTO: falta política explícita de revocación extraordinaria, matriz compartida completa y certificación de permisos HTTP; PX5.4/PX6.1 RPC/finality, PX5.2 Wallet, PX1 aceptación, PX5.5 local y 46 E2E externos pendientes.
+- Base aplicada 5047; incremental acumulativo 5048–5059. Próxima iteración 5060. Avance histórico 82%, restante 18%. NO APLICAR hasta cierre general.
+
+
+## Corte 5062 — iteraciones 5060–5062 (base aplicada 5047)
+- 5060: corrección productiva de frontera de identificador en DisableToken sin clave, tanto en fallback como en SQLiteReadAdminService. IDs vacíos o con espacios de borde se rechazan con ErrInvalidCampaign antes de consultar estado, evitando divergencia respecto del contrato keyed y de SQLite persistente.
+- 5061: regresión TestDisableToken5060CanonicalBoundary para cinco entradas inválidas y dos adaptadores; selección administrativa de contratos de revocación y cascada tres pasadas OK.
+- 5062: selección SQLite de cascada/autoridad/cronología dos pasadas OK, contrato HTTP de conflicto dos pasadas OK y go vet admin/httpapi/sqlite OK. ZIP acumulativo e integridad comprobados.
+- No ejecutar SQLite integral ni race general (diferidos al usuario). PX5.3 sigue ABIERTO: falta política explícita de revocación extraordinaria, matriz compartida completa y certificación de permisos HTTP. PX5.4/PX6.1 RPC real y finality, PX5.2 Wallet, PX1 aceptación, PX5.5 local y 46 E2E externos pendientes.
+- Base aplicada 5047; incremental acumulativo 5048–5062. Próxima iteración 5063. Global histórico 82%, restante 18%; NO APLICAR todavía.
+
+
+## Corte 5065 — iteraciones 5063–5065 (base aplicada 5047)
+- 5063: corrección productiva transversal admin/HTTP: nuevo error ErrInvalidTokenDisableInput, compatible con errors.Is(ErrInvalidCampaign), permite diferenciar entradas inválidas (HTTP 400 token_disable_invalid_input) de conflicto de autoridad (HTTP 409 token_disable_state_conflict). Afecta rutas keyed y unkeyed.
+- 5064: prueba nueva TestTokenDisable5064InputClassification con seis escenarios, regresión HTTP keyed/unkeyed, validación de IDs reservados y actores. Tres pasadas focales OK; go vet admin/httpapi OK.
+- 5065: ampliación de selección histórica detectó FAIL previo en TestAdmin4442TokenDisableVerifiedReactivationStaleReplay: espera revocación HTTP 200 de token verificado, prohibida por la política de autoridad introducida en 5048. No se ocultó ni se reescribió el test: pendiente rediseñar escenario de replay extraordinario con autorización explícita o separar el caso de revocación ordinaria. Esta discrepancia impide declarar PX5.3 cerrado.
+- SQLite integral y race general diferidas al usuario. Global histórico 82%, restante 18%. NO APLICAR hasta resolver cierre transversal. Próxima iteración 5066.
+
+
+
+## Corte 5066 — reconciliación de contrato histórico (30/11/2026)
+- Base aplicada: 5047. Incremental acumulativo: 5048–5066.
+- Test histórico `TestAdmin4442TokenDisableVerifiedReactivationStaleReplay` adaptado a la política productiva actual: una revocación administrativa ordinaria de un token con aprobación on-chain verificada se rechaza (HTTP 409) en rutas keyed y unkeyed, también después de reabrir SQLite. Se exige ausencia de auditoría `token_disable` y persistencia de token habilitado.
+- No se agregó una ruta de revocación extraordinaria ni se cambió código productivo en 5066. El escenario histórico de reactivación tras revocación se difiere hasta diseñar un flujo extraordinario con autorización y auditoría explícitas.
+- Pruebas: HTTP focal de disable 2 pasadas PASS; SQLite autoridad 2 pasadas PASS; go vet HTTP PASS. No se ejecutó SQLite integral ni race general.
+- PX5.3 sigue abierto; PX5.1/PX5.4/PX6.1/PX5.2/PX1 pendientes. Avance global histórico 82%, pendiente 18%. No aplicar aún.
+
+
+## Corte 5069 — iteraciones 5067–5069 (base aplicada 5047)
+- 5067: refactor productivo transversal de SQLite: `disableTokenCascadeAndAudit5067` es la transición transaccional compartida por `DisableTokenWithAudit` y `DisableTokenWithAuditKey`, manteniendo el control de autoridad previo, la actualización CAS, cascada, auditoría y recibo keyed en una única transacción. No se agrega revocación extraordinaria.
+- 5068: nueva regresión `TestTokenDisable5068SharedTransition`: igualdad de versiones de token, campaña y auditoría, detalle de cascada, recibo keyed con misma versión y replay durable. Matriz focal SQLite tres pasadas OK.
+- 5069: selección focal admin/HTTP OK y `go vet` sqlite/admin/httpapi OK; auditoría y empaquetado acumulativo con todos los cambios desde 5048. SQLite integral y race general diferidas al usuario.
+- PX5.3 sigue ABIERTO: falta política explícita y segura de revocación extraordinaria, matriz completa de paridad SQLite/fallback y cierre de permisos HTTP. PX5.4/PX6.1 RPC real/finality; PX5.2 Wallet; PX1 aceptación; PX5.5 local y 46 E2E externos pendientes. Global histórico 82%, restante 18%; NO APLICAR todavía. Próxima iteración 5070.
+
+
+## Impl26 iter5070–5073 — Auditoría transversal de identidad y atomicidad
+- 5070: validación productiva de identidad de auditoría en las cuatro rutas de revocación (fallback, adapter SQLite, escritor SQLite directo keyed/unkeyed). Identidades con controles embebidos se rechazan antes de mutar.
+- 5071: regresiones de entrada malformada y ausencia de escrituras; la primera pasada descubrió falta de validación en escritor ordinario, corregida antes de repetir.
+- 5072: prueba de trigger de auditoría fallida: ambas rutas revierten CAS de token, cascada de campaña y recibo; reintento posterior exitoso. Tres pasadas focales OK.
+- 5073: admin/HTTP focal dos pasadas OK y go vet en tres paquetes OK. Sin suite SQLite integral ni race general.
+- No se declara PX5.3 cerrado: revocación extraordinaria autorizada y matriz completa de paridad siguen pendientes. Global 82%, restante 18% (histórico).
+
+
+### Iteraciones 5074-5077 — Unicode audit actor hardening
+- 5074: validación productiva en administración y SQLite para controles Unicode C1, formato invisible y separadores de párrafo/línea. Mantiene identidades internacionales legibles.
+- 5075: pruebas de rechazo sin estado parcial, tanto keyed como unkeyed.
+- 5076: pruebas focales SQLite/admin/HTTP en dos pasadas y go vet de tres paquetes: PASS. SQLite integral y race general diferidas.
+- 5077: ZIP acumulativo desde 5048 y documentos de continuidad.
+- PX5.3 general permanece abierto; revocación extraordinaria autorizada NO implementada. Porcentaje global conservado 82%.
+
+
+## Corte 5081 — Iteraciones 5078–5081
+
+**Hallazgo productivo:** `SQLiteReadAdminService.DisableToken` seleccionaba la rama fallback antes de comprobar `isReservedTokenID`; `InMemoryAdminService.DisableToken` tampoco rechazaba IDs que pasaron a estar reservados por actualización de configuración. Esto podía permitir revocar un token dinámico preexistente que ahora pertenecía a la configuración inmutable.
+
+**Corrección:** validación en el adaptador híbrido antes de elegir persistencia/fallback y validación bajo mutex en el servicio de memoria antes de modificar el token, campañas o auditoría. La ruta keyed ya aplicaba el fence.
+
+**Pruebas focales:** nueva regresión 3 pasadas OK, administración revocación 2 pasadas OK, SQLite revocación 1 pasada OK, `go vet` administración/SQLite/HTTP OK. No se ejecutó SQLite integral ni race general.
+
+**Estado:** cierre parcial de protección de IDs reservados; PX5.3 general abierto. Avance global histórico 82%, restante 18%. Base aplicada 5047; paquete acumulativo 5048–5081.
+
+
+## Corte 5085 — identidad de destino en revocación (5082–5085)
+La validación de actor de auditoría queda centralizada en domain. Se incorpora validación de ID para evitar caracteres de control ASCII/Unicode, formato invisible y separadores Unicode en el objetivo de auditoría y en el hash durable. Se conserva el espacio de identificadores internacionales y los espacios internos visibles. Cuatro fronteras de revocación quedan alineadas: fallback, adaptador SQLite, escritor SQLite directo y escritor keyed.
+Pruebas: domain/admin/sqlite focal 3 pasadas PASS; HTTP focal 2 pasadas PASS; go vet domain/admin/sqlite/httpapi PASS. SQLite integral y race general NO ejecutadas. PX5.3 general ABIERTO; no hay autorización extraordinaria. Global histórico 82%, restante 18%. Base aplicada 5047; ZIP acumulativo 5048–5085.
+
+
+## Corte 5089 — iteraciones 5086–5089 (base aplicada 5047)
+- 5086: se centraliza en `domain.ValidTokenDisableReplayKey5086` la política de clave opaca de revocación (1–128 bytes ASCII imprimibles, sin coma); administración y escritor SQLite delegan al mismo contrato, sin normalización que pueda colisionar solicitudes.
+- 5087: regresión SQLite directa: claves inválidas no deshabilitan token, no generan auditoría ni recibo; clave válida de 128 bytes acepta replay.
+- 5088: regresión de frontera administrativa: claves inválidas producen `ErrInvalidTokenDisableInput` y válidas alcanzan la comprobación de capacidad durable.
+- 5089: tres pasadas focales domain/admin/sqlite PASS, dos pasadas de HTTP y SQLite histórico PASS, go vet domain/admin/sqlite/httpapi PASS. SQLite integral y race general no ejecutadas por acuerdo.
+- No se implementó revocación extraordinaria; PX5.3 general ABIERTO. PX5.1 permisos, PX5.4 RPC real/recuperación, PX6.1 finality/reorg, PX5.2 Wallet, PX1 aceptación, PX5.5 local y 46 E2E externos pendientes.
+- Avance histórico 82%, restante 18% (sin recalcular). NO APLICAR todavía. Próxima iteración 5090. Paquete acumulativo 5048–5089.
+
+
+## Corte 5097 — iteraciones 5094–5097 (base aplicada 5047)
+- 5094: se centraliza en `tokenDisableAuthorityEvidence5094` la consulta SQL transaccional de autoridad que comparten la revocación ordinaria y la validación de replay durable; se evita divergencia de políticas entre ambos caminos. Primera compilación detectó comparación bool/int, corregida antes de pruebas.
+- 5095: nueva regresión que observa la evidencia compartida antes y después de incorporar y retirar una razón de verificación on-chain.
+- 5096: tres pasadas de la selección focal SQLite (incluye replay, campañas owner, precedencia y matriz), pruebas focales admin y HTTP aprobadas; go vet de sqlite/admin/httpapi aprobado.
+- 5097: auditoría y empaquetado incremental acumulativo desde 5048; verificación de CRC y lista de archivos.
+- No se ejecutaron SQLite integral ni race general, diferidas al usuario.
+- PX5.3 general ABIERTO: falta política explícita y segura de revocación extraordinaria, matriz de paridad exhaustiva SQLite/fallback/HTTP. PX5.1 permisos HTTP; PX5.4 RPC real/durabilidad/recuperación multiproceso; PX6.1 finality/reorg; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E externos.
+- Avance histórico estimado 82%, restante 18% (no recalculado). No aplicar todavía; siguiente iteración 5098.
+
+
+## Corte 5100 — iteraciones 5098–5100 (base aplicada 5047)
+- 5098: cambio productivo transversal: constantes y predicado de autoridad de registro verificado centralizados en `internal/domain/token_disable_authority_iter5098.go`. El fallback utiliza `TokenDisableHasVerifiedAuthority`; SQLite parametriza su consulta transaccional con los mismos valores de estado y razones. No se modifican las reglas de autoridad, solo se elimina su duplicacion entre capas.
+- 5099: regresion nueva `TestTokenDisable5098VerifiedAuthorityPolicy` para aprobaciones verificadas owner/role y estados no aprobados, importaciones legacy y razones no canonicas. Dos pasadas focales de domain/sqlite/admin/httpapi: PASS; `go vet` de las cuatro capas: PASS.
+- 5100: auditoria y empaquetado acumulativo con todos los archivos desde 5048. SQLite integral y race general NO ejecutadas, diferidas al usuario.
+- Hito parcial: politica de motivos de autoridad verificada compartida entre SQLite y fallback. PX5.3 general ABIERTO: falta revocacion extraordinaria con autorizacion explicita y certificacion transversal completa. PX5.1 permisos HTTP; PX5.4 RPC real/durabilidad; PX6.1 finality/reorg; PX5.2 Wallet; PX1 aceptacion; PX5.5 local; 46 E2E externos.
+- Avance global historico 82%, restante 18% (estimacion sin recalcular). NO APLICAR todavia. Proxima iteracion 5101.
+
+
+## Corte 5104 — iteraciones 5101–5104 (base aplicada 5047)
+- 5101: correccion funcional SQLite `disable_monotonic_iter4506.go`: el timestamp de revocacion considera TODOS los dependientes, incluso campanas ya deshabilitadas con version futura. Antes, una revocacion keyed recien emitida podia fallar inmediatamente en su primera repeticion durable porque el replay valida versiones de todos los dependientes. Regresion `token_disable_prior_disabled_version_iter5101_test.go` keyed/unkeyed.
+- 5102: paridad de fallback `admin.go`: el calculo monotono considera campanas dependientes deshabilitadas, sin mutarlas ni inflar el contador de cascada. Regresion `token_disable_prior_disabled_version_iter5102_test.go` valida version, aislamiento y auditoria.
+- 5103: tres pasadas de regresiones focales de admin/sqlite; dos pasadas de seleccion extendida de DisableToken en admin/sqlite y `go vet` admin/sqlite/httpapi: PASS. No SQLite integral ni race general.
+- 5104: auditoria y empaquetado acumulativo con TODOS los archivos modificados desde 5048 y los tres documentos de continuidad del corte actual.
+- Hito parcial: coherencia monotona de revocacion con dependientes previamente deshabilitados y versiones futuras, SQLite/fallback/keyed/unkeyed. PX5.3 general ABIERTO: falta revocacion extraordinaria con autorizacion independiente y certificacion transversal completa. PX5.1 permisos HTTP; PX5.4 RPC real/durabilidad; PX6.1 finality/reorg; PX5.2 Wallet; PX1 aceptacion; PX5.5 local; 46 E2E externos.
+- Avance global estimado historico 82%, restante 18% (sin recalcular). NO APLICAR todavia. Proxima iteracion 5105.
+
+
+## Corte 5112 — iteraciones 5109–5112 (base aplicada 5047)
+- 5109: preflight de cronología para revocación fallback antes de cascada y audit, incluyendo campañas deshabilitadas; compatibilidad con fixtures legacy de timestamps cero.
+- 5110: test de rechazo atómico de cronología corrupta en token/campaña activa/deshabilitada, sin auditoría.
+- 5111: 3 pasadas focales PASS, 2 pasadas ampliadas PASS, go vet admin/httpapi/sqlite PASS. Exploración de suite admin completa: falla histórica TestFallback4864VersionMonotonicAcrossMutations por expectativa de doble revocación vs ErrNotFound. No declarar suite admin integral PASS.
+- 5112: ZIP acumulativo 5048–5112, 3 documentos de corte, auditoría. No ejecutar SQLite integral ni race general.
+- PX5.3 sigue abierto; falta revocación extraordinaria autorizada y paridad completa. Otros hitos: PX5.1 HTTP permisos, PX5.4 RPC real/durabilidad, PX6.1 finality/reorg, PX5.2 Flutter, PX1 aceptación, PX5.5 local, 46 E2E externos. 82% global, 18% pendiente, no aplicar todavía.
+
+
+## Corte 5114 — iteraciones 5113–5114 (base aplicada 5047)
+- 5113: reconciliada prueba histórica de segunda revocación fallback con contrato actual SQLite/admin. Una revocación ya aplicada retorna ErrNotFound sin alterar versión ni auditoría; prueba actualizada, sin cambio productivo.
+- 5114: 3 pasadas focales PASS y paquete admin completo PASS (3.810s). No se ejecutan SQLite integral ni race general.
+- PX5.3 continúa abierto por falta de operación extraordinaria autorizada y paridad completa; restantes PX5.1, PX5.4, PX6.1, PX5.2, PX1, PX5.5 y 46 E2E externos pendientes. Avance histórico 82%, 18% restante; no aplicar aún.
+
+
+## Corte 5116 — iteraciones 5115–5116 (base 5047)
+- 5115: middleware de roles rechaza Authorization duplicado/coalescido, aun con token válido; pruebas de 3 roles, tres pasadas focales PASS.
+- 5116: admin completo PASS, go vet admin/httpapi PASS, HTTP focal PASS. Selección ampliada HTTP FALLA en dos tests históricos: TestAdmin4443CampaignActivationBlockedByRevokedToken y TestAdmin4372VerifiedActivationReplayAfterAdministrativeDisable por expectativas incompatibles con prohibición de revocación ordinaria sobre autoridad verificada. No se alteró esa protección; pendientes de reconciliación.
+- SQLite integral y race general NO ejecutadas. PX5.3 y PX5.1 abiertos; avance global histórico 82%, restante 18%; no aplicar aún.
+
+
+## Corte 5131 — iteraciones 5128–5131 (base aplicada 5047)
+- 5128: permiso de lectura admin para operador/lector pasa de prefijo genérico a inventario explícito de endpoints y recursos dinámicos canónicos; nuevos GET desconocidos no reciben permisos automáticamente.
+- 5129: matriz de pruebas GET/HEAD por rol para rutas estáticas/dinámicas y rutas no autorizadas.
+- 5130: regresiones de middleware y 3 pasadas focales PASS; dos pasadas completas de admin y httpapi PASS; go vet admin/httpapi PASS.
+- 5131: ZIP acumulativo y 3 documentos de continuidad. SQLite integral/race general diferidas.
+- Hito parcial PX5.1: inventario de permisos de lectura explícito. PX5.1 general sigue abierto por matriz integral y proxies reales. PX5.3 extraordinaria, PX5.4 RPC real, PX6.1 reorg/finality, PX5.2 Flutter, PX1 aceptación, PX5.5 integral local y 46 E2E externos pendientes. 82% global histórico; 18% restante; no aplicar todavía.
+
+
+## Corte 5135 — iteraciones 5132–5135 (base aplicada 5047)
+- 5132: la comprobación de request-target canónico se aplica también a RoleAdmin en RoleAuthMiddleware, eliminando diferencias de normalización entre proxy y autorización para cualquier rol. Regresión de rutas codificadas.
+- 5133: rechazo de segmentos punto, separadores duplicados y backslash en la validación canónica compartida; la primera pasada descubrió que el middleware legacy TokenAuthMiddleware también usa el helper y no exige el prefijo /api/v1/admin/. Se corrigió esa incompatibilidad antes de la validación final.
+- 5134: paquetes completos de admin y httpapi con dos pasadas consecutivas PASS; go vet admin/httpapi PASS. No SQLite integral ni race general.
+- 5135: ZIP acumulativo desde 5048, auditoría y tres documentos de continuidad.
+- Hito parcial PX5.1: normalización canónica del request-target para todas las credenciales de roles. PX5.1 general sigue abierto por matriz exhaustiva y validación con proxies reales. PX5.3 extraordinaria, PX5.4 RPC real/durabilidad, PX6.1 finality/reorg, PX5.2 Flutter, PX1 aceptación, PX5.5 local y 46 E2E externos pendientes. Avance global histórico 82%, restante 18%; no aplicar todavía.
+
+## Corte 5148 — PX5.4/PX6.1 (iteraciones 5145–5148)
+- 5145: comprobación final de recibo en InspectPersistedPayout, después de la barrera de cabecera/identidad RPC; compara identidad y digest completo; ante desaparición, error o mutación falla cerrado y no resuelve el pago.
+- 5146: prueba adversarial TestPersisted5145FinalReceiptFence para estado estable, recibo desaparecido, cambio de metadatos y cambio de bloque; ajuste de contadores de consultas en dos regresiones históricas.
+- 5147: go test ./cmd/scavium-faucet/internal/chain -count=3 PASS; selección focal SQLite TestSendingRPC|TestSendingRecovery|TestReconciliation -count=2 PASS; go vet chain/sqlite PASS. No SQLite integral ni race general.
+- 5148: auditoría y empaquetado acumulativo 5048–5148 con base aplicada 5047.
+- Hito parcial: comprobación de evidencia de recibo después de última cabecera para recuperación durable. PX5.4 y PX6.1 siguen abiertos: faltan RPC real, recuperación multiproceso y finality/reorg E2E.
+- Avance histórico estimado 82% global, 18% pendiente. No recomendar aplicar todavía.
+
+
+## Corte 5156 — iteraciones 5153–5156
+Nueva cobertura de integración multiproceso `reconciliation_diagnostic_multiprocess_iter5153_test.go`: reapertura SQLite desde cuatro procesos independientes, estabilidad de journal, ausencia de mutaciones, y fallos conservadores ante RPC indisponible o chain ID incorrecto. Prueba focal nueva -count=3 PASS, selección SQLite -count=2 PASS, chain/worker completos PASS, go vet SQLite PASS. No se alteró código productivo, ni se ejecutaron SQLite integral/race general. Hitos PX5.4/PX6.1 generales siguen abiertos. Avance histórico 82%.
+
+
+## Corte 5160 — iteraciones 5157–5160
+- 5157: prueba de resolución fenced en un proceso independiente, usando RPC canónico y base SQLite persistente.
+- 5158: prueba de handoff real entre tres procesos: red equivocada no resuelve, red correcta confirma, tercer proceso comprueba idempotencia. Se comprueban status, journal, observaciones y ausencia de retransmisiones.
+- 5159: tres pasadas de selección focal SQLite (nuevas pruebas, lote fenced histórico, recuperación cross-handle, diagnósticos multiproceso) PASS; go vet SQLite PASS.
+- 5160: auditoría y entrega acumulativa con archivos de corte correctos.
+- Código productivo: sin cambios en este corte; la ampliación es cobertura de integración multiproceso de resolución durable. No se ejecutó SQLite integral ni race general.
+- No se declara cerrado PX5.4/PX6.1: falta RPC real, concurrencia de escritores, recuperación operativa tras reinicio y E2E finality/reorg.
+- Estado global histórico: 82% implementado, 18% pendiente. Base aplicada 5047, siguiente iteración 5161. No aplicar todavía.
+
+
+## Corte 5164 — iteraciones 5161–5164
+- 5161–5162: prueba nueva `reconciliation_competing_process_iter5161_test.go`, cuatro operadores en procesos independientes compiten por un pago firmado; tras finalizar, se exige estado confirmado, journal resuelto, exactamente una observación durable y cero retransmisiones.
+- 5163: pruebas nuevas -count=3 PASS; selección focal SQLite -count=2 PASS; paquetes chain y worker completos PASS; go vet SQLite PASS. No SQLite integral ni race general.
+- 5164: ZIP acumulativo con documentos de continuidad. No hay modificación productiva en este corte; la cobertura de competencia no certifica RPC real ni E2E finality. PX5.4 y PX6.1 generales abiertos. Base aplicada 5047; 82% estimado, 18% pendiente. No aplicar todavía.
+
+## Corte 5166 - concurrencia multiproceso con RPC de red mixta
+Prueba TestRecovery5165MixedNetworkOperatorsSingleResolution: un operador con ChainID invalido debe rechazar; tres validos compiten con fence y dejan una unica observacion durable. Tres pasadas focales PASS; chain y worker PASS; go vet sqlite PASS. Solo pruebas; no cierre general ni ejecucion SQLite integral/race.
+
+
+## Corte 5171 - crash/recovery multiproceso y regresion de operador sin trabajo
+- Iter5167: proceso hijo adquiere lease SQLite y termina sin liberar, reproduciendo caida abrupta.
+- Iter5168: sucesor no puede tomar lease vigente; tras expiracion adquiere generacion superior y el token anterior no puede liberar el nuevo lease.
+- Iter5169: el sucesor ejecuta reconciliacion durable del pago confirmado, sin broadcast.
+- Iter5170: un tercer proceso confirma idempotencia durable; se corrige prueba 5165 que confundia ausencia de trabajo con resolucion por red incorrecta.
+- Iter5171: pruebas focales 4 pasadas PASS; go vet sqlite PASS; entrega acumulativa. No hay cambio productivo.
+- Suites integrales SQLite y race general diferidas por acuerdo. PX5.4 y PX6.1 abiertos; avance estimado 82%.
+
+
+## Corte 5175 — iteraciones 5172–5175 (2026-11-30)
+
+- Iter5172: prueba real en subproceso de escritura SQLite no confirmada seguida de terminación abrupta (`os.Exit`), sin `COMMIT`/`ROLLBACK` ni cierre normal.
+- Iter5173: reapertura desde proceso independiente, verificación de rollback durable y reconciliación RPC canónica de la transacción firmada, sin retransmisión y con una sola observación.
+- Iter5174: pruebas focales multiproceso y regresiones, 3 pasadas PASS; paquetes completos `chain` y `worker` PASS; `go vet` SQLite PASS.
+- Iter5175: auditoría de archivos acumulados, continuidad y empaquetado.
+- Alcance: nueva cobertura de integración; sin cambios de código productivo ni cierre de PX5.4. No se ejecutaron SQLite integral ni race general.
+- Base aplicada: 5047. Incremental acumulativo: 5048–5175. Próxima iteración: 5176.
+- Pendientes: PX5.4 RPC real/contención escritores/recuperación operativa; PX6.1 finality y reorg E2E; PX5.3 revocación extraordinaria autorizada y paridad; PX5.1 matriz permisos/proxies; PX5.2 Flutter; PX1 aceptación/snapshots; PX5.5 SQLite integral y race local; 46 E2E externos. Avance estimado 82%, restante 18%.
+
+
+## Corte 5178 — 5176–5178 (2026-11-30)
+
+- Iter5176: reconciliador RPC legado exige `ReceiptStatusSuccessful` y `ReceiptEvidenceHash` no vacío antes de considerar terminal una observación; vuelve a exigir estado exitoso en la reinspección previa al commit. La API histórica directa `ResolveConfirmedSignedAttempt` conserva su contrato por compatibilidad y NO se declara unificada.
+- Iter5177: pruebas focales `TestWorker3215AmbiguousHTTPRPCReconcileAfterRestart`, `TestReconcileSignedAttempts*` y `TestReconcileRejectsRPCWithoutCanonicalHeaders88`, `-count=3` PASS; `go vet` SQLite PASS. Selección ampliada `Test(Reconcile|Worker3215|Worker3268|Recovery|ResolveConfirmed)` excedió timeout, NO se declara PASS. No SQLite integral ni race general.
+- Iter5178: corte acumulativo, auditoría y continuidad. No se cierra PX5.4 ni PX6.1; falta validación amplia, RPC real y reconciliación de contratos históricos. Base aplicada 5047.
+
+
+## Corte 5183 — 5179–5183 (2026-11-30)
+
+- Iter5179: se detecta y corrige una discrepancia productiva entre preflight del lote de reconciliación y resolución durable: evidencia terminal con bloque cero/fuera de rango, gas inferior al mínimo EVM/fuera de rango o confirmaciones fuera del entero SQLite era rechazada tardíamente, con posibilidad de lote parcialmente confirmado. Ahora el preflight rechaza el lote completo antes del primer commit. No se altera el tratamiento conservador de recibos no finales.
+- Iter5180: prueba adversarial `reconciliation_terminal_numeric_iter5179_test.go` cubre seis clases de evidencia numérica inválida y ambos órdenes del lote; se verifica caso válido y recibo no final.
+- Iter5181: reconciliación de fixtures históricos de preflight/consistencia que omitían número de bloque y gas pese a representar recibos terminales. Pruebas focales 3 pasadas PASS.
+- Iter5182: selección SQLite `Test(Reconciliation|ResolveConfirmedSignedAttempt)` 2 pasadas PASS, `go vet` SQLite PASS. No SQLite integral ni race general.
+- Iter5183: ZIP acumulativo desde 5048, base aplicada 5047, auditoría y tres documentos de continuidad. Hito parcial de integridad precommit cerrado, PX5.4/PX6.1 generales siguen abiertos. Progreso estimado 82%, restante 18%; no aplicar todavía.
+
+
+### Corte 5187 — segunda evidencia RPC
+- Iter5184: validación productiva de la segunda inspección terminal, confirmaciones, bloque, gas, huella y estado, antes del commit de reconciliación.
+- Iter5185: nueve pruebas adversariales y tres pasadas focales PASS.
+- Iter5186: regresiones de reconciliación SQLite PASS, `go vet` PASS, paquetes chain/worker PASS.
+- Iter5187: auditoría y entrega acumulativa; SQLite integral y race general diferidas al usuario.
+- Riesgos abiertos: pruebas RPC reales, contención de escritores, recuperación operativa E2E, finality/reorg, autorización extraordinaria, Flutter y aceptación.
+
+
+## Corte 5189 — PX5.4: preflight de errores RPC del lote (5188–5189)
+
+- Iter5188: `validateReconciliationReports2620` rechaza cualquier `report.Err` antes de que `ReconcileConfirmedSignedTransactions` ejecute la primera resolución SQLite. Anteriormente un error en un reporte posterior podía aparecer tras confirmar un reporte previo. Se preserva la semántica de recibos pendientes sin error.
+- Regresión nueva: `reconciliation_initial_error_preflight_iter5188_test.go`, orden válido/error y error/válido, `errors.Is` y pendiente legítimo.
+- Validación: tres pasadas de preflight (`TestReconciliation(5188|5179|2620|2621)`), selección focal SQLite de reconciliación/recuperación/resolución PASS, `go vet` SQLite PASS. No se ejecutó SQLite integral ni race general.
+- Riesgo residual: otros errores surgidos en reinspecciones posteriores pueden producir una pasada parcialmente confirmada; el flujo no es una transacción global multi-claim. Faltan RPC real, finality/reorg E2E y certificación operativa.
+- Progreso global conservado 82%, pendiente 18%; PX5.4 no cerrado.
+
+
+## Corte 5191 — iteraciones 5190–5191 (2026-12-01)
+
+- 5190: `signed_reconciliation_orchestrator_iter84.go` rechaza en prevalidación el recibo EVM fallido (`ReceiptStatusFailed`) sin `Reverted`, antes de resolver cualquier pago del lote. Un recibo realmente revertido permanece pendiente, sin retransmisión.
+- 5190: nueva regresión `reconciliation_failed_receipt_iter5190_test.go` cubre órdenes [válido, contradictorio] y [contradictorio, válido] y el caso revertido legítimo.
+- 5191: tres pasadas de regresiones focales 5190/5188/5179/2622 PASS; selección `Test(Reconciliation|ResolveConfirmedSignedAttempt)` PASS; `go vet` SQLite PASS; paquetes completos chain y worker PASS.
+- No se ejecutaron SQLite integral ni race general, por acuerdo con el usuario.
+- Base aplicada: 5047. Incremental acumulativo: 5048–5191.
+- PX5.4 y PX6.1 continúan abiertos: faltan RPC real, reinspección bajo fallos, recuperación operativa y E2E finality/reorg.
+- Otros pendientes: PX5.3 revocación extraordinaria autorizada y paridad; PX5.1 matriz/proxies; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E externos.
+- Estimación global conservada: 82% realizado / 18% pendiente. No recomendar aplicar todavía.
+
+
+## Corte 5194 — iteraciones 5192–5194 (2026-12-01)
+
+- Iter5192: barrera transversal de reinspección RPC de todos los intentos inicialmente elegibles ANTES del primer commit SQLite; mantiene segunda reinspección inmediatamente anterior a cada resolución. Pendientes y revertidos conservan semántica.
+- Iter5193: regresión adversarial `reconciliation_precommit_barrier_iter5192_test.go`: error RPC en cuarta observación (primera de barrera), cero commits, intento durable recuperable y recuperación posterior sin rebroadcast; ajuste de expectativas de lecturas de `signed_reconciliation_receipt_drift_iter723_test.go` a tres fases de evidencia.
+- Iter5194: pruebas focales adversariales tres pasadas PASS; selección de reconciliación/resolución SQLite dos pasadas PASS; chain y worker PASS; go vet SQLite PASS. No SQLite integral ni race general (usuario ejecutará localmente).
+- Riesgo residual: esta barrera NO proporciona atomicidad de lote. Reorgs o fallos durante la reinspección inmediata posterior todavía pueden producir resoluciones parciales. RPC real, recuperación E2E y contratos PX5.4/PX6.1 abiertos.
+- Base aplicada 5047, ZIP acumulativo 5048–5194, progreso conservador 82% realizado / 18% pendiente. No recomendar aplicar todavía.
+
+
+## Corte 5198 — iteraciones 5195–5198 (2026-12-01)
+
+- Iter5195: regresión adversarial `reconciliation_batch_barrier_iter5195_test.go` verifica fallos RPC en barrera y reinspección inmediata, preservación del journal y recuperación posterior sin rebroadcast.
+- Iter5196: cambio PRODUCTIVO en `signed_reconciliation_orchestrator_iter84.go`: preflight de reconciliación utiliza un snapshot congelado del journal, validado globalmente una sola vez; cada candidato se inspecciona contra ese snapshot. Evita recargar y validar todo el journal para cada candidato (coste cuadrático en cantidad de intentos).
+- Iter5197: se conserva la reinspección independiente con recarga íntegra del journal inmediatamente antes de cada commit; la optimización no convierte el lote en transacción global ni relaja las comprobaciones ante cambios posteriores a la barrera. Pruebas `TestReconciliation` dos pasadas PASS; `Test(Reconciliation|ResolveConfirmedSignedAttempt)` dos pasadas PASS; `go vet` SQLite PASS.
+- Iter5198: empaquetado acumulativo y auditoría de nombres/rutas/CRC. Sin SQLite integral ni race general, según acuerdo.
+- Pendientes de cierre: PX5.4 RPC real, concurrencia operativa, recuperación y cambios de journal durante lote; PX6.1 finality/reorg E2E; PX5.3 revocación extraordinaria autorizada; PX5.1 matriz/proxies; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E externos.
+- Base aplicada 5047, incremental 5048–5198; avance global conservado 82%, pendiente 18%. No recomendar aplicar todavía.
+
+## Corte 5201 — iteraciones 5199–5201 (2026-12-01)
+
+- Iter5199: refactor PRODUCTIVO de `signed_reconciliation_orchestrator_iter84.go`: nueva `validatedReconciliationJournal5199` unifica la lectura, cancelación, límite de 128 KiB, copia de bytes firmados y validación de envelopes tanto para barrera de lote como para reinspección final. Se conserva lectura fresca y RPC independiente antes de cada commit.
+- Iter5200: `Test(Reconciliation|ResolveConfirmedSignedAttempt)` tres pasadas PASS; `go vet` SQLite PASS; pruebas focales `chain` PASS. `worker` no contenía tests que coincidieran con el filtro aplicado. No se ejecutaron SQLite integral ni race general.
+- Iter5201: auditoría y empaquetado acumulativo, CRC y nombres de documentos de continuidad. No se declara cerrado PX5.4/PX6.1: falta RPC real, concurrencia operativa y E2E finality/reorg.
+- Otros pendientes: PX5.3 revocación extraordinaria autorizada y paridad; PX5.1 matriz/proxies; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E externos.
+- Base aplicada 5047, incremental 5048–5201; estimación global 82% realizado / 18% pendiente. No recomendar aplicar todavía.
+
+
+### Corte 5204 — iteraciones 5202–5204
+- Producción: `signed_attempt_listing_iter81.go` rechaza identificadores de claim no canónicos y sobres firmados de más de 128 KiB, tanto en el listado durable como en la validación directa. Se mantiene la precedencia de los errores históricos de cronología.
+- Regresión: `signed_journal_bounds_iter5202_test.go` cubre tamaño excesivo, control, espacio Unicode y formato invisible.
+- Pruebas focales SQLite `Test(SignedJournal5202|Reconciliation|SignedAttempt|ListUnresolved)` count=2 PASS; `go vet` SQLite PASS. SQLite integral y race general diferidas.
+- PX5.4/PX6.1 abiertos; 82% estimado global, 18% pendiente. Base aplicada 5047; incremental acumulativo 5048-5204.
+
+## Corte 5207 — iteraciones 5205–5207 (2026-12-01)
+
+- Iter5205: cambio PRODUCTIVO en `reconciliation_batch_fenced_iter321.go`: el lote fenced ahora obtiene y persiste todas las observaciones RPC de los candidatos antes de iniciar la primera transición terminal. La segunda fase utiliza las observaciones registradas y conserva la reinspección canónica independiente y el commit SQLite con fencing por claim. Un fallo de la prevalidación no confirma pagos. No habilita retransmisión ni liberación de nonce.
+- Iter5206: validación focal `Test(FencedBatch|ReconciliationBatch)` PASS; selección `Test(Reconciliation|Fenced|RecoveryBatch)` PASS; selección `Test(Reconciliation|Fenced|RecoveryBatch|ResolveConfirmed)` dos pasadas PASS; `go vet` SQLite PASS. Los tests de multi-claim documentan que el índice durable limita actualmente el journal a un intento sin resolver; no se declara cobertura real de dos confirmaciones simultáneas.
+- Iter5207: auditoría y empaquetado acumulativo, verificación CRC, rutas y tres documentos de continuidad. SQLite integral y race general diferidas.
+- Base aplicada 5047, incremental 5048–5207; PX5.4 y PX6.1 abiertos: falta RPC real, concurrencia operativa, escenarios EVM finality/reorg. Pendientes adicionales PX5.3, PX5.1, PX5.2, PX1, PX5.5 y 46 E2E externos. Avance global estimado 82%, pendiente 18%. No recomendar aplicar todavía. Próxima iteración 5208.
+
+## Corte 5207 — iteraciones 5205–5207 (2026-12-01)
+
+- Iter5205: cambio PRODUCTIVO en `reconciliation_batch_fenced_iter321.go`: el lote fenced ahora obtiene y persiste todas las observaciones RPC de los candidatos antes de iniciar la primera transición terminal. La segunda fase utiliza las observaciones registradas y conserva la reinspección canónica independiente y el commit SQLite con fencing por claim. Un fallo de la prevalidación no confirma pagos. No habilita retransmisión ni liberación de nonce.
+- Iter5206: validación focal `Test(FencedBatch|ReconciliationBatch)` PASS; selección `Test(Reconciliation|Fenced|RecoveryBatch)` PASS; selección `Test(Reconciliation|Fenced|RecoveryBatch|ResolveConfirmed)` dos pasadas PASS; `go vet` SQLite PASS. Los tests de multi-claim documentan que el índice durable limita actualmente el journal a un intento sin resolver; no se declara cobertura real de dos confirmaciones simultáneas.
+- Iter5207: auditoría y empaquetado acumulativo, verificación CRC, rutas y tres documentos de continuidad. SQLite integral y race general diferidas.
+- Base aplicada 5047, incremental 5048–5207; PX5.4 y PX6.1 abiertos: falta RPC real, concurrencia operativa, escenarios EVM finality/reorg. Pendientes adicionales PX5.3, PX5.1, PX5.2, PX1, PX5.5 y 46 E2E externos. Avance global estimado 82%, pendiente 18%. No recomendar aplicar todavía. Próxima iteración 5208.
+
+## Corte 5210 — iteraciones 5208–5210 (2026-12-01)
+
+- Iter5208: cambio PRODUCTIVO `reconciliation_batch_fenced_iter321.go`: `validateFencedBatchTerminalPreflight5208` rechaza antes del primer commit recibos terminales con gas intrínseco insuficiente, confirmaciones fuera del rango SQLite, fingerprint ausente o fallo EVM no clasificado como revertido. Pendientes e inmaduros/revertidos legítimos permanecen sin resolver. Se preserva reinspección canónica fresca y fencing SQLite por cada resolución.
+- Iter5209: regresión adversarial `reconciliation_terminal_preflight_iter5208_test.go` cubre evidencia válida, cuatro casos inválidos, pendiente y revertido; pruebas focales `Test(FencedBatchTerminalPreflight5208|FencedBatch321|FencedBatchSingleObservation322)` dos pasadas PASS; selección `Test(Fenced|Reconciliation|ResolveConfirmedSignedAttempt)` PASS; `go vet` SQLite PASS.
+- Iter5210: actualización de auditoría, continuidad y ZIP acumulativo con verificación CRC. No se ejecutaron SQLite integral ni race general.
+- Base aplicada 5047, incremental 5048–5210. PX5.4/PX6.1 continúan abiertos: RPC real, concurrencia operativa, finality/reorg E2E; PX5.3, PX5.1, PX5.2, PX1, PX5.5 y 46 E2E externos pendientes. Avance global estimado 82%, pendiente 18%. No recomendar aplicar todavía. Próxima iteración 5211.
+
+## Corte 5213 — iteraciones 5211–5213 (2026-12-01)
+
+- Iter5211: cambio productivo en reconciliation_confirmed_rpc_iter313.go: la segunda inspección canónica RPC rechaza profundidad de confirmaciones mayor que math.MaxInt64 antes de la resolución durable; la identidad del recibo no basta para autorizar un valor numérico que SQLite no puede representar.
+- Iter5212: el mismo límite se aplica a la observación registrada inicial en el resolvedor fenced directo; evita que las rutas de observación y reinspección acepten dominios numéricos distintos. Selección focal Test(Reconciliation|ResolveConfirmedSignedAttempt) tres pasadas PASS; go vet SQLite PASS. No se ejecutaron SQLite integral ni race general. No se añadió prueba adversarial específica para este límite, por lo que la cobertura es parcial.
+- Iter5213: auditoría y continuidad acumulativa, empaquetado CRC. Base aplicada 5047, incremental 5048–5213. No recomendar aplicar todavía. PX5.4 y PX6.1 abiertos; avance estimado 82%, pendiente 18%. Próxima iteración 5214.
+
+
+## Corte 5216 — iteraciones 5214–5216 (2026-12-01)
+
+- Productivo: validación compartida de observaciones RPC rechaza confirmaciones > math.MaxInt64 también para recibos inmaduros/revertidos, antes de persistir evidencia; evita divergencia entre ingestión y resolución SQLite.
+- Regresión adversarial nueva para tres estados; dos pasadas de reconciliación/fenced PASS; go vet SQLite PASS.
+- No SQLite integral ni race general. Base 5047, acumulativo 5048–5216; 82%/18% estimado. PX5.4/PX6.1 abiertos, sin hito general cerrado.
+
+
+## Corte 5217 — Barrera canónica de lote fenced (2026-12-01)
+
+- PRODUCTIVO: en `reconciliation_batch_fenced_iter321.go` se agregó preflight canónico de solo lectura para cada candidato terminal antes de la primera resolución durable; detecta RPC fallido, reorg y divergencia de recibo ya observable, comprueba lease y journal y no escribe observaciones adicionales.
+- Se preservan la observación persistida original y la reinspección final fenced por intento; no es una transacción global ni previene fallas posteriores a la barrera.
+- Verificación focal: `Test.*(Fenced|ReconciliationBatch)` PASS; `Test(Reconciliation|ResolveConfirmed|Fenced)` dos pasadas PASS; `go vet` SQLite PASS. No se ejecutó SQLite integral ni race general. Falta regresión adversarial exclusiva de esta barrera y E2E RPC real.
+- Estado: PX5.4/PX6.1 abiertos; global 82% estimado, 18% pendiente; base 5047, incremental 5048-5217. No aplicar todavía.
+
+
+### Corte 5218 — journal post-RPC preflight
+- Productivo: reconciliacion fenced vuelve a comprobar el inventario durable despues de registrar cada observacion RPC, antes de conservarla como candidata a commit. Protege contra cambios concurrentes durante la llamada externa; no sustituye la barrera canonica ni el fencing transaccional.
+- Validacion focal: `go test ./cmd/scavium-faucet/internal/store/sqlite -run Test(Fenced|Reconciliation|ResolveConfirmedSignedAttempt) -count=1` PASS; repeticion `-count=2` PASS; `go vet ./cmd/scavium-faucet/internal/store/sqlite` PASS.
+- Diagnostico separado: `TestCampaign1183AuthorizedClaimSignedJournalReconciliation` falla con `token disable authority conflict` porque la prueba historica pretende deshabilitar normalmente un token verificado; no atribuirlo a la reconciliacion ni relajar la autorizacion.
+- Pendiente: escenario adversarial especifico de mutacion concurrente durante la observacion RPC, RPC real, recuperacion multiproceso y reorg EVM. Suites SQLite integral/race diferidas.
+- Estado global estimado: 82% completo, 18% pendiente. No recomendar aplicar aun.
+
+
+## Corte 5222 (iteraciones 5219-5222)
+
+Base efectivamente aplicada: 5047. Incremental acumulativo: 5048-5222.
+
+Cambios productivos: reconciliación fenced rechaza profundidades de confirmación fuera del rango SQLite también en evidencia pendiente, inmadura o revertida; rechaza estados de recibo EVM desconocidos y clasificaciones terminales sin recibo. No se relajan las comprobaciones de lease, journal ni RPC canónico previas a cada commit.
+
+Pruebas: TestFencedBatch(TerminalPreflight5208|NonterminalEvidenceRange5221), 3 pasadas PASS; selección Test(Reconciliation|Fenced|ResolveConfirmedSignedAttempt|Batch), 1+2 pasadas PASS; go vet SQLite PASS. SQLite integral y race general diferidas por acuerdo. No se ejecutó RPC real ni E2E general.
+
+Estado: hito parcial de coherencia de evidencia RPC cerrado; PX5.4 y PX6.1 siguen abiertos. Global estimado 82% completo, 18% pendiente (sin cambio). X.5 no recalculado: falta ponderación verificable de subhitos.
+
+Pendientes: PX5.4 recuperación multiproceso y RPC real, concurrencia y journal; PX6.1 finality y reorg EVM; PX5.3 revocación extraordinaria autorizada y paridad; PX5.1 permisos/proxies; PX5.2 Flutter Wallet; PX1 aceptación/snapshots; PX5.5 SQLite integral/race local; 46 E2E externos históricos.
+
+Próxima tarea: diseñar y verificar recuperación fenced con cambios concurrentes del journal y RPC real, sin permitir rebroadcast ni relajar el fencing. No recomendar aplicar todavía.
+
+## Corte 5225 (iteraciones 5223-5225; 2026-12-01)
+
+Base aplicada: 5047. Acumulativo 5048-5225.
+
+- Iter5223: se probó rechazar todo metadato minado sin recibo, pero la selección de regresión encontró dos contratos históricos que aceptan esas combinaciones en observaciones no terminales. Se retiró ese endurecimiento; NO se considera implementado.
+- Iter5224 PRODUCTIVO: se rechaza una observación que marca `Reverted=true` mientras su recibo EVM declara éxito (`ReceiptStatus=1`). Esta contradicción antes podía ser tratada como reversión ordinaria y permitir continuar un lote. Se preserva la reversión auténtica (`ReceiptStatus=0`) y el estado pendiente.
+- Iter5224 TEST: `reconciliation_receipt_envelope_iter5223_test.go` comprueba éxito contradictoriamente revertido y estados legítimos. `go test ... -run 'Test(Fenced|Reconciliation|ResolveConfirmedSignedAttempt)' -count=2` PASS después de corregir la incompatibilidad; `go vet` SQLite PASS. Primera pasada amplia: FAIL en dos fixtures históricos por el endurecimiento descartado; la segunda pasada posterior a la corrección: PASS.
+- No se ejecutó SQLite integral, race general, RPC real ni E2E general. El caso Campaign1183 sigue pendiente de resolver sin relajar autorización de token verificado.
+- PX5.4 y PX6.1 abiertos. Global 82% estimado; X.5 no recalculado sin ponderación histórica. No aplicar todavía.
+- Próxima tarea: recuperación fenced multiproceso y cambios concurrentes del journal con RPC real; continuar PX5.3 y permisos/proxies cuando los bloqueos de PX5.4 requieran infraestructura externa.

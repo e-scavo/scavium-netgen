@@ -54,6 +54,21 @@ func (s *Store) ReconcileConfirmedSignedTransactions(ctx context.Context, client
 		summary.Unresolved = summary.Inspected
 		return summary, err
 	}
+	// Iter5192: validate every initially eligible receipt against a fresh
+	// journal snapshot and RPC read before the first durable resolution.
+	// This is an early failure barrier, not a substitute for the per-commit
+	// reinspection below: a reorg can still happen after this barrier.
+	// In particular, do not preflight pending/reverted attempts as if they
+	// were settlement candidates.
+	// Iter5196: freeze and validate the full unresolved journal only once for
+	// the batch barrier. The previous per-candidate scan was quadratic in the
+	// number of signed attempts. The later per-commit path intentionally still
+	// reloads the journal, so this optimization does not weaken stale-write
+	// detection or the post-barrier reorganization fence.
+	if err := s.preflightReinspectBatch5196(ctx, client, reports, minConfirmations); err != nil {
+		summary.Unresolved = summary.Inspected
+		return summary, err
+	}
 	for _, report := range reports {
 		if err := ctx.Err(); err != nil {
 			summary.Unresolved = summary.Inspected - summary.Resolved
@@ -63,7 +78,7 @@ func (s *Store) ReconcileConfirmedSignedTransactions(ctx context.Context, client
 			summary.Unresolved = summary.Inspected - summary.Resolved
 			return summary, fmt.Errorf("inspect signed attempt %q: %w", report.ClaimID, report.Err)
 		}
-		if !report.Inspection.ReceiptFound || !report.Inspection.Confirmed || report.Inspection.Reverted || report.Inspection.Confirmations < minConfirmations {
+		if !eligibleReconciliationReceipt5192(report.Inspection, minConfirmations) {
 			summary.Unresolved++
 			continue
 		}
@@ -79,7 +94,7 @@ func (s *Store) ReconcileConfirmedSignedTransactions(ctx context.Context, client
 		// Iter721: reinspection must preserve the full terminal receipt identity,
 		// not merely its transaction and block hashes. A changed gas usage or
 		// receipt status is inconsistent RPC evidence and must not be committed.
-		if rechecked.Hash != report.Inspection.Hash || !rechecked.ReceiptFound || !rechecked.Confirmed || rechecked.Reverted || rechecked.BlockNumber != report.Inspection.BlockNumber || rechecked.BlockHash == (common.Hash{}) || rechecked.BlockHash != report.Inspection.BlockHash || rechecked.GasUsed != report.Inspection.GasUsed || rechecked.ReceiptEvidenceHash == (common.Hash{}) || rechecked.ReceiptEvidenceHash != report.Inspection.ReceiptEvidenceHash || rechecked.ReceiptStatus != report.Inspection.ReceiptStatus || rechecked.Confirmations < minConfirmations {
+		if !validRecheckedTerminalEvidence5184(report.Inspection, rechecked, minConfirmations) {
 			summary.Unresolved = summary.Inspected - summary.Resolved
 			return summary, fmt.Errorf("signed attempt %q changed or lost confirmation before commit", report.ClaimID)
 		}
@@ -92,38 +107,97 @@ func (s *Store) ReconcileConfirmedSignedTransactions(ctx context.Context, client
 	return summary, nil
 }
 
-// reinspectSignedAttempt reloads journal metadata rather than trusting a
-// previous snapshot. It must find exactly one unresolved attempt for this claim.
-func (s *Store) reinspectSignedAttempt(ctx context.Context, client chain.ChainClient, claimID string, confirmations uint64) (chain.SignedAttemptInspection, error) {
+// preflightReinspectBatch5196 checks every eligible candidate against one
+// validated journal snapshot. It deliberately does not resolve any attempt:
+// failures anywhere in the barrier leave the complete batch unresolved.
+func (s *Store) preflightReinspectBatch5196(ctx context.Context, client chain.ChainClient, reports []chain.SignedAttemptReport, confirmations uint64) error {
+	candidates := 0
+	for _, report := range reports {
+		if eligibleReconciliationReceipt5192(report.Inspection, confirmations) {
+			candidates++
+		}
+	}
+	if candidates == 0 {
+		return ctx.Err()
+	}
+	frozen, err := s.validatedReconciliationJournal5199(ctx, "preflight")
+	if err != nil {
+		return err
+	}
+	byClaim := make(map[string]*chain.DurableAttemptRecord, len(frozen))
+	for i := range frozen {
+		if _, exists := byClaim[frozen[i].ClaimID]; exists {
+			return fmt.Errorf("preflight duplicate journal attempts for claim %q", frozen[i].ClaimID)
+		}
+		byClaim[frozen[i].ClaimID] = &frozen[i]
+	}
+	for _, report := range reports {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if !eligibleReconciliationReceipt5192(report.Inspection, confirmations) {
+			continue
+		}
+		record := byClaim[report.ClaimID]
+		if record == nil || record.Hash == (common.Hash{}) {
+			return fmt.Errorf("preflight journal attempt no longer unresolved for claim %q", report.ClaimID)
+		}
+		rechecked, err := chain.InspectJournal(ctx, singleAttemptSource89{attempt: *record}, client, confirmations)
+		if err != nil {
+			return fmt.Errorf("preflight revalidate signed attempt %q: %w", report.ClaimID, err)
+		}
+		if len(rechecked) != 1 {
+			return fmt.Errorf("preflight revalidate signed attempt %q: unexpected inspection count", report.ClaimID)
+		}
+		if rechecked[0].Err != nil {
+			return fmt.Errorf("preflight revalidate signed attempt %q: %w", report.ClaimID, rechecked[0].Err)
+		}
+		if !validRecheckedTerminalEvidence5184(report.Inspection, rechecked[0].Inspection, confirmations) {
+			return fmt.Errorf("signed attempt %q changed or lost confirmation during preflight", report.ClaimID)
+		}
+	}
+	return nil
+}
+
+// validatedReconciliationJournal5199 is the shared fail-closed journal boundary
+// for both the batch barrier and the final precommit RPC inspection. Keep the
+// size limit, cancellation checks, byte ownership, and envelope validation in
+// one place: diverging rules could let an invalid journal pass one boundary.
+// A new snapshot is loaded on every invocation; this never caches evidence
+// across a durable commit or replaces the per-commit stale-write fence.
+func (s *Store) validatedReconciliationJournal5199(ctx context.Context, stage string) ([]chain.DurableAttemptRecord, error) {
 	records, err := s.ListUnresolvedSignedAttempts(ctx)
 	if err != nil {
-		return chain.SignedAttemptInspection{}, err
+		return nil, fmt.Errorf("%s load signed journal: %w", stage, err)
 	}
-	// Iter730: reject cancellation after SQLite returns, before interpreting
-	// any returned rows. A canceled read cannot authorize a later commit.
 	if err := ctx.Err(); err != nil {
-		return chain.SignedAttemptInspection{}, err
+		return nil, err
 	}
-	// Iter724-726: revalidate the entire fresh journal snapshot before
-	// trusting a single claim. A conflicting claim/hash/nonce inserted after
-	// the first pass must not be hidden by the single-claim filter below.
 	identities := make([]chain.DurableAttemptRecord, 0, len(records))
 	for _, r := range records {
 		if err := ctx.Err(); err != nil {
-			return chain.SignedAttemptInspection{}, err
+			return nil, err
 		}
-		// Reject oversized source-owned bytes before copying them. A corrupted
-		// durable journal must fail closed without unbounded allocations.
 		if len(r.Signed) > 128*1024 {
-			return chain.SignedAttemptInspection{}, fmt.Errorf("precommit journal signed envelope too large for claim %q", r.ClaimID)
+			return nil, fmt.Errorf("%s journal signed envelope too large for claim %q", stage, r.ClaimID)
 		}
 		identities = append(identities, chain.DurableAttemptRecord{
-			ClaimID: r.ClaimID, Hash: r.Hash, Nonce: r.Nonce, Signed: append([]byte(nil), r.Signed...),
-			Sender: r.Sender, ChainID: r.ChainID,
+			ClaimID: r.ClaimID, Hash: r.Hash, Nonce: r.Nonce,
+			Signed: append([]byte(nil), r.Signed...), Sender: r.Sender, ChainID: r.ChainID,
 		})
 	}
 	if err := chain.ValidateJournalEnvelopes729(ctx, identities); err != nil {
-		return chain.SignedAttemptInspection{}, fmt.Errorf("precommit journal integrity failure: %w", err)
+		return nil, fmt.Errorf("%s journal integrity failure: %w", stage, err)
+	}
+	return identities, nil
+}
+
+// reinspectSignedAttempt reloads journal metadata rather than trusting a
+// previous snapshot. It must find exactly one unresolved attempt for this claim.
+func (s *Store) reinspectSignedAttempt(ctx context.Context, client chain.ChainClient, claimID string, confirmations uint64) (chain.SignedAttemptInspection, error) {
+	identities, err := s.validatedReconciliationJournal5199(ctx, "precommit")
+	if err != nil {
+		return chain.SignedAttemptInspection{}, err
 	}
 	// Iter731: use the validated, frozen envelopes for the selected claim.
 	// Never switch back to the source-owned buffers after preflight: a
@@ -187,6 +261,12 @@ func validateReconciliationReports2620(reports []chain.SignedAttemptReport, minC
 		return err
 	}
 	for _, report := range reports {
+		// Iter5188: a later RPC inspection error must not be discovered only
+		// after earlier claims have been committed. Fail the complete initial
+		// snapshot before the first durable resolution, regardless of order.
+		if report.Err != nil {
+			return fmt.Errorf("reconciliation claim %q inspection failed: %w", report.ClaimID, report.Err)
+		}
 		inspection := report.Inspection
 		// Iter2624: an RPC provider may return a receipt status outside the
 		// EVM success/failure domain. Even for a nonfinal receipt, that is
@@ -201,11 +281,24 @@ func validateReconciliationReports2620(reports []chain.SignedAttemptReport, minC
 		if inspection.Confirmed && (inspection.Reverted || !inspection.ReceiptFound || inspection.ReceiptStatus != types.ReceiptStatusSuccessful) {
 			return fmt.Errorf("reconciliation claim %q has contradictory successful receipt evidence", report.ClaimID)
 		}
+		// Iter5190: a mined failed receipt is terminally reverted, never pending.
+		// Reject contradictory flags across the entire snapshot before any
+		// earlier successful receipt can be durably committed.
+		if inspection.ReceiptFound && inspection.ReceiptStatus == types.ReceiptStatusFailed && !inspection.Reverted {
+			return fmt.Errorf("reconciliation claim %q has failed receipt without reverted state", report.ClaimID)
+		}
 		if inspection.Reverted && (inspection.Confirmed || !inspection.ReceiptFound || inspection.ReceiptStatus != types.ReceiptStatusFailed) {
 			return fmt.Errorf("reconciliation claim %q has contradictory reverted receipt evidence", report.ClaimID)
 		}
 		if !inspection.ReceiptFound || !inspection.Confirmed || inspection.Reverted || inspection.Confirmations < minConfirmations {
 			continue
+		}
+		// Iter5179: a malformed *later* terminal report must never let an
+		// earlier report commit before the direct resolver rejects it.
+		// Keep the preflight numeric domain aligned with the durable SQLite
+		// transition; a pending/nonfinal receipt is not a terminal proof.
+		if inspection.BlockNumber == 0 || inspection.BlockNumber > math.MaxInt64 || inspection.GasUsed < 21000 || inspection.GasUsed > math.MaxInt64 || inspection.Confirmations > math.MaxInt64 {
+			return fmt.Errorf("reconciliation claim %q has invalid terminal receipt numeric evidence", report.ClaimID)
 		}
 		if inspection.Hash == (common.Hash{}) || inspection.BlockHash == (common.Hash{}) || inspection.ReceiptEvidenceHash == (common.Hash{}) {
 			return fmt.Errorf("reconciliation claim %q has incomplete terminal receipt identity", report.ClaimID)
@@ -247,4 +340,10 @@ func validateUniqueReconciliationReports2616(reports []chain.SignedAttemptReport
 		}
 	}
 	return nil
+}
+
+// eligibleReconciliationReceipt5192 keeps the initial batch barrier and the
+// per-claim commit loop on exactly the same eligibility contract.
+func eligibleReconciliationReceipt5192(i chain.SignedAttemptInspection, minConfirmations uint64) bool {
+	return i.ReceiptFound && i.Confirmed && !i.Reverted && i.ReceiptStatus == types.ReceiptStatusSuccessful && i.ReceiptEvidenceHash != (common.Hash{}) && i.Confirmations >= minConfirmations
 }

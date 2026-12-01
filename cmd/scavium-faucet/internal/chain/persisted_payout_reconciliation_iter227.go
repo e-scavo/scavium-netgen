@@ -202,6 +202,50 @@ func InspectPersistedPayout(ctx context.Context, client ChainClient, journal Per
 		if lastHeader == nil || lastHeader.Number == nil || !lastHeader.Number.IsUint64() || lastHeader.Number.Uint64() != result.BlockNumber || lastHeader.Hash() != result.BlockHash {
 			return zero, errors.New("canonical payout header changed after final height")
 		}
+		// Iter5136: the last header lookup is itself an RPC boundary. A
+		// provider may switch networks while serving it. Revalidate the chain
+		// identity and then re-anchor the receipt block once more; otherwise
+		// a confirmed journal could be published from mixed networks.
+		if err := ValidateChainID(ctx, client, journal.ChainID); err != nil {
+			return zero, fmt.Errorf("post-header payout chain identity: %w", err)
+		}
+		stableHeader, stableErr := canonical.HeaderByNumber(ctx, new(big.Int).SetUint64(result.BlockNumber))
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return zero, ctxErr
+		}
+		if stableErr != nil {
+			return zero, fmt.Errorf("post-identity canonical payout header: %w", stableErr)
+		}
+		if stableHeader == nil || stableHeader.Number == nil || !stableHeader.Number.IsUint64() || stableHeader.Number.Uint64() != result.BlockNumber || stableHeader.Hash() != result.BlockHash {
+			return zero, errors.New("canonical payout header changed after final network identity")
+		}
+		// Iter5145: a canonical header alone cannot guarantee that the receipt
+		// remained stable after the final identity and header RPC boundaries.
+		// Verify the complete evidence fingerprint one last time. In particular,
+		// a late receipt disappearance or log mutation must fail closed rather
+		// than resolving a durable payment from a stale earlier observation.
+		lastReceipt, lastReceiptErr := client.TransactionReceipt(ctx, signed.Hash())
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return zero, ctxErr
+		}
+		if lastReceiptErr != nil {
+			return zero, fmt.Errorf("final payout receipt verification: %w", lastReceiptErr)
+		}
+		if lastReceipt == nil || lastReceipt.BlockNumber == nil || !lastReceipt.BlockNumber.IsUint64() ||
+			lastReceipt.BlockNumber.Uint64() != result.BlockNumber || lastReceipt.BlockHash != result.BlockHash ||
+			lastReceipt.TxHash != signed.Hash() || lastReceipt.Type != signed.Type() {
+			return zero, errors.New("final payout receipt identity changed")
+		}
+		if err := validateReceiptEvidence676(lastReceipt, "persisted-payout-final"); err != nil {
+			return zero, fmt.Errorf("invalid final payout receipt: %w", err)
+		}
+		lastDigest, digestErr := receiptEvidenceDigest739(lastReceipt)
+		if digestErr != nil {
+			return zero, digestErr
+		}
+		if lastDigest != result.ReceiptEvidenceHash {
+			return zero, errors.New("final payout receipt evidence changed after canonical inspection")
+		}
 		result.Confirmations = finalConfirmations
 		result.Confirmed = finalConfirmations >= minConfirmations && result.ReceiptStatus == types.ReceiptStatusSuccessful
 		result.Reverted = finalConfirmations >= minConfirmations && result.ReceiptStatus == types.ReceiptStatusFailed

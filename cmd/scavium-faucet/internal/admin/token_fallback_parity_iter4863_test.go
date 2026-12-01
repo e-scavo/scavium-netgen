@@ -63,11 +63,22 @@ func TestFallback4864VersionMonotonicAcrossMutations(t *testing.T) {
 	if !disabled.UpdatedAt.After(updated.UpdatedAt) {
 		t.Fatalf("disable regressed: %v <= %v", disabled.UpdatedAt, updated.UpdatedAt)
 	}
-	if err := s.DisableToken(ctx, req.ID, "operator"); err != nil {
+	// Iter5113: token revocation is a one-way transition. A second ordinary
+	// disable is not a new mutation: it must return ErrNotFound, preserve the
+	// version, and avoid publishing another audit event (SQLite parity).
+	beforeAudit, err := s.RecentAuditLog(ctx, 100)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if !s.dynamicTokens[req.ID].UpdatedAt.After(disabled.UpdatedAt) {
-		t.Fatal("repeated disable regressed version")
+	if err := s.DisableToken(ctx, req.ID, "operator"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("repeated disable must be rejected: %v", err)
+	}
+	if !s.dynamicTokens[req.ID].UpdatedAt.Equal(disabled.UpdatedAt) {
+		t.Fatal("rejected repeated disable changed version")
+	}
+	afterAudit, err := s.RecentAuditLog(ctx, 100)
+	if err != nil || len(afterAudit) != len(beforeAudit) {
+		t.Fatalf("rejected repeated disable changed audit: %d -> %d, err=%v", len(beforeAudit), len(afterAudit), err)
 	}
 }
 

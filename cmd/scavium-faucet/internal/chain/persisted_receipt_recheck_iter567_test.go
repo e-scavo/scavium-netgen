@@ -75,7 +75,7 @@ func TestPersisted567StableAndCancelledRecheck(t *testing.T) {
 	original := &types.Receipt{TxHash: common.HexToHash(ref.TxHash), BlockHash: header.Hash(), BlockNumber: big.NewInt(50), Status: types.ReceiptStatusSuccessful}
 	c := &changingReceipt567{inspectionClient: &inspectionClient{fakeClient: fakeClient{chainID: 31337, blockNumber: 51}, receipt: original}, header: header, second: original}
 	out, err := InspectPersistedPayout(context.Background(), c, ref, raw, 2)
-	if err != nil || !out.Confirmed || c.reads != 4 {
+	if err != nil || !out.Confirmed || c.reads != 6 {
 		t.Fatalf("stable receipt rejected: %+v %v reads=%d", out, err, c.reads)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

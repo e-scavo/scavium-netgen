@@ -10,9 +10,9 @@ import (
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
-// The initial journal inspection performs two receipt reads; the independent
-// pre-commit inspection performs two more. Both observations can be internally
-// consistent while disagreeing with each other.
+// Iter5151: each successful inspection now performs three receipt reads,
+// including a final evidence fence. Cross-pass drift is rejected during the
+// first inspection when it begins at the third read; no pre-commit mutation occurs.
 type receiptDrift723 struct {
 	reconciliationRPC86
 	reads int
@@ -57,8 +57,14 @@ func TestReconciliation723RejectsReceiptGasDriftBetweenInspections(t *testing.T)
 			header := &types.Header{Number: big.NewInt(100)}
 			rpc := &receiptDrift723{reconciliationRPC86: reconciliationRPC86{chainID: 31337, height: 103, header: header, receipt: &types.Receipt{TxHash: signed.Hash(), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}}, drift: drift}
 			summary, err := s.ReconcileConfirmedSignedTransactions(ctx, rpc, 2)
-			if rpc.reads != 4 {
-				t.Fatalf("expected two independent double-reads; got %d, err=%v", rpc.reads, err)
+			// Iter5192: initial inspection, whole-batch precommit barrier, and
+			// immediate pre-commit fence each perform three receipt reads.
+			expectedReads := 9
+			if drift {
+				expectedReads = 3
+			}
+			if rpc.reads != expectedReads {
+				t.Fatalf("expected fenced receipt observations %d; got %d, err=%v", expectedReads, rpc.reads, err)
 			}
 			var status string
 			if err2 := s.db.QueryRowContext(ctx, `SELECT status FROM requests WHERE id='receipt-723'`).Scan(&status); err2 != nil {

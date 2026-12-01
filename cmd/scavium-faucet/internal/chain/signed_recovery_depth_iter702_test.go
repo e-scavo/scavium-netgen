@@ -19,7 +19,7 @@ func TestRecovery702CanonicalPendingDepth(t *testing.T) {
 	if err != nil || !out.ReceiptFound || out.Confirmed || out.Reverted || out.Confirmations != 1 {
 		t.Fatalf("pending canonical evidence: %+v, %v", out, err)
 	}
-	if c.receiptCalls != 2 || c.headerCalls != 3 || c.headCalls != 2 {
+	if c.receiptCalls != 3 || c.headerCalls != 4 || c.headCalls != 2 {
 		t.Fatalf("canonical evidence was not rechecked: %d/%d/%d", c.receiptCalls, c.headerCalls, c.headCalls)
 	}
 }

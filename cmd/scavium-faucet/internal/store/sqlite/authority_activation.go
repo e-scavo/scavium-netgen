@@ -490,11 +490,11 @@ func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) err
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return err
 	}
-	if id == "" || id != strings.TrimSpace(id) {
+	if !domain.ValidTokenDisableID5082(id) {
 		return errors.New("invalid token identifier")
 	}
 	actor = strings.TrimSpace(actor)
-	if id == "" || actor == "" {
+	if !validTokenDisableAuditActor5070(actor) {
 		return errors.New("missing token disable inputs")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -502,37 +502,14 @@ func (s *Store) DisableTokenWithAudit(ctx context.Context, id, actor string) err
 		return err
 	}
 	defer tx.Rollback()
-	// Iter1413: token, dependent campaigns and audit share the same server timestamp.
-	disableAt, err := s.monotonicTokenCascadeDisable4506(ctx, tx, id)
-	if err != nil {
+	if err := checkTokenDisableAuthorityIter1(ctx, tx, id); err != nil {
 		return err
 	}
-	// Only an actual enabled -> disabled transition is auditable. A repeated
-	// request must not manufacture another successful disable event.
-	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled = 0, updated_at = ? WHERE id = ? AND enabled = 1`, disableAt, id)
+	// Iter5067: keyed and unkeyed disables share one transactional transition.
+	// Receipt persistence remains keyed-only and occurs before the same commit.
+	_, err = s.disableTokenCascadeAndAudit5067(ctx, tx, id, actor)
 	if err != nil {
 		return err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n != 1 {
-		return ErrNotFound
-	}
-	// An enabled campaign must never outlive the enabled token on which it
-	// depends. Keep the cascade and its audit in the same transaction.
-	campaigns, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled = 0, updated_at = ? WHERE token_id = ? AND enabled = 1`, disableAt, id)
-	if err != nil {
-		return fmt.Errorf("disable dependent campaigns: %w", err)
-	}
-	disabledCampaigns, err := campaigns.RowsAffected()
-	if err != nil {
-		return err
-	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_disable", actor, id, fmt.Sprintf("dependent_campaigns_disabled=%d", disabledCampaigns), disableAt)
-	if err != nil {
-		return fmt.Errorf("token disable audit: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
 		return err

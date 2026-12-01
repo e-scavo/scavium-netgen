@@ -223,21 +223,24 @@ func TestDisableTokenCascadesCampaignsAtomically(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `DROP TRIGGER fail_cascade_audit`); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DisableTokenWithAudit(ctx, id, "operator"); err != nil {
-		t.Fatal(err)
+	// Iter2: verified activation grants an owner/chain authority fence. An
+	// ordinary administrative cascade cannot bypass it even after audit recovers.
+	if err := s.DisableTokenWithAudit(ctx, id, "operator"); !errors.Is(err, ErrTokenDisableAuthorityConflict) {
+		t.Fatalf("verified disable must be blocked: %v", err)
 	}
 	token, err = s.GetFaucetToken(ctx, id)
-	if err != nil || token.Enabled {
-		t.Fatalf("token still enabled: %+v %v", token, err)
+	if err != nil || !token.Enabled {
+		t.Fatalf("verified token mutated: %+v %v", token, err)
 	}
 	got, err = s.GetCampaign(ctx, campaign.ID)
-	if err != nil || got.Enabled {
-		t.Fatalf("dependent campaign still enabled: %+v %v", got, err)
+	if err != nil || !got.Enabled {
+		t.Fatalf("verified campaign mutated: %+v %v", got, err)
 	}
-	var detail string
-	if err := s.db.QueryRowContext(ctx, `SELECT detail FROM admin_audit_logs WHERE action = 'token_disable' AND target = ?`, id).Scan(&detail); err != nil || detail != "dependent_campaigns_disabled=1" {
-		t.Fatalf("audit detail=%q err=%v", detail, err)
+	var auditCount int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_audit_logs WHERE action='token_disable' AND target=?`, id).Scan(&auditCount); err != nil || auditCount != 0 {
+		t.Fatalf("unexpected disable audit count=%d err=%v", auditCount, err)
 	}
+
 }
 
 // A successful RPC response must not authorize a different campaign revision.
@@ -610,25 +613,19 @@ func TestVerifiedTokenDisableAuditAtomic(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `DROP TRIGGER reject_disable_audit`); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DisableTokenWithAudit(ctx, id, "operator"); err != nil {
-		t.Fatal(err)
+	// Iter3: verified authority is not revocable through the ordinary admin path.
+	if err := s.DisableTokenWithAudit(ctx, id, "operator"); !errors.Is(err, ErrTokenDisableAuthorityConflict) {
+		t.Fatalf("verified disable should conflict: %v", err)
 	}
 	token, err = s.GetFaucetToken(ctx, id)
-	if err != nil || token.Enabled {
-		t.Fatalf("token remains enabled: %+v %v", token, err)
+	if err != nil || !token.Enabled {
+		t.Fatalf("verified token mutated: %+v %v", token, err)
 	}
 	var count int
-	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action = 'token_disable' AND target = ?`, id).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("audit count=%d err=%v", count, err)
-	}
-	if err := s.DisableTokenWithAudit(ctx, id, "operator"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("duplicate disable should not be audited: %v", err)
-	}
-	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action = 'token_disable' AND target = ?`, id).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("duplicate disable changed audit count=%d err=%v", count, err)
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM admin_audit_logs WHERE action='token_disable' AND target=?`, id).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("verified disable audit count=%d err=%v", count, err)
 	}
 }
-
 func TestDisableCampaignWithAuditAtomicRollback(t *testing.T) {
 	s := openTempStore(t)
 	defer s.Close()
@@ -709,15 +706,14 @@ func TestDirectTokenDisableCannotLeaveEnabledCampaign(t *testing.T) {
 	if err != nil || !got.Enabled {
 		t.Fatalf("campaign unexpectedly disabled: %+v %v", got, err)
 	}
-	if err := s.DisableTokenWithAudit(ctx, id, "operator"); err != nil {
-		t.Fatal(err)
+	if err := s.DisableTokenWithAudit(ctx, id, "operator"); !errors.Is(err, ErrTokenDisableAuthorityConflict) {
+		t.Fatalf("verified campaign should fence ordinary disable: %v", err)
 	}
 	got, err = s.GetCampaign(ctx, campaign.ID)
-	if err != nil || got.Enabled {
-		t.Fatalf("audited cascade failed: %+v %v", got, err)
+	if err != nil || !got.Enabled {
+		t.Fatalf("verified campaign mutated: %+v %v", got, err)
 	}
 }
-
 func (m activationRPC) HeaderByNumber(_ context.Context, n *big.Int) (*types.Header, error) {
 	return &types.Header{Number: new(big.Int).Set(n)}, nil
 }

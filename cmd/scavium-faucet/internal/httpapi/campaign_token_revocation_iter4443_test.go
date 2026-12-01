@@ -10,11 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // TestAdmin4443 exercises disable -> independently verified reactivation ->
@@ -64,8 +65,11 @@ func TestAdmin4443CampaignActivationBlockedByRevokedToken(t *testing.T) {
 	call(token, "token4443-first", http.StatusOK, "")
 	call(activate, "campaign4443-first", http.StatusOK, "")
 	call(disableCampaign, "campaign4443-disable", http.StatusOK, "")
-	call(disableToken, "token4443-disable", http.StatusOK, "")
-	// Iter4444: the revocation must survive SQLite close/reopen before retry.
+	// Iter5117: a verified registration is protected from ordinary token
+	// disable. The historical scenario expected a successful revoke, which
+	// would bypass independently verified owner authority. Test the durable
+	// refusal across a SQLite reopen instead of legitimizing that bypass.
+	call(disableToken, "token4443-disable", http.StatusConflict, "token_disable_state_conflict")
 	if err = db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -73,20 +77,17 @@ func TestAdmin4443CampaignActivationBlockedByRevokedToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h = newHandler(owner)
-	call(activate, "campaign4443-second", http.StatusServiceUnavailable, "verified_activation_retry_required")
-	got, err := db.GetCampaign(ctx, campaign.ID)
-	if err != nil || got.Enabled {
-		t.Fatalf("revoked token permitted campaign: %+v %v", got, err)
-	}
-	call(token, "token4443-second", http.StatusOK, "")
-	call(activate, "campaign4443-second", http.StatusOK, "")
-	call(disableCampaign, "campaign4443-disable", http.StatusConflict, "campaign_disable_superseded")
-	got, err = db.GetCampaign(ctx, campaign.ID)
-	if err != nil || !got.Enabled {
-		t.Fatalf("campaign recovery failed: %+v %v", got, err)
-	}
 	defer db.Close()
+	h = newHandler(owner)
+	call(disableToken, "token4443-disable", http.StatusConflict, "token_disable_state_conflict")
+	gotToken, err := db.GetFaucetToken(ctx, reg.TokenID)
+	if err != nil || !gotToken.Enabled {
+		t.Fatalf("verified token disabled: %+v %v", gotToken, err)
+	}
+	gotCampaign, err := db.GetCampaign(ctx, campaign.ID)
+	if err != nil || gotCampaign.Enabled {
+		t.Fatalf("disabled campaign changed: %+v %v", gotCampaign, err)
+	}
 	audits, err := db.ListAdminAudit(ctx, 100)
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +96,7 @@ func TestAdmin4443CampaignActivationBlockedByRevokedToken(t *testing.T) {
 	for _, a := range audits {
 		counts[a.Action]++
 	}
-	if counts["token_disable"] != 1 || counts["campaign_disable"] != 1 || counts["campaign_enable_authority_revalidated"] != 2 || counts["token_enable_authority_revalidated"] != 2 {
-		t.Fatalf("audit counts: %+v", counts)
+	if counts["token_disable"] != 0 || counts["campaign_disable"] != 1 || counts["campaign_enable_authority_revalidated"] != 1 || counts["token_enable_authority_revalidated"] != 1 {
+		t.Fatalf("protected token unexpected audit counts: %+v", counts)
 	}
 }

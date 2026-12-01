@@ -104,7 +104,8 @@ func (s *Store) resolveRecordedConfirmedInspectionWithToken2173(ctx context.Cont
 		observed.Chain.GasUsed > math.MaxInt64 || observed.Chain.ReceiptStatus != 1 {
 		return errors.New("recorded confirmation has invalid canonical receipt metadata")
 	}
-	if !observed.Chain.ReceiptFound || !observed.Chain.Confirmed || observed.Chain.Reverted || observed.Chain.Confirmations < minConfirmations {
+	if !observed.Chain.ReceiptFound || !observed.Chain.Confirmed || observed.Chain.Reverted ||
+		observed.Chain.Confirmations < minConfirmations || observed.Chain.Confirmations > math.MaxInt64 {
 		return errors.New("signed payout has no final successful receipt")
 	}
 	// Iter2176: reject detached evidence before consulting worker authority.
@@ -136,7 +137,12 @@ func (s *Store) resolveRecordedConfirmedInspectionWithToken2173(ctx context.Cont
 		return errors.New("signed journal evidence changed between RPC inspections")
 	}
 	a, b := observed.Chain, fresh.Chain
+	// Iter5211: the second RPC result must satisfy the same durable numeric
+	// bounds as the first observation. A provider can change confirmation depth
+	// without changing receipt identity; never pass an overflowing depth to the
+	// SQLite confirmation proof or let the result depend on RPC call order.
 	if !b.ReceiptFound || !b.Confirmed || b.Reverted || b.Confirmations < minConfirmations ||
+		b.Confirmations > math.MaxInt64 ||
 		a.Hash != b.Hash || a.BlockHash != b.BlockHash || a.BlockNumber != b.BlockNumber || a.GasUsed != b.GasUsed ||
 		a.ReceiptStatus != b.ReceiptStatus || a.ReceiptEvidenceHash == (common.Hash{}) ||
 		b.ReceiptEvidenceHash == (common.Hash{}) || a.ReceiptEvidenceHash != b.ReceiptEvidenceHash {

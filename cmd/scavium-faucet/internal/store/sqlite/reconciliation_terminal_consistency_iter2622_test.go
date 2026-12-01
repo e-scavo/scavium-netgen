@@ -1,14 +1,15 @@
 package sqlite
 
 import (
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 func TestReconciliation2622RejectsContradictoryReceiptFlagsBeforeAnyCommit(t *testing.T) {
-	good := chain.SignedAttemptReport{ClaimID: "good", Inspection: chain.SignedAttemptInspection{Hash: common.HexToHash("0x01"), ReceiptFound: true, Confirmed: true, ReceiptStatus: types.ReceiptStatusSuccessful, Confirmations: 3, BlockHash: common.HexToHash("0x02"), ReceiptEvidenceHash: common.HexToHash("0x03")}}
+	good := chain.SignedAttemptReport{ClaimID: "good", Inspection: chain.SignedAttemptInspection{Hash: common.HexToHash("0x01"), ReceiptFound: true, Confirmed: true, ReceiptStatus: types.ReceiptStatusSuccessful, Confirmations: 3, BlockHash: common.HexToHash("0x02"), ReceiptEvidenceHash: common.HexToHash("0x03"), BlockNumber: 100, GasUsed: 21000}}
 	for _, tc := range []struct {
 		name   string
 		mutate func(*chain.SignedAttemptInspection)
@@ -67,7 +68,7 @@ func TestReconciliation2624RejectsUnknownReceiptStatus(t *testing.T) {
 	valid := chain.SignedAttemptReport{ClaimID: "valid", Inspection: chain.SignedAttemptInspection{
 		Hash: common.HexToHash("0x21"), ReceiptFound: true, Confirmed: true,
 		ReceiptStatus: types.ReceiptStatusSuccessful, Confirmations: 4,
-		BlockHash: common.HexToHash("0x22"), ReceiptEvidenceHash: common.HexToHash("0x23"),
+		BlockHash: common.HexToHash("0x22"), ReceiptEvidenceHash: common.HexToHash("0x23"), BlockNumber: 100, GasUsed: 21000,
 	}}
 	for _, confirmed := range []bool{false, true} {
 		invalid := chain.SignedAttemptReport{ClaimID: "invalid", Inspection: chain.SignedAttemptInspection{

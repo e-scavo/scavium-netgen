@@ -348,6 +348,14 @@ func validateRecordedInspection1310(report *SendingRPCInspection) error {
 	if report.Chain.ReceiptFound && report.Chain.ReceiptStatus > 1 {
 		return errors.New("RPC observation has invalid EVM receipt execution status")
 	}
+	// Iter5214: the observation journal and final confirmation proof share a
+	// signed SQLite integer domain for confirmation depth. Reject an overflow
+	// at the common ingestion boundary, including immature and reverted
+	// receipts: a later finality transition must not reinterpret a value
+	// that could not be represented durably when it was first observed.
+	if report.Chain.ReceiptFound && report.Chain.Confirmations > math.MaxInt64 {
+		return errors.New("RPC observation confirmation depth exceeds signed integer range")
+	}
 	// Iter1345: receipt gas consumption must fit the SQLite integer domain.
 	// Otherwise a later persistence or confirmation path could interpret
 	// the same receipt differently due to integer conversion.

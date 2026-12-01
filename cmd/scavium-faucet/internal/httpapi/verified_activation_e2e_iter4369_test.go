@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -137,12 +138,19 @@ func TestAdmin4372VerifiedActivationReplayAfterAdministrativeDisable(t *testing.
 	}
 	handler = makeHandler()
 	call(campaign, "disable-key-campaign", http.StatusConflict)
-	if err = db.DisableTokenWithAudit(ctx, "disable-token", "admin"); err != nil {
-		t.Fatal(err)
+	// Iter5118: ordinary token disable must not revoke a registration with
+	// independently verified on-chain authority, even after a campaign
+	// has been disabled. A durable activation receipt is not a bypass.
+	if err = db.DisableTokenWithAudit(ctx, "disable-token", "admin"); !errors.Is(err, sqlite.ErrTokenDisableAuthorityConflict) {
+		t.Fatalf("verified token disable should be refused: %v", err)
 	}
 	handler = makeHandler()
-	call(token, "disable-key-token", http.StatusConflict)
-	call(campaign, "disable-key-campaign", http.StatusServiceUnavailable)
+	call(token, "disable-key-token", http.StatusOK)
+	call(campaign, "disable-key-campaign", http.StatusConflict)
+	got, err := db.GetFaucetToken(ctx, "disable-token")
+	if err != nil || !got.Enabled {
+		t.Fatalf("verified token changed: %+v %v", got, err)
+	}
 	entries, err := db.ListAdminAudit(ctx, 100)
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +159,7 @@ func TestAdmin4372VerifiedActivationReplayAfterAdministrativeDisable(t *testing.
 	for _, e := range entries {
 		counts[e.Action]++
 	}
-	if counts["token_enable_authority_revalidated"] != 1 || counts["campaign_enable_authority_revalidated"] != 1 || counts["token_disable"] != 1 || counts["campaign_disable"] != 1 {
+	if counts["token_enable_authority_revalidated"] != 1 || counts["campaign_enable_authority_revalidated"] != 1 || counts["token_disable"] != 0 || counts["campaign_disable"] != 1 {
 		t.Fatalf("unexpected audit chronology: %+v", counts)
 	}
 	for action, n := range counts {

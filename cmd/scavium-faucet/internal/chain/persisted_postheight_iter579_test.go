@@ -50,7 +50,7 @@ func TestPersisted579PostHeightFence(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || !result.Confirmed || result.Confirmations != 3 || client.headerReads != 6 || client.chainReads < 4 {
+			if err != nil || !result.Confirmed || result.Confirmations != 3 || client.headerReads != 8 || client.chainReads < 4 {
 				t.Fatalf("stable evidence rejected: %+v %v headers=%d chains=%d", result, err, client.headerReads, client.chainReads)
 			}
 		})

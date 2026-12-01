@@ -57,7 +57,7 @@ func TestInspect1457AcceptsStableHeaderAfterFinalHead(t *testing.T) {
 		receipt:    &types.Receipt{TxHash: hash, BlockHash: stable.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful},
 	}, stable: stable, changed: stable}
 	out, err := InspectSignedAttempt(context.Background(), c, 31337, hash, signed, 2)
-	if err != nil || !out.Confirmed || out.Confirmations != 4 || c.reads != 3 {
+	if err != nil || !out.Confirmed || out.Confirmations != 4 || c.reads != 4 {
 		t.Fatalf("stable canonical receipt rejected: out=%+v err=%v headers=%d", out, err, c.reads)
 	}
 }

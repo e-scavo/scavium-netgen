@@ -1740,7 +1740,16 @@ func RoleAuthMiddleware(tokens map[Role]string, next http.Handler) http.Handler 
 			http.Error(w, `{"code":"admin_disabled"}`, http.StatusServiceUnavailable)
 			return
 		}
-		authorization := r.Header.Get("Authorization")
+		// Iter5115: HTTP permits repeated Authorization fields at the wire level,
+		// but different proxies may select different values. Reject ambiguous
+		// credentials instead of authenticating the first one while a downstream
+		// intermediary authenticates another. Also reject comma-coalesced values.
+		values := r.Header.Values("Authorization")
+		if len(values) != 1 || strings.Contains(values[0], ",") {
+			http.Error(w, `{"code":"unauthorized"}`, http.StatusUnauthorized)
+			return
+		}
+		authorization := values[0]
 		if !strings.HasPrefix(authorization, "Bearer ") {
 			http.Error(w, `{"code":"unauthorized"}`, http.StatusUnauthorized)
 			return
@@ -1759,6 +1768,14 @@ func RoleAuthMiddleware(tokens map[Role]string, next http.Handler) http.Handler 
 			http.Error(w, `{"code":"unauthorized"}`, http.StatusUnauthorized)
 			return
 		}
+		// Iter5132: every administrative authorization must use a single canonical
+		// request-target, including the administrator role. Reverse proxies and ServeMux can interpret encoded
+		// slashes/dot segments differently. Deny noncanonical raw targets before
+		// checking the decoded path or dispatching a privileged handler.
+		if !canonicalAdminRequestTarget5125(r) {
+			http.Error(w, `{"code":"forbidden"}`, http.StatusForbidden)
+			return
+		}
 		if !RoleAllowsRequest(matched, r.Method, r.URL.Path) {
 			http.Error(w, `{"code":"forbidden"}`, http.StatusForbidden)
 			return
@@ -1767,14 +1784,63 @@ func RoleAuthMiddleware(tokens map[Role]string, next http.Handler) http.Handler 
 	})
 }
 
+// canonicalAdminRequestTarget5125 rejects ambiguous URL encodings for
+// all administrative roles. The decoded path and the raw request target must agree:
+// an encoded slash, dot, percent or backslash cannot acquire permissions by
+// being normalized differently at the proxy and application boundaries.
+func canonicalAdminRequestTarget5125(r *http.Request) bool {
+	if r == nil || r.URL == nil || r.URL.Opaque != "" {
+		return false
+	}
+	path := r.URL.Path
+	// Iter5133: reject decoded path normalization ambiguities for every role.
+	// An admin bearer must not be interpreted differently by a proxy and mux.
+	if strings.Contains(path, "//") ||
+		strings.Contains(path, "/./") || strings.Contains(path, "/../") ||
+		strings.HasSuffix(path, "/.") || strings.HasSuffix(path, "/..") ||
+		strings.ContainsAny(path, "\\\x00#") {
+		return false
+	}
+	if r.URL.RawPath != "" && r.URL.RawPath != path {
+		return false
+	}
+	if r.URL.EscapedPath() != path {
+		return false
+	}
+	if r.RequestURI != "" {
+		// The raw request URI may contain a query, which is not part of
+		// authorization. Require its path to be identical to URL.Path.
+		raw := strings.SplitN(r.RequestURI, "?", 2)[0]
+		if raw != path {
+			return false
+		}
+	}
+	return true
+}
+
 // RoleAllowsRequest is deny-by-default for non-admin writes. Operational
 // actions are deliberately enumerated rather than inferred from path prefixes.
 func RoleAllowsRequest(role Role, method, path string) bool {
 	if role == RoleAdmin {
 		return true
 	}
+	// Iter5121: the exported role predicate must not grant non-admin
+	// credentials read access to arbitrary paths when reused outside the
+	// current /api/v1/admin/ mount. Authorization is a route-scoped grant,
+	// not a global permission for any GET or HEAD handler.
+	if !strings.HasPrefix(path, "/api/v1/admin/") ||
+		strings.Contains(path, "//") || strings.Contains(path, "/./") ||
+		strings.Contains(path, "/../") || strings.HasSuffix(path, "/.") ||
+		strings.HasSuffix(path, "/..") || strings.Contains(path, "%") ||
+		strings.ContainsAny(path, "\\?#") {
+		return false
+	}
 	if method == http.MethodGet || method == http.MethodHead {
-		return role == RoleOperator || role == RoleViewer
+		// Iter5128: read grants are bound to registered resources, not every
+		// arbitrary future handler under /api/v1/admin/. This prevents a new
+		// security-sensitive GET endpoint from silently becoming visible to
+		// operator/viewer credentials. Unknown resources fail closed.
+		return (role == RoleOperator || role == RoleViewer) && adminReadResource5128(path)
 	}
 	if role != RoleOperator || method != http.MethodPost {
 		return false
@@ -3040,8 +3106,7 @@ func (s *InMemoryAdminService) CreateToken(ctx context.Context, req TokenRequest
 // not from mutable token metadata. Caller must hold s.mu.
 func (s *InMemoryAdminService) verifiedTokenLocked(id string) bool {
 	for _, reg := range s.tokenRegistrations {
-		if reg.TokenID == id && reg.Status == domain.TokenRegistrationApproved &&
-			(reg.Reason == "verified_owner_onchain" || reg.Reason == "verified_role_onchain") {
+		if reg.TokenID == id && domain.TokenDisableHasVerifiedAuthority(reg.Status, reg.Reason) {
 			return true
 		}
 	}
@@ -3152,12 +3217,17 @@ func (s *InMemoryAdminService) DisableToken(ctx context.Context, id string, acto
 
 	// Iter4735: token mutations require an attributable audit actor.
 	actor = strings.TrimSpace(actor)
-	if actor == "" {
-		return ErrInvalidCampaign
+	if !validTokenDisableActor5070(actor) || !domain.ValidTokenDisableID5082(id) {
+		return ErrInvalidTokenDisableInput
 	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Iter5078: a token that became config-reserved after its dynamic
+	// creation must not be revoked through the fallback mutation path.
+	if s.isReservedTokenIDLocked(id) {
+		return ErrInvalidTokenDisableInput
+	}
 	// Iter3998: fail closed before any mutation or audit publication.
 	if ctx == nil {
 		return errors.New("admin mutation requires context")
@@ -3182,6 +3252,21 @@ func (s *InMemoryAdminService) DisableToken(ctx context.Context, id string, acto
 			return ErrInvalidCampaign
 		}
 	}
+	// Iter5109: reject impossible imported chronology before publishing any
+	// fallback mutation or audit. Legacy in-memory fixtures can omit CreatedAt,
+	// but whenever both dates are supplied they must be ordered. SQLite applies
+	// the stricter persisted-text canonicality check inside its transaction.
+	if !token.CreatedAt.IsZero() && !token.UpdatedAt.IsZero() && token.CreatedAt.After(token.UpdatedAt) {
+		return ErrInvalidCampaign
+	}
+	for _, campaign := range s.campaigns {
+		if campaign.TokenID != id {
+			continue
+		}
+		if !campaign.CreatedAt.IsZero() && !campaign.UpdatedAt.IsZero() && campaign.CreatedAt.After(campaign.UpdatedAt) {
+			return ErrInvalidCampaign
+		}
+	}
 	// Iter5012: mirror the persistent transaction's dependent-campaign cascade
 	// for unverified tokens. The in-memory mutex makes the token, campaigns and
 	// audit a single visible transition. Verified registrations remain protected
@@ -3193,7 +3278,7 @@ func (s *InMemoryAdminService) DisableToken(ctx context.Context, id string, acto
 		disableAt = token.UpdatedAt.Add(time.Nanosecond)
 	}
 	for _, campaign := range s.campaigns {
-		if campaign.TokenID == id && campaign.Enabled && !disableAt.After(campaign.UpdatedAt) {
+		if campaign.TokenID == id && !disableAt.After(campaign.UpdatedAt) {
 			disableAt = campaign.UpdatedAt.Add(time.Nanosecond)
 		}
 	}
@@ -3515,10 +3600,16 @@ func (s *SQLiteReadAdminService) DisableToken(ctx context.Context, id, actor str
 
 	// Iter4735: token mutations require an attributable audit actor.
 	actor = strings.TrimSpace(actor)
-	if actor == "" {
-		return ErrInvalidCampaign
+	if !validTokenDisableActor5070(actor) || !domain.ValidTokenDisableID5082(id) {
+		return ErrInvalidTokenDisableInput
 	}
 
+	// Iter5079: enforce immutable config token IDs before selecting a
+	// persistent or fallback implementation. The fallback branch previously
+	// bypassed this authority boundary entirely.
+	if s.isReservedTokenID(id) {
+		return ErrInvalidTokenDisableInput
+	}
 	// Iter4723: reject nil/canceled contexts before touching persistent or fallback state.
 	store, ok := s.reads.(domain.FaucetTokenCatalogStore)
 	if !ok {
@@ -3528,7 +3619,7 @@ func (s *SQLiteReadAdminService) DisableToken(ctx context.Context, id, actor str
 		return s.fallback.DisableToken(ctx, id, actor)
 	}
 	if s.isReservedTokenID(id) {
-		return ErrInvalidCampaign
+		return ErrInvalidTokenDisableInput
 	}
 	_, err := store.GetFaucetToken(ctx, id)
 	if err != nil {

@@ -1,15 +1,16 @@
 package sqlite
 
 import (
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 func TestReconciliation2620RejectsIncompleteTerminalReceiptBeforeCommit(t *testing.T) {
 	h := common.HexToHash("0x1234")
-	valid := chain.SignedAttemptInspection{Hash: h, ReceiptFound: true, Confirmed: true, ReceiptStatus: types.ReceiptStatusSuccessful, Confirmations: 3, BlockHash: common.HexToHash("0x55"), ReceiptEvidenceHash: common.HexToHash("0x66")}
+	valid := chain.SignedAttemptInspection{Hash: h, ReceiptFound: true, Confirmed: true, ReceiptStatus: types.ReceiptStatusSuccessful, Confirmations: 3, BlockHash: common.HexToHash("0x55"), ReceiptEvidenceHash: common.HexToHash("0x66"), BlockNumber: 100, GasUsed: 21000}
 	cases := []struct {
 		name     string
 		evidence chain.SignedAttemptInspection
@@ -39,7 +40,7 @@ func TestReconciliation2620RejectsIncompleteTerminalReceiptBeforeCommit(t *testi
 // in a batch blocks the entire initial preflight. Unresolved receipts are
 // allowed, because they do not authorize a payout confirmation.
 func TestReconciliation2621TerminalPreflightOrderIndependent(t *testing.T) {
-	valid := chain.SignedAttemptInspection{Hash: common.HexToHash("0x11"), ReceiptFound: true, Confirmed: true, ReceiptStatus: types.ReceiptStatusSuccessful, Confirmations: 4, BlockHash: common.HexToHash("0x22"), ReceiptEvidenceHash: common.HexToHash("0x33")}
+	valid := chain.SignedAttemptInspection{Hash: common.HexToHash("0x11"), ReceiptFound: true, Confirmed: true, ReceiptStatus: types.ReceiptStatusSuccessful, Confirmations: 4, BlockHash: common.HexToHash("0x22"), ReceiptEvidenceHash: common.HexToHash("0x33"), BlockNumber: 100, GasUsed: 21000}
 	bad := valid
 	bad.Hash = common.HexToHash("0x44")
 	bad.ReceiptEvidenceHash = common.Hash{}

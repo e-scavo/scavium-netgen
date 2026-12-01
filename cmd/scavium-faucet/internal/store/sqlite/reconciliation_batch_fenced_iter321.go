@@ -108,6 +108,122 @@ func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Co
 	if err := validateRecoverySnapshotIdentity2629(attempts); err != nil {
 		return result, err
 	}
+	// Iter5205: record and validate the entire bounded RPC observation set
+	// before authorizing the first terminal payout transition. A later RPC
+	// failure must not make an earlier claim durable merely because it was
+	// enumerated first. Observations remain diagnostic; every terminal
+	// transition still performs its own fresh canonical inspection and fenced
+	// SQLite commit. A lease handoff invalidates this preflight immediately.
+	type preparedObservation5205 struct {
+		inspection *SendingRPCInspection
+		id         int64
+	}
+	prepared := make(map[string]preparedObservation5205, len(attempts))
+	for _, attempt := range attempts {
+		if err := ctx.Err(); err != nil {
+			return result, err
+		}
+		token = stableToken()
+		if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
+			return result, fmt.Errorf("fenced reconciliation lease lost during batch preflight: %w", err)
+		}
+		if err := s.validateExclusiveRecoverySnapshot336(ctx, attempts); err != nil {
+			return result, fmt.Errorf("fenced recovery snapshot changed during batch preflight: %w", err)
+		}
+		result.Inspected++
+		inspected, observationID, err := s.inspectAndRecordSendingObservationWithToken2169(ctx, client, attempt.ClaimID, minConfirmations, stableToken)
+		if err != nil {
+			result.Unresolved = result.Inspected
+			return result, fmt.Errorf("inspect claim %q: %w", attempt.ClaimID, err)
+		}
+		if err := ctx.Err(); err != nil {
+			result.Unresolved = result.Inspected
+			return result, err
+		}
+		if observationID <= 0 || validateBatchObservation1322(inspected, attempt) != nil ||
+			validateFencedBatchTerminalPreflight5208(inspected, minConfirmations) != nil {
+			result.Unresolved = result.Inspected
+			return result, fmt.Errorf("invalid recorded observation for claim %q", attempt.ClaimID)
+		}
+		if err := s.validateReconciliationFenceRead321(ctx, stableToken()); err != nil {
+			result.Unresolved = result.Inspected
+			return result, fmt.Errorf("fenced reconciliation lease lost after observation: %w", err)
+		}
+		// Iter5218: recording an RPC observation can block while another
+		// operator changes the signed journal. Check the original inventory
+		// immediately after that external boundary, before retaining evidence
+		// for a future commit. The canonical barrier checks it again later.
+		if err := s.validateExclusiveRecoverySnapshot336(ctx, attempts); err != nil {
+			result.Unresolved = result.Inspected
+			return result, fmt.Errorf("fenced recovery journal changed after observation: %w", err)
+		}
+		prepared[attempt.ClaimID] = preparedObservation5205{inspection: inspected, id: observationID}
+	}
+	// Iter5217: perform a read-only canonical barrier for every initially
+	// terminal candidate before the first durable resolution. Recording all
+	// observations alone is insufficient: a receipt may disappear, be
+	// reorganized or produce an RPC error while another claim is inspected.
+	// This barrier detects those already-observable failures without committing
+	// an earlier payout. Per-claim resolution still repeats the RPC inspection
+	// immediately before its fenced SQLite transaction; this is not a global
+	// atomic commit across independent chain reads.
+	for _, attempt := range attempts {
+		if err := ctx.Err(); err != nil {
+			result.Unresolved = result.Inspected
+			return result, err
+		}
+		observed := prepared[attempt.ClaimID].inspection
+		if !observed.Chain.ReceiptFound || !observed.Chain.Confirmed || observed.Chain.Reverted || observed.Chain.Confirmations < minConfirmations {
+			continue
+		}
+		if err := s.validateReconciliationFenceRead321(ctx, stableToken()); err != nil {
+			result.Unresolved = result.Inspected
+			return result, fmt.Errorf("fenced reconciliation lease lost during canonical barrier: %w", err)
+		}
+		if err := s.validateExclusiveRecoverySnapshot336(ctx, attempts); err != nil {
+			result.Unresolved = result.Inspected
+			return result, fmt.Errorf("fenced recovery journal changed during canonical barrier: %w", err)
+		}
+		fresh, err := s.InspectUnresolvedSendingOnChain(ctx, client, attempt.ClaimID, minConfirmations)
+		if err != nil {
+			result.Unresolved = result.Inspected
+			return result, fmt.Errorf("canonical barrier claim %q: %w", attempt.ClaimID, err)
+		}
+		// Iter5218: RPC is an external, potentially blocking boundary. A
+		// concurrent operator may change the signed journal while the canonical
+		// header/receipt is being fetched. Reject that drift *within* the
+		// precommit barrier, rather than relying solely on the next candidate's
+		// preflight or on the later per-claim commit. A cancelled call must not
+		// proceed to evaluate the stale evidence or consult further authority.
+		if err := ctx.Err(); err != nil {
+			result.Unresolved = result.Inspected
+			return result, err
+		}
+		if err := s.validateReconciliationFenceRead321(ctx, stableToken()); err != nil {
+			result.Unresolved = result.Inspected
+			return result, fmt.Errorf("fenced reconciliation lease lost after canonical RPC: %w", err)
+		}
+		if err := s.validateExclusiveRecoverySnapshot336(ctx, attempts); err != nil {
+			result.Unresolved = result.Inspected
+			return result, fmt.Errorf("fenced recovery journal changed after canonical RPC: %w", err)
+		}
+		if err := validateBatchObservation1322(fresh, attempt); err != nil ||
+			validateFencedBatchTerminalPreflight5208(fresh, minConfirmations) != nil ||
+			!fresh.Chain.ReceiptFound || !fresh.Chain.Confirmed || fresh.Chain.Reverted ||
+			fresh.Chain.Confirmations < minConfirmations ||
+			fresh.Chain.Hash != observed.Chain.Hash || fresh.Chain.BlockHash != observed.Chain.BlockHash ||
+			fresh.Chain.BlockNumber != observed.Chain.BlockNumber || fresh.Chain.GasUsed != observed.Chain.GasUsed ||
+			fresh.Chain.ReceiptStatus != observed.Chain.ReceiptStatus ||
+			fresh.Chain.ReceiptEvidenceHash != observed.Chain.ReceiptEvidenceHash ||
+			!fresh.Evidence.UpdatedAt.Equal(observed.Evidence.UpdatedAt) {
+			result.Unresolved = result.Inspected
+			return result, fmt.Errorf("canonical barrier evidence changed for claim %q", attempt.ClaimID)
+		}
+		if err := s.validateReconciliationFenceRead321(ctx, stableToken()); err != nil {
+			result.Unresolved = result.Inspected
+			return result, fmt.Errorf("fenced reconciliation lease lost after canonical barrier: %w", err)
+		}
+	}
 	resolvedProofs := make(map[string]int64, len(attempts))
 	for _, attempt := range attempts {
 		// Iter2178: a cancelled batch must not invoke an external token
@@ -127,36 +243,18 @@ func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Co
 			result.Unresolved = result.Inspected - result.Resolved
 			return result, fmt.Errorf("fenced recovery snapshot changed: %w", err)
 		}
-		result.Inspected++
-		// An unresolved receipt is not an error and is not permission to retry.
-		// The durable observation remains available for operator investigation.
-		inspected, observationID, err := s.inspectAndRecordSendingObservationWithToken2169(ctx, client, attempt.ClaimID, minConfirmations, stableToken)
-		if err != nil {
-			result.Unresolved = result.Inspected - result.Resolved
-			return result, fmt.Errorf("inspect claim %q: %w", attempt.ClaimID, err)
-		}
+		// The preflight persisted one observation for each candidate. Do not
+		// repeat that write: a second observation would supersede its proof.
+		observation := prepared[attempt.ClaimID]
+		inspected, observationID := observation.inspection, observation.id
 		if err := ctx.Err(); err != nil {
 			result.Unresolved = result.Inspected - result.Resolved
 			return result, err
 		}
-		// Iter2179: reject detached observation evidence before consulting
-		// the authority provider again. This prevents an invalid RPC result
-		// from triggering an external callback or masquerading as a lease loss.
-		// Iter1307: a successful observation call must return a durable,
-		// claim-bound observation. Never dereference or resolve absent evidence.
-		if observationID <= 0 || validateBatchObservation1322(inspected, attempt) != nil {
-			result.Unresolved = result.Inspected - result.Resolved
-			return result, fmt.Errorf("invalid recorded observation for claim %q", attempt.ClaimID)
-		}
-		// Iter2245: the authority provider may report a lost generation or a
-		// regressed expiry immediately after the observation has been persisted.
-		// Validate that result even when the receipt is unresolved: an unresolved
-		// receipt must not silently bypass the loss check and continue to the
-		// next claim (or to the final journal scan) under a revoked lease.
 		token = stableToken()
 		if err := s.validateReconciliationFenceRead321(ctx, token); err != nil {
 			result.Unresolved = result.Inspected - result.Resolved
-			return result, fmt.Errorf("fenced reconciliation lease lost after observation: %w", err)
+			return result, fmt.Errorf("fenced reconciliation lease lost before confirmation: %w", err)
 		}
 		if !inspected.Chain.ReceiptFound || !inspected.Chain.Confirmed || inspected.Chain.Reverted || inspected.Chain.Confirmations < minConfirmations {
 			result.Unresolved++
@@ -419,6 +517,56 @@ func validateFenceReadCompletion2415(ctx context.Context, token ReconciliationFe
 	}
 	if token.ExpiresAt.IsZero() || !token.ExpiresAt.After(now) {
 		return errors.New("reconciliation fence expired after read")
+	}
+	return nil
+}
+
+// validateFencedBatchTerminalPreflight5208 rejects terminal evidence that the
+// fenced resolver would necessarily reject later. The whole observation phase
+// runs before the first payout commit; deferring these deterministic checks
+// until resolution could otherwise leave a partially settled batch. Pending,
+// immature and legitimately reverted receipts remain unresolved, not errors.
+// This does not replace the fresh canonical RPC inspection before each commit.
+func validateFencedBatchTerminalPreflight5208(report *SendingRPCInspection, minConfirmations uint64) error {
+	if report == nil {
+		return errors.New("missing fenced batch RPC inspection")
+	}
+	c := report.Chain
+	// Iter5219: the observation recorder persists confirmation depth for every
+	// receipt state, not just terminal successes. Reject non-representable
+	// evidence before recording the batch as eligible for resolution. The
+	// resolver cannot safely treat an overflowing immature/reverted receipt as
+	// ordinary pending evidence.
+	if c.Confirmations > math.MaxInt64 {
+		return errors.New("fenced batch RPC confirmation depth exceeds durable range")
+	}
+	// Iter5220: Ethereum receipt status is binary. Do not silently classify an
+	// unknown status as pending or a successful terminal receipt. Preserve
+	// ordinary not-found and reverted observations.
+	// Iter5222: a missing receipt cannot be confirmed or reverted. Such a
+	// contradictory RPC classification must not be silently skipped as pending
+	// while the rest of the batch is durably resolved.
+	if !c.ReceiptFound && (c.Confirmed || c.Reverted) {
+		return errors.New("missing receipt has terminal RPC classification")
+	}
+	// Iter5224: a reverted execution must have failed receipt status. A
+	// successful EVM receipt cannot simultaneously be classified as reverted.
+	if c.ReceiptFound && c.Reverted && c.ReceiptStatus == 1 {
+		return errors.New("successful EVM receipt classified as reverted")
+	}
+	if c.ReceiptFound && c.ReceiptStatus > 1 {
+		return errors.New("invalid EVM receipt status in fenced batch")
+	}
+	if c.ReceiptFound && c.ReceiptStatus == 0 && !c.Reverted {
+		return errors.New("failed EVM receipt lacks reverted classification")
+	}
+	if !c.ReceiptFound || !c.Confirmed || c.Reverted || c.Confirmations < minConfirmations {
+		return nil
+	}
+	if c.ReceiptStatus != 1 || c.BlockHash == (common.Hash{}) || c.BlockNumber == 0 ||
+		c.BlockNumber > math.MaxInt64 || c.GasUsed < 21000 || c.GasUsed > math.MaxInt64 ||
+		c.Confirmations > math.MaxInt64 || c.ReceiptEvidenceHash == (common.Hash{}) {
+		return errors.New("invalid terminal canonical receipt in fenced batch")
 	}
 	return nil
 }

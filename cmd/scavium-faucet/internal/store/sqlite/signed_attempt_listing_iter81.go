@@ -91,7 +91,7 @@ func (s *Store) listUnresolvedSignedAttemptsLimited323(ctx context.Context, limi
 		if preparedType != "text" || claimType != "text" || hashType != "text" || signedType != "blob" || nonceType != "integer" || senderType != "text" || chainType != "integer" {
 			return nil, fmt.Errorf("invalid SQLite storage classes in signed attempt for claim %q", a.ClaimID)
 		}
-		if a.ClaimID == "" || strings.TrimSpace(a.ClaimID) != a.ClaimID || !common.IsHexAddress(sender) || !strings.HasPrefix(hash, "0x") || len(hash) != 66 || !isHexString(hash[2:]) || nonce < 0 || a.ChainID <= 0 || len(a.Signed) == 0 {
+		if !validReconciliationClaimIdentity3386(a.ClaimID) || !common.IsHexAddress(sender) || !strings.HasPrefix(hash, "0x") || len(hash) != 66 || !isHexString(hash[2:]) || nonce < 0 || a.ChainID <= 0 || len(a.Signed) == 0 || len(a.Signed) > 128*1024 {
 			return nil, fmt.Errorf("invalid durable signed attempt for claim %q", a.ClaimID)
 		}
 		a.Hash = common.HexToHash(hash)
@@ -142,6 +142,12 @@ func validateStoredSignedAttempt(a UnresolvedSignedAttempt) error {
 	// Never let a direct lookup trust pre-EVM or zero preparation evidence.
 	if a.PreparedAt.IsZero() || a.PreparedAt.Year() < 2000 {
 		return fmt.Errorf("invalid signed attempt preparation chronology")
+	}
+	if len(a.Signed) == 0 || len(a.Signed) > 128*1024 {
+		return fmt.Errorf("signed attempt envelope outside bounded recovery domain")
+	}
+	if !validReconciliationClaimIdentity3386(a.ClaimID) {
+		return fmt.Errorf("invalid signed attempt claim identity")
 	}
 	var signedTx types.Transaction
 	if err := signedTx.UnmarshalBinary(a.Signed); err != nil {

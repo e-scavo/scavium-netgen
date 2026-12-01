@@ -10,11 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // TestAdmin4442 exercises disable -> independently verified reactivation ->
@@ -60,9 +61,20 @@ func TestAdmin4442TokenDisableVerifiedReactivationStaleReplay(t *testing.T) {
 	token := "/api/v1/admin/tokens/" + reg.TokenID + "/enable-verified"
 	disableToken := "/api/v1/admin/tokens/" + reg.TokenID + "/disable"
 	call(token, "token4442-first", http.StatusOK, "")
-	call(disableToken, "disable-token4442", http.StatusOK, "")
-	call(disableToken, "disable-token4442", http.StatusOK, "")
-	call(token, "token4442-first", http.StatusConflict, "verified_activation_superseded")
+	// Iter5066: verified on-chain authority cannot be revoked by the ordinary
+	// administrative disable endpoint. The old lifecycle assumed a successful
+	// disable and consequently tested a stale replay of a mutation that must
+	// never be allowed. Keep the historical test identity, but certify the
+	// actual cross-layer authority contract across a SQLite reopen instead.
+	call(disableToken, "disable-token4442", http.StatusConflict, "token_disable_state_conflict")
+	call(disableToken, "disable-token4442", http.StatusConflict, "token_disable_state_conflict")
+	// The unkeyed route must enforce the same authority fence.
+	unkeyed := adminRequest(http.MethodPost, disableToken, nil)
+	unkeyedRec := httptest.NewRecorder()
+	h.ServeHTTP(unkeyedRec, unkeyed)
+	if unkeyedRec.Code != http.StatusConflict || !strings.Contains(unkeyedRec.Body.String(), "token_disable_state_conflict") {
+		t.Fatalf("unkeyed verified disable: %d %s", unkeyedRec.Code, unkeyedRec.Body.String())
+	}
 	if err = db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -72,17 +84,10 @@ func TestAdmin4442TokenDisableVerifiedReactivationStaleReplay(t *testing.T) {
 	}
 	defer db.Close()
 	h = newHandler(common.HexToAddress("0x3333333333333333333333333333333333333333"))
-	call(token, "token4442-second", http.StatusServiceUnavailable, "verified_activation_retry_required")
-	stillDisabled, err := db.GetFaucetToken(ctx, reg.TokenID)
-	if err != nil || stillDisabled.Enabled {
-		t.Fatalf("unverified token activation: %+v %v", stillDisabled, err)
-	}
-	h = newHandler(owner)
-	call(token, "token4442-second", http.StatusOK, "")
-	call(disableToken, "disable-token4442", http.StatusConflict, "token_replay_state_conflict")
+	call(disableToken, "disable-token4442", http.StatusConflict, "token_disable_state_conflict")
 	got, err := db.GetFaucetToken(ctx, reg.TokenID)
 	if err != nil || !got.Enabled {
-		t.Fatalf("stale token disable changed state: %+v %v", got, err)
+		t.Fatalf("protected verified token changed state: %+v %v", got, err)
 	}
 	audits, err := db.ListAdminAudit(ctx, 100)
 	if err != nil {
@@ -92,7 +97,8 @@ func TestAdmin4442TokenDisableVerifiedReactivationStaleReplay(t *testing.T) {
 	for _, a := range audits {
 		counts[a.Action]++
 	}
-	if counts["token_disable"] != 1 || counts["token_enable_authority_revalidated"] != 2 {
-		t.Fatalf("audit counts: %+v", counts)
+	if counts["token_disable"] != 0 || counts["token_enable_authority_revalidated"] != 1 {
+		t.Fatalf("protected disable published unexpected audit: %+v", counts)
 	}
+
 }

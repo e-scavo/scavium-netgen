@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"strconv"
 	"strings"
 )
@@ -22,11 +23,11 @@ func (s *Store) DisableTokenWithAuditKey(ctx context.Context, id, actor, request
 	if err := s.requireAuditWriteContext844(ctx); err != nil {
 		return err
 	}
-	if id == "" || id != strings.TrimSpace(id) {
+	if !domain.ValidTokenDisableID5082(id) {
 		return errors.New("invalid token identifier")
 	}
 	actor = strings.TrimSpace(actor)
-	if id == "" || actor == "" || !validAdminTokenKey4463(requestKey) {
+	if id == "" || !validTokenDisableAuditActor5070(actor) || !validAdminTokenKey4463(requestKey) {
 		return errors.New("invalid token disable request")
 	}
 	raw, _ := json.Marshal([]string{"token_disable", id, actor})
@@ -60,6 +61,18 @@ func (s *Store) DisableTokenWithAuditKey(ctx context.Context, id, actor, request
 			return err
 		}
 		if exists != 1 {
+			return ErrAdminTokenReplayStateConflict
+		}
+		// Iter5090: a receipt proves the historical disable, not authority to
+		// certify that disable forever. A later on-chain verified approval or
+		// owner-managed active campaign invalidates the old replay even when
+		// the token's disabled version is unchanged. Check in the same read
+		// transaction as the rest of the durable replay proof.
+		authorityChanged, authorityErr := tokenDisableAuthorityEvidence5094(ctx, tx, id)
+		if authorityErr != nil {
+			return authorityErr
+		}
+		if authorityChanged {
 			return ErrAdminTokenReplayStateConflict
 		}
 		// Iter5041: the token itself must predate the durable disable receipt.
@@ -204,33 +217,12 @@ func (s *Store) DisableTokenWithAuditKey(ctx context.Context, id, actor, request
 	if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	// Iter5034: keyed and unkeyed revocations must use the same monotonic
-	// cascade version calculation. In particular, both paths now propagate
-	// cursor-close failures and reject a missing enabled token before writes.
-	now, err := s.monotonicTokenCascadeDisable4506(ctx, tx, id)
-	if err != nil {
+	if err := checkTokenDisableAuthorityIter1(ctx, tx, id); err != nil {
 		return err
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE faucet_tokens SET enabled=0,updated_at=? WHERE id=? AND enabled=1`, now, id)
+	// Iter5067: use the identical state transition and audit as unkeyed disable.
+	now, err := s.disableTokenCascadeAndAudit5067(ctx, tx, id, actor)
 	if err != nil {
-		return err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n != 1 {
-		return ErrNotFound
-	}
-	cascaded, err := tx.ExecContext(ctx, `UPDATE campaigns SET enabled=0,updated_at=? WHERE token_id=? AND enabled=1`, now, id)
-	if err != nil {
-		return err
-	}
-	count, err := cascaded.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action,actor,target,detail,created_at) VALUES (?,?,?,?,?)`, "token_disable", actor, id, fmt.Sprintf("dependent_campaigns_disabled=%d", count), now); err != nil {
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_token_request_results (actor,request_key,request_hash,result_json,created_at) VALUES (?,?,?,?,?)`, actor, requestKey, hash, `{"status":"disabled"}`, now); err != nil {

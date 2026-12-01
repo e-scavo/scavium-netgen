@@ -193,6 +193,53 @@ func InspectSignedAttempt(ctx context.Context, client ChainClient, expectedChain
 		if lastHeader == nil || lastHeader.Number == nil || lastHeader.Number.Cmp(initial.BlockNumber) != 0 || lastHeader.Hash() != initial.BlockHash {
 			return out, errors.New("durable canonical header changed after final head and chain identity")
 		}
+		// Iter5141: the final canonical-header RPC can itself be served by a
+		// different backend/network. Recheck chain identity after that boundary,
+		// then re-anchor the receipt block so a reorg during the identity query
+		// cannot certify durable finality. This is read-only and fail-closed.
+		if err := ValidateChainID(ctx, client, expectedChainID); err != nil {
+			return SignedAttemptInspection{Hash: recordedHash}, fmt.Errorf("post-header durable recovery network: %w", err)
+		}
+		stableHeader, stableErr := canonical.HeaderByNumber(ctx, new(big.Int).Set(initial.BlockNumber))
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return SignedAttemptInspection{Hash: recordedHash}, ctxErr
+		}
+		if stableErr != nil {
+			return SignedAttemptInspection{Hash: recordedHash}, fmt.Errorf("post-identity durable canonical header: %w", stableErr)
+		}
+		if stableHeader == nil || stableHeader.Number == nil || stableHeader.Number.Cmp(initial.BlockNumber) != 0 || stableHeader.Hash() != initial.BlockHash {
+			return SignedAttemptInspection{Hash: recordedHash}, errors.New("durable canonical header changed after final network identity")
+		}
+		// Iter5149: the direct signed-attempt path must enforce the same final
+		// receipt-evidence fence as the persisted payout path. A reorg or RPC
+		// backend switch can change the receipt after the last header lookup;
+		// never publish resolved evidence from the earlier observation.
+		lastReceipt, lastReceiptErr := client.TransactionReceipt(ctx, recordedHash)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return SignedAttemptInspection{Hash: recordedHash}, ctxErr
+		}
+		if lastReceiptErr != nil {
+			return SignedAttemptInspection{Hash: recordedHash}, fmt.Errorf("final signed recovery receipt: %w", lastReceiptErr)
+		}
+		if lastReceipt == nil || lastReceipt.BlockNumber == nil || !lastReceipt.BlockNumber.IsUint64() ||
+			lastReceipt.BlockNumber.Cmp(initial.BlockNumber) != 0 || lastReceipt.BlockHash != initial.BlockHash ||
+			lastReceipt.TxHash != recordedHash || lastReceipt.Type != tx.Type() {
+			return SignedAttemptInspection{Hash: recordedHash}, errors.New("final signed recovery receipt identity changed")
+		}
+		if err := validateReceiptEvidence676(lastReceipt, "signed-recovery-final"); err != nil {
+			return SignedAttemptInspection{Hash: recordedHash}, fmt.Errorf("invalid final signed recovery receipt: %w", err)
+		}
+		initialDigest, digestErr := receiptEvidenceDigest739(initial)
+		if digestErr != nil {
+			return SignedAttemptInspection{Hash: recordedHash}, digestErr
+		}
+		lastDigest, digestErr := receiptEvidenceDigest739(lastReceipt)
+		if digestErr != nil {
+			return SignedAttemptInspection{Hash: recordedHash}, digestErr
+		}
+		if lastDigest != initialDigest {
+			return SignedAttemptInspection{Hash: recordedHash}, errors.New("final signed recovery receipt evidence changed")
+		}
 		// Iter700: an honest pending receipt must remain inspectable. Lack of
 		// confirmations is not an RPC inconsistency or retry permission.
 		currentBlock = freshHead
