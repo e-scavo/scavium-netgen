@@ -1,0 +1,5 @@
+# SCAVIUM Faucet — Impl26 — PRÓXIMA TAREA corte 5387
+
+Próxima iteración **5388**, última base **5225** y ZIP pendiente **5226–5387**. Buscar cierres funcionales amplios. PX5.3 exige aceptación desplegada, custodias y rotación de claves firmantes fuera del Faucet, validación de permisos; CLI `receipt` ahora provee cotejo de ledger/auditoría/estado y verificación firmada histórica opcional sin modificar SQLite. PX5.1 roles/métodos/proxies; PX5.4 EVM externo/despliegue; PX6.1 finality/reorg; PX5.2 Flutter Wallet; PX1 aceptación/snapshots. SQLite integral/race general diferidas para usuario, ~46 E2E externos pendientes.
+
+Mantener auditoría append sin reordenar, ZIP acumulativo 5226–N, manifiesto SHA256, CRC y tres documentos. Distinguir `receipt_consistent=true` de `signature_verified=true`. No prometer que firma histórica equivale a aprobación nueva. Fallback intacto, revocación ordinaria de tokens verificados bloqueada. Global histórico estimado 82%/18%, X.5 sin nueva ponderación. NO APLICAR.

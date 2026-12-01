@@ -23,10 +23,12 @@ func adminReadResource5128(path string) bool {
 	}
 	// Dynamic resources are limited to one canonical identifier and an
 	// explicitly known read-only subresource where applicable.
+	// Iter5314: token/campaign detail paths are mutation-only in the real
+	// HTTP router (PUT/POST), and token-registration detail accepts only a
+	// POST review action. Lower roles should not inherit read authority on
+	// URLs that have no GET handler. Only claim/{id} is a real GET resource.
 	for _, prefix := range []string{
-		"/api/v1/admin/tokens/", "/api/v1/admin/token-registrations/",
-		"/api/v1/admin/queue/", "/api/v1/admin/claim/",
-		"/api/v1/admin/campaigns/",
+		"/api/v1/admin/claim/",
 	} {
 		if strings.HasPrefix(path, prefix) {
 			suffix := strings.TrimPrefix(path, prefix)

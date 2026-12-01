@@ -75,7 +75,7 @@ func TestTokenAuthMiddlewarePasses(t *testing.T) {
 	})
 	handler := TokenAuthMiddleware("secret-token", inner)
 
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/tokens", nil)
 	req.Header.Set("Authorization", "Bearer secret-token")
 	rec := httptest.NewRecorder()
 

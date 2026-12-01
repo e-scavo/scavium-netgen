@@ -310,37 +310,11 @@ func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Co
 		result.Unresolved = result.Inspected - result.Resolved
 		return result, fmt.Errorf("fenced reconciliation lease lost after final journal read: %w", err)
 	}
-	if len(remaining) != result.Unresolved {
+	// Iter5226: validate the entire final identity set independently of its
+	// cardinality. A replacement claim with the same count is not continuity.
+	if err := validateFinalRecoveryJournal5226(attempts, remaining, resolvedProofs, result.Unresolved); err != nil {
 		result.Unresolved = result.Inspected - result.Resolved
-		return result, errors.New("fenced recovery final journal cardinality changed")
-	}
-	original := make(map[string]UnresolvedSignedAttempt, len(attempts))
-	for _, attempt := range attempts {
-		original[attempt.ClaimID] = attempt
-	}
-	// Iter1375: the final unresolved journal must be a set, not merely a
-	// sequence with the expected length. A duplicate claim can otherwise
-	// hide a missing unresolved claim while passing the cardinality check.
-	remainingSeen := make(map[string]struct{}, len(remaining))
-	for _, attempt := range remaining {
-		if attempt.ClaimID == "" {
-			result.Unresolved = result.Inspected - result.Resolved
-			return result, errors.New("empty claim in final signed journal")
-		}
-		if _, duplicate := remainingSeen[attempt.ClaimID]; duplicate {
-			result.Unresolved = result.Inspected - result.Resolved
-			return result, fmt.Errorf("duplicate claim %q in final signed journal", attempt.ClaimID)
-		}
-		remainingSeen[attempt.ClaimID] = struct{}{}
-	}
-	for _, attempt := range remaining {
-		before, exists := original[attempt.ClaimID]
-		if !exists || before.Hash != attempt.Hash || before.Nonce != attempt.Nonce ||
-			before.Sender != attempt.Sender || before.ChainID != attempt.ChainID ||
-			!before.PreparedAt.Equal(attempt.PreparedAt) || !bytes.Equal(before.Signed, attempt.Signed) {
-			result.Unresolved = result.Inspected - result.Resolved
-			return result, errors.New("fenced recovery final signed journal identity changed")
-		}
+		return result, err
 	}
 	if err := s.validateExclusiveRecoverySnapshot336(ctx, remaining); err != nil {
 		result.Unresolved = result.Inspected - result.Resolved
@@ -381,6 +355,94 @@ func (s *Store) reconcileConfirmedSignedTransactionsWithToken2169(ctx context.Co
 		return result, fmt.Errorf("fenced recovery authority lost at return: %w", err)
 	}
 	return result, nil
+}
+
+// validateFinalRecoveryJournal5226 verifies that only claims actually resolved
+// by this pass disappeared. This is a read-only identity check, not a proof of
+// chain finality; the caller separately verifies each durable confirmation.
+func validateFinalRecoveryJournal5226(original, remaining []UnresolvedSignedAttempt, resolved map[string]int64, expectedUnresolved int) error {
+	if len(remaining) != expectedUnresolved {
+		return errors.New("fenced recovery final journal cardinality changed")
+	}
+	before := make(map[string]UnresolvedSignedAttempt, len(original))
+	// Iter5246: the original snapshot must not assign the same signed
+	// transaction to different claims. A valid final cardinality alone cannot
+	// certify ownership when the initial inventory was ambiguous.
+	seenHashes := make(map[common.Hash]string, len(original))
+	// Iter5247: a repeated signed envelope is equally ambiguous even if
+	// a corrupted ledger advertises different transaction hashes.
+	seenEnvelopes := make(map[string]string, len(original))
+	// Iter5252: distinct envelopes can still compete for the same EVM nonce.
+	// An exclusive recovery snapshot must never attribute that nonce to
+	// different claims, even when hashes and signed bytes differ.
+	seenNonces := make(map[string]string, len(original))
+	for _, attempt := range original {
+		if attempt.ClaimID == "" {
+			return errors.New("empty claim in original signed journal")
+		}
+		if _, exists := before[attempt.ClaimID]; exists {
+			return fmt.Errorf("duplicate claim %q in original signed journal", attempt.ClaimID)
+		}
+		if attempt.Hash != (common.Hash{}) {
+			if previous, exists := seenHashes[attempt.Hash]; exists {
+				return fmt.Errorf("signed transaction hash reused by claims %q and %q", previous, attempt.ClaimID)
+			}
+			seenHashes[attempt.Hash] = attempt.ClaimID
+		}
+		if len(attempt.Signed) != 0 {
+			key := string(attempt.Signed)
+			if previous, exists := seenEnvelopes[key]; exists {
+				return fmt.Errorf("signed transaction envelope reused by claims %q and %q", previous, attempt.ClaimID)
+			}
+			seenEnvelopes[key] = attempt.ClaimID
+		}
+		if attempt.Sender != (common.Address{}) && attempt.ChainID > 0 {
+			key := fmt.Sprintf("%d/%s/%d", attempt.ChainID, attempt.Sender.Hex(), attempt.Nonce)
+			if previous, exists := seenNonces[key]; exists {
+				return fmt.Errorf("signed transaction nonce reused by claims %q and %q", previous, attempt.ClaimID)
+			}
+			seenNonces[key] = attempt.ClaimID
+		}
+		before[attempt.ClaimID] = attempt
+	}
+	seen := make(map[string]struct{}, len(remaining))
+	for _, attempt := range remaining {
+		if attempt.ClaimID == "" {
+			return errors.New("empty claim in final signed journal")
+		}
+		if _, exists := seen[attempt.ClaimID]; exists {
+			return fmt.Errorf("duplicate claim %q in final signed journal", attempt.ClaimID)
+		}
+		seen[attempt.ClaimID] = struct{}{}
+		prior, exists := before[attempt.ClaimID]
+		if !exists || prior.Hash != attempt.Hash || prior.Nonce != attempt.Nonce ||
+			prior.Sender != attempt.Sender || prior.ChainID != attempt.ChainID ||
+			!prior.PreparedAt.Equal(attempt.PreparedAt) || !bytes.Equal(prior.Signed, attempt.Signed) {
+			return errors.New("fenced recovery final signed journal identity changed")
+		}
+		if _, wasResolved := resolved[attempt.ClaimID]; wasResolved {
+			return fmt.Errorf("resolved claim %q remains in final signed journal", attempt.ClaimID)
+		}
+	}
+	// Iter5237: one durable signed-attempt proof cannot justify resolving
+	// two different claims in a single recovery pass.
+	seenProofs := make(map[int64]string, len(resolved))
+	for claim, proof := range resolved {
+		if previous, exists := seenProofs[proof]; exists {
+			return fmt.Errorf("signed attempt proof %d reused for claims %q and %q", proof, previous, claim)
+		}
+		seenProofs[proof] = claim
+		if proof <= 0 {
+			return fmt.Errorf("invalid resolved proof for claim %q", claim)
+		}
+		if _, exists := before[claim]; !exists {
+			return fmt.Errorf("resolved claim %q absent from original journal", claim)
+		}
+	}
+	if len(original) != len(remaining)+len(resolved) {
+		return errors.New("fenced recovery final journal resolution count changed")
+	}
+	return nil
 }
 
 // pinnedRecoveryToken2525 permits a long-running renewing operator to bridge an
@@ -898,6 +960,9 @@ func validateProofReadCompletion2411(ctx context.Context, token ReconciliationFe
 func validateRecoverySnapshotIdentity2629(attempts []UnresolvedSignedAttempt) error {
 	claims := make(map[string]struct{}, len(attempts))
 	hashes := make(map[common.Hash]string, len(attempts))
+	// Iter5249: reject duplicated signed payloads before the first RPC or
+	// diagnostic observation, not only in the final journal barrier.
+	envelopes := make(map[string]string, len(attempts))
 	type nonceIdentity struct {
 		chain  int64
 		sender common.Address
@@ -919,6 +984,13 @@ func validateRecoverySnapshotIdentity2629(attempts []UnresolvedSignedAttempt) er
 			return fmt.Errorf("duplicate signed transaction hash for claims %q and %q", owner, attempt.ClaimID)
 		}
 		hashes[attempt.Hash] = attempt.ClaimID
+		if len(attempt.Signed) > 0 {
+			key := string(attempt.Signed)
+			if owner, exists := envelopes[key]; exists {
+				return fmt.Errorf("duplicate signed transaction envelope for claims %q and %q", owner, attempt.ClaimID)
+			}
+			envelopes[key] = attempt.ClaimID
+		}
 		if attempt.ChainID <= 0 || attempt.Sender == (common.Address{}) {
 			return fmt.Errorf("invalid signed sender or chain for claim %q", attempt.ClaimID)
 		}

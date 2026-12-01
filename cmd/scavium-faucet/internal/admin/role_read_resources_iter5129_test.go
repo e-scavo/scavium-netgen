@@ -10,15 +10,17 @@ func TestRole5129ReadResourceMatrix(t *testing.T) {
 	allowed := []string{
 		"/api/v1/admin/dashboard", "/api/v1/admin/canonical-alerts", "/api/v1/admin/canonical-alerts/summary",
 		"/api/v1/admin/canonical-audit/health", "/api/v1/admin/runtime", "/api/v1/admin/wallet",
-		"/api/v1/admin/tokens", "/api/v1/admin/tokens/token_1", "/api/v1/admin/token-registrations",
-		"/api/v1/admin/token-registrations/reg_1", "/api/v1/admin/queue", "/api/v1/admin/queue/claim_1",
+		"/api/v1/admin/tokens", "/api/v1/admin/token-registrations",
+		"/api/v1/admin/queue",
 		"/api/v1/admin/metrics", "/api/v1/admin/metrics/prometheus", "/api/v1/admin/claims",
 		"/api/v1/admin/claim/claim_1", "/api/v1/admin/faucet/mode", "/api/v1/admin/policy",
-		"/api/v1/admin/blocklist", "/api/v1/admin/campaigns", "/api/v1/admin/campaigns/export.csv",
-		"/api/v1/admin/campaigns/camp_1", "/api/v1/admin/invitations", "/api/v1/admin/allowlist",
+		"/api/v1/admin/blocklist", "/api/v1/admin/campaigns", "/api/v1/admin/campaigns/export.csv", "/api/v1/admin/invitations", "/api/v1/admin/allowlist",
 		"/api/v1/admin/audit",
 	}
 	denied := []string{
+		// Iter5418: 5314 removed read grants for mutation-only dynamic paths.
+		"/api/v1/admin/tokens/token_1", "/api/v1/admin/token-registrations/reg_1",
+		"/api/v1/admin/queue/claim_1", "/api/v1/admin/campaigns/camp_1",
 		"/api/v1/admin/secret-future", "/api/v1/admin/tokens/token_1/private-key",
 		"/api/v1/admin/claim/claim_1/retry", "/api/v1/admin/campaigns/camp_1/private",
 		"/api/v1/admin/tokens/", "/api/v1/admin/queue/", "/api/v1/admin/queue/a/b",

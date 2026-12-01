@@ -1,0 +1,5 @@
+# SCAVIUM Faucet — Impl26 — PROMPT MAESTRO corte 5409
+
+Continuar desde última base **aplicada 5225**, incremental acumulado pendiente **5226–5409**, próxima iteración **5410**. Ejecutar múltiples ciclos genuinos de implementación productiva, pruebas focales, correcciones y auditoría; entregar ZIP incremental 5226–N preservando anteriores y auditoría histórica append-only, más tres documentos de continuidad y manifiesto SHA256/CRC. No ejecutar SQLite integral ni race general; el usuario las corre al aplicar.
+
+PX5.3 cuenta con revocación extraordinaria Ed25519 independiente HTTP+SQLite, nonces durables, auditoría, huella de clave y rotación. 5405 encontró y corrigió bypass grave de inmutabilidad del recibo mediante SQLite INSERT OR REPLACE con recursive_triggers=OFF. Migración 068 bloquea sustituciones con trigger BEFORE INSERT y nonce existente. 5406/5407 pruebas de conflicto y migración retrocompatible pasan. Priorizar cierres reales de PX5.3 y luego PX5.1/PX5.4/PX6.1, sin desviar a herramientas auxiliares. No habilitar revocación ordinaria ni alterar fallback sin decisión. Global histórico 82%/18%; X.5 sin ponderación. NO APLICAR.

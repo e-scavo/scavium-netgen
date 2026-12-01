@@ -12,6 +12,19 @@ import (
 // This centralizes the monotonic version, enabled->disabled CAS, dependent
 // campaign cascade and audit, so keyed and unkeyed paths cannot drift.
 func (s *Store) disableTokenCascadeAndAudit5067(ctx context.Context, tx *sql.Tx, id, actor string) (string, error) {
+	return s.disableTokenCascadeWithAction5348(ctx, tx, id, actor, "token_disable", "")
+}
+
+// disableTokenCascadeWithAction5348 shares the canonical token/campaign CAS,
+// monotonic version and audit transaction for ordinary and separately approved
+// extraordinary revocations. No caller may omit the audit.
+func (s *Store) disableTokenCascadeWithAction5348(ctx context.Context, tx *sql.Tx, id, actor, action, evidence string) (string, error) {
+	if action != "token_disable" && action != "token_disable_extraordinary" {
+		return "", fmt.Errorf("invalid token disable audit action")
+	}
+	if action == "token_disable_extraordinary" && evidence == "" {
+		return "", fmt.Errorf("extraordinary revocation requires signed evidence")
+	}
 	at, err := s.monotonicTokenCascadeDisable4506(ctx, tx, id)
 	if err != nil {
 		return "", err
@@ -35,7 +48,7 @@ func (s *Store) disableTokenCascadeAndAudit5067(ctx context.Context, tx *sql.Tx,
 	if err != nil {
 		return "", err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_disable", actor, id, fmt.Sprintf("dependent_campaigns_disabled=%d", disabled), at)
+	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, action, actor, id, fmt.Sprintf("dependent_campaigns_disabled=%d%s", disabled, evidence), at)
 	if err != nil {
 		return "", fmt.Errorf("token disable audit: %w", err)
 	}

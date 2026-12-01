@@ -1,0 +1,5 @@
+# SCAVIUM Faucet — Impl26 — PROMPT MAESTRO corte 5393
+
+Continuar desde **base aplicada 5225**, ZIP acumulativo pendiente **5226–5393**. Próxima iteración **5394**. Efectuar varias iteraciones reales de código, pruebas focales, correcciones y consolidación; ZIP 5226–N con archivos previos íntegros, auditoría append literal y tres documentos de continuidad más manifiesto CRC/SHA256. Usuario ejecuta SQLite integral y race general localmente.
+
+PX5.3: revocación extraordinaria SQLite+HTTP Ed25519 independiente, ledger nonce durable, auditoría, huella, CLI `approve` y CLI `receipt` solo lectura. Corte 5393 fortalece auditoría canónica, cotejo de motivo firmado, rechazo hardlinks y sustitución del archivo; regresiones focales y go vet PASS. Faltan aceptación desplegada, custodia/rotación reales y matriz completa de permisos. Priorizar cierres transversales PX5.3, PX5.1 permisos/proxies, PX5.4 EVM externo, PX6.1 reorg, PX5.2 wallet, PX1 aceptación. No habilitar revocación ordinaria ni alterar fallback sin decisión. Global histórico 82%/18%, X.5 no recalculable. NO APLICAR.

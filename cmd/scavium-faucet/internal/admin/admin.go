@@ -1744,7 +1744,15 @@ func RoleAuthMiddleware(tokens map[Role]string, next http.Handler) http.Handler 
 		// but different proxies may select different values. Reject ambiguous
 		// credentials instead of authenticating the first one while a downstream
 		// intermediary authenticates another. Also reject comma-coalesced values.
-		values := r.Header.Values("Authorization")
+		// Iter5431: inspect the raw Header map case-insensitively. Header.Values
+		// misses differently cased map keys inserted by alternate adapters.
+		// Treat those as duplicates rather than selecting one credential.
+		var values []string
+		for key, candidate := range r.Header {
+			if strings.EqualFold(key, "Authorization") {
+				values = append(values, candidate...)
+			}
+		}
 		if len(values) != 1 || strings.Contains(values[0], ",") {
 			http.Error(w, `{"code":"unauthorized"}`, http.StatusUnauthorized)
 			return
@@ -1792,13 +1800,26 @@ func canonicalAdminRequestTarget5125(r *http.Request) bool {
 	if r == nil || r.URL == nil || r.URL.Opaque != "" {
 		return false
 	}
+	// Iter5333: privileged routes must have a single origin-form request
+	// target. An absolute-form target or fragment can be interpreted
+	// differently by a reverse proxy, middleware, and ServeMux. Ordinary
+	// Host headers remain valid: these fields belong to the URL itself.
+	if r.URL.IsAbs() || r.URL.Host != "" || r.URL.User != nil ||
+		r.URL.Fragment != "" || r.URL.RawFragment != "" {
+		return false
+	}
 	path := r.URL.Path
+	// Iter5306: control bytes and DEL have no canonical interpretation across
+	// HTTP proxies and muxes. Never use such a target for authorization.
+	if containsAdminControl5306(path) {
+		return false
+	}
 	// Iter5133: reject decoded path normalization ambiguities for every role.
 	// An admin bearer must not be interpreted differently by a proxy and mux.
 	if strings.Contains(path, "//") ||
 		strings.Contains(path, "/./") || strings.Contains(path, "/../") ||
 		strings.HasSuffix(path, "/.") || strings.HasSuffix(path, "/..") ||
-		strings.ContainsAny(path, "\\\x00#") {
+		strings.ContainsAny(path, "\\\x00#;") {
 		return false
 	}
 	if r.URL.RawPath != "" && r.URL.RawPath != path {
@@ -1821,19 +1842,32 @@ func canonicalAdminRequestTarget5125(r *http.Request) bool {
 // RoleAllowsRequest is deny-by-default for non-admin writes. Operational
 // actions are deliberately enumerated rather than inferred from path prefixes.
 func RoleAllowsRequest(role Role, method, path string) bool {
-	if role == RoleAdmin {
-		return true
-	}
-	// Iter5121: the exported role predicate must not grant non-admin
-	// credentials read access to arbitrary paths when reused outside the
-	// current /api/v1/admin/ mount. Authorization is a route-scoped grant,
-	// not a global permission for any GET or HEAD handler.
-	if !strings.HasPrefix(path, "/api/v1/admin/") ||
+	// Iter5296: bind every role, including administrator, to the administrative
+	// route. A reused middleware on a wider router must not transform an admin
+	// bearer into a global authorization grant outside this API namespace.
+	// Preserve the existing canonical-path constraints for every role.
+	if containsAdminControl5306(path) || !strings.HasPrefix(path, "/api/v1/admin/") ||
 		strings.Contains(path, "//") || strings.Contains(path, "/./") ||
 		strings.Contains(path, "/../") || strings.HasSuffix(path, "/.") ||
 		strings.HasSuffix(path, "/..") || strings.Contains(path, "%") ||
-		strings.ContainsAny(path, "\\?#") {
+		strings.ContainsAny(path, "\\?#;") {
 		return false
+	}
+	if role == RoleAdmin {
+		// Iter5305: only routes explicitly registered by httpapi may receive
+		// administrative authority. Unknown future endpoints fail closed.
+		if !adminKnownResource5305(path) {
+			return false
+		}
+		// Iter5300: an administrative credential must not authorize CONNECT,
+		// TRACE, OPTIONS or an extension method when this reusable guard is
+		// installed above a router that might add new handlers later.
+		switch method {
+		case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+			return true
+		default:
+			return false
+		}
 	}
 	if method == http.MethodGet || method == http.MethodHead {
 		// Iter5128: read grants are bound to registered resources, not every

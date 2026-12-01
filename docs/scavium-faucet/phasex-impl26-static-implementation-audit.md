@@ -16175,3 +16175,624 @@ Base aplicada: 5047. Acumulativo 5048-5225.
 - No se ejecutó SQLite integral, race general, RPC real ni E2E general. El caso Campaign1183 sigue pendiente de resolver sin relajar autorización de token verificado.
 - PX5.4 y PX6.1 abiertos. Global 82% estimado; X.5 no recalculado sin ponderación histórica. No aplicar todavía.
 - Próxima tarea: recuperación fenced multiproceso y cambios concurrentes del journal con RPC real; continuar PX5.3 y permisos/proxies cuando los bloqueos de PX5.4 requieran infraestructura externa.
+
+## Corte 5227 — iteraciones 5226–5227 (2026-12-01)
+
+- Base efectivamente aplicada: 5225. Incremental acumulativo: 5226–5227. La base 5047 y los incrementales 5048–5225 son antecedentes históricos ya aplicados, NO el punto de partida del nuevo ZIP.
+- Iter5226 PRODUCTIVO: `reconciliation_batch_fenced_iter321.go` separa la comprobación de continuidad del journal final en `validateFinalRecoveryJournal5226`, verificando identidad, unicidad, permanencia de claims no resueltos, pertenencia y validez de proofs resueltos y cardinalidad exacta. La verificación de pruebas durables y del fencing SQLite sigue separada; no se habilita retransmisión.
+- Iter5226 TEST: `reconciliation_final_journal_iter5226_test.go` incluye nueve escenarios de continuidad, sustitución, envelope mutado, duplicación y proof inválido.
+- Iter5227 VALIDACIÓN: Go 1.23.2, cache offline v2: prueba nueva PASS; selección de tres familias focales con `-count=3` PASS; `go vet` SQLite PASS. Primera ejecución sin cache configurado falló por dependencias offline; un intento con cache compilando excedió el timeout; posteriormente se verificó PASS.
+- NO ejecutadas por acuerdo: SQLite integral y race general. NO ejecutadas por alcance/entorno: RPC real, concurrencia multiproceso y E2E finality/reorg.
+- PX5.4 y PX6.1 continúan abiertos. PX5.3, PX5.1, PX5.2, PX1, PX5.5 y 46 E2E externos siguen pendientes. El cambio no constituye cierre de PX5.4.
+- Global 82% estimado, sin cambio justificado. X.5 no recalculado: no existe ponderación histórica verificable en este corte.
+- Recomendación: NO APLICAR TODAVÍA; continuar desde 5228 con regresiones de cambios concurrentes del journal durante RPC, pruebas de recuperación multiproceso y revisión de revocación autorizada.
+
+## Corte 5230 — iteraciones 5228–5230 (2026-12-01)
+
+- Base aplicada 5225; incremental acumulativo 5226–5230.
+- Iter5228 PRODUCTIVO: validateExclusiveRecoverySnapshot336 cuenta todo el journal pendiente dentro de la misma transacción de lectura; detecta registros huérfanos incluso con snapshot vacío. Regresión de corrupción histórica y FencedBatch321 PASS.
+- Iter5229 TEST: tres transferencias de autoridad durante RPC usando dos Store independientes sobre el mismo SQLite; el operador anterior no resuelve, el sucesor recupera sin rebroadcast. Tres pasadas PASS. No son procesos separados ni RPC real.
+- Iter5230: selección Test(Fenced|Reconciliation|ResolveConfirmedSignedAttempt|RecoverySnapshot5228) dos pasadas PASS (12.190s); go vet SQLite PASS. SQLite integral y race general diferidas.
+- PX5.4 avance parcial; PX6.1, PX5.3, PX5.1, PX5.2, PX1, PX5.5 y 46 E2E externos abiertos. Global estimado 82%, X.5 sin ponderación verificable.
+- Próxima 5231: recuperación con procesos separados, RPC real y revocación autorizada. NO APLICAR TODAVÍA.
+
+## Corte 5233 — iteraciones 5231–5233 (2026-12-01)
+
+- Base efectivamente aplicada: 5225; incremental acumulativo 5226–5233.
+- Iter5231: regresión nueva `reconciliation_snapshot_iter5231_test.go` verifica que triggers SQLite impiden mutar hash, payload, nonce y emisor de un intento firmado no resuelto, manteniendo válido el snapshot original. La primera versión de la prueba falló al intentar alterar registros protegidos; se corrigió para comprobar el rechazo contractual. No hubo cambio productivo.
+- Iter5232: pruebas focales `TestRecoverySnapshot(5228|5231)|TestFencedBatch218(8|9)|TestFencedRecoveryHandoff5229` tres pasadas PASS; incluye helper en proceso OS independiente de iter2188. `go vet` SQLite PASS. No se ejecutó RPC EVM real.
+- Iter5233: auditoría y empaquetado. SQLite integral y race general diferidas por acuerdo. PX5.4 y PX6.1 abiertos; PX5.3, PX5.1, PX5.2, PX1, PX5.5 y 46 E2E externos pendientes. Global 82% estimado, X.5 no recalculado. NO APLICAR TODAVÍA.
+- Próxima iteración 5234: cubrir fallos RPC reales y reorg/finality, recuperación multiproceso con mutaciones permitidas del journal y revisar revocación autorizada.
+
+
+## Corte 5236 — iteraciones 5234–5236 (2026-12-01)
+
+- Base efectivamente aplicada: 5225. Rango acumulativo sin aplicar: 5226–5236.
+- Iter5234: nueva regresión `reconciliation_cancel_recovery_iter5234_test.go` verifica cancelación en tres lecturas de recibos, ausencia de commit y recuperación por operador sucesor sin retransmisión.
+- Iter5235: regresión reforzada para exigir que el journal firmado continúe sin resolver; selección `Test(FencedRecoveryCancellation5234|FencedRecoveryHandoff5229|FencedBatchTerminalPreflight5208)` con `-count=2` PASS; `go vet` SQLite PASS.
+- Iter5236: consolidación, manifiesto, verificación CRC. Sin cambios productivos.
+- Hitos: PX5.4 y PX6.1 continúan abiertos (RPC real, multiproceso operativo, finality/reorg E2E). PX5.3 revocación autorizada/paridad; PX5.1 permisos/proxies; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E externos pendientes.
+- Pruebas diferidas: SQLite integral y race general. No ejecutados: RPC real y E2E externo. Global estimado 82% realizado / 18% pendiente; X.5 sin ponderación verificable. Próximo 5237. NO APLICAR TODAVÍA.
+
+
+## Corte 5239 — iteraciones 5237–5239 (2026-12-01)
+
+- Base aplicada: 5225; incremental acumulativo 5226–5239.
+- Iter5237 PRODUCTIVO: la verificación final fenced rechaza reutilizar el mismo ID de prueba durable para resolver claims distintos. No altera fencing, autoridad SQLite ni rebroadcast.
+- Iter5238 TEST: regresión para prueba durable duplicada y pruebas distintas; prueba focal dos pasadas PASS; selección de journal, cancelación, handoff y preflight dos pasadas PASS; go vet SQLite PASS.
+- Iter5239: consolidación, auditoría y empaquetado. No se cerraron PX5.4 ni PX6.1. Pendientes: RPC real, recuperación multiproceso operativa, E2E finality/reorg; PX5.3 revocación extraordinaria autorizada y paridad; PX5.1 permisos/proxies; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E externos.
+- SQLite integral y race general diferidas por acuerdo; RPC real y E2E no ejecutados. Avance global estimado conservado 82%/18%; X.5 no recalculado. Próxima iteración 5240. NO APLICAR TODAVÍA.
+
+
+## Corte 5242 — iteraciones 5240–5242 (2026-12-01)
+
+- Base aplicada 5225; incremental acumulativo 5226–5242.
+- Iter5240: regresión nueva `reconciliation_handoff_multiprocess_iter5240_test.go` ejecuta la transferencia de fencing en un proceso OS independiente durante tres momentos de RPC; el operador antiguo no resuelve y el sucesor recupera sin rebroadcast. La primera ejecución detectó un error de lectura de fecha en el test; se corrigió y pasó.
+- Iter5241: regresión reforzada para demostrar que el token antiguo no puede liberar la autoridad del sucesor en el proceso hijo; selección de handoff multiproceso, handoff de dos conexiones, cancelación y journal final `-count=3` PASS; `go vet` SQLite PASS. No se modificó código productivo en este corte.
+- Iter5242: auditoría histórica y tres documentos de continuidad, manifiesto SHA256, verificación de ZIP y contenido acumulativo.
+- SQLite integral y race general diferidas por acuerdo. No se ejecutó RPC EVM real ni E2E finality/reorg. PX5.4 y PX6.1 continúan abiertos; PX5.3, PX5.1, PX5.2, PX1, PX5.5 y 46 E2E externos pendientes. Global 82% estimado / 18% pendiente; X.5 no recalculado. NO APLICAR TODAVÍA. Próxima iteración 5243.
+
+
+## Corte 5245 — iteraciones 5243–5245 (2026-12-01)
+
+- Base aplicada 5225; incremental acumulativo 5226–5245.
+- Iter5243 TEST: `reconciliation_fence_contention_iter5243_test.go` verifica contención de un fence SQLite entre procesos OS independientes: tres rechazos sin mutación de generación, adquisición tras liberación y rechazo del token obsoleto.
+- Iter5244 TEST: vencimiento del fence con proceso anterior aún activo; un proceso independiente adquiere la generación siguiente y el token vencido no puede leer ni liberar la autoridad sucesora. Selección de contention, expiry, handoff RPC y cancelación `-count=3` PASS; `go vet` SQLite PASS. No se modificó código productivo.
+- Iter5245: auditoría y continuidad acumulativas, manifiesto SHA256, ZIP y verificación de integridad.
+- No se ejecutaron SQLite integral ni race general (diferidas por acuerdo), RPC EVM real ni E2E finality/reorg. PX5.4/PX6.1 abiertos; PX5.3 revocación autorizada/paridad; PX5.1 permisos/proxies; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E externos pendientes. Global 82% estimado / 18% pendiente; X.5 no recalculado. NO APLICAR TODAVÍA. Próxima iteración 5246.
+
+
+## Corte 5248 — iteraciones 5246–5248 (2026-12-01)
+
+- Base efectivamente aplicada: 5225; rango acumulativo no aplicado 5226–5248.
+- Iter5246 PRODUCTIVO: `validateFinalRecoveryJournal5226` rechaza hashes de transacción firmada duplicados entre claims en el snapshot original. Regresión positiva/negativa `TestFinalRecoveryJournalDuplicateHash5246`; PASS `-count=2` tras restaurar caché offline desde el ZIP de dependencias.
+- Iter5247 PRODUCTIVO: rechaza sobres firmados idénticos asignados a claims diferentes aun cuando el hash anunciado difiere. Regresión `TestFinalRecoveryJournalDuplicateEnvelope5247`; selección focal combinada `-count=3` PASS y `go vet` SQLite PASS.
+- Iter5248: consolidación, auditoría histórica, tres documentos de continuidad y verificación acumulativa del ZIP. No se ejecutaron SQLite integral ni race general (diferidas); tampoco RPC EVM real ni E2E finality/reorg.
+- PX5.4 y PX6.1 continúan abiertos: RPC real, recuperación operativa, reorg/finality E2E. PX5.3: revocación extraordinaria autorizada y paridad; PX5.1: permisos/proxies; PX5.2: Flutter Wallet; PX1: aceptación/snapshots; PX5.5: SQLite integral/race local; E2E externos: 46 escenarios históricos.
+- Global estimado sin cambio: 82% realizado / 18% pendiente. X.5 no recalculado sin ponderación verificable. Próxima iteración 5249. NO APLICAR TODAVÍA.
+
+
+## Corte 5251 — iteraciones 5249–5251 (2026-12-01)
+
+- Base aplicada 5225; incremental acumulativo no aplicado 5226–5251.
+- Iter5249 PRODUCTIVO: `validateRecoverySnapshotIdentity2629` rechaza sobres firmados duplicados en el preflight anterior a cualquier RPC, incluso con hashes anunciados diferentes. Regresión `TestRecoverySnapshotDuplicateEnvelope5249`.
+- Iter5250 TEST: regresión `TestRecoverySnapshotEnvelopeScope5250` comprueba duplicados entre emisores/cadenas diferentes, sobres distintos y compatibilidad con fixtures vacíos. Selección focal de snapshots/journal/handoff `-count=2` PASS; `go vet` SQLite PASS.
+- Iter5251: consolidación, auditoría histórica, continuidad y manifiesto ZIP acumulativo.
+- No se ejecutaron SQLite integral ni race general (diferidas), RPC EVM real ni E2E finality/reorg.
+- PX5.4 y PX6.1 abiertos: RPC real, recuperación operativa, reorg/finality E2E; PX5.3 revocación extraordinaria autorizada y paridad; PX5.1 permisos/proxies; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E externos.
+- Global estimado 82% realizado / 18% pendiente (sin cambio verificable). X.5 no recalculado. Próxima iteración 5252. NO APLICAR TODAVÍA.
+
+
+## Corte 5254 — iteraciones 5252–5254 (2026-12-01)
+
+- Base aplicada 5225; incremental acumulativo no aplicado 5226–5254.
+- Iter5252 PRODUCTIVO: `validateFinalRecoveryJournal5226` rechaza la atribución de la misma combinación cadena/emisor/nonce a claims distintos, incluso con hashes y sobres firmados diferentes. Se omiten identidades incompletas para conservar fixtures históricos.
+- Iter5253 TEST: `TestFinalRecoveryJournalNonceCollision5253` verifica rechazo y aceptación de nonce, cadena y emisor distintos. Prueba focal de journal dos pasadas PASS; selección focal combinada de journal, handoff, snapshot y batch dos pasadas PASS; `go vet` SQLite PASS.
+- Iter5254: auditoría histórica y tres documentos de continuidad, manifiesto SHA256, verificación ZIP acumulativo.
+- No se ejecutaron SQLite integral ni race general (diferidas), RPC EVM real ni E2E finality/reorg.
+- PX5.4 y PX6.1 abiertos: RPC real, recuperación operativa, reorg/finality E2E; PX5.3 revocación extraordinaria autorizada y paridad; PX5.1 permisos/proxies; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E externos.
+- Global estimado 82% realizado / 18% pendiente (sin cambio verificable). X.5 no recalculado. Próxima iteración 5255. NO APLICAR TODAVÍA.
+
+
+## Corte 5258 — iteraciones 5255–5258 (2026-12-01)
+
+- Base aplicada 5225, rango incremental 5226–5258.
+- Iter5255: prueba HTTP real SQLite de revocacion ordinaria prohibida con clave de idempotencia diferente tras reapertura.
+- Iter5256: prueba de activacion con autoridad RPC distinta. El contrato HTTP observado es 503 verified_activation_retry_required, no 409; no muta el token protegido.
+- Iter5257: mismo replay key fallido permanece rechazado; test focal -count=3 PASS y go vet HTTP PASS.
+- Iter5258: consolidacion y manifiesto ZIP; sin codigo productivo nuevo.
+- PX5.3 sigue abierto (revocacion extraordinaria autorizada y paridad); PX5.4/PX6.1 RPC real, recuperacion y E2E finality/reorg; PX5.1 permisos/proxies; PX5.2 Flutter; PX1 aceptacion; PX5.5 SQLite integral/race local y 46 E2E externos.
+- Suites integrales diferidas. Global 82% estimado / 18% pendiente; X.5 sin ponderacion verificable. NO APLICAR TODAVIA.
+
+
+## Corte 5261 — iteraciones 5259–5261 (2026-12-01)
+
+- Regresiones HTTP de autoridad verificada: reactivación sin clave con RPC discordante rechazada (409); GET/PUT/DELETE de disable rechazados (405), sin efectos ni auditoría de mutación.
+- Primer intento de prueba detectó header de idempotencia vacío en el helper (400); se corrigió eliminando el header para ejercitar la ruta no keyed.
+- TestAdmin4442 dos pasadas PASS; selección HTTP autoridad dos pasadas PASS; go vet HTTP PASS. Sin código productivo modificado.
+- Base aplicada 5225; acumulativo 5226–5261. PX5.3 permanece abierto, revocación extraordinaria autorizada pendiente. Global 82% estimado / 18% pendiente. X.5 no recalculado. No aplicar todavía.
+
+## Corte 5267 — iteraciones 5262–5267 (2026-12-01)
+
+- Base aplicada por usuario: **5225**. Incremental acumulativo **5226–5267**; no aplicado.
+- **5262**: prueba integrada `TestRecovery5262HTTPFencedFinality`: reconciliación SQLite fenced mediante `chain.NewClient` y JSON-RPC HTTP real contra un servidor EVM controlado; inmadurez no resuelve, al alcanzar profundidad se resuelve.
+- **5263**: `TestRecovery5263HTTPReorgOutageAndRestart`: reorg canónico, caída del endpoint y recibo inexistente preservan `sending` y journal; recuperación posterior sin rebroadcast.
+- **5264**: `TestRecovery5264HTTPLateReorgBeforeCommit`: cambio canónico tardío durante lecturas HTTP, sin confirmación durable; se recupera con canonicalidad estable.
+- **5265**: `TestRecovery5265HTTPChainSwitchAcrossSQLiteReopen`: cambio `chainID` rechazado, reapertura de SQLite, nueva generación del fence y recuperación con red corregida. La primera pasada reveló un defecto del fixture del servidor RPC (respuesta `ChainId` constante); se corrigió el fixture y repitió.
+- **5266**: `TestRecovery5266HTTPLateReceiptOutage`: interrupciones tardías en lecturas de recibos; reparación del fixture (campo `outageAt`), sin commit prematuro y recuperación después del restablecimiento.
+- **5267**: tres pasadas de los cinco tests nuevos PASS, selección combinada con handoff entre procesos y journal PASS dos pasadas; `go vet` SQLite PASS. Documentos, manifiesto y ZIP acumulativo actualizados.
+- El servidor RPC es **local y controlado**, pero las llamadas sí atraviesan HTTP JSON-RPC mediante el cliente de producción; **no** es un nodo EVM externo ni constituye aceptación contra testnet. **Sin modificación productiva nueva** en este corte.
+- Cerrado parcialmente: bloque de pruebas focales HTTP-RPC/SQLite de recuperación y reorg controlado. **No se declara cerrado PX5.4 ni PX6.1**: faltan RPC EVM externo, recuperación operativa, reorg/finality E2E y validación de despliegue.
+- PX5.3: revocación extraordinaria autorizada y paridad; PX5.1: permisos/proxies; PX5.2: Flutter Wallet; PX1: aceptación/snapshots; PX5.5: SQLite integral/race local (diferidos); E2E externos: 46 escenarios históricos.
+- Estimación global previa **82% / 18%** sin recálculo objetivo: no se cerró un hito general. X.5 no tiene ponderación verificable. **NO APLICAR** hasta un cierre funcional suficientemente amplio. Próxima iteración **5268**, conservando 5225 como base aplicada.
+
+## Corte 5273 — iteraciones 5268–5273 (2026-12-01)
+
+- Última base aplicada por el usuario: **5225**. Incremental acumulativo **5226–5273**. No aplicado.
+- **5268**: comando productivo optativo `cmd/scavium-faucet/recover/main.go` que utiliza el operador SQLite `ReconcileConfirmedSignedTransactionsRenewing348` (fencing y heartbeat) y el cliente Ethereum validado. La ubicación inicial fuera de `cmd/scavium-faucet` produjo una restricción de importación Go `internal`; se trasladó al árbol correcto, compilación PASS.
+- **5269**: pruebas del rechazo por defecto sin `--execute`, base ausente, argumentos inesperados y ausencia de creación accidental de SQLite.
+- **5270**: integración HTTP JSON-RPC `eth_chainId` y SQLite vacía preexistente; recuperación acotada con journal vacío y rechazo de chainID incorrecto y contexto cancelado.
+- **5271**: controles negativos de parámetros: profundidad cero, tamaño >1000, TTL insuficiente, timeout cero/excesivo, propietario vacío y génesis ausente.
+- **5272**: protección productiva contra redes con el mismo `chainID` pero génesis diferente: `--genesis-hash` obligatorio y comprobación `HeaderByNumber(0)` antes de `sqlite.Open`; regresión de rechazo de génesis diferente. Documentación CLI, límite máximo de 1h.
+- **5273**: tres pasadas de pruebas del nuevo comando PASS; selección focal de recuperación HTTP/SQLite PASS; `go vet` comando y SQLite PASS. ZIP acumulativo, auditoría y tres documentos de continuidad actualizados.
+- Esta intervención agrega una **herramienta operativa real** separada del servidor, no activa worker automático y nunca firma/rebroadcast. La comprobación génesis/chainID se hace **antes de abrir/migrar SQLite**, pero la ejecución real puede migrar la base: respaldo y ensayo previo obligatorios. No hubo EVM externo ni prueba con journal poblado del nuevo comando. **No se declara PX5.4 cerrado**.
+- PX5.4: validar comando con journal poblado y nodo RPC externo bajo condiciones operativas; PX6.1: finality/reorg externa E2E; PX5.3: revocación extraordinaria autorizada y paridad; PX5.1 permisos/proxies; PX5.2 Wallet Flutter; PX1 aceptación y snapshots; PX5.5 SQLite integral/race local diferidos; E2E externos pendientes.
+- Estimación global heredada **82% / 18%**, no recalculada sin ponderación objetiva; X.5 no tiene porcentaje trazable. **NO APLICAR** hasta completar y validar hito amplio. Próxima iteración **5274**.
+
+## Corte 5278 — iteraciones 5274–5278 (2026-12-01)
+
+- Base aplicada por usuario **5225**; incremental **5226–5278**, acumulativo y sin aplicar.
+- **5274 (TEST):** `recover/populated_iter5274_test.go` genera un claim `sending` y un journal de transaccion EIP-155 firmada en SQLite. El comando real `runRecovery5268` debe preservar el pendiente antes de profundidad suficiente, confirmar con recibo canónico maduro y ser idempotente tras resolución. HTTP JSON-RPC local real mediante el cliente de producción.
+- **5275 (TEST):** pruebas de reorganización de cabecera canónica, recibo ausente, interrupción de RPC, chain ID errado y hash de génesis errado sobre una base poblada; tras corrección de las condiciones, recuperación final sin segundo pago.
+- **5276 (PRODUCTIVO):** `recover/main.go` rechaza ruta `--db` que sea enlace simbólico final y propietarios administrativos vacíos/solo espacios o mayores a 128 bytes; nueva regresión de rechazo sin mutar el archivo de destino. **No** hay garantía contra sustitución concurrente de ruta ni symlinks parentales: el operador requiere permisos y respaldo controlados.
+- **5277 (VALIDACION):** paquete `recover` completo tres pasadas PASS; selección de recuperación focal SQLite dos pasadas PASS; `go vet` `recover` y SQLite PASS. No se ejecutan suites SQLite integral/race general.
+- **5278 (CONSOLIDACION):** README del operador, auditoría histórica al final, tres documentos de continuidad, manifiesto SHA256, verificación acumulativa del ZIP.
+- **Cierre parcial:** prueba del comando con journal poblado y condiciones HTTP adversariales controladas; la herramienta operacional aún **no** se validó contra nodo EVM externo ni despliegue. PX5.4 y PX6.1 continúan abiertos. PX5.3 revocación extraordinaria autorizada y paridad; PX5.1 permisos/proxies; PX5.2 Wallet Flutter; PX1 aceptación; PX5.5 pruebas locales; 46 E2E históricos.
+- Estimación global heredada **82% / 18%**, sin nueva ponderación objetiva; X.5 no recalculado. **NO APLICAR** hasta cierre funcional más amplio. Próxima iteración **5279**.
+
+## Corte 5284 — iteraciones 5279–5284 (2026-12-01)
+
+- Base aplicada por usuario **5225**; nuevo acumulativo **5226–5284**. Se conserva el comienzo de esta auditoría y su historial anterior.
+- **5279 (PRODUCTIVO):** `recover/preflight_iter5279.go` verifica cabecera SQLite y tablas `requests` / `signed_transaction_attempts` en modo lectura antes de que `sqlite.Open` pueda migrar un archivo extraño. Regresión `TestRecovery5279RejectsUnrelatedSQLiteBeforeRPC` verifica rechazo sin tabla de migraciones creada.
+- **5280 (PRODUCTIVO):** el preflight rechaza enlaces simbólicos en los directorios padre, además del enlace final rechazado desde 5276. Regresión `TestRecovery5280RejectsParentSymlinkAndNonSQLite`.
+- **5281 (PRODUCTIVO):** valida columnas obligatorias de requests y del journal, rechazando tablas homónimas incompatibles antes de migrar. Regresión `TestRecovery5281RejectsHomonymousIncompatibleTables`.
+- **5282 (PRODUCTIVO):** captura identidad del archivo antes de la validación RPC; tras confirmar chain ID y génesis exige el mismo archivo regular, repite el preflight, y rechaza sustituciones. Regresión `TestRecovery5282RejectsDatabaseReplacementDuringRPC` con renombramiento real inducido por servidor RPC.
+- **5283 (VALIDACIÓN):** `go test ./cmd/scavium-faucet/recover -count=3` PASS, selección SQLite `TestRecovery526[2-6]`, `TestFencedRecoveryHandoff5229`, `TestFinalRecoveryJournalNonceCollision5253` dos pasadas PASS; `go vet` recover+sqlite PASS. No se ejecutó SQLite integral ni race general.
+- **5284 (CONSOLIDACIÓN):** documentación de operador actualizada, auditoría cronológica, tres archivos de continuidad y manifiesto acumulativo. Precisión de seguridad: la comprobación de identidad mitiga, pero **no elimina** TOCTOU antes de `sqlite.Open`; permisos de directorio y respaldo son necesarios.
+- **Cierre parcial PX5.4:** protección de preflight de SQLite antes de migraciones y sustituciones durante RPC. PX5.4 y PX6.1 **abiertos** hasta nodo EVM externo, despliegue, finality/reorg E2E y condiciones operativas; PX5.3 revocación extraordinaria/paridad; PX5.1 permisos/proxies; PX5.2 Flutter Wallet; PX1 aceptación; PX5.5 pruebas integrales locales y 46 E2E externos pendientes.
+- Global histórico estimado **82% / 18%**, sin cambio cuantificable; X.5 no recalculado. **NO APLICAR**; próxima iteración 5285.
+
+
+## Corte 5289 — iteraciones 5285–5289 (2026-12-01)
+
+- **Base aplicada 5225; acumulativo 5226–5289, todavía NO APLICADO.** Ningún incremento fue aplicado durante esta intervención.
+- **5285 (PRODUCTIVO PX5.1):** `httpapi.NewHandler` ahora reconoce una configuración `AdminRoleTokens[admin]` aislada, sin `AdminToken` heredado ni credenciales operator/viewer. Antes seleccionaba erróneamente el middleware legacy con token vacío (HTTP 503). Prueba `TestAdmin5285AdminOnlyRoleCredential`: autenticación admin válida y rechazos sin credencial o credencial errónea.
+- **5286 (REGRESIÓN PX5.1):** `TestAdmin5286LegacyOverrideAndRoleIsolation`: mantiene precedencia `AdminToken` sobre admin-role token alternativo, rechazo del token suplantado y denegación de escritura de catálogo con rol operator.
+- **5287 (PRODUCTIVO PX5.3):** SQLite dejó de duplicar el validador de claves durables y reutiliza `domain.ValidTokenDisableReplayKey5086`, compartido con `admin.DisableTokenKey`. La política de caracteres y tamaño no cambia. Nueva regresión compara exhaustivamente las 256 variantes de byte y límites de 128/129 bytes.
+- **5288 (VALIDACIÓN):** suite focal HTTP (admin-only, precedencia, pruebas históricas de roles y revocación) 3 pasadas PASS; suite focal SQLite (paridad de claves y autoridad de disable) 3 pasadas PASS; `go vet` de HTTP y SQLite PASS. No se ejecutaron SQLite integral, race general ni pruebas E2E externas.
+- **5289 (CONSOLIDACIÓN):** auditoría histórica sólo ampliada al final, tres archivos de continuidad y manifiesto SHA256. Se verifican CRC, integridad acumulativa y conservación de todas las entradas previas.
+- **Cierre parcial:** configuración admin-only mediante rol deja de fallar; contrato compartido de claves entre SQLite y adaptador. No se completa PX5.1 (matriz de permisos/proxies) ni PX5.3 (revocación extraordinaria autorizada y paridad completa). PX5.4 y PX6.1 continúan con aceptación EVM externa; PX5.2 Wallet Flutter; PX1 aceptación y snapshots; PX5.5 SQLite integral/race locales, 46 E2E históricos.
+- **Estimación histórica:** global 82% realizado / 18% pendiente, sin ponderación nueva acreditada; X.5 no recalculable. **NO APLICAR**; próxima 5290, conservando 5225 como base aplicada.
+
+
+## Iteraciones 5290–5295 — Controles operativos de recuperación (corte acumulativo 5226–5295)
+
+**Base aplicada:** 5225. **Incremental pendiente:** 5226–5295. No confundir las nuevas iteraciones con aplicación local del usuario.
+
+- **5290, código productivo:** el identificador de propietario del fencing del comando `recover` se valida como ASCII canónico (`[A-Za-z0-9][A-Za-z0-9._:-]*`, 1–128 bytes); rechaza blancos, controles y Unicode ambiguo. No modifica la semántica de owners ya persistidos en SQLite.
+- **5291, código productivo:** la opción `--rpc` sólo acepta URL con host y esquema explícito HTTP(S) o WS(S), sin credenciales embebidas ni fragmentos. Continúan admitidas rutas/query de proveedores RPC. Se evita el uso accidental de IPC/rutas locales.
+- **5292, pruebas:** regresiones nuevas para operadores válidos e inválidos y URI RPC válidas/inválidas, además de verificación del parser completo.
+- **5293, código productivo:** el comando rechaza `io.Writer` nulo antes de conectar RPC o abrir SQLite.
+- **5294, código productivo y prueba:** cuando el journal ya fue reconciliado y falla la escritura del resumen, el error identifica explícitamente `recovery completed; summary output failed`; evita interpretar una interrupción de consola como rollback de SQLite. Regresión HTTP/SQLite con servidor JSON-RPC local.
+- **5295, consolidación:** documentación del comando, auditoría cronológica, tres documentos de continuidad y verificación del incremental acumulativo contra el ZIP 5289.
+
+**Validaciones realmente ejecutadas:** `go test ./cmd/scavium-faucet/recover -count=2` PASS, pruebas focales HTTP PX5.1 dos pasadas PASS, regresiones focales SQLite dos pasadas PASS, `go vet` `recover`+HTTP PASS. Sin SQLite integral, race general ni EVM externo (diferidos o inaccesibles según lo acordado).
+
+**Estado funcional:** se completó el bloque acotado de validación de entradas e informe operativo del comando; no se cerró PX5.4 ni ningún otro hito general. Pendientes: PX5.1 matriz integral permisos/proxies; PX5.3 revocación extraordinaria autorizada y paridad; PX5.4 despliegue y EVM externo; PX6.1 finality/reorg externa; PX5.2 Flutter Wallet; PX1 aceptación y snapshots; PX5.5 SQLite integral/race local; E2E históricos (~46) pendientes de ejecución externa.
+
+**Estimaciones sin ponderación nueva:** global histórico 82% realizado / 18% pendiente; X.5 no recalculable con evidencia disponible. **Decisión: NO APLICAR** hasta un cierre funcional mayor; mantener 5225 como base aplicada y seguir desde 5296.
+
+
+## Iteraciones 5296–5299 — PX5.1: ámbito de administrador y proxy IPv6 (corte acumulativo 5226–5299)
+
+**Base aplicada:** 5225; **ZIP pendiente:** 5226–5299; no se ha aplicado el incremental en el repositorio del usuario.
+
+- **5296 (PRODUCTIVO):** `admin.RoleAllowsRequest` limita también la autorización del rol `admin` al namespace canónico `/api/v1/admin/`. Antes, el predicado exportado concedía acceso del administrador a rutas ajenas a ese espacio si se reutilizaba el middleware en otro router. Se preserva la capacidad del administrador para todas las operaciones del namespace. Se agregó `roles_admin_scope_iter5296_test.go` con rutas válidas e inválidas y middleware real.
+- **5297 (PRODUCTIVO):** `iputil.hostOnly` normaliza literales IPv6 entre corchetes sin puerto, en lugar de tratar los corchetes como parte de la IP; esto permite comparar el par directo con un proxy IPv6 confiable y mantiene el rechazo de encabezados falsificados desde pares no confiables. Se agregó `iputil_bracketed_iter5297_test.go`.
+- **5298 (REGRESIÓN):** `httpapi/proxy_roles_iter5298_test.go` verifica el router administrativo con credenciales admin/operator/viewer, proxy IPv6 confiable y peer IPv6 no confiable; acceso de lectura y rechazo de mutaciones privilegiadas. La selección focal HTTP pasó 3 veces.
+- **5299 (CONSOLIDACIÓN):** comprobación focal combinada de roles/IP 2 pasadas, `go vet` de `admin`, `iputil` y `httpapi` PASS, auditoría y continuidad actualizadas y manifiesto acumulativo generado. NO se ejecutaron SQLite integral, race general, EVM externo ni Flutter.
+
+**Cierre acotado:** restricciones de ámbito del rol administrador en predicados reutilizables y reconocimiento de peer IPv6 con corchetes. **PX5.1 sigue abierto** por matriz restante de roles/proxy; ningún hito general cerrado. PX5.3 sigue abierto por revocación extraordinaria con autorización independiente, PX5.4 por despliegue y EVM externo, PX6.1 por finality/reorg E2E, PX5.2 por Wallet, PX1 por aceptación y snapshots, PX5.5 por suites diferidas, y ~46 E2E externos por validación.
+
+**Estimación histórica sin cambio verificable:** 82% global / 18% pendiente. X.5 no recalculable sin ponderación validada. **NO APLICAR**; continuar desde 5300 sobre base 5225. No se altera el fallback ni la configuración de producción.
+
+
+## Iteraciones 5300–5304 — PX5.1: allowlist de métodos HTTP y semántica canónica de ruta (corte acumulativo 5226–5304)
+
+**Base aplicada:** 5225; **incremental acumulativo NO APLICADO:** 5226–5304. Inicio cronológico de esta intervención: 5300; no se ha aplicado 5226–5299 al árbol del usuario.
+
+- **5300 (PRODUCTIVO):** `admin.RoleAllowsRequest` deja de conceder un permiso universal al rol `admin` para métodos arbitrarios. Se acepta explícitamente `GET`, `HEAD`, `POST`, `PUT`, `PATCH` y `DELETE`; se rechazan `CONNECT`, `TRACE`, `OPTIONS`, métodos de extensión y método vacío. Se añadió `roles_method_iter5300_test.go` que cubre predicado y middleware real. Las rutas administrativas existentes siguen sujetas al despacho de sus handlers.
+- **5301 (PRODUCTIVO):** se rechaza el delimitador `;` tanto en `canonicalAdminRequestTarget5125` como en `RoleAllowsRequest`, para evitar interpretaciones divergentes de parámetros de segmento entre reverse proxy y Go. Regresión `roles_semicolon_iter5301_test.go` con rutas adversariales y middleware real.
+- **5302 (REGRESIÓN):** `httpapi/roles_methods_iter5302_test.go` comprueba la política sobre el router HTTP real, credencial de administrador y una ruta de lectura permitida, incluyendo métodos no previstos y ruta con semicolon.
+- **5303 (VALIDACIÓN):** batería focal combinada de roles/HTTP en 3 pasadas y `go vet` `admin`+`httpapi` PASS, con `GOPROXY=off` y Go 1.23.2. No se ejecutan SQLite integral ni race general, ni EVM externo.
+- **5304 (CONSOLIDACIÓN):** se agregan los cambios al ZIP acumulativo anterior, se mantiene intacto el prefijo histórico de esta auditoría, se generan los tres documentos de continuidad y el manifiesto SHA256 del paquete.
+
+**Cierre acotado:** política explícita para métodos administrativos y rechazo de parámetros de segmento ambiguos, tanto en el permiso reusable como en el router. **No se cerró PX5.1**: faltan matriz total de roles/proxy/endpoint, tests de despliegue. PX5.3 sigue abierto por autorización extraordinaria independiente y paridad; PX5.4 por RPC EVM externo y despliegue; PX6.1 por finality/reorg EVM E2E; PX5.2 Wallet Flutter; PX1 aceptación/snapshots; PX5.5 SQLite integral/race local diferidos; ~46 E2E externos históricos. No se aprobó ni modificó desactivación de fallback.
+
+**Estimación de seguimiento:** 82% global / 18% pendiente (sin reponderación verificable). X.5 no recalculable sin matriz ponderada. **Decisión: NO APLICAR**; proseguir desde 5305 sobre base aplicada 5225 y ZIP acumulativo 5226–N.
+
+
+## Iteraciones 5305–5309 — PX5.1: inventario fail-closed de recursos administrativos y rutas no canónicas (corte acumulativo 5226–5309)
+
+**Última base aplicada:** 5225; **ZIP incremental NO APLICADO:** 5226–5309.
+
+- **5305 (PRODUCTIVO):** `RoleAllowsRequest` del rol administrador ahora requiere que el path coincida con un recurso administrativo registrado (estático o acción dinámica enumerada) en `adminKnownResource5305`. Los endpoints futuros no heredan permisos implícitos. Se conserva expresamente `/api/v1/admin/registrations` como alias lógico legado del predicado, sin crear handler HTTP nuevo. Regresión `role_known_resources_iter5305_test.go`.
+- **5306 (PRODUCTIVO):** los controles de canonicalización y autorización rechazan bytes de control ASCII y DEL en el path, en todos los roles. Regresión `role_control_path_iter5306_test.go` con siete clases de bytes y middleware real.
+- **5307 (REGRESIÓN):** `httpapi/roles_registered_iter5307_test.go` certifica el inventario de rutas registradas del router HTTP y el rechazo de acciones administrativas no declaradas con una credencial válida.
+- **5308 (CORRECCIÓN + VALIDACIÓN):** la primera batería detectó el contrato histórico del alias `/registrations`. Se conservó su comportamiento intencionado y luego pasaron tres pasadas de pruebas focales de admin/HTTP; `go vet` de ambos paquetes PASS, offline Go 1.23.2.
+- **5309 (CONSOLIDACIÓN):** ZIP acumulativo, auditoría anexada cronológicamente, tres documentos de continuidad y manifiesto interno SHA256. No se ejecutan suites SQLite integral/race general ni EVM externo.
+
+**Cierre acotado:** la política administrativa no otorga por defecto autorización a endpoints desconocidos, evita la ambigüedad por bytes de control, y mantiene el alias histórico. **PX5.1 sigue abierto** por matriz de seguridad/proxies y aceptación completa. **PX5.3 sigue abierto** por revocación extraordinaria autorizada y paridad; **PX5.4** por prueba contra nodo EVM externo y despliegue; **PX6.1** por finality/reorg EVM E2E; **PX5.2** Flutter; **PX1** aceptación/snapshots; **PX5.5** SQLite integral/race local diferidos; ~46 E2E externos históricos. No se cambió la configuración del fallback en memoria.
+
+**Seguimiento:** global 82% estimado / 18% pendiente sin recalibración justificable; X.5 no recalculable sin matriz ponderada. **Decisión NO APLICAR**; continuar desde 5310, sobre base aplicada 5225 y ZIP acumulativo 5226–N.
+
+
+## Iteraciones 5310–5313 — PX5.1: límite de lectura de controles de cola y preservación HTTP 405 (corte acumulativo 5226–5313)
+
+**Última base aplicada:** 5225; **ZIP incremental NO APLICADO:** 5226–5313.
+
+- **5310 (PRODUCTIVO):** `adminReadResource5128` excluye `/api/v1/admin/queue/retry` y `/api/v1/admin/queue/cancel` de los permisos de lectura para roles `viewer` y `operator`. Estas rutas son acciones de mutación `POST`, nunca recursos de lectura. Se conserva `GET /api/v1/admin/queue`, `GET /api/v1/admin/claim/{id}` y los permisos `POST` de administrador. Regresión `role_queue_read_iter5310_test.go` sobre predicado y middleware.
+- **5311 (INTEGRACIÓN):** `httpapi/queue_read_authority_iter5311_test.go` comprueba en el router HTTP real que `viewer` y `operator` reciben `403` en `GET` sobre controles de cola. El rol `admin` conserva el contrato histórico del handler (`405` y `Allow: POST`).
+- **5312 (CORRECCIÓN + VALIDACIÓN):** se descartó una restricción general por método del rol administrador porque rompía la semántica histórica `405` del handler en rutas POST. Se mantuvo una protección acotada para roles de lectura, y se agregó la regresión `POST` con roles `admin`/`viewer`/`operator`: sólo el administrador accede al validador del handler. Tres pasadas de pruebas focales `admin`/`httpapi` PASS, `go vet` de ambos paquetes PASS, offline Go 1.23.2.
+- **5313 (CONSOLIDACIÓN):** ZIP acumulativo, auditoría histórica anexada al final, tres documentos de continuidad y manifiesto interno SHA256. No se ejecutan pruebas SQLite integrales, race general, EVM externo ni Flutter.
+
+**Bloque parcial:** límites explícitos de lectura en acciones de cola sin romper el contrato HTTP 405. **PX5.1 sigue abierto** por la matriz restante de roles/proxy/endpoint. **PX5.3 sigue abierto** por revocación extraordinaria autorizada y paridad; **PX5.4** por nodo EVM externo/despliegue; **PX6.1** por finality/reorg EVM E2E; **PX5.2** Flutter; **PX1** aceptación/snapshots; **PX5.5** SQLite integral/race local diferidos; ~46 E2E externos históricos. No se modificó el fallback.
+
+**Seguimiento:** 82% global estimado / 18% pendiente, sin ponderación nueva demostrable; X.5 no recalculable sin matriz ponderada. **NO APLICAR**; continuar desde 5314, sobre base aplicada 5225 y ZIP acumulativo 5226–N.
+
+
+## Iteraciones 5314–5317 — PX5.1: lectura exclusiva de recursos servidos por GET (corte acumulativo 5226–5317)
+
+**Última base aplicada:** 5225; **ZIP incremental NO APLICADO:** 5226–5317.
+
+- **5314 (PRODUCTIVO):** `adminReadResource5128` elimina los recursos dinámicos de tokens, registros de tokens y campañas de los permisos de lectura `viewer` y `operator`: el router no sirve `GET /tokens/{id}`, `GET /token-registrations/{id}` ni `GET /campaigns/{id}`; son rutas para actualización o revisión. Conserva los listados GET de cada entidad y `GET /claim/{id}`. Regresión `role_mutation_resources_iter5314_test.go` valida la matriz y compatibilidad del predicado de administrador.
+- **5315 (INTEGRACIÓN):** `httpapi/mutation_read_boundary_iter5315_test.go` comprueba la frontera en `NewHandler` real: solicitudes GET con `viewer`/`operator` obtienen 403; admin sigue recibiendo 405 y `Allow` de la mutación prevista. Ningún handler de lectura nuevo se agrega.
+- **5316 (VALIDACIÓN):** tres ejecuciones focales combinadas admin/httpapi de las regresiones 5310–5315 y controles previos 5305–5307, 4687–4688, 4442–4443 PASS; `go vet` admin/httpapi PASS con Go 1.23.2 y dependencias offline. No se ejecutan SQLite integral ni race general.
+- **5317 (CONSOLIDACIÓN):** ZIP acumulativo 5226–5317 con auditoría histórica anexada al final, tres documentos de continuidad y manifiesto interno SHA256. Se conservan los archivos de los ZIP 5309 y 5313.
+
+**Bloque parcial:** límites de lectura administrativos ajustados a handlers GET efectivos, con compatibilidad de rutas `405` del administrador. **PX5.1 sigue abierto** por la matriz restante de roles/proxy/endpoint. **PX5.3 sigue abierto** por revocación extraordinaria autorizada y paridad; **PX5.4** por nodo EVM externo/despliegue; **PX6.1** por finality/reorg EVM E2E; **PX5.2** Flutter; **PX1** aceptación/snapshots; **PX5.5** SQLite integral/race local diferidos; ~46 E2E externos históricos. No se modificó el fallback.
+
+**Seguimiento:** 82% global estimado / 18% pendiente sin recalibración ponderada; X.5 no recalculable sin matriz ponderada. **NO APLICAR**; continuar desde 5318, sobre base aplicada 5225 y ZIP acumulativo 5226–N.
+
+
+## Iteraciones 5318–5323 — PX5.4/PX5.1: seguridad de operador y matriz derivada de rutas (corte acumulativo 5226–5323)
+
+**Última base aplicada:** 5225; **ZIP incremental NO APLICADO:** 5226–5323.
+
+- **5318 (PRODUCTIVO):** `recover/main.go` valida rango 1–65535 de puertos RPC explícitos, además del protocolo y formato ya validados. Regresión de URLs con puerto 0, sobreflujo, URL IPv6 y extremos permitidos.
+- **5319 (PRODUCTIVO):** `recover/database_identity_iter5319.go` agrega comparación de identidad inode/archivo tras la segunda verificación de esquema y justo antes de `sqlite.Open`, complementando la protección anterior frente a sustituciones por pathname. Regresión reemplaza realmente el archivo y prueba enlace simbólico.
+- **5320 (PRODUCTIVO):** `recover/main.go` repite la verificación de identidad inmediatamente después de `sqlite.Open`, antes de adquirir fencing o reconciliar. Protección best-effort: no elimina una carrera bajo sustitución adversarial del pathname entre syscalls; una garantía absoluta requeriría apertura SQLite ligada a un descriptor.
+- **5321 (MATRIZ PX5.1):** `httpapi/role_registry_iter5321_test.go` deriva inventario de `adminMux.HandleFunc` directamente de `handler.go`, verifica rutas estáticas registradas y controles dinámicos enumerados frente a `RoleAllowsRequest`. Niega rutas y acciones inexistentes, preservando compatibilidad del router.
+- **5322 (VALIDACIÓN):** paquete `recover` completo tres pasadas PASS; selección focal admin/httpapi dos pasadas PASS; `go vet` de `recover`, `admin`, `httpapi` PASS, con Go 1.23.2 y dependencias offline. Sin SQLite integral, race general ni EVM externo.
+- **5323 (CONSOLIDACIÓN):** ZIP acumulativo completo con auditoría ampliada cronológicamente, tres documentos de continuidad y manifiesto SHA256 interno.
+
+**Bloques parciales finalizados:** validación de puerto y defensa adicional ante sustitución del fichero de recuperación; inventario dinámico de rutas administrativas cotejado con el guard de roles. No se cerró PX5.4 ni PX5.1 en su conjunto. **PX5.3 sigue pendiente** de diseño/implementación de revocación extraordinaria con autorización independiente, evidencia y auditoría durable; no se alteró la política ordinaria. PX5.4 necesita nodo EVM externo y despliegue; PX6.1 finality/reorg E2E; PX5.2 Flutter Wallet; PX1 aceptación/snapshots; PX5.5 pruebas locales diferidas; ~46 E2E externos históricos. No se modificó el fallback administrativo.
+
+**Seguimiento:** global 82% estimado /18% restante (sin ponderación nueva); X.5 no recalculable de manera defendible. **NO APLICAR**; continuar desde 5324 sobre base 5225 y ZIP acumulativo 5226–N.
+
+
+## Iteraciones 5324–5327 — Canonicalización del puerto RPC del operador (incremental 5226–5327)
+
+**Base aplicada:** 5225; **corte acumulativo no aplicado:** 5226–5327.
+
+- **5324 (PRODUCTIVO):** `recover/main.go` rechaza puertos RPC explícitamente vacíos, tanto para hosts convencionales como para IPv6 entre corchetes. `url.URL.Port()` devuelve vacío también cuando se indica un separador final `:`; aceptar esa ambigüedad podía causar diferencias de interpretación entre clientes.
+- **5325 (PRODUCTIVO):** el puerto explícito debe representarse mediante dígitos decimales canónicos, sin `+` ni ceros iniciales, y mantenerse en el rango 1–65535.
+- **5326 (REGRESIÓN):** nuevas pruebas prueban direcciones válidas, URLs inválidas y rechazo durante el parseo del comando, antes de acceder a disco o RPC.
+- **5327 (VALIDACIÓN Y CONSOLIDACIÓN):** suite focal completa `recover` dos pasadas PASS; selección de regresiones de roles/admin/HTTP de PX5.1/PX5.3 dos pasadas PASS; `go vet` de `recover`, `admin`, `httpapi` PASS, con dependencias Go offline. ZIP CRC y manifiesto SHA256 verificados.
+
+**Alcance:** dos correcciones productivas del operador RPC, sin cambios de autoridad ni modificaciones al fallback. **No se implementó la revocación extraordinaria PX5.3:** requiere un contrato independiente de aprobación y auditoría durable, actualmente sin configuración segura definida; no puede sustituirse por la credencial administrativa ordinaria. PX5.1 matriz/proxies, PX5.4 nodo externo y despliegue, PX6.1 finality/reorg externa, PX5.2 Flutter, PX1 aceptación, PX5.5 pruebas integrales locales y E2E históricos continúan pendientes.
+
+**Progreso global:** 82% estimado /18% restante; X.5 no recalculado por ausencia de ponderación verificable. Sin nuevos hitos generales cerrados. SQLite integral y race general diferidos. **NO APLICAR**: continuar iterando desde 5328, con 5225 como última base aplicada.
+
+
+## Iteraciones 5328–5332 — Operador recovery: parámetros inequívocos e inode sin alias hardlink (corte 5226–5332)
+
+**Última base aplicada:** 5225; **ZIP acumulativo no aplicado:** 5226–5332.
+
+- **5328 (PRODUCTIVO):** `recover/flags_iter5328.go` rechaza la repetición de parámetros CLI de autorización, ruta SQLite, identidad EVM y límites operativos (formas `-name`, `--name`, `--name=value`). Se evita que un valor posterior sobrescriba silenciosamente la configuración revisada; verificado con variantes de `--execute`, `--db`, `--rpc`, `--genesis-hash`, `--chain-id`, `--max-claims` y `--timeout`.
+- **5329 (PRODUCTIVO):** `recover/hardlink_iter5329_linux.go` rechaza bases SQLite con más de un enlace físico (`nlink != 1`) para impedir que el mismo inode sea abierto mediante otros nombres con archivos WAL/journal secundarios diferentes. La comprobación ocurre al comienzo de la recuperación y en la revalidación de identidad previa/posterior a la apertura. En otros sistemas, la herramienta se niega a operar hasta incorporar un verificador específico; no se simula seguridad de Linux fuera de Linux. Regresión usa un hardlink real contra una base SQLite inicializada, verifica ambos nombres y liberación al retirar el alias.
+- **5330 (CORRECCIÓN):** la primera ejecución integral focal del paquete `recover` reveló que fixtures históricos 5270/5275 alteraban red/génesis agregando parámetros duplicados. Se corrigieron esas pruebas para sustituir el valor existente, preservando los escenarios de mismatch sin eliminar la protección productiva. Suite `recover` completa PASS tras la corrección.
+- **5331 (VALIDACIÓN):** suite `recover` completa dos pasadas PASS; selección de regresiones administrativas/HTTP dos pasadas PASS; `go vet` `recover`, `admin`, `httpapi` PASS, con dependencias Go offline. No se ejecutaron SQLite integral ni race general.
+- **5332 (CONSOLIDACIÓN):** ZIP acumulativo con auditoría ampliada cronológicamente, tres documentos de continuidad y manifiesto interno SHA256. Prefijo del registro histórico y archivos de cortes previos comprobados sin pérdida.
+
+**Bloque parcial cerrado:** rechazo de alias hardlink y de overrides de argumentos del operador CLI de recuperación. **Hitos generales adicionales cerrados:** ninguno; PX5.4 aún requiere validación operativa EVM externa y concurrencia desplegada. PX5.3 sigue pendiente de autorización independiente y revocación extraordinaria auditable. PX5.1 matriz/proxies, PX6.1 finality/reorg externa, PX5.2 Flutter, PX1 aceptación, PX5.5 pruebas locales diferidas y E2E históricos continúan abiertos. No se modificó ni activó el fallback administrativo.
+
+**Avance estimado:** global 82%, restante 18% (estimación histórica sin ponderación nueva); X.5 no recalculado por ausencia de matriz ponderada. **NO APLICAR**: continuar iterando desde 5333, manteniendo base aplicada 5225 y ZIP acumulativo 5226–N.
+
+
+## Iteraciones 5333–5337 — Target canónico administrativo y confianza del proxy (corte 5226–5337)
+
+**Última base aplicada:** 5225; **ZIP acumulativo aún NO APLICADO:** 5226–5337.
+
+- **5333 (PRODUCTIVO):** `admin.RoleAuthMiddleware` rechaza solicitudes administrativas cuya URL contiene autoridad/scheme (absolute-form), user-info o fragmentos, inclusive cuando llegan a un adaptador que no proporciona `RequestURI`. Se evita divergencia de interpretación entre proxy, middleware y mux. La comprobación ocurre antes de la autorización y para todos los roles. Test focal `TestAdmin5333PrivilegedRequestTargetOriginForm` PASS dos pasadas; se preserva origin-form con query.
+- **5334 (PRODUCTIVO):** `iputil.RealIP` sólo confía encabezados de forwarding si la dirección inmediata del peer es un literal IPv4/IPv6 válido o host:puerto TCP bien formado, con puerto numérico canónico dentro de rango. Peer malformado (puerto vacío, textual, fuera de rango o no canónico) no activa la confianza en `X-Forwarded-For`/`X-Real-IP`. Conserva formato peer sin puerto aceptado por adaptadores históricos. Suite completa `iputil` PASS dos pasadas.
+- **5335 (INTEGRACIÓN):** `TestAdmin5335AbsoluteTargetRejectedAtRouter` verifica el rechazo en `NewHandler` para admin y viewer, preservando solicitudes origin-form; PASS dos pasadas.
+- **5336 (VALIDACIÓN):** tres pasadas de selección focal conjunta en `admin`, `iputil` y `httpapi` PASS; `go vet` `admin`, `iputil`, `httpapi` y `recover` PASS. No se ejecutan SQLite integral ni race general.
+- **5337 (CONSOLIDACIÓN):** auditoría histórica anexada al final sin anteponer cortes, tres documentos de continuidad y manifiesto SHA256 interno; ZIP acumulativo se verifica contra 5332, CRC y hashes.
+
+**Bloques parciales cerrados:** canonicalización de autoridad/fragmentos URL en autenticación administrativa y validación estricta del endpoint del proxy inmediato antes de confiar forwarding. **Hitos generales adicionales cerrados:** ninguno. El contrato de revocación ordinaria de tokens verificados y el fallback administrativo permanecen sin cambios.
+
+**Pendientes:** PX5.1 matriz/proxies y despliegue; PX5.3 autorización extraordinaria independiente, evidencia, auditoría durable, idempotencia y protección transaccional; PX5.4 EVM externo y operación multiproceso desplegada; PX6.1 finality/reorg EVM E2E; PX5.2 Flutter Wallet; PX1 aceptación y snapshots; PX5.5 pruebas integrales/race diferidas localmente; ~46 E2E históricos. **Avance global histórico estimado:** 82%, restante 18% sin recalibración respaldada; X.5 no recalculado por falta de ponderación verificable. **NO APLICAR**: continuar iterando desde 5338, base aplicada 5225 y ZIP acumulativo 5226–N.
+
+
+## Iteraciones 5338–5342 — Verificación independiente de autorizaciones extraordinarias (corte 5226–5342)
+
+**Última base aplicada:** 5225; **ZIP acumulativo NO APLICADO:** 5226–5342.
+
+- **5338 (CÓDIGO NUEVO, NO INTEGRADO):** `internal/revocationauthority` incorpora verificación criptográfica Ed25519 de una aprobación independiente. Firma dominio de operación y campos canónicos de token, cadena, versión/autoridad, actor, razón, nonce y tiempos; con longitud prefijada, evitando colisiones por concatenación. Se impide que la credencial bearer administrativa por sí sola sea interpretada como prueba criptográfica.
+- **5339 (CORRECCIÓN Y ENDURECIMIENTO):** vigencia temporal explícita con emisión, caducidad y duración máxima 15 minutos; identidad de cadena vinculada a la firma; validación UTF-8, longitudes y controles. Durante la implementación se detectó una omisión de campos y se corrigió antes de las pruebas concluyentes.
+- **5340 (CONTRATO DE ESTADO):** `VerifyForState` contrasta token, chainID, versión esperada y autoridad actual contra una instantánea del estado durable obtenida independientemente. Regresiones adversariales prueban alteración de cada campo, expiración, otra clave, firmas malformadas, límites y zona horaria.
+- **5341 (VALIDACIÓN):** suite `revocationauthority` PASS tres pasadas; pruebas focales seleccionadas de `admin`/`httpapi` PASS dos pasadas; `go vet` `admin`, `httpapi` y `revocationauthority` PASS, con dependencias Go offline. Sin SQLite integral ni race general.
+- **5342 (CONSOLIDACIÓN):** ZIP acumulativo 5226–5342 con prefijo histórico de auditoría intacto, documentos de continuidad y manifiesto interno SHA256.
+
+**Límite explícito de seguridad:** el nuevo verificador NO está conectado a HTTP ni ejecuta revocaciones. PX5.3 sigue ABIERTO: falta política/gestión de claves independientes, nonce consumido de forma durable, bloqueo/versión y cambio de token junto con auditoría transaccional SQLite, idempotencia, autorización y regresiones de integración. No habilitar una ruta de revocación extraordinaria hasta cerrar esas garantías. La revocación ordinaria de tokens verificados permanece bloqueada; fallback administrativo sin cambios.
+
+**Resto de pendientes:** PX5.1 matriz/proxies y despliegue; PX5.4 EVM externo y operación multiproceso desplegada; PX6.1 finality/reorg EVM E2E; PX5.2 Flutter Wallet; PX1 aceptación y snapshots; PX5.5 SQLite integral/race local diferidos; aproximadamente 46 E2E históricos. **Hitos generales adicionales cerrados:** ninguno. **Global:** estimación histórica 82%/18% (sin recalibración justificable); X.5 no recalculado. **NO APLICAR**; iterar desde 5343.
+
+
+## Iteraciones 5343–5350 — Revocación extraordinaria SQLite atómica y autorización independiente (corte 5226–5350)
+
+**Última base aplicada:** 5225; **ZIP acumulativo NO APLICADO:** 5226–5350.
+
+- **5343 (PRODUCTIVO):** `Store.RevokeVerifiedTokenWithApproval5343` crea un contrato de ejecución SQLite, separado del router. Exige clave pública Ed25519 independiente, firma canónica, cadena de configuración confiable, estado/token/versión/autoridad actual, registro verificado aprobado, nonce global único y transacción SQLite que deshabilita token y campañas dependientes, consume autorización y audita.
+- **5344 (INTEGRACIÓN):** migración `064_extraordinary_revocation_approval.sql` para ledger durable; pruebas de transición completa y replay, confirmando estados, cascada, nonce y auditoría.
+- **5345 (ROLLBACK):** regresiones adversariales de cadena, firma, versión stale y triggers de fallo de auditoría y consumo del nonce. Fallos revierten token/campañas y no crean prueba durable.
+- **5346 (IDENTIDAD):** asociación exacta del registro aprobado con propietario y contrato del token, de modo que identidades verificadas inconsistentes no puedan autorizar la revocación; pruebas de identidad sustituta y reapertura SQLite.
+- **5347 (CONCURRENCIA):** migraciones `065` y `066` impiden UPDATE/DELETE del registro durable de nonce; prueba de dos conexiones concurrentes asegura una sola transición y un solo nonce consumido.
+- **5348 (REVISIÓN Y CORRECCIÓN):** transición compartida `disableTokenCascadeWithAction5348` reutiliza CAS, versión, cascada y auditoría canónicos, distinguiendo `token_disable_extraordinary`; se evita emitir un segundo audit `token_disable` ordinario. Las rutas ordinarias conservan su contrato.
+- **5349 (SEGURIDAD TEMPORAL Y VALIDACIÓN):** rechaza relojes caller fuera de ±5 segundos del reloj local, revalida la firma y expiración después de los writes y antes del commit. Tres pasadas de pruebas focales `TestExtraordinaryRevocation534*` y `TestTokenDisable*` PASS, `go vet` `sqlite` y `revocationauthority` PASS (Go 1.23.2 offline). No se ejecutó SQLite integral ni race general.
+- **5350 (CONSOLIDACIÓN):** ZIP acumulativo con prefijo de auditoría íntegro, tres archivos de continuidad y manifiesto interno SHA256.
+
+**Bloque funcional parcial cerrado:** primitiva SQLite de revocación extraordinaria con firma independiente, control de versión, nonce durable, auditoría y cascada en una sola transacción, con rollback y concurrencia focal verificados. **Hitos generales cerrados adicionalmente:** ninguno. El método todavía **NO** está conectado al HTTP ni al arranque; está pendiente la gestión/configuración de clave pública independiente y política de aprobación, configuración confiable chainID y una autorización administrativa separada. No asumir habilitación en producción. La revocación ordinaria de tokens verificados permanece bloqueada; el fallback administrativo no se modificó.
+
+**Pendientes:** PX5.3 integración segura HTTP/config, administración de claves, política y E2E; PX5.1 matriz/proxies y despliegue; PX5.4 EVM externo y operación multiproceso desplegada; PX6.1 finality/reorg EVM E2E; PX5.2 Flutter Wallet; PX1 aceptación y snapshots; PX5.5 SQLite integral/race local diferidos; ~46 E2E históricos. **Global:** estimación histórica 82%/18% sin recalibración respaldada; X.5 no recalculado. **NO APLICAR**; iterar desde 5351.
+
+
+## Iteraciones 5351–5357 — Integración HTTP controlada de revocación extraordinaria (corte 5226–5357)
+
+**Última base aplicada:** 5225. **ZIP acumulativo NO APLICADO:** 5226–5357.
+
+- **5351 (CONFIGURACIÓN PRODUCTIVA):** `SCAVIUM_FAUCET_EXTRAORDINARY_APPROVER_PUBLIC_KEY` permite suministrar exclusivamente la clave pública Ed25519 de un aprobador independiente. Vacío es la configuración predeterminada y deja deshabilitada la operación. La validación exige exactamente 32 bytes hex; rechaza valores inválidos y claves privadas de 64 bytes. La clave privada permanece fuera del servidor.
+- **5352 (INTEGRACIÓN PRODUCTIVA):** `POST /api/v1/admin/verified-revocation`, registrado bajo el middleware de administrador existente. La ruta aparece explícitamente en la lista de recursos autorizables. Solo un administrador portador del bearer autorizado puede llamar; `viewer` y `operator` no pueden. El handler requiere **además** una firma Ed25519 separada y llama a `Store.RevokeVerifiedTokenWithApproval5343` con la clave y `chainID` de configuración confiable. Sin dependencia SQLite, clave o cadena, falla 503. Se mantiene la prohibición de revocación ordinaria.
+- **5353 (E2E LOCAL FOCAL):** test HTTP real con SQLite poblada y registro aprobado: verifica negativa a roles insuficientes, ausencia de clave, método equivocado, firma y chain ID incorrectos, mutación exitosa de token y campaña, un solo nonce durable, un evento audit extraordinario y replay rechazado. No usa EVM externo.
+- **5354 (CONTRATO DE JSON):** se fijó el esquema de autorización externo `snake_case` (`token_id`, `chain_id`, `expected_version`, `current_authority`, `actor`, `reason`, `nonce`, `issued_at`, `expires_at`) y lectura estricta que rechaza campos no declarados y JSON sobrante. El hash firmado mantiene su dominio y codificación de 5338, no se cambió su significado.
+- **5355 (DURABILIDAD):** extendida regresión HTTP para comprobar rechazo del mismo nonce después de cerrar y reabrir el `Store` SQLite, sin nueva mutación.
+- **5356 (REVISIÓN):** regresiones focales combinadas HTTP/admin/config/SQLite/autoridad en **tres pasadas PASS** y `go vet` de seis paquetes PASS, con `go1.23.2` offline. SQLite integral y race general no ejecutadas; EVM externo tampoco.
+- **5357 (CONSOLIDACIÓN):** prefijo de auditoría histórica conservado exactamente, tres documentos de continuidad y manifiesto interno verificado; ZIP acumulativo 5226–5357.
+
+**Bloque transversal implementado:** endpoint administrativo restringido + autorización Ed25519 independiente + revocación SQLite transaccional con prueba local HTTP/SQLite de éxito, replay y reapertura. **Limitaciones:** no hubo validación de despliegue, proceso operativo de custodia/rotación de la clave de firma ni E2E EVM externo. La función solo se habilita expresamente al configurar la clave pública independiente; **no configurar ni ejecutar en producción hasta validar procedimiento de aprobación y despliegue**. Las revocaciones ordinarias no se modificaron; fallback en memoria sin cambios.
+
+**Estado:** PX5.3 próximo al cierre pero aún requiere política operativa de aprobación fuera de banda, custodia/rotación de llave, matrices HTTP faltantes y aceptación desplegada. PX5.1 matriz/proxies; PX5.4 recuperación externa/despliegue; PX6.1 finality/reorg EVM; PX5.2 Flutter Wallet; PX1 aceptación; PX5.5 SQLite integral/race local diferidos; ~46 E2E externos históricos. **Sin hitos generales adicionales declarados cerrados.** Estimación global histórica **82% / 18%**, sin recálculo de X.5 por ausencia de ponderación verificable. **NO APLICAR**; continuar en 5358.
+
+
+## Iteraciones 5358–5362 — Canonicalización y aceptación de autorización extraordinaria (corte 5226–5362)
+
+**Base aplicada:** 5225; **acumulativo NO APLICADO:** 5226–5362. El corte 5357 permanece íntegro como prefijo histórico.
+
+- **5358 (PRODUCTIVO):** `verified_revocation_iter5352.go` rechaza claves JSON duplicadas a cualquier nivel antes de llamar a SQLite, mediante lectura con límite de tamaño original, chequeo recursivo (profundidad máxima 64) y decodificación estricta de esquema. Se evita ambigüedad entre revisores, intermediarios y decodificador Go.
+- **5359 (REGRESIÓN):** prueba del parser para claves repetidas en raíz, objetos y arrays, escapes Unicode equivalentes, JSON sobrante y casos válidos. Se corrigió el fixture inicial de Unicode para verificar realmente colisiones después de interpretar escapes. PASS.
+- **5360 (INTEGRACIÓN):** pruebas HTTP con SQLite poblado verifican rechazo 400 de `approval`, `nonce` o `signature` duplicados antes del consumo durable de nonce, y permiten posteriormente la autorización original válida. PASS.
+- **5361 (VALIDACIÓN Y RUNBOOK):** ejecución focal de HTTP/config/revocationauthority y SQLite con dos pasadas PASS; `go vet` de cuatro paquetes PASS. Se añade `phasex-impl26-extraordinary-revocation-operations-5360.md` con procedimiento de segregación, activación, firma, respuesta ante compromiso y rotación. No se ejecutó SQLite integral/race general ni EVM externo.
+- **5362 (CONSOLIDACIÓN):** CRC/manifiesto SHA256, conservación de entradas anteriores, prefijo histórico intacto, tres documentos de continuidad y ZIP acumulativo verificados.
+
+**Bloque parcial:** cierre del tratamiento de JSON ambiguo y documentación para aceptación operativa del endpoint extraordinario. **No se cerró PX5.3 general:** faltan adopción operativa, custodia/rotación controladas, aceptación desplegada y matriz completa de permisos/proxies. PX5.1 sigue pendiente; PX5.4 EVM externo/despliegue; PX6.1 finality/reorg; PX5.2 Flutter Wallet; PX1 aceptación; PX5.5 SQLite integral/race locales diferidos y ~46 E2E externos históricos. Fallback sin cambios. **Global estimado histórico 82% / pendiente 18%; X.5 no recalculable**. **NO APLICAR**.
+
+
+## Iteraciones 5363–5368 — Inspector offline y evidencia de auditoría segura
+
+**Base aplicada:** 5225. **Acumulativo NO APLICADO:** 5226–5368. Se conserva literalmente el prefijo del registro histórico del corte 5362.
+
+- **5363 (PRODUCTIVO):** `cmd/scavium-faucet/approve/main.go`, inspector standalone sin dependencias de red/SQLite/clave privada. Modo digest canónico y modo verificación Ed25519 con clave pública y firma en hex; la verificación comprueba vigencia real y evita confundir digest con aprobación.
+- **5364 (PRUEBAS/CORRECCIÓN):** regresiones `approve/main_test.go` para digest, firma válida/inválida, configuración incompleta, JSON ambiguo y esquema inválido; rechazo de claves duplicadas, payloads excesivos y campos inesperados. PASS.
+- **5365 (PRODUCTIVO):** auditoría SQLite extraordinaria codifica `nonce_hex` y `reason_hex` para evitar inyección de separadores en el detalle `key=value`; se conserva `approval_sha256` y el valor original del nonce en ledger durable.
+- **5366 (REGRESIÓN):** `extraordinary_audit_iter5365_test.go` valida texto firmado con `;nonce=...`, evidencia canónica y ledger original. PASS dos pasadas.
+- **5367 (VALIDACIÓN):** focales combinadas de inspector, SQLite extraordinario y HTTP verificado, tres pasadas PASS; `go vet` de cuatro paquetes PASS. SQLite integral y race general diferidas.
+- **5368 (CONSOLIDACIÓN):** runbook de inspección independiente, continuidad, integridad CRC/manifiesto SHA256, comparación acumulativa y auditoría con prefijo intacto.
+
+**Bloques completados:** verificación offline reproducible de aprobaciones con solo clave pública; serialización segura de evidencia auditada. **PX5.3 general sigue abierto** por aceptación desplegada, custodia externa real y rotación, matriz HTTP/proxies. PX5.1 matriz/proxies; PX5.4 EVM externo/despliegue; PX6.1 finality/reorg; PX5.2 Flutter; PX1 aceptación; PX5.5 pruebas integrales locales diferidas y ~46 E2E históricos. **Global estimado anterior 82%/18%; X.5 no recalculable**. No se modificó fallback. **NO APLICAR**.
+
+
+## Iteraciones 5369–5373 — Evidencia durable de identidad de aprobador y rotación
+
+**Base aplicada:** 5225; **acumulativo pendiente NO APLICADO:** 5226–5373. El prefijo del registro del corte 5368 permanece exactamente igual.
+
+- **5369 (PRODUCTIVO):** migración SQLite 067 incorpora `approver_key_sha256 TEXT NOT NULL DEFAULT ''` a recibos de revocación extraordinaria; la transacción firma/consumo/auditoría guarda SHA-256 de la clave pública Ed25519 verificadora, sin clave privada. Recibos legacy quedan sin huella inventada. No se toca la protección de inmutabilidad UPDATE/DELETE.
+- **5370 (PRODUCTIVO):** inspector offline `approve` muestra la misma huella solo luego de validar la firma Ed25519, permitiendo reconciliar evidencia independiente con auditoría y ledger.
+- **5371 (REGRESIÓN/CORRECCIÓN):** SQLite comprueba rechazo de firma bajo clave equivocada, ausencia de mutaciones, recibo/auditoría enlazados a huella, protección inmutable, compatibilidad de recibos anteriores y rotación luego de reapertura. Se detectó fixture con INSERT por posición que copiaba columnas incorrectas: corregido con lista de columnas explícita. PASS.
+- **5372 (VALIDACIÓN):** focales extraordinarias SQLite tres pasadas PASS; HTTP verificado dos pasadas PASS; inspector y autoridad tres pasadas PASS; `go vet` de cuatro paquetes PASS. SQLite integral y race general diferidas; EVM externo no ejecutado.
+- **5373 (CONSOLIDACIÓN):** runbook de rotación y comparación de huellas, tres archivos nuevos de continuidad, manifiesto SHA256, CRC y preservación acumulativa.
+
+**Bloque parcial completado:** trazabilidad criptográfica de la clave pública aprobadora en recibo y auditoría, inspección offline y prueba de rotación tras reapertura. **PX5.3 general sigue abierto** por custodia y rotación humana, política de aprobación externa, aceptación en despliegue y matriz de roles/proxies. PX5.1 permisos/proxies; PX5.4 EVM externo/despliegue; PX6.1 finality/reorg; PX5.2 Flutter Wallet; PX1 aceptación; PX5.5 integrales locales diferidas y ~46 E2E históricos. **Global estimado histórico 82%/18%; X.5 no recalculable**. Fallback intacto y revocación ordinaria de tokens verificados prohibida. **NO APLICAR**.
+
+
+## Iteraciones 5374–5381 — Contraste operacional de aprobación independiente y privacidad HTTP
+
+**Base aplicada:** 5225; **acumulativo pendiente NO APLICADO:** 5226–5381. Prefijo del registro histórico hasta 5373 conservado literalmente.
+
+- **5374 (PRODUCTIVO):** el inspector offline `approve` acepta `--expect-digest` y `--expect-key-sha256`. Los compara en forma canónica antes de emitir resultados; la huella esperada obliga a verificar clave pública y firma Ed25519. La discrepancia falla sin emitir un certificado parcial.
+- **5375 (PRODUCTIVO):** el inspector rechaza parámetros duplicados antes de abrir el archivo de autorización, evitando reinterpretación `last-wins` de la aprobación, firma o expectativas revisadas.
+- **5376 (REGRESIÓN):** `expected_evidence_iter5374_test.go` verifica coincidencia, rechazo de digest/clave incorrectos, mayúsculas no canónicas, exigencia de firma y duplicados. PASS.
+- **5377 (PRODUCTIVO/REGRESIÓN):** el handler HTTP de revocación extraordinaria devuelve `Cache-Control: no-store`, incluso con método incorrecto o función deshabilitada. Focales HTTP PASS.
+- **5378 (PRODUCTIVO):** inspector offline admite `--expect-chain-id` y `--expect-token-id` para comparar red y token de la autorización con valores esperados por el revisor; cadena decimal estricta, rechazo sin salida ante discrepancia.
+- **5379 (REGRESIÓN):** comparación de red/token, entradas no canónicas y ruta digest-only explícitamente no verificada; PASS.
+- **5380 (VALIDACIÓN):** suite `approve` y `revocationauthority` tres pasadas PASS; HTTP verificado y matriz de rutas tres pasadas PASS; SQLite extraordinario dos pasadas PASS; `go vet` de cuatro paquetes PASS. SQLite integral y race general diferidas, EVM externo no ejecutado.
+- **5381 (CONSOLIDACIÓN):** runbook operativo, manifiesto SHA256, auditoría con prefijo histórico intacto, nuevos documentos de continuidad y ZIP acumulativo verificados.
+
+**Bloques parciales cerrados:** cotejo independiente y explícito de identidad de aprobación/clave/red/token; rechazo de parámetros ambiguos; política HTTP de no almacenamiento para endpoint extraordinario. **Ningún hito general adicional cerrado.** PX5.3 requiere política real de custodia y rotación, aprobación humana/aceptación desplegada y matriz de permisos. PX5.1: matriz y proxies; PX5.4: nodo EVM externo y despliegue; PX6.1: finality/reorg EVM E2E; PX5.2: Flutter Wallet; PX1: aceptación/snapshots; PX5.5: SQLite integral/race local diferidos; ~46 E2E externos históricos. Fallback intacto y revocación ordinaria de tokens verificados prohibida. **Estimación global histórica 82%/18%; X.5 no recalculable. NO APLICAR**.
+
+
+## Iteraciones 5382–5387 — Verificación independiente de recibos extraordinarios y firma archivada
+
+**Base realmente aplicada:** 5225; **acumulativo pendiente:** 5226–5387. El contenido histórico de esta auditoría hasta 5381 se conserva literalmente y este corte se incorpora al final.
+
+- **5382 (PRODUCTIVO):** nuevo comando independiente `cmd/scavium-faucet/receipt`, exclusivamente de lectura SQLite (`mode=ro`, `PRAGMA query_only=ON`), sin `sqlite.Store` migrador ni escritura. Recibe DB/nonce y exige evidencia independiente de digest SHA256, huella de clave aprobadora, token y cadena, todos con validación canónica. Rechaza enlaces simbólicos en rutas, base inexistente y parámetros duplicados antes de operar. Verifica recibo durable, evento extraordinario único con metadatos de auditoría, token deshabilitado y ausencia de campañas activas.
+- **5383 (REGRESIÓN):** prueba E2E SQLite con registro verificado, token y campaña, aprobación Ed25519 firmada, transacción real, ledger y auditoría; cotejo correcto PASS y discrepancias (digest, clave, cadena, token), auditoría alterada, campaña reactivada y symlink rechazados sin salida parcial.
+- **5384 (PRODUCTIVO):** separación de consistencia durable y validación criptográfica: sin material firmado `receipt_consistent=true`, `signature_verified=false`. Verificación archivada opcional con JSON original, clave pública y firma Ed25519; digest y estado firmado cotejados con recibo, incluyendo el nonce. Expiración histórica no invalida una firma archivada, pero **no se equipara a autorización vigente** ni ejecuta revocaciones.
+- **5385 (SEGURIDAD):** parser de aprobación archivada con rechazo recursivo de claves JSON duplicadas (incluidos escapes Unicode), campos desconocidos, tamaño excesivo y firmas no canónicas. Ningún fallo genera un informe parcialmente exitoso.
+- **5386 (VALIDACIÓN):** `go test` de `receipt`, `approve`, `revocationauthority` tres pasadas PASS; suite HTTP de revocación focal dos pasadas PASS; `go vet` de cuatro paquetes PASS. SQLite integral y race general diferidas; nodo EVM externo no utilizado.
+- **5387 (CONSOLIDACIÓN):** documentación operativa y tres documentos de continuidad, comparación acumulativa, prefijo histórico inalterado, manifiesto SHA256, CRC y ZIP verificados.
+
+**Bloque focal cerrado:** corroboración independiente de evidencia de revocación extraordinaria luego de su ejecución, sin acceso de escritura; validación criptográfica archivada opcional, diferenciada de consistencia de estado. **Ningún hito general adicional cerrado.** PX5.3 sigue requiriendo aceptación desplegada, custodia/rotación real de claves, política externa de aprobación y validación de permisos; PX5.1 matriz/proxies, PX5.4 EVM externo y despliegue, PX6.1 finality/reorg externo, PX5.2 Flutter, PX1 aceptación y snapshots, PX5.5 integrales/race diferidas, ~46 E2E históricos externos. Fallback intacto y revocación ordinaria de tokens verificados prohibida. **Global histórico estimado 82%/18%; X.5 no recalculable. NO APLICAR.**
+
+
+## Iteraciones 5388–5393 — Evidencia extraordinaria canónica y seguridad de identidad SQLite
+
+**Base realmente aplicada:** 5225; **acumulativo pendiente:** 5226–5393. El contenido histórico de esta auditoría hasta 5387 se conserva literalmente y este corte se incorpora al final.
+
+- **5388 (PRODUCTIVO):** `receipt` sustituye búsqueda parcial de subcadenas `instr(detail,...)` por lectura de una única fila de auditoría extraordinaria y validación del **formato canónico completo**, con orden, conteo decimal, SHA256, huella de clave, nonce y razón hex. No acepta campos extra, repetidos o reordenados, ni eventos ambiguos.
+- **5389 (PRODUCTIVO):** cuando se aporta archivo de aprobación firmado, exige además que el `reason_hex` auditado coincida con el `Reason` de la aprobación cuya firma Ed25519 se verificará. Una auditoría estructuralmente válida con motivo cambiado ya no puede producir `signature_verified=true`.
+- **5390 (REGRESIÓN):** añade casos de metadatos de auditoría insertados/repetidos, razón alterada y reconstitución válida del registro; distingue correctamente revisión sin firma archivada de comprobación firmada. `go test` del inspector tres pasadas PASS.
+- **5391 (PRODUCTIVO):** lectura `receipt` rechaza bases SQLite con hardlinks en Linux, evitando alias que resuelvan distintos archivos WAL. En plataformas sin comprobación equivalente falla de forma explícita.
+- **5392 (REGRESIÓN/PRODUCTIVO):** prueba ambos nombres de un archivo con hardlink (ambos rechazados), reapertura después de eliminar alias, y añade verificación de identidad física antes de emitir informe (detecta sustitución de inode). `go test` paquete `receipt` tres pasadas PASS; `go vet` `receipt` y `revocationauthority` PASS. Regresiones HTTP PX5.3 y SQLite extraordinarias dos pasadas PASS.
+- **5393 (CONSOLIDACIÓN):** auditoría histórica append-only, documentación operativa y tres documentos de continuidad, comparación acumulativa, manifiesto SHA256, CRC y ZIP verificados.
+
+**Bloques focales cerrados:** auditoría extraordinaria canónica, correspondencia de motivo archivado con firma y rechazo de enlaces físicos del inspector de solo lectura. **Ningún hito general adicional cerrado.** PX5.3 sigue requiriendo aceptación desplegada, custodia/rotación real de claves, política externa de aprobación y validación integral de permisos; PX5.1 matriz/proxies, PX5.4 EVM externo y despliegue, PX6.1 finality/reorg externo, PX5.2 Flutter, PX1 aceptación y snapshots, PX5.5 integrales/race diferidas, ~46 E2E históricos externos. Fallback intacto y revocación ordinaria de tokens verificados prohibida. **Global histórico estimado 82%/18%; X.5 no recalculable. NO APLICAR.**
+
+
+## Iteraciones 5394–5399 — Rotación operativa controlada de clave Ed25519 de PX5.3
+
+**Base realmente aplicada:** 5225; **acumulativo pendiente:** 5226–5399. El prefijo histórico de la auditoría hasta 5393 se conserva literalmente y este corte se incorpora sólo al final.
+
+- **5394 (PRODUCTIVO):** opción opt-in `SCAVIUM_FAUCET_EXTRAORDINARY_APPROVER_NEXT_PUBLIC_KEY` para una única clave pública de transición mientras se mantiene la primaria. `config.Validate` rechaza longitud/hex inválidos, clave secundaria sin principal y claves iguales, incluso si difieren sólo en mayúsculas hex. No se cargan claves privadas.
+- **5395 (PRODUCTIVO):** `httpapi` acepta una autorización Ed25519 sólo si se verifica efectivamente con la clave primaria o con la secundaria explícita; pasa a la transacción SQLite **exactamente** la clave que verificó la firma, preservando la huella SHA256 durable del recibo y la auditoría. Sin primaria, el endpoint sigue deshabilitado. Sigue existiendo un solo nonce global durable por aprobación y no se alteran las revocaciones ordinarias.
+- **5396 (REGRESIÓN):** matriz de configuración: deshabilitado, primaria sola, superposición de dos claves, secundaria sin primaria, repetida, mayúsculas, entradas inválidas y tamaño de clave privada.
+- **5397 (CORRECCIÓN + INTEGRACIÓN):** revisión de `app.go` encontró y eliminó una inicialización duplicada en la rama `TokenAutoApprove` antes de la entrega. Regresión E2E HTTP/SQLite ejecuta aprobación con clave antigua y nueva en superposición, rechazo de clave ajena, deshabilitación sin clave principal, promoción a nueva primaria, rechazo de firma de clave retirada, persistencia de huellas distintivas, reapertura y rechazo del replay global del nonce sobre un token diferente.
+- **5398 (VALIDACIÓN):** pruebas focales `config` y `httpapi` seleccionadas tres pasadas PASS; `sqlite` y `revocationauthority` seleccionadas dos pasadas PASS. Compilación focal de `app` PASS, `go vet` de `config`, `app`, `httpapi`, `sqlite` y `revocationauthority` PASS. No se ejecutan SQLite integral ni race general.
+- **5399 (CONSOLIDACIÓN):** procedimiento de rotación actualizado, auditoría cronológica, tres documentos de continuidad, comparación acumulativa, manifiesto SHA256, CRC y ZIP verificados.
+
+**Bloque funcional local cerrado:** opción de rotación Ed25519 de dos claves públicas con superposición opt-in y promoción explícita; huella del firmante y nonce durable conservados. La superposición acepta ambas claves hasta que se retire explícitamente la anterior en la configuración: no es revocación automática de la clave antigua. **Ningún hito general adicional cerrado.** PX5.3 sigue requiriendo ensayo desplegado y custodia/rotación real por operador, aprobación externa y aceptación; PX5.1 matriz/proxies; PX5.4 EVM externo y despliegue; PX6.1 finality/reorg; PX5.2 Flutter; PX1 aceptación; PX5.5 integrales/race diferidas, ~46 E2E históricos. Fallback intacto y revocación ordinaria de tokens verificados prohibida. **Global histórico estimado 82%/18%; X.5 no recalculable. NO APLICAR.**
+
+
+## Iteraciones 5400–5404 — Contrato de identidad de activo verificado y evidencia aprobada PX5.3
+
+**Base realmente aplicada:** 5225; **acumulativo pendiente:** 5226–5404. Se conserva literalmente el prefijo histórico hasta el corte 5399. El cambio no toca el fallback ni habilita revocación ordinaria de tokens verificados.
+
+- **5400 (PRODUCTIVO):** `extraordinary_token_revocation_iter5343.go` exige que el registro verificado aprobado coincida con el token SQLite no sólo en propietario y contrato, sino también en **símbolo, tipo de token y decimales**. Impide que un registro verificado de un activo distinto autorice una revocación extraordinaria tras cambio de identidad del activo. Regresiones con desajustes de símbolo/tipo/decimales/contrato/propietario, caso válido y firma ausente, PASS.
+- **5401 (PRODUCTIVO + REGRESIÓN):** rechazo de evidencia aprobada contradictoria: una fila aprobada verificada coincidente no puede esconder otra fila aprobada verificada discordante del mismo token. Se cuentan todas las aprobaciones verificadas y sólo se acepta cuando todas coinciden con la identidad durable. Prueba de inconsistencia y rollback íntegro; tras reparar la evidencia, la misma autorización firmada se ejecuta (nonce no consumido al rechazar). PASS.
+- **5402 (INTEGRACIÓN HTTP/SQLite):** prueba E2E del endpoint `POST /api/v1/admin/verified-revocation` con identidad aprobada desactualizada: HTTP 409 y cero mutaciones, corrección de datos aprobados, HTTP 200 y rechazo de replay HTTP 409. PASS.
+- **5403 (VALIDACIÓN):** suite SQLite extraordinaria focal y selección HTTP de revocación tres pasadas PASS; `go vet` de SQLite, HTTP y verificador criptográfico PASS. No se ejecutan SQLite integral ni race general, que corresponden al usuario.
+- **5404 (CONSOLIDACIÓN):** se anexó esta entrada al final de la auditoría histórica y se generaron tres documentos de continuidad y manifiesto SHA256 del incremental acumulativo. Comparación de contenido previo, CRC y SHA256 verificados.
+
+**Bloque parcial cerrado:** identidad de activo verificado consistente entre token y todas las aprobaciones verificadas, con rechazo HTTP/SQLite sin efectos secundarios y recuperación tras reparar evidencia. **Ningún hito general adicional cerrado.** PX5.3 requiere aceptación operativa externa y custodia/rotación real de claves; PX5.1 matriz/proxies; PX5.4 EVM externo y despliegue; PX6.1 finality/reorg EVM E2E; PX5.2 Flutter Wallet; PX1 aceptación y snapshots; PX5.5 SQLite integral/race local diferidas; ~46 E2E externos históricos. **Estimación global histórica 82%/18%; X.5 no recalculable. NO APLICAR.**
+
+
+## Iteraciones 5405–5409 — Inmutabilidad de recibos extraordinarios frente a SQLite REPLACE
+
+**Base realmente aplicada:** 5225; **acumulativo pendiente:** 5226–5409. El prefijo original de la auditoría hasta el corte 5404 se conserva literalmente. No se toca el fallback ni la revocación ordinaria de tokens verificados.
+
+- **5405 (DEFECTO REPRODUCIDO + CAMBIO PRODUCTIVO):** `extraordinary_receipt_replace_iter5405_test.go` demostró FAIL real: `INSERT OR REPLACE` sustituía el recibo durable de un nonce consumido pese a los triggers de inmutabilidad UPDATE/DELETE, porque SQLite con `recursive_triggers=OFF` no ejecuta los triggers de eliminación implícita de REPLACE. Migración **068** introduce trigger `BEFORE INSERT ... WHEN EXISTS(nonce)` con `RAISE(ABORT)`, que bloquea la sustitución sin depender de las opciones de conexión. Tras la migración la misma regresión pasa, preservando el digest original.
+- **5406 (REGRESIÓN MULTICONEXIÓN):** `extraordinary_receipt_conflict_iter5406_test.go` verifica desde una conexión SQLite independiente `INSERT OR REPLACE`, `REPLACE INTO`, `ON CONFLICT DO UPDATE`, con `recursive_triggers=OFF/ON`, conservación exacta del recibo y admisión de un nuevo nonce legítimo. PASS, tres pasadas focales.
+- **5407 (MIGRACIÓN RETROCOMPATIBLE):** `extraordinary_receipt_upgrade_iter5407_test.go` reconstruye el estado de una base anterior a la migración 068 con recibo ya registrado; reabre `sqlite.Open`, aplica migración faltante y comprueba que el recibo histórico queda intacto y ya no puede sustituirse por REPLACE. PASS, tres pasadas focales.
+- **5408 (VALIDACIÓN):** suite focal extraordinaria SQLite dos pasadas PASS; selección HTTP extraordinaria dos pasadas PASS; `go vet` SQLite/HTTP/revocationauthority PASS. No se corrieron SQLite integral, race general ni EVM externo.
+- **5409 (CONSOLIDACIÓN):** auditoría anexada cronológicamente, tres documentos de continuidad y manifiesto interno; ZIP acumulativo conserva archivos del corte anterior, CRC y SHA256 comprobados.
+
+**Bloque parcial cerrado:** inmutabilidad del nonce y recibo de revocación extraordinaria frente a todas las formas SQLite de reemplazo, con independencia de `recursive_triggers`, y migración de bases existentes. **No se cerró un hito general adicional.** PX5.3 sigue requiriendo ensayo desplegado y custodia/rotación real de claves/política externa; PX5.1 matriz/proxies; PX5.4 EVM externo y despliegue; PX6.1 finality/reorg; PX5.2 Flutter; PX1 aceptación y snapshots; PX5.5 integrales/race diferidas y ~46 E2E históricos. **Avance global histórico 82%/18%; X.5 no recalculable. NO APLICAR.**
+
+
+## Iteraciones 5410–5414 — Canonicalización de claves JSON de aprobaciones independientes
+
+**Base realmente aplicada:** 5225; **acumulativo pendiente:** 5226–5414. Se preserva literalmente el prefijo histórico hasta el corte 5409. No se toca el fallback ni la revocación ordinaria de tokens verificados.
+
+- **5410 (CAMBIO PRODUCTIVO + REGRESIÓN):** `walkJSONMembers5358` comparaba claves JSON con igualdad exacta, mientras `encoding/json` resuelve los campos de estructuras sin distinguir mayúsculas/minúsculas. Se reprodujo el riesgo de aprobaciones ambiguas con `token_id`/`TOKEN_ID`, `nonce`/`NoNcE`, `signature`/`Signature`, escapes Unicode y objetos anidados. Se añadió detección de alias ASCII por normalización de nombres por objeto y regresión `verified_revocation_case_alias_iter5410_test.go`. PASS en dos pasadas focales.
+- **5411 (CAMBIO PRODUCTIVO + INTEGRACIÓN HTTP):** todas las claves del contrato JSON firmado deben ser nombres ASCII canónicos; se rechazan nombres no ASCII y caracteres de control, que podrían crear alias Unicode con reglas de plegado distintas de `strings.ToLower`. Regresión `verified_revocation_case_alias_iter5411_test.go`: aprobación correctamente firmada Ed25519 con campos duplicados por diferencias de mayúsculas se rechaza HTTP 400 sin invocar el almacenamiento durable. PASS tres pasadas.
+- **5412 (VALIDACIÓN DE COMPATIBILIDAD):** se comprobó que la revocación firmada válida y el rechazo de replay existentes se conservan; `TestVerifiedRevocation5353EndToEndHTTPAndSQLite`, parser de duplicados 5358 y nuevas pruebas 5410/5411 PASS tres pasadas. No se modificaron algoritmos criptográficos ni migraciones.
+- **5413 (REGRESIÓN CRUZADA FOCAL):** selección de revocación extraordinaria, roles/proxies HTTP dos pasadas PASS; selección SQLite extraordinaria 5405–5407 y 5344/5345 dos pasadas PASS; `go vet` de HTTP, revocationauthority y SQLite PASS. No SQLite integral, no race general, no EVM externo.
+- **5414 (CONSOLIDACIÓN):** auditoría append-only, tres documentos de continuidad, manifiesto interno y ZIP acumulativo, comprobaciones CRC, sha256, presencia y preservación de entradas anteriores.
+
+**Bloque parcial cerrado:** rechazo de alias/campos JSON no canónicos en el endpoint sensible con aprobación independiente; ninguna operación con JSON ambiguo alcanza SQLite. **Hitos generales adicionales cerrados: ninguno.** PX5.3 requiere aceptación operativa externa/custodia y política de rotación; PX5.1 matriz/proxies; PX5.4 EVM externo/despliegue; PX6.1 finality/reorg; PX5.2 Flutter; PX1 aceptación y snapshots; PX5.5 integrales/race diferidas y ~46 E2E históricos. **Avance global estimado histórico 82%/18%; X.5 no recalculable. NO APLICAR.**
+
+
+## Iteraciones 5415–5419 — Atribución de IP de proxy único y matriz HTTP administrativa PX5.1
+
+**Base aplicada:** 5225; **acumulativo pendiente:** 5226–5419. Prefijo histórico hasta el corte 5414 conservado byte por byte. No se toca fallback administrativo, revocación ordinaria verificada, migraciones SQLite ni configuración de cadena.
+
+- **5415 (CAMBIO PRODUCTIVO Y REGRESIÓN):** `iputil.RealIP` elegía la IP más a la izquierda de `X-Forwarded-For` aunque un proxy de confianza configurado como único salto pudiera usar `proxy_add_x_forwarded_for`, dejando prefijos proporcionados por el cliente. Se cambió a la IP más a la derecha (la observada por el proxy inmediato), siempre que **todos** los elementos de la cadena sean IP literales válidas. Las cabeceras desde peers no confiables siguen ignoradas. Una cadena con algún hop malformado se descarta completamente y utiliza IP del peer inmediato. `iputil_one_hop_iter5415_test.go` cubre prefijo falsificado, múltiples hops, IPv4, IPv6 y IPv4 mapeada, primer/último hop inválido, peer no confiable y compatibilidad X-Real-IP para un encabezado XFF simple inválido. Tres pasadas del paquete `iputil` PASS.
+- **5416 (COMPATIBILIDAD Y REVISIÓN):** pruebas históricas `iputil_test.go`, `iputil_iter1480_1483_test.go` y `iputil_iter1488_1491_test.go` se actualizaron para reflejar explícitamente la política segura de proxy único, preservando los contratos de rechazo de cadenas malformadas. La primera pasada falló en expectativas históricas que asumían el salto izquierdo y descubrió que el prefijo inválido debía ser rechazado; se corrigieron implementación y fixtures, se repitió la suite `iputil`, PASS tres pasadas.
+- **5417 (HTTP INTEGRADO):** `proxy_terminal_hop_iter5417_test.go` atraviesa `NewHandler` con credenciales admin/viewer/operator, autenticación, XFF falsificado, peer no confiable y cadena inválida; controla que `RealIP` devuelve el peer que corresponde y que roles sin permiso no puedan mutar. PASS tres pasadas focales.
+- **5418 (MATRIZ TRANSVERSAL):** `role_full_matrix_iter5418_test.go` obtiene rutas reales de `handler.go`, agrega rutas dinámicas representativas y cruza roles/métodos con el router HTTP para exigir 403 ante todas las decisiones negativas del contrato `RoleAllowsRequest`. Al ampliar tests históricos de roles se detectó una matriz 5129 obsoleta frente a la restricción 5314: se corrigió el fixture para denegar lecturas sobre detalles de tokens, registros, campañas y colas que no admiten GET. Matriz y roles focales dos pasadas PASS; `go vet` de `iputil`, `admin`, `httpapi` PASS.
+- **5419 (CONSOLIDACIÓN):** auditoría histórica append-only, tres documentos de continuidad, manifiesto interno y ZIP acumulativo. Se comparó cada entrada del corte 5414; CRC, SHA256, identidad del prefijo histórico, manifest y continuidad verificados. No se ejecutaron SQLite integral, race general ni EVM externo.
+
+**Bloque transversal PX5.1 cerrado en código local:** atribución de IP frente a prefijos XFF potencialmente falsificados bajo el modelo configurado de un proxy confiable y matriz focal de permisos efectivos HTTP. La semántica del encabezado XFF ha cambiado: comprobar que el proxy desplegado añade el salto observado y no depende del extremo izquierdo de cadenas de múltiples proxies antes de aplicar. **Hitos generales adicionales cerrados: ninguno.** PX5.1 aún requiere validación operativa del proxy y matriz final; PX5.3 custodia/rotación real de claves y aprobación externa; PX5.4 EVM externo/despliegue; PX6.1 finality/reorg E2E; PX5.2 Flutter; PX1 aceptación y snapshots; PX5.5 integrales/race diferidas, ~46 E2E históricos. **Estimación global histórica 82%/18%; X.5 no recalculable. NO APLICAR.**
+
+
+## Iteraciones 5420–5424 — Canonicalización transversal de aprobaciones extraordinarias PX5.3
+
+**Base aplicada:** 5225; **acumulativo pendiente:** 5226–5424. Prefijo histórico hasta el corte 5419 conservado byte por byte. No se toca el fallback ni la revocación ordinaria de tokens verificados.
+
+- **5420 (PRODUCCIÓN HTTP + REGRESIÓN):** la revisión encontró que `encoding/json` acepta coincidencias de nombres de campos sin distinguir mayúsculas incluso para alias únicos. El filtro anterior rechazaba duplicados `token_id`/`TOKEN_ID`, pero no `TOKEN_ID` solo. `walkJSONMembers5358` exige ahora los nombres canónicos en minúsculas ASCII antes de decodificar. Prueba `verified_revocation_canonical_keys_iter5420_test.go` incluye campos raíz/anidados, escapes Unicode y recorrido HTTP completo con aprobación Ed25519 válida. La aprobación canónica llega una vez al store; todas las variantes rechazadas terminan HTTP 400 sin invocarlo. PASS 3 pasadas.
+- **5421 (PRODUCCIÓN INSPECTOR APPROVE):** `approve/rejectDuplicates` aplica la misma política a aprobaciones independientes archivadas; no acepta un alias único de campo con mayúsculas ni Unicode ambiguo. `canonical_keys_iter5421_test.go` comprueba documentos canónicos, alias y duplicados. Suite completa `approve` PASS 2 pasadas.
+- **5422 (PRODUCCIÓN INSPECTOR RECEIPT):** `receipt/rejectDuplicateApprovalJSON5384` exige los mismos nombres canónicos antes de verificar recibos y material firmado. `canonical_keys_iter5422_test.go` cubre alias únicos, Unicode, escapes y duplicados. Suite completa `receipt` PASS 2 pasadas.
+- **5423 (REVISIÓN Y REGRESIÓN):** ejecución combinada de endpoint firmado, parser y permisos HTTP; tests focales HTTP `TestVerifiedRevocation*` y pruebas de herramientas offline PASS dos pasadas; `go vet` de `approve`, `receipt`, `httpapi` PASS. No se corrieron las suites integrales SQLite ni race general.
+- **5424 (CONSOLIDACIÓN):** prefijo de auditoría preservado, tres documentos de continuidad, comparación integral de entradas del corte 5419, CRC y SHA256 internos verificados.
+
+**Bloque transversal PX5.3 cerrado localmente:** consistencia de la política exacta de nombres de campos JSON entre endpoint sensible e inspectores independientes con pruebas de firma válida y ausencia de modificación ante alias. **Ningún hito general adicional cerrado.** PX5.3 aún necesita aprobación externa, custodia y rotación real y aceptación desplegada; PX5.1 topología real y matriz final; PX5.4 EVM externo/despliegue; PX6.1 finality/reorg E2E; PX5.2 Flutter; PX1 aceptación y snapshots; PX5.5 integrales/race diferidas, ~46 E2E históricos. **Estimación global histórica 82%/18%; X.5 no recalculable. NO APLICAR.**
+
+
+## Iteraciones 5425–5429 — Límite de confianza de proxy y configuración PX5.1
+
+**Base aplicada:** 5225; **acumulativo pendiente:** 5226–5429. Prefijo histórico hasta el corte 5424 preservado byte a byte. No se toca el fallback ni la revocación ordinaria de tokens verificados.
+
+- **5425 (PRODUCCIÓN IPUTIL + REGRESIÓN):** corregido el fallback inseguro de `X-Forwarded-For` (XFF) inválido a `X-Real-IP` aun cuando XFF estaba presente. Si el proxy configurado como confiable entrega XFF explícitamente (también vacío), la identidad sale exclusivamente de esa cadena si es válida; de lo contrario utiliza el peer inmediato. `X-Real-IP` se conserva como alternativa sólo cuando XFF está ausente. Caso `malformed-one-hop-xreal-fallback` y regresión histórica 1487 adaptados explícitamente al nuevo contrato. Pruebas completas `iputil` PASS tres pasadas.
+- **5426 (REGRESIÓN HTTP):** integración contra el handler administrativo real con roles `admin`/`viewer`, cadena XFF falsificada o inválida, `X-Real-IP` conflictivo y permisos de escritura del viewer. `TestAdmin5426ConflictingForwardingHeaders` PASS dos pasadas; se preservan roles y endpoints.
+- **5427 (PRODUCCIÓN CONFIG):** `Config.Validate()` rechaza `SCAVIUM_FAUCET_TRUSTED_PROXY` no vacío salvo que sea una sola dirección literal IPv4/IPv6. Hostnames, CIDR, host:port y listas ya eran incompatibles con `iputil.sameIP`; ahora causan error de configuración en vez de pérdida silenciosa de atribución. Regresión de valores válidos/inválidos PASS dos pasadas.
+- **5428 (VALIDACIÓN CARGA/REGRESIÓN):** comprobación `LoadFromEnv()` de rechazo temprano de proxy inválido y aceptación IPv4/IPv6, PASS tres pasadas. Suite completa `iputil` y `config` PASS dos pasadas; regresiones HTTP de roles/proxy/revocación focalizadas PASS dos pasadas y `go vet` `iputil/config/httpapi` PASS. No se ejecutó SQLite integral ni race general.
+- **5429 (CONSOLIDACIÓN):** prefijo de auditoría conservado; tres documentos de continuidad, comparación integral del incremental 5424, CRC y SHA256 internos verificados.
+
+**Bloques parciales PX5.1 completados:** origen de identidad no sustituible por cabecera secundaria cuando XFF existe pero es inválida; configuración de proxy comprobada durante el arranque. **No se cerró un hito general adicional.** **Advertencia operativa:** estos cambios de atribución requieren verificar política XFF y cadena real de proxies antes de aplicar en despliegue. PX5.1 topología real y matriz final, PX5.3 custodia y aceptación externas, PX5.4 EVM externo, PX6.1 finality/reorg E2E, PX5.2 Flutter, PX1 aceptación y snapshots, PX5.5 integrales/race diferidas, ~46 E2E históricos. **Estimación global histórica 82%/18%; X.5 no recalculable. NO APLICAR.**
+
+
+## Iteraciones 5430–5435 — Canonicalización de cabeceras de proxy y autorización PX5.1
+
+**Base aplicada:** 5225; **acumulativo pendiente:** 5226–5435. Prefijo del registro histórico hasta 5429 preservado byte a byte; sin modificaciones a fallback o revocación ordinaria verificada.
+
+- **5430 (PRODUCCIÓN IPUTIL + REGRESIÓN):** `http.Header.Values` canonicamente busca solo una forma de clave; si un adaptador entrega directamente en el mapa `X-Forwarded-For` y `x-forwarded-for`, una forma puede quedar ignorada. Se agregó `singleForwardedHeader5430` que cuenta variantes ASCII case-insensitive y exige exactamente una ocurrencia para XFF y X-Real-IP. Los duplicados se rechazan usando el peer inmediato. Se comprueba lectura válida de la variante en minúsculas sin duplicados. `TestRealIP5430RejectsCaseVariantForwardingFields` PASS dos pasadas.
+- **5431 (PRODUCCIÓN ADMIN + REGRESIÓN):** `RoleAuthMiddleware` cuenta todas las claves del mapa `Header` equivalentes a Authorization, independientemente de capitalización. Rechaza credenciales repetidas y conflictivas antes de aceptar un rol. Las autorizaciones simples con cabecera canónica o minúscula siguen funcionando. `TestRoleAuth5431RejectsCaseVariantAuthorization` PASS dos pasadas.
+- **5432 (INTEGRACIÓN HTTP REAL):** `TestAdmin5432CaseVariantHeadersThroughRouter` atraviesa `NewHandler` para admin/viewer: confirmación de autorización simple, rechazo 401 de variantes duplicadas y atribución al peer ante variantes XFF ambiguas. PASS dos pasadas.
+- **5433 (REVISIÓN Y CORRECCIÓN HISTÓRICA):** al correr el paquete `admin` completo se detectó `TestTokenAuthMiddlewarePasses` con URL `/` y expectativa 200, incompatible desde la política existente de recursos permitidos introducida anteriormente. Se actualizó el fixture a `/api/v1/admin/tokens` manteniendo la validación del token legacy y **sin modificar la restricción productiva**. Primer intento suite admin FAIL (test histórico), tras corrección PASS dos pasadas.
+- **5434 (VALIDACIÓN FOCAL):** paquetes completos `iputil` y `admin` PASS dos pasadas; selección de regresiones HTTP de roles, proxies y revocación PASS tres pasadas; `go vet` `iputil`, `admin`, `httpapi` PASS. Sin SQLite integral, race general ni EVM externo.
+- **5435 (CONSOLIDACIÓN):** auditoría append-only, tres documentos de continuidad, comparación integral del ZIP 5429, CRC y SHA256 internos verificados.
+
+**Bloque parcial completado PX5.1:** ambigüedad de cabeceras con capitalización alternativa en adaptadores HTTP; privilegios y atribución de IP ya no dependen de la forma de la clave del mapa. **Ningún hito general adicional cerrado.** PX5.1 requiere aceptación de topología real y matriz final; PX5.3 custodia de claves y aprobación externa; PX5.4 recuperación con EVM externo/despliegue; PX6.1 finality/reorg E2E; PX5.2 Flutter; PX1 aceptación y snapshots; PX5.5 integrales/race diferidas, ~46 E2E históricos. **Estimación global histórica 82%/18%; X.5 no recalculable. NO APLICAR.**
+
+
+## Iteraciones 5436–5440 — Contrato de transporte de revocación extraordinaria PX5.3
+
+**Base aplicada:** 5225; **acumulativo pendiente:** 5226–5440. Se conserva íntegro el comienzo y todo el prefijo del registro histórico hasta 5435. No se modifican el fallback administrativo ni la revocación ordinaria de tokens verificados.
+
+- **5436 (CÓDIGO PRODUCTIVO + REGRESIÓN):** `requireJSONContentType` antes utilizaba `Header.Get("Content-Type")`, que podía omitir un valor conflictivo en claves no canónicas de `http.Header` o ignorar una segunda ocurrencia. Ahora cuenta todas las variantes de clave insensibles a mayúsculas y rechaza múltiples valores o claves ambiguas con HTTP 415. Con un único campo ausente o application/json, mantiene la compatibilidad. `TestJSONContentType5436RejectsAmbiguousHeaderVariants` PASS dos pasadas.
+- **5437 (CÓDIGO PRODUCTIVO + REGRESIÓN):** el endpoint sensible `/api/v1/admin/verified-revocation` comprueba explícitamente la codificación de entidad. Rechaza Content-Encoding diferente de identity, variantes contradictorias, valores repetidos o listas de codificaciones; no realiza descompresión. `TestVerifiedRevocation5437RejectsAmbiguousContentEncoding` PASS dos pasadas. Esta política reduce la posibilidad de interpretación distinta del cuerpo por proxies y servidor.
+- **5438 (INTEGRACIÓN HTTP REAL):** `TestVerifiedRevocation5438TransportHeadersNeverReachStore` recorre `NewHandler` con credencial administrativa válida y autorización Ed25519 auténtica. Prueba Content-Type canónico/minúsculas y Content-Encoding identity, que llegan al store; variantes duplicadas/conflictivas y gzip devuelven 415 sin invocar store. PASS tres pasadas junto a las regresiones HTTP de autorización y JSON.
+- **5439 (SEGUNDO CICLO DE VALIDACIÓN):** suite focal `TestVerifiedRevocation...` y matriz HTTP relevante PASS dos pasadas; selección de rol administrativo PASS dos pasadas; `go vet` `httpapi` y `admin` PASS. No se ejecutan SQLite integral ni race general.
+- **5440 (CONSOLIDACIÓN):** actualización cronológica append-only de auditoría, tres archivos de continuidad, comparación con ZIP 5435, CRC y SHA256 internos.
+
+**Bloque parcial completado PX5.3:** ambigüedad de cabeceras Content-Type/Content-Encoding de la autorización extraordinaria. **Hitos generales adicionales cerrados: ninguno.** Aceptación PX5.3 depende de claves externas, rotación y política operativa; PX5.1 requiere topología de proxy y permisos desplegados; PX5.4 y PX6.1 requieren RPC EVM externo y pruebas operativas/finality-reorg; PX5.2 Flutter; PX1 aceptación y snapshots; PX5.5 integrales/race diferidas, ~46 E2E históricos. **Estimación global histórica 82%/18%; X.5 no recalculable. NO APLICAR.**
+
+
+## Iteraciones 5441–5446 — Autorización extraordinaria firmada y colisiones de roles
+
+**Base última aplicada:** 5225. **Acumulativo pendiente:** 5226–5446. Se conserva íntegro el prefijo histórico de la auditoría hasta el corte 5440. SQLite integral y race general permanecen diferidas por acuerdo.
+
+- **5441 (PRODUCCIÓN + PRUEBA, PX5.3):** `revocationauthority.validate` rechaza controles Unicode C1, caracteres de formato invisibles y de dirección bidireccional (categoría Cf) y separadores Unicode de línea/párrafo (Zl/Zp) en los campos de autorización. Antes sólo rechazaba ASCII C0/DEL. Se preservan letras acentuadas y motivos internacionales legibles. `TestSignedApproval5441RejectsInvisibleUnicodeControls` PASS dos pasadas y además paquete completo PASS dos veces.
+- **5442 (PRODUCCIÓN + PRUEBA, PX5.1):** `config.Validate` rechaza credenciales iguales y no vacías entre `SCAVIUM_FAUCET_ADMIN_TOKEN`, `SCAVIUM_FAUCET_ADMIN_OPERATOR_TOKEN` y `SCAVIUM_FAUCET_ADMIN_VIEWER_TOKEN`. El middleware ya fallaba cerrado ante coincidencias, pero no se advertía al arrancar: ahora se diagnostica el conflicto antes de atender tráfico. `TestAdminRoleCredentials5442RejectDuplicateAtStartup` PASS tras corregir nombre del fixture `Defaults()`.
+- **5443 (INTEGRACIÓN TRANSVERSAL):** pruebas HTTP con firma Ed25519 y store observable comprueban que los campos firmados con bidi, zero-width y separadores Unicode devuelven 403 sin llegar a SQLite; autorización canónica válida mantiene funcionamiento. Nueva prueba `FromEnv` comprueba colisiones tras recorte de espacios y configuración válida con roles distintos. PASS dos pasadas.
+- **5444 (CORRECCIÓN DE REGRESIÓN HISTÓRICA):** una prueba de auditoría HTTP esperaba la primera IP de una cadena XFF, contrato obsoleto tras la selección del salto terminal establecida en 5415. Se actualiza el fixture para representar un proxy que anexa la IP del cliente realmente observado, preservando la expectativa de auditoría, sin modificar producción. Regresiones focales combinadas PASS dos pasadas.
+- **5445 (SEGUNDO CICLO DE VALIDACIÓN):** paquetes completos `config` y `revocationauthority` PASS dos pasadas; subconjunto HTTP de revocación, roles y auditoría PASS dos pasadas; compilación focal de `app` PASS; `go vet` `config`, `revocationauthority`, `httpapi` y `app` PASS. No se ejecutan SQLite integral ni race general ni EVM externo.
+- **5446 (CONSOLIDACIÓN):** auditoría histórica append-only, tres documentos de continuidad, comparación acumulativa con el ZIP 5440, CRC y SHA256 internos.
+
+**Bloques parciales cerrados:** protección semántica de campos firmados con controles Unicode invisibles y fallo temprano de configuración de credenciales administrativas reutilizadas. **Hitos generales adicionales cerrados:** ninguno. PX5.3 requiere aceptación operativa externa y custodia/rotación real; PX5.1 requiere aceptación de topología de proxy y permisos desplegados; PX5.4 y PX6.1 requieren RPC EVM externo y escenarios operativos de finality/reorg; PX5.2 Flutter Wallet; PX1 aceptación y snapshots; PX5.5 pruebas integrales/race locales diferidas y ~46 E2E históricos. **Estimación histórica 82% global, 18% pendiente; X.5 no recalculable. NO APLICAR.** Fallback administrativo intacto; revocación ordinaria de tokens verificados prohibida.
+
+
+## Iteraciones 5447–5451 — Contrato de transporte y cadena confiable de revocación extraordinaria
+
+**Base última aplicada:** 5225. **Acumulativo pendiente:** 5226–5451. Se conserva íntegro el prefijo histórico de la auditoría hasta el corte 5446. SQLite integral y race general permanecen diferidas por acuerdo.
+
+- **5447 (PRODUCCIÓN, PX5.3):** `handleVerifiedRevocation5352` exige una cabecera explícita `Content-Type: application/json`, opcionalmente `charset=utf-8` y ningún parámetro desconocido. Antes, el helper compartido `requireJSONContentType` admitía un tipo ausente y anunciaba posibles charset incompatibles con la lectura UTF-8. La validación estricta se limita al endpoint privilegiado; los demás contratos JSON siguen intactos.
+- **5448 (PRODUCCIÓN, PX5.3):** el mismo handler compara el `chain_id` de la autorización firmada con la configuración de red confiable **antes de invocar cualquier store**. La transacción SQLite conserva una segunda validación de cadena (defensa en profundidad). Se rechaza con HTTP 403 una autorización Ed25519 legítima para otra cadena.
+- **5449 (REGRESIÓN):** `TestVerifiedRevocation5447StrictTransportAndTrustedChain` utiliza una firma Ed25519 real y un store observable; comprueba JSON canónico, charset UTF-8, Content-Type ausente, charset incompatible, parámetro MIME desconocido y chainID diferente. Los rechazos no alcanzan SQLite. PASS tres pasadas.
+- **5450 (SEGUNDO CICLO):** regresiones focales combinadas HTTP de revocación extraordinaria, integraciones y autenticación: PASS dos pasadas. `go vet ./cmd/scavium-faucet/internal/httpapi` PASS. No se ejecutan SQLite integral ni race general ni EVM externo.
+- **5451 (CONSOLIDACIÓN):** auditoría histórica append-only, tres documentos de continuidad, comparación acumulativa con el ZIP 5446, CRC y SHA256 internos.
+
+**Bloques parciales cerrados:** contrato UTF-8 explícito del transporte de aprobación extraordinaria y validación de `chain_id` en la frontera HTTP, además de la validación SQLite existente. **Hitos generales adicionales cerrados:** ninguno. PX5.3 requiere aceptación operativa externa y custodia/rotación real; PX5.1 requiere aceptación de topología de proxy y permisos desplegados; PX5.4 y PX6.1 requieren RPC EVM externo y escenarios operativos de finality/reorg; PX5.2 Flutter Wallet; PX1 aceptación y snapshots; PX5.5 pruebas integrales/race locales diferidas y ~46 E2E históricos. **Estimación histórica 82% global, 18% pendiente; X.5 no recalculable. NO APLICAR.** Fallback administrativo intacto; revocación ordinaria de tokens verificados prohibida.
+
+
+## Iteraciones 5452–5456 — Cancelación segura de revocaciones extraordinarias (PX5.3)
+
+**Base última aplicada:** 5225. **Acumulativo pendiente:** 5226–5456. Se conserva íntegro el prefijo histórico de la auditoría hasta el corte 5451. SQLite integral y race general permanecen diferidas por acuerdo.
+
+- **5452 (PRODUCCIÓN + REGRESIÓN):** `handleVerifiedRevocation5352` comprueba `r.Context().Err()` inmediatamente después de verificar firma Ed25519 y la identidad de la cadena, pero antes de invocar cualquier capacidad de mutación. Una solicitud cancelada devuelve 503 `extraordinary_revocation_unavailable`; no llama al almacenamiento, incluso si un adaptador alternativo no respeta cancelación. `TestVerifiedRevocation5452CanceledBeforeStore` firma una aprobación genuina, prueba cancelación y una llamada legítima posterior. **PASS dos pasadas**.
+- **5453 (REGRESIÓN SQLite):** `TestExtraordinary5453CanceledContextPreservesDurableState` usa token verificado, campaña y journal real. La operación cancelada devuelve `context.Canceled`, conserva el token/campaña y no consume nonce ni genera auditoría. La misma aprobación sigue utilizable al reintentar legítimamente. **PASS dos pasadas**.
+- **5454 (INTEGRACIÓN HTTP + SQLite):** se amplía `TestVerifiedRevocation5353EndToEndHTTPAndSQLite` con cancelación real antes de invocar la revocación. Verifica HTTP 503 y que el nonce permanece sin consumir, mientras la continuación con firma válida revoca y el replay es rechazado. **PASS tres pasadas** junto con la regresión 5447 y la nueva 5452.
+- **5455 (SEGUNDO CICLO):** regresiones focales combinadas SQLite de cancelación, rollback y replay PASS tres pasadas; HTTP con cancelación, transacción real, cadena y rotación de claves PASS dos pasadas; `go vet` `httpapi`, `sqlite` y `revocationauthority` PASS. No se ejecutaron SQLite integral ni race general ni nodo EVM externo.
+- **5456 (CONSOLIDACIÓN):** auditoría histórica append-only, tres documentos de continuidad, comparación acumulativa con el ZIP 5451, integridad CRC y manifiesto SHA256 internos.
+
+**Bloque parcial completado PX5.3:** rechazo temprano de cancelación HTTP antes de cualquier invocación a store, coherencia con rollback SQLite, preservación de nonce y retry autorizado. **Hitos generales adicionales cerrados:** ninguno. PX5.3 sigue requiriendo aceptación desplegada y custodia/rotación real; PX5.1 requiere aceptación de topología de proxy y permisos desplegados; PX5.4 y PX6.1 requieren RPC EVM externo y escenarios operativos de finality/reorg; PX5.2 Flutter Wallet; PX1 aceptación y snapshots; PX5.5 integrales/race diferidas, ~46 E2E históricos. **Estimación histórica 82% global, 18% pendiente; X.5 no recalculable. NO APLICAR.** Fallback administrativo intacto; revocación ordinaria de tokens verificados prohibida.

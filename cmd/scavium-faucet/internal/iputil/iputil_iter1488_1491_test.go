@@ -45,7 +45,7 @@ func TestRealIPIter1491DuplicateHeadersTrustBoundary(t *testing.T) {
 		t.Fatalf("untrusted: %q", got)
 	}
 	r = newRequest("127.0.0.1:5555", "198.51.100.1, 10.0.0.1", "198.51.100.2")
-	if got := RealIP(r, "127.0.0.1"); got != "198.51.100.1" {
+	if got := RealIP(r, "127.0.0.1"); got != "10.0.0.1" {
 		t.Fatalf("trusted: %q", got)
 	}
 	r.Header = make(http.Header)

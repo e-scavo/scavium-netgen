@@ -1,0 +1,18 @@
+# SCAVIUM Faucet — Implementación 26 — Corte 5342
+
+**Última base aplicada:** 5225. **Incremental acumulativo NO APLICADO:** `scavium-netgen-phaseX.impl26.iter5226-5342.zip`. **Próxima iteración:** 5343.
+
+## Trabajo efectivo desde el corte 5337
+
+- 5338: nuevo paquete verificatorio independiente Ed25519 para futura revocación extraordinaria, sin habilitar endpoint; pruebas positivas y negativas.
+- 5339: enlace criptográfico de cadena e intervalos temporales máximos (15 minutos), validación UTF-8 y correcciones de desarrollo.
+- 5340: comprobación de estado durable de token, versión, chainID y autoridad actual; pruebas de modificaciones adversariales.
+- 5341: tres pasadas focales del verificador, dos de regresiones seleccionadas admin/HTTP, go vet PASS.
+- 5342: documentación, manifiesto SHA256, ZIP histórico acumulativo.
+
+**Advertencia crítica:** no está implementado el flujo de revocación extraordinaria; sólo se implementó su verificador autónomo. Falta almacenar y consumir durablemente el nonce en la misma transacción de modificación y auditoría, configurar la clave pública independiente y establecer el proceso de aprobación. NO agregar rutas o habilitar el cambio hasta cerrar todo el contrato.
+
+**Pendientes:** PX5.3 revocación extraordinaria transaccional, idempotencia y auditoría/paridad; PX5.1 matriz/proxies; PX5.4 EVM externo y recuperación desplegada; PX6.1 finality/reorg externa; PX5.2 Flutter Wallet; PX1 aceptación/snapshots; PX5.5 SQLite integral y race general locales; ~46 E2E históricos. **Estimación histórica:** 82% global, 18% pendiente, X.5 sin ponderación para actualizar. **Hitos generales cerrados adicionalmente:** ninguno. **NO APLICAR**: continuar desde 5343.
+
+## Transferencia y reglas
+Base aplicada 5225. ZIP acumulativo 5226–N. No permitir revocaciones extraordinarias hasta disponer de clave independiente y nonce durable transaccional. `internal/revocationauthority` sólo verifica firmas/estado, no revoca. Conservar prefijo/auditoría histórica y los tres documentos de continuidad. Sólo pruebas focales; SQLite integral y race general locales por usuario. El fallback administrativo permanece sin cambios.

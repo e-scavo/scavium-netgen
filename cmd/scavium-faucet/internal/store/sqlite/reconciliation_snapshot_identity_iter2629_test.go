@@ -47,3 +47,36 @@ func TestRecoverySnapshotNonceScope2630(t *testing.T) {
 		t.Fatalf("independent nonce scopes rejected: %v", err)
 	}
 }
+
+// Iter5249: identical signed bytes under different advertised hashes must be
+// rejected by the pre-RPC gate; distinct envelopes remain valid.
+func TestRecoverySnapshotDuplicateEnvelope5249(t *testing.T) {
+	a := UnresolvedSignedAttempt{ClaimID: "one", Hash: common.HexToHash("0xa1"), Sender: common.HexToAddress("0xa1"), ChainID: 31337, Nonce: 1, Signed: []byte{1, 2, 3}}
+	b := UnresolvedSignedAttempt{ClaimID: "two", Hash: common.HexToHash("0xb2"), Sender: common.HexToAddress("0xa1"), ChainID: 31337, Nonce: 2, Signed: []byte{1, 2, 3}}
+	if err := validateRecoverySnapshotIdentity2629([]UnresolvedSignedAttempt{a, b}); err == nil || !strings.Contains(err.Error(), "duplicate signed transaction envelope") {
+		t.Fatalf("duplicate envelope accepted: %v", err)
+	}
+	b.Signed = []byte{4, 5, 6}
+	if err := validateRecoverySnapshotIdentity2629([]UnresolvedSignedAttempt{a, b}); err != nil {
+		t.Fatalf("distinct envelope rejected: %v", err)
+	}
+}
+
+// Iter5250: signed envelope uniqueness is global to the recovery snapshot,
+// regardless of sender, chain or nonce, and must not reject empty test fixtures.
+func TestRecoverySnapshotEnvelopeScope5250(t *testing.T) {
+	a := UnresolvedSignedAttempt{ClaimID: "one", Hash: common.HexToHash("0xa1"), Sender: common.HexToAddress("0xa1"), ChainID: 1, Nonce: 1, Signed: []byte{9, 8, 7}}
+	b := UnresolvedSignedAttempt{ClaimID: "two", Hash: common.HexToHash("0xb2"), Sender: common.HexToAddress("0xb2"), ChainID: 2, Nonce: 1, Signed: []byte{9, 8, 7}}
+	if err := validateRecoverySnapshotIdentity2629([]UnresolvedSignedAttempt{a, b}); err == nil {
+		t.Fatal("cross-chain duplicate envelope accepted")
+	}
+	b.Signed = []byte{7, 8, 9}
+	if err := validateRecoverySnapshotIdentity2629([]UnresolvedSignedAttempt{a, b}); err != nil {
+		t.Fatalf("independent signed envelopes rejected: %v", err)
+	}
+	a.Signed = nil
+	b.Signed = nil
+	if err := validateRecoverySnapshotIdentity2629([]UnresolvedSignedAttempt{a, b}); err != nil {
+		t.Fatalf("legacy empty-envelope fixtures rejected: %v", err)
+	}
+}

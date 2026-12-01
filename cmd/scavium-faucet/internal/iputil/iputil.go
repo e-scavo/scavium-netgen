@@ -5,14 +5,17 @@ package iputil
 import (
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
 // RealIP returns the originating client IP address.
 //
 // Only the immediate upstream proxy may supply forwarded headers. For a
-// trusted proxy, the leftmost X-Forwarded-For value takes precedence over
-// X-Real-IP, but only if it is a syntactically valid IP address. A malformed
+// trusted proxy, the rightmost X-Forwarded-For value is the immediately
+// observed upstream client. Earlier entries can be supplied by an untrusted
+// client when the trusted proxy appends to rather than replaces the header.
+// The rightmost value takes precedence over X-Real-IP when it is valid. A malformed
 // or empty forwarded address is never returned as a client identity: this is
 // important because RemoteIP is also used for abuse controls and auditing.
 // If neither header contains a valid address, use the direct peer.
@@ -30,29 +33,71 @@ func RealIP(r *http.Request, trustedProxy string) string {
 	if ip := net.ParseIP(remoteHost); ip != nil {
 		remoteHost = ip.String()
 	}
-	if trustedProxy == "" || !sameIP(remoteHost, trustedProxy) {
+	// Iter5334: a malformed peer endpoint must never become a trusted proxy
+	// merely because hostOnly extracted a matching host from it. This matters
+	// for requests injected by alternate HTTP adapters in front of this API.
+	if trustedProxy == "" || !validPeerEndpoint5334(r.RemoteAddr) || !sameIP(remoteHost, trustedProxy) {
 		return remoteHost
 	}
 	// Multiple header fields are ambiguous: Header.Get silently takes only
 	// the first value. Do not let a client select which forwarding chain is
 	// trusted by injecting an extra field upstream of the reverse proxy.
-	if len(r.Header.Values("X-Forwarded-For")) > 1 || len(r.Header.Values("X-Real-Ip")) > 1 {
+	// Iter5430: Header.Values canonicalizes the lookup name, but a custom
+	// HTTP adapter may supply noncanonical map keys (e.g. "x-forwarded-for")
+	// alongside canonical ones. Count every spelling case-insensitively so
+	// ambiguous forwarding identities are never silently selected.
+	xff, hasXFF, validXFF := singleForwardedHeader5430(r.Header, "X-Forwarded-For")
+	realIP, _, validRealIP := singleForwardedHeader5430(r.Header, "X-Real-IP")
+	if !validXFF || !validRealIP {
 		return remoteHost
 	}
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		// Do not skip an invalid first hop to a later, attacker-controlled
-		// entry. A valid X-Real-IP can still provide a single-hop fallback.
-		if idx := strings.IndexByte(xff, ','); idx >= 0 {
-			xff = xff[:idx]
+	// Iter5425: the presence of XFF is authoritative for the trusted proxy.
+	// Never fall through to X-Real-IP when an explicitly supplied XFF value
+	// is empty or invalid: it can be a separate, client-controlled header.
+	if hasXFF {
+		// Iter5415: the configured trust model is exactly one proxy. When
+		// it appends XFF, the rightmost element is the client the proxy
+		// actually observed; leftmost elements may be client-controlled.
+		// A malformed terminal hop makes the chain untrustworthy. Never
+		// substitute X-Real-IP after a malformed multi-hop chain.
+		if strings.Contains(xff, ",") {
+			// Validate *every* element, not just the rightmost. An invalid
+			// prefix must not be silently skipped to a syntactically valid
+			// successor (legacy malformed-chain safety contract).
+			parts := strings.Split(xff, ",")
+			for _, part := range parts {
+				if validatedForwardedIP(part) == "" {
+					return remoteHost
+				}
+			}
+			return validatedForwardedIP(parts[len(parts)-1])
 		}
 		if ip := validatedForwardedIP(xff); ip != "" {
 			return ip
 		}
+		return remoteHost
 	}
-	if ip := validatedForwardedIP(r.Header.Get("X-Real-IP")); ip != "" {
+	if ip := validatedForwardedIP(realIP); ip != "" {
 		return ip
 	}
 	return remoteHost
+}
+
+// singleForwardedHeader5430 returns exactly one field occurrence across all
+// case variants; it does not depend on http.Header's canonical map keys.
+func singleForwardedHeader5430(h http.Header, name string) (value string, present bool, valid bool) {
+	valid = true
+	for key, values := range h {
+		if !strings.EqualFold(key, name) {
+			continue
+		}
+		if present || len(values) != 1 {
+			return "", true, false
+		}
+		present = true
+		value = values[0]
+	}
+	return value, present, valid
 }
 
 func validatedForwardedIP(raw string) string {
@@ -76,7 +121,42 @@ func sameIP(peer, configured string) bool {
 func hostOnly(addr string) string {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
+		// Iter5297: some tests and upstream adapters provide a bracketed IPv6
+		// literal without a port. Brackets delimit an address, but are not part
+		// of the IP identity used to authenticate the immediate proxy.
+		if strings.HasPrefix(addr, "[") && strings.HasSuffix(addr, "]") {
+			candidate := addr[1 : len(addr)-1]
+			if net.ParseIP(candidate) != nil {
+				return candidate
+			}
+		}
 		return addr
 	}
 	return host
+}
+
+// validPeerEndpoint5334 allows a literal address without a port for the
+// historical internal adapters, or a well-formed TCP host:port endpoint.
+// A malformed or ambiguous port must not grant authority to forwarded headers.
+func validPeerEndpoint5334(addr string) bool {
+	if net.ParseIP(addr) != nil {
+		return true
+	}
+	if strings.HasPrefix(addr, "[") && strings.HasSuffix(addr, "]") && net.ParseIP(addr[1:len(addr)-1]) != nil {
+		return true
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil || net.ParseIP(host) == nil || port == "" {
+		return false
+	}
+	if len(port) > 1 && port[0] == '0' {
+		return false
+	}
+	for _, c := range port {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n >= 0 && n <= 65535
 }

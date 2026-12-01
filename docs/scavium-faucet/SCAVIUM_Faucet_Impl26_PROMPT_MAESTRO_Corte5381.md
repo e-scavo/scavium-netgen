@@ -1,0 +1,5 @@
+# SCAVIUM Faucet — Impl26 — PROMPT MAESTRO corte 5381
+
+Continuar desde última base APLICADA 5225 y ZIP acumulativo PENDIENTE 5226–5381. Próxima iteración 5382. Realizar múltiples ciclos reales de código/pruebas/correcciones, focales no integrales, consolidar ZIP 5226–N preservando entradas y auditoría con append literal, tres documentos de continuidad y manifiesto SHA256/CRC. El usuario ejecuta SQLite integral y race general.
+
+PX5.3 tiene revocación extraordinaria SQLite+HTTP con firma Ed25519 independiente, ledger nonce durable, auditoría, huella de clave y CLI offline `approve`. Corte 5381: inspector verifica digest/huella/red/token esperados y rechaza flags duplicados; la huella esperada requiere firma; HTTP extraordinario envía no-store. Regresiones focales y go vet PASS. Faltan aceptación desplegada, custodia/rotación humana, política de aprobación y matriz permisos/proxies; continuar PX5.1, PX5.4 EVM externo, PX6.1 EVM reorg, PX5.2 wallet, PX1 aceptación. No modificar fallback ni autorizar revocación ordinaria. Global histórico estimado 82%/18%, X.5 no recalculable. NO APLICAR.

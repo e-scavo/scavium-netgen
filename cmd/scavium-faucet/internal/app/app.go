@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -216,6 +217,31 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 	}
 	readService.SetCaptchaVerifier(captchaVerifier)
 	adminService := admin.NewSQLiteReadAdminService(store)
+	var extraordinaryKey, extraordinaryNextKey ed25519.PublicKey
+	if cfg.ExtraordinaryApproverPublicKey != "" {
+		key, keyErr := hex.DecodeString(cfg.ExtraordinaryApproverPublicKey)
+		if keyErr != nil || len(key) != ed25519.PublicKeySize {
+			_ = store.Close()
+			if senderBundle.chainClient != nil {
+				senderBundle.chainClient.Close()
+			}
+			cancel()
+			return nil, fmt.Errorf("invalid independent extraordinary approver key")
+		}
+		extraordinaryKey = ed25519.PublicKey(key)
+	}
+	if cfg.ExtraordinaryApproverNextPublicKey != "" {
+		key, keyErr := hex.DecodeString(cfg.ExtraordinaryApproverNextPublicKey)
+		if keyErr != nil || len(key) != ed25519.PublicKeySize || len(extraordinaryKey) != ed25519.PublicKeySize || string(key) == string(extraordinaryKey) {
+			_ = store.Close()
+			if senderBundle.chainClient != nil {
+				senderBundle.chainClient.Close()
+			}
+			cancel()
+			return nil, fmt.Errorf("invalid independent extraordinary next approver key")
+		}
+		extraordinaryNextKey = ed25519.PublicKey(key)
+	}
 	if reader, ok := senderBundle.chainClient.(chain.AuthorityReader); ok {
 		adminService.ConfigureAuthorityActivation(reader, cfg.ChainID, cfg.MinConfirmations, cfg.TokenAuthorityRole)
 	}
@@ -235,11 +261,15 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 	app := &App{
 		Config: cfg,
 		Handler: httpapi.NewHandler(httpapi.Dependencies{
-			ReadinessChecks:      readinessChecks,
-			ReadService:          readService,
-			AdminService:         adminService,
-			CanonicalAlertReader: store,
-			AdminToken:           cfg.AdminToken,
+			ReadinessChecks:              readinessChecks,
+			ReadService:                  readService,
+			AdminService:                 adminService,
+			ExtraordinaryRevocationStore: store,
+			ExtraordinaryApproverKey:     extraordinaryKey,
+			ExtraordinaryApproverNextKey: extraordinaryNextKey,
+			ExtraordinaryChainID:         uint64(cfg.ChainID),
+			CanonicalAlertReader:         store,
+			AdminToken:                   cfg.AdminToken,
 			AdminRoleTokens: map[admin.Role]string{
 				admin.RoleOperator: cfg.AdminOperatorToken,
 				admin.RoleViewer:   cfg.AdminViewerToken,

@@ -1,0 +1,5 @@
+# SCAVIUM Faucet — Implementación 26 — PROMPT MAESTRO corte 5357
+
+Continuar desde última base APLICADA 5225 y último incremental NO APLICADO 5226–5357. Iterar desde 5358 mediante múltiples ciclos reales de implementación, focal testing, corrección y consolidación; ZIP acumulativo 5226–N. No realizar SQLite integral ni race general, que ejecutará el usuario. Al entregar, comparar ZIP anterior, preservar todas sus entradas, conservar prefijo exacto del documento de auditoría y actualizar tres archivos de continuidad y manifiesto SHA256. Informar avances, pendientes, hitos y porcentajes sin inventarlos.
+
+PX5.3 ya cuenta con verificador Ed25519 independiente, operación SQLite atómica y endpoint HTTP opt-in `/api/v1/admin/verified-revocation` con `SCAVIUM_FAUCET_EXTRAORDINARY_APPROVER_PUBLIC_KEY`; requiere aprobación independiente firmada, rol admin, cadena de configuración confiable. No guardar claves privadas en el Faucet. Sin clave, operación deshabilitada. No cambiar fallback ni habilitar revocación ordinaria de tokens verificados. Priorizar cierre operativo seguro de PX5.3, seguir PX5.1, PX5.4, PX6.1 y los demás pendientes.

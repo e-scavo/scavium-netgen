@@ -2,10 +2,13 @@
 package config
 
 import (
+	"crypto/ed25519"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -81,6 +84,10 @@ const (
 	EnvAdminToken         = "SCAVIUM_FAUCET_ADMIN_TOKEN"
 	EnvAdminOperatorToken = "SCAVIUM_FAUCET_ADMIN_OPERATOR_TOKEN"
 	EnvAdminViewerToken   = "SCAVIUM_FAUCET_ADMIN_VIEWER_TOKEN"
+	// A separately controlled Ed25519 approver key; empty disables extraordinary revocations.
+	EnvExtraordinaryApproverPublicKey = "SCAVIUM_FAUCET_EXTRAORDINARY_APPROVER_PUBLIC_KEY"
+	// Explicit standby key for a controlled two-key rollover; empty disables it.
+	EnvExtraordinaryApproverNextPublicKey = "SCAVIUM_FAUCET_EXTRAORDINARY_APPROVER_NEXT_PUBLIC_KEY"
 )
 
 // TokenConfig describes one claimable faucet asset.
@@ -170,6 +177,9 @@ type Config struct {
 	AdminToken         string
 	AdminOperatorToken string
 	AdminViewerToken   string
+	// Hex-encoded public key only; private key must NEVER be loaded by this server.
+	ExtraordinaryApproverPublicKey     string
+	ExtraordinaryApproverNextPublicKey string
 }
 
 // LoadFromEnv loads configuration from the process environment and validates it.
@@ -431,6 +441,8 @@ func FromEnv(lookup func(string) string) (Config, error) {
 	cfg.AdminToken = strings.TrimSpace(lookup(EnvAdminToken))
 	cfg.AdminOperatorToken = strings.TrimSpace(lookup(EnvAdminOperatorToken))
 	cfg.AdminViewerToken = strings.TrimSpace(lookup(EnvAdminViewerToken))
+	cfg.ExtraordinaryApproverPublicKey = strings.TrimSpace(lookup(EnvExtraordinaryApproverPublicKey))
+	cfg.ExtraordinaryApproverNextPublicKey = strings.TrimSpace(lookup(EnvExtraordinaryApproverNextPublicKey))
 
 	return cfg, nil
 }
@@ -484,6 +496,47 @@ func Defaults() Config {
 // Validate reports configuration errors that would prevent the faucet from running safely.
 func (c Config) Validate() error {
 	var errs []error
+	// Iter5427: iputil accepts exactly one trusted *literal* proxy IP.
+	// Fail at startup instead of silently disabling forwarding identity
+	// when the operator supplies a hostname, CIDR, port or comma-list.
+	if c.TrustedProxy != "" && (strings.TrimSpace(c.TrustedProxy) != c.TrustedProxy || net.ParseIP(c.TrustedProxy) == nil) {
+		errs = append(errs, fmt.Errorf("%s: expected one literal IPv4/IPv6 address (no CIDR, port or hostname)", EnvTrustedProxy))
+	}
+	// 5442: the role middleware deliberately rejects a bearer token that
+	// authenticates more than one role. Detect accidental role credential
+	// reuse during startup rather than silently making both roles unusable.
+	roleCredentials := []struct{ name, token string }{
+		{EnvAdminToken, c.AdminToken},
+		{EnvAdminOperatorToken, c.AdminOperatorToken},
+		{EnvAdminViewerToken, c.AdminViewerToken},
+	}
+	for i := 0; i < len(roleCredentials); i++ {
+		if roleCredentials[i].token == "" {
+			continue
+		}
+		for j := i + 1; j < len(roleCredentials); j++ {
+			if roleCredentials[i].token == roleCredentials[j].token {
+				errs = append(errs, fmt.Errorf("admin role credentials must be distinct: %s and %s", roleCredentials[i].name, roleCredentials[j].name))
+			}
+		}
+	}
+	if c.ExtraordinaryApproverPublicKey != "" {
+		key, err := hex.DecodeString(c.ExtraordinaryApproverPublicKey)
+		if err != nil || len(key) != ed25519.PublicKeySize {
+			errs = append(errs, fmt.Errorf("%s: expected exactly %d hex-encoded public-key bytes", EnvExtraordinaryApproverPublicKey, ed25519.PublicKeySize))
+		}
+	}
+
+	if c.ExtraordinaryApproverNextPublicKey != "" {
+		key, err := hex.DecodeString(c.ExtraordinaryApproverNextPublicKey)
+		if err != nil || len(key) != ed25519.PublicKeySize {
+			errs = append(errs, fmt.Errorf("%s: expected exactly %d hex-encoded public-key bytes", EnvExtraordinaryApproverNextPublicKey, ed25519.PublicKeySize))
+		}
+		// Rollover is opt-in and requires a distinct, configured primary key.
+		if c.ExtraordinaryApproverPublicKey == "" || strings.EqualFold(c.ExtraordinaryApproverNextPublicKey, c.ExtraordinaryApproverPublicKey) {
+			errs = append(errs, fmt.Errorf("%s: requires a distinct configured primary public key", EnvExtraordinaryApproverNextPublicKey))
+		}
+	}
 
 	if strings.TrimSpace(c.BindAddr) == "" {
 		errs = append(errs, errors.New("bind address is required"))

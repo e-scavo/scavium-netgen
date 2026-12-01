@@ -40,7 +40,7 @@ func TestRealIP1486RejectNonLiteralTrustedProxy(t *testing.T) {
 }
 
 func TestRealIP1487CanonicalXRealIPFallback(t *testing.T) {
-	r := newRequest("127.0.0.1:8000", "invalid", "2001:0DB8:0:0:0:0:0:000A")
+	r := newRequest("127.0.0.1:8000", "", "2001:0DB8:0:0:0:0:0:000A")
 	if got := RealIP(r, "127.0.0.1"); got != "2001:db8::a" {
 		t.Fatalf("got %q", got)
 	}

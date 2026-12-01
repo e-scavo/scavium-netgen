@@ -1,0 +1,5 @@
+# SCAVIUM Faucet — Impl26 — PROMPT MAESTRO corte 5368
+
+Continuar desde última base APLICADA 5225 y ZIP acumulativo PENDIENTE 5226–5368. Comenzar 5369. Realizar múltiples ciclos reales de implementación, focales, correcciones y auditoría, sin pruebas SQLite integrales ni race general (las ejecuta el usuario). Mantener ZIP 5226–N, conservar todas las entradas previas, auditoría con prefijo literal inalterado, tres documentos de continuidad y manifest SHA256/CRC.
+
+PX5.3: revocación extraordinaria SQLite+HTTP Ed25519 ya implementada; nueva CLI offline solo digest y verificación, jamás clave privada; evidencia de auditoría nonce_hex/reason_hex. Falta custodia real independiente/rotación/aceptación y cierre matriz permisos. No habilitar revocación ordinaria verificada ni modificar fallback. Priorizar cierres PX5.3, PX5.1, PX5.4, PX6.1, PX5.2 y PX1, manteniendo integrales diferidas. Reportar iteraciones efectivas, pruebas, hitos y porcentajes respaldados; global histórico 82%/18%, X.5 sin recálculo verificable. NO APLICAR hasta bloque general completo.

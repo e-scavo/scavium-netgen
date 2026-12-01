@@ -1,0 +1,3 @@
+# SCAVIUM Faucet — Impl26 — PRÓXIMA TAREA corte 5424
+
+Siguiente iteración **5425**. Base aplicada **5225**; incremental **5226–5424** no aplicado. Priorizar cierres funcionales y aceptación PX5.1, PX5.3, PX5.4 y PX6.1. Validar topología de proxy real antes de aplicar cambio XFF 5415. En 5420–5422 se cerró consistencia del contrato JSON canónico para aprobaciones Ed25519, endpoint HTTP e inspectores offline. Tests focales HTTP, `approve`, `receipt` y `go vet` PASS. Mantener tres docs de continuidad, auditoría append-only y ZIP 5226–N con SHA/CRC. SQLite integral y race general diferidas; EVM externo, Flutter Wallet, PX1 snapshots y E2E históricos pendientes. Fallback intacto. Global histórico 82%/18%, X.5 sin ponderación. NO APLICAR.

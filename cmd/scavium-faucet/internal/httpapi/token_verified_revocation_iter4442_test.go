@@ -85,6 +85,32 @@ func TestAdmin4442TokenDisableVerifiedReactivationStaleReplay(t *testing.T) {
 	defer db.Close()
 	h = newHandler(common.HexToAddress("0x3333333333333333333333333333333333333333"))
 	call(disableToken, "disable-token4442", http.StatusConflict, "token_disable_state_conflict")
+	// Iter5255: changing the idempotency key cannot bypass verified authority.
+	call(disableToken, "disable-token5255-distinct", http.StatusConflict, "token_disable_state_conflict")
+	// Iter5256: an RPC signer/owner mismatch after reopen must not grant
+	// a new activation or weaken the existing verified registration.
+	call(token, "token5256-wrong-owner", http.StatusServiceUnavailable, "verified_activation_retry_required")
+	// Iter5257: retrying the same failed activation key remains fail-closed.
+	call(token, "token5256-wrong-owner", http.StatusServiceUnavailable, "verified_activation_retry_required")
+	// Iter5259: the unkeyed route must reject a mismatched live authority
+	// independently of the durable idempotency adapter.
+	unkeyedActivate := adminRequest(http.MethodPost, token, nil)
+	unkeyedActivate.Header.Del("Idempotency-Key")
+	unkeyedActivateRec := httptest.NewRecorder()
+	h.ServeHTTP(unkeyedActivateRec, unkeyedActivate)
+	if unkeyedActivateRec.Code != http.StatusConflict || !strings.Contains(unkeyedActivateRec.Body.String(), "authority_revalidation_failed") {
+		t.Fatalf("unkeyed activation wrong authority: %d %s", unkeyedActivateRec.Code, unkeyedActivateRec.Body.String())
+	}
+	// Iter5260: malformed and unsupported requests cannot bypass the
+	// verified-disable authority guard or publish mutation audits.
+	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+		req := adminRequest(method, disableToken, nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("verified disable method %s: %d %s", method, rec.Code, rec.Body.String())
+		}
+	}
 	got, err := db.GetFaucetToken(ctx, reg.TokenID)
 	if err != nil || !got.Enabled {
 		t.Fatalf("protected verified token changed state: %+v %v", got, err)

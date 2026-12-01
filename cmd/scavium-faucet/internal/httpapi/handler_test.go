@@ -2447,7 +2447,10 @@ func TestAdminAuditActorUsesTrustedProxyHeaders(t *testing.T) {
 
 	req := adminRequest(http.MethodPost, "/api/v1/admin/faucet/mode", map[string]string{"mode": "maintenance"})
 	req.RemoteAddr = "127.0.0.1:45678"
-	req.Header.Set("X-Forwarded-For", "198.51.100.42, 127.0.0.1")
+	// Iter5444: one trusted proxy appends its observed client as the terminal
+	// hop. The earlier fixture ended in the proxy itself and therefore
+	// correctly resolved to the proxy under the one-hop trust policy.
+	req.Header.Set("X-Forwarded-For", "203.0.113.9, 198.51.100.42")
 	rec := httptest.NewRecorder()
 	NewHandler(deps).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {

@@ -1,0 +1,5 @@
+# SCAVIUM Faucet — Impl26 — PRÓXIMA TAREA corte 5373
+
+Desde iteración 5374; base aplicada 5225, pendiente 5226–5373. Avanzar transversalmente sin repetir pruebas del ledger indefinidamente: PX5.3 aceptación de despliegue y política externa de custodia y rotación, matriz HTTP; PX5.1 permisos/proxies; PX5.4 EVM externo/despliegue; PX6.1 reorg/finality; PX5.2 Flutter Wallet; PX1 aceptación/snapshots. PX5.5 integrales locales/race general y ~46 E2E pendientes por acuerdo. No modificar fallback ni revocación ordinaria verificada.
+
+Migración SQLite 067 nueva: `approver_key_sha256` SHA256 de clave pública en recibo y auditoría. Inspector CLI `approve` imprime huella sólo con firma válida. Legacy receipts quedan huella vacía. La aprobación firmada y clave pública deben archivarse independientemente para posterior demostración; huella sola no prueba identidad humana. Mantener ZIP 5226–N, auditoría prefijo intacto, documentos, CRC y SHA256. Global estimado 82%/18%, X.5 indeterminado. NO APLICAR todavía.

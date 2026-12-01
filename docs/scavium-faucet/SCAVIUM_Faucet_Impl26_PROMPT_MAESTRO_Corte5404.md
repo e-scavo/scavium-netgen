@@ -1,0 +1,5 @@
+# SCAVIUM Faucet — Impl26 — PROMPT MAESTRO corte 5404
+
+Continuar desde última base **aplicada 5225**, incremental acumulado pendiente **5226–5404**, próxima iteración **5405**. Ejecutar múltiples ciclos genuinos de implementación productiva, pruebas focales, correcciones y auditoría; entregar ZIP incremental 5226–N preservando anteriores y auditoría histórica append-only, más tres documentos de continuidad y manifiesto SHA256/CRC. No ejecutar SQLite integral ni race general; el usuario las corre al aplicar.
+
+PX5.3 tiene revocación extraordinaria Ed25519 independiente HTTP+SQLite, nonces durables, auditoría, huella de clave y rotación opt-in primaria/next. 5400–5402 refuerzan la identidad estable del activo frente a la aprobación verificada, rechazando registro contradictorio sin mutación; éxito después de reparar registro y replay rechazado. Faltan aceptación/custodia reales. Continuar cierres de PX5.1, PX5.4, PX6.1, PX5.2, PX1. No habilitar revocación ordinaria ni alterar fallback sin decisión. Global histórico 82%/18%; X.5 sin ponderación. NO APLICAR.

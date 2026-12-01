@@ -1,0 +1,5 @@
+# SCAVIUM Faucet — Impl26 — PRÓXIMA TAREA corte 5381
+
+Desde iteración 5382, base aplicada 5225, pendiente 5226–5381. Priorizar cierre transversal de PX5.3 por aceptación y política de aprobación, custodia/rotación externa; PX5.1 matriz de rutas/métodos/proxies con evidencia operativa; PX5.4 EVM externo y recuperación desplegada; PX6.1 finality/reorg; PX5.2 Flutter Wallet; PX1 aceptación y snapshots. Las suites integrales SQLite/race las ejecuta el usuario y ~46 E2E históricos requieren validación.
+
+Mantener separación de clave privada, nonce/auditoría SQLite inmutables, inspector offline solo lectura; `--expect-digest`, `--expect-key-sha256` (firma obligatoria), `--expect-chain-id`, `--expect-token-id`; rechazo de duplicados. Endpoint extraordinario no-store. No confundir cotejo digest-only con firma VERIFICADA. Evitar seguir haciendo únicamente endurecimientos menores; buscar cierres funcionales. ZIP 5226–N y auditoría con prefijo literal, continuidad/CRC/SHA256. Global estimado 82%/18%, X.5 sin nueva ponderación. NO APLICAR todavía.

@@ -1,0 +1,5 @@
+# SCAVIUM Faucet — Impl26 — PROMPT MAESTRO corte 5451
+
+Retomar desde **última base aplicada 5225**, incremental acumulado pendiente **5226–5451**, próxima iteración **5452**. Ejecutar múltiples ciclos genuinos de implementación, focales, correcciones y auditoría; entregar ZIP incremental 5226–N preservando anteriores y auditoría histórica append-only, con tres documentos de continuidad y manifiesto SHA256/CRC. No ejecutar SQLite integral ni race general (las ejecutará el usuario al aplicar).
+
+El corte 5447–5451 añade JSON UTF-8 explícito y verificación de chainID confiable previa a SQLite en endpoint extraordinario, regresión con firmas Ed25519 reales y `go vet` PASS. Ningún hito general adicional cerrado. Priorizar cierre operativo de PX5.3 y externos PX5.1/PX5.4/PX6.1 sin expandir innecesariamente utilitarios. Las modificaciones XFF 5415/5425 aún requieren validación contra topología de proxy real antes de aplicar. No alterar fallback sin decisión ni habilitar revocación ordinaria verificada. Global histórico 82%/18%; X.5 sin ponderación. NO APLICAR.

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/csv"
 	"encoding/json"
@@ -23,6 +24,7 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/iputil"
 	"scavium-netgen/cmd/scavium-faucet/internal/observability"
 	"scavium-netgen/cmd/scavium-faucet/internal/ready"
+	"scavium-netgen/cmd/scavium-faucet/internal/revocationauthority"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 	"scavium-netgen/cmd/scavium-faucet/internal/version"
 
@@ -106,11 +108,19 @@ type WalletRuntimeProvider interface {
 
 // Dependencies groups the services and settings required to build the HTTP API.
 type Dependencies struct {
-	ReadinessChecks      []ready.Check
-	ReadService          faucet.ReadService
-	VersionInfo          version.Info
-	AdminService         admin.AdminService
-	CanonicalAlertReader CanonicalAlertReader2952
+	ReadinessChecks []ready.Check
+	ReadService     faucet.ReadService
+	VersionInfo     version.Info
+	AdminService    admin.AdminService
+	// Separate privileged SQLite-only mutation capability; nil means disabled.
+	ExtraordinaryRevocationStore interface {
+		RevokeVerifiedTokenWithApproval5343(context.Context, uint64, ed25519.PublicKey, revocationauthority.Authorization, []byte, time.Time) error
+	}
+	ExtraordinaryApproverKey ed25519.PublicKey
+	// Optional, explicitly configured secondary approver during key rotation.
+	ExtraordinaryApproverNextKey ed25519.PublicKey
+	ExtraordinaryChainID         uint64
+	CanonicalAlertReader         CanonicalAlertReader2952
 	// AdminToken is the bearer token required for admin endpoints.
 	// If empty, admin endpoints respond 503 (disabled).
 	// Never log this value.
@@ -197,6 +207,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	adminMux.HandleFunc("/api/v1/admin/runtime", handleAdminRuntime(deps.AdminService, deps.ReadinessChecks, deps.Metrics, deps.WalletRuntimeProvider))
 	adminMux.HandleFunc("/api/v1/admin/wallet", handleAdminWallet(deps.WalletRuntimeProvider))
 	adminMux.HandleFunc("/api/v1/admin/tokens", handleAdminTokens(deps.AdminService, deps.Logger, deps.TrustedProxy))
+	adminMux.HandleFunc("/api/v1/admin/verified-revocation", handleVerifiedRevocation5352(deps))
 	adminMux.HandleFunc("/api/v1/admin/tokens/", handleAdminTokenDispatch(deps.AdminService, deps.Logger, deps.TrustedProxy, "/api/v1/admin/tokens/"))
 	adminMux.HandleFunc("/api/v1/admin/token-registrations", handleAdminTokenRegistrations(deps.AdminService))
 	adminMux.HandleFunc("/api/v1/admin/token-registrations/", handleAdminTokenRegistrationDispatch(deps.AdminService, deps.Logger, deps.TrustedProxy, "/api/v1/admin/token-registrations/"))
@@ -215,7 +226,11 @@ func NewHandler(deps Dependencies) http.Handler {
 	adminMux.HandleFunc("/api/v1/admin/invitations", handleAdminInvitations(deps.AdminService, deps.Logger, deps.TrustedProxy))
 	adminMux.HandleFunc("/api/v1/admin/allowlist", handleAdminAllowlist(deps.AdminService, deps.Logger, deps.TrustedProxy))
 	adminMux.HandleFunc("/api/v1/admin/audit", handleAdminAuditLog(deps.AdminService))
-	if deps.AdminRoleTokens[admin.RoleOperator] != "" || deps.AdminRoleTokens[admin.RoleViewer] != "" {
+	// Iter5285: an explicitly configured admin-role credential is also a
+	// role-auth configuration, even without operator/viewer credentials.
+	// Previously admin-only role-token deployments silently fell back to the
+	// legacy empty AdminToken and disabled the entire admin API.
+	if deps.AdminRoleTokens[admin.RoleAdmin] != "" || deps.AdminRoleTokens[admin.RoleOperator] != "" || deps.AdminRoleTokens[admin.RoleViewer] != "" {
 		roleTokens := make(map[admin.Role]string, len(deps.AdminRoleTokens)+1)
 		for role, token := range deps.AdminRoleTokens {
 			roleTokens[role] = token

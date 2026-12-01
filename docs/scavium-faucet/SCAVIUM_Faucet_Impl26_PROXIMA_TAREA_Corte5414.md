@@ -1,0 +1,3 @@
+# SCAVIUM Faucet — Impl26 — PRÓXIMA TAREA corte 5414
+
+Siguiente iteración **5415**. Base aplicada **5225**; incremental **5226–5414** no aplicado. Priorizar aceptación operativa de PX5.3, matriz PX5.1, recuperación/finality PX5.4/PX6.1 y cierres independientes. La barrera de nombres JSON de revocación (5410–5411) rechaza case aliases y nombres Unicode no canónicos; regresión HTTP con firma legítima confirma rechazo sin consumo durable. Regresiones focales HTTP/SQLite y `go vet` PASS. Mantener tres docs de continuidad, auditoría append-only y ZIP 5226–N con SHA/CRC. SQLite integral y race general diferidas; EVM externo, Flutter Wallet, PX1 snapshots y E2E históricos pendientes. Fallback intacto. Global histórico 82%/18%, X.5 sin ponderación. NO APLICAR.

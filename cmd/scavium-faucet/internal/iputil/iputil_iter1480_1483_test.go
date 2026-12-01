@@ -16,11 +16,11 @@ func TestRealIP1480MalformedXFFNeverBecomesClientIdentity(t *testing.T) {
 
 func TestRealIP1481ValidatedXRealIPFallback(t *testing.T) {
 	cases := []struct{ xff, xri, want string }{
-		{"invalid, 198.51.100.2", "198.51.100.3", "198.51.100.3"},
+		{"invalid, 198.51.100.2", "198.51.100.3", "127.0.0.1"},
 		{"", "invalid", "127.0.0.1"},
 		{"", "198.51.100.3, 198.51.100.4", "127.0.0.1"},
 		{"", "2001:db8::5", "2001:db8::5"},
-		{" 198.51.100.8 , invalid", "198.51.100.9", "198.51.100.8"},
+		{" 198.51.100.8 , invalid", "198.51.100.9", "127.0.0.1"},
 	}
 	for _, tc := range cases {
 		r := newRequest("127.0.0.1:8080", tc.xff, tc.xri)

@@ -1,0 +1,5 @@
+# SCAVIUM Faucet — Impl26 — PROMPT MAESTRO corte 5362
+
+Continuar desde base aplicada 5225, incremental acumulativo NO APLICADO 5226–5362, nueva iteración 5363. Implementar código real con múltiples pasadas, revisar, ejecutar solo pruebas focales y `go vet`, corregir, auditar y empaquetar ZIP 5226–N. No ejecutar SQLite integral ni race general (usuario las corre). Preservar todas las entradas previas, el prefijo EXACTO de auditoría y tres documentos de continuidad; manifiesto SHA256 y CRC comprobados.
+
+PX5.3 incluye autorización Ed25519 independiente, mutación SQLite atómica, HTTP opt-in `/api/v1/admin/verified-revocation`, configuración solo de clave pública y rechazo de JSON ambiguo. Runbook en `docs/scavium-faucet/phasex-impl26-extraordinary-revocation-operations-5360.md`. Clave privada nunca en servidor. No habilitar prod antes de custodia/aceptación operativa. No modificar fallback ni autorizar revocación ordinaria verificada. Priorizar cierres PX5.3, PX5.1, PX5.4 y PX6.1, y resto. Reportar iteraciones efectivas, pruebas, hitos y porcentajes sin inventar. Última estimación global 82% /18%, X.5 sin ponderación.

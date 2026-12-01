@@ -36,9 +36,9 @@ func TestRealIPTrustedProxyUsesXFF(t *testing.T) {
 func TestRealIPTrustedProxyXFFMultipleEntries(t *testing.T) {
 	r := newRequest("127.0.0.1:80", "5.5.5.5, 10.0.0.1, 192.168.1.1", "")
 	got := RealIP(r, "127.0.0.1")
-	// Only the first (leftmost) entry is returned.
-	if got != "5.5.5.5" {
-		t.Fatalf("got %q, want 5.5.5.5", got)
+	// With one trusted proxy, the rightmost entry is the directly observed client.
+	if got != "192.168.1.1" {
+		t.Fatalf("got %q, want 192.168.1.1", got)
 	}
 }
 

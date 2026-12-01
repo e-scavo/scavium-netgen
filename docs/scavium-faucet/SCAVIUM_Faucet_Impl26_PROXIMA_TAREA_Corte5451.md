@@ -1,0 +1,3 @@
+# SCAVIUM Faucet — Impl26 — PRÓXIMA TAREA corte 5451
+
+Siguiente iteración **5452**. Base aplicada **5225**; incremental **5226–5451** no aplicado. Priorizar cierres operativos de PX5.3, PX5.1, PX5.4/PX6.1, validaciones de aceptación de las capacidades ya implementadas y pendientes independientes. No crear utilitarios nuevos salvo necesidad demostrada. Verificar despliegue de proxy y cambios XFF anteriores antes de recomendar APLICAR. Mantener validaciones focales/`go vet`, tres docs, auditoría append-only y ZIP 5226–N con SHA/CRC. SQLite integral y race general diferidas; EVM externo, Flutter Wallet, PX1 snapshots y E2E históricos pendientes. Fallback intacto. Global histórico 82%/18%, X.5 sin ponderación. NO APLICAR.

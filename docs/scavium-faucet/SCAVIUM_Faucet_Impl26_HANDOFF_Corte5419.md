@@ -1,0 +1,7 @@
+# SCAVIUM Faucet — Impl26 — HANDOFF corte 5419
+
+**Última base aplicada 5225; ZIP acumulativo PENDIENTE 5226–5419. NO APLICAR. Próxima iteración 5420.**
+
+5415: `iputil.RealIP` selecciona la IP terminal de X-Forwarded-For cuando el peer directo es el único proxy de confianza y la cadena está íntegramente formada por literales IP válidos; previene atribución a prefijos falsificados si el proxy añade la IP observada. 5416: se preservó el rechazo de cadenas malformadas y se adaptaron fixtures históricos con expectativas de salto izquierdo (fallos iniciales corregidos). 5417: regresión integrada en `NewHandler` con autenticación y roles. 5418: matriz HTTP de denegaciones para rutas declaradas en handler.go y corrección de fixture antiguo 5129 desactualizado frente al cambio 5314. Suite iputil 3x PASS; selección HTTP 3x PASS; roles 2x PASS; go vet PASS. 5419: auditoría append-only, docs, ZIP y manifest íntegros.
+
+**Advertencia de despliegue:** la selección XFF cambia de leftmost a rightmost bajo modelo de proxy único; verificar configuración y topología de proxy real antes de aplicar. PX5.1 requiere aceptación de la topología, matriz/proxies. PX5.3 aceptación y custodia/rotación externa de claves. PX5.4 nodo EVM externo y despliegue, PX6.1 finality/reorg E2E, PX5.2 Flutter, PX1 snapshots, PX5.5 SQLite integral/race diferidas al usuario, ~46 E2E históricos. Fallback intacto y revocación ordinaria verificada prohibida. Global histórico 82%/18%, X.5 indeterminado.

@@ -58,6 +58,16 @@ func (s *Store) validateExclusiveRecoverySnapshot336(ctx context.Context, attemp
 	if len(sending) == 1 && attempts[0].ClaimID != sending[0] {
 		return errors.New("sending/journal claim mismatch")
 	}
+	// Iter5228: also count the entire unresolved journal in this same
+	// transaction. Per-claim lookups alone cannot detect an orphan row when
+	// the expected snapshot is empty or the exclusive index is damaged.
+	var unresolved int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM signed_transaction_attempts WHERE resolved_at IS NULL`).Scan(&unresolved); err != nil {
+		return fmt.Errorf("count unresolved signed journal: %w", err)
+	}
+	if unresolved != len(attempts) {
+		return fmt.Errorf("unresolved journal cardinality mismatch: %d/%d", unresolved, len(attempts))
+	}
 	// Check the journal against the snapshot, not just the claim count.
 	for _, attempt := range attempts {
 		// Iter340: a snapshot comparison must not rely on SQLite's implicit
