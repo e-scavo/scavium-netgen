@@ -349,8 +349,12 @@ func TestPersistentReadServiceDailyBudgetSurvivesRecreation(t *testing.T) {
 	cfg := persistentTestConfig()
 	cfg.DailyBudgetWei = big.NewInt(42)
 
+	// Iter5648: quota exhaustion is tested with valid non-future timestamps.
+	// The durable writer must not mistake an artificial future request
+	// for a budget failure.
+	now := persistentTestNow().Add(-3 * time.Second)
 	store := openPersistentTestStore(t, path)
-	service := newPersistentTestService(t, store, cfg, persistentTestNow())
+	service := newPersistentTestService(t, store, cfg, now)
 	if _, err := service.CreateClaim(context.Background(), ClaimRequest{Address: persistentTestAddress()}); err != nil {
 		t.Fatalf("create first claim: %v", err)
 	}
@@ -360,7 +364,7 @@ func TestPersistentReadServiceDailyBudgetSurvivesRecreation(t *testing.T) {
 
 	reopened := openPersistentTestStore(t, path)
 	defer reopened.Close()
-	recreatedService := newPersistentTestService(t, reopened, cfg, persistentTestNow().Add(time.Hour))
+	recreatedService := newPersistentTestService(t, reopened, cfg, now.Add(time.Second))
 	_, err := recreatedService.CreateClaim(context.Background(), ClaimRequest{Address: persistentSecondTestAddress()})
 	if err == nil {
 		t.Fatal("second claim returned nil error")

@@ -575,11 +575,11 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 	if actor == "" || owner == (common.Address{}) {
 		return ErrNotFound
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, ownTx5801, err := s.ownerCampaignTx5801(ctx)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer ownerCampaignRollback5801(tx, ownTx5801)
 	// Iter5031: owner-authorized disable is risk-reducing. Require the
 	// campaign and token to retain the same owner, but do not require
 	// the token to remain enabled: disabling an inactive-token campaign
@@ -625,7 +625,7 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return ownerCampaignCommit5801(tx, ownTx5801)
 }
 
 // DisableOwnerCampaignWithAuditKey atomically persists the disable and its
@@ -651,11 +651,11 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 	}
 	digest := sha256.Sum256(fingerprint)
 	hash := hex.EncodeToString(digest[:])
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, ownTx5801, err := s.ownerCampaignTx5801(ctx)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer ownerCampaignRollback5801(tx, ownTx5801)
 	var existingHash, result, receiptAt string
 	err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json, created_at FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &result, &receiptAt)
 	if err == nil {
@@ -685,7 +685,7 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		return tx.Commit()
+		return ownerCampaignCommit5801(tx, ownTx5801)
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return err
@@ -730,7 +730,7 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return ownerCampaignCommit5801(tx, ownTx5801)
 }
 
 // validateOwnerCampaignSchedule985 rejects impossible schedules before any
@@ -826,11 +826,11 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 	}
 	// Iter1406: use a single server timestamp for the owner mutation and audit.
 	mutationAt := formatTime(time.Now().UTC())
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, ownTx5801, err := s.ownerCampaignTx5801(ctx)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
-	defer tx.Rollback()
+	defer ownerCampaignRollback5801(tx, ownTx5801)
 	// Iter4145: request-key fingerprint binds the owner, actor, campaign payload
 	// and CAS version. It is checked inside the same transaction as the write.
 	var requestHash string
@@ -911,7 +911,7 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 			if err := ctx.Err(); err != nil {
 				return domain.Campaign{}, err
 			}
-			if err := tx.Commit(); err != nil {
+			if err := ownerCampaignCommit5801(tx, ownTx5801); err != nil {
 				return domain.Campaign{}, err
 			}
 			return replay, nil
@@ -1008,7 +1008,7 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 				return domain.Campaign{}, err
 			}
 		}
-		if err := tx.Commit(); err != nil {
+		if err := ownerCampaignCommit5801(tx, ownTx5801); err != nil {
 			return domain.Campaign{}, err
 		}
 		return persisted, nil
@@ -1054,7 +1054,7 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 			return domain.Campaign{}, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	if err := ownerCampaignCommit5801(tx, ownTx5801); err != nil {
 		return domain.Campaign{}, err
 	}
 	return persisted, nil
@@ -1121,11 +1121,11 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 	campaign.CreatedAt = now
 	campaign.UpdatedAt = now
 	campaign.OwnerAddress = owner
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, ownTx5801, err := s.ownerCampaignTx5801(ctx)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
-	defer tx.Rollback()
+	defer ownerCampaignRollback5801(tx, ownTx5801)
 	if requestKey != "" {
 		var oldHash, resultJSON string
 		err := tx.QueryRowContext(ctx, `SELECT request_hash, result_json FROM owner_campaign_request_results WHERE owner_address=? AND request_key=?`, owner.Hex(), requestKey).Scan(&oldHash, &resultJSON)
@@ -1165,7 +1165,7 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 			if err := ctx.Err(); err != nil {
 				return domain.Campaign{}, err
 			}
-			return persisted, tx.Commit()
+			return persisted, ownerCampaignCommit5801(tx, ownTx5801)
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return domain.Campaign{}, err
@@ -1218,7 +1218,7 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 	if err := ctx.Err(); err != nil {
 		return domain.Campaign{}, err
 	}
-	if err := tx.Commit(); err != nil {
+	if err := ownerCampaignCommit5801(tx, ownTx5801); err != nil {
 		return domain.Campaign{}, err
 	}
 	return persisted, nil

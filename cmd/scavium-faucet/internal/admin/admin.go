@@ -2100,7 +2100,7 @@ func (s *SQLiteReadAdminService) ClearRuntimePolicy(ctx context.Context, actor s
 }
 
 func runtimePolicyFromRequest(req SetRuntimePolicyRequest) (domain.RuntimePolicy, error) {
-	if req.CooldownSeconds < 0 || req.RateLimitIPPerHour < 0 || req.RateLimitAddrPerDay < 0 {
+	if req.CooldownSeconds < 0 || req.CooldownSeconds > domain.MaxCooldownSeconds || req.RateLimitIPPerHour < 0 || req.RateLimitAddrPerDay < 0 {
 		return domain.RuntimePolicy{}, ErrInvalidRuntimePolicy
 	}
 	policy := domain.RuntimePolicy{CooldownSeconds: req.CooldownSeconds, RateLimitIPPerHour: req.RateLimitIPPerHour, RateLimitAddrPerDay: req.RateLimitAddrPerDay}

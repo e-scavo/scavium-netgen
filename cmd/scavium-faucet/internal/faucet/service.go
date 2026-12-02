@@ -154,14 +154,18 @@ type ReadService interface {
 
 // InMemoryReadService is a concurrency-safe in-memory implementation of ReadService.
 type InMemoryReadService struct {
-	mu               sync.RWMutex
-	cfg              config.Config
-	now              func() time.Time
-	claimsByID       map[string]domain.Claim
-	claimIDsByIdem   map[string]string
-	generateClaimID  func() (string, error)
-	walletChallenges map[string]WalletChallenge
-	registrationSink TokenRegistrationSink
+	mu                          sync.RWMutex
+	cfg                         config.Config
+	now                         func() time.Time
+	claimsByID                  map[string]domain.Claim
+	claimIDsByIdem              map[string]string
+	generateClaimID             func() (string, error)
+	walletChallenges            map[string]WalletChallenge
+	walletChallengeCommits5687  uint64
+	acceptedRateLimitEvents5661 map[string][]time.Time
+	acceptedRateWindow5678      map[string]time.Duration
+	rateLimitCommits5678        int
+	registrationSink            TokenRegistrationSink
 }
 
 // NewInMemoryReadService creates a default in-memory read service.
@@ -171,9 +175,11 @@ func NewInMemoryReadService(cfg config.Config) *InMemoryReadService {
 		now: func() time.Time {
 			return time.Now().UTC()
 		},
-		claimsByID:       map[string]domain.Claim{},
-		claimIDsByIdem:   map[string]string{},
-		walletChallenges: map[string]WalletChallenge{},
+		claimsByID:                  map[string]domain.Claim{},
+		claimIDsByIdem:              map[string]string{},
+		walletChallenges:            map[string]WalletChallenge{},
+		acceptedRateLimitEvents5661: map[string][]time.Time{},
+		acceptedRateWindow5678:      map[string]time.Duration{},
 		generateClaimID: func() (string, error) {
 			return randomID("claim")
 		},
@@ -208,8 +214,13 @@ func (s *InMemoryReadService) Status(ctx context.Context) (StatusResponse, error
 	if err := ctx.Err(); err != nil {
 		return StatusResponse{}, err
 	}
+	// Iter5596: the in-memory adapter must expose the same configured mode
+	// as the durable adapter, rather than always reporting active.
+	s.mu.RLock()
+	mode := configuredStatus(s.cfg.FaucetMode)
+	s.mu.RUnlock()
 	return StatusResponse{
-		Status:      domain.FaucetStatusActive,
+		Status:      mode,
 		NetworkName: s.cfg.NetworkName,
 		Symbol:      s.cfg.Symbol,
 		DryRun:      s.cfg.DryRun,
@@ -264,6 +275,11 @@ func (s *InMemoryReadService) AddressStatus(ctx context.Context, address common.
 	if err := ctx.Err(); err != nil {
 		return AddressStatusResponse{}, err
 	}
+	// A caller can construct this adapter without running config.Validate.
+	// Refuse to advertise eligibility when cooldown arithmetic would wrap.
+	if s.cfg.CooldownSeconds < 0 || s.cfg.CooldownSeconds > domain.MaxCooldownSeconds {
+		return AddressStatusResponse{}, fmt.Errorf("invalid cooldown seconds: out of duration range")
+	}
 	tokens := s.cfg.NormalizedTokens()
 	response := AddressStatusResponse{
 		Address:                  address.Hex(),
@@ -277,6 +293,10 @@ func (s *InMemoryReadService) AddressStatus(ctx context.Context, address common.
 		Tokens:                   make([]TokenStatus, 0, len(tokens)),
 	}
 
+	// Iter5673: capture the accepted-address quota together with the claims
+	// under one read lock. A Wallet status must not promise a new claim when
+	// the in-memory writer would reject it for the same token/address.
+	addressRateEvents5673 := make(map[string][]time.Time, len(tokens))
 	s.mu.RLock()
 	claims := make([]domain.Claim, 0, len(s.claimsByID))
 	for _, claim := range s.claimsByID {
@@ -287,32 +307,34 @@ func (s *InMemoryReadService) AddressStatus(ctx context.Context, address common.
 		}
 		claims = append(claims, claim)
 	}
+	if s.cfg.RateLimitAddrPerDay > 0 {
+		for _, token := range tokens {
+			key := rateLimitKey("token:"+strings.ToLower(strings.TrimSpace(token.ID))+":", "addr", address.Hex())
+			addressRateEvents5673[token.ID] = append([]time.Time(nil), s.acceptedRateLimitEvents5661[key]...)
+		}
+	}
 	s.mu.RUnlock()
 	if err := ctx.Err(); err != nil {
 		return AddressStatusResponse{}, err
 	}
 
-	remaining, nextEligible := inMemoryCooldown(s.cfg.CooldownSeconds, claims, address, "", s.now())
-	if remaining > 0 {
-		response.Eligible = false
-		response.Reason = "cooldown_active"
-		response.CooldownRemainingSeconds = remaining
-		response.NextEligibleTime = nextEligible.UTC().Format(time.RFC3339)
+	// This aggregate budget remains visible as informational accounting.
+	// Claim admission is token-scoped; the default summary is populated from
+	// the default token's own status after all tokens have been evaluated.
+	// Iter5646: one UTC accounting instant for global and token-scoped views.
+	// An eligibility response spanning midnight must not mix two quota days.
+	statusNow := s.now()
+	if err := ctx.Err(); err != nil {
+		return AddressStatusResponse{}, err
 	}
-
-	response.DailyBudget = inMemoryBudgetStatus(s.cfg.DailyBudgetWei, claims, "", s.now())
-	if budgetExhausted(response.DailyBudget) {
-		response.Eligible = false
-		response.Reason = "daily_budget_exceeded"
-		response.NextEligibleTime = ""
-	}
+	response.DailyBudget = inMemoryBudgetStatus(s.cfg.DailyBudgetWei, claims, "", statusNow)
 	for _, token := range tokens {
 		amountWei := ""
 		if token.AmountWei != nil {
 			amountWei = token.AmountWei.String()
 		}
-		budget := inMemoryBudgetStatus(inMemoryDailyBudgetForTokenID(s.cfg, token.ID), claims, token.ID, s.now())
-		tokenRemaining, tokenNextEligible := inMemoryCooldown(s.cfg.CooldownSeconds, claims, address, token.ID, s.now())
+		budget := inMemoryBudgetStatus(inMemoryDailyBudgetForTokenID(s.cfg, token.ID), claims, token.ID, statusNow)
+		tokenRemaining, tokenNextEligible := inMemoryCooldown(s.cfg.CooldownSeconds, claims, address, token.ID, statusNow)
 		eligible := tokenRemaining == 0
 		reason := "eligible"
 		next := ""
@@ -320,20 +342,54 @@ func (s *InMemoryReadService) AddressStatus(ctx context.Context, address common.
 			reason = "cooldown_active"
 			next = tokenNextEligible.UTC().Format(time.RFC3339)
 		}
-		if budgetExhausted(budget) {
+		if budgetCannotCoverPayout5581(budget, token.AmountWei) {
 			eligible = false
 			reason = "daily_budget_exceeded"
 			next = ""
 		}
-		if !eligible && response.Reason == "eligible" {
-			response.Eligible = false
-			response.Reason = reason
+		// Match admission precedence: cooldown and budget are checked before
+		// accepted-claim rate limits. IP/fingerprint quotas cannot be assessed
+		// here because this address-only API intentionally receives no client IP.
+		if eligible {
+			if expiry, limited := addressRateLimitUntil5673(addressRateEvents5673[token.ID], statusNow, s.cfg.RateLimitAddrPerDay); limited {
+				eligible = false
+				reason = "rate_limited"
+				next = expiry.UTC().Format(time.RFC3339)
+			}
+		}
+		// Iter5699: constructors can bypass Config.Validate. Do not promise
+		// a payout with token metadata that the actual writer rejects.
+		if !validClaimTokenMetadata5699(token) {
+			eligible = false
+			reason = "invalid_token"
+			next = ""
 		}
 		response.Tokens = append(response.Tokens, TokenStatus{
 			TokenID: token.ID, Symbol: token.Symbol, Type: string(token.Type), Eligible: eligible, Reason: reason,
 			AmountWei: amountWei, DailyBudget: budget, CooldownRemainingSeconds: tokenRemaining, NextEligibleTime: next,
 		})
 	}
+	// Iter5592: omitted token_id selects the configured default. A different
+	// token's cooldown or quota must not deny a fundable default claim.
+	applyDefaultTokenEligibility5592(&response)
+	// Iter5596: mirror the persistent read/claim pause gate. A paused Faucet
+	// does not become eligible simply because budget and cooldown are free.
+	s.mu.RLock()
+	inactive := configuredStatus(s.cfg.FaucetMode) != domain.FaucetStatusActive
+	s.mu.RUnlock()
+	if inactive {
+		response.Eligible = false
+		response.Reason = "faucet_unavailable"
+		response.NextEligibleTime = ""
+		for i := range response.Tokens {
+			response.Tokens[i].Eligible = false
+			response.Tokens[i].Reason = "faucet_unavailable"
+			response.Tokens[i].NextEligibleTime = ""
+		}
+	}
+	// Iter5608: a zero EVM recipient can never receive a legitimate payout.
+	// The claim writer rejects it before proof or idempotency lookup.
+	applyRecipientEligibilityGuard5608(&response, address)
 	// Match the persistent adapter if cancellation arrives during computation.
 	if err := ctx.Err(); err != nil {
 		return AddressStatusResponse{}, err
@@ -444,7 +500,7 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 	if idempotencyKey != "" {
 		if claimID, ok := s.claimIDsByIdem[idempotencyKey]; ok {
 			existing, found := s.claimsByID[claimID]
-			if !found || !idempotentClaimMatchesRequest(existing, request, s.cfg.DefaultTokenID) {
+			if !found || !idempotentClaimMatchesRequest(existing, request, effectiveDefaultClaimTokenID5607(s.cfg)) {
 				return ClaimResponse{}, claimError(ErrClaimRejected, "idempotency_key_conflict")
 			}
 			// A replay is still a request: do not return a successful response
@@ -458,6 +514,17 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 			}
 			return response, nil
 		}
+	}
+	// Constructors accepting Config directly may bypass config.Validate.
+	// Keep idempotent recovery above, but never approve NEW claims with
+	// arithmetic that could turn an oversized cooldown negative.
+	if s.cfg.CooldownSeconds < 0 || s.cfg.CooldownSeconds > domain.MaxCooldownSeconds {
+		return ClaimResponse{}, claimError(ErrClaimRejected, "invalid_cooldown_policy")
+	}
+	// Iter5597: existing idempotent claims remain retrievable when paused,
+	// but new payouts must be stopped before proof validation or insertion.
+	if status := configuredStatus(s.cfg.FaucetMode); status != domain.FaucetStatusActive {
+		return ClaimResponse{}, claimError(ErrFaucetUnavailable, fmt.Sprintf("faucet mode is %s", status))
 	}
 	// Validate all deterministic claim inputs before consuming a one-use wallet
 	// challenge. An invalid token must not burn a valid proof.
@@ -488,7 +555,27 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, err
 	}
+	// Iter5609-5611: AddressStatus must not advertise cooldown or quota
+	// enforcement while the writer admits claims exceeding those constraints.
+	// The admission check is protected by the same claim-map mutex as commit.
+	// One-use proof verification above is read-only and cannot burn a proof.
+	// Preserve invalid/consumed proof rejection precedence on this adapter.
+	// Iter5612: quota accounting and the committed claim must use the same
+	// UTC day, even when midnight passes while a request is being handled.
 	now := s.now()
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
+	if err := s.enforceInMemoryClaimAdmission5610(request.Address, token, now); err != nil {
+		return ClaimResponse{}, err
+	}
+	// Iter5661: enforce the advertised per-address/IP/fingerprint admission
+	// limits under the same mutex as claim insertion. Only accepted claims
+	// consume process-local quota; invalid proofs and denials do not.
+	rateCharges, err := s.planInMemoryRateLimits5661(request, token.ID, now)
+	if err != nil {
+		return ClaimResponse{}, err
+	}
 	claim := domain.Claim{
 		ID:             id,
 		Address:        request.Address,
@@ -515,7 +602,7 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 	// rather than authorizing a signature that expired during claim creation.
 	if verifiedChallengeID != "" {
 		challenge := s.walletChallenges[verifiedChallengeID]
-		if !now.Before(challenge.ExpiresAt) {
+		if !walletChallengeUsableAt5758(challenge, request.Address, now) {
 			return ClaimResponse{}, claimError(ErrClaimRejected, "invalid_wallet_challenge")
 		}
 		challenge.ConsumedAt = &now
@@ -525,6 +612,7 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 	if idempotencyKey != "" {
 		s.claimIDsByIdem[idempotencyKey] = id
 	}
+	s.commitInMemoryRateLimits5661(rateCharges, now)
 	// Iter1908: once committed, the claim must remain discoverable via its
 	// idempotency key, even if cancellation races with response creation.
 	if err := ctx.Err(); err != nil {
@@ -551,6 +639,18 @@ func (s *InMemoryReadService) CreateWalletChallenge(ctx context.Context, request
 		return WalletChallengeResponse{}, err
 	}
 	s.walletChallenges[challenge.ID] = challenge
+	// Iter5687: public challenge issuance must not accumulate expired nonces
+	// forever in process memory. Prune under the same mutex every 32
+	// successful issuances; never discard an unexpired or future-dated proof,
+	// including when the supplied clock moves backwards.
+	s.walletChallengeCommits5687++
+	if s.walletChallengeCommits5687%32 == 0 {
+		for id, existing := range s.walletChallenges {
+			if !challenge.CreatedAt.Before(existing.ExpiresAt) {
+				delete(s.walletChallenges, id)
+			}
+		}
+	}
 	s.mu.Unlock()
 	// Iter1907: a canceled caller must not receive a success after insertion.
 	// Keep the challenge stored; do not roll back a committed state transition.
@@ -564,11 +664,21 @@ func (s *InMemoryReadService) CreateWalletChallenge(ctx context.Context, request
 	return response, nil
 }
 
+// Iter5758: an in-memory challenge must not become usable before issuance
+// after a clock rollback. Match SQLite's recorded creation/expiry evidence
+// and keep this check shared by read, claim, standalone and registration paths.
+func walletChallengeUsableAt5758(c WalletChallenge, address common.Address, now time.Time) bool {
+	return c.Address == address && c.ConsumedAt == nil &&
+		!c.CreatedAt.IsZero() && !c.ExpiresAt.IsZero() &&
+		c.ExpiresAt.After(c.CreatedAt) &&
+		!now.Before(c.CreatedAt) && now.Before(c.ExpiresAt)
+}
+
 func (s *InMemoryReadService) getWalletChallenge(id string, address common.Address) (WalletChallenge, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	c, ok := s.walletChallenges[strings.TrimSpace(id)]
-	if !ok || c.Address != address || c.ConsumedAt != nil || !s.now().Before(c.ExpiresAt) {
+	if !ok || !walletChallengeUsableAt5758(c, address, s.now()) {
 		return WalletChallenge{}, claimError(ErrClaimRejected, "invalid_wallet_challenge")
 	}
 	return c, nil
@@ -578,7 +688,7 @@ func (s *InMemoryReadService) consumeWalletChallenge(id string, address common.A
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c, ok := s.walletChallenges[strings.TrimSpace(id)]
-	if !ok || c.Address != address || c.ConsumedAt != nil || !s.now().Before(c.ExpiresAt) {
+	if !ok || !walletChallengeUsableAt5758(c, address, s.now()) {
 		return WalletChallenge{}, claimError(ErrClaimRejected, "invalid_wallet_challenge")
 	}
 	now := s.now()
@@ -643,6 +753,26 @@ func claimResponse(claim domain.Claim, idempotencyKey string) ClaimResponse {
 	}
 }
 
+// enforceInMemoryClaimAdmission5610 is called under the claim/map mutex.
+// Tokens have independent cooldown and funding scopes (as in SQLite).
+// Idempotent replays are resolved before this function and remain available
+// during cooldown or after a budget is exhausted.
+func (s *InMemoryReadService) enforceInMemoryClaimAdmission5610(address common.Address, token config.TokenConfig, now time.Time) error {
+	claims := make([]domain.Claim, 0, len(s.claimsByID))
+	for _, claim := range s.claimsByID {
+		claims = append(claims, claim)
+	}
+	remaining, _ := inMemoryCooldown(s.cfg.CooldownSeconds, claims, address, token.ID, now)
+	if remaining > 0 {
+		return claimRetryError(ErrCooldownActive, fmt.Sprintf("retry after %d seconds", remaining), remaining)
+	}
+	budget := inMemoryBudgetStatus(inMemoryDailyBudgetForTokenID(s.cfg, token.ID), claims, token.ID, now)
+	if budgetCannotCoverPayout5581(budget, token.AmountWei) {
+		return claimError(ErrDailyBudgetExceeded, "daily_budget_exceeded")
+	}
+	return nil
+}
+
 func inMemoryDailyBudgetForTokenID(cfg config.Config, tokenID string) *big.Int {
 	if token, ok := cfg.TokenByID(tokenID); ok && token.DailyBudgetWei != nil {
 		return copyBigInt(token.DailyBudgetWei)
@@ -703,8 +833,81 @@ func inMemoryCooldown(cooldownSeconds int, claims []domain.Claim, address common
 	return int(math.Ceil(remaining.Seconds())), nextEligible
 }
 
-func budgetExhausted(budget *BudgetStatus) bool {
-	return budget != nil && budget.RemainingWei == "0"
+// applyDefaultTokenEligibility5592 keeps legacy top-level status aligned with
+// a claim omitting token_id, without discarding independent token statuses.
+// A missing default token fails closed instead of advertising eligibility.
+func applyDefaultTokenEligibility5592(response *AddressStatusResponse) {
+	response.Eligible = false
+	response.Reason = "invalid_token"
+	response.CooldownRemainingSeconds = 0
+	response.NextEligibleTime = ""
+	defaultTokenID := strings.TrimSpace(response.DefaultTokenID)
+	if defaultTokenID == "" {
+		// Iter5607: mirror the writer's legacy selection: prefer native,
+		// otherwise the first token of the catalog. An explicit but missing
+		// configured default must never silently select that first token.
+		defaultTokenID = "native"
+		nativeFound := false
+		for _, token := range response.Tokens {
+			if token.TokenID == defaultTokenID {
+				nativeFound = true
+				break
+			}
+		}
+		if !nativeFound && len(response.Tokens) > 0 {
+			defaultTokenID = response.Tokens[0].TokenID
+		}
+	}
+	for _, token := range response.Tokens {
+		if token.TokenID != defaultTokenID {
+			continue
+		}
+		response.Eligible = token.Eligible
+		response.Reason = token.Reason
+		response.CooldownRemainingSeconds = token.CooldownRemainingSeconds
+		response.NextEligibleTime = token.NextEligibleTime
+		return
+	}
+}
+
+// effectiveDefaultClaimTokenID5607 resolves the same legacy first-token
+// fallback that validation uses when the configured default is empty.
+// Idempotent replays must compare against that concrete payout identity.
+func effectiveDefaultClaimTokenID5607(cfg config.Config) string {
+	if id := strings.TrimSpace(cfg.DefaultTokenID); id != "" {
+		return id
+	}
+	return cfg.DefaultToken().ID
+}
+
+func applyRecipientEligibilityGuard5608(response *AddressStatusResponse, address common.Address) {
+	if address != (common.Address{}) {
+		return
+	}
+	response.Eligible = false
+	response.Reason = "invalid_address"
+	response.CooldownRemainingSeconds = 0
+	response.NextEligibleTime = ""
+	for i := range response.Tokens {
+		response.Tokens[i].Eligible = false
+		response.Tokens[i].Reason = "invalid_address"
+		response.Tokens[i].NextEligibleTime = ""
+	}
+}
+
+// budgetCannotCoverPayout5581 reports whether a public quota can actually
+// fund the next payout. The public eligibility flag must match the budget
+// writer's used + amount <= cap decision, not merely remaining != 0.
+// A missing budget is unlimited; malformed quota evidence fails closed.
+func budgetCannotCoverPayout5581(budget *BudgetStatus, amount *big.Int) bool {
+	if budget == nil {
+		return false
+	}
+	if amount == nil || amount.Sign() <= 0 {
+		return true
+	}
+	remaining, ok := new(big.Int).SetString(budget.RemainingWei, 10)
+	return !ok || remaining.Sign() < 0 || remaining.Cmp(amount) < 0
 }
 
 func claimStatusCountsForDailyBudget(status domain.ClaimStatus) bool {
@@ -737,23 +940,32 @@ func validateClaimTokenFromList(tokens []config.TokenConfig, defaultTokenID, tok
 			break
 		}
 	}
-	if !found && strings.TrimSpace(tokenID) == "" && len(tokens) > 0 {
+	// Iter5606: only an *unset* historical default may fall back to the
+	// first listed token. A configured but missing ID is a configuration
+	// error, not authorization to pay a different asset.
+	if !found && strings.TrimSpace(tokenID) == "" && strings.TrimSpace(defaultTokenID) == "" && len(tokens) > 0 {
 		token = tokens[0]
 		found = true
 	}
 	if !found {
 		return config.TokenConfig{}, claimError(ErrClaimRejected, "invalid_token")
 	}
-	if token.ID == "" || token.Symbol == "" || !domain.IsValidTokenType(token.Type) {
-		return config.TokenConfig{}, claimError(ErrClaimRejected, "invalid_token")
-	}
-	if token.Type == domain.TokenTypeERC20 && token.Address == (common.Address{}) {
-		return config.TokenConfig{}, claimError(ErrClaimRejected, "invalid_token")
-	}
-	if token.Decimals < 0 || token.AmountWei == nil || token.AmountWei.Sign() <= 0 {
+	if !validClaimTokenMetadata5699(token) {
 		return config.TokenConfig{}, claimError(ErrClaimRejected, "invalid_token")
 	}
 	return token, nil
+}
+
+// validClaimTokenMetadata5699 is shared by admission and Wallet eligibility.
+// Config.Validate already enforces these constraints, but in-memory and
+// persistent services also accept direct Config constructors (and dynamic
+// catalogs) that may not have passed that validation boundary.
+func validClaimTokenMetadata5699(token config.TokenConfig) bool {
+	return strings.TrimSpace(token.ID) != "" && token.ID == strings.TrimSpace(token.ID) &&
+		strings.TrimSpace(token.Symbol) != "" && domain.IsValidTokenType(token.Type) &&
+		(token.Type != domain.TokenTypeERC20 || (token.Address != (common.Address{}) && token.Decimals <= 255)) &&
+		token.Decimals >= 0 && token.AmountWei != nil && token.AmountWei.Sign() > 0 &&
+		(token.DailyBudgetWei == nil || token.DailyBudgetWei.Sign() >= 0)
 }
 
 func tokenResponses(tokens []config.TokenConfig) []TokenResponse {
@@ -841,7 +1053,7 @@ func (s *InMemoryReadService) checkOptionalWalletProofLocked5547(request ClaimRe
 		return "", claimError(ErrClaimRejected, "wallet_proof_incomplete")
 	}
 	c, ok := s.walletChallenges[challengeID]
-	if !ok || c.Address != request.Address || c.ConsumedAt != nil || !s.now().Before(c.ExpiresAt) {
+	if !ok || !walletChallengeUsableAt5758(c, request.Address, s.now()) {
 		return "", claimError(ErrClaimRejected, "invalid_wallet_challenge")
 	}
 	if err := verifyWalletSignature(request.Address, c.Message, sig); err != nil {
@@ -860,7 +1072,7 @@ func (s *InMemoryReadService) verifyOptionalWalletProofLocked(request ClaimReque
 	}
 	now := s.now()
 	c := s.walletChallenges[id]
-	if !now.Before(c.ExpiresAt) {
+	if !walletChallengeUsableAt5758(c, request.Address, now) {
 		return claimError(ErrClaimRejected, "invalid_wallet_challenge")
 	}
 	c.ConsumedAt = &now
@@ -883,6 +1095,27 @@ type TokenRegistrationRequest struct {
 	WalletSignature   string
 	RemoteIP          string
 	Fingerprint       string
+}
+
+// CheckWalletProof checks signed owner authorization without consuming the
+// challenge. A successful check alone never grants mutation authority.
+func (s *InMemoryReadService) CheckWalletProof(ctx context.Context, address common.Address, challengeID, signature string) error {
+	if ctx == nil {
+		return claimError(ErrClaimRejected, "invalid_wallet_proof_context")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	id, err := s.checkOptionalWalletProofLocked5547(ClaimRequest{Address: address, WalletChallengeID: challengeID, WalletSignature: signature})
+	if err != nil {
+		return err
+	}
+	if id == "" {
+		return claimError(ErrClaimRejected, "wallet_proof_incomplete")
+	}
+	return ctx.Err()
 }
 
 // VerifyWalletProof verifies and consumes a wallet challenge for in-memory wallet APIs.
@@ -1019,7 +1252,7 @@ func (s *InMemoryReadService) SubmitTokenRegistration(ctx context.Context, req T
 			return err
 		}
 		challenge := s.walletChallenges[id]
-		if !commitNow.Before(challenge.ExpiresAt) {
+		if !walletChallengeUsableAt5758(challenge, req.OwnerAddress, commitNow) {
 			return claimError(ErrClaimRejected, "invalid_wallet_challenge")
 		}
 		challenge.ConsumedAt = &commitNow

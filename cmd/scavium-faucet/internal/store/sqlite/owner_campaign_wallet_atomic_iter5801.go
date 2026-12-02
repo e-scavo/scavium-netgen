@@ -1,0 +1,119 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+)
+
+// The transaction key is private to SQLite. Only the authenticated wrapper
+// can supply a writer transaction; ordinary admin calls open their own.
+type ownerCampaignWalletTransactionKey5801 struct{}
+
+func (s *Store) ownerCampaignTx5801(ctx context.Context) (*sql.Tx, bool, error) {
+	if tx, ok := ctx.Value(ownerCampaignWalletTransactionKey5801{}).(*sql.Tx); ok {
+		return tx, false, nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	return tx, true, err
+}
+func ownerCampaignRollback5801(tx *sql.Tx, own bool) {
+	if own {
+		_ = tx.Rollback()
+	}
+}
+func ownerCampaignCommit5801(tx *sql.Tx, own bool) error {
+	if own {
+		return tx.Commit()
+	}
+	return nil
+}
+
+// RunOwnerCampaignWalletMutation atomically consumes a cryptographically
+// authenticated challenge and runs one SQLite owner campaign mutation and its
+// audit/receipt on the SAME sql.Tx. Any failure rolls both back. It must only
+// be called with a mutation using the same Store's owner campaign writers.
+// This entrypoint revalidates the signature and challenge under the transaction
+// rather than trusting an earlier HTTP read-only proof check.
+func (s *Store) RunOwnerCampaignWalletMutation(ctx context.Context, owner common.Address, challengeID, signature string, mutate func(context.Context) error) error {
+	if s == nil || s.db == nil || ctx == nil || mutate == nil || owner == (common.Address{}) || challengeID == "" || challengeID != strings.TrimSpace(challengeID) {
+		return domain.ErrWalletChallengeInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var addr, nonce, message, expiry, created string
+	var consumed sql.NullString
+	err = tx.QueryRowContext(ctx, `SELECT address,nonce,message,expires_at,created_at,consumed_at FROM wallet_challenges WHERE id=? AND typeof(id)='text' AND typeof(address)='text' AND typeof(nonce)='text' AND typeof(message)='text' AND typeof(expires_at)='text' AND typeof(created_at)='text' AND (consumed_at IS NULL OR typeof(consumed_at)='text')`, challengeID).Scan(&addr, &nonce, &message, &expiry, &created, &consumed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.ErrWalletChallengeInvalid
+	}
+	if err != nil {
+		return err
+	}
+	if !common.IsHexAddress(addr) || common.HexToAddress(addr) != owner || nonce == "" || message == "" || consumed.Valid {
+		return domain.ErrWalletChallengeInvalid
+	}
+	createdAt, err := parseTime(created)
+	if err != nil {
+		return domain.ErrWalletChallengeInvalid
+	}
+	expiresAt, err := parseTime(expiry)
+	if err != nil {
+		return domain.ErrWalletChallengeInvalid
+	}
+	now := time.Now().UTC()
+	if createdAt.IsZero() || !expiresAt.After(createdAt) || now.Before(createdAt) || !now.Before(expiresAt) {
+		return domain.ErrWalletChallengeInvalid
+	}
+	raw, err := hex.DecodeString(strings.TrimPrefix(strings.TrimSpace(signature), "0x"))
+	if err != nil || len(raw) != 65 {
+		return domain.ErrWalletChallengeInvalid
+	}
+	if raw[64] >= 27 {
+		raw[64] -= 27
+	}
+	if raw[64] > 1 {
+		return domain.ErrWalletChallengeInvalid
+	}
+	pub, err := crypto.SigToPub(accounts.TextHash([]byte(message)), raw)
+	if err != nil || crypto.PubkeyToAddress(*pub) != owner {
+		return domain.ErrWalletChallengeInvalid
+	}
+	updated, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at=? WHERE id=? AND consumed_at IS NULL`, formatTime(now), challengeID)
+	if err != nil {
+		return err
+	}
+	count, err := updated.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return domain.ErrWalletChallengeInvalid
+	}
+	nested := context.WithValue(ctx, ownerCampaignWalletTransactionKey5801{}, tx)
+	if err := mutate(nested); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	final := time.Now().UTC()
+	if final.Before(createdAt) || !final.Before(expiresAt) {
+		return domain.ErrWalletChallengeInvalid
+	}
+	return tx.Commit()
+}

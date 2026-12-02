@@ -455,6 +455,14 @@ func handleAddressStatus(readService faucet.ReadService, prefix, suffix string) 
 			return
 		}
 
+		// Iter5614: the Wallet eligibility endpoint and the claim writer must
+		// reject the same unspendable zero recipient. Do not query the store
+		// or return a 200 eligibility document for an unusable address.
+		if address == (common.Address{}) {
+			WriteError(w, r, http.StatusBadRequest, "invalid_address", "invalid address", nil)
+			return
+		}
+
 		status, err := readService.AddressStatus(r.Context(), address)
 		if err != nil {
 			WriteError(w, r, http.StatusInternalServerError, "address_status_unavailable", "address status unavailable", nil)
@@ -2655,11 +2663,31 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 				WriteError(w, r, http.StatusBadRequest, "invalid_campaign", "invalid campaign", nil)
 				return
 			}
-			if !verifyWalletOwnerProof(w, r, read, owner, body.WalletChallengeID, body.WalletSignature) {
+			// Iter5784: reject unsupported atomic/keyed storage before burning
+			// the owner's one-use proof; the writer still verifies permissions.
+			if !ownerCampaignMutationReady5784(w, r, ownerSvc, "create", body.RequestKey != "", body.ExpectedUpdatedAt != "") {
 				return
 			}
-			campaign, err := ownerSvc.CreateOwnerCampaign(r.Context(), owner, body.CampaignRequest, owner.Hex())
+			if !ownerCampaignStoreCompatible5809(w, r, read, ownerSvc) {
+				return
+			}
+			if !ownerCampaignBusinessReady5791(w, r, read, ownerSvc, owner, body.WalletChallengeID, body.WalletSignature, "create", body.CampaignRequest.ID, body.CampaignRequest) {
+				return
+			}
+			var campaign domain.Campaign
+			var err error
+			if atomic, ok := ownerCampaignAtomicWriterFor5801(read, ownerSvc); ok {
+				campaign, err = atomic.CreateOwnerCampaignWalletAtomic5801(r.Context(), owner, body.WalletChallengeID, body.WalletSignature, body.CampaignRequest, owner.Hex())
+			} else {
+				if !verifyWalletOwnerProof(w, r, read, owner, body.WalletChallengeID, body.WalletSignature) {
+					return
+				}
+				campaign, err = ownerSvc.CreateOwnerCampaign(r.Context(), owner, body.CampaignRequest, owner.Hex())
+			}
 			if ownerCampaignCanceled5502(w, r) {
+				return
+			}
+			if ownerCampaignAtomicProofError5801(w, r, err) {
 				return
 			}
 			if errors.Is(err, sqlite.ErrCampaignRequestKeyConflict) {
@@ -2779,6 +2807,17 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 			WriteError(w, r, http.StatusBadRequest, "invalid_campaign_request_key", "invalid campaign request key", nil)
 			return
 		}
+		// Iter5781: a keyed disable needs a dedicated durable capability.
+		// Reject an unsupported adapter before consuming the owner's one-use
+		// wallet proof; otherwise a retriable 503 burns a valid challenge.
+		if validDisable && body.RequestKey != "" {
+			if _, ok := ownerSvc.(interface {
+				DisableOwnerCampaignKey(context.Context, common.Address, string, string, string) error
+			}); !ok {
+				WriteError(w, r, http.StatusServiceUnavailable, "owner_campaign_key_unavailable", "owner campaign keyed mutation unavailable", nil)
+				return
+			}
+		}
 		// 5515: a keyed update is only durable with an explicit CAS version.
 		// Validate the version before consuming the wallet challenge.
 		if validUpdate {
@@ -2794,13 +2833,36 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 				}
 			}
 		}
-		if !verifyWalletOwnerProof(w, r, read, owner, body.WalletChallengeID, body.WalletSignature) {
+		operation := "update"
+		if validDisable {
+			operation = "disable"
+		}
+		if !ownerCampaignMutationReady5784(w, r, ownerSvc, operation, body.RequestKey != "", body.ExpectedUpdatedAt != "") {
+			return
+		}
+		if !ownerCampaignStoreCompatible5809(w, r, read, ownerSvc) {
+			return
+		}
+		if !ownerCampaignBusinessReady5791(w, r, read, ownerSvc, owner, body.WalletChallengeID, body.WalletSignature, operation, parts[0], body.CampaignRequest) {
+			return
+		}
+		atomicWriter, atomicOwner := ownerCampaignAtomicWriterFor5801(read, ownerSvc)
+		if !atomicOwner && !verifyWalletOwnerProof(w, r, read, owner, body.WalletChallengeID, body.WalletSignature) {
 			return
 		}
 		switch {
 		case len(parts) == 1 && r.Method == http.MethodPut:
-			campaign, err := ownerSvc.UpdateOwnerCampaign(r.Context(), owner, parts[0], body.CampaignRequest, owner.Hex())
+			var campaign domain.Campaign
+			var err error
+			if atomicOwner {
+				campaign, err = atomicWriter.UpdateOwnerCampaignWalletAtomic5801(r.Context(), owner, body.WalletChallengeID, body.WalletSignature, parts[0], body.CampaignRequest, owner.Hex())
+			} else {
+				campaign, err = ownerSvc.UpdateOwnerCampaign(r.Context(), owner, parts[0], body.CampaignRequest, owner.Hex())
+			}
 			if ownerCampaignCanceled5502(w, r) {
+				return
+			}
+			if ownerCampaignAtomicProofError5801(w, r, err) {
 				return
 			}
 			if err != nil {
@@ -2810,7 +2872,9 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 			WriteJSON(w, http.StatusOK, campaign)
 		case len(parts) == 2 && parts[1] == "disable" && r.Method == http.MethodPost:
 			var err error
-			if body.RequestKey != "" {
+			if atomicOwner {
+				err = atomicWriter.DisableOwnerCampaignWalletAtomic5801(r.Context(), owner, body.WalletChallengeID, body.WalletSignature, parts[0], owner.Hex(), body.RequestKey)
+			} else if body.RequestKey != "" {
 				keyed, ok := ownerSvc.(interface {
 					DisableOwnerCampaignKey(context.Context, common.Address, string, string, string) error
 				})
@@ -2823,6 +2887,9 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 				err = ownerSvc.DisableOwnerCampaign(r.Context(), owner, parts[0], owner.Hex())
 			}
 			if ownerCampaignCanceled5502(w, r) {
+				return
+			}
+			if ownerCampaignAtomicProofError5801(w, r, err) {
 				return
 			}
 			if err != nil {
@@ -2839,6 +2906,69 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
 		}
 	}
+}
+
+// Only built-in adapters exposing a reliable read-only preflight participate.
+// This reduces deterministic proof burns, but is never a substitute for the
+// transactional ownership/uniqueness checks performed by the final writer.
+func ownerCampaignBusinessReady5791(w http.ResponseWriter, r *http.Request, read faucet.ReadService, svc admin.OwnerCampaignService, owner common.Address, challengeID, signature, action, id string, req admin.CampaignRequest) bool {
+	// Never reveal owner resource existence, token ownership or duplicate IDs
+	// to callers that have not yet demonstrated a valid signed challenge.
+	// External readers lacking this read-only contract retain previous behavior.
+	proof, ok := read.(interface {
+		CheckWalletProof(context.Context, common.Address, string, string) error
+	})
+	if !ok {
+		return true
+	}
+	if err := proof.CheckWalletProof(r.Context(), owner, challengeID, signature); err != nil {
+		return true // consuming verifier handles authentication and error mapping
+	}
+
+	checker, ok := svc.(interface {
+		OwnerCampaignMutationPreflight(context.Context, common.Address, string, string, admin.CampaignRequest) error
+	})
+	if !ok {
+		return true
+	}
+	err := checker.OwnerCampaignMutationPreflight(r.Context(), owner, action, id, req)
+	if err == nil {
+		return true
+	}
+	if errors.Is(err, admin.ErrOwnerCampaignPreflightStale5794) {
+		if ownerCampaignCanceled5502(w, r) {
+			return false
+		}
+		WriteError(w, r, http.StatusConflict, "campaign_version_conflict", "campaign version conflict", nil)
+		return false
+	}
+	if ownerCampaignCanceled5502(w, r) {
+		return false
+	}
+	switch action {
+	case "create":
+		writeOwnerCampaignServiceError5500(w, r, err, "owner_campaign_create_failed", "owner campaign create failed")
+	case "update":
+		writeOwnerCampaignServiceError5500(w, r, err, "owner_campaign_update_failed", "owner campaign update failed")
+	case "disable":
+		writeOwnerCampaignServiceError5500(w, r, err, "owner_campaign_disable_failed", "owner campaign disable failed")
+	default:
+		WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
+	}
+	return false
+}
+
+// Optional capability inspection avoids consuming one-use proofs when our
+// built-in admin adapters cannot guarantee the requested atomic mutation.
+// External adapters without the optional contract retain their old behavior.
+func ownerCampaignMutationReady5784(w http.ResponseWriter, r *http.Request, svc admin.OwnerCampaignService, action string, keyed, versioned bool) bool {
+	if capability, ok := svc.(interface {
+		OwnerCampaignMutationAvailable(string, bool, bool) bool
+	}); ok && !capability.OwnerCampaignMutationAvailable(action, keyed, versioned) {
+		WriteError(w, r, http.StatusServiceUnavailable, "owner_campaign_mutation_unavailable", "owner campaign mutation unavailable", nil)
+		return false
+	}
+	return true
 }
 
 func verifyWalletOwnerProof(w http.ResponseWriter, r *http.Request, read faucet.ReadService, owner common.Address, challengeID, signature string) bool {

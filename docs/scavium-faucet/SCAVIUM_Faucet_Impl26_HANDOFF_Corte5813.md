@@ -1,0 +1,16 @@
+# SCAVIUM Faucet - Implementacion 26 - HANDOFF corte 5813
+
+**Ultima base APLICADA 5580. Ultima GENERADA 5813 NO aplicada. Proxima 5814. ZIP acumulativo 5581-5813; NO APLICAR TODAVIA.**
+
+## Resumen verificable 5801-5813
+
+1. **RED de base 5800:** `TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof` fallo con prueba Wallet consumida tras error del trigger de auditoria. La primera compilacion fria agoto el limite del comando, luego reproducido con fuente 5800 limpia y test aislado (FAIL real).
+2. **Atomicidad GREEN:** `store/sqlite/owner_campaign_wallet_atomic_iter5801.go` verifica de nuevo criptograficamente la firma EIP-191 y el challenge dentro de la transaccion; insercion/modificacion/disable, auditoria, recibos keyed/CAS y consumo son un solo commit o rollback. `authority_activation.go` acepta tx compartida en cuatro escritores owner y conserva semantica de llamadas directas.
+3. **Enlace seguro:** `admin/owner_campaign_wallet_atomic_iter5801.go` coordina callbacks sobre el mismo Store; `faucet/persistent_service.go` expone identidad de challenge store; `httpapi/owner_campaign_wallet_atomic_iter5801.go` selecciona la ruta solo con identidad exacta y bloquea 503 en los servicios oficiales mal conectados. El segundo RED (201 indebido con dos Stores) paso a 503 sin consumo.
+4. **Regresiones:** test nuevo HTTP para rollback de create/update/disable y consumo unico, prueba concurrente con dos Stores SQLite x5, mismatch RED/GREEN x3. Se corrigio 503->401 para challenge invalido y se actualizo una asercion historica 5504 que esperaba incorrectamente consumir proof tras fallo de auditoria. Tests de owner CRUD, versiones CAS RFC3339, claves durable, cambios de propietario, token inactivo PASS.
+5. **Pruebas focales finales:** 158 ejecuciones principales + 102 subpruebas PASS en HTTP/admin/Faucet/SQLite, repetidas dos veces; `go vet -tests=false` 8 paquetes PASS (3 lotes), `go build -p 2 ./cmd/scavium-faucet/...` PASS. Sin race general, SQLite integral ni E2E largos por acuerdo.
+6. **Continuidad:** auditoria preservada append-only desde corte5800, API actualizada, tres archivos Corte5813 incluidos en ZIP, log, manifiesto y SHA final. Base efectivamente aplicada continua 5580; acumulativo 5581-5813 NO aplicado.
+
+## Limites y siguientes tareas
+
+La atomicidad cubre las mutaciones owner **solo** con el adaptador SQLite oficial que comparte el mismo objeto Store; no se atribuye a in-memory, terceros o GET. Un commit exitoso pero respuesta HTTP perdida sigue siendo ambiguo; revisar recibos keyed/CAS y protocolo de retry de Wallet sin permitir reuso inseguro. Completar Flutter y E2E client cuando se estabilicen contratos. Continuar otros pendientes de claims/reconciliacion, finality y aprobaciones que sean verificables localmente; los escenarios con infra RPC real o custodia externa permanecen bloqueados por operacion. Revocacion verificada ordinaria sigue prohibida. No reinterpretar porcentajes. Global 82%/18% +0pp, X.5 no ponderado, cero hitos generales nuevos cerrados. Migracion 069 pendiente de upgrade real. Campaign1178 preexistente falla en base 5705, no modificar regla por ese test; siete hashes historicos 5580 no reconstruidos. **NO APLICAR TODAVIA.**

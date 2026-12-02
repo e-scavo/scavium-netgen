@@ -11,19 +11,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/accounts"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
-// 5504: the HTTP 503 contract must hold with an actual SQLite transaction,
-// never exposing internal SQL. A consumed wallet challenge is one-use even if
-// the later campaign mutation failed; a fresh signed challenge can retry.
+// 5504/5805: the HTTP 503 contract must hold with an actual SQLite transaction,
+// never exposing internal SQL. With an atomic owner Wallet transaction the
+// failed campaign audit also rolls back the challenge consumption, so the
+// original signed proof may retry safely; a committed proof stays one-use.
 func TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof(t *testing.T) {
 	// 5506: exercise both unkeyed and keyed creation. A trigger failure
 	// must not strand the request-key reservation in the rollback path.
@@ -97,21 +99,17 @@ func TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof(t *testing
 			if _, err = raw.ExecContext(ctx, "DROP TRIGGER reject_5504"); err != nil {
 				t.Fatal(err)
 			}
-			// The proof was consumed before the campaign transaction. A replay must not
-			// be silently accepted; the owner can request a new proof and retry.
-			replay := send(signed)
-			if replay.Code != http.StatusUnauthorized {
-				t.Fatalf("replay status=%d body=%s", replay.Code, replay.Body.String())
-			}
-			successBody := sign()
-			success := send(successBody)
-			if success.Code != http.StatusCreated {
-				t.Fatalf("retry status=%d body=%s", success.Code, success.Body.String())
+			// Iter5805: the failed audit and consumed proof now share one
+			// transaction. Retry with the ORIGINAL signed challenge after
+			// removing the fault; only the successful commit burns the proof.
+			retry := send(signed)
+			if retry.Code != http.StatusCreated {
+				t.Fatalf("retry after audit recovery status=%d body=%s", retry.Code, retry.Body.String())
 			}
 			if _, err = db.GetCampaign(ctx, "campaign5504"); err != nil {
 				t.Fatalf("missing retried campaign: %v", err)
 			}
-			repeat := send(successBody)
+			repeat := send(signed)
 			if repeat.Code != http.StatusUnauthorized {
 				t.Fatalf("successful replay status=%d body=%s", repeat.Code, repeat.Body.String())
 			}

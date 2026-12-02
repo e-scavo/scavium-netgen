@@ -5,12 +5,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
-// The authorized positive path must survive independent administrative handles,
-// and revoking the token must atomically revoke its campaign.
+// The authorized positive path must survive independent administrative handles.
+// The ordinary disable is forbidden; signed extraordinary revocation must
+// atomically revoke the token and its dependent campaign.
 func TestCampaign1175AuthorizedCrossHandleActivationAndRevocation(t *testing.T) {
 	first := openTempStore(t)
 	defer first.Close()
@@ -47,9 +49,7 @@ func TestCampaign1175AuthorizedCrossHandleActivationAndRevocation(t *testing.T) 
 	if err != nil || !got.Enabled {
 		t.Fatalf("authorized campaign not visible: %+v %v", got, err)
 	}
-	if err = first.DisableTokenWithAudit(ctx, id, "operator"); err != nil {
-		t.Fatal(err)
-	}
+	revokeVerifiedCampaign5814(t, first, id, campaign.ID)
 	got, err = second.GetCampaign(ctx, campaign.ID)
 	if err != nil || got.Enabled {
 		t.Fatalf("revocation not visible: %+v %v", got, err)
@@ -57,14 +57,14 @@ func TestCampaign1175AuthorizedCrossHandleActivationAndRevocation(t *testing.T) 
 	if err = second.RevalidateAndEnableCampaign(ctx, campaign.ID, "operator", rpc, 31337, 2, common.Hash{}); err == nil {
 		t.Fatal("revoked token reactivated campaign")
 	}
-	var activated, disabled int
+	var activated, extraordinary int
 	if err = first.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_audit_logs WHERE target=? AND action='campaign_enable_authority_revalidated'`, campaign.ID).Scan(&activated); err != nil {
 		t.Fatal(err)
 	}
-	if err = first.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_audit_logs WHERE target=? AND action='token_disable'`, id).Scan(&disabled); err != nil {
+	if err = first.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_audit_logs WHERE target=? AND action='token_disable_extraordinary'`, id).Scan(&extraordinary); err != nil {
 		t.Fatal(err)
 	}
-	if activated != 1 || disabled != 1 {
-		t.Fatalf("audit counts: activation=%d disable=%d", activated, disabled)
+	if activated != 1 || extraordinary != 1 {
+		t.Fatalf("audit counts: activation=%d extraordinary=%d", activated, extraordinary)
 	}
 }

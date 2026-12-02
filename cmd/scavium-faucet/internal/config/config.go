@@ -590,6 +590,9 @@ func (c Config) Validate() error {
 	if c.CooldownSeconds < 0 {
 		errs = append(errs, errors.New("cooldown seconds must be zero or positive"))
 	}
+	if c.CooldownSeconds > domain.MaxCooldownSeconds {
+		errs = append(errs, errors.New("cooldown seconds exceed supported duration"))
+	}
 	if c.AbuseEnforcementWindowSeconds <= 0 {
 		errs = append(errs, errors.New("abuse enforcement window seconds must be positive"))
 	}

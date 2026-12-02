@@ -166,9 +166,7 @@ func TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess(t *testing.T) {
 	if err != nil || reason != "" || created.ID != "claim1186-valid" {
 		t.Fatalf("verified campaign claim: %+v reason=%q err=%v", created, reason, err)
 	}
-	if err := first.DisableTokenWithAudit(ctx, tokenID, "operator"); err != nil {
-		t.Fatal(err)
-	}
+	revokeVerifiedCampaign5814(t, first, tokenID, campaign.ID)
 	c, reason, err := submit("claim1186-revoked")
 	if err == nil && (reason == "" || c.ID != "") {
 		t.Fatalf("revoked campaign admitted claim: %+v reason=%q", c, reason)
@@ -262,9 +260,7 @@ func TestCampaign1187PendingProcessThenConfirmedProcess(t *testing.T) {
 	if err != nil || reason != "" || created.ID != "claim1187-valid" {
 		t.Fatalf("verified campaign claim: %+v reason=%q err=%v", created, reason, err)
 	}
-	if err := first.DisableTokenWithAudit(ctx, tokenID, "operator"); err != nil {
-		t.Fatal(err)
-	}
+	revokeVerifiedCampaign5814(t, first, tokenID, campaign.ID)
 	c, reason, err := submit("claim1187-revoked")
 	if err == nil && (reason == "" || c.ID != "") {
 		t.Fatalf("revoked campaign admitted claim: %+v reason=%q", c, reason)

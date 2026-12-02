@@ -682,6 +682,31 @@ func effectivePolicyBudgetInTx(ctx context.Context, conn *sql.Conn, tokenID stri
 	return fallback, nil
 }
 
+// effectiveCooldownInTx5622 follows the same runtime-policy precedence used
+// by the read API, but on the locked database snapshot. Invalid/nonpositive
+// overrides preserve the configured fallback (the existing policy contract).
+func effectiveCooldownInTx5622(ctx context.Context, conn *sql.Conn, fallback int) (int, error) {
+	if fallback < 0 || fallback > domain.MaxCooldownSeconds {
+		return 0, fmt.Errorf("invalid cooldown seconds: out of duration range")
+	}
+	var raw sql.NullString
+	if err := conn.QueryRowContext(ctx, `SELECT value FROM runtime_policy WHERE key = ?`, runtimePolicyCooldownSeconds).Scan(&raw); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fallback, nil
+		}
+		return 0, err
+	}
+	if raw.Valid {
+		if seconds := parseRuntimePolicyInt(raw.String); seconds > 0 {
+			if seconds > domain.MaxCooldownSeconds {
+				return 0, fmt.Errorf("invalid runtime cooldown seconds: out of duration range")
+			}
+			return seconds, nil
+		}
+	}
+	return fallback, nil
+}
+
 // effectiveCatalogBudgetInTx returns the current enabled dynamic token budget.
 // NULL means the token inherits its configured/global fallback.
 func effectiveCatalogBudgetInTx(ctx context.Context, conn *sql.Conn, tokenID string, fallback *big.Int) (*big.Int, error) {
@@ -713,7 +738,23 @@ func (s *Store) CreateClaimWithIdempotencyAndBudgets(ctx context.Context, claim 
 // CreateClaimWithCatalogBudget re-reads dynamic token budgets under the claim write lock.
 // Static token IDs retain their configuration precedence.
 func (s *Store) CreateClaimWithCatalogBudget(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, staticToken bool) (domain.Claim, *big.Int, string, error) {
-	return s.createClaimWithBudgets(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, true, staticToken)
+	return s.createClaimWithBudgetsAndWallet(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, true, staticToken, "", time.Time{}, 0, true)
+}
+
+// CreateClaimWithCatalogBudgetAndCooldown checks the token-scoped cooldown
+// under the same BEGIN IMMEDIATE that guards the claim, budget and invitation.
+// This also applies when no daily budget is configured.
+func (s *Store) CreateClaimWithCatalogBudgetAndCooldown(ctx context.Context, claim domain.Claim, key, tokenID string, dayStart, dayEnd time.Time, budget *big.Int, campaignID string, campaignBudget *big.Int, statuses []domain.ClaimStatus, staticToken bool, baseCooldownSeconds int) (domain.Claim, *big.Int, string, error) {
+	return s.createClaimWithBudgetsAndWallet(ctx, claim, key, tokenID, dayStart, dayEnd, budget, campaignID, campaignBudget, statuses, true, staticToken, "", time.Time{}, baseCooldownSeconds, true)
+}
+
+// CreateClaimWithWalletChallengeAndCooldown guarantees one-use proof and
+// cooldown admission are checked together. No proof is burned on a rejection.
+func (s *Store) CreateClaimWithWalletChallengeAndCooldown(ctx context.Context, claim domain.Claim, key, tokenID string, dayStart, dayEnd time.Time, budget *big.Int, campaignID string, campaignBudget *big.Int, statuses []domain.ClaimStatus, staticToken bool, challengeID string, now time.Time, baseCooldownSeconds int) (domain.Claim, *big.Int, string, error) {
+	if challengeID == "" || challengeID != strings.TrimSpace(challengeID) || now.IsZero() {
+		return domain.Claim{}, nil, "", domain.ErrWalletChallengeInvalid
+	}
+	return s.createClaimWithBudgetsAndWallet(ctx, claim, key, tokenID, dayStart, dayEnd, budget, campaignID, campaignBudget, statuses, true, staticToken, challengeID, now, baseCooldownSeconds, true)
 }
 
 // CreateClaimWithWalletChallenge commits challenge consumption, campaign and
@@ -724,14 +765,14 @@ func (s *Store) CreateClaimWithWalletChallenge(ctx context.Context, claim domain
 	if challengeID == "" || challengeID != strings.TrimSpace(challengeID) || now.IsZero() {
 		return domain.Claim{}, nil, "", domain.ErrWalletChallengeInvalid
 	}
-	return s.createClaimWithBudgetsAndWallet(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, true, staticToken, challengeID, now)
+	return s.createClaimWithBudgetsAndWallet(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, true, staticToken, challengeID, now, 0, true)
 }
 
 func (s *Store) createClaimWithBudgets(ctx context.Context, claim domain.Claim, idempotencyKey string, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog bool, staticToken bool) (domain.Claim, *big.Int, string, error) {
-	return s.createClaimWithBudgetsAndWallet(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, resolveCatalog, staticToken, "", time.Time{})
+	return s.createClaimWithBudgetsAndWallet(ctx, claim, idempotencyKey, tokenID, dayStart, dayEnd, dailyBudgetWei, campaignID, campaignBudgetWei, statuses, resolveCatalog, staticToken, "", time.Time{}, 0, false)
 }
 
-func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domain.Claim, idempotencyKey, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog, staticToken bool, challengeID string, now time.Time) (domain.Claim, *big.Int, string, error) {
+func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domain.Claim, idempotencyKey, tokenID string, dayStart, dayEnd time.Time, dailyBudgetWei *big.Int, campaignID string, campaignBudgetWei *big.Int, statuses []domain.ClaimStatus, resolveCatalog, staticToken bool, challengeID string, now time.Time, baseCooldownSeconds int, verifyCatalogSnapshot bool) (domain.Claim, *big.Int, string, error) {
 	// Iter4600: a write key must match the canonical recovery key exactly.
 	if !canonicalClaimKey4603(idempotencyKey, true) {
 		return domain.Claim{}, nil, "invalid_idempotency_key", nil
@@ -1021,6 +1062,40 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		}
 	}
 
+	// Iter5622: preflight cooldown is advisory. Another process can commit
+	// after preflight but before this BEGIN IMMEDIATE. Use the same write lock
+	// for the final admission decision, before invitation or Wallet consumption.
+	cooldownSeconds, err := effectiveCooldownInTx5622(ctx, conn, baseCooldownSeconds)
+	if err != nil {
+		return domain.Claim{}, nil, "", err
+	}
+	if cooldownSeconds > 0 {
+		approved, cooldownErr := readLastCooldownApproval5633(ctx, conn, claim.Address, tokenID)
+		if cooldownErr != nil && !errors.Is(cooldownErr, ErrNotFound) {
+			return domain.Claim{}, nil, "", cooldownErr
+		}
+		if cooldownErr == nil {
+			remaining := approved.Add(time.Duration(cooldownSeconds) * time.Second).Sub(transactionNow)
+			if remaining > 0 {
+				return domain.Claim{}, nil, "", &domain.ClaimCooldownError{RetryAfterSeconds: int(math.Ceil(remaining.Seconds()))}
+			}
+		}
+	}
+
+	// Iter5725: validate the full dynamic payout snapshot after the existing
+	// authoritative budget/cooldown decisions but BEFORE redeeming a proof or
+	// invitation. This ordering preserves legacy budget-exceeded responses for
+	// an already unaffordable payout and still prevents stale metadata inserts.
+	if resolveCatalog && !staticToken && verifyCatalogSnapshot {
+		matching, validationErr := validateDynamicPayoutSnapshot5707(ctx, conn, claim)
+		if validationErr != nil {
+			return domain.Claim{}, nil, "", validationErr
+		}
+		if !matching {
+			return domain.Claim{}, nil, "invalid_token", nil
+		}
+	}
+
 	// Redeem an invitation under the same write lock as claim creation.
 	// A stale preflight check must not allow more than max_uses claims.
 	if code := strings.TrimSpace(claim.InvitationCode); code != "" {
@@ -1071,7 +1146,7 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		// Iter1815: compare exact RFC3339 instants before consuming. SQLite
 		// julianday() rounds to milliseconds and cannot enforce nanosecond expiry.
 		var expiryText, createdText, nonce, message string
-		if err := conn.QueryRowContext(ctx, `SELECT expires_at, created_at, nonce, message FROM wallet_challenges WHERE id = ? AND address = ? AND consumed_at IS NULL`, strings.TrimSpace(challengeID), claim.Address.Hex()).Scan(&expiryText, &createdText, &nonce, &message); err != nil {
+		if err := conn.QueryRowContext(ctx, `SELECT expires_at, created_at, nonce, message FROM wallet_challenges WHERE id = ? AND address = ? COLLATE NOCASE AND consumed_at IS NULL AND typeof(id) = 'text' AND typeof(address) = 'text' AND typeof(nonce) = 'text' AND typeof(message) = 'text' AND typeof(expires_at) = 'text' AND typeof(created_at) = 'text'`, strings.TrimSpace(challengeID), claim.Address.Hex()).Scan(&expiryText, &createdText, &nonce, &message); err != nil {
 			return domain.Claim{}, nil, "", domain.ErrWalletChallengeInvalid
 		}
 		expiry, expiryErr := parseTime(expiryText)
@@ -1082,7 +1157,7 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 			!expiry.After(now) || !expiry.After(serverNow) {
 			return domain.Claim{}, nil, "", domain.ErrWalletChallengeInvalid
 		}
-		result, err := conn.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL`, formatTime(serverNow), strings.TrimSpace(challengeID), claim.Address.Hex())
+		result, err := conn.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? COLLATE NOCASE AND consumed_at IS NULL`, formatTime(serverNow), strings.TrimSpace(challengeID), claim.Address.Hex())
 		if err != nil {
 			return domain.Claim{}, nil, "", err
 		}
@@ -1184,7 +1259,7 @@ func validateClaimChallengeAtCommit1020(ctx context.Context, conn *sql.Conn, cha
 		return err
 	}
 	var expiry, created string
-	if err := conn.QueryRowContext(ctx, `SELECT expires_at, created_at FROM wallet_challenges WHERE id = ? AND address = ? AND consumed_at IS NOT NULL AND length(trim(nonce)) > 0 AND length(trim(message)) > 0`, strings.TrimSpace(challengeID), address.Hex()).Scan(&expiry, &created); err != nil {
+	if err := conn.QueryRowContext(ctx, `SELECT expires_at, created_at FROM wallet_challenges WHERE id = ? AND address = ? COLLATE NOCASE AND consumed_at IS NOT NULL AND typeof(consumed_at) = 'text' AND typeof(id) = 'text' AND typeof(address) = 'text' AND typeof(nonce) = 'text' AND typeof(message) = 'text' AND typeof(expires_at) = 'text' AND typeof(created_at) = 'text' AND length(trim(nonce)) > 0 AND length(trim(message)) > 0`, strings.TrimSpace(challengeID), address.Hex()).Scan(&expiry, &created); err != nil {
 		return domain.ErrWalletChallengeInvalid
 	}
 	until, err := parseTime(expiry)
@@ -1324,7 +1399,18 @@ func (s *Store) createClaimWithBudgetResolved(ctx context.Context, claim domain.
 		return domain.Claim{}, nil, false, fmt.Errorf("invalid negative claim amount")
 	}
 
+	// Iter5722: a catalog-aware legacy daily writer must validate the payout
+	// identity under its own BEGIN IMMEDIATE as well. A caller's preflight
+	// cannot authorize obsolete amount or token metadata after an admin edit.
+	// The idempotency lookup above intentionally remains first.
 	if resolveCatalog && !staticToken {
+		matching, snapshotErr := validateDynamicPayoutSnapshot5707(ctx, conn, claim)
+		if snapshotErr != nil {
+			return domain.Claim{}, nil, false, snapshotErr
+		}
+		if !matching {
+			return domain.Claim{}, nil, false, fmt.Errorf("invalid dynamic token payout snapshot")
+		}
 		budgetWei, err = effectiveCatalogBudgetInTx(ctx, conn, tokenID, budgetWei)
 		if err != nil {
 			return domain.Claim{}, nil, false, err
@@ -1562,7 +1648,7 @@ func (s *Store) ListClaimsByAddressPage(ctx context.Context, address common.Addr
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
-		WHERE address = ?
+		WHERE address = ? COLLATE NOCASE
 		ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id DESC
 		LIMIT ? OFFSET ?
 	`, address.Hex(), limit, offset)
@@ -2194,7 +2280,7 @@ func (s *Store) LastClaimByAddressAndToken(ctx context.Context, address common.A
 	row := s.db.QueryRowContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
-		WHERE address = ? AND token_id = ?
+		WHERE address = ? COLLATE NOCASE AND token_id = ?
 		ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id DESC
 		LIMIT 1
 	`, address.Hex(), tokenID)
@@ -2219,7 +2305,7 @@ func (s *Store) LastClaimByAddress(ctx context.Context, address common.Address) 
 	row := s.db.QueryRowContext(ctx, `
 		SELECT id, address, token_id, token_symbol, token_type, token_address, token_decimals, amount_wei, status, reason, retry_count, next_attempt_at, campaign_id, invitation_code, created_at, updated_at
 		FROM requests
-		WHERE address = ?
+		WHERE address = ? COLLATE NOCASE
 		ORDER BY unixepoch(substr(created_at, 1, 19) || CASE WHEN substr(created_at, -1) = 'Z' THEN 'Z' ELSE substr(created_at, -6) END) DESC, CASE WHEN instr(created_at, '.') = 0 THEN '000000000' ELSE substr(substr(created_at, instr(created_at, '.') + 1, length(created_at) - instr(created_at, '.') - CASE WHEN substr(created_at, -1) = 'Z' THEN 1 ELSE 6 END) || '000000000', 1, 9) END DESC, id DESC
 		LIMIT 1
 	`, address.Hex())
@@ -4032,6 +4118,8 @@ func (s *Store) Allow(ctx context.Context, key string, limit int, window time.Du
 	created, createdErr := parseTime(createdRaw)
 	updated, updatedErr := parseTime(updatedRaw)
 	if createdErr != nil || updatedErr != nil || persistedStart != windowStartStr ||
+		created.Before(windowStart) || !created.Before(windowStart.Add(window)) ||
+		updated.Before(windowStart) || !updated.Before(windowStart.Add(window)) ||
 		created.After(now) || updated.Before(created) || updated.After(now) {
 		return domain.RateLimitDecision{}, errors.New("invalid rate limit bucket chronology")
 	}
@@ -5546,6 +5634,9 @@ func (s *Store) ClearRuntimePolicy(ctx context.Context) error {
 }
 
 func validateRuntimePolicyForPersistence(policy domain.RuntimePolicy) error {
+	if policy.CooldownSeconds > domain.MaxCooldownSeconds {
+		return fmt.Errorf("invalid runtime policy: cooldown exceeds duration range")
+	}
 	if policy.CooldownSeconds < 0 || policy.RateLimitIPPerHour < 0 || policy.RateLimitAddrPerDay < 0 {
 		return fmt.Errorf("invalid runtime policy: integer overrides must be non-negative")
 	}
@@ -6683,7 +6774,7 @@ func (s *Store) CreateWalletChallenge(ctx context.Context, challenge domain.Wall
 	// Reject malformed or pre-consumed challenges at the persistence boundary.
 	// Expiration against wall time is enforced by the read/consume paths;
 	// historical fixtures may persist expired challenges for negative tests.
-	if strings.TrimSpace(challenge.ID) == "" || strings.TrimSpace(challenge.Nonce) == "" ||
+	if strings.TrimSpace(challenge.ID) == "" || challenge.ID != strings.TrimSpace(challenge.ID) || strings.TrimSpace(challenge.Nonce) == "" ||
 		strings.TrimSpace(challenge.Message) == "" || challenge.Address == (common.Address{}) ||
 		challenge.CreatedAt.IsZero() || challenge.ExpiresAt.IsZero() ||
 		!challenge.ExpiresAt.After(challenge.CreatedAt) || challenge.ConsumedAt != nil {
@@ -6731,7 +6822,7 @@ func (s *Store) GetWalletChallenge(ctx context.Context, id string, address commo
 	err := s.db.QueryRowContext(ctx, `
 		SELECT id, address, nonce, message, expires_at, COALESCE(consumed_at, ''), created_at
 		FROM wallet_challenges
-		WHERE id = ?
+		WHERE id = ? AND typeof(id) = 'text' AND typeof(address) = 'text' AND typeof(nonce) = 'text' AND typeof(message) = 'text' AND typeof(expires_at) = 'text' AND typeof(created_at) = 'text'
 	`, id).Scan(&c.ID, &addressText, &c.Nonce, &c.Message, &expiresAt, &consumedAt, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
@@ -6745,16 +6836,16 @@ func (s *Store) GetWalletChallenge(ctx context.Context, id string, address commo
 	c.Address = common.HexToAddress(addressText)
 	c.ExpiresAt, err = parseTime(expiresAt)
 	if err != nil {
-		return domain.WalletChallenge{}, err
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
 	c.CreatedAt, err = parseTime(createdAt)
 	if err != nil {
-		return domain.WalletChallenge{}, err
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
 	if consumedAt != "" {
 		t, err := parseTime(consumedAt)
 		if err != nil {
-			return domain.WalletChallenge{}, err
+			return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 		}
 		c.ConsumedAt = &t
 	}
@@ -6789,7 +6880,7 @@ func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address c
 	err = tx.QueryRowContext(ctx, `
 		SELECT id, address, nonce, message, expires_at, COALESCE(consumed_at, ''), created_at
 		FROM wallet_challenges
-		WHERE id = ?
+		WHERE id = ? AND typeof(id) = 'text' AND typeof(address) = 'text' AND typeof(nonce) = 'text' AND typeof(message) = 'text' AND typeof(expires_at) = 'text' AND typeof(created_at) = 'text'
 	`, id).Scan(&c.ID, &addressText, &c.Nonce, &c.Message, &expiresAt, &consumedAt, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
@@ -6803,16 +6894,16 @@ func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address c
 	c.Address = common.HexToAddress(addressText)
 	c.ExpiresAt, err = parseTime(expiresAt)
 	if err != nil {
-		return domain.WalletChallenge{}, err
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
 	c.CreatedAt, err = parseTime(createdAt)
 	if err != nil {
-		return domain.WalletChallenge{}, err
+		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
 	if consumedAt != "" {
 		t, err := parseTime(consumedAt)
 		if err != nil {
-			return domain.WalletChallenge{}, err
+			return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 		}
 		c.ConsumedAt = &t
 	}
@@ -7499,7 +7590,7 @@ func consumeRegistrationChallengeTx(ctx context.Context, tx *sql.Tx, reg domain.
 	// and can accept an already-expired challenge at a sub-millisecond edge.
 	// The conditional UPDATE remains single-use within the registration tx.
 	var expiryText, createdText, nonce, message string
-	err := tx.QueryRowContext(ctx, `SELECT expires_at, created_at, nonce, message FROM wallet_challenges WHERE id = ? AND address = ? AND consumed_at IS NULL`, strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex()).Scan(&expiryText, &createdText, &nonce, &message)
+	err := tx.QueryRowContext(ctx, `SELECT expires_at, created_at, nonce, message FROM wallet_challenges WHERE id = ? AND address = ? COLLATE NOCASE AND consumed_at IS NULL AND typeof(id) = 'text' AND typeof(address) = 'text' AND typeof(nonce) = 'text' AND typeof(message) = 'text' AND typeof(expires_at) = 'text' AND typeof(created_at) = 'text'`, strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex()).Scan(&expiryText, &createdText, &nonce, &message)
 	if err != nil {
 		return domain.ErrWalletChallengeInvalid
 	}
@@ -7511,7 +7602,7 @@ func consumeRegistrationChallengeTx(ctx context.Context, tx *sql.Tx, reg domain.
 		!expiry.After(now) || !expiry.After(serverNow) {
 		return domain.ErrWalletChallengeInvalid
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? AND consumed_at IS NULL`, formatTime(serverNow), strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex())
+	result, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? COLLATE NOCASE AND consumed_at IS NULL`, formatTime(serverNow), strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex())
 	if err != nil {
 		return err
 	}
@@ -7534,7 +7625,7 @@ func validateConsumedChallengeAtCommit1019(ctx context.Context, tx *sql.Tx, reg 
 		return err
 	}
 	var expiry, created string
-	err := tx.QueryRowContext(ctx, `SELECT expires_at, created_at FROM wallet_challenges WHERE id = ? AND address = ? AND consumed_at IS NOT NULL AND length(trim(nonce)) > 0 AND length(trim(message)) > 0`, strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex()).Scan(&expiry, &created)
+	err := tx.QueryRowContext(ctx, `SELECT expires_at, created_at FROM wallet_challenges WHERE id = ? AND address = ? COLLATE NOCASE AND consumed_at IS NOT NULL AND typeof(consumed_at) = 'text' AND typeof(id) = 'text' AND typeof(address) = 'text' AND typeof(nonce) = 'text' AND typeof(message) = 'text' AND typeof(expires_at) = 'text' AND typeof(created_at) = 'text' AND length(trim(nonce)) > 0 AND length(trim(message)) > 0`, strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex()).Scan(&expiry, &created)
 	if err != nil {
 		return domain.ErrWalletChallengeInvalid
 	}

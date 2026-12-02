@@ -16,8 +16,9 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// A verified ERC20 activation must be usable for a real claim, while a later
-// revocation must be observed by another connection during claim admission.
+// A verified ERC20 activation must admit the original claim. An independently
+// signed extraordinary revocation (never an ordinary admin disable) must be
+// observed by other SQLite connections during subsequent claim admission.
 func TestCampaign1183AuthorizedClaimSignedJournalReconciliation(t *testing.T) {
 	first := openTempStore(t)
 	defer first.Close()
@@ -67,9 +68,7 @@ func TestCampaign1183AuthorizedClaimSignedJournalReconciliation(t *testing.T) {
 	if err != nil || reason != "" || created.ID != "claim1183-valid" {
 		t.Fatalf("verified campaign claim: %+v reason=%q err=%v", created, reason, err)
 	}
-	if err := first.DisableTokenWithAudit(ctx, tokenID, "operator"); err != nil {
-		t.Fatal(err)
-	}
+	revokeVerifiedCampaign5814(t, first, tokenID, campaign.ID)
 	c, reason, err := submit("claim1183-revoked")
 	if err == nil && (reason == "" || c.ID != "") {
 		t.Fatalf("revoked campaign admitted claim: %+v reason=%q", c, reason)
