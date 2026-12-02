@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -52,8 +53,14 @@ func (s *Store) RevokeVerifiedTokenWithApproval5343(ctx context.Context, trusted
 	var version, owner string
 	var enabled int
 	err = tx.QueryRowContext(ctx, `SELECT updated_at,owner_address,enabled FROM faucet_tokens WHERE id=?`, approval.TokenID).Scan(&version, &owner, &enabled)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		return ErrExtraordinaryRevocationConflict
+	}
+	if err != nil {
+		// 5476: an unavailable/corrupt SQLite read is not a stale token.
+		// Preserve its cause so HTTP returns 503 (retryable infrastructure
+		// failure), not 409 (durable state/nonce conflict).
+		return fmt.Errorf("load extraordinary revocation token: %w", err)
 	}
 	if enabled != 1 {
 		return ErrExtraordinaryRevocationConflict
@@ -106,6 +113,12 @@ func (s *Store) RevokeVerifiedTokenWithApproval5343(ctx context.Context, trusted
 	// cascade and audit) rather than maintaining a second implementation.
 	keyFingerprint := sha256.Sum256(independentKey)
 	resultVersion, err := s.disableTokenCascadeWithAction5348(ctx, tx, approval.TokenID, approval.Actor, "token_disable_extraordinary", fmt.Sprintf(";approval_sha256=%s;approver_key_sha256=%s;nonce_hex=%s;reason_hex=%s", hex.EncodeToString(digest[:]), hex.EncodeToString(keyFingerprint[:]), hex.EncodeToString([]byte(approval.Nonce)), hex.EncodeToString([]byte(approval.Reason))))
+	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrTokenDisableChronologyConflict) {
+		// 5483/5485: a lost token CAS or corrupt durable chronology is a
+		// non-retryable state conflict, not a transient SQLite outage.
+		// The entire transaction rolls back without consuming the nonce.
+		return ErrExtraordinaryRevocationConflict
+	}
 	if err != nil {
 		return err
 	}

@@ -167,7 +167,7 @@ type InMemoryReadService struct {
 // NewInMemoryReadService creates a default in-memory read service.
 func NewInMemoryReadService(cfg config.Config) *InMemoryReadService {
 	return &InMemoryReadService{
-		cfg: cfg,
+		cfg: copyFaucetConfig5575(cfg),
 		now: func() time.Time {
 			return time.Now().UTC()
 		},
@@ -397,9 +397,28 @@ func (s *InMemoryReadService) AddressHistory(ctx context.Context, address common
 	}, nil
 }
 
+// validClaimIdempotencyKey5541 mirrors the SQLite claim recovery key format.
+// This also protects in-memory deployments and service calls outside HTTP.
+func validClaimIdempotencyKey5541(key string) bool {
+	if len(key) > 128 {
+		return false
+	}
+	for i := 0; i < len(key); i++ {
+		if key[i] < 0x21 || key[i] > 0x7e || key[i] == ',' {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequest) (ClaimResponse, error) {
 	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, err
+	}
+	// Iter5536: a zero EVM recipient cannot sign for its payout. Reject
+	// before idempotent lookup, wallet proof, accounting or a durable write.
+	if request.Address == (common.Address{}) {
+		return ClaimResponse{}, claimError(ErrClaimRejected, "invalid_address")
 	}
 	// Iter3711: keep the in-memory service aligned with the persistent
 	// accounting identity contract, including idempotent replays.
@@ -409,6 +428,12 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 		return ClaimResponse{}, claimError(ErrClaimRejected, "noncanonical_claim_identity")
 	}
 	idempotencyKey := strings.TrimSpace(request.IdempotencyKey)
+	// Iter5541: reject keys that cannot be represented in the durable ledger,
+	// before consuming a Wallet proof, budget or reservation. Keep historical
+	// trimming semantics for otherwise valid direct-service callers.
+	if !validClaimIdempotencyKey5541(idempotencyKey) {
+		return ClaimResponse{}, claimError(ErrClaimRejected, "invalid_idempotency_key")
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -444,13 +469,25 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 	if err != nil {
 		return ClaimResponse{}, fmt.Errorf("generate claim id: %w", err)
 	}
+	// Iter5543: a repeated generated ID is not a valid new payout. Reject
+	// before consuming a one-use proof or overwriting another wallet's claim.
+	if _, exists := s.claimsByID[id]; exists {
+		return ClaimResponse{}, fmt.Errorf("generate claim id: collision")
+	}
 	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, err
 	}
-	if err := s.verifyOptionalWalletProofLocked(request); err != nil {
+	// 5547: signature verification must be read-only until the claim is
+	// ready to commit. A canceled or otherwise failed claim must not burn the
+	// one-use proof in the in-memory service (SQLite already commits both in
+	// one transaction).
+	verifiedChallengeID, err := s.checkOptionalWalletProofLocked5547(request)
+	if err != nil {
 		return ClaimResponse{}, err
 	}
-
+	if err := ctx.Err(); err != nil {
+		return ClaimResponse{}, err
+	}
 	now := s.now()
 	claim := domain.Claim{
 		ID:             id,
@@ -473,6 +510,17 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 		return ClaimResponse{}, err
 	}
 
+	// No cancellation point between proof consumption and claim insertion:
+	// both maps are protected by the same mutex. Recheck expiry at commit time
+	// rather than authorizing a signature that expired during claim creation.
+	if verifiedChallengeID != "" {
+		challenge := s.walletChallenges[verifiedChallengeID]
+		if !now.Before(challenge.ExpiresAt) {
+			return ClaimResponse{}, claimError(ErrClaimRejected, "invalid_wallet_challenge")
+		}
+		challenge.ConsumedAt = &now
+		s.walletChallenges[verifiedChallengeID] = challenge
+	}
 	s.claimsByID[id] = claim
 	if idempotencyKey != "" {
 		s.claimIDsByIdem[idempotencyKey] = id
@@ -781,25 +829,42 @@ func (s *InMemoryReadService) verifyOptionalWalletProof(request ClaimRequest) er
 	return s.verifyOptionalWalletProofLocked(request)
 }
 
-func (s *InMemoryReadService) verifyOptionalWalletProofLocked(request ClaimRequest) error {
+// checkOptionalWalletProofLocked5547 validates a proof without mutating it.
+// The caller must hold s.mu while checking and until it consumes the proof.
+func (s *InMemoryReadService) checkOptionalWalletProofLocked5547(request ClaimRequest) (string, error) {
 	challengeID := strings.TrimSpace(request.WalletChallengeID)
 	sig := strings.TrimSpace(request.WalletSignature)
 	if challengeID == "" && sig == "" {
-		return nil
+		return "", nil
 	}
 	if challengeID == "" || sig == "" {
-		return claimError(ErrClaimRejected, "wallet_proof_incomplete")
+		return "", claimError(ErrClaimRejected, "wallet_proof_incomplete")
 	}
 	c, ok := s.walletChallenges[challengeID]
 	if !ok || c.Address != request.Address || c.ConsumedAt != nil || !s.now().Before(c.ExpiresAt) {
-		return claimError(ErrClaimRejected, "invalid_wallet_challenge")
+		return "", claimError(ErrClaimRejected, "invalid_wallet_challenge")
 	}
 	if err := verifyWalletSignature(request.Address, c.Message, sig); err != nil {
+		return "", err
+	}
+	return challengeID, nil
+}
+
+// Standalone proof verification is still intentionally consuming, for the
+// non-claim Wallet APIs. Claims use the read-only verification above and
+// consume under their final claim-insertion lock instead.
+func (s *InMemoryReadService) verifyOptionalWalletProofLocked(request ClaimRequest) error {
+	id, err := s.checkOptionalWalletProofLocked5547(request)
+	if err != nil || id == "" {
 		return err
 	}
 	now := s.now()
+	c := s.walletChallenges[id]
+	if !now.Before(c.ExpiresAt) {
+		return claimError(ErrClaimRejected, "invalid_wallet_challenge")
+	}
 	c.ConsumedAt = &now
-	s.walletChallenges[c.ID] = c
+	s.walletChallenges[id] = c
 	return nil
 }
 
@@ -845,12 +910,32 @@ type TokenRegistrationSink interface {
 	CreatePendingTokenRegistration(context.Context, domain.FaucetTokenRegistration) (domain.FaucetTokenRegistration, error)
 }
 
+// AtomicTokenRegistrationSink performs the final uniqueness check and the
+// one-use Wallet-proof consumption at the same in-memory commit boundary.
+// A sink must call consumeProof exactly once after all fallible preconditions
+// and immediately before publishing registration/audit, without subsequently
+// returning a recoverable error. Custom sinks without this contract fail closed.
+type AtomicTokenRegistrationSink interface {
+	CreatePendingTokenRegistrationWithProof(context.Context, domain.FaucetTokenRegistration, func() error) (domain.FaucetTokenRegistration, error)
+}
+
 // SetTokenRegistrationSink connects the in-memory wallet submission path to an
 // in-memory admin registry. Without a sink, registration fails closed.
 func (s *InMemoryReadService) SetTokenRegistrationSink(sink TokenRegistrationSink) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.registrationSink = sink
+}
+
+// BindTokenRegistrationSinkIfUnset lets the HTTP router supply a default
+// registry without overwriting an explicitly configured sink. The caller
+// may still replace the sink deliberately via SetTokenRegistrationSink.
+func (s *InMemoryReadService) BindTokenRegistrationSinkIfUnset(sink TokenRegistrationSink) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.registrationSink == nil {
+		s.registrationSink = sink
+	}
 }
 
 // SubmitTokenRegistration validates metadata and wallet proof before publishing a
@@ -900,14 +985,54 @@ func (s *InMemoryReadService) SubmitTokenRegistration(ctx context.Context, req T
 	if sink == nil {
 		return domain.FaucetTokenRegistration{}, errors.New("in-memory token registration registry unavailable")
 	}
-	if err := s.VerifyWalletProof(ctx, req.OwnerAddress, req.WalletChallengeID, req.WalletSignature); err != nil {
+	atomicSink, ok := sink.(AtomicTokenRegistrationSink)
+	if !ok {
+		// The legacy interface cannot roll back a one-use proof if the sink
+		// rejects a duplicate or fails. Never burn a proof on that path.
+		return domain.FaucetTokenRegistration{}, errors.New("atomic in-memory token registration sink unavailable")
+	}
+	// The wallet and the admin registry have distinct mutexes. Hold the
+	// Wallet lock across the sink's final conflict check and commit; the
+	// sink must never invoke this callback after leaving its own lock.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
-	// Iter1918: a sink may commit and then the caller may cancel; retain
-	// the committed registration but never return a stale success.
-	created, err := sink.CreatePendingTokenRegistration(ctx, reg)
+	proof := ClaimRequest{Address: req.OwnerAddress, WalletChallengeID: req.WalletChallengeID, WalletSignature: req.WalletSignature}
+	// Verify before checking duplicate registrations, but do not consume yet.
+	// In particular, replay of an already-used challenge remains an invalid
+	// wallet challenge rather than revealing the registry's token state.
+	if _, err := s.checkOptionalWalletProofLocked5547(proof); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	created, err := atomicSink.CreatePendingTokenRegistrationWithProof(ctx, reg, func() error {
+		id, proofErr := s.checkOptionalWalletProofLocked5547(proof)
+		if proofErr != nil {
+			return proofErr
+		}
+		if id == "" {
+			return claimError(ErrClaimRejected, "wallet_proof_incomplete")
+		}
+		commitNow := s.now().UTC()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		challenge := s.walletChallenges[id]
+		if !commitNow.Before(challenge.ExpiresAt) {
+			return claimError(ErrClaimRejected, "invalid_wallet_challenge")
+		}
+		challenge.ConsumedAt = &commitNow
+		s.walletChallenges[id] = challenge
+		return nil
+	})
+	// A sink may commit before cancellation is observed. Never claim
+	// success after cancellation or blindly undo a possibly committed write.
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return domain.FaucetTokenRegistration{}, ctxErr
+	}
+	if errors.Is(err, domain.ErrTokenRegistrationExists) {
+		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "token_already_exists")
 	}
 	return created, err
 }

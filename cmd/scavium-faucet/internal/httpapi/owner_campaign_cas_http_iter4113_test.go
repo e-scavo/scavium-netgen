@@ -19,7 +19,7 @@ func TestOwnerCampaign4113VersionConflictHTTP409(t *testing.T) {
 	}{
 		{"stale", fmtWrap4113(sqlite.ErrCampaignVersionConflict), http.StatusConflict, "campaign_version_conflict"},
 		{"request-key", fmtWrap4113(sqlite.ErrCampaignRequestKeyConflict), http.StatusConflict, "campaign_request_key_conflict"},
-		{"storage", errors.New("sqlite secret owner_address"), http.StatusBadRequest, "owner_campaign_update_failed"},
+		{"storage", errors.New("sqlite secret owner_address"), http.StatusServiceUnavailable, "owner_campaigns_unavailable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPut, "/api/v1/wallet/campaigns/example", nil)

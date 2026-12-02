@@ -2,14 +2,14 @@ package sqlite
 
 import (
 	"context"
-	"errors"
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
-func TestOwnerCampaign4538FreshDisableRequiresActiveToken(t *testing.T) {
+func TestOwnerCampaign4538FreshDisablePermittedWhenTokenInactive(t *testing.T) {
 	for _, keyed := range []bool{false, true} {
 		s := openTempStore(t)
 		ctx := context.Background()
@@ -31,8 +31,10 @@ func TestOwnerCampaign4538FreshDisableRequiresActiveToken(t *testing.T) {
 		} else {
 			err = s.DisableOwnerCampaignWithAudit(ctx, owner, c.ID, "owner")
 		}
-		if !errors.Is(err, ErrNotFound) {
-			t.Fatalf("keyed=%v: %v", keyed, err)
+		// 5509: since Iter5031, a verified owner may disable a campaign
+		// after its token becomes inactive: this only reduces exposure.
+		if err != nil {
+			t.Fatalf("keyed=%v: inactive token owner disable: %v", keyed, err)
 		}
 		var enabled, receipts, audits int
 		if err := s.db.QueryRowContext(ctx, `SELECT enabled FROM campaigns WHERE id=?`, c.ID).Scan(&enabled); err != nil {
@@ -44,7 +46,11 @@ func TestOwnerCampaign4538FreshDisableRequiresActiveToken(t *testing.T) {
 		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_audit_logs WHERE target=? AND action='campaign_disable'`, c.ID).Scan(&audits); err != nil {
 			t.Fatal(err)
 		}
-		if enabled != 1 || receipts != 0 || audits != 0 {
+		wantReceipts := 0
+		if keyed {
+			wantReceipts = 1
+		}
+		if enabled != 0 || receipts != wantReceipts || audits != 1 {
 			t.Fatalf("keyed=%v enabled=%d receipts=%d audits=%d", keyed, enabled, receipts, audits)
 		}
 		s.Close()

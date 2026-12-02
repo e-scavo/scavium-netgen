@@ -2,15 +2,15 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 type proofCounter3936 struct {
@@ -20,7 +20,7 @@ type proofCounter3936 struct {
 
 func (p *proofCounter3936) VerifyWalletProof(_ context.Context, _ common.Address, _, _ string) error {
 	p.calls++
-	return errors.New("test proof rejected")
+	return faucet.ErrClaimRejected
 }
 
 func TestOwnerCampaign3936DisableIdentityDoesNotConsumeProof(t *testing.T) {

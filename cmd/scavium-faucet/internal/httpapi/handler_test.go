@@ -1104,7 +1104,9 @@ func TestCreateClaimPassesSecuritySignals(t *testing.T) {
 	}`))
 	req.RemoteAddr = "10.0.0.1:4567"
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Forwarded-For", "203.0.113.9, 10.0.0.1")
+	// 5497: nginx is a single trusted proxy that may append a client-supplied
+	// XFF prefix. Only the rightmost (actually observed) hop is authoritative.
+	req.Header.Set("X-Forwarded-For", "198.51.100.12, 203.0.113.9")
 	req.Header.Set("User-Agent", "wallet-test/1.0")
 	req.Header.Set(idempotencyKeyHeader, " idem-key ")
 	rec := httptest.NewRecorder()

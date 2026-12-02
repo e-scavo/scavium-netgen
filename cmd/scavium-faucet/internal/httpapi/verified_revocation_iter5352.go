@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/revocationauthority"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
@@ -35,6 +36,13 @@ func handleVerifiedRevocation5352(deps Dependencies) http.HandlerFunc {
 			WriteError(w, r, http.StatusServiceUnavailable, "extraordinary_revocation_disabled", "independent approval is not configured", nil)
 			return
 		}
+		// 5457: fail closed before consuming any bytes from a canceled request.
+		// Keep the later post-signature check: cancellation may occur while
+		// the body is decoded or while the approval signature is verified.
+		if r.Context().Err() != nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "extraordinary_revocation_unavailable", "request canceled before durable revocation", nil)
+			return
+		}
 		// 5447: a privileged signed mutation must explicitly declare its JSON
 		// wire format; a missing Content-Type must not be interpreted as JSON.
 		if !requireExtraordinaryJSONContentType5447(w, r) {
@@ -55,8 +63,26 @@ func handleVerifiedRevocation5352(deps Dependencies) http.HandlerFunc {
 		// intermediaries and signature tools. Decode once under the original
 		// size cap, check every object recursively, then use the strict schema.
 		var raw json.RawMessage
+		// 5458: direct internal adapters can send a request without a Body.
+		// Unlike net/http's server, they do not necessarily normalize it to
+		// http.NoBody. Report malformed JSON rather than dereferencing nil.
+		if r.Body == nil {
+			WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
+			return
+		}
 		bodyDecoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSONRequestBodyBytes))
-		if err := decodeNoTrailingTokens(bodyDecoder, &raw); err != nil || rejectDuplicateJSONMembers5358(raw) != nil {
+		// 5462: encoding/json replaces malformed UTF-8 bytes with U+FFFD.
+		// Signed administrative approvals must reject the original invalid
+		// transport instead of silently normalizing its meaning.
+		decodeErr := decodeNoTrailingTokens(bodyDecoder, &raw)
+		// 5463: a disconnect during a partial read can produce malformed JSON.
+		// Prefer the cancellation result over an unrelated syntax error and
+		// avoid further parsing of a request that can no longer commit.
+		if r.Context().Err() != nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "extraordinary_revocation_unavailable", "request canceled before durable revocation", nil)
+			return
+		}
+		if decodeErr != nil || !utf8.Valid(raw) || rejectUnpairedJSONSurrogates5467(raw) != nil || rejectEscapedJSONMemberNames5472(raw) != nil || rejectDuplicateJSONMembers5358(raw) != nil {
 			WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
 			return
 		}
@@ -97,6 +123,13 @@ func handleVerifiedRevocation5352(deps Dependencies) http.HandlerFunc {
 			return
 		}
 		if err := deps.ExtraordinaryRevocationStore.RevokeVerifiedTokenWithApproval5343(r.Context(), deps.ExtraordinaryChainID, key, request.Approval, sig, time.Now().UTC()); err != nil {
+			// 5550: cancellation can race a store error after a partially
+			// completed transaction. Do not report a live durable 409 or 403
+			// when its outcome cannot be acknowledged to this caller.
+			if r.Context().Err() != nil {
+				WriteError(w, r, http.StatusServiceUnavailable, "extraordinary_revocation_unavailable", "request canceled during durable revocation", nil)
+				return
+			}
 			switch {
 			case errors.Is(err, revocationauthority.ErrInvalidAuthorization), errors.Is(err, revocationauthority.ErrExpiredAuthorization), errors.Is(err, revocationauthority.ErrInvalidSignature):
 				WriteError(w, r, http.StatusForbidden, "independent_approval_invalid", "independent approval rejected", nil)
@@ -107,8 +140,130 @@ func handleVerifiedRevocation5352(deps Dependencies) http.HandlerFunc {
 			}
 			return
 		}
+		// 5549: SQLite may commit the revocation and its durable nonce before
+		// cancellation reaches the HTTP handler. Preserve the committed state,
+		// but never advertise a live successful response for a canceled caller.
+		// The operator can inspect the durable audit; replay remains fenced.
+		if r.Context().Err() != nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "extraordinary_revocation_unavailable", "request canceled after durable revocation", nil)
+			return
+		}
 		WriteJSON(w, http.StatusOK, map[string]string{"status": "revoked", "id": request.Approval.TokenID})
 	}
+}
+
+// rejectUnpairedJSONSurrogates5467 rejects escape sequences that encoding/json
+// silently converts to U+FFFD. Unlike an explicitly signed replacement rune,
+// an unpaired surrogate is not a valid Unicode scalar value on the wire.
+// This scan runs on size-limited, syntactically decoded raw JSON before the
+// signature is interpreted. Only escapes inside JSON strings are inspected.
+func rejectUnpairedJSONSurrogates5467(raw []byte) error {
+	inString := false
+	for i := 0; i < len(raw); i++ {
+		switch raw[i] {
+		case '"':
+			inString = !inString
+		case '\\':
+			if !inString || i+1 >= len(raw) {
+				continue // JSON syntax is checked separately.
+			}
+			i++
+			if raw[i] != 'u' || i+4 >= len(raw) {
+				continue
+			}
+			code, ok := jsonHexCodeUnit5467(raw[i+1 : i+5])
+			if !ok {
+				continue // JSON syntax is checked separately.
+			}
+			i += 4
+			if code >= 0xdc00 && code <= 0xdfff {
+				return fmt.Errorf("unpaired low JSON surrogate")
+			}
+			if code >= 0xd800 && code <= 0xdbff {
+				if i+6 >= len(raw) || raw[i+1] != '\\' || raw[i+2] != 'u' {
+					return fmt.Errorf("unpaired high JSON surrogate")
+				}
+				next, ok := jsonHexCodeUnit5467(raw[i+3 : i+7])
+				if !ok || next < 0xdc00 || next > 0xdfff {
+					return fmt.Errorf("unpaired high JSON surrogate")
+				}
+				i += 6
+			}
+		}
+	}
+	return nil
+}
+
+func jsonHexCodeUnit5467(raw []byte) (uint16, bool) {
+	if len(raw) != 4 {
+		return 0, false
+	}
+	var result uint16
+	for _, b := range raw {
+		result <<= 4
+		switch {
+		case b >= '0' && b <= '9':
+			result |= uint16(b - '0')
+		case b >= 'a' && b <= 'f':
+			result |= uint16(b - 'a' + 10)
+		case b >= 'A' && b <= 'F':
+			result |= uint16(b - 'A' + 10)
+		default:
+			return 0, false
+		}
+	}
+	return result, true
+}
+
+// rejectEscapedJSONMemberNames5472 requires literal ASCII schema keys on the
+// wire. encoding/json decodes escaped member names (e.g. "\\u0061pproval")
+// before applying the schema. Prevent alternate textual representations of a
+// high-impact administrative approval while continuing to allow escapes in
+// string *values*. Syntax is independently checked by the JSON decoder.
+func rejectEscapedJSONMemberNames5472(raw []byte) error {
+	// true means an object is currently expecting its next member name;
+	// false denotes an array, or an object whose key has been consumed.
+	type frame struct {
+		object       bool
+		expectingKey bool
+	}
+	var stack []frame
+	for i := 0; i < len(raw); i++ {
+		switch raw[i] {
+		case '{':
+			stack = append(stack, frame{object: true, expectingKey: true})
+		case '[':
+			stack = append(stack, frame{})
+		case '}', ']':
+			if len(stack) == 0 {
+				return fmt.Errorf("invalid JSON nesting")
+			}
+			stack = stack[:len(stack)-1]
+		case ',':
+			if len(stack) > 0 && stack[len(stack)-1].object {
+				stack[len(stack)-1].expectingKey = true
+			}
+		case '"':
+			key := len(stack) > 0 && stack[len(stack)-1].object && stack[len(stack)-1].expectingKey
+			if key {
+				stack[len(stack)-1].expectingKey = false
+			}
+			for i++; i < len(raw); i++ {
+				if raw[i] == '\\' {
+					if key {
+						return fmt.Errorf("escaped JSON member name")
+					}
+					i++ // Skip the escaped byte, including escaped quotes.
+				} else if raw[i] == '"' {
+					break
+				}
+			}
+		}
+	}
+	if len(stack) != 0 {
+		return fmt.Errorf("invalid JSON nesting")
+	}
+	return nil
 }
 
 // rejectDuplicateJSONMembers5358 refuses duplicate names at every nesting

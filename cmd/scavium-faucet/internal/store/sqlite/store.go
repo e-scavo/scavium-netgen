@@ -7477,8 +7477,12 @@ func (s *Store) CreateTokenRegistration(ctx context.Context, registration domain
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
-	if n, err := res.RowsAffected(); err != nil || n != 1 {
-		return domain.FaucetTokenRegistration{}, fmt.Errorf("pending token registration already exists for %q", registration.TokenID)
+	n, affectedErr := res.RowsAffected()
+	if affectedErr != nil {
+		return domain.FaucetTokenRegistration{}, affectedErr
+	}
+	if n != 1 {
+		return domain.FaucetTokenRegistration{}, fmt.Errorf("%w: pending token registration already exists for %q", domain.ErrTokenRegistrationPending, registration.TokenID)
 	}
 	return s.GetTokenRegistration(ctx, registration.ID)
 }
@@ -7594,8 +7598,12 @@ func (s *Store) createTokenRegistrationWithAudit(ctx context.Context, registrati
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
-	if n, err := res.RowsAffected(); err != nil || n != 1 {
-		return domain.FaucetTokenRegistration{}, fmt.Errorf("pending token registration already exists for %q", registration.TokenID)
+	n, affectedErr := res.RowsAffected()
+	if affectedErr != nil {
+		return domain.FaucetTokenRegistration{}, affectedErr
+	}
+	if n != 1 {
+		return domain.FaucetTokenRegistration{}, fmt.Errorf("%w: pending token registration already exists for %q", domain.ErrTokenRegistrationPending, registration.TokenID)
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, strings.TrimSpace(audit.Action), strings.TrimSpace(audit.Actor), strings.TrimSpace(audit.Target), strings.TrimSpace(audit.Detail), strings.TrimSpace(audit.CreatedAt))
 	if err != nil {
@@ -7687,8 +7695,12 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
-	if n, e := res.RowsAffected(); e != nil || n != 1 {
-		return domain.FaucetTokenRegistration{}, errors.New("pending token registration already exists")
+	n, affectedErr := res.RowsAffected()
+	if affectedErr != nil {
+		return domain.FaucetTokenRegistration{}, affectedErr
+	}
+	if n != 1 {
+		return domain.FaucetTokenRegistration{}, fmt.Errorf("%w: pending token registration already exists", domain.ErrTokenRegistrationPending)
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO faucet_tokens (id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'wallet_registration', '', ?, ?)`, reg.TokenID, reg.Symbol, reg.Name, string(reg.Type), tokenAddressHex(reg.Address), reg.Decimals, bigString(reg.AmountWei), bigString(reg.DailyBudgetWei), reg.OwnerAddress.Hex(), formatTime(reg.UpdatedAt), formatTime(reg.UpdatedAt))
 	if err != nil {

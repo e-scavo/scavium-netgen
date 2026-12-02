@@ -692,7 +692,7 @@ func (s *SQLiteReadAdminService) SyncAuditedMode(ctx context.Context) error {
 func (s *InMemoryAdminService) AddClaim(c domain.Claim) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.claims[c.ID] = c
+	s.claims[c.ID] = copyAdminClaim5573(c)
 }
 
 func (s *InMemoryAdminService) Dashboard(ctx context.Context) (DashboardResponse, error) {
@@ -817,7 +817,7 @@ func (s *InMemoryAdminService) ListClaims(ctx context.Context, limit, offset int
 	defer s.mu.RUnlock()
 	all := make([]domain.Claim, 0, len(s.claims))
 	for _, c := range s.claims {
-		all = append(all, c)
+		all = append(all, copyAdminClaim5573(c))
 	}
 	sort.SliceStable(all, func(i, j int) bool {
 		if all[i].CreatedAt.Equal(all[j].CreatedAt) {
@@ -858,7 +858,7 @@ func (s *InMemoryAdminService) GetClaim(ctx context.Context, id string) (domain.
 	if err := ctx.Err(); err != nil {
 		return domain.Claim{}, false, err
 	}
-	return c, ok, nil
+	return copyAdminClaim5573(c), ok, nil
 }
 
 func (s *InMemoryAdminService) SetMode(ctx context.Context, mode, actor string) error {
@@ -3073,7 +3073,7 @@ func (s *InMemoryAdminService) ListTokens(ctx context.Context, includeDisabled b
 	tokens := make([]domain.FaucetTokenCatalogEntry, 0, len(s.dynamicTokens))
 	for _, token := range s.dynamicTokens {
 		if includeDisabled || token.Enabled {
-			tokens = append(tokens, token)
+			tokens = append(tokens, copyAdminCatalogToken5569(token))
 		}
 	}
 	sort.SliceStable(tokens, func(i, j int) bool { return tokens[i].ID < tokens[j].ID })
@@ -3133,7 +3133,7 @@ func (s *InMemoryAdminService) CreateToken(ctx context.Context, req TokenRequest
 	}
 	s.dynamicTokens[token.ID] = token
 	s.auditLog.Append(AuditEntry{Action: "token_create", Actor: actor, Target: token.ID, CreatedAt: token.UpdatedAt.Format(time.RFC3339)})
-	return token, nil
+	return copyAdminCatalogToken5569(token), nil
 }
 
 // verifiedTokenLocked derives authority binding from the registration decision,
@@ -3240,7 +3240,7 @@ func (s *InMemoryAdminService) UpdateToken(ctx context.Context, id string, req T
 	}
 	s.dynamicTokens[id] = token
 	s.auditLog.Append(AuditEntry{Action: "token_update", Actor: actor, Target: id, CreatedAt: token.UpdatedAt.Format(time.RFC3339)})
-	return token, nil
+	return copyAdminCatalogToken5569(token), nil
 }
 func (s *InMemoryAdminService) DisableToken(ctx context.Context, id string, actor string) error {
 	// Iter4995: cancellation/nil context precedes actor and request validation,
@@ -3337,6 +3337,22 @@ func (s *InMemoryAdminService) DisableToken(ctx context.Context, id string, acto
 // CreatePendingTokenRegistration publishes a wallet-authenticated submission to
 // the same registry consumed by admin review. The caller verifies wallet proof.
 func (s *InMemoryAdminService) CreatePendingTokenRegistration(ctx context.Context, reg domain.FaucetTokenRegistration) (domain.FaucetTokenRegistration, error) {
+	return s.createPendingTokenRegistration(ctx, reg, nil)
+}
+
+// CreatePendingTokenRegistrationWithProof is the in-memory equivalent of the
+// SQLite registration/challenge/audit transaction. The Wallet service holds
+// its own lock while providing consumeProof; this method locks the admin
+// registry, checks all conflicts, and calls consumeProof immediately before
+// the infallible in-memory registration and audit mutations.
+func (s *InMemoryAdminService) CreatePendingTokenRegistrationWithProof(ctx context.Context, reg domain.FaucetTokenRegistration, consumeProof func() error) (domain.FaucetTokenRegistration, error) {
+	if consumeProof == nil {
+		return domain.FaucetTokenRegistration{}, errors.New("wallet proof commit callback required")
+	}
+	return s.createPendingTokenRegistration(ctx, reg, consumeProof)
+}
+
+func (s *InMemoryAdminService) createPendingTokenRegistration(ctx context.Context, reg domain.FaucetTokenRegistration, consumeProof func() error) (domain.FaucetTokenRegistration, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ctx == nil {
@@ -3353,16 +3369,27 @@ func (s *InMemoryAdminService) CreatePendingTokenRegistration(ctx context.Contex
 		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
 	}
 	if _, exists := s.dynamicTokens[reg.TokenID]; exists {
-		return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+		return domain.FaucetTokenRegistration{}, domain.ErrTokenRegistrationExists
 	}
 	for _, existing := range s.tokenRegistrations {
 		if existing.TokenID == reg.TokenID && existing.Status == domain.TokenRegistrationPending {
-			return domain.FaucetTokenRegistration{}, ErrInvalidCampaign
+			return domain.FaucetTokenRegistration{}, domain.ErrTokenRegistrationPending
 		}
 	}
-	s.tokenRegistrations[reg.ID] = reg
+	if err := ctx.Err(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
+	if consumeProof != nil {
+		if err := consumeProof(); err != nil {
+			return domain.FaucetTokenRegistration{}, err
+		}
+		// No more cancellation/error checks before the durable in-memory
+		// mutations: the proof is already consumed by the callback.
+	}
+	stored := copyAdminRegistration5569(reg)
+	s.tokenRegistrations[reg.ID] = stored
 	s.auditLog.Append(AuditEntry{Action: "token_registration_submit", Actor: reg.OwnerAddress.Hex(), Target: reg.ID, Detail: reg.TokenID, CreatedAt: reg.CreatedAt.Format(time.RFC3339)})
-	return reg, nil
+	return copyAdminRegistration5569(stored), nil
 }
 
 func (s *InMemoryAdminService) ListTokenRegistrations(ctx context.Context, status string, limit, offset int) ([]domain.FaucetTokenRegistration, error) {
@@ -3384,7 +3411,7 @@ func (s *InMemoryAdminService) ListTokenRegistrations(ctx context.Context, statu
 	out := []domain.FaucetTokenRegistration{}
 	for _, reg := range s.tokenRegistrations {
 		if status == "" || string(reg.Status) == status {
-			out = append(out, reg)
+			out = append(out, copyAdminRegistration5569(reg))
 		}
 	}
 	// Iter2360: SQLite orders registrations by created_at DESC, id ASC.
@@ -3468,7 +3495,7 @@ func (s *InMemoryAdminService) ReviewTokenRegistration(ctx context.Context, id s
 		s.dynamicTokens[token.ID] = token
 	}
 	s.auditLog.Append(AuditEntry{Action: "token_registration_review", Actor: actor, Target: id, Detail: string(status), CreatedAt: reg.UpdatedAt.Format(time.RFC3339)})
-	return reg, nil
+	return copyAdminRegistration5569(reg), nil
 }
 
 func (s *SQLiteReadAdminService) ListTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error) {
@@ -3823,7 +3850,7 @@ func (s *SQLiteReadAdminService) ReviewTokenRegistration(ctx context.Context, id
 }
 
 func mustTokenFromRegistration(r domain.FaucetTokenRegistration, now time.Time) domain.FaucetTokenCatalogEntry {
-	return domain.FaucetTokenCatalogEntry{ID: r.TokenID, Symbol: r.Symbol, Name: r.Name, Type: r.Type, Address: r.Address, Decimals: r.Decimals, AmountWei: r.AmountWei, DailyBudgetWei: r.DailyBudgetWei, Enabled: true, OwnerAddress: r.OwnerAddress, Source: "wallet_registration", CreatedAt: now, UpdatedAt: now}
+	return domain.FaucetTokenCatalogEntry{ID: r.TokenID, Symbol: r.Symbol, Name: r.Name, Type: r.Type, Address: r.Address, Decimals: r.Decimals, AmountWei: copyAdminBigInt5569(r.AmountWei), DailyBudgetWei: copyAdminBigInt5569(r.DailyBudgetWei), Enabled: true, OwnerAddress: r.OwnerAddress, Source: "wallet_registration", CreatedAt: now, UpdatedAt: now}
 }
 
 func (s *InMemoryAdminService) ownerCanManageTokenLocked(owner common.Address, tokenID string) bool {
@@ -4134,7 +4161,7 @@ func (s *SQLiteReadAdminService) CreateOwnerCampaign(ctx context.Context, owner 
 	}
 	req.OwnerAddress = owner.Hex()
 	if req.RequestKey != "" {
-		if strings.TrimSpace(req.RequestKey) == "" || len(strings.TrimSpace(req.RequestKey)) > 128 {
+		if !domain.ValidTokenDisableReplayKey5086(req.RequestKey) {
 			return domain.Campaign{}, ErrInvalidCampaign
 		}
 		keyed, ok := s.reads.(interface {
@@ -4150,11 +4177,11 @@ func (s *SQLiteReadAdminService) CreateOwnerCampaign(ctx context.Context, owner 
 		if err := ctx.Err(); err != nil {
 			return domain.Campaign{}, err
 		}
-		created, err := keyed.CreateOwnerCampaignWithAuditKey(ctx, owner, campaign, actor, strings.TrimSpace(req.RequestKey))
+		created, err := keyed.CreateOwnerCampaignWithAuditKey(ctx, owner, campaign, actor, req.RequestKey)
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Campaign{}, ErrNotFound
 		}
-		if isDuplicateOrConstraintError(err) {
+		if isOwnerCampaignDuplicate5504(err) {
 			return domain.Campaign{}, ErrInvalidCampaign
 		}
 		return created, err
@@ -4174,7 +4201,7 @@ func (s *SQLiteReadAdminService) CreateOwnerCampaign(ctx context.Context, owner 
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Campaign{}, ErrNotFound
 		}
-		if isDuplicateOrConstraintError(err) {
+		if isOwnerCampaignDuplicate5504(err) {
 			return domain.Campaign{}, ErrInvalidCampaign
 		}
 		return created, err
@@ -4232,7 +4259,7 @@ func (s *SQLiteReadAdminService) UpdateOwnerCampaign(ctx context.Context, owner 
 		// Iter4145: a request key is meaningful only with a CAS version and
 		// a persistent atomic replay adapter. Never silently discard it.
 		if req.RequestKey != "" {
-			if strings.TrimSpace(req.RequestKey) == "" || len(strings.TrimSpace(req.RequestKey)) > 128 {
+			if !domain.ValidTokenDisableReplayKey5086(req.RequestKey) {
 				return domain.Campaign{}, ErrInvalidCampaign
 			}
 			if strings.TrimSpace(req.ExpectedUpdatedAt) == "" {
@@ -4244,7 +4271,7 @@ func (s *SQLiteReadAdminService) UpdateOwnerCampaign(ctx context.Context, owner 
 			if !ok {
 				return domain.Campaign{}, ErrAtomicAuditRequired
 			}
-			updated, err := keyed.UpdateOwnerCampaignWithAuditCASKey(ctx, owner, campaign, actor, strings.TrimSpace(req.ExpectedUpdatedAt), strings.TrimSpace(req.RequestKey))
+			updated, err := keyed.UpdateOwnerCampaignWithAuditCASKey(ctx, owner, campaign, actor, strings.TrimSpace(req.ExpectedUpdatedAt), req.RequestKey)
 			if errors.Is(err, domain.ErrNotFound) {
 				return domain.Campaign{}, ErrNotFound
 			}
@@ -4291,14 +4318,14 @@ func (s *SQLiteReadAdminService) DisableOwnerCampaignKey(ctx context.Context, ow
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// Iter4743: canonicalize actor, campaign ID and replay key consistently.
+	// Iter5513: canonicalize actor and campaign ID, never the replay key.
 	actor = strings.TrimSpace(actor)
 	id = strings.TrimSpace(id)
-	requestKey = strings.TrimSpace(requestKey)
+	// Never normalize an idempotency key: that would alias distinct requests.
 	if actor == "" || id == "" {
 		return ErrInvalidCampaign
 	}
-	if requestKey == "" || len(requestKey) > 128 {
+	if !domain.ValidTokenDisableReplayKey5086(requestKey) {
 		return ErrAtomicAuditRequired
 	}
 	if owner == (common.Address{}) {

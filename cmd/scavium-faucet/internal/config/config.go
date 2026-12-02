@@ -493,14 +493,26 @@ func Defaults() Config {
 	}
 }
 
+func isLimitedBroadcast5477(ip net.IP) bool {
+	v4 := ip.To4()
+	return v4 != nil && v4[0] == 255 && v4[1] == 255 && v4[2] == 255 && v4[3] == 255
+}
+
 // Validate reports configuration errors that would prevent the faucet from running safely.
 func (c Config) Validate() error {
 	var errs []error
 	// Iter5427: iputil accepts exactly one trusted *literal* proxy IP.
 	// Fail at startup instead of silently disabling forwarding identity
 	// when the operator supplies a hostname, CIDR, port or comma-list.
-	if c.TrustedProxy != "" && (strings.TrimSpace(c.TrustedProxy) != c.TrustedProxy || net.ParseIP(c.TrustedProxy) == nil) {
-		errs = append(errs, fmt.Errorf("%s: expected one literal IPv4/IPv6 address (no CIDR, port or hostname)", EnvTrustedProxy))
+	if c.TrustedProxy != "" {
+		proxyIP := net.ParseIP(c.TrustedProxy)
+		if strings.TrimSpace(c.TrustedProxy) != c.TrustedProxy || proxyIP == nil || proxyIP.IsUnspecified() || proxyIP.IsMulticast() || isLimitedBroadcast5477(proxyIP) {
+			// 5477: a wildcard, multicast or broadcast address cannot be
+			// the direct TCP peer acting as the single trusted proxy.
+			// Detect this at startup, rather than silently accepting a
+			// configuration that cannot establish an operator's trust model.
+			errs = append(errs, fmt.Errorf("%s: expected one usable unicast IPv4/IPv6 proxy address (no CIDR, port or hostname)", EnvTrustedProxy))
+		}
 	}
 	// 5442: the role middleware deliberately rejects a bearer token that
 	// authenticates more than one role. Detect accidental role credential

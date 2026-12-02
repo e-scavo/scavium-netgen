@@ -39,6 +39,11 @@ type walletChallengeStore interface {
 }
 
 func newWalletChallenge(address common.Address, now time.Time) (WalletChallenge, error) {
+	// Iter5534: internal callers must observe the same un-signable zero
+	// address rejection as the public HTTP boundary.
+	if address == (common.Address{}) {
+		return WalletChallenge{}, fmt.Errorf("wallet challenge requires nonzero address")
+	}
 	id, err := randomID("wch")
 	if err != nil {
 		return WalletChallenge{}, err

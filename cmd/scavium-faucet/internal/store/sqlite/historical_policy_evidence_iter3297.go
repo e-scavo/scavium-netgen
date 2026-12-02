@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
@@ -76,9 +78,55 @@ func (s *Store) InspectHistoricalPolicyEvidence3297(ctx context.Context, claimID
 		return out, fmt.Errorf("begin historical evidence snapshot: %w", err)
 	}
 	defer tx.Rollback()
-	err = tx.QueryRowContext(ctx, `SELECT id,address,amount_wei,token_id,token_type,token_address,campaign_id,signed_payout_reservation_version FROM requests WHERE id=?`, claimID).Scan(&out.ClaimID, &out.Address, &out.AmountWei, &out.TokenID, &out.TokenType, &out.TokenAddress, &out.CampaignID, &out.ReservationVersion)
+	var persistedDecimals int
+	err = tx.QueryRowContext(ctx, `SELECT id,address,amount_wei,token_id,token_type,token_address,token_decimals,campaign_id,signed_payout_reservation_version FROM requests WHERE id=?`, claimID).Scan(&out.ClaimID, &out.Address, &out.AmountWei, &out.TokenID, &out.TokenType, &out.TokenAddress, &persistedDecimals, &out.CampaignID, &out.ReservationVersion)
 	if err != nil {
 		return HistoricalPolicyEvidence3297{}, fmt.Errorf("read historical evidence: %w", err)
+	}
+	// Iter5520/PX1.3: economic identity is authoritative even for historical
+	// requests lacking an approval-policy snapshot. Never display invalid or
+	// normalized wei as authentic historical evidence. Do not infer policy.
+	if out.AmountWei == "" || out.AmountWei == "0" || out.AmountWei[0] == '0' {
+		return HistoricalPolicyEvidence3297{}, fmt.Errorf("invalid historical request amount")
+	}
+	for _, digit := range out.AmountWei {
+		if digit < '0' || digit > '9' {
+			return HistoricalPolicyEvidence3297{}, fmt.Errorf("invalid historical request amount")
+		}
+	}
+	// Iter5521/PX1.3: never present a malformed request-time recipient as
+	// authentic historical payout evidence. No current campaign or wallet
+	// configuration is consulted to reconstruct this immutable identity.
+	if !common.IsHexAddress(out.Address) {
+		return HistoricalPolicyEvidence3297{}, fmt.Errorf("invalid historical request recipient")
+	}
+	// Iter5522/PX1.3: explicit but unsupported token kinds cannot be
+	// represented as authentic sender-compatible evidence. Some pre-migration
+	// requests have an *absent* token_type; preserve that historical unknown
+	// rather than inventing the current default asset kind.
+	if out.TokenType != "" && !domain.IsValidTokenType(domain.TokenType(out.TokenType)) {
+		return HistoricalPolicyEvidence3297{}, fmt.Errorf("invalid historical request token type")
+	}
+	// Iter5526/PX1.3: an explicitly ERC20 historical payment must carry
+	// a usable contract identity. Empty/zero/malformed contracts cannot be
+	// authenticated from today's mutable token catalog. Preserve an empty
+	// contract for native/unknown pre-migration records.
+	if out.TokenType == string(domain.TokenTypeERC20) &&
+		(!common.IsHexAddress(out.TokenAddress) || common.HexToAddress(out.TokenAddress) == (common.Address{})) {
+		return HistoricalPolicyEvidence3297{}, fmt.Errorf("invalid historical ERC20 contract address")
+	}
+	// Iter5527/PX1.3: reject a damaged persisted unit field rather than
+	// silently clamping to uint8. Do not expose it as independently proven
+	// original decimals: migration 004 supplied a default 18 to older rows.
+	if persistedDecimals < 0 || persistedDecimals > 255 {
+		return HistoricalPolicyEvidence3297{}, fmt.Errorf("invalid historical token decimals")
+	}
+	// Iter5529/PX1.3: an explicitly native request must not claim a
+	// contract-based payout. Old rows may represent the absence of a contract
+	// as an empty string or as the all-zero EVM address.
+	if out.TokenType == string(domain.TokenTypeNative) && out.TokenAddress != "" &&
+		(!common.IsHexAddress(out.TokenAddress) || common.HexToAddress(out.TokenAddress) != (common.Address{})) {
+		return HistoricalPolicyEvidence3297{}, fmt.Errorf("contradictory historical native token contract")
 	}
 	// No legacy row is backfilled. A new snapshot is captured in the same
 	// transaction as the claim; never consult mutable policy to fill gaps.

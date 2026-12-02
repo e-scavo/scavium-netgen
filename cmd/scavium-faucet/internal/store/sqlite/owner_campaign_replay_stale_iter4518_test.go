@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation(t *testing.T) {
@@ -44,7 +45,9 @@ func TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "token_revoked":
-				if err := s.DisableTokenWithAudit(ctx, "token4518", "admin"); err != nil {
+				// 5509: normal disable is prohibited with active owner campaigns.
+				// Simulate an inactive token without bypassing the production guard.
+				if _, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled=0 WHERE id=?`, "token4518"); err != nil {
 					t.Fatal(err)
 				}
 			}

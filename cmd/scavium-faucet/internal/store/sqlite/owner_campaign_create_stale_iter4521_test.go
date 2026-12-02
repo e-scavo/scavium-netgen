@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState(t *testing.T) {
@@ -35,7 +36,9 @@ func TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState(t *testing.T)
 			case "disable":
 				err = s.DisableOwnerCampaignWithAudit(ctx, owner, c.ID, "owner")
 			case "token_revoked":
-				err = s.DisableTokenWithAudit(ctx, "token4521", "admin")
+				// 5509: normal disable is prohibited while owner campaigns are active.
+				// Simulate token deactivation directly to exercise stale-replay authority.
+				_, err = s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled=0 WHERE id=?`, "token4521")
 			case "reactivated_then_disabled":
 				_, err = s.db.ExecContext(ctx, `UPDATE campaigns SET enabled=0,updated_at=? WHERE id=?`, formatTime(first.UpdatedAt.Add(2*time.Nanosecond)), c.ID)
 			}

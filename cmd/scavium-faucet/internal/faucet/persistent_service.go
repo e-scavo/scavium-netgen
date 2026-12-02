@@ -121,7 +121,7 @@ func (s *PersistentReadService) SetTokenAuthorityReader(reader chain.AuthorityRe
 // NewPersistentReadService creates a SQLite-ready faucet read service.
 func NewPersistentReadService(cfg config.Config, claims domain.ClaimStore, queue domain.QueueStore, rateLimiter domain.RateLimiter) *PersistentReadService {
 	return &PersistentReadService{
-		cfg:         cfg,
+		cfg:         copyFaucetConfig5575(cfg),
 		claims:      claims,
 		queue:       queue,
 		rateLimiter: rateLimiter,
@@ -201,6 +201,10 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		// Iter5567: an adapter may return conflicting dynamic records for
+		// the same token ID. Static-configured identities intentionally win,
+		// but two dynamic rows must never select an asset by result ordering.
+		seenDynamicIDs := make(map[string]struct{}, len(dynamic))
 		for _, token := range dynamic {
 			if err := ctx.Err(); err != nil {
 				return nil, err
@@ -208,6 +212,13 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 			if !token.Enabled {
 				continue
 			}
+			if strings.TrimSpace(token.ID) == "" {
+				return nil, fmt.Errorf("empty dynamic faucet token identity")
+			}
+			if _, duplicate := seenDynamicIDs[token.ID]; duplicate {
+				return nil, fmt.Errorf("duplicate dynamic faucet token identity %q", token.ID)
+			}
+			seenDynamicIDs[token.ID] = struct{}{}
 			if _, exists := seen[token.ID]; exists {
 				continue
 			}
@@ -223,6 +234,7 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 	// page forever. Detect a page with no new dynamic identity and fail closed
 	// rather than hanging public catalog and claim-validation requests.
 	seenDynamic := make(map[string]struct{})
+	duplicateDynamicID := ""
 	for offset := 0; ; offset += pageSize {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -244,9 +256,16 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
+			if token.Enabled && strings.TrimSpace(token.ID) == "" {
+				return nil, fmt.Errorf("empty dynamic faucet token identity")
+			}
 			if _, exists := seenDynamic[token.ID]; !exists {
 				seenDynamic[token.ID] = struct{}{}
 				newDynamic++
+			} else if duplicateDynamicID == "" {
+				// Keep the historical no-progress failure for repeated full
+				// pages, but reject any duplicate before returning a catalog.
+				duplicateDynamicID = token.ID
 			}
 			if !token.Enabled {
 				continue
@@ -268,6 +287,9 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 	// never be reported as a successful policy snapshot.
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if duplicateDynamicID != "" {
+		return nil, fmt.Errorf("duplicate dynamic faucet token identity %q", duplicateDynamicID)
 	}
 	return base, nil
 }
@@ -739,6 +761,11 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, err
 	}
+	// Iter5536: a zero EVM recipient cannot sign for its payout. Reject
+	// before idempotent lookup, wallet proof, accounting or a durable write.
+	if request.Address == (common.Address{}) {
+		return ClaimResponse{}, claimError(ErrClaimRejected, "invalid_address")
+	}
 	// Iter3702: enforce canonical accounting identities on new service calls too,
 	// not only on idempotent replays. HTTP normalizes these fields, but direct
 	// service consumers must not silently change the claim's accounting scope.
@@ -748,6 +775,12 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		return ClaimResponse{}, claimError(ErrClaimRejected, "noncanonical_claim_identity")
 	}
 	idempotencyKey := strings.TrimSpace(request.IdempotencyKey)
+	// Iter5541: reject keys that cannot be represented in the durable ledger,
+	// before consuming a Wallet proof, budget or reservation. Keep historical
+	// trimming semantics for otherwise valid direct-service callers.
+	if !validClaimIdempotencyKey5541(idempotencyKey) {
+		return ClaimResponse{}, claimError(ErrClaimRejected, "invalid_idempotency_key")
+	}
 	// Reject unsupported idempotency before any one-use Wallet proof can be
 	// consumed. The final writer still enforces this invariant at insertion.
 	if idempotencyKey != "" {

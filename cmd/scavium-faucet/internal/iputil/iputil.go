@@ -102,10 +102,17 @@ func singleForwardedHeader5430(h http.Header, name string) (value string, presen
 
 func validatedForwardedIP(raw string) string {
 	raw = strings.TrimSpace(raw)
-	if raw == "" || net.ParseIP(raw) == nil {
+	ip := net.ParseIP(raw)
+	if ip == nil || ip.IsUnspecified() || ip.IsMulticast() {
+		// 5473: these are not usable client source addresses. Accepting
+		// them from forwarding headers lets a forged upstream identity
+		// become an abuse-control/audit key instead of the direct peer.
 		return ""
 	}
-	return net.ParseIP(raw).String()
+	if v4 := ip.To4(); v4 != nil && v4[0] == 255 && v4[1] == 255 && v4[2] == 255 && v4[3] == 255 {
+		return "" // limited IPv4 broadcast
+	}
+	return ip.String()
 }
 
 // sameIP only trusts a configured literal IP address, not DNS names or CIDRs.
@@ -158,5 +165,8 @@ func validPeerEndpoint5334(addr string) bool {
 		}
 	}
 	n, err := strconv.Atoi(port)
-	return err == nil && n >= 0 && n <= 65535
+	// 5464: port zero is not a valid accepted TCP peer port. In-process
+	// adapters can fabricate RemoteAddr; do not grant them forwarded-header
+	// trust when they present a non-connectable endpoint.
+	return err == nil && n > 0 && n <= 65535
 }

@@ -166,7 +166,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	// cannot accept registrations.
 	if read, ok := deps.ReadService.(*faucet.InMemoryReadService); ok {
 		if sink, ok := deps.AdminService.(faucet.TokenRegistrationSink); ok {
-			read.SetTokenRegistrationSink(sink)
+			read.BindTokenRegistrationSinkIfUnset(sink)
 		}
 	}
 
@@ -477,6 +477,12 @@ func handleWalletChallenge(readService faucet.ReadService, walletAllowedOrigins 
 		if !requireJSONContentType(w, r) {
 			return
 		}
+		// 5494: do not ask any adapter to create a challenge after the
+		// caller has already canceled the request.
+		if r.Context().Err() != nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "wallet_challenge_unavailable", "wallet challenge unavailable", nil)
+			return
+		}
 		var body walletChallengeRequest
 		if err := decodeJSONBody(w, r, &body); err != nil {
 			WriteError(w, r, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
@@ -487,9 +493,22 @@ func handleWalletChallenge(readService faucet.ReadService, walletAllowedOrigins 
 			WriteError(w, r, http.StatusBadRequest, "invalid_address", "invalid address", map[string]any{"reason": err.Error()})
 			return
 		}
+		// Iter5534: a zero address has no EVM private key and cannot satisfy
+		// the returned signature challenge. Reject before allocating a durable
+		// challenge, while preserving the general address-parser contract.
+		if address == (common.Address{}) {
+			WriteError(w, r, http.StatusBadRequest, "invalid_address", "invalid address", nil)
+			return
+		}
 		challenge, err := readService.CreateWalletChallenge(r.Context(), faucet.WalletChallengeRequest{Address: address})
 		if err != nil {
-			WriteError(w, r, http.StatusInternalServerError, "wallet_challenge_unavailable", "wallet challenge unavailable", nil)
+			WriteError(w, r, http.StatusServiceUnavailable, "wallet_challenge_unavailable", "wallet challenge unavailable", nil)
+			return
+		}
+		// A nonconforming adapter may return success after cancellation.
+		// Never acknowledge the now-canceled request as successful.
+		if r.Context().Err() != nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "wallet_challenge_unavailable", "wallet challenge unavailable", nil)
 			return
 		}
 		WriteJSON(w, http.StatusCreated, challenge)
@@ -555,6 +574,13 @@ func handleCreateClaim(readService faucet.ReadService, trustedProxy string, wall
 			return
 		}
 
+		// Iter5536: never allow a zero payout recipient into the claim
+		// queue. The address parser remains backward-compatible for other APIs.
+		if address == (common.Address{}) {
+			WriteError(w, r, http.StatusBadRequest, "invalid_address", "invalid address", nil)
+			return
+		}
+
 		// Iter3712: reject malformed accounting identities at the HTTP boundary
 		// instead of silently rewriting their token/campaign/invitation scope.
 		if body.TokenID != strings.TrimSpace(body.TokenID) ||
@@ -564,10 +590,19 @@ func handleCreateClaim(readService faucet.ReadService, trustedProxy string, wall
 			return
 		}
 
+		// Iter5540: a repeated or noncanonical payout key cannot silently
+		// select one header value or reach an adapter with different rules.
+		// Preserve the historical trimming of one well-formed public key.
+		claimKey, keyOK := publicClaimIdempotencyKey5540(r)
+		if !keyOK {
+			WriteError(w, r, http.StatusBadRequest, "invalid_request_key", "invalid idempotency key", nil)
+			return
+		}
+
 		claimRequest := faucet.ClaimRequest{
 			Address:           address,
 			TokenID:           strings.TrimSpace(body.TokenID),
-			IdempotencyKey:    strings.TrimSpace(r.Header.Get(idempotencyKeyHeader)),
+			IdempotencyKey:    claimKey,
 			RemoteIP:          iputil.RealIP(r, trustedProxy),
 			UserAgent:         r.UserAgent(),
 			CaptchaToken:      strings.TrimSpace(body.CaptchaToken),
@@ -580,6 +615,14 @@ func handleCreateClaim(readService faucet.ReadService, trustedProxy string, wall
 		}
 
 		claim, err := readService.CreateClaim(r.Context(), claimRequest)
+		// 5551: a storage adapter may commit then cancel (or cancel while
+		// returning an error). Never advertise a successful live claim or
+		// count a client disconnect as an ordinary rejection. If the commit
+		// happened, the durable claim remains discoverable by its request key.
+		if r.Context().Err() != nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "claim_unavailable", "claim unavailable", nil)
+			return
+		}
 		if err != nil {
 			metricCode := claimMetricCode(err)
 			metrics.IncClaimRejectedForToken(observedMetricsTokenID(claimRequest.TokenID, metricCode), metricCode)
@@ -592,6 +635,21 @@ func handleCreateClaim(readService faucet.ReadService, trustedProxy string, wall
 		logClaimAccepted(logger, r, claimRequest, claim)
 		WriteJSON(w, http.StatusAccepted, claim)
 	}
+}
+
+// publicClaimIdempotencyKey5540 keeps the optional public claim key distinct
+// from the mandatory admin mutation key. Only one header is accepted; a blank
+// explicit header is not the same thing as omitting the header entirely.
+func publicClaimIdempotencyKey5540(r *http.Request) (string, bool) {
+	values := r.Header.Values(idempotencyKeyHeader)
+	if len(values) == 0 {
+		return "", true
+	}
+	if len(values) != 1 {
+		return "", false
+	}
+	key := strings.TrimSpace(values[0])
+	return key, validAdminIdempotencyKey4270(key)
 }
 
 func walletProofRequested(body claimRequest) bool {
@@ -623,8 +681,8 @@ func claimErrorDetails(err error) map[string]any {
 	}
 
 	details := map[string]any{}
-	if claimErr.Reason != "" {
-		details["reason"] = claimErr.Reason
+	if reason := publicClaimReason5491(claimErr.Reason); reason != "" {
+		details["reason"] = reason
 	}
 	if claimErr.RetryAfterSeconds > 0 {
 		details["retry_after_seconds"] = claimErr.RetryAfterSeconds
@@ -2053,6 +2111,10 @@ func handleWalletTokenRegistration(read faucet.ReadService, trustedProxy string,
 		if !requireJSONContentType(w, r) {
 			return
 		}
+		if r.Context().Err() != nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "token_registration_unavailable", "token registration unavailable", nil)
+			return
+		}
 		submitter, ok := read.(tokenRegistrationSubmitter)
 		if !ok {
 			WriteError(w, r, http.StatusServiceUnavailable, "token_registration_unavailable", "token registration unavailable", nil)
@@ -2093,7 +2155,13 @@ func handleWalletTokenRegistration(read faucet.ReadService, trustedProxy string,
 		}
 		reg, err := submitter.SubmitTokenRegistration(r.Context(), faucet.TokenRegistrationRequest{OwnerAddress: owner, TokenID: body.TokenID, Symbol: body.Symbol, Name: body.Name, Type: domain.TokenType(strings.TrimSpace(body.Type)), Address: tokenAddr, Decimals: body.Decimals, AmountWei: amount, DailyBudgetWei: budget, WalletChallengeID: body.WalletChallengeID, WalletSignature: body.WalletSignature, RemoteIP: iputil.RealIP(r, trustedProxy), Fingerprint: body.Fingerprint})
 		if err != nil {
-			WriteError(w, r, http.StatusBadRequest, "token_registration_failed", "token registration failed", map[string]any{"reason": err.Error()})
+			writeWalletRegistrationError5487(w, r, err)
+			return
+		}
+		// Even when a custom adapter ignores context cancellation, the
+		// HTTP boundary must not advertise a canceled submission as accepted.
+		if r.Context().Err() != nil {
+			WriteError(w, r, http.StatusServiceUnavailable, "token_registration_unavailable", "token registration unavailable", nil)
 			return
 		}
 		WriteJSON(w, http.StatusAccepted, reg)
@@ -2510,6 +2578,17 @@ func writeOwnerCampaignMutationError(w http.ResponseWriter, r *http.Request, cod
 
 // writeOwnerCampaignUpdateError maps stale optimistic writes to a stable 409
 // without exposing SQL or wallet ownership details.
+// writeOwnerCampaignServiceError5500 keeps durable domain rejections opaque,
+// but distinguishes them from transient persistence/adapter failures. Returning
+// 400 for SQLite outages made clients incorrectly treat retries as invalid.
+func writeOwnerCampaignServiceError5500(w http.ResponseWriter, r *http.Request, err error, code, message string) {
+	if errors.Is(err, admin.ErrInvalidCampaign) || errors.Is(err, admin.ErrNotFound) || errors.Is(err, domain.ErrNotFound) {
+		writeOwnerCampaignMutationError(w, r, code, message)
+		return
+	}
+	WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
+}
+
 func writeOwnerCampaignUpdateError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, sqlite.ErrCampaignVersionConflict) {
 		WriteError(w, r, http.StatusConflict, "campaign_version_conflict", "campaign version conflict", nil)
@@ -2519,7 +2598,18 @@ func writeOwnerCampaignUpdateError(w http.ResponseWriter, r *http.Request, err e
 		WriteError(w, r, http.StatusConflict, "campaign_request_key_conflict", "campaign request key conflict", nil)
 		return
 	}
-	writeOwnerCampaignMutationError(w, r, "owner_campaign_update_failed", "owner campaign update failed")
+	writeOwnerCampaignServiceError5500(w, r, err, "owner_campaign_update_failed", "owner campaign update failed")
+}
+
+// ownerCampaignCanceled5502 prevents a canceled request from reaching wallet
+// proof or a campaign adapter, and suppresses stale success from adapters that
+// disregard cancellation. It does not roll back an already committed write.
+func ownerCampaignCanceled5502(w http.ResponseWriter, r *http.Request) bool {
+	if r.Context().Err() == nil {
+		return false
+	}
+	WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
+	return true
 }
 
 func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService, trustedProxy string, allowedOrigins []string) http.HandlerFunc {
@@ -2527,6 +2617,9 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 		if r.Method != http.MethodGet && r.Method != http.MethodPost {
 			w.Header().Set("Allow", "GET, POST")
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
+			return
+		}
+		if ownerCampaignCanceled5502(w, r) {
 			return
 		}
 		ownerSvc, ok := svc.(admin.OwnerCampaignService)
@@ -2548,8 +2641,14 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 				WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
 				return
 			}
-			if body.RequestKey != "" && (strings.TrimSpace(body.RequestKey) == "" || len(strings.TrimSpace(body.RequestKey)) > 128) {
+			if body.RequestKey != "" && !domain.ValidTokenDisableReplayKey5086(body.RequestKey) {
 				WriteError(w, r, http.StatusBadRequest, "invalid_campaign_request_key", "invalid campaign request key", nil)
+				return
+			}
+			// 5515: creation has no previous CAS version. Reject before
+			// consuming a one-use wallet challenge.
+			if body.ExpectedUpdatedAt != "" {
+				WriteError(w, r, http.StatusBadRequest, "invalid_campaign", "invalid campaign", nil)
 				return
 			}
 			if err := admin.ValidateOwnerCampaignRequest3932(body.CampaignRequest); err != nil {
@@ -2560,12 +2659,15 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 				return
 			}
 			campaign, err := ownerSvc.CreateOwnerCampaign(r.Context(), owner, body.CampaignRequest, owner.Hex())
+			if ownerCampaignCanceled5502(w, r) {
+				return
+			}
 			if errors.Is(err, sqlite.ErrCampaignRequestKeyConflict) {
 				WriteError(w, r, http.StatusConflict, "campaign_request_key_conflict", "campaign request key conflict", nil)
 				return
 			}
 			if err != nil {
-				writeOwnerCampaignMutationError(w, r, "owner_campaign_create_failed", "owner campaign create failed")
+				writeOwnerCampaignServiceError5500(w, r, err, "owner_campaign_create_failed", "owner campaign create failed")
 				return
 			}
 			WriteJSON(w, http.StatusCreated, campaign)
@@ -2595,8 +2697,11 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 			return
 		}
 		campaigns, err := ownerSvc.ListOwnerCampaigns(r.Context(), owner, limit, offset)
+		if ownerCampaignCanceled5502(w, r) {
+			return
+		}
 		if err != nil {
-			WriteError(w, r, http.StatusInternalServerError, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
+			WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
 			return
 		}
 		WriteJSON(w, http.StatusOK, map[string]any{"campaigns": campaigns})
@@ -2625,6 +2730,9 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
 			return
 		}
+		if ownerCampaignCanceled5502(w, r) {
+			return
+		}
 		ownerSvc, ok := svc.(admin.OwnerCampaignService)
 		if !ok {
 			WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
@@ -2641,6 +2749,12 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 		owner, ok := parseHexAddress(body.OwnerAddress)
 		if !ok {
 			WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
+			return
+		}
+		// 5516: disable has no versioned CAS adapter; do not imply that a
+		// supplied optimistic precondition was enforced.
+		if validDisable && body.ExpectedUpdatedAt != "" {
+			WriteError(w, r, http.StatusBadRequest, "invalid_campaign", "invalid campaign", nil)
 			return
 		}
 		if validDisable && ownerCampaignUpdateID3929(parts[0], body.ID) != nil {
@@ -2661,9 +2775,24 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 				return
 			}
 		}
-		if (validDisable || validUpdate) && body.RequestKey != "" && (strings.TrimSpace(body.RequestKey) == "" || len(strings.TrimSpace(body.RequestKey)) > 128) {
+		if (validDisable || validUpdate) && body.RequestKey != "" && !domain.ValidTokenDisableReplayKey5086(body.RequestKey) {
 			WriteError(w, r, http.StatusBadRequest, "invalid_campaign_request_key", "invalid campaign request key", nil)
 			return
+		}
+		// 5515: a keyed update is only durable with an explicit CAS version.
+		// Validate the version before consuming the wallet challenge.
+		if validUpdate {
+			version := strings.TrimSpace(body.ExpectedUpdatedAt)
+			if body.RequestKey != "" && version == "" {
+				WriteError(w, r, http.StatusBadRequest, "invalid_campaign", "invalid campaign", nil)
+				return
+			}
+			if body.ExpectedUpdatedAt != "" {
+				if _, err := time.Parse(time.RFC3339Nano, version); err != nil {
+					WriteError(w, r, http.StatusBadRequest, "invalid_campaign", "invalid campaign", nil)
+					return
+				}
+			}
 		}
 		if !verifyWalletOwnerProof(w, r, read, owner, body.WalletChallengeID, body.WalletSignature) {
 			return
@@ -2671,6 +2800,9 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 		switch {
 		case len(parts) == 1 && r.Method == http.MethodPut:
 			campaign, err := ownerSvc.UpdateOwnerCampaign(r.Context(), owner, parts[0], body.CampaignRequest, owner.Hex())
+			if ownerCampaignCanceled5502(w, r) {
+				return
+			}
 			if err != nil {
 				writeOwnerCampaignUpdateError(w, r, err)
 				return
@@ -2690,12 +2822,15 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 			} else {
 				err = ownerSvc.DisableOwnerCampaign(r.Context(), owner, parts[0], owner.Hex())
 			}
+			if ownerCampaignCanceled5502(w, r) {
+				return
+			}
 			if err != nil {
 				if errors.Is(err, sqlite.ErrCampaignRequestKeyConflict) {
 					WriteError(w, r, http.StatusConflict, "campaign_request_key_conflict", "campaign request key conflict", nil)
 					return
 				}
-				writeOwnerCampaignMutationError(w, r, "owner_campaign_disable_failed", "owner campaign disable failed")
+				writeOwnerCampaignServiceError5500(w, r, err, "owner_campaign_disable_failed", "owner campaign disable failed")
 				return
 			}
 			WriteJSON(w, http.StatusOK, map[string]string{"status": "disabled", "id": parts[0]})
@@ -2707,13 +2842,26 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 }
 
 func verifyWalletOwnerProof(w http.ResponseWriter, r *http.Request, read faucet.ReadService, owner common.Address, challengeID, signature string) bool {
+	if ownerCampaignCanceled5502(w, r) {
+		return false
+	}
 	verifier, ok := read.(walletProofVerifier)
 	if !ok {
 		WriteError(w, r, http.StatusServiceUnavailable, "wallet_proof_unavailable", "wallet proof unavailable", nil)
 		return false
 	}
-	if err := verifier.VerifyWalletProof(r.Context(), owner, challengeID, signature); err != nil {
-		WriteError(w, r, http.StatusUnauthorized, "invalid_wallet_proof", "invalid wallet proof", nil)
+	err := verifier.VerifyWalletProof(r.Context(), owner, challengeID, signature)
+	if ownerCampaignCanceled5502(w, r) {
+		return false
+	}
+	if err != nil {
+		// 5501: cryptographic rejection is 401; a failing challenge store
+		// is an outage, not evidence that the owner's signature is invalid.
+		if errors.Is(err, faucet.ErrClaimRejected) || errors.Is(err, faucet.ErrWalletChallengeInvalid) {
+			WriteError(w, r, http.StatusUnauthorized, "invalid_wallet_proof", "invalid wallet proof", nil)
+		} else {
+			WriteError(w, r, http.StatusServiceUnavailable, "wallet_proof_unavailable", "wallet proof unavailable", nil)
+		}
 		return false
 	}
 	return true

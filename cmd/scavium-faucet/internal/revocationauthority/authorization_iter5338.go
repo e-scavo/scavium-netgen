@@ -74,7 +74,7 @@ func validate(a Authorization) error {
 			// 5441: reject invisible/bidirectional format controls and Unicode
 			// line separators; they can alter the meaning of signed actor,
 			// nonce or reason in human-facing approval/audit displays.
-			if unicode.IsControl(ch) || unicode.Is(unicode.Cf, ch) || unicode.Is(unicode.Zl, ch) || unicode.Is(unicode.Zp, ch) {
+			if unicode.IsControl(ch) || unicode.Is(unicode.Cf, ch) || unicode.Is(unicode.Zl, ch) || unicode.Is(unicode.Zp, ch) || isUnicodeNoncharacter5468(ch) {
 				return ErrInvalidAuthorization
 			}
 		}
@@ -129,4 +129,11 @@ func VerifyForState(key ed25519.PublicKey, a Authorization, signature []byte, no
 		return ErrInvalidAuthorization
 	}
 	return Verify(key, a, signature, now)
+}
+
+// isUnicodeNoncharacter5468 excludes scalar values permanently reserved as
+// noncharacters by Unicode. They can otherwise survive UTF-8/JSON decoding
+// while being invisible or inconsistently rendered in approval/audit displays.
+func isUnicodeNoncharacter5468(ch rune) bool {
+	return ch >= 0xfdd0 && ch <= 0xfdef || ch <= utf8.MaxRune && ch&0xfffe == 0xfffe
 }

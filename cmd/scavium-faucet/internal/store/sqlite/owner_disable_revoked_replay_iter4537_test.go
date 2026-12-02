@@ -6,13 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
-// A previously disabled campaign is not changed by token revocation's active-only
-// cascade. Its old receipt must nevertheless lose authorization.
-func TestOwnerCampaign4537DisableReplayAfterTokenRevocation(t *testing.T) {
+// 5509: a previously disabled campaign is not changed by deactivating its
+// token. Its replay receipt stays valid for the same owner and exact version;
+// a fresh disable must still fail because the campaign is already disabled.
+func TestOwnerCampaign4537DisableReplayAfterTokenInactivation(t *testing.T) {
 	s := openTempStore(t)
 	defer s.Close()
 	ctx := context.Background()
@@ -38,8 +40,8 @@ func TestOwnerCampaign4537DisableReplayAfterTokenRevocation(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `UPDATE faucet_tokens SET enabled=0 WHERE id=?`, c.TokenID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DisableOwnerCampaignWithAuditKey(ctx, owner, c.ID, "owner", "key4537"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("revoked replay: %v", err)
+	if err := s.DisableOwnerCampaignWithAuditKey(ctx, owner, c.ID, "owner", "key4537"); err != nil {
+		t.Fatalf("inactive-token replay of completed disable: %v", err)
 	}
 	if err := s.DisableOwnerCampaignWithAuditKey(ctx, owner, c.ID, "owner", "new4537"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("revoked new request: %v", err)

@@ -6,12 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/accounts"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 type commitCancelRegistrationSink struct {
@@ -20,6 +21,17 @@ type commitCancelRegistrationSink struct {
 }
 
 func (s *commitCancelRegistrationSink) CreatePendingTokenRegistration(_ context.Context, reg domain.FaucetTokenRegistration) (domain.FaucetTokenRegistration, error) {
+	s.saved = append(s.saved, reg)
+	s.cancel()
+	return reg, nil
+}
+
+// The production in-memory sink validates and consumes the proof at the
+// registration commit boundary. This test double models that contract.
+func (s *commitCancelRegistrationSink) CreatePendingTokenRegistrationWithProof(_ context.Context, reg domain.FaucetTokenRegistration, consume func() error) (domain.FaucetTokenRegistration, error) {
+	if err := consume(); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	s.saved = append(s.saved, reg)
 	s.cancel()
 	return reg, nil
