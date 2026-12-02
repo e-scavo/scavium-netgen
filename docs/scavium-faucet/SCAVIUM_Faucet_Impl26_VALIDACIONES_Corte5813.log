@@ -1,0 +1,33 @@
+SCAVIUM Faucet Implementacion 26 - VALIDACIONES Corte5813
+Ultima base aplicada 5580. Go1.23.2 linux/amd64, cache de dependencias offline v2.
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOMODCACHE=/mnt/data/impl26-5801-work/deps
+
+RED reales:
+- Primera ejecucion de test nuevo 5801 agotó timeout durante compilacion fria (sin resultado de pruebas, NO es FAIL).
+- Sobre fuente original limpia 5800: TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof FAIL por `audit failure burned signed proof: wallet challenge invalid`, evidenciado en logs/baseline_red5801.log.
+- Primera GREEN parcial: luego de transaccion compartida, TestIter5801 FAIL por respuesta HTTP 503 para prueba ya consumida; corregido a 401 y PASS x2.
+- Primer barrido cruzado: TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof FAIL porque su expectativa previa exigia que una falla de auditoria consumiera el proof; actualizada para verificar reintento con challenge original y single-use despues de commit, PASS en keyed y unkeyed.
+- TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof FAIL con HTTP 201 cuando Wallet y admin usaban distintos objetos SQLite sobre el mismo fichero. Tras cambiar el handler oficial a fail-closed, GREEN x3.
+
+Pruebas de nueva funcionalidad:
+- TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof PASS x2 y en barridos.
+- TestIter5803OwnerUpdateAndDisableAuditRollbackProof PASS x2 y en barridos.
+- TestIter5804TransactionalSourceIdentityRequiresSameStore PASS.
+- TestIter5807ConcurrentSignedOwnerClaimsAcrossSQLiteStores PASS x5 (exactamente 1 campaign + 1 audit con firma compartida).
+- TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof PASS x3 y en barridos.
+- Regresiones historicas owner HTTP (firma, CAS, claves durable, propiedad, disabled token), admin, Faucet y SQLite focal PASS.
+
+Barrido final REAL `run_validate5811.sh`:
+  HTTP: go test -p 2 -v ./cmd/scavium-faucet/internal/httpapi -run 'TestIter580|TestIter579|TestOwnerCampaign(...)' -count=2 -> PASS.
+  Admin: go test -p 2 -v ./cmd/scavium-faucet/internal/admin -run 'TestIter579|TestOwnerCampaign|TestCampaignOwner' -count=2 -> PASS.
+  Faucet: go test -p 2 -v ./cmd/scavium-faucet/internal/faucet -run 'TestIter579|TestWalletOwner|TestPersistent.*Wallet' -count=2 -> PASS.
+  SQLite: go test -p 2 -v ./cmd/scavium-faucet/internal/store/sqlite -run 'TestOwnerCampaign(...)' -count=2 -> PASS.
+  Total obtenido de lineas --- PASS: 158 ejecuciones principales + 102 subpruebas = 260 PASS, 0 FAIL. 79 tests principales y 51 subpruebas distintas repetidas x2.
+  go vet -tests=false en ocho paquetes productivos (faucet,admin,httpapi,store/sqlite,config,domain,iputil,revocationauthority) PASS, en tres grupos.
+  go build -p 2 ./cmd/scavium-faucet/... PASS.
+  Log bruto: /mnt/data/impl26-5801-work/logs/validate5811.log.
+
+DIFERIDAS POR ACUERDO: SQLite integral concluyente, `go test -race` general y E2E prolongados. NO ejecutadas.
+NO EJECUTADAS por limitacion externa: E2E Flutter completo, RPC EVM externo/finality/reorg, topologia proxy/firewall desplegada.
+NO validar como integral o race lo que solo paso focal.
+Falla TestCampaign1178VerifiedActivationClaimAndRevocation PREEXISTENTE en base 5705; no ejecutada aqui, no alterar politicas.

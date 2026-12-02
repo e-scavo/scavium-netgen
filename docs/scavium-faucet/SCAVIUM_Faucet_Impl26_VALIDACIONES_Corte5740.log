@@ -1,0 +1,18 @@
+SCAVIUM Faucet Impl26 Corte5740 - VALIDACIONES REALES
+Base aplicada 5580, corte anterior 5720; acumulativo final 5581-5740.
+Go1.23.2 linux/amd64 offline. GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOMODCACHE=/mnt/data/impl26-5684-work/cache GOCACHE=/mnt/data/impl26-5684-work/gobuild
+
+RED reales: TestIter5721LegacyCatalogWritersRejectStalePayout (2 subpruebas FAIL; red5721.log); TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence (2 subpruebas FAIL; red5731.log).
+GREEN reales: TestIter5721 -count=3 PASS, TestIter5721/5723 -count=3 PASS, TestIter5721/5723/5726 -count=4 PASS; TestIter5731/5714 -count=4 PASS, TestIter5731/5733/5714 -count=5 PASS, TestIter5731/5733/5735/5714 -count=4 PASS.
+
+Regresiones encontradas Y corregidas (no se declaran PASS antes de correccion):
+- Primera validacion legacy catalog cambio respuesta budget-exceeded y disabled error: cross5725.log FAIL; corregido ordering, cross5725b.log PASS.
+- Primer bound temporal de cuota demasiado estricto hizo FAIL x2 en Faucet TestIter5712 de status posterior a Allow, por unos milisegundos de diferencia (`faucet5734.json`); corregido con tolerancia maxima de 1 segundo, luego PASS `faucet5736.json`.
+
+Regresion final focal ejecutada (NO suite integral):
+- sqlite5736.json: 36 ejecuciones principales PASS, 18 subpruebas PASS, 0 FAIL, 27 identidades de prueba contando subtests.
+- faucet5736.json: 30 ejecuciones principales PASS, 8 subpruebas PASS, 0 FAIL, 19 identidades de prueba contando subtests.
+- http5736.json: 26 ejecuciones principales PASS, 27 subpruebas PASS, 0 FAIL, 53 identidades de prueba contando subtests.
+Total 92 ejecuciones principales y 53 subpruebas PASS; incluye repeticiones -count=2 en SQLite y Faucet. `go vet -tests=false` 8 paquetes productivos PASS (vet5737.log); `go build ./cmd/scavium-faucet/...` PASS (build5737.log).
+
+Diferidas por acuerdo: SQLite integral concluyente, race general y E2E prolongados. No ejecutadas por entorno externo: proxy/firewall desplegados, Flutter Wallet final, RPC EVM/reorg/finality reales. Falla Campaign1178 preexistente en base 5705, no corrida en este barrido, no validada. Sin modificaciones en go.mod/go.sum ni migraciones SQLite en este corte.

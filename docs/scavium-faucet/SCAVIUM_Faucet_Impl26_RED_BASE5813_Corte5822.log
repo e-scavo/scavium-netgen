@@ -1,0 +1,21 @@
+=== RUN   TestCampaign1175AuthorizedCrossHandleActivationAndRevocation
+    campaign_authorized_lifecycle_iter1175_test.go:51: token disable authority conflict
+--- FAIL: TestCampaign1175AuthorizedCrossHandleActivationAndRevocation (0.04s)
+=== RUN   TestCampaign1178VerifiedActivationClaimAndRevocation
+    campaign_claim_lifecycle_iter1178_test.go:40: verified campaign claim: {ID: Address:0x0000000000000000000000000000000000000000 TokenID: TokenSymbol: TokenType: TokenAddress:0x0000000000000000000000000000000000000000 TokenDecimals:0 AmountWei:<nil> Status: Transaction:<nil> Reason: RetryCount:0 NextAttemptAt:<nil> CampaignID: InvitationCode: CreatedAt:0001-01-01 00:00:00 +0000 UTC UpdatedAt:0001-01-01 00:00:00 +0000 UTC} reason="invalid_token" err=<nil>
+--- FAIL: TestCampaign1178VerifiedActivationClaimAndRevocation (0.01s)
+=== RUN   TestCampaign1183AuthorizedClaimSignedJournalReconciliation
+    campaign_journal_e2e_iter1183_test.go:71: token disable authority conflict
+--- FAIL: TestCampaign1183AuthorizedClaimSignedJournalReconciliation (0.01s)
+=== RUN   TestCampaign1184AuthorizedClaimRequiresConfirmationDepth
+    campaign_journal_e2e_iter1184_test.go:66: verified campaign claim: {ID: Address:0x0000000000000000000000000000000000000000 TokenID: TokenSymbol: TokenType: TokenAddress:0x0000000000000000000000000000000000000000 TokenDecimals:0 AmountWei:<nil> Status: Transaction:<nil> Reason: RetryCount:0 NextAttemptAt:<nil> CampaignID: InvitationCode: CreatedAt:0001-01-01 00:00:00 +0000 UTC UpdatedAt:0001-01-01 00:00:00 +0000 UTC} reason="invalid_token" err=<nil>
+--- FAIL: TestCampaign1184AuthorizedClaimRequiresConfirmationDepth (0.01s)
+=== RUN   TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess
+    campaign_journal_process_iter1186_test.go:170: token disable authority conflict
+--- FAIL: TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess (0.01s)
+=== RUN   TestCampaign1187PendingProcessThenConfirmedProcess
+    campaign_journal_process_iter1186_test.go:266: token disable authority conflict
+--- FAIL: TestCampaign1187PendingProcessThenConfirmedProcess (0.01s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.082s
+FAIL

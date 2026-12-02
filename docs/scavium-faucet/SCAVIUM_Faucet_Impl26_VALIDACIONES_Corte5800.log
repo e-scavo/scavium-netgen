@@ -1,0 +1,33 @@
+SCAVIUM Faucet - Implementacion 26 - Validaciones de corte 5800
+Ultima base APLICADA 5580, anterior GENERADO 5790 no aplicado, actual GENERADO 5800 no aplicado.
+Go 1.23.2 linux/amd64, GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOMODCACHE=/mnt/data/impl26-5791-work/deps.
+
+RED observados antes de corregir:
+* TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof: FAIL en create sin token, update/disable faltantes y duplicate: proof.calls paso de 0 a 1/2/3/4.
+* TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof: FAIL en missing token con proof.calls=1.
+* TestIter5794StaleUnkeyedCASDoesNotBurnOwnerWalletProof: FAIL; stale CAS devolvio 409 pero challenge persistido ya estaba consumido.
+
+Regresiones encontradas en revision inicial y corregidas:
+* TestOwnerCampaign3936DisableIdentityDoesNotConsumeProof: primera edicion de preflight de negocio sin verificacion de firma previa adelantaba un 400, pese a prueba invalida. Se corrigio con CheckWalletProof no consumidor y fallback de autenticacion.
+* TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof: primera edicion modificaba respuesta de reuse de challenge; CheckWalletProof previo restaura 401 para proof consumido.
+* TestOwnerCampaign3970DisabledTokenCannotDisableCampaign: primera edicion de preflight impedia disable por propietario actual cuando token fuente estaba inactivo; corregida excepcion reductora de riesgo, writer sigue autorizando.
+
+GREEN/focal realmente ejecutados:
+* go test ./cmd/scavium-faucet/internal/httpapi -run 'TestIter579[12]' -count=2 PASS.
+* go test ./cmd/scavium-faucet/internal/httpapi -run 'TestIter579[123]|TestOwnerCampaign5504|TestOwnerCampaign3970|TestOwnerCampaign3936' -count=2 PASS.
+* go test ./cmd/scavium-faucet/internal/httpapi -run 'TestIter5794' -count=4 PASS; version correcta RFC3339 con offset +02.
+* go test ./cmd/scavium-faucet/internal/faucet -run 'TestIter5795|TestPersistentOwnerWalletProofConsumesOnceIter51' -count=3 PASS.
+* Matriz final con -json -count=2 (los conteos son de ejecuciones, no de pruebas unicas):
+  HTTP: go test -p 2 ./cmd/scavium-faucet/internal/httpapi -run 'Test.*OwnerCampaign|TestIter579' -count=2 -> 84 principales + 152 subpruebas PASS; 0 FAIL.
+  ADMIN: go test -p 2 ./cmd/scavium-faucet/internal/admin -run 'Test.*OwnerCampaign|TestOwner|TestIter5786|TestIter579' -count=2 -> 60 principales + 28 subpruebas PASS; 0 FAIL.
+  FAUCET: go test -p 2 ./cmd/scavium-faucet/internal/faucet -run 'Test.*WalletProof|Test.*WalletChallenge|TestIter579|TestPersistentOwnerWalletProof' -count=2 -> 28 principales + 28 subpruebas PASS; 0 FAIL.
+  SQLITE: go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run 'Test.*OwnerCampaign|Test.*WalletChallenge|TestIter579' -count=2 -> 162 principales + 90 subpruebas PASS; 0 FAIL.
+  TOTAL 334 principales + 298 subpruebas PASS.
+* go vet -p 2 -tests=false ./cmd/scavium-faucet/internal/admin ./cmd/scavium-faucet/internal/faucet ./cmd/scavium-faucet/internal/httpapi ./cmd/scavium-faucet/internal/config -> PASS.
+* go vet -p 2 -tests=false ./cmd/scavium-faucet/internal/domain ./cmd/scavium-faucet/internal/iputil ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/internal/revocationauthority -> PASS.
+* go build -p 2 ./cmd/scavium-faucet/... -> PASS.
+
+Diferidas por acuerdo (NO ejecutadas): SQLite integral concluyente, race general, E2E prolongados. EVM externo y Flutter real no disponibles para aceptacion.
+Falla historica Campaign1178 preexistente en base 5705: no ejecutada aqui ni corregida alterando revocacion.
+Limite funcional: CheckWalletProof/read-only business preflight no crea una transaccion con owner mutation; la prueba puede gastarse ante una carrera o fallo posterior al consumo definitivo.
+Sin cambios en go.mod/go.sum ni migraciones SQLite. Se preserva migration 069 pendiente en acumulativo.

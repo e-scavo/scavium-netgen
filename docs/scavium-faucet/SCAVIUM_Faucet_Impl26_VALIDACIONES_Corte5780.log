@@ -1,0 +1,1004 @@
+SCAVIUM Faucet Impl26 - VALIDACIONES Corte5780 - Go 1.23.2 linux/amd64 offline
+Base APLICADA 5580, ZIP acumulativo 5581-5780. GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local.
+RED = defectos reales reproducidos antes de implementar. GREEN = pruebas pasadas despues de corregir.
+RED5769 primera prueba de lectores fallaba (Get/Consume); despues se mejoro escenario para exponer tambien writers sin permitir falsos GREEN por prueba consumida.
+RED5771 errores reales parser RAW. RED5776 ID ilegible persiste. Todos GREEN despues de correccion.
+FINAL: 112 ejecuciones principales + 104 subpruebas PASS; cero FAIL. Repeticiones -count=2. 3 paquetes SQLite/Faucet/HTTP.
+FINAL: go vet -tests=false PASS ocho paquetes productivos en dos lotes; go build -p 2 ./cmd/scavium-faucet/... PASS.
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, race general, E2E prolongados.
+NO EJECUTADOS POR ENTORNO EXTERNO: EVM finality/reorg, Flutter Wallet final, infraestructura desplegada.
+Campaign1178 fallo preexistente reproducido en base 5705, no ejecutado en esta seleccion; no se modifico revocacion.
+
+===== red5769.log =====
+--- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters (0.09s)
+    --- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/address (0.07s)
+        wallet_storage_types_iter5769_test.go:30: Get accepted address BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:31: Consume accepted address BLOB: <nil>
+    --- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/nonce (0.00s)
+        wallet_storage_types_iter5769_test.go:30: Get accepted nonce BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:31: Consume accepted nonce BLOB: <nil>
+    --- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/message (0.00s)
+        wallet_storage_types_iter5769_test.go:30: Get accepted message BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:31: Consume accepted message BLOB: <nil>
+    --- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/created_at (0.00s)
+        wallet_storage_types_iter5769_test.go:30: Get accepted created_at BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:31: Consume accepted created_at BLOB: <nil>
+    --- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/expires_at (0.00s)
+        wallet_storage_types_iter5769_test.go:30: Get accepted expires_at BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:31: Consume accepted expires_at BLOB: <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.103s
+FAIL
+
+
+===== red5769b.log =====
+--- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters (0.10s)
+    --- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/address (0.07s)
+        wallet_storage_types_iter5769_test.go:30: Get accepted address BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:42: Consume accepted address BLOB: <nil>
+    --- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/nonce (0.01s)
+        wallet_storage_types_iter5769_test.go:30: Get accepted nonce BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:35: Claim accepted nonce BLOB: reason="" err=<nil>
+        wallet_storage_types_iter5769_test.go:41: Registration accepted nonce BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:42: Consume accepted nonce BLOB: <nil>
+    --- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/message (0.01s)
+        wallet_storage_types_iter5769_test.go:30: Get accepted message BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:35: Claim accepted message BLOB: reason="" err=<nil>
+        wallet_storage_types_iter5769_test.go:41: Registration accepted message BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:42: Consume accepted message BLOB: <nil>
+    --- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/created_at (0.01s)
+        wallet_storage_types_iter5769_test.go:30: Get accepted created_at BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:35: Claim accepted created_at BLOB: reason="" err=<nil>
+        wallet_storage_types_iter5769_test.go:41: Registration accepted created_at BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:42: Consume accepted created_at BLOB: <nil>
+    --- FAIL: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/expires_at (0.00s)
+        wallet_storage_types_iter5769_test.go:30: Get accepted expires_at BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:35: Claim accepted expires_at BLOB: reason="" err=<nil>
+        wallet_storage_types_iter5769_test.go:41: Registration accepted expires_at BLOB: <nil>
+        wallet_storage_types_iter5769_test.go:42: Consume accepted expires_at BLOB: <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.117s
+FAIL
+
+
+===== green5770.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.120s
+
+
+===== red5771.log =====
+--- FAIL: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection (0.08s)
+    --- FAIL: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/created_at (0.07s)
+        wallet_malformed_dates_iter5771_test.go:26: Get returned parsing time "not-a-date" as "2006-01-02T15:04:05.999999999Z07:00": cannot parse "not-a-date" as "2006" instead of invalid challenge
+        wallet_malformed_dates_iter5771_test.go:27: Consume returned parsing time "not-a-date" as "2006-01-02T15:04:05.999999999Z07:00": cannot parse "not-a-date" as "2006" instead of invalid challenge
+    --- FAIL: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/expires_at (0.00s)
+        wallet_malformed_dates_iter5771_test.go:26: Get returned parsing time "not-a-date" as "2006-01-02T15:04:05.999999999Z07:00": cannot parse "not-a-date" as "2006" instead of invalid challenge
+        wallet_malformed_dates_iter5771_test.go:27: Consume returned parsing time "not-a-date" as "2006-01-02T15:04:05.999999999Z07:00": cannot parse "not-a-date" as "2006" instead of invalid challenge
+    --- FAIL: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/consumed_at (0.00s)
+        wallet_malformed_dates_iter5771_test.go:26: Get returned parsing time "not-a-date" as "2006-01-02T15:04:05.999999999Z07:00": cannot parse "not-a-date" as "2006" instead of invalid challenge
+        wallet_malformed_dates_iter5771_test.go:27: Consume returned parsing time "not-a-date" as "2006-01-02T15:04:05.999999999Z07:00": cannot parse "not-a-date" as "2006" instead of invalid challenge
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.087s
+FAIL
+
+
+===== green5772.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.638s
+
+
+===== green5773.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.335s
+
+
+===== validation5774.log =====
+PACKAGE store/sqlite regex=TestIter5769|TestIter5771|TestIter5773|TestIter574[56]|TestIter5751|TestIter57[23]|TestIter102[1256]|TestWalletChallenge|TestIter1813
+=== RUN   TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay
+--- PASS: TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay (0.08s)
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout/campaign
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout/daily
+--- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout (0.01s)
+    --- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout/campaign (0.01s)
+    --- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout/daily (0.01s)
+=== RUN   TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey
+--- PASS: TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey (0.01s)
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created
+--- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence (0.01s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated (0.00s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created (0.00s)
+=== RUN   TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence
+--- PASS: TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence (0.00s)
+=== RUN   TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew
+--- PASS: TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew (0.01s)
+=== RUN   TestWalletChallengesPersistExpireAndReplay
+--- PASS: TestWalletChallengesPersistExpireAndReplay (0.01s)
+=== RUN   TestWalletChallenge4560CanonicalReadConsume
+--- PASS: TestWalletChallenge4560CanonicalReadConsume (0.01s)
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed
+--- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites (0.01s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed (0.00s)
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/create
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/read
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume
+--- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations (0.01s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/create (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/read (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume (0.00s)
+=== RUN   TestWalletChallenge1813OffsetExpiryAtomicSingleUse
+--- PASS: TestWalletChallenge1813OffsetExpiryAtomicSingleUse (0.00s)
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times
+--- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows (0.01s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times (0.00s)
+=== RUN   TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim
+--- PASS: TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim (0.00s)
+=== RUN   TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration
+--- PASS: TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration (0.00s)
+=== RUN   TestIter5751CrossHandleLowercaseWalletProofSingleUse
+--- PASS: TestIter5751CrossHandleLowercaseWalletProofSingleUse (0.12s)
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/created_at
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/expires_at
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/consumed_at
+--- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection (0.01s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/created_at (0.00s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/expires_at (0.00s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/consumed_at (0.00s)
+=== RUN   TestIter5773WalletStorageRejectionThenRepairPreservesAtomicReplay
+--- PASS: TestIter5773WalletStorageRejectionThenRepairPreservesAtomicReplay (0.00s)
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/address
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/nonce
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/message
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/created_at
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/expires_at
+--- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters (0.02s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/address (0.00s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/nonce (0.00s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/message (0.00s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/created_at (0.00s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/expires_at (0.00s)
+=== RUN   TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay
+--- PASS: TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay (0.01s)
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout/campaign
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout/daily
+--- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout (0.01s)
+    --- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout/campaign (0.01s)
+    --- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout/daily (0.01s)
+=== RUN   TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey
+--- PASS: TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey (0.01s)
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created
+--- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence (0.01s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated (0.01s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created (0.00s)
+=== RUN   TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence
+--- PASS: TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence (0.00s)
+=== RUN   TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew
+--- PASS: TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew (0.00s)
+=== RUN   TestWalletChallengesPersistExpireAndReplay
+--- PASS: TestWalletChallengesPersistExpireAndReplay (0.00s)
+=== RUN   TestWalletChallenge4560CanonicalReadConsume
+--- PASS: TestWalletChallenge4560CanonicalReadConsume (0.00s)
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed
+--- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed (0.00s)
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/create
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/read
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume
+--- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/create (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/read (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume (0.00s)
+=== RUN   TestWalletChallenge1813OffsetExpiryAtomicSingleUse
+--- PASS: TestWalletChallenge1813OffsetExpiryAtomicSingleUse (0.00s)
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times
+--- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times (0.00s)
+=== RUN   TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim
+--- PASS: TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim (0.00s)
+=== RUN   TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration
+--- PASS: TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration (0.00s)
+=== RUN   TestIter5751CrossHandleLowercaseWalletProofSingleUse
+--- PASS: TestIter5751CrossHandleLowercaseWalletProofSingleUse (0.15s)
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/created_at
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/expires_at
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/consumed_at
+--- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection (0.02s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/created_at (0.01s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/expires_at (0.01s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/consumed_at (0.01s)
+=== RUN   TestIter5773WalletStorageRejectionThenRepairPreservesAtomicReplay
+--- PASS: TestIter5773WalletStorageRejectionThenRepairPreservesAtomicReplay (0.03s)
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/address
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/nonce
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/message
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/created_at
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/expires_at
+--- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters (0.03s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/address (0.00s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/nonce (0.00s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/message (0.01s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/created_at (0.01s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/expires_at (0.01s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.812s
+PACKAGE_PASS store/sqlite
+PACKAGE faucet regex=TestIter575[6789]|TestIter576[01]|TestIter5687|TestIter5616|TestIter5699|TestIter571[235]|TestInMemoryWallet
+=== RUN   TestIter5756GenericBudgetAdapterCannotBypassDynamicCatalogFence
+--- PASS: TestIter5756GenericBudgetAdapterCannotBypassDynamicCatalogFence (0.07s)
+=== RUN   TestIter5757GenericBudgetAdapterStillSupportsStaticTokens
+--- PASS: TestIter5757GenericBudgetAdapterStillSupportsStaticTokens (0.05s)
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/memory
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/sqlite
+--- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised (0.06s)
+    --- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/memory (0.00s)
+    --- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/sqlite (0.06s)
+=== RUN   TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof
+--- PASS: TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof (0.00s)
+=== RUN   TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit
+--- PASS: TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit (0.06s)
+=== RUN   TestInMemoryWalletChallengeAllowsOptionalSignature
+--- PASS: TestInMemoryWalletChallengeAllowsOptionalSignature (0.00s)
+=== RUN   TestInMemoryWalletProofIsOptionalForLegacyClaim
+--- PASS: TestInMemoryWalletProofIsOptionalForLegacyClaim (0.00s)
+=== RUN   TestIter5687InMemoryChallengeExpirationReclaimsState
+--- PASS: TestIter5687InMemoryChallengeExpirationReclaimsState (0.00s)
+=== RUN   TestIter5760MemoryClaimCommitRechecksChallengeIssueTime
+--- PASS: TestIter5760MemoryClaimCommitRechecksChallengeIssueTime (0.00s)
+=== RUN   TestIter5761MemoryRegistrationCommitRechecksChallengeIssueTime
+--- PASS: TestIter5761MemoryRegistrationCommitRechecksChallengeIssueTime (0.00s)
+=== RUN   TestIter5758MemoryWalletChallengeCannotBeConsumedBeforeIssueTime
+--- PASS: TestIter5758MemoryWalletChallengeCannotBeConsumedBeforeIssueTime (0.00s)
+=== RUN   TestIter5759MemoryWalletChallengeRejectsInvalidChronology
+--- PASS: TestIter5759MemoryWalletChallengeRejectsInvalidChronology (0.00s)
+=== RUN   TestIter5756GenericBudgetAdapterCannotBypassDynamicCatalogFence
+--- PASS: TestIter5756GenericBudgetAdapterCannotBypassDynamicCatalogFence (0.07s)
+=== RUN   TestIter5757GenericBudgetAdapterStillSupportsStaticTokens
+--- PASS: TestIter5757GenericBudgetAdapterStillSupportsStaticTokens (0.06s)
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/memory
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/sqlite
+--- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised (0.08s)
+    --- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/memory (0.00s)
+    --- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/sqlite (0.08s)
+=== RUN   TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof
+--- PASS: TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof (0.00s)
+=== RUN   TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit
+--- PASS: TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit (0.05s)
+=== RUN   TestInMemoryWalletChallengeAllowsOptionalSignature
+--- PASS: TestInMemoryWalletChallengeAllowsOptionalSignature (0.00s)
+=== RUN   TestInMemoryWalletProofIsOptionalForLegacyClaim
+--- PASS: TestInMemoryWalletProofIsOptionalForLegacyClaim (0.00s)
+=== RUN   TestIter5687InMemoryChallengeExpirationReclaimsState
+--- PASS: TestIter5687InMemoryChallengeExpirationReclaimsState (0.00s)
+=== RUN   TestIter5760MemoryClaimCommitRechecksChallengeIssueTime
+--- PASS: TestIter5760MemoryClaimCommitRechecksChallengeIssueTime (0.00s)
+=== RUN   TestIter5761MemoryRegistrationCommitRechecksChallengeIssueTime
+--- PASS: TestIter5761MemoryRegistrationCommitRechecksChallengeIssueTime (0.00s)
+=== RUN   TestIter5758MemoryWalletChallengeCannotBeConsumedBeforeIssueTime
+--- PASS: TestIter5758MemoryWalletChallengeCannotBeConsumedBeforeIssueTime (0.00s)
+=== RUN   TestIter5759MemoryWalletChallengeRejectsInvalidChronology
+--- PASS: TestIter5759MemoryWalletChallengeRejectsInvalidChronology (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.531s
+PACKAGE_PASS faucet
+PACKAGE httpapi regex=TestWallet|TestIter571[235]|TestIter5697|TestIter574
+=== RUN   TestWalletOwnerCampaignDispatchPath1623
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/empty-id
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/empty-leading
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/double-trailing
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/unknown-action
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/update-wrong-verb
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/disable-wrong-verb
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/disable-trailing
+--- PASS: TestWalletOwnerCampaignDispatchPath1623 (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/empty-id (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/empty-leading (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/double-trailing (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/unknown-action (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/update-wrong-verb (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/disable-wrong-verb (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/disable-trailing (0.00s)
+=== RUN   TestWalletOwnerCampaignDispatchCapability1624
+--- PASS: TestWalletOwnerCampaignDispatchCapability1624 (0.00s)
+=== RUN   TestWalletStatusAlias
+--- PASS: TestWalletStatusAlias (0.00s)
+=== RUN   TestWalletConfigAlias
+--- PASS: TestWalletConfigAlias (0.00s)
+=== RUN   TestWalletTokensAlias
+--- PASS: TestWalletTokensAlias (0.00s)
+=== RUN   TestWalletEligibilityAlias
+--- PASS: TestWalletEligibilityAlias (0.00s)
+=== RUN   TestWalletChallengeEndpoint
+--- PASS: TestWalletChallengeEndpoint (0.00s)
+=== RUN   TestWalletOriginPolicy
+--- PASS: TestWalletOriginPolicy (0.00s)
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess/challenge
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess/registration
+--- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess (0.00s)
+    --- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess/challenge (0.00s)
+    --- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess/registration (0.00s)
+=== RUN   TestWalletChallenge5493SQLiteOutageRecoveryAndSignedRegistration
+--- PASS: TestWalletChallenge5493SQLiteOutageRecoveryAndSignedRegistration (0.16s)
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/database-unavailable
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/canceled
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/deadline
+--- PASS: TestWalletChallenge5492BackendFailureIsRetryable503 (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/database-unavailable (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/canceled (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/deadline (0.00s)
+=== RUN   TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit
+--- PASS: TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit (0.14s)
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility
+--- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen (0.13s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status (0.00s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility (0.00s)
+=== RUN   TestWalletRegistration5495PendingConflictPreservesChallenge
+--- PASS: TestWalletRegistration5495PendingConflictPreservesChallenge (0.14s)
+=== RUN   TestWalletRegistration5559ApprovedTokenConflictDoesNotConsumeProof
+--- PASS: TestWalletRegistration5559ApprovedTokenConflictDoesNotConsumeProof (0.00s)
+=== RUN   TestWalletRegistration5555DuplicateDoesNotBurnWalletProof
+--- PASS: TestWalletRegistration5555DuplicateDoesNotBurnWalletProof (0.00s)
+=== RUN   TestWalletRegistration5560ConcurrentDuplicatesKeepRejectedProof
+--- PASS: TestWalletRegistration5560ConcurrentDuplicatesKeepRejectedProof (0.00s)
+=== RUN   TestWalletRegistrationHTTP1603
+--- PASS: TestWalletRegistrationHTTP1603 (0.00s)
+=== RUN   TestWalletRegistrationHTTPGuards1604
+=== RUN   TestWalletRegistrationHTTPGuards1604/method
+=== RUN   TestWalletRegistrationHTTPGuards1604/origin
+=== RUN   TestWalletRegistrationHTTPGuards1604/content-type
+--- PASS: TestWalletRegistrationHTTPGuards1604 (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/method (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/origin (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/content-type (0.00s)
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/canceled
+--- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/canceled (0.00s)
+=== RUN   TestWalletRegistration5564HTTPPendingConflictAndSignedRecovery
+--- PASS: TestWalletRegistration5564HTTPPendingConflictAndSignedRecovery (0.00s)
+=== RUN   TestWalletRegistration5561ExplicitSinkNotReplacedByHandler
+--- PASS: TestWalletRegistration5561ExplicitSinkNotReplacedByHandler (0.00s)
+=== RUN   TestWalletRegistration5488SQLiteOutageAndSignedRetry
+--- PASS: TestWalletRegistration5488SQLiteOutageAndSignedRetry (0.13s)
+=== RUN   TestWallet5534RejectUnsignableZeroAddressBeforeAdapter
+--- PASS: TestWallet5534RejectUnsignableZeroAddressBeforeAdapter (0.00s)
+=== RUN   TestWallet5535ZeroAddressCannotCreateSQLiteChallenge
+--- PASS: TestWallet5535ZeroAddressCannotCreateSQLiteChallenge (0.11s)
+=== RUN   TestWalletOwnerCampaignDispatchPath1623
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/empty-id
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/empty-leading
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/double-trailing
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/unknown-action
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/update-wrong-verb
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/disable-wrong-verb
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/disable-trailing
+--- PASS: TestWalletOwnerCampaignDispatchPath1623 (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/empty-id (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/empty-leading (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/double-trailing (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/unknown-action (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/update-wrong-verb (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/disable-wrong-verb (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/disable-trailing (0.00s)
+=== RUN   TestWalletOwnerCampaignDispatchCapability1624
+--- PASS: TestWalletOwnerCampaignDispatchCapability1624 (0.00s)
+=== RUN   TestWalletStatusAlias
+--- PASS: TestWalletStatusAlias (0.00s)
+=== RUN   TestWalletConfigAlias
+--- PASS: TestWalletConfigAlias (0.00s)
+=== RUN   TestWalletTokensAlias
+--- PASS: TestWalletTokensAlias (0.00s)
+=== RUN   TestWalletEligibilityAlias
+--- PASS: TestWalletEligibilityAlias (0.00s)
+=== RUN   TestWalletChallengeEndpoint
+--- PASS: TestWalletChallengeEndpoint (0.00s)
+=== RUN   TestWalletOriginPolicy
+--- PASS: TestWalletOriginPolicy (0.00s)
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess/challenge
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess/registration
+--- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess (0.00s)
+    --- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess/challenge (0.00s)
+    --- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess/registration (0.00s)
+=== RUN   TestWalletChallenge5493SQLiteOutageRecoveryAndSignedRegistration
+--- PASS: TestWalletChallenge5493SQLiteOutageRecoveryAndSignedRegistration (0.15s)
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/database-unavailable
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/canceled
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/deadline
+--- PASS: TestWalletChallenge5492BackendFailureIsRetryable503 (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/database-unavailable (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/canceled (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/deadline (0.00s)
+=== RUN   TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit
+--- PASS: TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit (0.17s)
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility
+--- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen (0.16s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status (0.00s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility (0.00s)
+=== RUN   TestWalletRegistration5495PendingConflictPreservesChallenge
+--- PASS: TestWalletRegistration5495PendingConflictPreservesChallenge (0.12s)
+=== RUN   TestWalletRegistration5559ApprovedTokenConflictDoesNotConsumeProof
+--- PASS: TestWalletRegistration5559ApprovedTokenConflictDoesNotConsumeProof (0.00s)
+=== RUN   TestWalletRegistration5555DuplicateDoesNotBurnWalletProof
+--- PASS: TestWalletRegistration5555DuplicateDoesNotBurnWalletProof (0.00s)
+=== RUN   TestWalletRegistration5560ConcurrentDuplicatesKeepRejectedProof
+--- PASS: TestWalletRegistration5560ConcurrentDuplicatesKeepRejectedProof (0.00s)
+=== RUN   TestWalletRegistrationHTTP1603
+--- PASS: TestWalletRegistrationHTTP1603 (0.00s)
+=== RUN   TestWalletRegistrationHTTPGuards1604
+=== RUN   TestWalletRegistrationHTTPGuards1604/method
+=== RUN   TestWalletRegistrationHTTPGuards1604/origin
+=== RUN   TestWalletRegistrationHTTPGuards1604/content-type
+--- PASS: TestWalletRegistrationHTTPGuards1604 (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/method (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/origin (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/content-type (0.00s)
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/canceled
+--- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/canceled (0.00s)
+=== RUN   TestWalletRegistration5564HTTPPendingConflictAndSignedRecovery
+--- PASS: TestWalletRegistration5564HTTPPendingConflictAndSignedRecovery (0.00s)
+=== RUN   TestWalletRegistration5561ExplicitSinkNotReplacedByHandler
+--- PASS: TestWalletRegistration5561ExplicitSinkNotReplacedByHandler (0.00s)
+=== RUN   TestWalletRegistration5488SQLiteOutageAndSignedRetry
+--- PASS: TestWalletRegistration5488SQLiteOutageAndSignedRetry (0.13s)
+=== RUN   TestWallet5534RejectUnsignableZeroAddressBeforeAdapter
+--- PASS: TestWallet5534RejectUnsignableZeroAddressBeforeAdapter (0.00s)
+=== RUN   TestWallet5535ZeroAddressCannotCreateSQLiteChallenge
+--- PASS: TestWallet5535ZeroAddressCannotCreateSQLiteChallenge (0.11s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	1.700s
+PACKAGE_PASS httpapi
+
+
+===== vetbuild5775.log =====
+vet group 1
+VET_1_PASS
+vet group 2
+VET_2_PASS
+BUILD_PASS
+
+
+===== red5776.log =====
+--- FAIL: TestIter5776WalletChallengeCreateRejectsUnretrievableWhitespaceID (0.07s)
+    wallet_id_roundtrip_iter5776_test.go:22: unreadable challenge created: <nil>
+    wallet_id_roundtrip_iter5776_test.go:26: invalid ID persisted: count=1 err=<nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.080s
+FAIL
+
+
+===== green5776.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.767s
+
+
+===== validation5777.log =====
+PACKAGE store/sqlite regex=TestIter5769|TestIter5771|TestIter5773|TestIter5776|TestIter574[56]|TestIter5751|TestIter57[23]|TestIter102[1256]|TestWalletChallenge|TestIter1813
+=== RUN   TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay
+--- PASS: TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay (0.07s)
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout/campaign
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout/daily
+--- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout (0.01s)
+    --- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout/campaign (0.01s)
+    --- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout/daily (0.01s)
+=== RUN   TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey
+--- PASS: TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey (0.01s)
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created
+--- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence (0.01s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated (0.00s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created (0.00s)
+=== RUN   TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence
+--- PASS: TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence (0.00s)
+=== RUN   TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew
+--- PASS: TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew (0.00s)
+=== RUN   TestWalletChallengesPersistExpireAndReplay
+--- PASS: TestWalletChallengesPersistExpireAndReplay (0.00s)
+=== RUN   TestWalletChallenge4560CanonicalReadConsume
+--- PASS: TestWalletChallenge4560CanonicalReadConsume (0.01s)
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed
+--- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed (0.00s)
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/create
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/read
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume
+--- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/create (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/read (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume (0.00s)
+=== RUN   TestWalletChallenge1813OffsetExpiryAtomicSingleUse
+--- PASS: TestWalletChallenge1813OffsetExpiryAtomicSingleUse (0.01s)
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times
+--- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows (0.01s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times (0.00s)
+=== RUN   TestIter5776WalletChallengeCreateRejectsUnretrievableWhitespaceID
+--- PASS: TestIter5776WalletChallengeCreateRejectsUnretrievableWhitespaceID (0.00s)
+=== RUN   TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim
+--- PASS: TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim (0.00s)
+=== RUN   TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration
+--- PASS: TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration (0.00s)
+=== RUN   TestIter5751CrossHandleLowercaseWalletProofSingleUse
+--- PASS: TestIter5751CrossHandleLowercaseWalletProofSingleUse (0.11s)
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/created_at
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/expires_at
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/consumed_at
+--- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection (0.04s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/created_at (0.01s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/expires_at (0.02s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/consumed_at (0.01s)
+=== RUN   TestIter5773WalletStorageRejectionThenRepairPreservesAtomicReplay
+--- PASS: TestIter5773WalletStorageRejectionThenRepairPreservesAtomicReplay (0.01s)
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/address
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/nonce
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/message
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/created_at
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/expires_at
+--- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters (0.03s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/address (0.00s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/nonce (0.00s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/message (0.01s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/created_at (0.00s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/expires_at (0.01s)
+=== RUN   TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay
+--- PASS: TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay (0.02s)
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout/campaign
+=== RUN   TestIter5721LegacyCatalogWritersRejectStalePayout/daily
+--- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout (0.01s)
+    --- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout/campaign (0.01s)
+    --- PASS: TestIter5721LegacyCatalogWritersRejectStalePayout/daily (0.01s)
+=== RUN   TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey
+--- PASS: TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey (0.01s)
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created
+--- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence (0.01s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated (0.00s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created (0.00s)
+=== RUN   TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence
+--- PASS: TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence (0.00s)
+=== RUN   TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew
+--- PASS: TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew (0.00s)
+=== RUN   TestWalletChallengesPersistExpireAndReplay
+--- PASS: TestWalletChallengesPersistExpireAndReplay (0.01s)
+=== RUN   TestWalletChallenge4560CanonicalReadConsume
+--- PASS: TestWalletChallenge4560CanonicalReadConsume (0.00s)
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed
+--- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites (0.01s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed (0.00s)
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/create
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/read
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume
+--- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/create (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/read (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume (0.00s)
+=== RUN   TestWalletChallenge1813OffsetExpiryAtomicSingleUse
+--- PASS: TestWalletChallenge1813OffsetExpiryAtomicSingleUse (0.00s)
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times
+--- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows (0.01s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times (0.00s)
+=== RUN   TestIter5776WalletChallengeCreateRejectsUnretrievableWhitespaceID
+--- PASS: TestIter5776WalletChallengeCreateRejectsUnretrievableWhitespaceID (0.00s)
+=== RUN   TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim
+--- PASS: TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim (0.00s)
+=== RUN   TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration
+--- PASS: TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration (0.01s)
+=== RUN   TestIter5751CrossHandleLowercaseWalletProofSingleUse
+--- PASS: TestIter5751CrossHandleLowercaseWalletProofSingleUse (0.13s)
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/created_at
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/expires_at
+=== RUN   TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/consumed_at
+--- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection (0.02s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/created_at (0.01s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/expires_at (0.00s)
+    --- PASS: TestIter5771MalformedWalletChallengeDatesReturnDomainRejection/consumed_at (0.01s)
+=== RUN   TestIter5773WalletStorageRejectionThenRepairPreservesAtomicReplay
+--- PASS: TestIter5773WalletStorageRejectionThenRepairPreservesAtomicReplay (0.01s)
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/address
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/nonce
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/message
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/created_at
+=== RUN   TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/expires_at
+--- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters (0.03s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/address (0.00s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/nonce (0.01s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/message (0.00s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/created_at (0.01s)
+    --- PASS: TestIter5769WalletChallengeRejectsBlobEvidenceAcrossReadersAndWriters/expires_at (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.816s
+PACKAGE_PASS store/sqlite
+PACKAGE faucet regex=TestIter575[6789]|TestIter576[01]|TestIter5687|TestIter5616|TestIter5699|TestIter571[235]|TestInMemoryWallet
+=== RUN   TestIter5756GenericBudgetAdapterCannotBypassDynamicCatalogFence
+--- PASS: TestIter5756GenericBudgetAdapterCannotBypassDynamicCatalogFence (0.05s)
+=== RUN   TestIter5757GenericBudgetAdapterStillSupportsStaticTokens
+--- PASS: TestIter5757GenericBudgetAdapterStillSupportsStaticTokens (0.06s)
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/memory
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/sqlite
+--- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised (0.07s)
+    --- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/memory (0.00s)
+    --- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/sqlite (0.07s)
+=== RUN   TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof
+--- PASS: TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof (0.00s)
+=== RUN   TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit
+--- PASS: TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit (0.09s)
+=== RUN   TestInMemoryWalletChallengeAllowsOptionalSignature
+--- PASS: TestInMemoryWalletChallengeAllowsOptionalSignature (0.00s)
+=== RUN   TestInMemoryWalletProofIsOptionalForLegacyClaim
+--- PASS: TestInMemoryWalletProofIsOptionalForLegacyClaim (0.00s)
+=== RUN   TestIter5687InMemoryChallengeExpirationReclaimsState
+--- PASS: TestIter5687InMemoryChallengeExpirationReclaimsState (0.00s)
+=== RUN   TestIter5760MemoryClaimCommitRechecksChallengeIssueTime
+--- PASS: TestIter5760MemoryClaimCommitRechecksChallengeIssueTime (0.00s)
+=== RUN   TestIter5761MemoryRegistrationCommitRechecksChallengeIssueTime
+--- PASS: TestIter5761MemoryRegistrationCommitRechecksChallengeIssueTime (0.00s)
+=== RUN   TestIter5758MemoryWalletChallengeCannotBeConsumedBeforeIssueTime
+--- PASS: TestIter5758MemoryWalletChallengeCannotBeConsumedBeforeIssueTime (0.00s)
+=== RUN   TestIter5759MemoryWalletChallengeRejectsInvalidChronology
+--- PASS: TestIter5759MemoryWalletChallengeRejectsInvalidChronology (0.00s)
+=== RUN   TestIter5756GenericBudgetAdapterCannotBypassDynamicCatalogFence
+--- PASS: TestIter5756GenericBudgetAdapterCannotBypassDynamicCatalogFence (0.09s)
+=== RUN   TestIter5757GenericBudgetAdapterStillSupportsStaticTokens
+--- PASS: TestIter5757GenericBudgetAdapterStillSupportsStaticTokens (0.12s)
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/memory
+=== RUN   TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/sqlite
+--- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised (0.08s)
+    --- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/memory (0.00s)
+    --- PASS: TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised/sqlite (0.08s)
+=== RUN   TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof
+--- PASS: TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof (0.00s)
+=== RUN   TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit
+--- PASS: TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit (0.06s)
+=== RUN   TestInMemoryWalletChallengeAllowsOptionalSignature
+--- PASS: TestInMemoryWalletChallengeAllowsOptionalSignature (0.00s)
+=== RUN   TestInMemoryWalletProofIsOptionalForLegacyClaim
+--- PASS: TestInMemoryWalletProofIsOptionalForLegacyClaim (0.00s)
+=== RUN   TestIter5687InMemoryChallengeExpirationReclaimsState
+--- PASS: TestIter5687InMemoryChallengeExpirationReclaimsState (0.00s)
+=== RUN   TestIter5760MemoryClaimCommitRechecksChallengeIssueTime
+--- PASS: TestIter5760MemoryClaimCommitRechecksChallengeIssueTime (0.00s)
+=== RUN   TestIter5761MemoryRegistrationCommitRechecksChallengeIssueTime
+--- PASS: TestIter5761MemoryRegistrationCommitRechecksChallengeIssueTime (0.00s)
+=== RUN   TestIter5758MemoryWalletChallengeCannotBeConsumedBeforeIssueTime
+--- PASS: TestIter5758MemoryWalletChallengeCannotBeConsumedBeforeIssueTime (0.00s)
+=== RUN   TestIter5759MemoryWalletChallengeRejectsInvalidChronology
+--- PASS: TestIter5759MemoryWalletChallengeRejectsInvalidChronology (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.666s
+PACKAGE_PASS faucet
+PACKAGE httpapi regex=TestWallet|TestIter571[235]|TestIter5697|TestIter574
+=== RUN   TestWalletOwnerCampaignDispatchPath1623
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/empty-id
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/empty-leading
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/double-trailing
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/unknown-action
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/update-wrong-verb
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/disable-wrong-verb
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/disable-trailing
+--- PASS: TestWalletOwnerCampaignDispatchPath1623 (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/empty-id (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/empty-leading (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/double-trailing (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/unknown-action (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/update-wrong-verb (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/disable-wrong-verb (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/disable-trailing (0.00s)
+=== RUN   TestWalletOwnerCampaignDispatchCapability1624
+--- PASS: TestWalletOwnerCampaignDispatchCapability1624 (0.00s)
+=== RUN   TestWalletStatusAlias
+--- PASS: TestWalletStatusAlias (0.00s)
+=== RUN   TestWalletConfigAlias
+--- PASS: TestWalletConfigAlias (0.00s)
+=== RUN   TestWalletTokensAlias
+--- PASS: TestWalletTokensAlias (0.00s)
+=== RUN   TestWalletEligibilityAlias
+--- PASS: TestWalletEligibilityAlias (0.00s)
+=== RUN   TestWalletChallengeEndpoint
+--- PASS: TestWalletChallengeEndpoint (0.00s)
+=== RUN   TestWalletOriginPolicy
+--- PASS: TestWalletOriginPolicy (0.00s)
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess/challenge
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess/registration
+--- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess (0.00s)
+    --- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess/challenge (0.00s)
+    --- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess/registration (0.00s)
+=== RUN   TestWalletChallenge5493SQLiteOutageRecoveryAndSignedRegistration
+--- PASS: TestWalletChallenge5493SQLiteOutageRecoveryAndSignedRegistration (0.12s)
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/database-unavailable
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/canceled
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/deadline
+--- PASS: TestWalletChallenge5492BackendFailureIsRetryable503 (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/database-unavailable (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/canceled (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/deadline (0.00s)
+=== RUN   TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit
+--- PASS: TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit (0.10s)
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility
+--- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen (0.11s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status (0.00s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility (0.00s)
+=== RUN   TestWalletRegistration5495PendingConflictPreservesChallenge
+--- PASS: TestWalletRegistration5495PendingConflictPreservesChallenge (0.11s)
+=== RUN   TestWalletRegistration5559ApprovedTokenConflictDoesNotConsumeProof
+--- PASS: TestWalletRegistration5559ApprovedTokenConflictDoesNotConsumeProof (0.00s)
+=== RUN   TestWalletRegistration5555DuplicateDoesNotBurnWalletProof
+--- PASS: TestWalletRegistration5555DuplicateDoesNotBurnWalletProof (0.00s)
+=== RUN   TestWalletRegistration5560ConcurrentDuplicatesKeepRejectedProof
+--- PASS: TestWalletRegistration5560ConcurrentDuplicatesKeepRejectedProof (0.00s)
+=== RUN   TestWalletRegistrationHTTP1603
+--- PASS: TestWalletRegistrationHTTP1603 (0.00s)
+=== RUN   TestWalletRegistrationHTTPGuards1604
+=== RUN   TestWalletRegistrationHTTPGuards1604/method
+=== RUN   TestWalletRegistrationHTTPGuards1604/origin
+=== RUN   TestWalletRegistrationHTTPGuards1604/content-type
+--- PASS: TestWalletRegistrationHTTPGuards1604 (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/method (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/origin (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/content-type (0.00s)
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/canceled
+--- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/canceled (0.00s)
+=== RUN   TestWalletRegistration5564HTTPPendingConflictAndSignedRecovery
+--- PASS: TestWalletRegistration5564HTTPPendingConflictAndSignedRecovery (0.00s)
+=== RUN   TestWalletRegistration5561ExplicitSinkNotReplacedByHandler
+--- PASS: TestWalletRegistration5561ExplicitSinkNotReplacedByHandler (0.00s)
+=== RUN   TestWalletRegistration5488SQLiteOutageAndSignedRetry
+--- PASS: TestWalletRegistration5488SQLiteOutageAndSignedRetry (0.18s)
+=== RUN   TestWallet5534RejectUnsignableZeroAddressBeforeAdapter
+--- PASS: TestWallet5534RejectUnsignableZeroAddressBeforeAdapter (0.00s)
+=== RUN   TestWallet5535ZeroAddressCannotCreateSQLiteChallenge
+--- PASS: TestWallet5535ZeroAddressCannotCreateSQLiteChallenge (0.12s)
+=== RUN   TestWalletOwnerCampaignDispatchPath1623
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/empty-id
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/empty-leading
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/double-trailing
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/unknown-action
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/update-wrong-verb
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/disable-wrong-verb
+=== RUN   TestWalletOwnerCampaignDispatchPath1623/disable-trailing
+--- PASS: TestWalletOwnerCampaignDispatchPath1623 (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/empty-id (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/empty-leading (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/double-trailing (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/unknown-action (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/update-wrong-verb (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/disable-wrong-verb (0.00s)
+    --- PASS: TestWalletOwnerCampaignDispatchPath1623/disable-trailing (0.00s)
+=== RUN   TestWalletOwnerCampaignDispatchCapability1624
+--- PASS: TestWalletOwnerCampaignDispatchCapability1624 (0.00s)
+=== RUN   TestWalletStatusAlias
+--- PASS: TestWalletStatusAlias (0.00s)
+=== RUN   TestWalletConfigAlias
+--- PASS: TestWalletConfigAlias (0.00s)
+=== RUN   TestWalletTokensAlias
+--- PASS: TestWalletTokensAlias (0.00s)
+=== RUN   TestWalletEligibilityAlias
+--- PASS: TestWalletEligibilityAlias (0.00s)
+=== RUN   TestWalletChallengeEndpoint
+--- PASS: TestWalletChallengeEndpoint (0.00s)
+=== RUN   TestWalletOriginPolicy
+--- PASS: TestWalletOriginPolicy (0.00s)
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess/challenge
+=== RUN   TestWallet5494CanceledTransportCannotAdvertiseSuccess/registration
+--- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess (0.00s)
+    --- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess/challenge (0.00s)
+    --- PASS: TestWallet5494CanceledTransportCannotAdvertiseSuccess/registration (0.00s)
+=== RUN   TestWalletChallenge5493SQLiteOutageRecoveryAndSignedRegistration
+--- PASS: TestWalletChallenge5493SQLiteOutageRecoveryAndSignedRegistration (0.14s)
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/database-unavailable
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/canceled
+=== RUN   TestWalletChallenge5492BackendFailureIsRetryable503/deadline
+--- PASS: TestWalletChallenge5492BackendFailureIsRetryable503 (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/database-unavailable (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/canceled (0.00s)
+    --- PASS: TestWalletChallenge5492BackendFailureIsRetryable503/deadline (0.00s)
+=== RUN   TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit
+--- PASS: TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit (0.11s)
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility
+--- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen (0.11s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status (0.00s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility (0.00s)
+=== RUN   TestWalletRegistration5495PendingConflictPreservesChallenge
+--- PASS: TestWalletRegistration5495PendingConflictPreservesChallenge (0.14s)
+=== RUN   TestWalletRegistration5559ApprovedTokenConflictDoesNotConsumeProof
+--- PASS: TestWalletRegistration5559ApprovedTokenConflictDoesNotConsumeProof (0.00s)
+=== RUN   TestWalletRegistration5555DuplicateDoesNotBurnWalletProof
+--- PASS: TestWalletRegistration5555DuplicateDoesNotBurnWalletProof (0.00s)
+=== RUN   TestWalletRegistration5560ConcurrentDuplicatesKeepRejectedProof
+--- PASS: TestWalletRegistration5560ConcurrentDuplicatesKeepRejectedProof (0.00s)
+=== RUN   TestWalletRegistrationHTTP1603
+--- PASS: TestWalletRegistrationHTTP1603 (0.00s)
+=== RUN   TestWalletRegistrationHTTPGuards1604
+=== RUN   TestWalletRegistrationHTTPGuards1604/method
+=== RUN   TestWalletRegistrationHTTPGuards1604/origin
+=== RUN   TestWalletRegistrationHTTPGuards1604/content-type
+--- PASS: TestWalletRegistrationHTTPGuards1604 (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/method (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/origin (0.00s)
+    --- PASS: TestWalletRegistrationHTTPGuards1604/content-type (0.00s)
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/canceled
+--- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/canceled (0.00s)
+=== RUN   TestWalletRegistration5564HTTPPendingConflictAndSignedRecovery
+--- PASS: TestWalletRegistration5564HTTPPendingConflictAndSignedRecovery (0.00s)
+=== RUN   TestWalletRegistration5561ExplicitSinkNotReplacedByHandler
+--- PASS: TestWalletRegistration5561ExplicitSinkNotReplacedByHandler (0.00s)
+=== RUN   TestWalletRegistration5488SQLiteOutageAndSignedRetry
+--- PASS: TestWalletRegistration5488SQLiteOutageAndSignedRetry (0.16s)
+=== RUN   TestWallet5534RejectUnsignableZeroAddressBeforeAdapter
+--- PASS: TestWallet5534RejectUnsignableZeroAddressBeforeAdapter (0.00s)
+=== RUN   TestWallet5535ZeroAddressCannotCreateSQLiteChallenge
+--- PASS: TestWallet5535ZeroAddressCannotCreateSQLiteChallenge (0.12s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	1.573s
+PACKAGE_PASS httpapi
+VET_PART1_PASS
+VET_PART2_PASS
+BUILD_PASS
+

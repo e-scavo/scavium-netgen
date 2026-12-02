@@ -1,0 +1,5 @@
+--- FAIL: TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof (0.10s)
+    owner_campaign_atomic_iter5801_test.go:72: audit failure burned signed proof: wallet challenge invalid
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.104s
+FAIL

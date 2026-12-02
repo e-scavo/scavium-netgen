@@ -1,0 +1,43 @@
+SCAVIUM Faucet Impl26 - VALIDACIONES Corte5591
+Fecha 2026-12-02; base aplicada 5580; nuevo diferencial 5581-5591
+Go 1.23.2 linux/amd64, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local, cache offline ZIP v2
+
+RED observados antes de corregir:
+* TestIter5581InMemoryEligibilityChecksNextPayout: presupuesto 41, importe 42 -> elegible erroneamente.
+* TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart: restante 38, importe 42 -> elegible erroneamente.
+* TestIter5583SQLiteRuntimePolicyAmountAwareEligibility: cap override 41, importe 42 -> elegible erroneamente.
+* TestIter5584InMemoryTokenScopedPayoutEligibility: token native 41/42 -> elegible erroneamente.
+* TestIter5585SQLiteEligibilityTracksOperationalMode: paused y maintenance -> elegible erroneamente. El primer fixture incluyo modo disabled no soportado, corregido.
+
+GREEN tras correccion:
+* TestIter558[1234] -count=3 PASS, servicio in-memory + SQLite reiniciado/policy.
+* TestIter5585 -count=3 PASS, modos operationales.
+* TestIter5586/5587 HTTP -count=3 PASS, ambas rutas y modo pause/resume.
+* TestIter5588 -count=3 PASS, token dinamico en catalogo SQLite real, writer rechazando cuota insuficiente.
+* TestIter5589 inicialmente FAIL debido a fixture con claim backdated; despues a un desplazamiento UTC que no se actualizo correctamente; fixture corregido a claim de hora real y relectura +24h SIMULADA tras reinicio. Finalmente PASS -count=3. No se valido una transaccion real en el futuro.
+
+Regresion final 5590 realmente ejecutada:
+* go test ./cmd/scavium-faucet/internal/faucet -run 'TestIter558[1-9]|TestInMemoryReadServiceAddressStatus|TestPersistentReadServiceAddressStatus|TestPersistentReadServiceSetFaucetModeAffectsClaimsAndStatus|TestPersistentReadServiceRuntimeTokenBudgetOverridesEnv|TestPersistentReadServiceDynamicTokenBudgetResolution' -count=3: PASS
+* go test ./cmd/scavium-faucet/internal/httpapi -run 'TestIter558[67]|TestWalletEligibilityAlias|TestAddressStatus' -count=2: PASS
+* go test ./cmd/scavium-faucet/internal/admin -run 'TestAdmin4042LiveModeReconciliation|TestAdmin4039RestoreLastCommittedModeAcrossInstances' -count=2: PASS
+* go test ./cmd/scavium-faucet/internal/store/sqlite -run '^TestHistorical5523SnapshotIntegrityAcrossHandlesAndRestart$' -count=1: PASS
+* Total registrado en logs: 66 ejecuciones de tests principales, 34 subtests PASS.
+* go vet -tests=false en admin,faucet,httpapi,config,iputil,domain,store/sqlite,revocationauthority: PASS (8 paquetes de produccion).
+* go build ./cmd/scavium-faucet/...: PASS.
+* Intento previo `go vet` sobre los ocho paquetes incluyendo tests: NO CONCLUYENTE, interrumpido por limite de ejecucion del comando combinado tras >210 segundos; no contar como PASS ni como errores del codigo.
+
+DIFERIDAS POR ACUERDO: SQLite integral concluyente, race general, E2E extensos; sin pruebas de EVM externo, topologia proxy/firewall desplegada o Flutter Wallet final.
+
+INTEGRIDAD DEL ORIGEN 5580:
+* zipfile.testzip: PASS (CRC de 5278 ficheros).
+* Manifest 5580: 107 entradas, 99 coinciden, 7 MISMATCH SHA256 en ficheros de tests, y 1 ausente del ZIP (`SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5580.log`).
+* El log externo Corte5580 proporcionado por el usuario tiene SHA256 exacto esperado `108a92cd32608d1eaa3f0ca3d74f3db37b04be73afe02a83c6cc3a741fdd6eac`; agregado ahora a la entrega.
+* TESTS MISMATCH 5580, NO CAMBIADOS en esta entrega:
+  - internal/faucet/registration_commit_iter1921_1925_test.go
+  - internal/httpapi/owner_campaign_disable_proof_iter3936_test.go
+  - internal/store/sqlite/owner_campaign_create_stale_iter4521_test.go
+  - internal/store/sqlite/owner_campaign_replay_stale_iter4518_test.go
+  - internal/store/sqlite/owner_disable_revoked_fresh_iter4538_test.go
+  - internal/store/sqlite/owner_disable_revoked_replay_iter4537_test.go
+  - internal/store/sqlite/wallet_pending_contract_iter5496_test.go
+* El presente ZIP registra SHA256 de todos sus ficheros en un manifiesto nuevo (excepto el propio manifiesto), CRC e independiente hash externo. El estado local del usuario no fue inspeccionado.

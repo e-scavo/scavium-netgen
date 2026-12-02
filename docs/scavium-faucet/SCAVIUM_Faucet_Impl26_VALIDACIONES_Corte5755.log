@@ -1,0 +1,448 @@
+SCAVIUM Faucet Impl26 - VALIDACIONES Corte5755 - Go1.23.2 linux/amd64 offline
+Base aplicada 5580. Previo generado 5740; final generado 5755; acumulado no aplicado 5581-5755.
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOMODCACHE=/mnt/data/impl26-5741-work/deps
+Las pruebas RED fallan intencionadamente ANTES de corregir. Nunca cuentan como PASS.
+SQLite integral, race general, E2E prolongados DIFERIDOS por acuerdo; red proxy/Flutter/RPC externo NO ejecutados.
+Campaign1178 FAIL preexistente en 5705, no ejecutado en esta seleccion; no modificado.
+
+---- red5741.log ----
+START Wed Dec  2 15:50:12 UTC 2026
+--- FAIL: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence (0.06s)
+    --- FAIL: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/created_at (0.06s)
+        rate_limit_writer_chronology_iter5741_test.go:33: writer accepted created_at outside bucket starting 2026-12-02T00:00:00Z
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.067s
+FAIL
+exit=1
+
+
+---- green5741.log ----
+START Wed Dec  2 15:51:16 UTC 2026
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.472s
+exit=0
+
+
+---- red5745.log ----
+START Wed Dec  2 15:51:47 UTC 2026
+--- FAIL: TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim (0.07s)
+    wallet_legacy_address_iter5745_test.go:46: atomic legacy claim rejected: got={ID: Address:0x0000000000000000000000000000000000000000 TokenID: TokenSymbol: TokenType: TokenAddress:0x0000000000000000000000000000000000000000 TokenDecimals:0 AmountWei:<nil> Status: Transaction:<nil> Reason: RetryCount:0 NextAttemptAt:<nil> CampaignID: InvitationCode: CreatedAt:0001-01-01 00:00:00 +0000 UTC UpdatedAt:0001-01-01 00:00:00 +0000 UTC} reason="" err=wallet challenge invalid
+--- FAIL: TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration (0.00s)
+    wallet_legacy_address_iter5745_test.go:77: atomic registration proof rejected: wallet challenge invalid
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.086s
+FAIL
+exit=1
+
+
+---- green5745.log ----
+START Wed Dec  2 15:52:27 UTC 2026
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.308s
+exit=0
+
+
+---- red5749.log ----
+START Wed Dec  2 15:52:54 UTC 2026
+--- FAIL: TestIter5749RateLimitSnapshotRejectsBlobChronology (0.11s)
+    --- FAIL: TestIter5749RateLimitSnapshotRejectsBlobChronology/created_at (0.10s)
+        rate_limit_snapshot_types_iter5749_test.go:28: read-only eligibility accepted BLOB created_at, limited=true
+    --- FAIL: TestIter5749RateLimitSnapshotRejectsBlobChronology/updated_at (0.01s)
+        rate_limit_snapshot_types_iter5749_test.go:28: read-only eligibility accepted BLOB updated_at, limited=true
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.119s
+FAIL
+exit=1
+
+
+---- green5749.log ----
+START Wed Dec  2 15:53:26 UTC 2026
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.380s
+exit=0
+
+
+---- green5751.log ----
+START Wed Dec  2 15:54:43 UTC 2026
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.640s
+exit=0
+
+
+---- cross5741.log: SELECTIVE regression, vet, build ----
+START Wed Dec  2 15:54:06 UTC 2026
+
+=== go test cmd/scavium-faucet/internal/store/sqlite ===
+=== RUN   TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay
+--- PASS: TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay (0.09s)
+=== RUN   TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey
+--- PASS: TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey (0.01s)
+=== RUN   TestRateLimiter1782ExactIntegerWindows
+--- PASS: TestRateLimiter1782ExactIntegerWindows (0.00s)
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/invalid-created
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/future-created
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/updated-before-created
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/blob-created
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/real-updated
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack (0.02s)
+    --- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/invalid-created (0.00s)
+    --- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/future-created (0.01s)
+    --- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/updated-before-created (0.00s)
+    --- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/blob-created (0.01s)
+    --- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/real-updated (0.00s)
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created
+--- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence (0.01s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated (0.01s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created (0.00s)
+=== RUN   TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence
+--- PASS: TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence (0.00s)
+=== RUN   TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew
+--- PASS: TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/zero_window
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/negative_window
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/subsecond_window
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/fractional_window
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/zero_limit
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/negative_limit
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/empty_key
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/blank_key
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/ambiguous_key
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/nil_context
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/zero_window (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/negative_window (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/subsecond_window (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/fractional_window (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/zero_limit (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/negative_limit (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/empty_key (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/blank_key (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/ambiguous_key (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/nil_context (0.00s)
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/overflow
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/negative
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/blob
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/real
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/text
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed (0.02s)
+    --- PASS: TestRateLimiter1779CorruptCountersFailClosed/overflow (0.00s)
+    --- PASS: TestRateLimiter1779CorruptCountersFailClosed/negative (0.00s)
+    --- PASS: TestRateLimiter1779CorruptCountersFailClosed/blob (0.00s)
+    --- PASS: TestRateLimiter1779CorruptCountersFailClosed/real (0.00s)
+    --- PASS: TestRateLimiter1779CorruptCountersFailClosed/text (0.00s)
+=== RUN   TestRateLimiter1780CrossConnectionCounterIntegrity
+--- PASS: TestRateLimiter1780CrossConnectionCounterIntegrity (0.14s)
+=== RUN   TestIter5714RateLimitSnapshotIsReadOnlyAndFailClosedOnCorruption
+--- PASS: TestIter5714RateLimitSnapshotIsReadOnlyAndFailClosedOnCorruption (0.01s)
+=== RUN   TestIter5749RateLimitSnapshotRejectsBlobChronology
+=== RUN   TestIter5749RateLimitSnapshotRejectsBlobChronology/created_at
+=== RUN   TestIter5749RateLimitSnapshotRejectsBlobChronology/updated_at
+--- PASS: TestIter5749RateLimitSnapshotRejectsBlobChronology (0.02s)
+    --- PASS: TestIter5749RateLimitSnapshotRejectsBlobChronology/created_at (0.01s)
+    --- PASS: TestIter5749RateLimitSnapshotRejectsBlobChronology/updated_at (0.01s)
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/both-before-bucket
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/created-before-bucket
+--- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence (0.01s)
+    --- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/both-before-bucket (0.00s)
+    --- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/created-before-bucket (0.00s)
+=== RUN   TestWalletChallengesPersistExpireAndReplay
+--- PASS: TestWalletChallengesPersistExpireAndReplay (0.01s)
+=== RUN   TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce
+=== RUN   TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/future-created
+=== RUN   TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/empty-nonce
+=== RUN   TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/empty-message
+=== RUN   TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/caller-after-expiry
+--- PASS: TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce (0.02s)
+    --- PASS: TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/future-created (0.00s)
+    --- PASS: TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/empty-nonce (0.01s)
+    --- PASS: TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/empty-message (0.00s)
+    --- PASS: TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/caller-after-expiry (0.00s)
+=== RUN   TestChallenge1026CommitGuardsRejectMalformedConsumedRecord
+--- PASS: TestChallenge1026CommitGuardsRejectMalformedConsumedRecord (0.01s)
+=== RUN   TestWalletChallenge4560CanonicalReadConsume
+--- PASS: TestWalletChallenge4560CanonicalReadConsume (0.01s)
+=== RUN   TestConsumeWalletChallenge1021RejectsStaleCallerTimeAndRollsBack
+--- PASS: TestConsumeWalletChallenge1021RejectsStaleCallerTimeAndRollsBack (0.01s)
+=== RUN   TestConsumeWalletChallenge1021FreshChallengeStillWorks
+--- PASS: TestConsumeWalletChallenge1021FreshChallengeStillWorks (0.01s)
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed
+--- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites (0.01s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed (0.00s)
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/create
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/read
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume
+--- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/create (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/read (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume (0.00s)
+=== RUN   TestConsumeWalletChallenge1023PersistsActualConsumptionTime
+--- PASS: TestConsumeWalletChallenge1023PersistsActualConsumptionTime (0.00s)
+=== RUN   TestWalletChallenge1813OffsetExpiryAtomicSingleUse
+--- PASS: TestWalletChallenge1813OffsetExpiryAtomicSingleUse (0.00s)
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times
+--- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows (0.01s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times (0.00s)
+=== RUN   TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim
+--- PASS: TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim (0.00s)
+=== RUN   TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration
+--- PASS: TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration (0.00s)
+=== RUN   TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay
+--- PASS: TestIter5726LegacyCatalogCrossHandleRollbackRecoveryAndReplay (0.01s)
+=== RUN   TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey
+--- PASS: TestIter5723LegacyWalletWriterCatalogEditRollsBackProofAndKey (0.01s)
+=== RUN   TestRateLimiter1782ExactIntegerWindows
+--- PASS: TestRateLimiter1782ExactIntegerWindows (0.00s)
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/invalid-created
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/future-created
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/updated-before-created
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/blob-created
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/real-updated
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack (0.02s)
+    --- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/invalid-created (0.00s)
+    --- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/future-created (0.00s)
+    --- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/updated-before-created (0.00s)
+    --- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/blob-created (0.00s)
+    --- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/real-updated (0.00s)
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated
+=== RUN   TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created
+--- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence (0.01s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/updated (0.00s)
+    --- PASS: TestIter5731RateLimitSnapshotRejectsFutureBucketEvidence/created (0.00s)
+=== RUN   TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence
+--- PASS: TestIter5733RateLimitSnapshotAcceptsContemporaneousEvidence (0.00s)
+=== RUN   TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew
+--- PASS: TestIter5735RateLimitSnapshotAllowsBoundedWriterSkew (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/zero_window
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/negative_window
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/subsecond_window
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/fractional_window
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/zero_limit
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/negative_limit
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/empty_key
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/blank_key
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/ambiguous_key
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/nil_context
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/zero_window (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/negative_window (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/subsecond_window (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/fractional_window (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/zero_limit (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/negative_limit (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/empty_key (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/blank_key (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/ambiguous_key (0.00s)
+    --- PASS: TestRateLimiter1778InvalidInputsFailClosed/nil_context (0.00s)
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/overflow
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/negative
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/blob
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/real
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/text
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed (0.02s)
+    --- PASS: TestRateLimiter1779CorruptCountersFailClosed/overflow (0.00s)
+    --- PASS: TestRateLimiter1779CorruptCountersFailClosed/negative (0.00s)
+    --- PASS: TestRateLimiter1779CorruptCountersFailClosed/blob (0.01s)
+    --- PASS: TestRateLimiter1779CorruptCountersFailClosed/real (0.00s)
+    --- PASS: TestRateLimiter1779CorruptCountersFailClosed/text (0.00s)
+=== RUN   TestRateLimiter1780CrossConnectionCounterIntegrity
+--- PASS: TestRateLimiter1780CrossConnectionCounterIntegrity (0.11s)
+=== RUN   TestIter5714RateLimitSnapshotIsReadOnlyAndFailClosedOnCorruption
+--- PASS: TestIter5714RateLimitSnapshotIsReadOnlyAndFailClosedOnCorruption (0.00s)
+=== RUN   TestIter5749RateLimitSnapshotRejectsBlobChronology
+=== RUN   TestIter5749RateLimitSnapshotRejectsBlobChronology/created_at
+=== RUN   TestIter5749RateLimitSnapshotRejectsBlobChronology/updated_at
+--- PASS: TestIter5749RateLimitSnapshotRejectsBlobChronology (0.01s)
+    --- PASS: TestIter5749RateLimitSnapshotRejectsBlobChronology/created_at (0.00s)
+    --- PASS: TestIter5749RateLimitSnapshotRejectsBlobChronology/updated_at (0.00s)
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/both-before-bucket
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/created-before-bucket
+--- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence (0.01s)
+    --- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/both-before-bucket (0.00s)
+    --- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/created-before-bucket (0.00s)
+=== RUN   TestWalletChallengesPersistExpireAndReplay
+--- PASS: TestWalletChallengesPersistExpireAndReplay (0.00s)
+=== RUN   TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce
+=== RUN   TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/future-created
+=== RUN   TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/empty-nonce
+=== RUN   TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/empty-message
+=== RUN   TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/caller-after-expiry
+--- PASS: TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce (0.02s)
+    --- PASS: TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/future-created (0.00s)
+    --- PASS: TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/empty-nonce (0.00s)
+    --- PASS: TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/empty-message (0.00s)
+    --- PASS: TestChallenge1026RegistrationRejectsFutureCreationAndCorruptNonce/caller-after-expiry (0.00s)
+=== RUN   TestChallenge1026CommitGuardsRejectMalformedConsumedRecord
+--- PASS: TestChallenge1026CommitGuardsRejectMalformedConsumedRecord (0.01s)
+=== RUN   TestWalletChallenge4560CanonicalReadConsume
+--- PASS: TestWalletChallenge4560CanonicalReadConsume (0.01s)
+=== RUN   TestConsumeWalletChallenge1021RejectsStaleCallerTimeAndRollsBack
+--- PASS: TestConsumeWalletChallenge1021RejectsStaleCallerTimeAndRollsBack (0.00s)
+=== RUN   TestConsumeWalletChallenge1021FreshChallengeStillWorks
+--- PASS: TestConsumeWalletChallenge1021FreshChallengeStillWorks (0.00s)
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry
+=== RUN   TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed
+--- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites (0.01s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-id (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/zero-address (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-created (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/missing-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/inverted-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/equal-expiry (0.00s)
+    --- PASS: TestWalletChallenge1024RejectsMalformedCreationWithoutWrites/already-consumed (0.00s)
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/create
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/read
+=== RUN   TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume
+--- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/create (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/read (0.00s)
+    --- PASS: TestWalletChallenge1023EntryGuardsAcrossAllOperations/consume (0.00s)
+=== RUN   TestConsumeWalletChallenge1023PersistsActualConsumptionTime
+--- PASS: TestConsumeWalletChallenge1023PersistsActualConsumptionTime (0.00s)
+=== RUN   TestWalletChallenge1813OffsetExpiryAtomicSingleUse
+--- PASS: TestWalletChallenge1813OffsetExpiryAtomicSingleUse (0.00s)
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message
+=== RUN   TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times
+--- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-now (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/caller-future (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-nonce (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/empty-message (0.00s)
+    --- PASS: TestWalletChallenge1025RejectsFutureCreationAndMalformedPersistedRows/inverted-times (0.00s)
+=== RUN   TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim
+--- PASS: TestIter5745LegacyWalletChallengeAddressMatchesAtomicClaim (0.00s)
+=== RUN   TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration
+--- PASS: TestIter5746LegacyWalletChallengeAddressMatchesAtomicRegistration (0.01s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.909s
+test_exit=0 package=cmd/scavium-faucet/internal/store/sqlite
+
+=== go test cmd/scavium-faucet/internal/faucet ===
+=== RUN   TestIter5657InMemoryAddressAcceptedClaimsObserveRollingDailyLimit
+--- PASS: TestIter5657InMemoryAddressAcceptedClaimsObserveRollingDailyLimit (0.00s)
+=== RUN   TestIter5658InMemoryIPFingerprintLimitsAreTokenScoped
+--- PASS: TestIter5658InMemoryIPFingerprintLimitsAreTokenScoped (0.00s)
+=== RUN   TestIter5659InMemoryConcurrentRateLimitCannotOversubscribe
+--- PASS: TestIter5659InMemoryConcurrentRateLimitCannotOversubscribe (0.00s)
+=== RUN   TestIter5660InMemoryRejectedProofDoesNotReserveRateQuota
+--- PASS: TestIter5660InMemoryRejectedProofDoesNotReserveRateQuota (0.00s)
+=== RUN   TestIter5664InMemoryClockRollbackCannotEvadeAcceptedClaimQuota
+--- PASS: TestIter5664InMemoryClockRollbackCannotEvadeAcceptedClaimQuota (0.00s)
+=== RUN   TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof
+--- PASS: TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof (0.00s)
+=== RUN   TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit
+--- PASS: TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit (0.06s)
+=== RUN   TestIter5657InMemoryAddressAcceptedClaimsObserveRollingDailyLimit
+--- PASS: TestIter5657InMemoryAddressAcceptedClaimsObserveRollingDailyLimit (0.00s)
+=== RUN   TestIter5658InMemoryIPFingerprintLimitsAreTokenScoped
+--- PASS: TestIter5658InMemoryIPFingerprintLimitsAreTokenScoped (0.00s)
+=== RUN   TestIter5659InMemoryConcurrentRateLimitCannotOversubscribe
+--- PASS: TestIter5659InMemoryConcurrentRateLimitCannotOversubscribe (0.00s)
+=== RUN   TestIter5660InMemoryRejectedProofDoesNotReserveRateQuota
+--- PASS: TestIter5660InMemoryRejectedProofDoesNotReserveRateQuota (0.00s)
+=== RUN   TestIter5664InMemoryClockRollbackCannotEvadeAcceptedClaimQuota
+--- PASS: TestIter5664InMemoryClockRollbackCannotEvadeAcceptedClaimQuota (0.00s)
+=== RUN   TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof
+--- PASS: TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof (0.00s)
+=== RUN   TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit
+--- PASS: TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit (0.05s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.133s
+test_exit=0 package=cmd/scavium-faucet/internal/faucet
+
+=== go test cmd/scavium-faucet/internal/httpapi ===
+=== RUN   TestIter5663InMemoryAcceptedClaimRateLimitHTTP429AndIdempotentReplay
+--- PASS: TestIter5663InMemoryAcceptedClaimRateLimitHTTP429AndIdempotentReplay (0.00s)
+=== RUN   TestIter5602HTTPTimestampWriterRejectionIsNotRateOrQuota
+--- PASS: TestIter5602HTTPTimestampWriterRejectionIsNotRateOrQuota (0.13s)
+=== RUN   TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit
+--- PASS: TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit (0.10s)
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility
+--- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes (0.10s)
+    --- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status (0.00s)
+    --- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility (0.00s)
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility
+--- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen (0.11s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status (0.00s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility (0.00s)
+=== RUN   TestIter5663InMemoryAcceptedClaimRateLimitHTTP429AndIdempotentReplay
+--- PASS: TestIter5663InMemoryAcceptedClaimRateLimitHTTP429AndIdempotentReplay (0.00s)
+=== RUN   TestIter5602HTTPTimestampWriterRejectionIsNotRateOrQuota
+--- PASS: TestIter5602HTTPTimestampWriterRejectionIsNotRateOrQuota (0.11s)
+=== RUN   TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit
+--- PASS: TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit (0.11s)
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility
+--- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes (0.10s)
+    --- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status (0.00s)
+    --- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility (0.00s)
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status
+=== RUN   TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility
+--- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen (0.18s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/status (0.00s)
+    --- PASS: TestIter5697WalletHistoryAndCooldownLegacyAddressCaseAfterReopen//api/v1/faucet/address/0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD/eligibility (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.974s
+test_exit=0 package=cmd/scavium-faucet/internal/httpapi
+
+=== go vet productive ===
+vet_exit=0
+
+=== go build Faucet ===
+build_exit=0
+END Wed Dec  2 15:54:43 UTC 2026
+

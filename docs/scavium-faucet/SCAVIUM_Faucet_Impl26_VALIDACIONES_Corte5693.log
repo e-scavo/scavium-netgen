@@ -1,0 +1,22 @@
+SCAVIUM Faucet - Impl26 - VALIDACIONES Corte5693
+Go 1.23.2 linux/amd64. GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local. GOFLAGS=-p=2.
+Base aplicada 5580, incremental acumulativo 5581-5693. Sin cambios go.mod/go.sum/migraciones.
+
+RED REALES observados ANTES de codigo productivo:
+- TestIter5684CooldownRejectsOlderSQLiteParseableNonRFC3339Evidence: FAIL: older non-RFC3339 snapshot ignored: <nil>. red5684long.log, EXIT:1.
+- TestIter5687InMemoryChallengeExpirationReclaimsState: FAIL: expired challenges retained: 96. red5687.log, EXIT:1.
+
+GREEN REALES DESPUES de correcciones:
+- store/sqlite `go test -run 'TestIter5684Cooldown|TestIter563[1356]|TestIter5639Oversized' -count=2 -v`: PASS, 10 ejecuciones principales.
+- store/sqlite `go test -run 'TestIter568[45]Cooldown' -count=3 -v`: PASS, 6 ejecuciones principales, incluyendo writer atomico con SQLite real y rechazo sin idempotencia.
+- faucet `go test -run '^TestIter568[78]InMemoryChallenge' -count=3 -v`: PASS, 6 ejecuciones principales.
+- faucet `go test -run '^TestIter568[789]InMemoryChallenge' -count=3 -v`: PASS, 9 ejecuciones principales, firma real de wallet incluida.
+- CRUCE JSON `go test -json ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/internal/faucet ./cmd/scavium-faucet/internal/httpapi -run 'TestIter56(3[13569]|4[0-9]|5[0-9]|6[0-9]|7[0-9]|8[0-9])|TestClaim5547|TestInMemoryReadServiceWallet|TestPersistentReadService' -count=2`: PASS, 156 ejecuciones principales + 8 subpruebas, 0 FAIL, tres paquetes PASS (validation5690.json).
+- `go vet -tests=false` ocho paquetes productivos (admin,faucet,httpapi,config,iputil,domain,store/sqlite,revocationauthority): PASS (exit 0).
+- `go build ./cmd/scavium-faucet/...`: PASS (exit 0). Evidencia vetbuild5691.log.
+
+El primer intento de compilacion Go offline excedio timeout sin emitir un resultado y NO se cuenta como prueba fallida ni PASS. Luego se compilo cache y se ejecutaron RED/GREEN y cruzadas con resultados arriba.
+
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, race general, E2E largos/historicos. NO EJECUTADOS por dependencias externas: RPC EVM, finality/reorg real, proxy/firewall desplegados, Flutter Wallet final, custodia y rotacion Ed25519 operativa. Sin benchmark de historia SQLite masiva. Sin test -race.
+
+Cierres focales nuevos: aprobacion corrupta antigua falla cerrada; GC de challenges Wallet expirados en memoria conserva single-use e idempotencia. Sin hito general nuevo cerrado. Global historico 82%/18% (0pp), X.5 no ponderado. Recomendacion NO APLICAR TODAVIA.

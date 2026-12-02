@@ -1,0 +1,544 @@
+===== http_focal =====
+=== RUN   TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof
+--- PASS: TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof (0.09s)
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable
+--- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof (0.08s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update (0.01s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable (0.01s)
+=== RUN   TestIter5804TransactionalSourceIdentityRequiresSameStore
+--- PASS: TestIter5804TransactionalSourceIdentityRequiresSameStore (0.06s)
+=== RUN   TestIter5807ConcurrentSignedOwnerClaimsAcrossSQLiteStores
+--- PASS: TestIter5807ConcurrentSignedOwnerClaimsAcrossSQLiteStores (0.07s)
+=== RUN   TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof
+--- PASS: TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof (0.06s)
+=== RUN   TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack
+=== RUN   TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_create
+=== RUN   TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_update
+=== RUN   TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_disable
+--- PASS: TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack (0.08s)
+    --- PASS: TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_create (0.01s)
+    --- PASS: TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_update (0.01s)
+    --- PASS: TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_disable (0.01s)
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/create-without-token
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/update-missing
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/disable-missing
+--- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/create-without-token (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/update-missing (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/disable-missing (0.00s)
+=== RUN   TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof
+--- PASS: TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof (0.06s)
+=== RUN   TestIter5794StaleUnkeyedCASDoesNotBurnOwnerWalletProof
+--- PASS: TestIter5794StaleUnkeyedCASDoesNotBurnOwnerWalletProof (0.06s)
+=== RUN   TestOwnerCampaign4113VersionConflictHTTP409
+=== RUN   TestOwnerCampaign4113VersionConflictHTTP409/stale
+=== RUN   TestOwnerCampaign4113VersionConflictHTTP409/request-key
+=== RUN   TestOwnerCampaign4113VersionConflictHTTP409/storage
+--- PASS: TestOwnerCampaign4113VersionConflictHTTP409 (0.00s)
+    --- PASS: TestOwnerCampaign4113VersionConflictHTTP409/stale (0.00s)
+    --- PASS: TestOwnerCampaign4113VersionConflictHTTP409/request-key (0.00s)
+    --- PASS: TestOwnerCampaign4113VersionConflictHTTP409/storage (0.00s)
+=== RUN   TestOwnerCampaign5517SignedCASPreflightSQLiteRecoveryAndDisable
+--- PASS: TestOwnerCampaign5517SignedCASPreflightSQLiteRecoveryAndDisable (0.06s)
+=== RUN   TestOwnerCampaign3950ConcurrentSignedDisable
+--- PASS: TestOwnerCampaign3950ConcurrentSignedDisable (0.07s)
+=== RUN   TestOwnerCampaign3960CrossOwnerSignedMutations
+--- PASS: TestOwnerCampaign3960CrossOwnerSignedMutations (0.07s)
+=== RUN   TestOwnerCampaign3944SignedLifecycleHTTPToSQLite
+--- PASS: TestOwnerCampaign3944SignedLifecycleHTTPToSQLite (0.07s)
+=== RUN   TestOwnerCampaign3941SignedChallengeHTTPToSQLite
+--- PASS: TestOwnerCampaign3941SignedChallengeHTTPToSQLite (0.06s)
+=== RUN   TestOwnerCampaign3942InvalidSignatureThenValid
+--- PASS: TestOwnerCampaign3942InvalidSignatureThenValid (0.07s)
+=== RUN   TestOwnerCampaign3970DisabledTokenCannotDisableCampaign
+--- PASS: TestOwnerCampaign3970DisabledTokenCannotDisableCampaign (0.08s)
+=== RUN   TestOwnerCampaign4164SignedKeyedCreateDisableReplay
+--- PASS: TestOwnerCampaign4164SignedKeyedCreateDisableReplay (0.08s)
+=== RUN   TestOwnerCampaign5514SQLiteInvalidReplayKeyKeepsSignedChallenge
+--- PASS: TestOwnerCampaign5514SQLiteInvalidReplayKeyKeepsSignedChallenge (0.13s)
+=== RUN   TestOwnerCampaign3969ReturnTransferRestoresHistoricalAccess
+--- PASS: TestOwnerCampaign3969ReturnTransferRestoresHistoricalAccess (0.10s)
+=== RUN   TestIter5793SignedProofSurvivesBusinessRejectionAndCannotEnumerateWithoutSignature
+--- PASS: TestIter5793SignedProofSurvivesBusinessRejectionAndCannotEnumerateWithoutSignature (0.07s)
+=== RUN   TestOwnerCampaign3956SignedListPaginationAndReplay
+--- PASS: TestOwnerCampaign3956SignedListPaginationAndReplay (0.08s)
+=== RUN   TestOwnerCampaign3938HTTPToSQLiteLifecycle
+--- PASS: TestOwnerCampaign3938HTTPToSQLiteLifecycle (0.06s)
+=== RUN   TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof
+=== RUN   TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof/unkeyed
+=== RUN   TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof/keyed
+--- PASS: TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof (0.15s)
+    --- PASS: TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof/unkeyed (0.07s)
+    --- PASS: TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof/keyed (0.08s)
+=== RUN   TestOwnerCampaign3963TokenReassignmentRejectsOldOwner
+--- PASS: TestOwnerCampaign3963TokenReassignmentRejectsOldOwner (0.07s)
+=== RUN   TestOwnerCampaign3964TransferRevokesExistingCampaignMutations
+--- PASS: TestOwnerCampaign3964TransferRevokesExistingCampaignMutations (0.07s)
+=== RUN   TestOwnerCampaign3966TransferDoesNotHijackHistoricalCampaign
+--- PASS: TestOwnerCampaign3966TransferDoesNotHijackHistoricalCampaign (0.08s)
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/create
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/update
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/disable
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/list
+--- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/create (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/update (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/disable (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/list (0.00s)
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/storage
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/invalid
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/expired
+--- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/storage (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/invalid (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/expired (0.00s)
+=== RUN   TestOwnerCampaign5502CancellationBeforeOrDuringProof
+--- PASS: TestOwnerCampaign5502CancellationBeforeOrDuringProof (0.00s)
+=== RUN   TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess
+=== RUN   TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/create
+=== RUN   TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/update
+=== RUN   TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/disable
+--- PASS: TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess (0.00s)
+    --- PASS: TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/create (0.00s)
+    --- PASS: TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/update (0.00s)
+    --- PASS: TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/disable (0.00s)
+=== RUN   TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof
+--- PASS: TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof (0.08s)
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable
+--- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof (0.09s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update (0.01s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable (0.01s)
+=== RUN   TestIter5804TransactionalSourceIdentityRequiresSameStore
+--- PASS: TestIter5804TransactionalSourceIdentityRequiresSameStore (0.07s)
+=== RUN   TestIter5807ConcurrentSignedOwnerClaimsAcrossSQLiteStores
+--- PASS: TestIter5807ConcurrentSignedOwnerClaimsAcrossSQLiteStores (0.07s)
+=== RUN   TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof
+--- PASS: TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof (0.08s)
+=== RUN   TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack
+=== RUN   TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_create
+=== RUN   TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_update
+=== RUN   TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_disable
+--- PASS: TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack (0.09s)
+    --- PASS: TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_create (0.01s)
+    --- PASS: TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_update (0.01s)
+    --- PASS: TestOwnerCampaign3947SignedHTTPAuditFailureRollsBack/campaign_disable (0.01s)
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/create-without-token
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/update-missing
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/disable-missing
+--- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/create-without-token (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/update-missing (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/disable-missing (0.00s)
+=== RUN   TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof
+--- PASS: TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof (0.06s)
+=== RUN   TestIter5794StaleUnkeyedCASDoesNotBurnOwnerWalletProof
+--- PASS: TestIter5794StaleUnkeyedCASDoesNotBurnOwnerWalletProof (0.06s)
+=== RUN   TestOwnerCampaign4113VersionConflictHTTP409
+=== RUN   TestOwnerCampaign4113VersionConflictHTTP409/stale
+=== RUN   TestOwnerCampaign4113VersionConflictHTTP409/request-key
+=== RUN   TestOwnerCampaign4113VersionConflictHTTP409/storage
+--- PASS: TestOwnerCampaign4113VersionConflictHTTP409 (0.00s)
+    --- PASS: TestOwnerCampaign4113VersionConflictHTTP409/stale (0.00s)
+    --- PASS: TestOwnerCampaign4113VersionConflictHTTP409/request-key (0.00s)
+    --- PASS: TestOwnerCampaign4113VersionConflictHTTP409/storage (0.00s)
+=== RUN   TestOwnerCampaign5517SignedCASPreflightSQLiteRecoveryAndDisable
+--- PASS: TestOwnerCampaign5517SignedCASPreflightSQLiteRecoveryAndDisable (0.07s)
+=== RUN   TestOwnerCampaign3950ConcurrentSignedDisable
+--- PASS: TestOwnerCampaign3950ConcurrentSignedDisable (0.07s)
+=== RUN   TestOwnerCampaign3960CrossOwnerSignedMutations
+--- PASS: TestOwnerCampaign3960CrossOwnerSignedMutations (0.07s)
+=== RUN   TestOwnerCampaign3944SignedLifecycleHTTPToSQLite
+--- PASS: TestOwnerCampaign3944SignedLifecycleHTTPToSQLite (0.07s)
+=== RUN   TestOwnerCampaign3941SignedChallengeHTTPToSQLite
+--- PASS: TestOwnerCampaign3941SignedChallengeHTTPToSQLite (0.07s)
+=== RUN   TestOwnerCampaign3942InvalidSignatureThenValid
+--- PASS: TestOwnerCampaign3942InvalidSignatureThenValid (0.06s)
+=== RUN   TestOwnerCampaign3970DisabledTokenCannotDisableCampaign
+--- PASS: TestOwnerCampaign3970DisabledTokenCannotDisableCampaign (0.08s)
+=== RUN   TestOwnerCampaign4164SignedKeyedCreateDisableReplay
+--- PASS: TestOwnerCampaign4164SignedKeyedCreateDisableReplay (0.07s)
+=== RUN   TestOwnerCampaign5514SQLiteInvalidReplayKeyKeepsSignedChallenge
+--- PASS: TestOwnerCampaign5514SQLiteInvalidReplayKeyKeepsSignedChallenge (0.06s)
+=== RUN   TestOwnerCampaign3969ReturnTransferRestoresHistoricalAccess
+--- PASS: TestOwnerCampaign3969ReturnTransferRestoresHistoricalAccess (0.13s)
+=== RUN   TestIter5793SignedProofSurvivesBusinessRejectionAndCannotEnumerateWithoutSignature
+--- PASS: TestIter5793SignedProofSurvivesBusinessRejectionAndCannotEnumerateWithoutSignature (0.07s)
+=== RUN   TestOwnerCampaign3956SignedListPaginationAndReplay
+--- PASS: TestOwnerCampaign3956SignedListPaginationAndReplay (0.06s)
+=== RUN   TestOwnerCampaign3938HTTPToSQLiteLifecycle
+--- PASS: TestOwnerCampaign3938HTTPToSQLiteLifecycle (0.07s)
+=== RUN   TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof
+=== RUN   TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof/unkeyed
+=== RUN   TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof/keyed
+--- PASS: TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof (0.14s)
+    --- PASS: TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof/unkeyed (0.07s)
+    --- PASS: TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof/keyed (0.07s)
+=== RUN   TestOwnerCampaign3963TokenReassignmentRejectsOldOwner
+--- PASS: TestOwnerCampaign3963TokenReassignmentRejectsOldOwner (0.06s)
+=== RUN   TestOwnerCampaign3964TransferRevokesExistingCampaignMutations
+--- PASS: TestOwnerCampaign3964TransferRevokesExistingCampaignMutations (0.07s)
+=== RUN   TestOwnerCampaign3966TransferDoesNotHijackHistoricalCampaign
+--- PASS: TestOwnerCampaign3966TransferDoesNotHijackHistoricalCampaign (0.07s)
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/create
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/update
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/disable
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/list
+--- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/create (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/update (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/disable (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/list (0.00s)
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/storage
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/invalid
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/expired
+--- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/storage (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/invalid (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/expired (0.00s)
+=== RUN   TestOwnerCampaign5502CancellationBeforeOrDuringProof
+--- PASS: TestOwnerCampaign5502CancellationBeforeOrDuringProof (0.00s)
+=== RUN   TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess
+=== RUN   TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/create
+=== RUN   TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/update
+=== RUN   TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/disable
+--- PASS: TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess (0.00s)
+    --- PASS: TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/create (0.00s)
+    --- PASS: TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/update (0.00s)
+    --- PASS: TestOwnerCampaign5503CanceledAdapterCannotAdvertiseSuccess/disable (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	3.852s
+RESULT http_focal=0
+===== admin_focal =====
+=== RUN   TestOwnerCampaign4135VersionPreflight
+=== RUN   TestOwnerCampaign4135VersionPreflight/legacy
+=== RUN   TestOwnerCampaign4135VersionPreflight/utc
+=== RUN   TestOwnerCampaign4135VersionPreflight/offset
+=== RUN   TestOwnerCampaign4135VersionPreflight/invalid
+=== RUN   TestOwnerCampaign4135VersionPreflight/blank-precondition
+=== RUN   TestOwnerCampaign4135VersionPreflight/tab-precondition
+=== RUN   TestOwnerCampaign4135VersionPreflight/invalid-month
+--- PASS: TestOwnerCampaign4135VersionPreflight (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/legacy (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/utc (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/offset (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/invalid (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/blank-precondition (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/tab-precondition (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/invalid-month (0.00s)
+=== RUN   TestOwnerCampaign4147RequestKeyPreflight
+=== RUN   TestOwnerCampaign4147RequestKeyPreflight/valid
+=== RUN   TestOwnerCampaign4147RequestKeyPreflight/blank
+=== RUN   TestOwnerCampaign4147RequestKeyPreflight/missing-version-on-create
+=== RUN   TestOwnerCampaign4147RequestKeyPreflight/too-long
+--- PASS: TestOwnerCampaign4147RequestKeyPreflight (0.00s)
+    --- PASS: TestOwnerCampaign4147RequestKeyPreflight/valid (0.00s)
+    --- PASS: TestOwnerCampaign4147RequestKeyPreflight/blank (0.00s)
+    --- PASS: TestOwnerCampaign4147RequestKeyPreflight/missing-version-on-create (0.00s)
+    --- PASS: TestOwnerCampaign4147RequestKeyPreflight/too-long (0.00s)
+=== RUN   TestOwnerCampaignMutationsRequireAtomicStoreIter1287
+--- PASS: TestOwnerCampaignMutationsRequireAtomicStoreIter1287 (0.00s)
+=== RUN   TestOwnerCampaign5513DirectServiceKeyParity
+--- PASS: TestOwnerCampaign5513DirectServiceKeyParity (0.00s)
+=== RUN   TestOwnerCampaign4168MemoryRejectsKeyedCreateWithoutWriting
+--- PASS: TestOwnerCampaign4168MemoryRejectsKeyedCreateWithoutWriting (0.00s)
+=== RUN   TestOwnerCampaign4135VersionPreflight
+=== RUN   TestOwnerCampaign4135VersionPreflight/legacy
+=== RUN   TestOwnerCampaign4135VersionPreflight/utc
+=== RUN   TestOwnerCampaign4135VersionPreflight/offset
+=== RUN   TestOwnerCampaign4135VersionPreflight/invalid
+=== RUN   TestOwnerCampaign4135VersionPreflight/blank-precondition
+=== RUN   TestOwnerCampaign4135VersionPreflight/tab-precondition
+=== RUN   TestOwnerCampaign4135VersionPreflight/invalid-month
+--- PASS: TestOwnerCampaign4135VersionPreflight (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/legacy (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/utc (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/offset (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/invalid (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/blank-precondition (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/tab-precondition (0.00s)
+    --- PASS: TestOwnerCampaign4135VersionPreflight/invalid-month (0.00s)
+=== RUN   TestOwnerCampaign4147RequestKeyPreflight
+=== RUN   TestOwnerCampaign4147RequestKeyPreflight/valid
+=== RUN   TestOwnerCampaign4147RequestKeyPreflight/blank
+=== RUN   TestOwnerCampaign4147RequestKeyPreflight/missing-version-on-create
+=== RUN   TestOwnerCampaign4147RequestKeyPreflight/too-long
+--- PASS: TestOwnerCampaign4147RequestKeyPreflight (0.00s)
+    --- PASS: TestOwnerCampaign4147RequestKeyPreflight/valid (0.00s)
+    --- PASS: TestOwnerCampaign4147RequestKeyPreflight/blank (0.00s)
+    --- PASS: TestOwnerCampaign4147RequestKeyPreflight/missing-version-on-create (0.00s)
+    --- PASS: TestOwnerCampaign4147RequestKeyPreflight/too-long (0.00s)
+=== RUN   TestOwnerCampaignMutationsRequireAtomicStoreIter1287
+--- PASS: TestOwnerCampaignMutationsRequireAtomicStoreIter1287 (0.00s)
+=== RUN   TestOwnerCampaign5513DirectServiceKeyParity
+--- PASS: TestOwnerCampaign5513DirectServiceKeyParity (0.00s)
+=== RUN   TestOwnerCampaign4168MemoryRejectsKeyedCreateWithoutWriting
+--- PASS: TestOwnerCampaign4168MemoryRejectsKeyedCreateWithoutWriting (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	0.010s
+RESULT admin_focal=0
+===== faucet_focal =====
+=== RUN   TestPersistentReadServiceRejectsNativeWalletRegistrationBeforeProof
+--- PASS: TestPersistentReadServiceRejectsNativeWalletRegistrationBeforeProof (0.04s)
+=== RUN   TestPersistentClaimInvalidTokenPrecedesWalletProofIter41
+--- PASS: TestPersistentClaimInvalidTokenPrecedesWalletProofIter41 (0.04s)
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory
+--- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory (0.00s)
+=== RUN   TestPersistentOwnerWalletProofConsumesOnceIter51
+--- PASS: TestPersistentOwnerWalletProofConsumesOnceIter51 (0.00s)
+=== RUN   TestPersistentReadServiceRejectsNativeWalletRegistrationBeforeProof
+--- PASS: TestPersistentReadServiceRejectsNativeWalletRegistrationBeforeProof (0.04s)
+=== RUN   TestPersistentClaimInvalidTokenPrecedesWalletProofIter41
+--- PASS: TestPersistentClaimInvalidTokenPrecedesWalletProofIter41 (0.04s)
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory
+--- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory (0.00s)
+=== RUN   TestPersistentOwnerWalletProofConsumesOnceIter51
+--- PASS: TestPersistentOwnerWalletProofConsumesOnceIter51 (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.173s
+RESULT faucet_focal=0
+===== sqlite_focal =====
+=== RUN   TestOwnerCampaign1295AuditFailureRollsBackCreateUpdateDisable
+--- PASS: TestOwnerCampaign1295AuditFailureRollsBackCreateUpdateDisable (0.04s)
+=== RUN   TestOwnerCampaign4140DirectCASWhitespaceAndCancel
+--- PASS: TestOwnerCampaign4140DirectCASWhitespaceAndCancel (0.00s)
+=== RUN   TestOwnerCampaign4111StaleVersionRejectsWithoutAudit
+--- PASS: TestOwnerCampaign4111StaleVersionRejectsWithoutAudit (0.00s)
+=== RUN   TestOwnerCampaign4119StaleIdenticalReplayStillConflicts
+--- PASS: TestOwnerCampaign4119StaleIdenticalReplayStillConflicts (0.00s)
+=== RUN   TestOwnerCampaign4134EquivalentRFC3339Versions
+--- PASS: TestOwnerCampaign4134EquivalentRFC3339Versions (0.00s)
+=== RUN   TestOwnerCampaign3926ConcurrentBudgetAuditParity
+--- PASS: TestOwnerCampaign3926ConcurrentBudgetAuditParity (0.02s)
+=== RUN   TestOwnerCampaign3927NegativeBudgetRejectedWithoutAudit
+--- PASS: TestOwnerCampaign3927NegativeBudgetRejectedWithoutAudit (0.00s)
+=== RUN   TestOwnerCampaign4162CreateReplayAfterScheduleExpiration
+--- PASS: TestOwnerCampaign4162CreateReplayAfterScheduleExpiration (0.00s)
+=== RUN   TestOwnerCampaign4159CreateKeyReplayRollback
+--- PASS: TestOwnerCampaign4159CreateKeyReplayRollback (0.00s)
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/edit
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/disable
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/token_revoked
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/reactivated_then_disabled
+--- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState (0.01s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/edit (0.00s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/disable (0.00s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/token_revoked (0.00s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/reactivated_then_disabled (0.00s)
+=== RUN   TestOwnerCampaign4179RequestKeyCannotCrossOperations
+--- PASS: TestOwnerCampaign4179RequestKeyCannotCrossOperations (0.00s)
+=== RUN   TestOwnerCampaign4516DisableFutureVersionAndAudit
+--- PASS: TestOwnerCampaign4516DisableFutureVersionAndAudit (0.01s)
+=== RUN   TestOwnerCampaign4155DisableKeyReplayAndConflict
+--- PASS: TestOwnerCampaign4155DisableKeyReplayAndConflict (0.00s)
+=== RUN   TestOwnerCampaign4156DisableKeyLedgerFailureRollsBack
+--- PASS: TestOwnerCampaign4156DisableKeyLedgerFailureRollsBack (0.00s)
+=== RUN   TestOwnerCampaign4128DisableVersionMonotonicWithClockRollback
+--- PASS: TestOwnerCampaign4128DisableVersionMonotonicWithClockRollback (0.00s)
+=== RUN   TestOwnerCampaign4180DisableLedgerFailureRollsBack
+--- PASS: TestOwnerCampaign4180DisableLedgerFailureRollsBack (0.01s)
+=== RUN   TestOwnerCampaign4515FutureVersionCASAndKey
+--- PASS: TestOwnerCampaign4515FutureVersionCASAndKey (0.01s)
+=== RUN   TestOwnerCampaign4170CreateKeyEquivalentTimezones
+--- PASS: TestOwnerCampaign4170CreateKeyEquivalentTimezones (0.01s)
+=== RUN   TestOwnerCampaign4175RejectCorruptedReplayResults
+--- PASS: TestOwnerCampaign4175RejectCorruptedReplayResults (0.01s)
+=== RUN   TestOwnerCampaign3924LifecycleAtomicAudit
+--- PASS: TestOwnerCampaign3924LifecycleAtomicAudit (0.00s)
+=== RUN   TestOwnerCampaign4126MissingAndForeignReturnNotFound
+=== RUN   TestOwnerCampaign4126MissingAndForeignReturnNotFound/legacy
+=== RUN   TestOwnerCampaign4126MissingAndForeignReturnNotFound/cas
+--- PASS: TestOwnerCampaign4126MissingAndForeignReturnNotFound (0.00s)
+    --- PASS: TestOwnerCampaign4126MissingAndForeignReturnNotFound/legacy (0.00s)
+    --- PASS: TestOwnerCampaign4126MissingAndForeignReturnNotFound/cas (0.00s)
+=== RUN   TestOwnerCampaign4124CASVersionMonotonicUnderClockRollback
+--- PASS: TestOwnerCampaign4124CASVersionMonotonicUnderClockRollback (0.01s)
+=== RUN   TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation
+=== RUN   TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/edit
+=== RUN   TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/disable
+=== RUN   TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/token_revoked
+--- PASS: TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation (0.02s)
+    --- PASS: TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/edit (0.01s)
+    --- PASS: TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/disable (0.01s)
+    --- PASS: TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/token_revoked (0.01s)
+=== RUN   TestOwnerCampaign4145DurableRequestKeyReplay
+--- PASS: TestOwnerCampaign4145DurableRequestKeyReplay (0.00s)
+=== RUN   TestOwnerCampaign4148RequestKeySurvivesReopen
+--- PASS: TestOwnerCampaign4148RequestKeySurvivesReopen (0.08s)
+=== RUN   TestOwnerCampaign4100PostCommitRetry
+--- PASS: TestOwnerCampaign4100PostCommitRetry (0.00s)
+=== RUN   TestOwnerCampaign4098AuditRollbackRetry
+=== RUN   TestOwnerCampaign4098AuditRollbackRetry/campaign_create
+=== RUN   TestOwnerCampaign4098AuditRollbackRetry/campaign_update
+=== RUN   TestOwnerCampaign4098AuditRollbackRetry/campaign_disable
+--- PASS: TestOwnerCampaign4098AuditRollbackRetry (0.01s)
+    --- PASS: TestOwnerCampaign4098AuditRollbackRetry/campaign_create (0.00s)
+    --- PASS: TestOwnerCampaign4098AuditRollbackRetry/campaign_update (0.00s)
+    --- PASS: TestOwnerCampaign4098AuditRollbackRetry/campaign_disable (0.00s)
+=== RUN   TestOwnerCampaign4176UpdateLedgerFailureRollsBack
+--- PASS: TestOwnerCampaign4176UpdateLedgerFailureRollsBack (0.00s)
+=== RUN   TestOwnerCampaign4172UpdateKeyEquivalentTimezones
+--- PASS: TestOwnerCampaign4172UpdateKeyEquivalentTimezones (0.00s)
+=== RUN   TestOwnerCampaign1400CreationUsesServerChronology
+=== RUN   TestOwnerCampaign1400CreationUsesServerChronology/-8760h0m0s
+=== RUN   TestOwnerCampaign1400CreationUsesServerChronology/8760h0m0s
+--- PASS: TestOwnerCampaign1400CreationUsesServerChronology (0.01s)
+    --- PASS: TestOwnerCampaign1400CreationUsesServerChronology/-8760h0m0s (0.00s)
+    --- PASS: TestOwnerCampaign1400CreationUsesServerChronology/8760h0m0s (0.00s)
+=== RUN   TestOwnerCampaign4538FreshDisablePermittedWhenTokenInactive
+--- PASS: TestOwnerCampaign4538FreshDisablePermittedWhenTokenInactive (0.01s)
+=== RUN   TestOwnerCampaign4537DisableReplayAfterTokenInactivation
+--- PASS: TestOwnerCampaign4537DisableReplayAfterTokenInactivation (0.00s)
+=== RUN   TestOwnerCampaign1296DisableRejectsTransferredToken
+=== RUN   TestOwnerCampaign1296DisableRejectsTransferredToken/transferred
+--- PASS: TestOwnerCampaign1296DisableRejectsTransferredToken (0.00s)
+    --- PASS: TestOwnerCampaign1296DisableRejectsTransferredToken/transferred (0.00s)
+=== RUN   TestOwnerCampaign4108ReplayAfterReopen
+--- PASS: TestOwnerCampaign4108ReplayAfterReopen (0.08s)
+=== RUN   TestOwnerCampaign3975RepointRequiresBothActiveTokens
+--- PASS: TestOwnerCampaign3975RepointRequiresBothActiveTokens (0.00s)
+=== RUN   TestOwnerCampaign4107ConcurrentDistinctUpdatesAudited
+--- PASS: TestOwnerCampaign4107ConcurrentDistinctUpdatesAudited (0.00s)
+=== RUN   TestOwnerCampaign4104IdenticalUpdateReplay
+--- PASS: TestOwnerCampaign4104IdenticalUpdateReplay (0.00s)
+=== RUN   TestOwnerCampaign4105DistinctUpdatesAndReplays
+--- PASS: TestOwnerCampaign4105DistinctUpdatesAndReplays (0.00s)
+=== RUN   TestOwnerCampaign1298UpdateCannotRepointTransferredCampaign
+--- PASS: TestOwnerCampaign1298UpdateCannotRepointTransferredCampaign (0.00s)
+=== RUN   TestOwnerCampaign1295AuditFailureRollsBackCreateUpdateDisable
+--- PASS: TestOwnerCampaign1295AuditFailureRollsBackCreateUpdateDisable (0.00s)
+=== RUN   TestOwnerCampaign4140DirectCASWhitespaceAndCancel
+--- PASS: TestOwnerCampaign4140DirectCASWhitespaceAndCancel (0.00s)
+=== RUN   TestOwnerCampaign4111StaleVersionRejectsWithoutAudit
+--- PASS: TestOwnerCampaign4111StaleVersionRejectsWithoutAudit (0.00s)
+=== RUN   TestOwnerCampaign4119StaleIdenticalReplayStillConflicts
+--- PASS: TestOwnerCampaign4119StaleIdenticalReplayStillConflicts (0.00s)
+=== RUN   TestOwnerCampaign4134EquivalentRFC3339Versions
+--- PASS: TestOwnerCampaign4134EquivalentRFC3339Versions (0.00s)
+=== RUN   TestOwnerCampaign3926ConcurrentBudgetAuditParity
+--- PASS: TestOwnerCampaign3926ConcurrentBudgetAuditParity (0.02s)
+=== RUN   TestOwnerCampaign3927NegativeBudgetRejectedWithoutAudit
+--- PASS: TestOwnerCampaign3927NegativeBudgetRejectedWithoutAudit (0.00s)
+=== RUN   TestOwnerCampaign4162CreateReplayAfterScheduleExpiration
+--- PASS: TestOwnerCampaign4162CreateReplayAfterScheduleExpiration (0.00s)
+=== RUN   TestOwnerCampaign4159CreateKeyReplayRollback
+--- PASS: TestOwnerCampaign4159CreateKeyReplayRollback (0.00s)
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/edit
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/disable
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/token_revoked
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/reactivated_then_disabled
+--- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState (0.02s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/edit (0.00s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/disable (0.00s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/token_revoked (0.00s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/reactivated_then_disabled (0.00s)
+=== RUN   TestOwnerCampaign4179RequestKeyCannotCrossOperations
+--- PASS: TestOwnerCampaign4179RequestKeyCannotCrossOperations (0.00s)
+=== RUN   TestOwnerCampaign4516DisableFutureVersionAndAudit
+--- PASS: TestOwnerCampaign4516DisableFutureVersionAndAudit (0.01s)
+=== RUN   TestOwnerCampaign4155DisableKeyReplayAndConflict
+--- PASS: TestOwnerCampaign4155DisableKeyReplayAndConflict (0.00s)
+=== RUN   TestOwnerCampaign4156DisableKeyLedgerFailureRollsBack
+--- PASS: TestOwnerCampaign4156DisableKeyLedgerFailureRollsBack (0.00s)
+=== RUN   TestOwnerCampaign4128DisableVersionMonotonicWithClockRollback
+--- PASS: TestOwnerCampaign4128DisableVersionMonotonicWithClockRollback (0.00s)
+=== RUN   TestOwnerCampaign4180DisableLedgerFailureRollsBack
+--- PASS: TestOwnerCampaign4180DisableLedgerFailureRollsBack (0.00s)
+=== RUN   TestOwnerCampaign4515FutureVersionCASAndKey
+--- PASS: TestOwnerCampaign4515FutureVersionCASAndKey (0.01s)
+=== RUN   TestOwnerCampaign4170CreateKeyEquivalentTimezones
+--- PASS: TestOwnerCampaign4170CreateKeyEquivalentTimezones (0.00s)
+=== RUN   TestOwnerCampaign4175RejectCorruptedReplayResults
+--- PASS: TestOwnerCampaign4175RejectCorruptedReplayResults (0.00s)
+=== RUN   TestOwnerCampaign3924LifecycleAtomicAudit
+--- PASS: TestOwnerCampaign3924LifecycleAtomicAudit (0.00s)
+=== RUN   TestOwnerCampaign4126MissingAndForeignReturnNotFound
+=== RUN   TestOwnerCampaign4126MissingAndForeignReturnNotFound/legacy
+=== RUN   TestOwnerCampaign4126MissingAndForeignReturnNotFound/cas
+--- PASS: TestOwnerCampaign4126MissingAndForeignReturnNotFound (0.00s)
+    --- PASS: TestOwnerCampaign4126MissingAndForeignReturnNotFound/legacy (0.00s)
+    --- PASS: TestOwnerCampaign4126MissingAndForeignReturnNotFound/cas (0.00s)
+=== RUN   TestOwnerCampaign4124CASVersionMonotonicUnderClockRollback
+--- PASS: TestOwnerCampaign4124CASVersionMonotonicUnderClockRollback (0.00s)
+=== RUN   TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation
+=== RUN   TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/edit
+=== RUN   TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/disable
+=== RUN   TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/token_revoked
+--- PASS: TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation (0.01s)
+    --- PASS: TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/edit (0.00s)
+    --- PASS: TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/disable (0.00s)
+    --- PASS: TestOwnerCampaign4518KeyedUpdateReplayRejectsLaterMutation/token_revoked (0.00s)
+=== RUN   TestOwnerCampaign4145DurableRequestKeyReplay
+--- PASS: TestOwnerCampaign4145DurableRequestKeyReplay (0.00s)
+=== RUN   TestOwnerCampaign4148RequestKeySurvivesReopen
+--- PASS: TestOwnerCampaign4148RequestKeySurvivesReopen (0.08s)
+=== RUN   TestOwnerCampaign4100PostCommitRetry
+--- PASS: TestOwnerCampaign4100PostCommitRetry (0.00s)
+=== RUN   TestOwnerCampaign4098AuditRollbackRetry
+=== RUN   TestOwnerCampaign4098AuditRollbackRetry/campaign_create
+=== RUN   TestOwnerCampaign4098AuditRollbackRetry/campaign_update
+=== RUN   TestOwnerCampaign4098AuditRollbackRetry/campaign_disable
+--- PASS: TestOwnerCampaign4098AuditRollbackRetry (0.01s)
+    --- PASS: TestOwnerCampaign4098AuditRollbackRetry/campaign_create (0.00s)
+    --- PASS: TestOwnerCampaign4098AuditRollbackRetry/campaign_update (0.01s)
+    --- PASS: TestOwnerCampaign4098AuditRollbackRetry/campaign_disable (0.00s)
+=== RUN   TestOwnerCampaign4176UpdateLedgerFailureRollsBack
+--- PASS: TestOwnerCampaign4176UpdateLedgerFailureRollsBack (0.00s)
+=== RUN   TestOwnerCampaign4172UpdateKeyEquivalentTimezones
+--- PASS: TestOwnerCampaign4172UpdateKeyEquivalentTimezones (0.00s)
+=== RUN   TestOwnerCampaign1400CreationUsesServerChronology
+=== RUN   TestOwnerCampaign1400CreationUsesServerChronology/-8760h0m0s
+=== RUN   TestOwnerCampaign1400CreationUsesServerChronology/8760h0m0s
+--- PASS: TestOwnerCampaign1400CreationUsesServerChronology (0.01s)
+    --- PASS: TestOwnerCampaign1400CreationUsesServerChronology/-8760h0m0s (0.00s)
+    --- PASS: TestOwnerCampaign1400CreationUsesServerChronology/8760h0m0s (0.00s)
+=== RUN   TestOwnerCampaign4538FreshDisablePermittedWhenTokenInactive
+--- PASS: TestOwnerCampaign4538FreshDisablePermittedWhenTokenInactive (0.01s)
+=== RUN   TestOwnerCampaign4537DisableReplayAfterTokenInactivation
+--- PASS: TestOwnerCampaign4537DisableReplayAfterTokenInactivation (0.00s)
+=== RUN   TestOwnerCampaign1296DisableRejectsTransferredToken
+=== RUN   TestOwnerCampaign1296DisableRejectsTransferredToken/transferred
+--- PASS: TestOwnerCampaign1296DisableRejectsTransferredToken (0.00s)
+    --- PASS: TestOwnerCampaign1296DisableRejectsTransferredToken/transferred (0.00s)
+=== RUN   TestOwnerCampaign4108ReplayAfterReopen
+--- PASS: TestOwnerCampaign4108ReplayAfterReopen (0.14s)
+=== RUN   TestOwnerCampaign3975RepointRequiresBothActiveTokens
+--- PASS: TestOwnerCampaign3975RepointRequiresBothActiveTokens (0.01s)
+=== RUN   TestOwnerCampaign4107ConcurrentDistinctUpdatesAudited
+--- PASS: TestOwnerCampaign4107ConcurrentDistinctUpdatesAudited (0.01s)
+=== RUN   TestOwnerCampaign4104IdenticalUpdateReplay
+--- PASS: TestOwnerCampaign4104IdenticalUpdateReplay (0.00s)
+=== RUN   TestOwnerCampaign4105DistinctUpdatesAndReplays
+--- PASS: TestOwnerCampaign4105DistinctUpdatesAndReplays (0.00s)
+=== RUN   TestOwnerCampaign1298UpdateCannotRepointTransferredCampaign
+--- PASS: TestOwnerCampaign1298UpdateCannotRepointTransferredCampaign (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.833s
+RESULT sqlite_focal=0
+===== vet_faucet_admin =====
+RESULT vet_faucet_admin=0
+===== vet_http_sqlite =====
+RESULT vet_http_sqlite=0
+===== vet_other =====
+RESULT vet_other=0
+===== build =====
+RESULT build=0

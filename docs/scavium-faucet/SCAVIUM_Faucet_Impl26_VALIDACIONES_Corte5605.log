@@ -1,0 +1,356 @@
+SCAVIUM Faucet - Implementacion 26 - VALIDACIONES Corte5605
+Base aplicada: 5580. Acumulativo pendiente: 5581-5605. Go 1.23.2 linux/amd64, modulo offline.
+Entorno: GOPROXY=off GOSUMDB=off GOMODCACHE=/mnt/data/impl26-5581-work/deps GOTOOLCHAIN=local.
+
+RED observados antes de GREEN:
+- TestIter5592: cuota de otro token invalida resumen global; RED.
+- TestIter5593: mismo desajuste SQLite pese a escritor default viable; RED.
+- TestIter5594: cooldown global de token distinto afectaba default; RED (fixture temporal corregido).
+- TestIter5596: estado in-memory hard-coded active y escritor admitia nuevos claims durante paused/maintenance; RED.
+- TestIter5599: invalid_claim_timestamp se convertia en daily_budget_exceeded con used <nil>; RED.
+- TestIter5603: default_token_id vacio rechazado por resumen, pese a writer native viable; RED.
+- Barrido combinado 5604 inicial: TestIter5582 fallo por timestamp futuro del fixture de 5591, antes enmascarado; corregido reloj del test, sin alterar validacion productiva temporal.
+- TestIter5602 primer intento: assertion del test suponia error.code anidado en vez de code en respuesta HTTP; fixture corregido.
+
+Pruebas diferidas por acuerdo: SQLite integral concluyente, race general, E2E largos (~46 historicos).
+No ejecutado por dependencia externa: nodo RPC EVM/reorg/finality real, proxy/firewall desplegado, Flutter Wallet final, custodia/aprobacion Ed25519 independiente.
+
+----- COMANDOS FOCALIZADOS + SALIDA REAL -----
+--- FAUCET_FOCAL ---
+=== RUN   TestIter5599FutureTimestampWriterRejectionIsNotBudgetExceeded
+--- PASS: TestIter5599FutureTimestampWriterRejectionIsNotBudgetExceeded (0.05s)
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/new_policy_cap
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/missing_accounting
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/ordinary_cap
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/timestamp
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/unknown
+--- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange (0.00s)
+    --- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/new_policy_cap (0.00s)
+    --- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/missing_accounting (0.00s)
+    --- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/ordinary_cap (0.00s)
+    --- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/timestamp (0.00s)
+    --- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/unknown (0.00s)
+=== RUN   TestIter5576ClaimUsesOriginalTermsAfterCallerMutatesConfig
+--- PASS: TestIter5576ClaimUsesOriginalTermsAfterCallerMutatesConfig (0.00s)
+=== RUN   TestIter5575FaucetServicesOwnImmutableEconomicConfiguration
+=== RUN   TestIter5575FaucetServicesOwnImmutableEconomicConfiguration/memory
+=== RUN   TestIter5575FaucetServicesOwnImmutableEconomicConfiguration/persistent
+--- PASS: TestIter5575FaucetServicesOwnImmutableEconomicConfiguration (0.00s)
+    --- PASS: TestIter5575FaucetServicesOwnImmutableEconomicConfiguration/memory (0.00s)
+    --- PASS: TestIter5575FaucetServicesOwnImmutableEconomicConfiguration/persistent (0.00s)
+=== RUN   TestIter5577RuntimeSecurityOriginListsAreSnapshots
+=== RUN   TestIter5577RuntimeSecurityOriginListsAreSnapshots/memory
+=== RUN   TestIter5577RuntimeSecurityOriginListsAreSnapshots/persistent
+--- PASS: TestIter5577RuntimeSecurityOriginListsAreSnapshots (0.00s)
+    --- PASS: TestIter5577RuntimeSecurityOriginListsAreSnapshots/memory (0.00s)
+    --- PASS: TestIter5577RuntimeSecurityOriginListsAreSnapshots/persistent (0.00s)
+=== RUN   TestIter5578PersistentClaimKeepsEconomicSnapshotAcrossSQLiteRestart
+--- PASS: TestIter5578PersistentClaimKeepsEconomicSnapshotAcrossSQLiteRestart (0.14s)
+=== RUN   TestIter5581InMemoryEligibilityChecksNextPayout
+=== RUN   TestIter5581InMemoryEligibilityChecksNextPayout/insufficient
+=== RUN   TestIter5581InMemoryEligibilityChecksNextPayout/exact
+=== RUN   TestIter5581InMemoryEligibilityChecksNextPayout/surplus
+--- PASS: TestIter5581InMemoryEligibilityChecksNextPayout (0.00s)
+    --- PASS: TestIter5581InMemoryEligibilityChecksNextPayout/insufficient (0.00s)
+    --- PASS: TestIter5581InMemoryEligibilityChecksNextPayout/exact (0.00s)
+    --- PASS: TestIter5581InMemoryEligibilityChecksNextPayout/surplus (0.00s)
+=== RUN   TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart
+=== RUN   TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart/insufficient_after_payout
+=== RUN   TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart/exact_after_payout
+--- PASS: TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart (0.22s)
+    --- PASS: TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart/insufficient_after_payout (0.12s)
+    --- PASS: TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart/exact_after_payout (0.10s)
+=== RUN   TestIter5583SQLiteRuntimePolicyAmountAwareEligibility
+--- PASS: TestIter5583SQLiteRuntimePolicyAmountAwareEligibility (0.05s)
+=== RUN   TestIter5584InMemoryTokenScopedPayoutEligibility
+--- PASS: TestIter5584InMemoryTokenScopedPayoutEligibility (0.00s)
+=== RUN   TestIter5585SQLiteEligibilityTracksOperationalMode
+=== RUN   TestIter5585SQLiteEligibilityTracksOperationalMode/paused
+=== RUN   TestIter5585SQLiteEligibilityTracksOperationalMode/maintenance
+=== RUN   TestIter5585SQLiteEligibilityTracksOperationalMode/active
+--- PASS: TestIter5585SQLiteEligibilityTracksOperationalMode (0.06s)
+    --- PASS: TestIter5585SQLiteEligibilityTracksOperationalMode/paused (0.00s)
+    --- PASS: TestIter5585SQLiteEligibilityTracksOperationalMode/maintenance (0.00s)
+    --- PASS: TestIter5585SQLiteEligibilityTracksOperationalMode/active (0.00s)
+=== RUN   TestIter5588SQLiteDynamicCatalogEligibilityUsesOwnPayout
+--- PASS: TestIter5588SQLiteDynamicCatalogEligibilityUsesOwnPayout (0.05s)
+=== RUN   TestIter5589SQLitePartialBudgetEligibilityResetsAtUTCMidnight
+--- PASS: TestIter5589SQLitePartialBudgetEligibilityResetsAtUTCMidnight (0.12s)
+=== RUN   TestIter5592InMemorySummaryTracksDefaultTokenNotAllTokens
+--- PASS: TestIter5592InMemorySummaryTracksDefaultTokenNotAllTokens (0.00s)
+=== RUN   TestIter5593SQLiteSummaryTracksDefaultTokenAndWriter
+--- PASS: TestIter5593SQLiteSummaryTracksDefaultTokenAndWriter (0.06s)
+=== RUN   TestIter5594SQLiteOtherTokenCooldownDoesNotBlockDefaultSummary
+--- PASS: TestIter5594SQLiteOtherTokenCooldownDoesNotBlockDefaultSummary (0.05s)
+=== RUN   TestIter5595SQLiteGlobalBudgetSummaryDoesNotOverrideTokenBudget
+--- PASS: TestIter5595SQLiteGlobalBudgetSummaryDoesNotOverrideTokenBudget (0.05s)
+=== RUN   TestIter5603OmittedDefaultTokenIDResolvesLegacyNativeStatus
+--- PASS: TestIter5603OmittedDefaultTokenIDResolvesLegacyNativeStatus (0.06s)
+=== RUN   TestIter5596InMemoryOperationalModeIsEnforced
+=== RUN   TestIter5596InMemoryOperationalModeIsEnforced/paused
+=== RUN   TestIter5596InMemoryOperationalModeIsEnforced/maintenance
+=== RUN   TestIter5596InMemoryOperationalModeIsEnforced/active
+--- PASS: TestIter5596InMemoryOperationalModeIsEnforced (0.00s)
+    --- PASS: TestIter5596InMemoryOperationalModeIsEnforced/paused (0.00s)
+    --- PASS: TestIter5596InMemoryOperationalModeIsEnforced/maintenance (0.00s)
+    --- PASS: TestIter5596InMemoryOperationalModeIsEnforced/active (0.00s)
+=== RUN   TestIter5597InMemoryPausedPreservesCommittedIdempotentReplay
+--- PASS: TestIter5597InMemoryPausedPreservesCommittedIdempotentReplay (0.00s)
+=== RUN   TestIter5601DefaultSummaryParityAfterOtherTokenClaim
+--- PASS: TestIter5601DefaultSummaryParityAfterOtherTokenClaim (0.06s)
+=== RUN   TestPersistentReadServiceAddressStatusReflectsCooldown
+--- PASS: TestPersistentReadServiceAddressStatusReflectsCooldown (0.05s)
+=== RUN   TestPersistentReadServiceAddressStatusReflectsBlockedAddress
+--- PASS: TestPersistentReadServiceAddressStatusReflectsBlockedAddress (0.06s)
+=== RUN   TestPersistentReadServiceAddressStatusIncludesTokenAndBudgetState
+--- PASS: TestPersistentReadServiceAddressStatusIncludesTokenAndBudgetState (0.06s)
+=== RUN   TestPersistentReadServiceAddressStatusReflectsExhaustedDailyBudget
+--- PASS: TestPersistentReadServiceAddressStatusReflectsExhaustedDailyBudget (0.07s)
+=== RUN   TestPersistentReadServiceRejectsInactiveMode
+--- PASS: TestPersistentReadServiceRejectsInactiveMode (0.00s)
+=== RUN   TestPersistentReadServiceCooldownIsTokenScoped
+--- PASS: TestPersistentReadServiceCooldownIsTokenScoped (0.06s)
+=== RUN   TestInMemoryReadServiceAddressStatus
+--- PASS: TestInMemoryReadServiceAddressStatus (0.00s)
+=== RUN   TestInMemoryReadServiceAddressStatusIncludesBudgetUse
+--- PASS: TestInMemoryReadServiceAddressStatusIncludesBudgetUse (0.00s)
+=== RUN   TestInMemoryReadServiceAddressStatusReflectsExhaustedDailyBudget
+--- PASS: TestInMemoryReadServiceAddressStatusReflectsExhaustedDailyBudget (0.00s)
+=== RUN   TestIter5599FutureTimestampWriterRejectionIsNotBudgetExceeded
+--- PASS: TestIter5599FutureTimestampWriterRejectionIsNotBudgetExceeded (0.10s)
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/new_policy_cap
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/missing_accounting
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/ordinary_cap
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/timestamp
+=== RUN   TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/unknown
+--- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange (0.00s)
+    --- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/new_policy_cap (0.00s)
+    --- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/missing_accounting (0.00s)
+    --- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/ordinary_cap (0.00s)
+    --- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/timestamp (0.00s)
+    --- PASS: TestIter5600BudgetWriterReasonClassificationHandlesConcurrentPolicyChange/unknown (0.00s)
+=== RUN   TestIter5576ClaimUsesOriginalTermsAfterCallerMutatesConfig
+--- PASS: TestIter5576ClaimUsesOriginalTermsAfterCallerMutatesConfig (0.00s)
+=== RUN   TestIter5575FaucetServicesOwnImmutableEconomicConfiguration
+=== RUN   TestIter5575FaucetServicesOwnImmutableEconomicConfiguration/memory
+=== RUN   TestIter5575FaucetServicesOwnImmutableEconomicConfiguration/persistent
+--- PASS: TestIter5575FaucetServicesOwnImmutableEconomicConfiguration (0.00s)
+    --- PASS: TestIter5575FaucetServicesOwnImmutableEconomicConfiguration/memory (0.00s)
+    --- PASS: TestIter5575FaucetServicesOwnImmutableEconomicConfiguration/persistent (0.00s)
+=== RUN   TestIter5577RuntimeSecurityOriginListsAreSnapshots
+=== RUN   TestIter5577RuntimeSecurityOriginListsAreSnapshots/memory
+=== RUN   TestIter5577RuntimeSecurityOriginListsAreSnapshots/persistent
+--- PASS: TestIter5577RuntimeSecurityOriginListsAreSnapshots (0.00s)
+    --- PASS: TestIter5577RuntimeSecurityOriginListsAreSnapshots/memory (0.00s)
+    --- PASS: TestIter5577RuntimeSecurityOriginListsAreSnapshots/persistent (0.00s)
+=== RUN   TestIter5578PersistentClaimKeepsEconomicSnapshotAcrossSQLiteRestart
+--- PASS: TestIter5578PersistentClaimKeepsEconomicSnapshotAcrossSQLiteRestart (0.15s)
+=== RUN   TestIter5581InMemoryEligibilityChecksNextPayout
+=== RUN   TestIter5581InMemoryEligibilityChecksNextPayout/insufficient
+=== RUN   TestIter5581InMemoryEligibilityChecksNextPayout/exact
+=== RUN   TestIter5581InMemoryEligibilityChecksNextPayout/surplus
+--- PASS: TestIter5581InMemoryEligibilityChecksNextPayout (0.00s)
+    --- PASS: TestIter5581InMemoryEligibilityChecksNextPayout/insufficient (0.00s)
+    --- PASS: TestIter5581InMemoryEligibilityChecksNextPayout/exact (0.00s)
+    --- PASS: TestIter5581InMemoryEligibilityChecksNextPayout/surplus (0.00s)
+=== RUN   TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart
+=== RUN   TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart/insufficient_after_payout
+=== RUN   TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart/exact_after_payout
+--- PASS: TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart (0.23s)
+    --- PASS: TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart/insufficient_after_payout (0.11s)
+    --- PASS: TestIter5582SQLiteEligibilityTracksPartialRemainingAcrossRestart/exact_after_payout (0.12s)
+=== RUN   TestIter5583SQLiteRuntimePolicyAmountAwareEligibility
+--- PASS: TestIter5583SQLiteRuntimePolicyAmountAwareEligibility (0.06s)
+=== RUN   TestIter5584InMemoryTokenScopedPayoutEligibility
+--- PASS: TestIter5584InMemoryTokenScopedPayoutEligibility (0.00s)
+=== RUN   TestIter5585SQLiteEligibilityTracksOperationalMode
+=== RUN   TestIter5585SQLiteEligibilityTracksOperationalMode/paused
+=== RUN   TestIter5585SQLiteEligibilityTracksOperationalMode/maintenance
+=== RUN   TestIter5585SQLiteEligibilityTracksOperationalMode/active
+--- PASS: TestIter5585SQLiteEligibilityTracksOperationalMode (0.06s)
+    --- PASS: TestIter5585SQLiteEligibilityTracksOperationalMode/paused (0.00s)
+    --- PASS: TestIter5585SQLiteEligibilityTracksOperationalMode/maintenance (0.00s)
+    --- PASS: TestIter5585SQLiteEligibilityTracksOperationalMode/active (0.00s)
+=== RUN   TestIter5588SQLiteDynamicCatalogEligibilityUsesOwnPayout
+--- PASS: TestIter5588SQLiteDynamicCatalogEligibilityUsesOwnPayout (0.06s)
+=== RUN   TestIter5589SQLitePartialBudgetEligibilityResetsAtUTCMidnight
+--- PASS: TestIter5589SQLitePartialBudgetEligibilityResetsAtUTCMidnight (0.11s)
+=== RUN   TestIter5592InMemorySummaryTracksDefaultTokenNotAllTokens
+--- PASS: TestIter5592InMemorySummaryTracksDefaultTokenNotAllTokens (0.00s)
+=== RUN   TestIter5593SQLiteSummaryTracksDefaultTokenAndWriter
+--- PASS: TestIter5593SQLiteSummaryTracksDefaultTokenAndWriter (0.06s)
+=== RUN   TestIter5594SQLiteOtherTokenCooldownDoesNotBlockDefaultSummary
+--- PASS: TestIter5594SQLiteOtherTokenCooldownDoesNotBlockDefaultSummary (0.06s)
+=== RUN   TestIter5595SQLiteGlobalBudgetSummaryDoesNotOverrideTokenBudget
+--- PASS: TestIter5595SQLiteGlobalBudgetSummaryDoesNotOverrideTokenBudget (0.06s)
+=== RUN   TestIter5603OmittedDefaultTokenIDResolvesLegacyNativeStatus
+--- PASS: TestIter5603OmittedDefaultTokenIDResolvesLegacyNativeStatus (0.06s)
+=== RUN   TestIter5596InMemoryOperationalModeIsEnforced
+=== RUN   TestIter5596InMemoryOperationalModeIsEnforced/paused
+=== RUN   TestIter5596InMemoryOperationalModeIsEnforced/maintenance
+=== RUN   TestIter5596InMemoryOperationalModeIsEnforced/active
+--- PASS: TestIter5596InMemoryOperationalModeIsEnforced (0.00s)
+    --- PASS: TestIter5596InMemoryOperationalModeIsEnforced/paused (0.00s)
+    --- PASS: TestIter5596InMemoryOperationalModeIsEnforced/maintenance (0.00s)
+    --- PASS: TestIter5596InMemoryOperationalModeIsEnforced/active (0.00s)
+=== RUN   TestIter5597InMemoryPausedPreservesCommittedIdempotentReplay
+--- PASS: TestIter5597InMemoryPausedPreservesCommittedIdempotentReplay (0.00s)
+=== RUN   TestIter5601DefaultSummaryParityAfterOtherTokenClaim
+--- PASS: TestIter5601DefaultSummaryParityAfterOtherTokenClaim (0.06s)
+=== RUN   TestPersistentReadServiceAddressStatusReflectsCooldown
+--- PASS: TestPersistentReadServiceAddressStatusReflectsCooldown (0.05s)
+=== RUN   TestPersistentReadServiceAddressStatusReflectsBlockedAddress
+--- PASS: TestPersistentReadServiceAddressStatusReflectsBlockedAddress (0.06s)
+=== RUN   TestPersistentReadServiceAddressStatusIncludesTokenAndBudgetState
+--- PASS: TestPersistentReadServiceAddressStatusIncludesTokenAndBudgetState (0.06s)
+=== RUN   TestPersistentReadServiceAddressStatusReflectsExhaustedDailyBudget
+--- PASS: TestPersistentReadServiceAddressStatusReflectsExhaustedDailyBudget (0.06s)
+=== RUN   TestPersistentReadServiceRejectsInactiveMode
+--- PASS: TestPersistentReadServiceRejectsInactiveMode (0.00s)
+=== RUN   TestPersistentReadServiceCooldownIsTokenScoped
+--- PASS: TestPersistentReadServiceCooldownIsTokenScoped (0.06s)
+=== RUN   TestInMemoryReadServiceAddressStatus
+--- PASS: TestInMemoryReadServiceAddressStatus (0.00s)
+=== RUN   TestInMemoryReadServiceAddressStatusIncludesBudgetUse
+--- PASS: TestInMemoryReadServiceAddressStatusIncludesBudgetUse (0.00s)
+=== RUN   TestInMemoryReadServiceAddressStatusReflectsExhaustedDailyBudget
+--- PASS: TestInMemoryReadServiceAddressStatusReflectsExhaustedDailyBudget (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	2.653s
+--- HTTP_FOCAL ---
+=== RUN   TestClaim3720HTTPPersistentSQLiteWalletProofAndReplay
+--- PASS: TestClaim3720HTTPPersistentSQLiteWalletProofAndReplay (0.13s)
+=== RUN   TestIter5602HTTPTimestampWriterRejectionIsNotRateOrQuota
+--- PASS: TestIter5602HTTPTimestampWriterRejectionIsNotRateOrQuota (0.10s)
+=== RUN   TestAddressStatus
+--- PASS: TestAddressStatus (0.00s)
+=== RUN   TestAddressStatusRejectsInvalidAddress
+--- PASS: TestAddressStatusRejectsInvalidAddress (0.00s)
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText/risk-freeform
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText/captcha-freeform
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText/unavailable-freeform
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText/known-identity
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText/known-rate
+--- PASS: TestPublicClaim5491ReasonIsContractNotBackendText (0.00s)
+    --- PASS: TestPublicClaim5491ReasonIsContractNotBackendText/risk-freeform (0.00s)
+    --- PASS: TestPublicClaim5491ReasonIsContractNotBackendText/captcha-freeform (0.00s)
+    --- PASS: TestPublicClaim5491ReasonIsContractNotBackendText/unavailable-freeform (0.00s)
+    --- PASS: TestPublicClaim5491ReasonIsContractNotBackendText/known-identity (0.00s)
+    --- PASS: TestPublicClaim5491ReasonIsContractNotBackendText/known-rate (0.00s)
+=== RUN   TestIter5598WalletRoutesDefaultSummaryAndIndependentToken
+=== RUN   TestIter5598WalletRoutesDefaultSummaryAndIndependentToken//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status
+=== RUN   TestIter5598WalletRoutesDefaultSummaryAndIndependentToken//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility
+--- PASS: TestIter5598WalletRoutesDefaultSummaryAndIndependentToken (0.10s)
+    --- PASS: TestIter5598WalletRoutesDefaultSummaryAndIndependentToken//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status (0.00s)
+    --- PASS: TestIter5598WalletRoutesDefaultSummaryAndIndependentToken//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility (0.00s)
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility
+--- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes (0.10s)
+    --- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status (0.00s)
+    --- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility (0.00s)
+=== RUN   TestIter5587WalletHTTPOperationalModeAndResume
+=== RUN   TestIter5587WalletHTTPOperationalModeAndResume/paused
+=== RUN   TestIter5587WalletHTTPOperationalModeAndResume/maintenance
+=== RUN   TestIter5587WalletHTTPOperationalModeAndResume/active
+--- PASS: TestIter5587WalletHTTPOperationalModeAndResume (0.10s)
+    --- PASS: TestIter5587WalletHTTPOperationalModeAndResume/paused (0.00s)
+    --- PASS: TestIter5587WalletHTTPOperationalModeAndResume/maintenance (0.00s)
+    --- PASS: TestIter5587WalletHTTPOperationalModeAndResume/active (0.00s)
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/canceled
+--- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/canceled (0.00s)
+=== RUN   TestClaim3720HTTPPersistentSQLiteWalletProofAndReplay
+--- PASS: TestClaim3720HTTPPersistentSQLiteWalletProofAndReplay (0.10s)
+=== RUN   TestIter5602HTTPTimestampWriterRejectionIsNotRateOrQuota
+--- PASS: TestIter5602HTTPTimestampWriterRejectionIsNotRateOrQuota (0.10s)
+=== RUN   TestAddressStatus
+--- PASS: TestAddressStatus (0.00s)
+=== RUN   TestAddressStatusRejectsInvalidAddress
+--- PASS: TestAddressStatusRejectsInvalidAddress (0.00s)
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText/risk-freeform
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText/captcha-freeform
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText/unavailable-freeform
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText/known-identity
+=== RUN   TestPublicClaim5491ReasonIsContractNotBackendText/known-rate
+--- PASS: TestPublicClaim5491ReasonIsContractNotBackendText (0.00s)
+    --- PASS: TestPublicClaim5491ReasonIsContractNotBackendText/risk-freeform (0.00s)
+    --- PASS: TestPublicClaim5491ReasonIsContractNotBackendText/captcha-freeform (0.00s)
+    --- PASS: TestPublicClaim5491ReasonIsContractNotBackendText/unavailable-freeform (0.00s)
+    --- PASS: TestPublicClaim5491ReasonIsContractNotBackendText/known-identity (0.00s)
+    --- PASS: TestPublicClaim5491ReasonIsContractNotBackendText/known-rate (0.00s)
+=== RUN   TestIter5598WalletRoutesDefaultSummaryAndIndependentToken
+=== RUN   TestIter5598WalletRoutesDefaultSummaryAndIndependentToken//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status
+=== RUN   TestIter5598WalletRoutesDefaultSummaryAndIndependentToken//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility
+--- PASS: TestIter5598WalletRoutesDefaultSummaryAndIndependentToken (0.12s)
+    --- PASS: TestIter5598WalletRoutesDefaultSummaryAndIndependentToken//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status (0.00s)
+    --- PASS: TestIter5598WalletRoutesDefaultSummaryAndIndependentToken//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility (0.00s)
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status
+=== RUN   TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility
+--- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes (0.10s)
+    --- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/address/0x52908400098527886E0F7030069857D2E4169EE7/status (0.00s)
+    --- PASS: TestIter5586WalletHTTPBudgetEligibilityBothRoutes//api/v1/faucet/address/0x52908400098527886E0F7030069857D2E4169EE7/eligibility (0.00s)
+=== RUN   TestIter5587WalletHTTPOperationalModeAndResume
+=== RUN   TestIter5587WalletHTTPOperationalModeAndResume/paused
+=== RUN   TestIter5587WalletHTTPOperationalModeAndResume/maintenance
+=== RUN   TestIter5587WalletHTTPOperationalModeAndResume/active
+--- PASS: TestIter5587WalletHTTPOperationalModeAndResume (0.10s)
+    --- PASS: TestIter5587WalletHTTPOperationalModeAndResume/paused (0.00s)
+    --- PASS: TestIter5587WalletHTTPOperationalModeAndResume/maintenance (0.00s)
+    --- PASS: TestIter5587WalletHTTPOperationalModeAndResume/active (0.00s)
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault
+=== RUN   TestWalletRegistration5487ErrorClassificationAndRedaction/canceled
+--- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-known (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/rejected-unknown (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/storage-fault (0.00s)
+    --- PASS: TestWalletRegistration5487ErrorClassificationAndRedaction/canceled (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	1.077s
+--- SQLITE_FOCAL ---
+=== RUN   TestWalletClaimBudgetRejectionDoesNotConsumeChallengeIter53
+--- PASS: TestWalletClaimBudgetRejectionDoesNotConsumeChallengeIter53 (0.07s)
+=== RUN   TestClaim4575DailyBudgetRejectsAccountingAliases
+--- PASS: TestClaim4575DailyBudgetRejectsAccountingAliases (0.00s)
+=== RUN   TestCreateClaimWithIdempotencyAndDailyBudgetBlocksExceeded
+--- PASS: TestCreateClaimWithIdempotencyAndDailyBudgetBlocksExceeded (0.01s)
+=== RUN   TestRuntimePolicyRejectsInvalidPersistenceInput
+--- PASS: TestRuntimePolicyRejectsInvalidPersistenceInput (0.00s)
+=== RUN   TestDailyBudgetIdempotencyRejectsDifferentIdentity
+--- PASS: TestDailyBudgetIdempotencyRejectsDifferentIdentity (0.01s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.190s
+--- ADMIN_FOCAL ---
+=== RUN   TestInMemoryAdminServiceSetMode
+--- PASS: TestInMemoryAdminServiceSetMode (0.00s)
+=== RUN   TestInMemoryAdminServiceSetModeRejectsInvalidMode
+--- PASS: TestInMemoryAdminServiceSetModeRejectsInvalidMode (0.00s)
+=== RUN   TestInMemoryAdminServiceSetModePropagatesToController
+--- PASS: TestInMemoryAdminServiceSetModePropagatesToController (0.00s)
+=== RUN   TestInMemoryAdminServiceSetModeDoesNotPropagateInvalidMode
+--- PASS: TestInMemoryAdminServiceSetModeDoesNotPropagateInvalidMode (0.00s)
+=== RUN   TestAdmin4029ModeAuditFailureDoesNotPublish
+--- PASS: TestAdmin4029ModeAuditFailureDoesNotPublish (0.00s)
+=== RUN   TestAdmin4042LiveModeReconciliation
+--- PASS: TestAdmin4042LiveModeReconciliation (0.10s)
+=== RUN   TestAdmin4033RestoreAuditedModeAfterRestart
+--- PASS: TestAdmin4033RestoreAuditedModeAfterRestart (0.10s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	0.213s
+--- GO_VET ---
+--- GO_BUILD ---

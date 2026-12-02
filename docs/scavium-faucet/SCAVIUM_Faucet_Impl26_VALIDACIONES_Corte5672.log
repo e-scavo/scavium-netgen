@@ -1,0 +1,49 @@
+SCAVIUM Faucet - Implementacion 26 - VALIDACIONES Corte5672
+Ultima base APLICADA 5580; cortes generados 5656 y 5672; acumulativo 5581-5672.
+Go 1.23.2 linux/amd64; GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOMODCACHE=/mnt/data/impl26-5581-work/deps.
+
+=== Primer bloque (5646-5656): elegibilidad Wallet/coherencia UTC ===
+RED, GREEN y regressions originales comprobables en el log conservado VALIDACIONES_Corte5656.log.
+Resumen pruebas primer bloque: 114 principales + 68 subpruebas PASS, 5 paquetes; go vet -tests=false 8 paquetes PASS, go build Faucet PASS.
+
+=== Segundo bloque (5657-5664): limite de claims aceptados en memoria ===
+RED real, ANTES de implementacion de control de cuota:
+--- FAIL: TestIter5657InMemoryAddressAcceptedClaimsObserveRollingDailyLimit (0.00s)
+    claim_memory_rate_limit_iter5657_test.go:44: accepted-claim address cap bypassed: <nil>
+--- FAIL: TestIter5658InMemoryIPFingerprintLimitsAreTokenScoped (0.00s)
+    claim_memory_rate_limit_iter5657_test.go:76: same token/IP must be limited: <nil>
+--- FAIL: TestIter5659InMemoryConcurrentRateLimitCannotOversubscribe (0.00s)
+    claim_memory_rate_limit_iter5657_test.go:118: quota race: granted=12 limited=0 claims=12 keys=12
+--- FAIL: TestIter5660InMemoryRejectedProofDoesNotReserveRateQuota (0.00s)
+    claim_memory_rate_limit_iter5657_test.go:134: valid accepted claim did not consume quota: <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.005s
+FAIL
+
+GREEN tras implementacion en service.go y memory_ratelimit_iter5661.go:
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.006s
+
+Regresion faucet ampliada:
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	5.187s
+
+Test HTTP 5663: primer intento FALLIDO por error de la prueba (deserializaba la respuesta publica con un objeto error anidado que NO existe en el contrato real, que expone code/details a nivel superior). Se corrigio SOLO la prueba; producto HTTP y formato real NO alterados. Resultado final test HTTP -count=3 PASS.
+
+Test de rollback de reloj 5664 y limites 5657-5660: PASS -count=3.
+
+=== Barrido final focalizado 5665-5669 (incluye repeticiones) ===
+admconfig5665.json: principales PASS=3, subpruebas PASS=0, paquetes PASS=2, FAIL=0
+faucet5665.json: principales PASS=50, subpruebas PASS=0, paquetes PASS=1, FAIL=0
+http5665.json: principales PASS=40, subpruebas PASS=38, paquetes PASS=1, FAIL=0
+sqlite5665.json: principales PASS=20, subpruebas PASS=40, paquetes PASS=1, FAIL=0
+TOTAL: 113 ejecuciones principales PASS, 78 subpruebas PASS, 5 paquetes PASS, cero FAIL; 97 nombres de prueba distintos incluidos principales y subpruebas. El numero de ejecuciones incluye repeticiones -count=2; NO son 113 pruebas diferentes.
+
+=== Analisis y compilacion 5669 ===
+`go vet -tests=false ./cmd/scavium-faucet/internal/{admin,faucet,httpapi,config,iputil,domain,store/sqlite,revocationauthority}`: PASS (ocho paquetes; invocacion realizada con rutas Go explicitas).
+`go build ./cmd/scavium-faucet/...`: PASS.
+
+=== Politica de pruebas y limitaciones ===
+SQLite integral concluyente: DIFERIDA POR ACUERDO, NO EJECUTADA.
+Race general: DIFERIDA POR ACUERDO, NO EJECUTADA.
+E2E prolongados / Flutter Wallet / nodo EVM / proxy real / custodia de firmantes: NO EJECUTADOS O SIN ENTORNO EXTERNO.
+No se corrio `-race`. No se modificaron go.mod, go.sum ni migraciones SQLite.
+Dos bloques internos completados, NINGUN hito general adicional declarado cerrado.

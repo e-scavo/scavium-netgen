@@ -1,0 +1,24 @@
+SCAVIUM Faucet Impl26 - VALIDACIONES Corte5705 (2026-12-02)
+Base aplicada 5580. Acumulativo pendiente 5581-5705. Go 1.23.2 linux/amd64 offline.
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOMODCACHE=/mnt/data/impl26-5684-work/cache GOCACHE=/mnt/data/impl26-5684-work/gobuild
+
+RED observados antes de corregir:
+* TestIter5694MixedCaseLegacyAddressCannotBypassCooldown: FAIL (LastCooldownApprovalAt => not found pese a aprobacion historica en lowercase). Antes hubo un error al escribir la prueba (simbolo de error inexistente); corregido y RED reproducido en ejecucion posterior.
+* TestIter5696AddressCaseInsensitiveQueryUsesIndex: FAIL (EXPLAIN QUERY PLAN no usa SEARCH por indice compatible con COLLATE NOCASE).
+* TestIter5699InvalidERC20DecimalsCannotBeClaimedOrAdvertised: FAIL en memoria y SQLite (status eligible=true para ERC20 Decimals=256).
+
+GREEN ejecutados:
+* 5694 SQLite casing/ultimo claim/historial/writer e idempotencia: PASS -count=3.
+* 5696 indice NOCASE con plan SQL: PASS -count=3.
+* 5697 HTTP/reinicio/SQLite/claim: PASS -count=3.
+* 5698 upgrade idempotente desde estado pre069: PASS -count=4.
+* 5699 validacion metadata ERC20 en memoria y SQLite: PASS -count=3.
+* 5700 limite ERC20 255 en memoria/SQLite: PASS -count=3.
+* 5701 ambas rutas HTTP contra metadata ERC20 invalida en memoria/SQLite: PASS -count=3.
+* Regresion focal cruzada -count=2: store/sqlite 22 principales PASS; faucet 34 principales + 20 subpruebas PASS; httpapi 10 principales + 28 subpruebas PASS. Total 66 principales y 48 subpruebas PASS, 0 FAIL. No son pruebas distintas; cuentan repeticiones.
+* Regresion adicional de migraciones/upgrade -count=2: PASS.
+* go vet -tests=false de 8 paquetes productivos (admin,faucet,httpapi,config,iputil,domain,store/sqlite,revocationauthority): PASS.
+* go build ./cmd/scavium-faucet/...: PASS.
+
+Diferidas por acuerdo: SQLite integral concluyente, race general, E2E prolongados. No pruebas externas RPC EVM, Flutter Wallet, proxy/firewall real, ni benchmark con historia masiva. Sin -race.
+La nueva migracion 069 se valido con base SQLite temporal y escenario de upgrade simulado; aplicar en infraestructura del usuario requiere su prueba local autorizada.

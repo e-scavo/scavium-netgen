@@ -1,0 +1,22 @@
+SCAVIUM Faucet - Impl26 - VALIDACIONES Corte5683
+Base aplicada 5580; anterior acumulativo generado 5581-5672. Go 1.23.2 linux/amd64 offline.
+
+RED realmente reproducidos:
+- TestIter5673AddressEligibilityReflectsAcceptedRateLimitAndTokenScope: FAIL, el writer negaba pero Wallet status anunciaba eligible.
+- TestIter5674RateLimitKeysCanonicalizeEquivalentIPAddresses: FAIL, strings IPv6 equivalentes produjeron claves de quota distintas.
+- TestIter5678ExpiredPerIdentityRateLimitWindowsAreReclaimed: FAIL, 240 claves historicas permanecieron sin cleanup tras el vencimiento.
+- Primer GREEN de 5678: FAIL por error del test (reutilizacion de clave idempotente; replay valido esperado). Corregido test a intento con clave nueva.
+
+GREEN focal realmente ejecutados:
+- go test faucet -run ^TestIter567[34] -count=3 PASS.
+- go test faucet,httpapi -run ^TestIter567[34567] -count=2 PASS.
+- go test faucet -run ^TestIter567[3456789] -count=3 PASS (tras corregir test de replay).
+- go test -json (faucet,httpapi,store/sqlite) -run 'TestIter56|TestPersistentReadServiceIPRateLimit|TestPersistentReadServiceFingerprintRateLimit|TestInMemoryReadService|TestPersistentReadServiceAddressStatus|TestIter567' -count=2 PASS: 122 ejecuciones principales PASS, 42 subpruebas PASS, 0 FAIL; 3 resultados de paquete PASS. Son ejecuciones incluidas repeticiones, no 122 tests distintos.
+- go build (faucet,httpapi,store/sqlite) PASS.
+- go vet -tests=false faucet,httpapi PASS.
+- go build -p 2 ./cmd/scavium-faucet/... PASS.
+
+No concluyente por limite del entorno: go vet combinado de 8 paquetes, timeout externo antes de resultado; no reportar PASS.
+Diferidas por acuerdo: SQLite integral concluyente, race general y E2E prolongados.
+No ejecutadas por entorno: aceptacion RPC EVM externo, Flutter Wallet final, topologia proxy desplegada y custodia real Ed25519.
+No se han tocado go.mod ni go.sum ni migraciones SQLite.

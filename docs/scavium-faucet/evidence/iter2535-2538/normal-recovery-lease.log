@@ -1,0 +1,16 @@
+=== RUN   TestIter1663SIGKILLAfterBudgetCommit
+--- PASS: TestIter1663SIGKILLAfterBudgetCommit (0.04s)
+=== RUN   TestRenewingBatch352SurvivesSlowReceipt
+--- PASS: TestRenewingBatch352SurvivesSlowReceipt (4.03s)
+=== RUN   TestRenewingBatch353CancelsBlockedReceiptAndReleases
+--- PASS: TestRenewingBatch353CancelsBlockedReceiptAndReleases (0.21s)
+=== RUN   TestObservation2266SIGKILLTakeoverRejectsStaleObservation
+--- PASS: TestObservation2266SIGKILLTakeoverRejectsStaleObservation (0.02s)
+=== RUN   TestObservation2267SIGKILLTakeoverRejectsForgedLease
+--- PASS: TestObservation2267SIGKILLTakeoverRejectsForgedLease (0.03s)
+=== RUN   TestObservation2268SIGKILLStaleReplayPreservesSuccessorEvidence
+--- PASS: TestObservation2268SIGKILLStaleReplayPreservesSuccessorEvidence (0.02s)
+=== RUN   TestFence1086SIGKILLConcurrentSuccessors
+--- PASS: TestFence1086SIGKILLConcurrentSuccessors (0.05s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	4.398s

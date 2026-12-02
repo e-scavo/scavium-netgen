@@ -1,0 +1,8 @@
+=== RUN   TestCampaign1187PendingProcessThenConfirmedProcess
+--- PASS: TestCampaign1187PendingProcessThenConfirmedProcess (0.08s)
+=== RUN   TestCampaign1187PendingProcessThenConfirmedProcess
+--- PASS: TestCampaign1187PendingProcessThenConfirmedProcess (0.03s)
+=== RUN   TestCampaign1187PendingProcessThenConfirmedProcess
+--- PASS: TestCampaign1187PendingProcessThenConfirmedProcess (0.03s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.153s

@@ -1,0 +1,66 @@
+=== RUN   TestDirectTokenDisableCannotLeaveEnabledCampaign
+--- PASS: TestDirectTokenDisableCannotLeaveEnabledCampaign (0.13s)
+=== RUN   TestCampaign1175AuthorizedCrossHandleActivationAndRevocation
+--- PASS: TestCampaign1175AuthorizedCrossHandleActivationAndRevocation (0.05s)
+=== RUN   TestCampaign1178VerifiedActivationClaimAndRevocation
+--- PASS: TestCampaign1178VerifiedActivationClaimAndRevocation (0.01s)
+=== RUN   TestCampaign1183AuthorizedClaimSignedJournalReconciliation
+--- PASS: TestCampaign1183AuthorizedClaimSignedJournalReconciliation (0.02s)
+=== RUN   TestCampaign1184AuthorizedClaimRequiresConfirmationDepth
+--- PASS: TestCampaign1184AuthorizedClaimRequiresConfirmationDepth (0.02s)
+=== RUN   TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess
+--- PASS: TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess (0.04s)
+=== RUN   TestExtraordinaryRevocation5344AtomicCascadeReplay
+--- PASS: TestExtraordinaryRevocation5344AtomicCascadeReplay (0.00s)
+=== RUN   TestTokenDisableAuthorityIter1KeyedVerified
+--- PASS: TestTokenDisableAuthorityIter1KeyedVerified (0.00s)
+=== RUN   TestDirectTokenDisableCannotLeaveEnabledCampaign
+--- PASS: TestDirectTokenDisableCannotLeaveEnabledCampaign (0.00s)
+=== RUN   TestCampaign1175AuthorizedCrossHandleActivationAndRevocation
+--- PASS: TestCampaign1175AuthorizedCrossHandleActivationAndRevocation (0.01s)
+=== RUN   TestCampaign1178VerifiedActivationClaimAndRevocation
+--- PASS: TestCampaign1178VerifiedActivationClaimAndRevocation (0.01s)
+=== RUN   TestCampaign1183AuthorizedClaimSignedJournalReconciliation
+--- PASS: TestCampaign1183AuthorizedClaimSignedJournalReconciliation (0.02s)
+=== RUN   TestCampaign1184AuthorizedClaimRequiresConfirmationDepth
+--- PASS: TestCampaign1184AuthorizedClaimRequiresConfirmationDepth (0.02s)
+=== RUN   TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess
+--- PASS: TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess (0.02s)
+=== RUN   TestExtraordinaryRevocation5344AtomicCascadeReplay
+--- PASS: TestExtraordinaryRevocation5344AtomicCascadeReplay (0.00s)
+=== RUN   TestTokenDisableAuthorityIter1KeyedVerified
+--- PASS: TestTokenDisableAuthorityIter1KeyedVerified (0.00s)
+=== RUN   TestDirectTokenDisableCannotLeaveEnabledCampaign
+--- PASS: TestDirectTokenDisableCannotLeaveEnabledCampaign (0.01s)
+=== RUN   TestCampaign1175AuthorizedCrossHandleActivationAndRevocation
+--- PASS: TestCampaign1175AuthorizedCrossHandleActivationAndRevocation (0.01s)
+=== RUN   TestCampaign1178VerifiedActivationClaimAndRevocation
+--- PASS: TestCampaign1178VerifiedActivationClaimAndRevocation (0.01s)
+=== RUN   TestCampaign1183AuthorizedClaimSignedJournalReconciliation
+--- PASS: TestCampaign1183AuthorizedClaimSignedJournalReconciliation (0.01s)
+=== RUN   TestCampaign1184AuthorizedClaimRequiresConfirmationDepth
+--- PASS: TestCampaign1184AuthorizedClaimRequiresConfirmationDepth (0.01s)
+=== RUN   TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess
+--- PASS: TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess (0.03s)
+=== RUN   TestExtraordinaryRevocation5344AtomicCascadeReplay
+--- PASS: TestExtraordinaryRevocation5344AtomicCascadeReplay (0.00s)
+=== RUN   TestTokenDisableAuthorityIter1KeyedVerified
+--- PASS: TestTokenDisableAuthorityIter1KeyedVerified (0.00s)
+=== RUN   TestDirectTokenDisableCannotLeaveEnabledCampaign
+--- PASS: TestDirectTokenDisableCannotLeaveEnabledCampaign (0.01s)
+=== RUN   TestCampaign1175AuthorizedCrossHandleActivationAndRevocation
+--- PASS: TestCampaign1175AuthorizedCrossHandleActivationAndRevocation (0.01s)
+=== RUN   TestCampaign1178VerifiedActivationClaimAndRevocation
+--- PASS: TestCampaign1178VerifiedActivationClaimAndRevocation (0.01s)
+=== RUN   TestCampaign1183AuthorizedClaimSignedJournalReconciliation
+--- PASS: TestCampaign1183AuthorizedClaimSignedJournalReconciliation (0.01s)
+=== RUN   TestCampaign1184AuthorizedClaimRequiresConfirmationDepth
+--- PASS: TestCampaign1184AuthorizedClaimRequiresConfirmationDepth (0.02s)
+=== RUN   TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess
+--- PASS: TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess (0.02s)
+=== RUN   TestExtraordinaryRevocation5344AtomicCascadeReplay
+--- PASS: TestExtraordinaryRevocation5344AtomicCascadeReplay (0.00s)
+=== RUN   TestTokenDisableAuthorityIter1KeyedVerified
+--- PASS: TestTokenDisableAuthorityIter1KeyedVerified (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.550s

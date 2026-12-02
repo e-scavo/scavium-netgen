@@ -1,0 +1,31 @@
+SCAVIUM Faucet Impl26 Corte5730 - LOG DE VALIDACIONES EJECUTADAS
+Base aplicada 5580, acumulativo anterior 5581-5720, nuevo 5581-5730.
+Go1.23.2 linux/amd64; GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOMODCACHE=/mnt/data/impl26-5684-work/cache GOCACHE=/mnt/data/impl26-5684-work/gobuild
+
+RED realmente ejecutado:
+- TestIter5721LegacyCatalogWritersRejectStalePayout: FAIL 2 subcasos (campaign,daily), payout de importe anterior aceptado; red5721.log.
+
+GREEN realmente ejecutados:
+- TestIter5721LegacyCatalogWritersRejectStalePayout -count=3 PASS, green5722.log.
+- TestIter5721/5723Legacy... -count=3 PASS, green5723.log.
+- TestIter5721/5723/5726Legacy... -count=4 PASS, green5726.log. Dos conexiones reales, restore/replay.
+
+Regresion de primera correccion, corregida:
+- Barrido cross5725.log: FAIL en TestDynamicBudgetUsesCurrentCatalogValueInsideClaimTransaction y TestDynamicBudgetRejectsDisabledTokenInsideClaimTransaction por cambio de prioridad del error.
+- Correccion: metadata se valida antes de invitation, challenge y escritura, pero despues de budget/cooldown bajo BEGIN IMMEDIATE.
+- cross5725b.log: mismas regresiones + tests nuevos PASS -count=2.
+
+Barrido final selectivo (NO suite integral):
+- SQLite sqlite5727.json: 28 ejecuciones principales PASS, 14 subpruebas PASS, -count=2.
+- Faucet faucet5727.json: 30 principales PASS, 8 subpruebas PASS, -count=2.
+- HTTP http5727.json: 26 principales PASS, 27 subpruebas PASS, -count=1.
+- Total: 84 ejecuciones principales y 49 subpruebas PASS, 0 FAIL. Incluyen repeticiones y no representan cantidad de pruebas unicas.
+- `go vet -tests=false` 8 paquetes productivos PASS (vet5728.log).
+- `go build ./cmd/scavium-faucet/...` PASS (build5728.log).
+
+Exploracion sin bug: test de aliases no canonicos en writer legacy PASS sobre codigo anterior, no incorporado al ZIP ni contado como correccion.
+
+Diferidas por acuerdo: SQLite integral concluyente, race general, E2E prolongados.
+No ejecutadas por requisitos externos: EVM finality/reorg reales, despliegue proxy/firewall, Flutter Wallet final.
+Falla preexistente Campaign1178 del corte 5705 (no reevaluada aqui); no declarar PASS.
+Sin cambios en go.mod/go.sum ni migraciones de este corte.

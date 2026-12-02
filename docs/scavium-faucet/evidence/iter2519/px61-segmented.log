@@ -1,0 +1,15 @@
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.185s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/worker	0.015s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	0.714s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	1.722s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.149s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	0.727s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.004s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/captcha	0.007s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/ready	0.002s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.004s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/observability	0.005s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/domain	0.005s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/config	0.003s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.172s
+PX61_OFFLINE_PARTIAL_PASS; full SQLite/global suites and E2E remain pending

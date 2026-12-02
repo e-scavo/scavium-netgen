@@ -1,0 +1,14 @@
+=== RUN   TestAck2289SIGKILLConcurrentAcknowledgementSinglePayout
+--- PASS: TestAck2289SIGKILLConcurrentAcknowledgementSinglePayout (0.03s)
+=== RUN   TestAck2290SIGKILLConcurrentCorruptionRollbackAndRetry
+--- PASS: TestAck2290SIGKILLConcurrentCorruptionRollbackAndRetry (0.02s)
+=== RUN   TestAck2291SIGKILLConcurrentSuccessorFence
+--- PASS: TestAck2291SIGKILLConcurrentSuccessorFence (0.02s)
+=== RUN   TestAck2423SIGKILLRecoveryAcrossIndependentProcesses
+--- PASS: TestAck2423SIGKILLRecoveryAcrossIndependentProcesses (0.02s)
+=== RUN   TestFence1085SIGKILLRollsBackWriteAndRecovers
+--- PASS: TestFence1085SIGKILLRollsBackWriteAndRecovers (0.02s)
+=== RUN   TestPrepare1442KillAfterProductionCommit
+--- PASS: TestPrepare1442KillAfterProductionCommit (0.02s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.129s

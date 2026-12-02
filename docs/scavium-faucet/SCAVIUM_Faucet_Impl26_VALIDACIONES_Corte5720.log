@@ -1,0 +1,31 @@
+SCAVIUM Faucet Impl26 Corte5720 - VALIDACIONES EFECTIVAS
+Base APLICADA 5580; acumulativo 5581-5720. Go1.23.2 linux/amd64 offline.
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOMODCACHE=/mnt/data/impl26-5684-work/cache GOCACHE=/mnt/data/impl26-5684-work/gobuild
+
+RED antes de corregir:
+- TestIter5706DynamicCatalogSnapshotCannotBecomeStale: 3 subcasos FAIL por cambio de amount_wei/symbol/decimals posterior a preflight; red5706.log.
+- TestIter5712PersistentEligibilityReflectsDurableAddressRateLimit: FAIL porque durable quota agotada pero eligible=true; red5712.log.
+
+GREEN focal:
+- TestIter5706DynamicCatalogSnapshotCannotBecomeStale -count=3 PASS, green5707.log.
+- TestIter5706/5708/5709 -count=3 PASS, green5709.log.
+- TestIter5712 -count=3 PASS, green5713.log.
+- TestIter5714 -count=3 PASS, green5714.log.
+- TestIter5715 -count=3 PASS, green5715.log.
+- TestIter5712/5716 -count=3 PASS, green5716.log.
+
+Regresion final JSON -count=2 (selecciones, NO suite integral):
+- sqlite-final.json: {'pass_root': 36, 'pass_sub': 46}, paquete [['pass', 'scavium-netgen/cmd/scavium-faucet/internal/store/sqlite']]
+- faucet-final.json: {'pass_root': 128, 'pass_sub': 12}, paquete [['pass', 'scavium-netgen/cmd/scavium-faucet/internal/faucet']]
+- http-final.json: {'pass_sub': 24, 'pass_root': 10}, paquete [['pass', 'scavium-netgen/cmd/scavium-faucet/internal/httpapi']]
+Total 174 ejecuciones principales PASS y 82 subpruebas PASS, 0 FAIL. El total incluye repeticiones -count=2.
+`go vet -tests=false` ocho paquetes PASS (vet5718.log).
+`go build ./cmd/scavium-faucet/...` PASS (build5718.log).
+
+Falla preexistente diferenciada (NO PASS):
+- Barrido inicial amplio incluyo TestCampaign1178VerifiedActivationClaimAndRevocation: FAIL por 'token disable authority conflict'.
+- Control independiente con codigo intacto 5705: la misma prueba falla identicamente (baseline1178.log); NO regresion de este corte ni motivo para alterar revocacion verificada.
+
+Diferidas por acuerdo: SQLite integral concluyente, race general y E2E prolongados.
+No ejecutadas por entorno externo: RPC EVM real, reorg/finality externos, proxy/firewall desplegado, Flutter Wallet final.
+No se modificaron go.mod, go.sum ni migraciones en esta intervencion.
