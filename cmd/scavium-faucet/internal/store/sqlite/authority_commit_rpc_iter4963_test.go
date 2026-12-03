@@ -6,11 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
 	"math/big"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 // rpcDrift4963 simulates a canonical RPC head regression only AFTER the
@@ -110,18 +111,17 @@ func TestAuthority4964RejectsRPCDriftOnDurableReplay(t *testing.T) {
 			defer s.Close()
 			id, contract, owner := setupActivationToken(t, s)
 			stable := activationRPC{owner: owner, chainID: 31337}
-			if err := s.RevalidateAndEnableToken(ctx, id, "operator", stable, 31337, 2, common.Hash{}); err != nil {
-				t.Fatal(err)
-			}
 			target := id
 			if kind == "campaign" {
+				// A verified token may not be disabled ordinarily merely to
+				// synthesize a keyed activation fixture. Keep the token
+				// unactivated until the keyed writer in the token branch.
+				if err := s.RevalidateAndEnableToken(ctx, id, "operator", stable, 31337, 2, common.Hash{}); err != nil {
+					t.Fatal(err)
+				}
 				now := time.Now().UTC()
 				target = "rpc-4964-campaign"
 				if _, err := s.CreateCampaign(ctx, domain.Campaign{ID: target, TokenID: id, Name: "RPC replay", Scope: domain.CampaignScopePublic, CreatedAt: now, UpdatedAt: now}); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				if err := s.DisableTokenWithAudit(ctx, id, "operator"); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -148,10 +148,7 @@ func TestAuthority4964RejectsRPCDriftOnDurableReplay(t *testing.T) {
 			if kind == "campaign" {
 				action = "campaign_enable_authority_revalidated"
 			}
-			wantAudits := 1
-			if kind == "token" {
-				wantAudits = 2
-			} // initial unkeyed grant + keyed reactivation
+			wantAudits := 1 // one keyed activation; no forbidden ordinary disable
 			if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM admin_audit_logs WHERE action=? AND target=?", action, target).Scan(&count); err != nil || count != wantAudits {
 				t.Fatalf("audit count=%d err=%v", count, err)
 			}
