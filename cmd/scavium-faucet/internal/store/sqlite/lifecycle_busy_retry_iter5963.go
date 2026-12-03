@@ -19,10 +19,16 @@ func retryBusyLifecycle5963(ctx context.Context, attemptWrite func() error) erro
 			return err
 		}
 		err := attemptWrite()
+		// A successful attempt is an already-committed write. If cancellation
+		// races with its return, never misreport that durable success as a
+		// failed write and tempt the caller to repeat a non-keyed operation.
+		if err == nil {
+			return nil
+		}
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
-		if err == nil || !isSQLiteBusyReservation(err) || i == 15 {
+		if !isSQLiteBusyReservation(err) || i == 15 {
 			return err
 		}
 		delay := time.Duration(i+1) * 10 * time.Millisecond

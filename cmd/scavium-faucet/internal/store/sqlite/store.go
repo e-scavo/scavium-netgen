@@ -5958,8 +5958,8 @@ func (s *Store) updateCampaignAuditKey4402(ctx context.Context, campaign domain.
 	}
 	defer tx.Rollback()
 	if key != "" {
-		var oldID, oldActor, oldHash string
-		e := tx.QueryRowContext(ctx, `SELECT campaign_id,actor,request_hash FROM admin_campaign_mutation_results WHERE operation='update' AND request_key=?`, key).Scan(&oldID, &oldActor, &oldHash)
+		var oldID, oldActor, oldHash, oldTimestamp, oldSnapshot string
+		e := tx.QueryRowContext(ctx, `SELECT campaign_id,actor,request_hash,created_at,campaign_snapshot_sha256 FROM admin_campaign_mutation_results WHERE operation='update' AND request_key=?`, key).Scan(&oldID, &oldActor, &oldHash, &oldTimestamp, &oldSnapshot)
 		if e == nil {
 			if oldID != campaign.ID || oldActor != actor || oldHash != campaignUpdateFingerprint4402(campaign) {
 				return domain.Campaign{}, ErrCampaignMutationKeyConflict4399
@@ -5968,8 +5968,27 @@ func (s *Store) updateCampaignAuditKey4402(ctx context.Context, campaign domain.
 			if e != nil {
 				return domain.Campaign{}, e
 			}
-			if campaignUpdateFingerprint4402(persisted) != oldHash {
+			if campaignUpdateFingerprint4402(persisted) != oldHash || formatTime(persisted.UpdatedAt) != oldTimestamp {
 				return domain.Campaign{}, ErrCampaignUpdateReplayStale4427
+			}
+			// Check that the originally committed update was actually audited.
+			auditOK, auditErr := adminReceiptAuditAt5922(ctx, tx, "campaign_update", actor, campaign.ID, "", oldTimestamp)
+			if auditErr != nil {
+				return domain.Campaign{}, auditErr
+			}
+			if !auditOK {
+				return domain.Campaign{}, ErrCampaignUpdateReplayStale4427
+			}
+			// Legacy receipts lack the full post-update digest. Never backfill
+			// historical evidence from the current row on a replay.
+			if oldSnapshot != "" {
+				snapshot, err := campaignRowSnapshot5972(ctx, tx, campaign.ID)
+				if err != nil {
+					return domain.Campaign{}, err
+				}
+				if snapshot != oldSnapshot {
+					return domain.Campaign{}, ErrCampaignUpdateReplayStale4427
+				}
 			}
 			return persisted, nil
 		}
@@ -6019,7 +6038,11 @@ func (s *Store) updateCampaignAuditKey4402(ctx context.Context, campaign domain.
 		return domain.Campaign{}, err
 	}
 	if key != "" {
-		if _, err = tx.ExecContext(ctx, `INSERT INTO admin_campaign_mutation_results(operation,request_key,campaign_id,actor,created_at,request_hash) VALUES('update',?,?,?,?,?)`, key, campaign.ID, actor, formatTime(campaign.UpdatedAt), campaignUpdateFingerprint4402(persisted)); err != nil {
+		snapshot, snapshotErr := campaignRowSnapshot5972(ctx, tx, campaign.ID)
+		if snapshotErr != nil {
+			return domain.Campaign{}, snapshotErr
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO admin_campaign_mutation_results(operation,request_key,campaign_id,actor,created_at,request_hash,campaign_snapshot_sha256) VALUES('update',?,?,?,?,?,?)`, key, campaign.ID, actor, formatTime(campaign.UpdatedAt), campaignUpdateFingerprint4402(persisted), snapshot); err != nil {
 			return domain.Campaign{}, err
 		}
 	}

@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"fmt"
 	"math/big"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"testing"
@@ -66,30 +67,30 @@ func TestRevocation4717CatalogUpdateActivationRace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer other.Close()
-	token, err := s.CreateFaucetToken(ctx, domain.FaucetTokenCatalogEntry{ID: "token4717", Symbol: "T", Name: "Original", Type: domain.TokenTypeNative, AmountWei: big.NewInt(1), DailyBudgetWei: big.NewInt(1), Enabled: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, err := s.CreateCampaign(ctx, domain.Campaign{ID: "camp4717", Name: "Campaign", TokenID: token.ID, Scope: domain.CampaignScopePublic, CreatedAt: time.Now().UTC()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	// Each race uses a fresh token/campaign pair. Re-enabling a token
+	// revoked in an earlier round is forbidden by verified authority policy:
+	// doing that as test setup is not a valid simulation of concurrency.
 	for i := 0; i < 20; i++ {
-		if err = s.SetCampaignEnabled(ctx, c.ID, false); err != nil {
+		tokenID := fmt.Sprintf("token4717-%02d", i)
+		campaignID := fmt.Sprintf("camp4717-%02d", i)
+		token, err := s.CreateFaucetToken(ctx, domain.FaucetTokenCatalogEntry{ID: tokenID, Symbol: "T", Name: "Original", Type: domain.TokenTypeNative, AmountWei: big.NewInt(1), DailyBudgetWei: big.NewInt(1), Enabled: true})
+		if err != nil {
 			t.Fatal(err)
 		}
-		token.Enabled = true
-		if _, err = s.UpdateFaucetToken(ctx, token); err != nil {
+		c, err := s.CreateCampaign(ctx, domain.Campaign{ID: campaignID, Name: "Campaign", TokenID: token.ID, Scope: domain.CampaignScopePublic, Enabled: false, CreatedAt: time.Now().UTC()})
+		if err != nil {
 			t.Fatal(err)
 		}
 		token.Enabled = false
 		start := make(chan struct{})
-		done := make(chan struct{}, 2)
-		go func() { <-start; _, _ = other.UpdateFaucetToken(ctx, token); done <- struct{}{} }()
-		go func() { <-start; _ = s.SetCampaignEnabled(ctx, c.ID, true); done <- struct{}{} }()
+		done := make(chan error, 2)
+		go func() { <-start; _, e := other.UpdateFaucetToken(ctx, token); done <- e }()
+		go func() { <-start; done <- s.SetCampaignEnabled(ctx, c.ID, true) }()
 		close(start)
-		<-done
-		<-done
+		first, second := <-done, <-done
+		if first != nil && second != nil {
+			t.Fatalf("iteration %d: both race paths failed: %v / %v", i, first, second)
+		}
 		persisted, err := s.GetFaucetToken(ctx, token.ID)
 		if err != nil {
 			t.Fatal(err)

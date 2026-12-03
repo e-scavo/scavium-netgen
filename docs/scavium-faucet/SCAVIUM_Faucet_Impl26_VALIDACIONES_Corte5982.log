@@ -1,0 +1,80 @@
+SCAVIUM Faucet - Implantacion 26 - VALIDACIONES Corte5982
+Go 1.23.2 linux/amd64; GOPROXY=off; -p=2
+
+===== 5969-red =====
+--- FAIL: TestCampaign5969DisableReplayRejectsSilentMetadataDrift (0.06s)
+    --- FAIL: TestCampaign5969DisableReplayRejectsSilentMetadataDrift/name (0.05s)
+        campaign_disable_snapshot_iter5969_test.go:30: silent name drift accepted: <nil>
+    --- FAIL: TestCampaign5969DisableReplayRejectsSilentMetadataDrift/token (0.00s)
+        campaign_disable_snapshot_iter5969_test.go:30: silent token drift accepted: <nil>
+    --- FAIL: TestCampaign5969DisableReplayRejectsSilentMetadataDrift/scope (0.00s)
+        campaign_disable_snapshot_iter5969_test.go:29: constraint failed: CHECK constraint failed: scope IN ('public', 'invite', 'allowlist') (275)
+    --- FAIL: TestCampaign5969DisableReplayRejectsSilentMetadataDrift/budget (0.00s)
+        campaign_disable_snapshot_iter5969_test.go:30: silent budget drift accepted: <nil>
+    --- FAIL: TestCampaign5969DisableReplayRejectsSilentMetadataDrift/created (0.00s)
+        campaign_disable_snapshot_iter5969_test.go:30: silent created drift accepted: <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.068s
+FAIL
+
+===== 5970-green =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.293s
+
+===== 5971-red =====
+--- FAIL: TestCampaign5971KeyedUpdateReplayRejectsLostAuditOrSilentStateDrift (0.07s)
+    --- FAIL: TestCampaign5971KeyedUpdateReplayRejectsLostAuditOrSilentStateDrift/audit_deleted (0.05s)
+        campaign_update_replay_iter5971_test.go:42: audit_deleted replay accepted: <nil>
+    --- FAIL: TestCampaign5971KeyedUpdateReplayRejectsLostAuditOrSilentStateDrift/audit_actor (0.01s)
+        campaign_update_replay_iter5971_test.go:42: audit_actor replay accepted: <nil>
+    --- FAIL: TestCampaign5971KeyedUpdateReplayRejectsLostAuditOrSilentStateDrift/audit_duplicate (0.00s)
+        campaign_update_replay_iter5971_test.go:42: audit_duplicate replay accepted: <nil>
+    --- FAIL: TestCampaign5971KeyedUpdateReplayRejectsLostAuditOrSilentStateDrift/silent_created (0.00s)
+        campaign_update_replay_iter5971_test.go:42: silent_created replay accepted: <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.072s
+FAIL
+
+===== 5972-green =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.414s
+
+===== 5974-green =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.305s
+
+===== 5975-red =====
+--- FAIL: TestLifecycle5975CommittedWriteNotReportedAsCancelled (0.00s)
+    lifecycle_commit_boundary_iter5975_test.go:20: confirmed commit got err=context canceled calls=1
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.004s
+FAIL
+
+===== 5976-green =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	5.150s
+
+===== 5977-regression =====
+2026/12/03 12:08:34 ERROR worker: ack claim claim_id=first3850 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+2026/12/03 12:08:34 ERROR worker: stopping after batch error error="persist acknowledgement for claim first3850: ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+--- FAIL: TestRevocation4717CatalogUpdateActivationRace (0.01s)
+    revocation_crossflow_iter4716_test.go:83: on-chain authority revalidation required before token activation
+2026/12/03 12:08:37 ERROR worker: ack claim claim_id=first3850 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+2026/12/03 12:08:37 ERROR worker: stopping after batch error error="persist acknowledgement for claim first3850: ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	7.265s
+FAIL
+
+===== 5978-green =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.215s
+
+===== 5979-regression =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	7.441s
+
+===== 5980-http-faucet =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.267s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.051s
+
+===== 5981-postrename =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.476s
+
+===== 5979-vet (no errors printed) =====
+
+===== 5979-build (no errors printed) =====
+DEFERRED: full SQLite suite, general race, long E2E, real EVM RPC, Flutter external acceptance

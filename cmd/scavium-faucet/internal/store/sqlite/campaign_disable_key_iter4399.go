@@ -42,8 +42,8 @@ func (s *Store) DisableCampaignKey4399(ctx context.Context, id, actor, key strin
 		return err
 	}
 	defer tx.Rollback()
-	var oldID, oldActor, receiptAt string
-	err = tx.QueryRowContext(ctx, `SELECT campaign_id,actor,created_at FROM admin_campaign_mutation_results WHERE operation='disable' AND request_key=?`, key).Scan(&oldID, &oldActor, &receiptAt)
+	var oldID, oldActor, receiptAt, receiptSnapshot string
+	err = tx.QueryRowContext(ctx, `SELECT campaign_id,actor,created_at,campaign_snapshot_sha256 FROM admin_campaign_mutation_results WHERE operation='disable' AND request_key=?`, key).Scan(&oldID, &oldActor, &receiptAt, &receiptSnapshot)
 	if err == nil {
 		if oldID != id || oldActor != actor {
 			return ErrCampaignMutationKeyConflict4399
@@ -56,6 +56,17 @@ func (s *Store) DisableCampaignKey4399(ctx context.Context, id, actor, key strin
 		// A later edit or disable after reactivation supersedes this receipt.
 		if enabled != 0 || updatedAt != receiptAt {
 			return ErrCampaignDisableReplayStale4431
+		}
+		// Pre-073 receipts do not contain a full snapshot: preserve their
+		// historical guards rather than inventing evidence after the fact.
+		if receiptSnapshot != "" {
+			currentSnapshot, snapshotErr := campaignDisableSnapshot5970(ctx, tx, id)
+			if snapshotErr != nil {
+				return snapshotErr
+			}
+			if currentSnapshot != receiptSnapshot {
+				return ErrCampaignDisableReplayStale4431
+			}
 		}
 		auditOK, auditErr := adminReceiptAuditAt5922(ctx, tx, "campaign_disable", actor, id, "", receiptAt)
 		if auditErr != nil {
@@ -113,7 +124,12 @@ func (s *Store) DisableCampaignKey4399(ctx context.Context, id, actor, key strin
 	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs(action,actor,target,detail,created_at) VALUES(?,?,?,?,?)`, "campaign_disable", actor, id, "", now); err != nil {
 		return fmt.Errorf("campaign disable audit: %w", err)
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_campaign_mutation_results(operation,request_key,campaign_id,actor,created_at) VALUES('disable',?,?,?,?)`, key, id, actor, now); err != nil {
+	// Save the complete post-transition state before committing the receipt.
+	snapshot, err := campaignDisableSnapshot5970(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_campaign_mutation_results(operation,request_key,campaign_id,actor,created_at,campaign_snapshot_sha256) VALUES('disable',?,?,?,?,?)`, key, id, actor, now, snapshot); err != nil {
 		return err
 	}
 	if err = ctx.Err(); err != nil {
