@@ -1,0 +1,65 @@
+SCAVIUM Faucet Impl26 - VALIDACIONES Corte5994
+Base aplicada: 5982; corte nuevo 5983-5994. Go 1.23.2 linux/amd64.
+Dependencias offline cargadas de scavium-go123-dependencies-impl26-v2.zip.
+GOFLAGS: GOPROXY=off GOSUMDB=off GOMAXPROCS=2, pruebas -p 2, -timeout=90s.
+
+METODO: go test con listado explicito de 84 archivos .go productivos del paquete SQLite y un conjunto limitado de *_test.go; NO se compilaron los ~1370 archivos de tests del paquete completo.
+Primera tentativa compilando todos los tests del paquete excedio timeout externo de 200s (log vacio). Se registro como limitacion y NO como PASS.
+Las tandas RED retornaron exit no-cero intencionadamente por assertions vulnerables (resultado concreto abajo).
+
+=== RED inicial token/invitation chronology (antes de GREEN) [RED_5983-5984.log] ===
+--- FAIL: TestToken5983CreateReplayRejectsForgedChronology (0.09s)
+    token_create_chronology_iter5983_test.go:48: forged chronology passed token create replay: <nil>
+--- FAIL: TestInvitation5984CreateReplayRejectsForgedChronology (0.07s)
+    invitation_create_chronology_iter5984_test.go:45: forged chronology passed invitation create replay: <nil>
+FAIL
+FAIL	command-line-arguments	0.163s
+FAIL
+
+=== GREEN chronology -count=3 [GREEN_5985-5986.log] ===
+ok  	command-line-arguments	0.493s
+
+=== RED policy/usage (antes de GREEN) [RED_5987-5988.log] ===
+--- FAIL: TestToken5987CreateReplayRejectsForgedPolicyResult (0.08s)
+    token_create_chronology_iter5983_test.go:81: forged token policy passed replay: <nil>
+--- FAIL: TestInvitation5988CreateReplayRejectsForgedUsageResult (0.08s)
+    invitation_create_chronology_iter5984_test.go:76: forged invitation policy passed replay: <nil>
+FAIL
+FAIL	command-line-arguments	0.156s
+FAIL
+
+=== GREEN policy -count=4 [GREEN_5989-5990.log] ===
+ok  	command-line-arguments	1.385s
+
+=== Regresion 4208/4214 + nuevos -count=2 [GREEN_regression_5991.log] ===
+ok  	command-line-arguments	0.727s
+
+=== Regresion y nuevo reopen 5992 -count=3 [GREEN_regression_5992.log] ===
+ok  	command-line-arguments	1.263s
+
+=== Regresion focal extendida 5919-5924 -count=2 [GREEN_regression_5993.log] ===
+ok  	command-line-arguments	1.608s
+
+=== go vet sobre 84 .go productivos SQLite [VET_5993.log] ===
+[sin salida, comando finalizo con codigo 0 verificado por set -e]
+
+=== go build ./cmd/scavium-faucet/... [BUILD_5993.log] ===
+[sin salida, comando finalizo con codigo 0 verificado por set -e]
+
+Comandos principales (rutas acortadas, todos con GOPROXY=off/GOSUMDB=off):
+go test -p 2 <84 go productivos SQLite> <tests focales> -run "Test(Token5983|Invitation5984)" -count=1 (RED)
+go test -p 2 <84 go productivos SQLite> <tests focales> -run "Test(Token5983|Invitation5984)" -count=3 (GREEN)
+go test -p 2 <84 go productivos SQLite> <tests focales> -run "Test(Token5987|Invitation5988)" -count=1 (RED)
+go test -p 2 <84 go productivos SQLite> <tests focales> -run "Test(Token5983|Invitation5984|Token5987|Invitation5988)" -count=4 (GREEN)
+go test -p 2 <84 go productivos SQLite> <store_test + 4208 + 4214 + 4525 + 5919 + 5924 + nuevos> -run "Test(...)" -count=2 (GREEN)
+go vet <84 go productivos SQLite> (PASS)
+go build ./cmd/scavium-faucet/... (PASS)
+
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, go test -race general, E2E largos, go test ./... .
+NO EJECUTADOS POR ENTORNO: SQLite real del usuario, RPC EVM en vivo, Flutter, proxy/firewall/XFF de produccion y hardware real.
+No se modificaron migraciones, go.mod/go.sum ni modulos externos.
+
+RECONSTRUCCION DESDE ZIP REAL:
+Comando: unzip de ZIP base 5982, overlay de ZIP provisional 5983-5994; SHA256 de 5827 archivos de arbol coincide 100% con el arbol final previo al ultimo anexo documental.
+Prueba focal en arbol reconstruido (84 fuentes + tests seleccionados) -count=1: ok  	command-line-arguments	0.911s
+Una vez anexada esta evidencia, el ZIP final se vuelve a crear y comprobar; solo cambia documentacion y manifiesto, no codigo.

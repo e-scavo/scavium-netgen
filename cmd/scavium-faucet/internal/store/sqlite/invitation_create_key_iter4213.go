@@ -28,12 +28,7 @@ func (s *Store) CreateInvitationCodeWithAuditKey(ctx context.Context, code domai
 	if actor == "" || !validAdminTokenKey4463(key) || code.Code == "" || code.CampaignID == "" || code.MaxUses < 0 || code.Uses < 0 || (code.MaxUses > 0 && code.Uses > code.MaxUses) {
 		return domain.InvitationCode{}, errors.New("invalid invitation creation request")
 	}
-	raw, err := json.Marshal([]any{"invitation_create", actor, code.Code, code.CampaignID, code.MaxUses, code.Uses, code.Enabled})
-	if err != nil {
-		return domain.InvitationCode{}, err
-	}
-	digest := sha256.Sum256(raw)
-	hash := hex.EncodeToString(digest[:])
+	hash := invitationCreationFingerprint5990(code, actor)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.InvitationCode{}, err
@@ -48,6 +43,17 @@ func (s *Store) CreateInvitationCodeWithAuditKey(ctx context.Context, code domai
 		var saved domain.InvitationCode
 		if json.Unmarshal([]byte(result), &saved) != nil || saved.Code != code.Code || saved.CampaignID != code.CampaignID {
 			return domain.InvitationCode{}, errors.New("invalid persisted invitation result")
+		}
+		// For a create receipt, creation, initial update and receipt times
+		// must identify the same original audited transaction. Comparing the
+		// row with JSON alone does not detect coordinated out-of-band edits.
+		if saved.CreatedAt.IsZero() || formatTime(saved.CreatedAt) != receiptAt || !saved.UpdatedAt.Equal(saved.CreatedAt) {
+			return domain.InvitationCode{}, ErrAdminInvitationReplayStateConflict
+		}
+		// Match the original immutable request policy, not only a cached JSON
+		// that can be forged alongside the invitation row.
+		if invitationCreationFingerprint5990(saved, actor) != oldHash {
+			return domain.InvitationCode{}, ErrAdminInvitationReplayStateConflict
 		}
 		current, readErr := scanInvitationCode(tx.QueryRowContext(ctx, `SELECT code,campaign_id,max_uses,uses,enabled,created_at,updated_at FROM invitation_codes WHERE code=?`, code.Code))
 		if readErr != nil || current.Code != saved.Code || current.CampaignID != saved.CampaignID || current.MaxUses != saved.MaxUses || current.Uses != saved.Uses || current.Enabled != saved.Enabled || !current.CreatedAt.Equal(saved.CreatedAt) || !current.UpdatedAt.Equal(saved.UpdatedAt) {
@@ -106,4 +112,12 @@ func (s *Store) CreateInvitationCodeWithAuditKey(ctx context.Context, code domai
 		return domain.InvitationCode{}, err
 	}
 	return saved, nil
+}
+
+// invitationCreationFingerprint5990 binds the saved result to the original
+// invitation creation request. Use the same input fields on write and replay.
+func invitationCreationFingerprint5990(code domain.InvitationCode, actor string) string {
+	raw, _ := json.Marshal([]any{"invitation_create", actor, code.Code, code.CampaignID, code.MaxUses, code.Uses, code.Enabled})
+	digest := sha256.Sum256(raw)
+	return hex.EncodeToString(digest[:])
 }

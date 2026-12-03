@@ -18041,3 +18041,44 @@ Produccion modificada: `campaign_disable_key_iter4399.go`, `store.go` (UpdateCam
 **PX1 pendiente:** migraciones 069-073 en BD real, backup y snapshots historicos/aceptacion. **PX5.1 pendiente:** proxy/firewall/XFF y roles realmente desplegados. **PX5.2 parcial reforzado:** cerrar Web/Android Flutter Wallet, proof-IP, captcha/riesgo, adapters y E2E. **PX5.3 pendiente:** independencia operativa Ed25519/custodia/rotacion. **PX5.4 pendiente:** RPC EVM externo. **PX5.5 DIFERIDO:** SQLite integral concluyente, race general y E2E largos al usuario. **PX6.1 pendiente:** finality/reorg real. Transversal: multiproceso bajo carga integral no certificado, bugs previos de la suite integral pueden subsistir fuera del subconjunto focal, receipts pre-073 sin snapshot no permiten verificar cambios silenciosos antiguos.
 
 **Global historico 82% a 82% (+0pp), 18% restante; X.5 y porcentaje funcional granular SIN PESOS historicos verificables, por lo que no se inventan cifras. Cierres funcionales focales de integridad de receipts administrativos y limite post-commit de reintentos, NO cierres generales PX. Recomendacion: APLICAR** este correctivo sobre 5968, sin exigir SQLite integral o race general en este momento.
+
+
+## Corte 5994 - Integridad de receipts keyed de altas administrativas (iteraciones 5983-5994)
+
+**Base efectivamente APLICADA confirmada por el usuario: 5982.** El archivo `scavium-netgen-phaseX.impl26.iter5969-5982(1).zip` aporto el arbol completo de la base; tambien se cotejaron los tres documentos externos del corte 5982 (identicos byte por byte a sus copias en `docs/scavium-faucet`). El diferencial nuevo es **5983-5994 respecto a 5982**. No se altera ni se reescribe el prefijo historico de esta auditoria.
+
+### Ciclos funcionales con evidencia local
+
+1. **5983 RED - token creation timeline:** `TestToken5983CreateReplayRejectsForgedChronology` altero conjuntamente `faucet_tokens.created_at/updated_at` y `admin_token_request_results.result_json`, conservando `receipt.created_at` y el audit original. Replay devolvia `nil`: falla real reproducida.
+2. **5984 RED - invitation creation timeline:** `TestInvitation5984CreateReplayRejectsForgedChronology` altero conjuntamente `invitation_codes` y JSON, con auditoria original; replay devolvia `nil`: falla real reproducida.
+3. **5985 GREEN - token:** `CreateFaucetTokenWithAuditKey` ahora exige `saved.CreatedAt != zero`, `formatTime(saved.CreatedAt) == receiptAt` y `saved.UpdatedAt == saved.CreatedAt`, antes de aceptar replay. No cambia la transaccion de alta.
+4. **5986 GREEN - invitation:** `CreateInvitationCodeWithAuditKey` exige la misma relacion de cronologia para su creacion original. Rechazo tipado `ErrAdminInvitationReplayStateConflict`.
+5. **5987 RED - policy token:** aun con fechas legitimas, alterar a la vez el nombre de la fila token y `result_json` permitia replay exitoso, porque se comparaban entre si y no contra el hash original.
+6. **5988 RED - policy invitation:** alterar a la vez `max_uses` de la invitacion y `result_json`, sin modificar audit/receipt, permitia replay exitoso.
+7. **5989 GREEN - token fingerprint:** el hash original `request_hash` se calcula con el mismo helper `tokenCreationFingerprint5989` en el alta y se contrasta con la politica devuelta en replay; discrepancia falla con `ErrAdminTokenReplayStateConflict`.
+8. **5990 GREEN - invitation fingerprint:** `invitationCreationFingerprint5990` vincula la respuesta al fingerprint del request inicial, antes de cotejar fila/JSON; conserva normalizacion historica de input.
+9. **5991-5992 compatibilidad y regresiones:** tests existentes 4208/4214 (replay/conflicto/rollback), 4525 (ID canonico), 5919-5921 (audit), 5924 (reopen y reparacion) y nuevos 5992 (`Close/Open`, whitespace canonico y budget nil). PASS en seleccion focal.
+10. **5993 validacion:** `go vet` de archivos productivos del paquete SQLite y `go build ./cmd/scavium-faucet/...` PASS. No se ejecuto `go test` completo del paquete de 1370+ tests: se compilo solo el conjunto explicito de fuentes y tests focales. **5994 auditoria/packaging; no computar como ciclo productivo**.
+
+**Ciclos funcionales verdaderos: cuatro correcciones productivas** (5985, 5986, 5989, 5990), cada una precedida por un RED reproducido en una de dos tandas. Tres archivos de pruebas focales nuevos. Ninguna migracion SQL nueva, ni cambios en Go modules, wallet, RPC, XFF o autoridades. Se conserva migracion 073 y su limite: no inventar snapshots para receipts pre-073. Tampoco se firma criptograficamente el `request_hash`: un actor con capacidad de reescribir de manera consistente toda la BD incluyendo receipts/audits supera las garantias de estos controles; esto no es autenticacion de datos frente a un administrador de SQLite malicioso.
+
+### Hitos generales, cierres y faltantes
+
+| Hito | Antes 5982 | Ahora 5994 | Porcentaje de hito antes/ahora | Faltante para cierre general |
+|---|---|---|---|---|
+| PX1 (migraciones) | Pendiente | Pendiente | No calibrado / no calibrado | Upgrade y copias reales 069-073, historicos y rollback ensayado en entorno usuario |
+| PX5.1 (infra/trust) | Pendiente | Pendiente | No calibrado / no calibrado | Proxy/firewall/XFF/roles desplegados y evidencia de cabeceras confiables |
+| PX5.2 (Wallet/antifraude) | Parcial | Parcial reforzado (keyed create) | No calibrado / no calibrado | Flutter Web/Android, captcha/riesgo, proof-IP/adapters y E2E reales |
+| PX5.3 (Ed25519) | Pendiente | Pendiente | No calibrado / no calibrado | Custodios independientes, rotacion y operacion productiva |
+| PX5.4 (RPC) | Pendiente | Pendiente | No calibrado / no calibrado | RPC EVM externo y fallos reales de transporte |
+| PX5.5 (validacion integral) | Diferido | Diferido por acuerdo | No calibrado / no calibrado | SQLite integral concluyente, race general y E2E largos ejecutados por usuario cuando se acuerde |
+| PX6.1 (finality/reorg) | Pendiente | Pendiente | No calibrado / no calibrado | Finality/reorg en cadena real y resultados verificables |
+| Transversal | Pendiente | Pendiente | No calibrado / no calibrado | Contencion multiproceso sostenida, recepcion de logs integrales y cobertura historica residual |
+
+**Global historico 82% -> 82% (+0 puntos porcentuales), restante 18%. X.5: sin pesos comprobables para calcular porcentaje; porcentaje funcional granular: no cuantificable.** Se cierran dos familias focales de receipts de alta (token/invitacion), NO un hito general al 100%. Pruebas puntuales PASS; RED previos documentados; SQLite integral, `go test -race` general y E2E extensos DIFERIDOS; BD productiva, Flutter, RPC en vivo y hardware externo NO VALIDADOS. El compilado fue con Go 1.23.2 linux/amd64, modulo 1.23.2 y dependencias offline.
+
+### Aplicacion
+
+**RECOMENDACION: APLICAR** el correctivo de integridad de receipts de altas de token/invitacion sobre base aplicada 5982: incorpora cuatro cierres de seguridad locales, con regresiones focales y compilacion OK. Esto **NO** implica validacion integral, aceptacion externa o 100% de PhaseX. Confirmar aplicacion antes de cambiar la base a 5994; si no se aplica, el siguiente incremental debera seguir acumulando desde 5982. El ZIP contiene manifiesto, diff desde 5982, tres documentos de continuidad y validaciones.
+
+**Verificacion adicional de packaging 5994:** el ZIP provisional 5983-5994 se superpuso al ZIP completo aplicado 5982, se contrastaron SHA256 de los **5827 archivos** contra el arbol final y se ejecuto en el arbol reconstruido el grupo de regresion focal con resultado PASS. La entrega final reempaca solo anexos de evidencia, sin alterar codigo; se comprueba CRC y diff nuevamente. Esto no sustituye pruebas SQLite integrales ni race general.

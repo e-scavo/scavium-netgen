@@ -32,9 +32,7 @@ func (s *Store) CreateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 	if actor == "" || !validAdminTokenKey4463(key) {
 		return domain.FaucetTokenCatalogEntry{}, errors.New("invalid token create request key or actor")
 	}
-	raw, _ := json.Marshal([]string{"token_create", actor, strings.TrimSpace(token.ID), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), fmt.Sprint(token.Decimals), bigString(token.AmountWei), bigString(token.DailyBudgetWei), fmt.Sprint(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata)})
-	digest := sha256.Sum256(raw)
-	hash := hex.EncodeToString(digest[:])
+	hash := tokenCreationFingerprint5989(token, actor)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.FaucetTokenCatalogEntry{}, err
@@ -49,6 +47,18 @@ func (s *Store) CreateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 		var saved domain.FaucetTokenCatalogEntry
 		if json.Unmarshal([]byte(result), &saved) != nil || saved.ID != token.ID {
 			return domain.FaucetTokenCatalogEntry{}, errors.New("invalid persisted token creation result")
+		}
+		// The original creation writes both row timestamps and the audit at
+		// receipt.created_at. A forged result_json plus a forged token row must
+		// not move this immutable lineage while leaving its audit behind.
+		if saved.CreatedAt.IsZero() || formatTime(saved.CreatedAt) != receiptAt || !saved.UpdatedAt.Equal(saved.CreatedAt) {
+			return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
+		}
+		// The request hash is also the immutable creation-policy fingerprint.
+		// The stored JSON is not authoritative if an out-of-band writer edits
+		// the token row and its cached response in tandem.
+		if tokenCreationFingerprint5989(saved, actor) != oldHash {
+			return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
 		}
 		current, readErr := scanFaucetToken(tx.QueryRowContext(ctx, `SELECT id,symbol,name,token_type,token_address,decimals,amount_wei,daily_budget_wei,enabled,owner_address,source,metadata,created_at,updated_at FROM faucet_tokens WHERE id=?`, token.ID))
 		if readErr != nil || !reflect.DeepEqual(current, saved) {
@@ -100,4 +110,12 @@ func (s *Store) CreateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
 	return saved, nil
+}
+
+// tokenCreationFingerprint5989 computes the original request's canonical
+// immutable policy fingerprint. Server-managed timestamps are excluded.
+func tokenCreationFingerprint5989(token domain.FaucetTokenCatalogEntry, actor string) string {
+	raw, _ := json.Marshal([]string{"token_create", actor, strings.TrimSpace(token.ID), strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), fmt.Sprint(token.Decimals), bigString(token.AmountWei), bigString(token.DailyBudgetWei), fmt.Sprint(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Source), strings.TrimSpace(token.Metadata)})
+	digest := sha256.Sum256(raw)
+	return hex.EncodeToString(digest[:])
 }

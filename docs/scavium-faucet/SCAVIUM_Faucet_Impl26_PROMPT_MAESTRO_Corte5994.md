@@ -1,0 +1,15 @@
+# SCAVIUM Faucet - Implementacion 26 - PROMPT MAESTRO corte 5994
+
+**ULTIMA BASE EFECTIVAMENTE APLICADA POR EL USUARIO: 5982. ULTIMO INCREMENTAL GENERADO: 5983-5994 (NO marcar aplicado sin confirmacion). PROXIMA ITERACION: 5995.** Si 5994 es aplicado, reiniciar el diferencial acumulativo desde 5994, pero JAMAS reiniciar numeracion. De lo contrario el nuevo incremental debe incluir todos los cambios 5983-N respecto de 5982. El ZIP 5969-5982 entregado en esta conversacion representa el arbol completo aplicado de 5982.
+
+## Resultado real 5983-5994
+
+Cuatro fallos verificables reproduciendo RED antes de GREEN: (1) creacion de token acepta cambios coordinados en cronologia de fila y `result_json` con auditoria original intacta; (2) igual en invitacion; (3) token create acepta nuevo nombre coordinando la fila y el JSON sin cambiar el `request_hash`; (4) invitacion create acepta `max_uses` coordinado con el JSON. GREEN 5985/5986 vincula las fechas guardadas con `receipt.created_at`; GREEN 5989/5990 vincula el resultado persistido al fingerprint canonico de la solicitud original. Produccion: `token_create_key_iter4207.go` e `invitation_create_key_iter4213.go`. Tests nuevos 5983, 5984 y 5992. Sin migraciones, sin cambios a contrato HTTP, RPC ni Wallet.
+
+**Secuencia historica:** 5983 RED token chronology; 5984 RED invitation chronology; 5985 GREEN token timeline; 5986 GREEN invitation timeline; 5987 RED token policy; 5988 RED invitation usage; 5989 GREEN token fingerprint; 5990 GREEN invitation fingerprint; 5991 regresiones previas; 5992 reopen/normalizacion test nuevo; 5993 regresion/vet/build; 5994 doc/auditoria/packaging. Contar **4 cambios productivos efectivos** y sus pruebas, no etapas documentales como hitos completos.
+
+**Validaciones:** focales incluidas en `SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5994.log`, GREEN seleccionada x2 y x4, `go vet` y build PASS; RED documentados. No se corrio suite completa SQLite ni tests generales; timeout inicial de compilacion de 1370+ test files, solucionado con seleccion de archivos para pruebas focales. No se corrio SQLite integral, race general o E2E largos por acuerdo. No declarar RPC en vivo, despliegue XFF, custodia real ni Wallet como validados.
+
+**Estado:** global historico 82% implementado / 18% pendiente (0pp); X.5 y porcentaje funcional granular no calculables con pesos heredados. Ningun hito PX general cerrado; se cerraron solo brechas focales de receipts de altas. Hash de request no proporciona proteccion ante reescritura completa y consistente de recibos+auditorias por un actor con control total de BD; no afirmar integridad criptografica global.
+
+**Recomendacion de aplicacion: APLICAR** el ZIP 5983-5994 sobre 5982, despues de comprobar su SHA256, sin exigir suites integrales diferidas. Pedir confirmacion del nuevo corte aplicado antes de generar el proximo diferencial. Para continuar, LEER en orden este prompt, HANDOFF y PROXIMA TAREA 5994, auditoria estatica historica, diff, manifiesto y validaciones. Preservar el prefijo de la auditoria byte a byte; tomar en cuenta pruebas focales vs integrales.
