@@ -1,0 +1,3 @@
+Go 1.23.2 linux/amd64, offline GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
+Comando: go build -p 2 ./cmd/scavium-faucet/...
+Codigo de salida observado: 0 (PASS). Stdout/stderr original: vacio.

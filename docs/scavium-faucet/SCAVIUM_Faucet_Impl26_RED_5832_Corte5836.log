@@ -1,0 +1,6 @@
+=== RUN   TestIter5832SQLiteOwnerWrappedProofFailsClosed
+    owner_campaign_wrapped_store_iter5832_test.go:76: unverified transactional coupling allowed: 201 {"ID":"campaign5832","Name":"Wrapped","TokenID":"token5832","Scope":"public","BudgetWei":10,"Enabled":true,"StartsAt":null,"EndsAt":null,"OwnerAddress":"0xcfc942253812e6f32a8c0752dd1eff9590167ad5","CreatedAt":"2026-12-02T21:17:15.530749899Z","UpdatedAt":"2026-12-02T21:17:15.530749899Z"}
+--- FAIL: TestIter5832SQLiteOwnerWrappedProofFailsClosed (0.15s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.157s
+FAIL

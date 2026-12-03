@@ -1,0 +1,16 @@
+=== RUN   TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof
+--- PASS: TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof (0.14s)
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable
+--- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof (0.11s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update (0.01s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable (0.01s)
+=== RUN   TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof
+--- PASS: TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof (0.20s)
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen
+    owner_campaign_lost_response_iter5824_test.go:204: stale create recovery: 503 {"code":"owner_campaigns_unavailable","message":"owner campaigns unavailable","details":{},"request_id":""}
+--- FAIL: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen (0.21s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.675s
+FAIL

@@ -1,0 +1,19 @@
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback
+    owner_campaign_wallet_writer_contract_iter5845_test.go:100: invalid wallet mutation callback committed
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers
+    owner_campaign_wallet_writer_contract_iter5845_test.go:100: invalid wallet mutation callback committed
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error
+    owner_campaign_wallet_writer_contract_iter5845_test.go:100: invalid wallet mutation callback committed
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error
+    owner_campaign_wallet_writer_contract_iter5845_test.go:100: invalid wallet mutation callback committed
+=== NAME  TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter
+    owner_campaign_wallet_writer_contract_iter5845_test.go:139: failed callback leaked 1 audits for a5845
+--- FAIL: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter (0.24s)
+    --- FAIL: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback (0.00s)
+    --- FAIL: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers (0.00s)
+    --- FAIL: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error (0.00s)
+    --- FAIL: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error (0.01s)
+FAIL
+FAIL	command-line-arguments	0.247s
+FAIL

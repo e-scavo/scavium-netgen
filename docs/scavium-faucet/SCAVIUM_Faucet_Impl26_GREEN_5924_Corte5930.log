@@ -1,0 +1,32 @@
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_retry
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_cancel
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/invitation
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/token
+--- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair (0.61s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_retry (0.12s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_cancel (0.15s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/invitation (0.18s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/token (0.16s)
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_retry
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_cancel
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/invitation
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/token
+--- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair (0.50s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_retry (0.11s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_cancel (0.13s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/invitation (0.13s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/token (0.14s)
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_retry
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_cancel
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/invitation
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/token
+--- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair (0.57s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_retry (0.12s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_cancel (0.12s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/invitation (0.19s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/token (0.14s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.691s

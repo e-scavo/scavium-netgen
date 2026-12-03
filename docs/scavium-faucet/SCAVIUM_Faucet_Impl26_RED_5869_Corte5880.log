@@ -1,0 +1,34 @@
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/missing
+    owner_campaign_receipt_audit_iter5869_test.go:98: create replay with missing audit evidence: <nil>, want campaign version conflict
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/detail
+    owner_campaign_receipt_audit_iter5869_test.go:98: create replay with detail audit evidence: <nil>, want campaign version conflict
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/duplicate
+    owner_campaign_receipt_audit_iter5869_test.go:98: create replay with duplicate audit evidence: <nil>, want campaign version conflict
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/missing
+    owner_campaign_receipt_audit_iter5869_test.go:98: update replay with missing audit evidence: <nil>, want campaign version conflict
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/detail
+    owner_campaign_receipt_audit_iter5869_test.go:98: update replay with detail audit evidence: <nil>, want campaign version conflict
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/duplicate
+    owner_campaign_receipt_audit_iter5869_test.go:98: update replay with duplicate audit evidence: <nil>, want campaign version conflict
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/missing
+    owner_campaign_receipt_audit_iter5869_test.go:98: disable replay with missing audit evidence: <nil>, want campaign disable receipt superseded by later activation
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/detail
+    owner_campaign_receipt_audit_iter5869_test.go:98: disable replay with detail audit evidence: <nil>, want campaign disable receipt superseded by later activation
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/duplicate
+    owner_campaign_receipt_audit_iter5869_test.go:98: disable replay with duplicate audit evidence: <nil>, want campaign disable receipt superseded by later activation
+--- FAIL: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit (1.01s)
+    --- FAIL: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/missing (0.11s)
+    --- FAIL: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/detail (0.11s)
+    --- FAIL: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/duplicate (0.11s)
+    --- FAIL: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/missing (0.11s)
+    --- FAIL: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/detail (0.11s)
+    --- FAIL: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/duplicate (0.13s)
+    --- FAIL: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/missing (0.10s)
+    --- FAIL: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/detail (0.12s)
+    --- FAIL: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/duplicate (0.11s)
+=== RUN   TestIter5870UnchangedOwnerUpdateReceiptNeedsNoPhantomAudit
+--- PASS: TestIter5870UnchangedOwnerUpdateReceiptNeedsNoPhantomAudit (0.10s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.125s
+FAIL

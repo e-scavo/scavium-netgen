@@ -1,0 +1,44 @@
+BASE 5822 ZIP vs accompanying SHA256 manifest: 199 manifest entries, 28 absent, 10 hash mismatch
+ZIP is authoritative applied snapshot per user, mismatches not used as replacement sources.
+
+ABSENT:
+scavium-netgen/cmd/scavium-faucet/migrations/069_claim_address_nocase_index.sql
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_FOCAL_5818_Corte5822.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_RED_BASE5800_Corte5813.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_RED_BASE5813_Corte5822.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_TESTS_1187_Corte5822.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_TESTS_RAW_Corte5813.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_TESTS_RAW_Corte5822.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5580.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5591.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5605.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5620.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5630.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5645.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5656.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5672.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5683.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5693.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5705.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5720.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5730.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5740.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5755.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5768.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5780.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5790.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5800.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5813.log
+scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte5822.log
+
+HASH DIFFERENT:
+scavium-netgen/cmd/scavium-faucet/internal/faucet/claim_cooldown_atomic_iter5621_test.go
+scavium-netgen/cmd/scavium-faucet/internal/faucet/claim_dynamic_fallback_iter5756_test.go
+scavium-netgen/cmd/scavium-faucet/internal/faucet/claim_invalid_token_metadata_iter5699_test.go
+scavium-netgen/cmd/scavium-faucet/internal/faucet/claim_memory_admission_iter5609_test.go
+scavium-netgen/cmd/scavium-faucet/internal/faucet/claim_memory_rate_limit_iter5657_test.go
+scavium-netgen/cmd/scavium-faucet/internal/faucet/claim_proof_budget_iter5616_test.go
+scavium-netgen/cmd/scavium-faucet/internal/faucet/eligibility_amount_iter5581_test.go
+scavium-netgen/cmd/scavium-faucet/internal/httpapi/owner_campaign_sqlite_recovery_iter5504_test.go
+scavium-netgen/cmd/scavium-faucet/internal/store/sqlite/campaign_authorized_lifecycle_iter1175_test.go
+scavium-netgen/cmd/scavium-faucet/internal/store/sqlite/campaign_claim_lifecycle_iter1178_test.go

@@ -1,0 +1,14 @@
+SCAVIUM Faucet Impl26 Corte5892 -- validaciones efectivamente realizadas
+Base aplicada 5822, tecnico 5880, acumulativo generado 5823-5892.
+Go 1.23.2 linux/amd64, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+RED 5881: high-S SQLite Wallet mutation -> fallo reproduciendo callback indebido.
+GREEN 5882: SQLite high-S x3 PASS.
+RED 5883: Faucet CheckWalletProof high-S -> fallo reproduciendo aceptacion indebida.
+GREEN 5884: Faucet y pruebas historicas proof x3 PASS.
+GREEN 5885: helper canonical 10 variantes x3 PASS; fallo transitorio de import sin uso durante refactor y correccion posterior (compilacion final PASS).
+HTTP 5887: high-S 401, canonical 201, replay 401; mas pruebas historicas x2 PASS.
+SQLite 5888: subset explicitamente seleccionado para wallet writer, keyed recovery, audit receipts x2 PASS; NO SQLite integral.
+Faucet/claims 5889: prueba focal proof/cancel/cooldown-budget/challenge x2 PASS.
+VET 5890: -tests=false 6 paquetes PASS. BUILD 5890: go build -p 2 ./cmd/scavium-faucet/... PASS. gofmt -l PASS.
+DIFERIDAS POR ACUERDO: SQLite integral concluyente, race general, E2E prolongados.
+NO EJECUTADAS por entorno externo: Flutter Wallet Web/Android, proxy/firewall, RPC EVM, custodia independiente Ed25519, migracion 069 sobre datos reales.

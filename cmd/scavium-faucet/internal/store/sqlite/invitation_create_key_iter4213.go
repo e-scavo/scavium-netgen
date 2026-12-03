@@ -39,8 +39,8 @@ func (s *Store) CreateInvitationCodeWithAuditKey(ctx context.Context, code domai
 		return domain.InvitationCode{}, err
 	}
 	defer tx.Rollback()
-	var oldHash, result string
-	err = tx.QueryRowContext(ctx, `SELECT request_hash,result_json FROM admin_invitation_request_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldHash, &result)
+	var oldHash, result, receiptAt string
+	err = tx.QueryRowContext(ctx, `SELECT request_hash,result_json,created_at FROM admin_invitation_request_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldHash, &result, &receiptAt)
 	if err == nil {
 		if oldHash != hash {
 			return domain.InvitationCode{}, ErrAdminInvitationRequestKeyConflict
@@ -51,6 +51,13 @@ func (s *Store) CreateInvitationCodeWithAuditKey(ctx context.Context, code domai
 		}
 		current, readErr := scanInvitationCode(tx.QueryRowContext(ctx, `SELECT code,campaign_id,max_uses,uses,enabled,created_at,updated_at FROM invitation_codes WHERE code=?`, code.Code))
 		if readErr != nil || current.Code != saved.Code || current.CampaignID != saved.CampaignID || current.MaxUses != saved.MaxUses || current.Uses != saved.Uses || current.Enabled != saved.Enabled || !current.CreatedAt.Equal(saved.CreatedAt) || !current.UpdatedAt.Equal(saved.UpdatedAt) {
+			return domain.InvitationCode{}, ErrAdminInvitationReplayStateConflict
+		}
+		auditOK, auditErr := adminReceiptAuditAt5922(ctx, tx, "invitation_create", actor, code.Code, code.CampaignID, receiptAt)
+		if auditErr != nil {
+			return domain.InvitationCode{}, auditErr
+		}
+		if !auditOK {
 			return domain.InvitationCode{}, ErrAdminInvitationReplayStateConflict
 		}
 		if err = ctx.Err(); err != nil {

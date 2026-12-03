@@ -1,0 +1,14 @@
+=== RUN   TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof
+--- PASS: TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof (0.14s)
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable
+--- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof (0.13s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update (0.01s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable (0.01s)
+=== RUN   TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof
+--- PASS: TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof (0.11s)
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen
+--- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen (0.14s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.529s

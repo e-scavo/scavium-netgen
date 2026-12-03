@@ -1,0 +1,10 @@
+# SCAVIUM Faucet - Implementacion 26 - PROMPT MAESTRO corte 5880
+
+**Ultima base APLICADA 5822. Ultima GENERADA 5880 NO aplicada. Siguiente 5881.**
+Nombre del siguiente ZIP: `scavium-netgen-phaseX.impl26.iter5823-N.zip`, diferencial acumulativo frente a los bytes del ZIP 5822 (no frente al ultimo generado). Auditoria estatica append-only: conservar integramente el prefijo del corte 5868 y agregar siempre al final. Actualizar HANDOFF, PROMPT_MAESTRO y PROXIMA_TAREA con nombres CorteN en docs/scavium-faucet; incluirlos junto con logs focales, manifiesto y SHA256, comprobar CRC y reconstruccion.
+
+Corte 5869-5880: RED 9 casos de audit perdido/adulterado/duplicado en recibos keyed create/update/disable; GREEN revalidacion bajo la misma transaccion SQLite, respetando no-op CAS. Se encontro una evasion por alterar `receipt.created_at` para simular no-op: RED real y GREEN con exigencia de una auditoria original unica para la version del estado persistido. Una test historica expiraba horario modificando el receipt; fue corregida para dejar vencer realmente el horario. Pruebas con firmas ECDSA reales, reapertura de DB, rollback del challenge y recuperacion despues de reparar evidencia PASS; regresion SQLite seleccionada 80 PASS principales en -count=2, HTTP y claims focales PASS, vet/build PASS.
+
+No introducir cambios de semantica de clave/idempotencia, autoridad on-chain ni revocacion ordinaria. Un recibo persistido NO es prueba perpetua: exige estado y auditoria vigentes. Mantener compatibilidad con no-op keyed historico que tiene receipt pero no nueva audit. Un resultado stale bajo Wallet no consume nuevo challenge (transaccion compartida). No prometer atomizar wrappers externos ni fuentes externas.
+
+PX1 snapshots/aceptacion; PX5.1 despliegue proxy/firewall; PX5.2 Flutter/captcha/proof-IP/E2E/wrappers; PX5.3 claves Ed25519 reales; PX5.4/PX6.1 RPC externo/finality/reorg; PX5.5 SQLite integral concluyente, race general, E2E prolongados DIFERIDOS localmente al usuario. Migracion 069 pendiente en base real. Global historico 82%/18% (+0pp), X.5 sin formula historica verificable. NO APLICAR TODAVIA salvo cierre funcional suficiente posterior.

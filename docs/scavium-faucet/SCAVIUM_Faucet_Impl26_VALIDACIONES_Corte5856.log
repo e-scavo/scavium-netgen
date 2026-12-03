@@ -1,0 +1,38 @@
+SCAVIUM Faucet - Implementacion 26 - Validaciones corte 5856
+ULTIMA BASE APLICADA 5822; ultimo estado previo GENERADO 5844; acumulativo 5823-5856.
+Toolchain efectivo: go1.23.2 linux/amd64, GOMODCACHE=/mnt/data/impl26-5823-work/deps,
+GOCACHE=/mnt/data/impl26-5823-work/gocache, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local, CGO_ENABLED=0.
+
+RED PRECORRECCION CONFIRMADO:
+- TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter: FAIL (4 subcasos: callback vacio,
+  dos writers, error duplicado ignorado, primer error ignorado). Confirma challenge confirmado
+  incorrectamente y posibilidad de escrituras multiples, ver RED_5845_Corte5856.log.
+- TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift: FAIL 9/10 subcasos.
+  Recibos keyed anteriores devolvian exito para campos cambiados sin version nueva,
+  incluyendo nombre, token, presupuesto, scope, enabled en update.
+  El create/enabled ya rechazaba; ver RED_5848_Corte5856.log.
+
+GREEN FOCAL POSTCORRECCION:
+- Contrato EXACTAMENTE un owner writer exitoso, -count=2: PASS, ver GREEN_5846.
+- Recibos create/update con comparacion de estado COMPLETO, -count=2: PASS, 10 subcasos por repeticion; ver GREEN_5849.
+- Wallet ECDSA real, Store reabierto, recibo obsoleto no consume challenge, reparacion y replay
+  unico: -count=3 PASS, ver GREEN_5850.
+- HTTP prueba historica de respuesta perdida y adaptadores de error: seleccion 3 principales x2
+  PASS, ver HTTP_5851. Sin compilar suite integral HTTP.
+- Claims focal previa: TestClaim4597, TestClaim4598, TestClaim4580, TestRegistration4581 y
+  TestWalletChallenge4560, 5 principales x2 PASS, ver CLAIMS_5852.
+- Equivalencia de zona horaria UTC/offset y presupuesto nil en recibos: x3 PASS, ver CANONICAL_5854.
+- REGRESION FINAL: 8 pruebas principales x3 = 24 ejecuciones y 17 subtests x3 = 51 subtests
+  PASS; incluidas 5837/5840/5841/5842 y nuevas 5845/5848/5850/5854; ver FOCAL_5855.
+- go vet -p 2 -tests=false sobre sqlite, admin, httpapi, faucet, domain, revocationauthority: PASS.
+- go build -p 2 ./cmd/scavium-faucet/...: PASS.
+- gofmt -l de todos los archivos Go cambiados/nuevos: salida vacia.
+
+LIMITACIONES: la seleccion go test compila todos los archivos PRODUCTIVOS del paquete sqlite/httpapi
+mas los archivos de pruebas explicitamente elegidos. No se compilo ni ejecuto la suite completa
+historica de paquetes con cientos/miles de *_test.go; no inferir PASS de esas suites.
+
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, race general, E2E prolongados.
+NO EJECUTADOS POR ENTORNO EXTERNO: Flutter Wallet web/android, proxy/firewall/XFF reales,
+custodia y rotacion Ed25519 operacional, RPC EVM/reorg/finality real y migracion 069 con datos del usuario.
+NO MODIFICADOS: go.mod/go.sum, politica de revocacion verificada, fallback, XFF/proxy, migracion 069.

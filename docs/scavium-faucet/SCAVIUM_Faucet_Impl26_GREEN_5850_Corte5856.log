@@ -1,0 +1,8 @@
+=== RUN   TestIter5850WalletReceiptDriftPreservesProofAndRecoversAfterRepair
+--- PASS: TestIter5850WalletReceiptDriftPreservesProofAndRecoversAfterRepair (0.23s)
+=== RUN   TestIter5850WalletReceiptDriftPreservesProofAndRecoversAfterRepair
+--- PASS: TestIter5850WalletReceiptDriftPreservesProofAndRecoversAfterRepair (0.22s)
+=== RUN   TestIter5850WalletReceiptDriftPreservesProofAndRecoversAfterRepair
+--- PASS: TestIter5850WalletReceiptDriftPreservesProofAndRecoversAfterRepair (0.26s)
+PASS
+ok  	command-line-arguments	0.728s

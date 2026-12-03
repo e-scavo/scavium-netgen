@@ -1,0 +1,9 @@
+# SCAVIUM Faucet - Implementacion 26 - PROMPT MAESTRO corte 5906
+
+**Base APLICADA 5822. Ultimo acumulativo GENERADO 5823-5906 NO aplicado. Siguiente 5907.** Nunca entregar solo 5907-N: construir `scavium-netgen-phaseX.impl26.iter5823-N.zip` con todo el delta respecto del ZIP base aplicado 5822. Preservar el prefijo de la auditoria hasta 5906 byte por byte; actualizar tres docs HANDOFF, PROMPT_MAESTRO, PROXIMA_TAREA con CorteN en docs/scavium-faucet; incluir CRC/SHA256/manifiesto/logs y comparar reconstruccion completa con base 5822.
+
+Corte 5893-5906: pruebas RED reales de bypass de blocklist por aliases IPv6/mapped, bypass SQLite de fila legacy, replay keyed remove/add tras reintroducir alias, y rechazo de recibo keyed historico con hash textual. Se corrigieron con canonicalizacion restringida a `KeyTypeIP`, lectura de filas SQLite historicas sin reescritura, remocion de aliases en una transaccion en los tres caminos administrativos y replay keyed CAS + compatibilidad de recibos anteriores, sin saltarse cambios de estado. Integracion claims con SQLite paso; regresion focal x2/x3, vet seis paquetes, build y gofmt PASS. No suite integral. Preservar go.mod/go.sum, restricciones de revocacion de token verificado, proxy/XFF y migraciones.
+
+Pendientes: PX1 snapshots y migracion 069 sobre datos reales; PX5.1 proxy/firewall XFF/roles desplegados; PX5.2 Flutter Wallet web/android, captcha/riesgo/proof-IP real, adaptadores y E2E; PX5.3 Ed25519 custodios reales; PX5.4/PX6.1 RPC EVM externo/finality/reorg; PX5.5 SQLite integral concluyente, race general y E2E prolongados SIEMPRE DIFERIDOS al usuario. Considerar costo de scan de compatibilidad IPv6 legacy en blocklists grandes. Historial 5822 con logs gitignore/discrepancias SHA256 sin asumir que todos son cambios de codigo.
+
+Global historico 82%/18% sin variacion; X.5 sin ponderacion valida, 0 hitos generales nuevos cerrados, NO APLICAR TODAVIA.

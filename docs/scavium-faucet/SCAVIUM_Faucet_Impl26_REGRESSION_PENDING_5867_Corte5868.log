@@ -1,0 +1,26 @@
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update
+--- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority (0.27s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create (0.12s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update (0.15s)
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update
+--- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority (0.23s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create (0.11s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update (0.12s)
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update
+--- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority (0.23s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create (0.12s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update (0.11s)
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update
+--- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority (0.23s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create (0.12s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update (0.11s)
+PASS
+ok  	command-line-arguments	0.968s

@@ -1,0 +1,90 @@
+
+==== SQLITE CLAIM / JOURNAL / INDEX / OWNER REGRESSION ====
+=== RUN   TestCampaign1183AuthorizedClaimSignedJournalReconciliation
+--- PASS: TestCampaign1183AuthorizedClaimSignedJournalReconciliation (0.26s)
+=== RUN   TestCampaign1184AuthorizedClaimRequiresConfirmationDepth
+--- PASS: TestCampaign1184AuthorizedClaimRequiresConfirmationDepth (0.14s)
+=== RUN   TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess
+--- PASS: TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess (0.14s)
+=== RUN   TestCampaign1187PendingProcessThenConfirmedProcess
+--- PASS: TestCampaign1187PendingProcessThenConfirmedProcess (0.28s)
+=== RUN   TestIter5696AddressCaseInsensitiveQueryUsesIndex
+--- PASS: TestIter5696AddressCaseInsensitiveQueryUsesIndex (0.00s)
+=== RUN   TestIter5694MixedCaseLegacyAddressCannotBypassCooldown
+--- PASS: TestIter5694MixedCaseLegacyAddressCannotBypassCooldown (0.01s)
+=== RUN   TestIter5698AddressCaseIndexUpgradePreservesExistingClaims
+--- PASS: TestIter5698AddressCaseIndexUpgradePreservesExistingClaims (0.17s)
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/edit
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/disable
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/token_revoked
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/reactivated_then_disabled
+--- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState (0.02s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/edit (0.01s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/disable (0.00s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/token_revoked (0.01s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/reactivated_then_disabled (0.01s)
+=== RUN   TestOwnerCampaign4145DurableRequestKeyReplay
+--- PASS: TestOwnerCampaign4145DurableRequestKeyReplay (0.01s)
+=== RUN   TestCampaign1183AuthorizedClaimSignedJournalReconciliation
+--- PASS: TestCampaign1183AuthorizedClaimSignedJournalReconciliation (0.02s)
+=== RUN   TestCampaign1184AuthorizedClaimRequiresConfirmationDepth
+--- PASS: TestCampaign1184AuthorizedClaimRequiresConfirmationDepth (0.03s)
+=== RUN   TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess
+--- PASS: TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess (0.11s)
+=== RUN   TestCampaign1187PendingProcessThenConfirmedProcess
+--- PASS: TestCampaign1187PendingProcessThenConfirmedProcess (0.15s)
+=== RUN   TestIter5696AddressCaseInsensitiveQueryUsesIndex
+--- PASS: TestIter5696AddressCaseInsensitiveQueryUsesIndex (0.00s)
+=== RUN   TestIter5694MixedCaseLegacyAddressCannotBypassCooldown
+--- PASS: TestIter5694MixedCaseLegacyAddressCannotBypassCooldown (0.00s)
+=== RUN   TestIter5698AddressCaseIndexUpgradePreservesExistingClaims
+--- PASS: TestIter5698AddressCaseIndexUpgradePreservesExistingClaims (0.16s)
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/edit
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/disable
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/token_revoked
+=== RUN   TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/reactivated_then_disabled
+--- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState (0.02s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/edit (0.01s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/disable (0.01s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/token_revoked (0.00s)
+    --- PASS: TestOwnerCampaign4521CreateReplayRejectsLaterAuthorityOrState/reactivated_then_disabled (0.00s)
+=== RUN   TestOwnerCampaign4145DurableRequestKeyReplay
+--- PASS: TestOwnerCampaign4145DurableRequestKeyReplay (0.01s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.554s
+
+==== HTTP OWNER / SIGNED WALLET ====
+=== RUN   TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof
+--- PASS: TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof (0.36s)
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable
+--- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof (0.37s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update (0.01s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable (0.01s)
+=== RUN   TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof
+--- PASS: TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof (0.18s)
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen
+--- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen (0.27s)
+=== RUN   TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof
+--- PASS: TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof (0.29s)
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update
+=== RUN   TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable
+--- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof (0.26s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/update (0.02s)
+    --- PASS: TestIter5803OwnerUpdateAndDisableAuditRollbackProof/disable (0.01s)
+=== RUN   TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof
+--- PASS: TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof (0.22s)
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen
+--- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen (0.26s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	2.219s
+
+==== STATIC VET PRODUCTION ====
+
+==== FULL FAUCET BUILD (NOT FULL TEST SUITE) ====
+
+ALL FOCAL CHECKS PASS

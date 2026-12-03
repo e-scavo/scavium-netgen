@@ -1,0 +1,11 @@
+=== RUN   TestPolicy5934NewReceiptsBindAuditDetailAndTimestamp
+=== RUN   TestPolicy5934NewReceiptsBindAuditDetailAndTimestamp/detail
+    policy_receipt_integrity_iter5931_test.go:139: audit evidence drift should conflict, got <nil>
+=== RUN   TestPolicy5934NewReceiptsBindAuditDetailAndTimestamp/near_timestamp
+    policy_receipt_integrity_iter5931_test.go:139: audit evidence drift should conflict, got <nil>
+--- FAIL: TestPolicy5934NewReceiptsBindAuditDetailAndTimestamp (0.16s)
+    --- FAIL: TestPolicy5934NewReceiptsBindAuditDetailAndTimestamp/detail (0.15s)
+    --- FAIL: TestPolicy5934NewReceiptsBindAuditDetailAndTimestamp/near_timestamp (0.02s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.183s
+FAIL

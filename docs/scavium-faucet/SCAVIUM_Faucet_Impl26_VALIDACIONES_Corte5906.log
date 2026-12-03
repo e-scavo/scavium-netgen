@@ -1,0 +1,14 @@
+SCAVIUM Faucet Impl26 Corte5906 - validaciones REALMENTE ejecutadas
+Base aplicada 5822; tecnico 5892; acumulativo en preparacion 5823-5906.
+Entorno Go 1.23.2 linux/amd64, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+RED 5893: alias IP in-memory (3 variantes) FAIL; GREEN x2 PASS.
+RED 5895: fila IP legacy SQLite omitida FAIL; GREEN 5894/5895 x2 PASS.
+RED 5896: replay keyed removal de IP re-bloqueada aceptado FAIL; GREEN x3 PASS.
+RED 5898: replay keyed add con alias historico duplicado aceptado FAIL; GREEN x3 PASS.
+GREEN 5900: claim persistente bloqueado por IP alias y admitido tras desbloqueo x2 PASS.
+RED 5902: receipt keyed historico de IP textual rechazado como key conflict FAIL; GREEN x3 PASS.
+REGRESSION 5903: blocklist SQLite seleccion focal (nuevas + historicas, -count=3) PASS; claims SQLite/memoria (-count=2) PASS; iputil/abuse (-count=2) PASS.
+VET 5904: go vet -p 2 -tests=false 6 paquetes PASS. BUILD 5904: go build -p 2 ./cmd/scavium-faucet/... PASS. GOFMT 5904: clean.
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, race general, E2E prolongados.
+NO EJECUTADOS POR ENTORNO EXTERNO: Flutter Wallet, proxy/firewall desplegados, RPC EVM real, custodios Ed25519 independientes, migracion 069 en SQLite con datos reales.
+LIMITACION: sin stress de blocklist IPv6 legacy sobre DB operativa grande; la busqueda historica requiere revisar registros IPv6 antiguos despues del miss en indice.

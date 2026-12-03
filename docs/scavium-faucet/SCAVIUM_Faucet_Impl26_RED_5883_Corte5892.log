@@ -1,0 +1,6 @@
+=== RUN   TestIter5883WalletProofRejectsHighSMalleableSignature
+    wallet_signature_canonical_iter5883_test.go:24: read-only proof accepted high-S signature: <nil>
+--- FAIL: TestIter5883WalletProofRejectsHighSMalleableSignature (0.00s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.005s
+FAIL

@@ -1,0 +1,44 @@
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/deleted
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/actor
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/duplicate
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/detail
+--- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit (0.09s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/deleted (0.07s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/actor (0.01s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/duplicate (0.00s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/detail (0.00s)
+=== RUN   TestCampaign4399DisableKeyReceiptAndConflict
+--- PASS: TestCampaign4399DisableKeyReceiptAndConflict (0.00s)
+=== RUN   TestCampaign4400DisableCancelledDoesNotConsumeKey
+--- PASS: TestCampaign4400DisableCancelledDoesNotConsumeKey (0.00s)
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/deleted
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/actor
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/duplicate
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/detail
+--- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit (0.02s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/deleted (0.00s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/actor (0.00s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/duplicate (0.00s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/detail (0.00s)
+=== RUN   TestCampaign4399DisableKeyReceiptAndConflict
+--- PASS: TestCampaign4399DisableKeyReceiptAndConflict (0.00s)
+=== RUN   TestCampaign4400DisableCancelledDoesNotConsumeKey
+--- PASS: TestCampaign4400DisableCancelledDoesNotConsumeKey (0.00s)
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/deleted
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/actor
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/duplicate
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/detail
+--- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit (0.02s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/deleted (0.00s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/actor (0.00s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/duplicate (0.00s)
+    --- PASS: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/detail (0.00s)
+=== RUN   TestCampaign4399DisableKeyReceiptAndConflict
+--- PASS: TestCampaign4399DisableKeyReceiptAndConflict (0.00s)
+=== RUN   TestCampaign4400DisableCancelledDoesNotConsumeKey
+--- PASS: TestCampaign4400DisableCancelledDoesNotConsumeKey (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.161s

@@ -37,8 +37,8 @@ func (s *Store) AddCampaignAllowlistEntryWithAuditKey(ctx context.Context, entry
 		return err
 	}
 	defer tx.Rollback()
-	var oldHash, oldCampaign, oldAddress, oldNote, oldGeneration string
-	err = tx.QueryRowContext(ctx, `SELECT request_hash,campaign_id,address,note,state_generation FROM admin_allowlist_request_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldHash, &oldCampaign, &oldAddress, &oldNote, &oldGeneration)
+	var oldHash, oldCampaign, oldAddress, oldNote, oldGeneration, oldReceiptAt string
+	err = tx.QueryRowContext(ctx, `SELECT request_hash,campaign_id,address,note,state_generation,created_at FROM admin_allowlist_request_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldHash, &oldCampaign, &oldAddress, &oldNote, &oldGeneration, &oldReceiptAt)
 	if err == nil {
 		if oldHash != hash || oldCampaign != entry.CampaignID || oldAddress != address || oldNote != entry.Note {
 			return ErrAllowlistRequestKeyConflict
@@ -48,7 +48,19 @@ func (s *Store) AddCampaignAllowlistEntryWithAuditKey(ctx context.Context, entry
 		if errors.Is(err, sql.ErrNoRows) || err == nil && currentNote != oldNote || oldGeneration == "" || currentGeneration != oldGeneration {
 			return ErrAllowlistReplayStateConflict
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		// Iter5910: preserve the historical no-op receipt, but an entry
+		// actually inserted by this keyed operation requires its audit.
+		currentAudit, auditErr := allowlistReceiptAuditCurrent5910(ctx, tx, actor, oldCampaign, oldAddress, oldReceiptAt, oldGeneration)
+		if auditErr != nil {
+			return auditErr
+		}
+		if !currentAudit {
+			return ErrAllowlistReplayStateConflict
+		}
+		return nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return err

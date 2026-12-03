@@ -625,7 +625,7 @@ func (s *Store) DisableOwnerCampaignWithAudit(ctx context.Context, owner common.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return ownerCampaignCommit5801(tx, ownTx5801)
+	return ownerCampaignCommit5801(ctx, tx, ownTx5801)
 }
 
 // DisableOwnerCampaignWithAuditKey atomically persists the disable and its
@@ -669,8 +669,14 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 		if existingHash != hash {
 			return ErrCampaignRequestKeyConflict
 		}
-		if result != `{"status":"disabled"}` {
-			return errors.New("invalid persisted campaign disable result")
+		// Iter5858: new receipts bind the complete disabled campaign state;
+		// legacy receipts retain their historical version-only contract.
+		validReceipt, err := ownerCampaignDisableReceiptValid5858(ctx, tx, owner, id, result)
+		if err != nil {
+			return err
+		}
+		if !validReceipt {
+			return ErrCampaignDisableReplayStale4431
 		}
 		// A receipt is valid only for the exact disable transition it recorded.
 		// Ownership alone is insufficient: reactivation or subsequent editing
@@ -682,10 +688,21 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 		if stateCount != 1 {
 			return ErrCampaignDisableReplayStale4431
 		}
+		version, parseErr := parseTime(receiptAt)
+		if parseErr != nil {
+			return ErrCampaignDisableReplayStale4431
+		}
+		auditCurrent, auditErr := ownerCampaignReceiptAuditCurrent5871(ctx, tx, "campaign_disable", actor, id, receiptAt, version)
+		if auditErr != nil {
+			return auditErr
+		}
+		if !auditCurrent {
+			return ErrCampaignDisableReplayStale4431
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		return ownerCampaignCommit5801(tx, ownTx5801)
+		return ownerCampaignCommit5801(ctx, tx, ownTx5801)
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return err
@@ -724,13 +741,19 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "campaign_disable", actor, id, "owner_authorized", now); err != nil {
 		return fmt.Errorf("owner campaign disable audit: %w", err)
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)`, owner.Hex(), requestKey, hash, `{"status":"disabled"}`, now); err != nil {
+	// Persist the exact state that was disabled; unversioned legacy writes
+	// cannot subsequently revive an obsolete successful replay.
+	disableReceipt, err := ownerCampaignDisableReceiptNew5858(ctx, tx, owner, id)
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)`, owner.Hex(), requestKey, hash, disableReceipt, now); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return ownerCampaignCommit5801(tx, ownTx5801)
+	return ownerCampaignCommit5801(ctx, tx, ownTx5801)
 }
 
 // validateOwnerCampaignSchedule985 rejects impossible schedules before any
@@ -865,8 +888,8 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 		}
 		digest := sha256.Sum256(fingerprint)
 		requestHash = hex.EncodeToString(digest[:])
-		var existingHash, resultJSON string
-		err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &resultJSON)
+		var existingHash, resultJSON, receiptAt string
+		err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json, created_at FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &resultJSON, &receiptAt)
 		if err == nil {
 			// A replay must not revive authority after campaign/token transfer.
 			var authorized int
@@ -888,30 +911,29 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 			if replay.ID != campaign.ID || replay.OwnerAddress != owner || replay.TokenID != campaign.TokenID {
 				return domain.Campaign{}, errors.New("invalid persisted campaign update result")
 			}
-			// Iter4518: a keyed update receipt is valid only while the campaign
-			// still has the version committed by that update. A later mutation
-			// (including disable/re-enable) invalidates the old success result.
-			// Also require the bound token to remain enabled: an owner cannot
-			// replay a previously authorized update after token revocation.
-			var currentVersion string
-			var activeToken int
-			if err := tx.QueryRowContext(ctx, `SELECT c.updated_at, t.enabled FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=? AND lower(c.owner_address)=lower(?) AND lower(t.owner_address)=lower(?)`, campaign.ID, owner.Hex(), owner.Hex()).Scan(&currentVersion, &activeToken); err != nil {
-				if errors.Is(err, sql.ErrNoRows) {
-					return domain.Campaign{}, ErrNotFound
-				}
-				return domain.Campaign{}, err
-			}
-			currentTime, err := parseTime(currentVersion)
+			// Iter5849: a receipt must still match EVERY committed field, even
+			// if legacy recovery wrote an unversioned campaign change.
+			// Reading inside this transaction also fences token ownership.
+			current, err := ownerCampaignReceiptStateCurrent5849(ctx, tx, owner, replay)
 			if err != nil {
 				return domain.Campaign{}, err
 			}
-			if !currentTime.Equal(replay.UpdatedAt) || activeToken != 1 {
+			if !current {
+				return domain.Campaign{}, ErrCampaignVersionConflict
+			}
+			// A retry cannot claim an audited update that no longer has its
+			// original audit entry. Historical no-op receipts remain valid.
+			auditCurrent, auditErr := ownerCampaignReceiptAuditCurrent5871(ctx, tx, "campaign_update", actor, campaign.ID, receiptAt, replay.UpdatedAt)
+			if auditErr != nil {
+				return domain.Campaign{}, auditErr
+			}
+			if !auditCurrent {
 				return domain.Campaign{}, ErrCampaignVersionConflict
 			}
 			if err := ctx.Err(); err != nil {
 				return domain.Campaign{}, err
 			}
-			if err := ownerCampaignCommit5801(tx, ownTx5801); err != nil {
+			if err := ownerCampaignCommit5801(ctx, tx, ownTx5801); err != nil {
 				return domain.Campaign{}, err
 			}
 			return replay, nil
@@ -1008,7 +1030,7 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 				return domain.Campaign{}, err
 			}
 		}
-		if err := ownerCampaignCommit5801(tx, ownTx5801); err != nil {
+		if err := ownerCampaignCommit5801(ctx, tx, ownTx5801); err != nil {
 			return domain.Campaign{}, err
 		}
 		return persisted, nil
@@ -1054,7 +1076,7 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 			return domain.Campaign{}, err
 		}
 	}
-	if err := ownerCampaignCommit5801(tx, ownTx5801); err != nil {
+	if err := ownerCampaignCommit5801(ctx, tx, ownTx5801); err != nil {
 		return domain.Campaign{}, err
 	}
 	return persisted, nil
@@ -1127,8 +1149,8 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 	}
 	defer ownerCampaignRollback5801(tx, ownTx5801)
 	if requestKey != "" {
-		var oldHash, resultJSON string
-		err := tx.QueryRowContext(ctx, `SELECT request_hash, result_json FROM owner_campaign_request_results WHERE owner_address=? AND request_key=?`, owner.Hex(), requestKey).Scan(&oldHash, &resultJSON)
+		var oldHash, resultJSON, receiptAt string
+		err := tx.QueryRowContext(ctx, `SELECT request_hash, result_json, created_at FROM owner_campaign_request_results WHERE owner_address=? AND request_key=?`, owner.Hex(), requestKey).Scan(&oldHash, &resultJSON, &receiptAt)
 		if err == nil {
 			// Re-check present ownership before revealing a historical result.
 			var authorized int
@@ -1150,22 +1172,27 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 			if persisted.ID != campaign.ID || persisted.OwnerAddress != owner || persisted.TokenID != campaign.TokenID {
 				return domain.Campaign{}, errors.New("invalid persisted campaign create result")
 			}
-			// A create receipt describes the original committed state, not a
-			// permanent authorization to return success after later mutations.
-			// Compare the version and enabled state, and re-check token authority.
-			var currentVersion string
-			var currentEnabled int
-			var tokenEnabled int
-			if err := tx.QueryRowContext(ctx, `SELECT c.updated_at,c.enabled,t.enabled FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=?`, campaign.ID).Scan(&currentVersion, &currentEnabled, &tokenEnabled); err != nil {
+			// Iter5849: check the whole committed result, not only the version
+			// and enabled bit: unversioned legacy writes can change other
+			// fields without making updated_at disagree with this receipt.
+			current, err := ownerCampaignReceiptStateCurrent5849(ctx, tx, owner, persisted)
+			if err != nil {
 				return domain.Campaign{}, err
 			}
-			if currentVersion != formatTime(persisted.UpdatedAt) || ((currentEnabled == 1) != persisted.Enabled) || tokenEnabled != 1 {
+			if !current {
+				return domain.Campaign{}, ErrCampaignVersionConflict
+			}
+			auditCurrent, auditErr := ownerCampaignReceiptAuditCurrent5871(ctx, tx, "campaign_create", actor, campaign.ID, receiptAt, persisted.UpdatedAt)
+			if auditErr != nil {
+				return domain.Campaign{}, auditErr
+			}
+			if !auditCurrent {
 				return domain.Campaign{}, ErrCampaignVersionConflict
 			}
 			if err := ctx.Err(); err != nil {
 				return domain.Campaign{}, err
 			}
-			return persisted, ownerCampaignCommit5801(tx, ownTx5801)
+			return persisted, ownerCampaignCommit5801(ctx, tx, ownTx5801)
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return domain.Campaign{}, err
@@ -1218,7 +1245,7 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 	if err := ctx.Err(); err != nil {
 		return domain.Campaign{}, err
 	}
-	if err := ownerCampaignCommit5801(tx, ownTx5801); err != nil {
+	if err := ownerCampaignCommit5801(ctx, tx, ownTx5801); err != nil {
 		return domain.Campaign{}, err
 	}
 	return persisted, nil
@@ -1376,6 +1403,9 @@ func (s *Store) AdminBlocklistRemoveWithAudit(ctx context.Context, keyType abuse
 	_, err = tx.ExecContext(ctx, `DELETE FROM admin_blocklist WHERE key_type = ? AND key_value = ?`, string(keyType), canonical)
 	if err != nil {
 		return fmt.Errorf("remove admin blocklist entry: %w", err)
+	}
+	if err := removeBlocklistLegacyIPAliases5895(ctx, tx, keyType, canonical); err != nil {
+		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "blocklist_remove", actor, "blocklist", string(keyType), formatTime(time.Now().UTC()))
 	if err != nil {

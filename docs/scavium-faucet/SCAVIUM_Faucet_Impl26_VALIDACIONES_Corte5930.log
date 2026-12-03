@@ -1,0 +1,16 @@
+SCAVIUM Faucet Impl26 Corte5930 - validaciones REALMENTE ejecutadas
+Última base APLICADA: 5822. Base técnica anterior 5918; acumulativo 5823-5930 NO aplicado.
+Go 1.23.2 linux/amd64, GOMODCACHE offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+RED_5919: tres grupos de tests FAIL reproducidos en base 5918: claim control cancel/retry (audit ausente/alterado/duplicado, reason y next_attempt), invitation create (audit ausente/alterado/duplicado), token create (audit ausente/alterado/duplicado).
+GREEN_5922: los tres grupos nuevos x2 PASS después de verificar auditoría original única y estado dentro de sql.Tx.
+REGRESSION_5923: claim control, invitation y token create históricas, incluidos fallos de ledger y multiproceso, x2 PASS.
+GREEN_5924: cierre/reapertura SQLite; drift de auditoría, rechazo, reparación, reintento sin duplicados, cuatro subcasos x3 PASS.
+RED_5925: cuatro subcasos FAIL de campaign disable keyed sin auditoría original intacta.
+GREEN_5926: campaña x3 PASS junto a tests de disable históricos.
+REGRESSION_5927: selección focal de 18 tests principales por repetición x3 = 54 PASS. NO es SQLite integral.
+VET_5928: go vet -p 2 -tests=false seis paquetes PASS.
+BUILD_5928: go build -p 2 ./cmd/scavium-faucet/... PASS.
+GOFMT_5928: sin diferencias en los archivos Go intervenidos (PASS).
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, race general y E2E prolongados.
+NO EJECUTADOS POR DEPENDENCIA EXTERNA: aceptación Flutter, proxy real, RPC EVM, custodia Ed25519, migraciones 069/070 sobre DB productiva.
+LIMITACIÓN: auditoría histórica es evidencia de evento único compatible, NO firma criptográfica individual del payload.

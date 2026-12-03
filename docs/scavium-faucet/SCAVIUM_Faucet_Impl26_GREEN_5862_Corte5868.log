@@ -1,0 +1,74 @@
+=== RUN   TestIter5861WalletDisableStaleReceiptPreservesChallengeAcrossReopen
+--- PASS: TestIter5861WalletDisableStaleReceiptPreservesChallengeAcrossReopen (0.14s)
+=== RUN   TestIter5862DisableReceiptLegacyCompatibility
+--- PASS: TestIter5862DisableReceiptLegacyCompatibility (0.12s)
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/scope
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/budget
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/start
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/end
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/name
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/token
+--- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift (0.68s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/scope (0.11s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/budget (0.11s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/start (0.11s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/end (0.12s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/name (0.12s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/token (0.11s)
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update
+--- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority (0.22s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create (0.12s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update (0.11s)
+=== RUN   TestIter5861WalletDisableStaleReceiptPreservesChallengeAcrossReopen
+--- PASS: TestIter5861WalletDisableStaleReceiptPreservesChallengeAcrossReopen (0.12s)
+=== RUN   TestIter5862DisableReceiptLegacyCompatibility
+--- PASS: TestIter5862DisableReceiptLegacyCompatibility (0.16s)
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/scope
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/budget
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/start
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/end
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/name
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/token
+--- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift (0.83s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/scope (0.12s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/budget (0.11s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/start (0.11s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/end (0.11s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/name (0.12s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/token (0.26s)
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update
+--- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority (0.50s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create (0.22s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update (0.27s)
+=== RUN   TestIter5861WalletDisableStaleReceiptPreservesChallengeAcrossReopen
+--- PASS: TestIter5861WalletDisableStaleReceiptPreservesChallengeAcrossReopen (0.28s)
+=== RUN   TestIter5862DisableReceiptLegacyCompatibility
+--- PASS: TestIter5862DisableReceiptLegacyCompatibility (0.17s)
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/scope
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/budget
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/start
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/end
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/name
+=== RUN   TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/token
+--- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift (0.99s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/scope (0.19s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/budget (0.15s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/start (0.16s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/end (0.15s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/name (0.15s)
+    --- PASS: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/token (0.18s)
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create
+=== RUN   TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update
+--- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority (0.34s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create (0.17s)
+    --- PASS: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update (0.17s)
+PASS
+ok  	command-line-arguments	4.557s

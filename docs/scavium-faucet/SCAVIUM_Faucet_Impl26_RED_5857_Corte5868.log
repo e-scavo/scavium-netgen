@@ -1,0 +1,16 @@
+--- FAIL: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift (1.18s)
+    --- FAIL: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/end (0.26s)
+        owner_campaign_disable_receipt_state_iter5857_test.go:66: unversioned end drift replay result=<nil>, want stale conflict
+    --- FAIL: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/name (0.15s)
+        owner_campaign_disable_receipt_state_iter5857_test.go:66: unversioned name drift replay result=<nil>, want stale conflict
+    --- FAIL: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/token (0.15s)
+        owner_campaign_disable_receipt_state_iter5857_test.go:66: unversioned token drift replay result=<nil>, want stale conflict
+    --- FAIL: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/scope (0.22s)
+        owner_campaign_disable_receipt_state_iter5857_test.go:66: unversioned scope drift replay result=<nil>, want stale conflict
+    --- FAIL: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/budget (0.22s)
+        owner_campaign_disable_receipt_state_iter5857_test.go:66: unversioned budget drift replay result=<nil>, want stale conflict
+    --- FAIL: TestIter5857OwnerDisableReceiptRejectsUnversionedDrift/start (0.17s)
+        owner_campaign_disable_receipt_state_iter5857_test.go:66: unversioned start drift replay result=<nil>, want stale conflict
+FAIL
+FAIL	command-line-arguments	1.198s
+FAIL

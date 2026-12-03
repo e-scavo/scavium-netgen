@@ -1,0 +1,42 @@
+=== RUN   TestClaimControl4245RetryCancelDurable
+=== RUN   TestClaimControl4245RetryCancelDurable/retry
+=== RUN   TestClaimControl4245RetryCancelDurable/cancel
+--- PASS: TestClaimControl4245RetryCancelDurable (0.12s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/retry (0.11s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/cancel (0.01s)
+=== RUN   TestClaimControl4246LedgerFailureRollsBack
+--- PASS: TestClaimControl4246LedgerFailureRollsBack (0.01s)
+=== RUN   TestClaimControl4249ConcurrentFirstWritesAcrossProcesses
+--- PASS: TestClaimControl4249ConcurrentFirstWritesAcrossProcesses (0.17s)
+=== RUN   TestClaimControl4251ImmutableReceipts
+--- PASS: TestClaimControl4251ImmutableReceipts (0.01s)
+=== RUN   TestInvitation4214DurableCreateReplayConflictRollback
+--- PASS: TestInvitation4214DurableCreateReplayConflictRollback (0.01s)
+=== RUN   TestInvitation4216ConcurrentFirstWritesAcrossProcesses
+--- PASS: TestInvitation4216ConcurrentFirstWritesAcrossProcesses (0.12s)
+=== RUN   TestToken4208CreateDurableReplayConflictRollback
+--- PASS: TestToken4208CreateDurableReplayConflictRollback (0.01s)
+=== RUN   TestToken4210CreateConcurrentFirstWritesAcrossProcesses
+--- PASS: TestToken4210CreateConcurrentFirstWritesAcrossProcesses (0.17s)
+=== RUN   TestClaimControl4245RetryCancelDurable
+=== RUN   TestClaimControl4245RetryCancelDurable/retry
+=== RUN   TestClaimControl4245RetryCancelDurable/cancel
+--- PASS: TestClaimControl4245RetryCancelDurable (0.01s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/retry (0.01s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/cancel (0.00s)
+=== RUN   TestClaimControl4246LedgerFailureRollsBack
+--- PASS: TestClaimControl4246LedgerFailureRollsBack (0.00s)
+=== RUN   TestClaimControl4249ConcurrentFirstWritesAcrossProcesses
+--- PASS: TestClaimControl4249ConcurrentFirstWritesAcrossProcesses (0.20s)
+=== RUN   TestClaimControl4251ImmutableReceipts
+--- PASS: TestClaimControl4251ImmutableReceipts (0.01s)
+=== RUN   TestInvitation4214DurableCreateReplayConflictRollback
+--- PASS: TestInvitation4214DurableCreateReplayConflictRollback (0.01s)
+=== RUN   TestInvitation4216ConcurrentFirstWritesAcrossProcesses
+--- PASS: TestInvitation4216ConcurrentFirstWritesAcrossProcesses (0.17s)
+=== RUN   TestToken4208CreateDurableReplayConflictRollback
+--- PASS: TestToken4208CreateDurableReplayConflictRollback (0.00s)
+=== RUN   TestToken4210CreateConcurrentFirstWritesAcrossProcesses
+--- PASS: TestToken4210CreateConcurrentFirstWritesAcrossProcesses (0.30s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.339s

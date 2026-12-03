@@ -1,0 +1,19 @@
+SCAVIUM Faucet Impl26 Corte5868 - validaciones efectivamente realizadas
+Base aplicada 5822, tecnica generada 5856, acumulativo planificado 5823-5868.
+Toolchain go1.23.2 linux/amd64, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+RED_5857: seis subcasos FAIL (disable receipt acepta cambios unversioned); este FAIL es reproduccion previa al fix.
+GREEN_5858: TestIter5857 -count=2 PASS.
+RED_5859: create/update FAIL (recibo keyed con nueva verificacion approved); este FAIL es reproduccion previa al fix.
+GREEN_5860: TestIter5857/5859 -count=2 PASS.
+GREEN_5862: TestIter5857/5859/5861/5862 -count=3 PASS, incluida firma real, DB reabierta y compatibilidad v1.
+REGRESSION_5863: selecion SQLite historica+actual, -count=2 PASS (66 registros PASS principales y subtests).
+REGRESSION_BOUNDARY_5865: key interoperation, rollback, recovery -count=2 PASS.
+REGRESSION_REVOKED_5865: token inactive/revoked replay y fresh disable -count=3 PASS.
+REGRESSION_HTTP_5866: keyed recovery tras lost HTTP, lifecycle firmado, storage/proof errors -count=2 PASS.
+REGRESSION_PENDING_5867: registro pending compatible y approved bloqueado (create/update) -count=4 PASS.
+VET_5864: go vet -p 2 -tests=false seis paquetes PASS.
+BUILD_5864: go build -p 2 ./cmd/scavium-faucet/... PASS.
+GOFMT: archivos Go intervenidos normalizados, sin diff de gofmt.
+NO EJECUTADO POR ACUERDO: SQLite integral, race general, E2E prolongados.
+NO EJECUTADO POR FALTA DE ENTORNO: Flutter Wallet, proxy real, RPC EVM externo, custodio Ed25519 real, migracion 069 con datos del usuario.
+ALCANCE: pruebas focales y compilacion no garantizan aceptacion integral.

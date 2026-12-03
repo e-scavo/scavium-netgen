@@ -1,0 +1,8 @@
+=== RUN   TestOwnerCampaign4162CreateReplayAfterScheduleExpiration
+--- PASS: TestOwnerCampaign4162CreateReplayAfterScheduleExpiration (0.91s)
+=== RUN   TestIter5873MutatedUpdateReceiptDateCannotBypassAudit
+    owner_campaign_receipt_audit_iter5869_test.go:186: forged no-op provenance accepted: <nil>
+--- FAIL: TestIter5873MutatedUpdateReceiptDateCannotBypassAudit (0.35s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.294s
+FAIL

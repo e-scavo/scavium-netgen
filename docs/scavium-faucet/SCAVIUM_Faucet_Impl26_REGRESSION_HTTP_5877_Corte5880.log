@@ -1,0 +1,54 @@
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_create
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_update
+--- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen (0.14s)
+    --- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_create (0.00s)
+    --- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_update (0.00s)
+=== RUN   TestOwnerCampaign3938HTTPToSQLiteLifecycle
+--- PASS: TestOwnerCampaign3938HTTPToSQLiteLifecycle (0.11s)
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/create
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/update
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/disable
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/list
+--- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/create (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/update (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/disable (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/list (0.00s)
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/storage
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/invalid
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/expired
+--- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/storage (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/invalid (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/expired (0.00s)
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_create
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_update
+--- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen (0.21s)
+    --- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_create (0.00s)
+    --- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_update (0.00s)
+=== RUN   TestOwnerCampaign3938HTTPToSQLiteLifecycle
+--- PASS: TestOwnerCampaign3938HTTPToSQLiteLifecycle (0.12s)
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/create
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/update
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/disable
+=== RUN   TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/list
+--- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/create (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/update (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/disable (0.00s)
+    --- PASS: TestOwnerCampaign5500StorageFaultIsUnavailableNotBadRequest/list (0.00s)
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/storage
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/invalid
+=== RUN   TestOwnerCampaign5501ProofBackendErrorIsUnavailable/expired
+--- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/storage (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/invalid (0.00s)
+    --- PASS: TestOwnerCampaign5501ProofBackendErrorIsUnavailable/expired (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.588s

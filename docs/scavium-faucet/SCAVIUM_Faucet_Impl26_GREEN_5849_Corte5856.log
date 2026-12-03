@@ -1,0 +1,70 @@
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/name
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/enabled
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/token
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/budget
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/scope
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/name
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/enabled
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/token
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/budget
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/scope
+--- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift (1.33s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/name (0.16s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/enabled (0.12s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/token (0.15s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/budget (0.15s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/scope (0.13s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/name (0.12s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/enabled (0.12s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/token (0.14s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/budget (0.13s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/scope (0.12s)
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error
+--- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter (0.17s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers (0.01s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error (0.01s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error (0.00s)
+=== RUN   TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse
+--- PASS: TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse (0.17s)
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/name
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/enabled
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/token
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/budget
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/scope
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/name
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/enabled
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/token
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/budget
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/scope
+--- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift (1.65s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/name (0.13s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/enabled (0.14s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/token (0.12s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/budget (0.12s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/scope (0.13s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/name (0.15s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/enabled (0.22s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/token (0.19s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/budget (0.30s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/scope (0.16s)
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error
+--- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter (0.20s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error (0.01s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error (0.00s)
+=== RUN   TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse
+--- PASS: TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse (0.20s)
+PASS
+ok  	command-line-arguments	3.715s

@@ -1,0 +1,10 @@
+--- FAIL: TestBlocklist5893CanonicalIPAddressEquivalence (0.00s)
+    blocklist_ip_equivalence_iter5893_test.go:14: alias bypass: stored="2001:0DB8:0:0:0:0:0:0001" request="2001:db8::1"
+    blocklist_ip_equivalence_iter5893_test.go:18: alias unblock failed: "2001:db8::1"
+    blocklist_ip_equivalence_iter5893_test.go:14: alias bypass: stored="::ffff:192.0.2.9" request="192.0.2.9"
+    blocklist_ip_equivalence_iter5893_test.go:18: alias unblock failed: "192.0.2.9"
+    blocklist_ip_equivalence_iter5893_test.go:14: alias bypass: stored=" 2001:db8::10 " request="2001:0DB8:0:0:0:0:0:0010"
+    blocklist_ip_equivalence_iter5893_test.go:18: alias unblock failed: "2001:0DB8:0:0:0:0:0:0010"
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.011s
+FAIL

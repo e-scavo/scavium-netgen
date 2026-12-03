@@ -1,0 +1,17 @@
+=== RUN   TestBlocklist5907KeyedReplayRequiresOriginalAudit
+=== RUN   TestBlocklist5907KeyedReplayRequiresOriginalAudit/deleted
+    blocklist_receipt_audit_iter5907_test.go:22: lost/ambiguous audit accepted: <nil>
+=== RUN   TestBlocklist5907KeyedReplayRequiresOriginalAudit/actor_changed
+    blocklist_receipt_audit_iter5907_test.go:22: lost/ambiguous audit accepted: <nil>
+=== RUN   TestBlocklist5907KeyedReplayRequiresOriginalAudit/duplicated
+    blocklist_receipt_audit_iter5907_test.go:22: lost/ambiguous audit accepted: <nil>
+--- FAIL: TestBlocklist5907KeyedReplayRequiresOriginalAudit (0.16s)
+    --- FAIL: TestBlocklist5907KeyedReplayRequiresOriginalAudit/deleted (0.15s)
+    --- FAIL: TestBlocklist5907KeyedReplayRequiresOriginalAudit/actor_changed (0.01s)
+    --- FAIL: TestBlocklist5907KeyedReplayRequiresOriginalAudit/duplicated (0.01s)
+=== RUN   TestBlocklist5908KeyedRemovalRequiresOriginalAudit
+    blocklist_receipt_audit_iter5907_test.go:33: replayed with corrupted audit: <nil>
+--- FAIL: TestBlocklist5908KeyedRemovalRequiresOriginalAudit (0.01s)
+FAIL
+FAIL	command-line-arguments	0.172s
+FAIL

@@ -44,22 +44,86 @@ func (s *Store) AdminBlocklistWithAuditKey(ctx context.Context, add bool, kt abu
 		return err
 	}
 	defer tx.Rollback()
-	var oldHash, oldOperation, oldType, oldValue, oldReason, oldGeneration string
-	err = tx.QueryRowContext(ctx, `SELECT request_hash,operation,key_type,key_value,result_reason,state_generation FROM admin_blocklist_request_results WHERE actor=? AND request_key=?`, actor, requestKey).Scan(&oldHash, &oldOperation, &oldType, &oldValue, &oldReason, &oldGeneration)
+	var oldHash, oldOperation, oldType, oldValue, oldReason, oldGeneration, oldCreatedAt string
+	err = tx.QueryRowContext(ctx, `SELECT request_hash,operation,key_type,key_value,result_reason,state_generation,created_at FROM admin_blocklist_request_results WHERE actor=? AND request_key=?`, actor, requestKey).Scan(&oldHash, &oldOperation, &oldType, &oldValue, &oldReason, &oldGeneration, &oldCreatedAt)
 	if err == nil {
-		if oldHash != hash || oldOperation != operation || oldType != string(kt) || oldValue != canonical {
+		if oldOperation != operation || oldType != string(kt) {
 			return ErrBlocklistRequestKeyConflict
 		}
+		replayValue := canonical
+		legacy := false
+		if oldHash != hash || oldValue != canonical {
+			// Iter5902: pre-normalization durable receipts used the lowercased
+			// *textual* IP value when computing their keyed fingerprint.
+			// Accept only the same historical input and hash; never widen the
+			// actor/key identity to a different requested operation.
+			if kt != abuse.KeyTypeIP || oldValue == canonical || oldValue != strings.ToLower(strings.TrimSpace(value)) || abuse.CanonicalizeBlocklistValue(kt, oldValue) != canonical {
+				return ErrBlocklistRequestKeyConflict
+			}
+			legacyPreimage := fmt.Sprintf("%d:%s|%d:%s|%d:%s|%d:%s", len(operation), operation, len(kt), kt, len(oldValue), oldValue, len(reason), reason)
+			legacyHash := sha256.Sum256([]byte(legacyPreimage))
+			if oldHash != hex.EncodeToString(legacyHash[:]) {
+				return ErrBlocklistRequestKeyConflict
+			}
+			replayValue = oldValue
+			legacy = true
+		}
 		var currentReason, currentGeneration string
-		stateErr := tx.QueryRowContext(ctx, `SELECT reason,blocked_at FROM admin_blocklist WHERE key_type=? AND key_value=?`, string(kt), canonical).Scan(&currentReason, &currentGeneration)
+		stateErr := tx.QueryRowContext(ctx, `SELECT reason,blocked_at FROM admin_blocklist WHERE key_type=? AND key_value=?`, string(kt), replayValue).Scan(&currentReason, &currentGeneration)
 		if add {
 			if stateErr != nil || currentReason != oldReason || oldGeneration == "" || currentGeneration != oldGeneration {
 				return ErrBlocklistReplayStateConflict
 			}
-		} else if stateErr != sql.ErrNoRows {
-			if stateErr != nil {
-				return stateErr
+			// Iter5898: a second legacy textual row is a competing state
+			// even if the canonical row and generation remain unchanged.
+			if kt == abuse.KeyTypeIP {
+				aliases, err := blocklistLegacyIPKeys5895(ctx, tx, canonical)
+				if err != nil {
+					return err
+				}
+				if legacy {
+					if len(aliases) != 1 || aliases[0] != replayValue {
+						return ErrBlocklistReplayStateConflict
+					}
+					var existing string
+					err = tx.QueryRowContext(ctx, `SELECT key_value FROM admin_blocklist WHERE key_type='ip' AND key_value=?`, canonical).Scan(&existing)
+					if err == nil {
+						return ErrBlocklistReplayStateConflict
+					}
+					if !errors.Is(err, sql.ErrNoRows) {
+						return err
+					}
+				} else if len(aliases) > 0 {
+					return ErrBlocklistReplayStateConflict
+				}
 			}
+		} else {
+			if stateErr != sql.ErrNoRows {
+				if stateErr != nil {
+					return stateErr
+				}
+				return ErrBlocklistReplayStateConflict
+			}
+			// Iter5896: the canonical key can be absent while a legacy
+			// textual spelling of the same IP has been re-blocked.
+			if kt == abuse.KeyTypeIP {
+				aliases, err := blocklistLegacyIPKeys5895(ctx, tx, canonical)
+				if err != nil {
+					return err
+				}
+				if len(aliases) > 0 {
+					return ErrBlocklistReplayStateConflict
+				}
+			}
+		}
+		// Iter5907: the state check alone cannot prove that the original
+		// keyed administrative action was audited. A missing, altered or
+		// ambiguous audit must never be reported as a durable success.
+		currentAudit, auditErr := blocklistReceiptAuditCurrent5907(ctx, tx, oldOperation, actor, oldType, oldCreatedAt)
+		if auditErr != nil {
+			return auditErr
+		}
+		if !currentAudit {
 			return ErrBlocklistReplayStateConflict
 		}
 		return nil
@@ -75,6 +139,11 @@ func (s *Store) AdminBlocklistWithAuditKey(ctx context.Context, add bool, kt abu
 	}
 	if err != nil {
 		return err
+	}
+	if !add {
+		if err := removeBlocklistLegacyIPAliases5895(ctx, tx, kt, canonical); err != nil {
+			return err
+		}
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs(action,actor,target,detail,created_at) VALUES(?,?,?,?,?)`, operation, actor, "blocklist", string(kt), now); err != nil {
 		return err

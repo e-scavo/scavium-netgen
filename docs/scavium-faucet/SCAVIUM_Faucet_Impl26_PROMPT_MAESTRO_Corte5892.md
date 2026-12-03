@@ -1,0 +1,7 @@
+# SCAVIUM Faucet - Implementacion 26 - PROMPT MAESTRO corte 5892
+
+**Base APLICADA 5822. Ultima GENERADA 5892 NO aplicada; siguiente 5893.** En la siguiente entrega producir `scavium-netgen-phaseX.impl26.iter5823-N.zip`, diferencial acumulativo contra los bytes reales del ZIP 5822. Preservar el prefijo completo de la auditoria hasta 5892, sin insertar cabeceras ni secciones al inicio. Actualizar HANDOFF, PROMPT_MAESTRO y PROXIMA_TAREA con CorteN y ubicacion docs/scavium-faucet; incorporar manifiesto SHA256, logs reales, CRC y reconstruccion.
+
+5881-5892: defectos high-S reproducidos antes de corregir: SQLite owner wallet mutation RED y preflight de Faucet RED. GREEN con unico helper `internal/walletproof` que valida firmas personal_sign de 65 bytes y low-S; 10 formas canonicas/invalidas x3; HTTP SQLite 401/201/401; SQLite focal y claims x2 PASS, vet/build/gofmt PASS. Import sobrante detectado y resuelto durante refactor. No se modificaron go.mod, go.sum, autoridad de token, proxy/XFF, fallback ni migraciones.
+
+Pendientes: PX1 snapshots/migracion 069 real; PX5.1 proxy/firewall/XFF; PX5.2 Flutter Web/Android y proof-IP/captcha/riesgo, adaptadores y E2E; PX5.3 custodia/rotacion Ed25519 reales; PX5.4/PX6.1 RPC EVM externo/finality/reorg; PX5.5 SQLite integral concluyente, race general, E2E largos SIEMPRE DIFERIDOS al usuario. Mantener hechos de manifiesto 5822, logs por gitignore y hash/formato sin reconstruccion especulativa. Global 82%/18%, X.5 sin formula valida. No declarar nuevos hitos generales cerrados sin aceptacion. **NO APLICAR TODAVIA.**

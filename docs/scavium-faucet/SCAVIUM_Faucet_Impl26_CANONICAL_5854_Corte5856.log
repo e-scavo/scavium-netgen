@@ -1,0 +1,8 @@
+=== RUN   TestIter5854OwnerReceiptEquivalentTimezoneAndNilBudget
+--- PASS: TestIter5854OwnerReceiptEquivalentTimezoneAndNilBudget (0.15s)
+=== RUN   TestIter5854OwnerReceiptEquivalentTimezoneAndNilBudget
+--- PASS: TestIter5854OwnerReceiptEquivalentTimezoneAndNilBudget (0.15s)
+=== RUN   TestIter5854OwnerReceiptEquivalentTimezoneAndNilBudget
+--- PASS: TestIter5854OwnerReceiptEquivalentTimezoneAndNilBudget (0.20s)
+PASS
+ok  	command-line-arguments	0.496s

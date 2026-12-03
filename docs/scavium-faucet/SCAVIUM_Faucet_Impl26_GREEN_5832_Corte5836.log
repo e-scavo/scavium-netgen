@@ -1,0 +1,22 @@
+=== RUN   TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof
+--- PASS: TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof (0.16s)
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_create
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_update
+--- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen (0.15s)
+    --- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_create (0.00s)
+    --- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_update (0.00s)
+=== RUN   TestIter5832SQLiteOwnerWrappedProofFailsClosed
+--- PASS: TestIter5832SQLiteOwnerWrappedProofFailsClosed (0.11s)
+=== RUN   TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof
+--- PASS: TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof (0.11s)
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_create
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_update
+--- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen (0.17s)
+    --- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_create (0.00s)
+    --- PASS: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_update (0.00s)
+=== RUN   TestIter5832SQLiteOwnerWrappedProofFailsClosed
+--- PASS: TestIter5832SQLiteOwnerWrappedProofFailsClosed (0.11s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.807s

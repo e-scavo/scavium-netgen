@@ -1,0 +1,9 @@
+=== RUN   TestBlocklist5938LegacyIPv6LookupUsesPartialIndex
+    blocklist_legacy_index_iter5938_test.go:53: legacy IPv6 compatibility lookup still scans non-IPv6 entries
+--- FAIL: TestBlocklist5938LegacyIPv6LookupUsesPartialIndex (0.11s)
+=== RUN   TestBlocklist5939LegacyIPv6IndexUpgradePreservesRows
+    blocklist_legacy_index_iter5938_test.go:87: index: 0 <nil>
+--- FAIL: TestBlocklist5939LegacyIPv6IndexUpgradePreservesRows (0.14s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.260s
+FAIL

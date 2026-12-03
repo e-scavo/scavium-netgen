@@ -3,24 +3,53 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"time"
 
-	"github.com/ethereum/go-ethereum/accounts"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+	"scavium-netgen/cmd/scavium-faucet/internal/walletproof"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // The transaction key is private to SQLite. Only the authenticated wrapper
 // can supply a writer transaction; ordinary admin calls open their own.
 type ownerCampaignWalletTransactionKey5801 struct{}
 
+// A transaction carried in a Wallet mutation context is valid ONLY for its
+// originating Store. Reusing an unrelated Store's sql.Tx could otherwise
+// write to the wrong SQLite database while consuming the original challenge.
+type ownerCampaignWalletTransaction5837 struct {
+	store   *Store
+	tx      *sql.Tx
+	writers *ownerCampaignWalletWriterState5845
+}
+
+// A signed Wallet challenge authorizes one COMPLETED owner-campaign writer.
+// Attempts and completion are distinct: a caller swallowing an SQL error must
+// not accidentally commit only the challenge consumption. Atomic counters
+// also prevent a callback from launching concurrent writers with one proof.
+type ownerCampaignWalletWriterState5845 struct {
+	attempts  atomic.Int32
+	completed atomic.Int32
+}
+
+var errOwnerCampaignWalletTransactionStoreMismatch5837 = errors.New("owner campaign wallet transaction store mismatch")
+var errOwnerCampaignWalletNestedTransaction5840 = errors.New("nested owner campaign wallet transaction")
+var errOwnerCampaignWalletWriterContract5845 = errors.New("wallet challenge requires exactly one completed owner campaign writer")
+
 func (s *Store) ownerCampaignTx5801(ctx context.Context) (*sql.Tx, bool, error) {
-	if tx, ok := ctx.Value(ownerCampaignWalletTransactionKey5801{}).(*sql.Tx); ok {
-		return tx, false, nil
+	if linkedValue := ctx.Value(ownerCampaignWalletTransactionKey5801{}); linkedValue != nil {
+		linked, ok := linkedValue.(ownerCampaignWalletTransaction5837)
+		if !ok || linked.store != s || linked.tx == nil || linked.writers == nil {
+			return nil, false, errOwnerCampaignWalletTransactionStoreMismatch5837
+		}
+		if linked.writers.attempts.Add(1) != 1 {
+			return nil, false, errOwnerCampaignWalletWriterContract5845
+		}
+		return linked.tx, false, nil
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	return tx, true, err
@@ -30,9 +59,15 @@ func ownerCampaignRollback5801(tx *sql.Tx, own bool) {
 		_ = tx.Rollback()
 	}
 }
-func ownerCampaignCommit5801(tx *sql.Tx, own bool) error {
+func ownerCampaignCommit5801(ctx context.Context, tx *sql.Tx, own bool) error {
 	if own {
 		return tx.Commit()
+	}
+	// The writer's success must be recorded before the Wallet runner can
+	// commit challenge, mutation, audit and receipt in the same sql.Tx.
+	linked, ok := ctx.Value(ownerCampaignWalletTransactionKey5801{}).(ownerCampaignWalletTransaction5837)
+	if !ok || linked.tx != tx || linked.writers == nil || linked.writers.attempts.Load() != 1 || linked.writers.completed.Add(1) != 1 {
+		return errOwnerCampaignWalletWriterContract5845
 	}
 	return nil
 }
@@ -49,6 +84,13 @@ func (s *Store) RunOwnerCampaignWalletMutation(ctx context.Context, owner common
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	// Never start an independent Wallet transaction inside an existing one:
+	// a second Store could commit while the outer challenge/mutation rolls back.
+	// This guard covers the supported propagation of the transaction context;
+	// callbacks must not discard that context when invoking owner writers.
+	if ctx.Value(ownerCampaignWalletTransactionKey5801{}) != nil {
+		return errOwnerCampaignWalletNestedTransaction5840
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -79,18 +121,8 @@ func (s *Store) RunOwnerCampaignWalletMutation(ctx context.Context, owner common
 	if createdAt.IsZero() || !expiresAt.After(createdAt) || now.Before(createdAt) || !now.Before(expiresAt) {
 		return domain.ErrWalletChallengeInvalid
 	}
-	raw, err := hex.DecodeString(strings.TrimPrefix(strings.TrimSpace(signature), "0x"))
-	if err != nil || len(raw) != 65 {
-		return domain.ErrWalletChallengeInvalid
-	}
-	if raw[64] >= 27 {
-		raw[64] -= 27
-	}
-	if raw[64] > 1 {
-		return domain.ErrWalletChallengeInvalid
-	}
-	pub, err := crypto.SigToPub(accounts.TextHash([]byte(message)), raw)
-	if err != nil || crypto.PubkeyToAddress(*pub) != owner {
+	recovered, err := walletproof.RecoverPersonalSigner(message, signature)
+	if err != nil || recovered != owner {
 		return domain.ErrWalletChallengeInvalid
 	}
 	updated, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at=? WHERE id=? AND consumed_at IS NULL`, formatTime(now), challengeID)
@@ -104,9 +136,13 @@ func (s *Store) RunOwnerCampaignWalletMutation(ctx context.Context, owner common
 	if count != 1 {
 		return domain.ErrWalletChallengeInvalid
 	}
-	nested := context.WithValue(ctx, ownerCampaignWalletTransactionKey5801{}, tx)
+	writers := &ownerCampaignWalletWriterState5845{}
+	nested := context.WithValue(ctx, ownerCampaignWalletTransactionKey5801{}, ownerCampaignWalletTransaction5837{store: s, tx: tx, writers: writers})
 	if err := mutate(nested); err != nil {
 		return err
+	}
+	if writers.attempts.Load() != 1 || writers.completed.Load() != 1 {
+		return errOwnerCampaignWalletWriterContract5845
 	}
 	if err := ctx.Err(); err != nil {
 		return err

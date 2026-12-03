@@ -1,0 +1,16 @@
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/deleted
+    allowlist_receipt_audit_iter5910_test.go:37: missing/altered/duplicate audit replay accepted: <nil>
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/actor
+    allowlist_receipt_audit_iter5910_test.go:37: missing/altered/duplicate audit replay accepted: <nil>
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/duplicate
+    allowlist_receipt_audit_iter5910_test.go:37: missing/altered/duplicate audit replay accepted: <nil>
+--- FAIL: TestAllowlist5910KeyedReplayRequiresOriginalAudit (0.10s)
+    --- FAIL: TestAllowlist5910KeyedReplayRequiresOriginalAudit/deleted (0.09s)
+    --- FAIL: TestAllowlist5910KeyedReplayRequiresOriginalAudit/actor (0.01s)
+    --- FAIL: TestAllowlist5910KeyedReplayRequiresOriginalAudit/duplicate (0.01s)
+=== RUN   TestAllowlist5911NoOpReceiptWithUnauditedLegacyRow
+--- PASS: TestAllowlist5911NoOpReceiptWithUnauditedLegacyRow (0.00s)
+FAIL
+FAIL	command-line-arguments	0.115s
+FAIL

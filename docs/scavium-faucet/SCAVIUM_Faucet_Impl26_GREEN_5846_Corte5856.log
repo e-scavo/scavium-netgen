@@ -1,0 +1,50 @@
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error
+--- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter (0.15s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error (0.00s)
+=== RUN   TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse
+--- PASS: TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse (0.12s)
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/create
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/update
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/disable
+--- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction (0.22s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/create (0.00s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/update (0.01s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/disable (0.00s)
+=== RUN   TestIter5840NestedWalletTransactionsFailClosed
+--- PASS: TestIter5840NestedWalletTransactionsFailClosed (0.25s)
+=== RUN   TestIter5841WalletCrossHandleSameFileRequiresStoreIdentity
+--- PASS: TestIter5841WalletCrossHandleSameFileRequiresStoreIdentity (0.11s)
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error
+--- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter (0.12s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error (0.00s)
+=== RUN   TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse
+--- PASS: TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse (0.14s)
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/create
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/update
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/disable
+--- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction (0.24s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/create (0.00s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/update (0.00s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/disable (0.00s)
+=== RUN   TestIter5840NestedWalletTransactionsFailClosed
+--- PASS: TestIter5840NestedWalletTransactionsFailClosed (0.25s)
+=== RUN   TestIter5841WalletCrossHandleSameFileRequiresStoreIdentity
+--- PASS: TestIter5841WalletCrossHandleSameFileRequiresStoreIdentity (0.14s)
+PASS
+ok  	command-line-arguments	1.734s

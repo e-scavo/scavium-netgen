@@ -1,0 +1,6 @@
+=== RUN   TestIter5832SQLiteOwnerWrappedProofFailsClosed
+    owner_campaign_wrapped_store_iter5832_test.go:120: wrapped admin bypassed SQLite proof atomicity: 201 {"ID":"campaign5833","Name":"Wrapped","TokenID":"token5832","Scope":"public","BudgetWei":10,"Enabled":true,"StartsAt":null,"EndsAt":null,"OwnerAddress":"0xc6e9a713f7465e80a6f4caea8ad695a59fa1af98","CreatedAt":"2026-12-02T21:18:10.036920241Z","UpdatedAt":"2026-12-02T21:18:10.036920241Z"}
+--- FAIL: TestIter5832SQLiteOwnerWrappedProofFailsClosed (0.16s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.161s
+FAIL

@@ -1,0 +1,22 @@
+=== RUN   TestClaim4597IdempotencyLookupRequiresCanonicalKey
+--- PASS: TestClaim4597IdempotencyLookupRequiresCanonicalKey (0.07s)
+=== RUN   TestClaim4598AddressListingRequiresLiveContext
+--- PASS: TestClaim4598AddressListingRequiresLiveContext (0.00s)
+=== RUN   TestClaim4580ReleaseRequiresCanonicalIdentity
+--- PASS: TestClaim4580ReleaseRequiresCanonicalIdentity (0.00s)
+=== RUN   TestRegistration4581DeleteRequiresLiveContext
+--- PASS: TestRegistration4581DeleteRequiresLiveContext (0.00s)
+=== RUN   TestWalletChallenge4560CanonicalReadConsume
+--- PASS: TestWalletChallenge4560CanonicalReadConsume (0.00s)
+=== RUN   TestClaim4597IdempotencyLookupRequiresCanonicalKey
+--- PASS: TestClaim4597IdempotencyLookupRequiresCanonicalKey (0.00s)
+=== RUN   TestClaim4598AddressListingRequiresLiveContext
+--- PASS: TestClaim4598AddressListingRequiresLiveContext (0.00s)
+=== RUN   TestClaim4580ReleaseRequiresCanonicalIdentity
+--- PASS: TestClaim4580ReleaseRequiresCanonicalIdentity (0.00s)
+=== RUN   TestRegistration4581DeleteRequiresLiveContext
+--- PASS: TestRegistration4581DeleteRequiresLiveContext (0.00s)
+=== RUN   TestWalletChallenge4560CanonicalReadConsume
+--- PASS: TestWalletChallenge4560CanonicalReadConsume (0.00s)
+PASS
+ok  	command-line-arguments	0.105s

@@ -1,0 +1,17 @@
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/deleted
+    campaign_disable_audit_iter5925_test.go:43: deleted replay with altered audit accepted: <nil>
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/actor
+    campaign_disable_audit_iter5925_test.go:43: actor replay with altered audit accepted: <nil>
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/duplicate
+    campaign_disable_audit_iter5925_test.go:43: duplicate replay with altered audit accepted: <nil>
+=== RUN   TestCampaign5925DisableKeyReplayRequiresOriginalAudit/detail
+    campaign_disable_audit_iter5925_test.go:43: detail replay with altered audit accepted: <nil>
+--- FAIL: TestCampaign5925DisableKeyReplayRequiresOriginalAudit (0.10s)
+    --- FAIL: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/deleted (0.07s)
+    --- FAIL: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/actor (0.00s)
+    --- FAIL: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/duplicate (0.01s)
+    --- FAIL: TestCampaign5925DisableKeyReplayRequiresOriginalAudit/detail (0.02s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.112s
+FAIL

@@ -1,0 +1,10 @@
+=== RUN   TestIter5696AddressCaseInsensitiveQueryUsesIndex
+--- PASS: TestIter5696AddressCaseInsensitiveQueryUsesIndex (0.07s)
+=== RUN   TestIter5698AddressCaseIndexUpgradePreservesExistingClaims
+--- PASS: TestIter5698AddressCaseIndexUpgradePreservesExistingClaims (0.13s)
+=== RUN   TestIter5696AddressCaseInsensitiveQueryUsesIndex
+--- PASS: TestIter5696AddressCaseInsensitiveQueryUsesIndex (0.00s)
+=== RUN   TestIter5698AddressCaseIndexUpgradePreservesExistingClaims
+--- PASS: TestIter5698AddressCaseIndexUpgradePreservesExistingClaims (0.12s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.324s

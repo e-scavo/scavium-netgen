@@ -1,0 +1,5 @@
+--- FAIL: TestBlocklist5898KeyedAddReplayRejectsLegacyAliasDrift (0.06s)
+    blocklist_keyed_add_drift_iter5898_test.go:28: keyed add falsely accepted a competing alias row: <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.063s
+FAIL

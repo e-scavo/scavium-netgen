@@ -1,0 +1,17 @@
+SCAVIUM Faucet Impl26 Corte5830 - resultados reales / policy
+Base aplicada declarada por usuario: 5822. Diferencial generado: 5823-5830.
+Entorno: Go 1.23.2 linux/amd64, GOMODCACHE offline v2, GOSUMDB=off GOPROXY=off GOTOOLCHAIN=local CGO_ENABLED=0.
+
+5823 focal SQLite TestIter5696AddressCaseInsensitiveQueryUsesIndex + TestIter5698AddressCaseIndexUpgradePreservesExistingClaims -count=2: PASS (4 principales).
+5824 focal HTTP Owner signed create/update/disable lost response after committed SQLite, reopened DB and fresh challenge, payload conflict rollback, proof replay rejection: PASS.
+5825 RED confirmado ANTES de cambio de handler: TestIter5824... stale create returns 503 vs expected 409 (focal_5825_red.log). GREEN despues del cambio: mismo test PASS; 409 para create/update/disable recibos superados (focal_5825_green.log).
+5826 regresion cruzada: SQLite 9 tests seleccionados x2 PASS (18 ejecuciones principales, mas subtests/process helpers); HTTP 4 tests seleccionados x2 PASS (8 principales, mas subtests). Ver REGRESION_5826.
+5826 go vet -p 2 -tests=false: PASS en store/sqlite, httpapi, admin, faucet, chain y migrations.
+5826 go build -p 2 ./cmd/scavium-faucet/...: PASS.
+5827 segundo control: errores 409 stale create/update/disable NO consumen challenge, prueba focal HTTP 4 tests PASS.
+
+DIFERIDAS POR ACUERDO: SQLite integral concluyente, race general, E2E prolongados.
+NO EJECUTADAS por limitacion de entorno / datos: Flutter Wallet real, proxy/firewall, RPC EVM externo, custodia Ed25519 independiente real, upgrade 069 sobre DB productiva del usuario.
+NO SE AFIRMAN: suite SQLite completa, race general, aceptacion externa o cierre general del hito PX5.2.
+
+Integridad heredada BASE5822: 199 hashes manifestados, 28 ausentes (27 logs + 069), 10 discrepantes (tests), comparados CONTRA ZIP original; NO se reescribieron ni inventaron historicos.

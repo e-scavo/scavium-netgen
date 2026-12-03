@@ -1,0 +1,8 @@
+=== RUN   TestAllowlist5914NoOpReceiptCannotPredatePersistedEntry
+--- PASS: TestAllowlist5914NoOpReceiptCannotPredatePersistedEntry (0.07s)
+=== RUN   TestAllowlist5914NoOpReceiptCannotPredatePersistedEntry
+--- PASS: TestAllowlist5914NoOpReceiptCannotPredatePersistedEntry (0.01s)
+=== RUN   TestAllowlist5914NoOpReceiptCannotPredatePersistedEntry
+--- PASS: TestAllowlist5914NoOpReceiptCannotPredatePersistedEntry (0.00s)
+PASS
+ok  	command-line-arguments	0.084s

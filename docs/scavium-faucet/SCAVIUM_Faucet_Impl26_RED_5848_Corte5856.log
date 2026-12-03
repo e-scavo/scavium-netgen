@@ -1,0 +1,34 @@
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/name
+    owner_campaign_receipt_state_iter5848_test.go:92: unversioned name drift accepted with old create receipt: <nil>
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/enabled
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/token
+    owner_campaign_receipt_state_iter5848_test.go:92: unversioned token drift accepted with old create receipt: <nil>
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/budget
+    owner_campaign_receipt_state_iter5848_test.go:92: unversioned budget drift accepted with old create receipt: <nil>
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/scope
+    owner_campaign_receipt_state_iter5848_test.go:92: unversioned scope drift accepted with old create receipt: <nil>
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/name
+    owner_campaign_receipt_state_iter5848_test.go:92: unversioned name drift accepted with old update receipt: <nil>
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/enabled
+    owner_campaign_receipt_state_iter5848_test.go:92: unversioned enabled drift accepted with old update receipt: <nil>
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/token
+    owner_campaign_receipt_state_iter5848_test.go:92: unversioned token drift accepted with old update receipt: <nil>
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/budget
+    owner_campaign_receipt_state_iter5848_test.go:92: unversioned budget drift accepted with old update receipt: <nil>
+=== RUN   TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/scope
+    owner_campaign_receipt_state_iter5848_test.go:92: unversioned scope drift accepted with old update receipt: <nil>
+--- FAIL: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift (1.79s)
+    --- FAIL: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/name (0.19s)
+    --- PASS: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/enabled (0.17s)
+    --- FAIL: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/token (0.15s)
+    --- FAIL: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/budget (0.19s)
+    --- FAIL: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/create/scope (0.16s)
+    --- FAIL: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/name (0.17s)
+    --- FAIL: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/enabled (0.17s)
+    --- FAIL: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/token (0.23s)
+    --- FAIL: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/budget (0.18s)
+    --- FAIL: TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift/update/scope (0.18s)
+FAIL
+FAIL	command-line-arguments	1.802s
+FAIL

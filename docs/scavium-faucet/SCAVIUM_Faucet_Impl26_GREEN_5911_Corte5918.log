@@ -1,0 +1,50 @@
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/deleted
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/actor
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/duplicate
+--- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit (0.09s)
+    --- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit/deleted (0.08s)
+    --- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit/actor (0.00s)
+    --- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit/duplicate (0.00s)
+=== RUN   TestAllowlist5911NoOpReceiptWithUnauditedLegacyRow
+--- PASS: TestAllowlist5911NoOpReceiptWithUnauditedLegacyRow (0.00s)
+=== RUN   TestAllowlist4234DurableReplayConflictAndRollback
+--- PASS: TestAllowlist4234DurableReplayConflictAndRollback (0.01s)
+=== RUN   TestAdminList4240ReplayRejectsIdenticalReplacement
+--- PASS: TestAdminList4240ReplayRejectsIdenticalReplacement (0.01s)
+=== RUN   TestAdminList4241LegacyReceiptFailsClosed
+--- PASS: TestAdminList4241LegacyReceiptFailsClosed (0.01s)
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/deleted
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/actor
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/duplicate
+--- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit (0.01s)
+    --- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit/deleted (0.00s)
+    --- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit/actor (0.00s)
+    --- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit/duplicate (0.00s)
+=== RUN   TestAllowlist5911NoOpReceiptWithUnauditedLegacyRow
+--- PASS: TestAllowlist5911NoOpReceiptWithUnauditedLegacyRow (0.00s)
+=== RUN   TestAllowlist4234DurableReplayConflictAndRollback
+--- PASS: TestAllowlist4234DurableReplayConflictAndRollback (0.01s)
+=== RUN   TestAdminList4240ReplayRejectsIdenticalReplacement
+--- PASS: TestAdminList4240ReplayRejectsIdenticalReplacement (0.01s)
+=== RUN   TestAdminList4241LegacyReceiptFailsClosed
+--- PASS: TestAdminList4241LegacyReceiptFailsClosed (0.00s)
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/deleted
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/actor
+=== RUN   TestAllowlist5910KeyedReplayRequiresOriginalAudit/duplicate
+--- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit (0.01s)
+    --- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit/deleted (0.00s)
+    --- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit/actor (0.00s)
+    --- PASS: TestAllowlist5910KeyedReplayRequiresOriginalAudit/duplicate (0.00s)
+=== RUN   TestAllowlist5911NoOpReceiptWithUnauditedLegacyRow
+--- PASS: TestAllowlist5911NoOpReceiptWithUnauditedLegacyRow (0.00s)
+=== RUN   TestAllowlist4234DurableReplayConflictAndRollback
+--- PASS: TestAllowlist4234DurableReplayConflictAndRollback (0.01s)
+=== RUN   TestAdminList4240ReplayRejectsIdenticalReplacement
+--- PASS: TestAdminList4240ReplayRejectsIdenticalReplacement (0.01s)
+=== RUN   TestAdminList4241LegacyReceiptFailsClosed
+--- PASS: TestAdminList4241LegacyReceiptFailsClosed (0.01s)
+PASS
+ok  	command-line-arguments	0.184s

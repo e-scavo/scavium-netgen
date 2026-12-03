@@ -9,16 +9,23 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
+	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // TestOwnerCampaign3938HTTPToSQLiteLifecycle exercises the real HTTP dispatcher,
-// owner service and SQLite transactions. Proof verification is instrumented;
-// cryptographic challenge acceptance is covered separately.
+// owner service and SQLite transactions. Iter5833 replaces the historical
+// synthetic proof adapter with a real signed, same-Store Wallet challenge:
+// the official SQLite writer now fails closed without atomic coupling.
 func TestOwnerCampaign3938HTTPToSQLiteLifecycle(t *testing.T) {
 	ctx := context.Background()
 	db, err := sqlite.Open(filepath.Join(t.TempDir(), "owner-http.db"))
@@ -26,16 +33,40 @@ func TestOwnerCampaign3938HTTPToSQLiteLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	owner := common.HexToAddress("0x52908400098527886E0F7030069857D2E4169EE7")
+	key, err := crypto.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := crypto.PubkeyToAddress(key.PublicKey)
 	_, err = db.CreateFaucetToken(ctx, domain.FaucetTokenCatalogEntry{ID: "token3938", Symbol: "TST", Name: "Test", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x0000000000000000000000000000000000000001"), Decimals: 18, AmountWei: big.NewInt(1), DailyBudgetWei: big.NewInt(1000), Enabled: true, OwnerAddress: owner, Source: "wallet_registration"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	svc := admin.NewSQLiteReadAdminService(db)
-	proof := &proofAccept3938{}
+	proof := faucet.NewPersistentReadServiceWithClock(config.Config{}, db, db, db, func() time.Time { return time.Now().UTC() })
+	var proofs []string
 	send := func(method, path, payload string, want int) {
 		t.Helper()
-		req := httptest.NewRequest(method, path, strings.NewReader(payload))
+		challenge, err := proof.CreateWalletChallenge(ctx, faucet.WalletChallengeRequest{Address: owner})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sig, err := crypto.Sign(accounts.TextHash([]byte(challenge.Message)), key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var request map[string]any
+		if err := json.Unmarshal([]byte(payload), &request); err != nil {
+			t.Fatal(err)
+		}
+		request["wallet_challenge_id"] = challenge.ID
+		request["wallet_signature"] = "0x" + common.Bytes2Hex(sig)
+		body, err := json.Marshal(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		proofs = append(proofs, challenge.ID)
+		req := httptest.NewRequest(method, path, strings.NewReader(string(body)))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
 		if path == "/api/v1/wallet/campaigns" {
@@ -58,15 +89,16 @@ func TestOwnerCampaign3938HTTPToSQLiteLifecycle(t *testing.T) {
 	if err != nil || campaign.Enabled || campaign.Name != "after" || campaign.BudgetWei.Cmp(big.NewInt(200)) != 0 {
 		t.Fatalf("campaign=%+v err=%v", campaign, err)
 	}
-	if proof.calls != 3 {
-		t.Fatalf("proof calls=%d", proof.calls)
+	for _, challengeID := range proofs {
+		if _, err := db.GetWalletChallenge(ctx, challengeID, owner, time.Now()); err == nil {
+			t.Fatalf("successful mutation left challenge reusable: %s", challengeID)
+		}
 	}
 	send(http.MethodPost, "/api/v1/wallet/campaigns/campaign3938/disable", `{`+base+`,"id":"campaign3938"}`, http.StatusBadRequest)
-}
-
-type proofAccept3938 struct{ proofCounter3936 }
-
-func (p *proofAccept3938) VerifyWalletProof(_ context.Context, _ common.Address, _, _ string) error {
-	p.calls++
-	return nil
+	if len(proofs) != 4 {
+		t.Fatalf("challenges created = %d", len(proofs))
+	}
+	if _, err := db.GetWalletChallenge(ctx, proofs[3], owner, time.Now()); err != nil {
+		t.Fatalf("rejected second disable consumed proof: %v", err)
+	}
 }

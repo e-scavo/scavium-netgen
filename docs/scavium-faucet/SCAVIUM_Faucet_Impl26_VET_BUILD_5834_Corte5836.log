@@ -1,0 +1,5 @@
+TESTS: focused admin
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	0.010s
+VET focal
+BUILD full faucet
+SUCCESS

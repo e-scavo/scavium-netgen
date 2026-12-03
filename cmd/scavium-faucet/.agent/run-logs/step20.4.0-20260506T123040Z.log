@@ -1,0 +1,6 @@
+step=step20.4.0.md
+timestamp_utc=2026-05-06T12:30:40Z
+status=operator_confirmed
+validation_enabled=1
+validation_commands=go test ./... -timeout 300s make build -B
+git_status_after_step:

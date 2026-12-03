@@ -1,0 +1,30 @@
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/create
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/update
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/disable
+--- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof (0.43s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/create (0.15s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/update (0.13s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/disable (0.14s)
+=== RUN   TestIter5875NoopReceiptRequiresOriginalStateAudit
+=== RUN   TestIter5875NoopReceiptRequiresOriginalStateAudit/create
+=== RUN   TestIter5875NoopReceiptRequiresOriginalStateAudit/update
+--- PASS: TestIter5875NoopReceiptRequiresOriginalStateAudit (0.33s)
+    --- PASS: TestIter5875NoopReceiptRequiresOriginalStateAudit/create (0.17s)
+    --- PASS: TestIter5875NoopReceiptRequiresOriginalStateAudit/update (0.16s)
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/create
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/update
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/disable
+--- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof (0.58s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/create (0.23s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/update (0.22s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/disable (0.14s)
+=== RUN   TestIter5875NoopReceiptRequiresOriginalStateAudit
+=== RUN   TestIter5875NoopReceiptRequiresOriginalStateAudit/create
+=== RUN   TestIter5875NoopReceiptRequiresOriginalStateAudit/update
+--- PASS: TestIter5875NoopReceiptRequiresOriginalStateAudit (0.44s)
+    --- PASS: TestIter5875NoopReceiptRequiresOriginalStateAudit/create (0.16s)
+    --- PASS: TestIter5875NoopReceiptRequiresOriginalStateAudit/update (0.28s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.791s

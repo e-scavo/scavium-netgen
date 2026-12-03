@@ -5,8 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestOwnerCampaign4162CreateReplayAfterScheduleExpiration(t *testing.T) {
@@ -19,18 +20,20 @@ func TestOwnerCampaign4162CreateReplayAfterScheduleExpiration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	expires := time.Now().UTC().Add(2 * time.Hour)
+	expires := time.Now().UTC().Add(800 * time.Millisecond)
 	campaign := domain.Campaign{ID: "campaign4162", Name: "expiring", TokenID: "token4162", Scope: domain.CampaignScopePublic, Enabled: true, EndsAt: &expires}
 	first, err := s.CreateOwnerCampaignWithAuditKey(ctx, owner, campaign, "owner", "key4162")
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The request was valid when committed, but its schedule has since elapsed.
-	past := formatTime(time.Now().UTC().Add(-time.Hour))
-	if _, err := s.db.ExecContext(ctx, `UPDATE owner_campaign_request_results SET created_at=? WHERE request_key=?`, past, "key4162"); err != nil {
-		t.Fatal(err)
+	// The original fixture modified the receipt created_at as a proxy for
+	// time passing. That corrupts its durable audit relationship instead of
+	// expiring the schedule. Actually let the short schedule elapse, keeping
+	// the receipt and audit immutable.
+	if wait := time.Until(expires); wait > 0 {
+		time.Sleep(wait + 20*time.Millisecond)
 	}
-	// Replay must not evaluate current schedule against a previously committed result.
+	// Replay must not revalidate the expired schedule after a real commit.
 	expired := time.Now().UTC().Add(-time.Hour)
 	campaign.EndsAt = &expired
 	// A changed request is still a conflict rather than a replay.

@@ -1,0 +1,6 @@
+=== RUN   TestAllowlist5913NoOpReplayCannotHideOriginalKeyedAuditLoss
+    allowlist_receipt_audit_iter5910_test.go:89: no-op masked missing original keyed audit: <nil>
+--- FAIL: TestAllowlist5913NoOpReplayCannotHideOriginalKeyedAuditLoss (0.06s)
+FAIL
+FAIL	command-line-arguments	0.074s
+FAIL

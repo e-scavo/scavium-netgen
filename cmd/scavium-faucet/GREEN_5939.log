@@ -1,0 +1,14 @@
+=== RUN   TestBlocklist5938LegacyIPv6LookupUsesPartialIndex
+--- PASS: TestBlocklist5938LegacyIPv6LookupUsesPartialIndex (0.07s)
+=== RUN   TestBlocklist5939LegacyIPv6IndexUpgradePreservesRows
+--- PASS: TestBlocklist5939LegacyIPv6IndexUpgradePreservesRows (0.26s)
+=== RUN   TestBlocklist5938LegacyIPv6LookupUsesPartialIndex
+--- PASS: TestBlocklist5938LegacyIPv6LookupUsesPartialIndex (0.01s)
+=== RUN   TestBlocklist5939LegacyIPv6IndexUpgradePreservesRows
+--- PASS: TestBlocklist5939LegacyIPv6IndexUpgradePreservesRows (0.21s)
+=== RUN   TestBlocklist5938LegacyIPv6LookupUsesPartialIndex
+--- PASS: TestBlocklist5938LegacyIPv6LookupUsesPartialIndex (0.01s)
+=== RUN   TestBlocklist5939LegacyIPv6IndexUpgradePreservesRows
+--- PASS: TestBlocklist5939LegacyIPv6IndexUpgradePreservesRows (0.15s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.728s

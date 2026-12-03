@@ -1,0 +1,11 @@
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_create
+    owner_campaign_lost_response_iter5824_test.go:258: obsolete keyed receipt after token disable: 400 {"code":"owner_campaign_create_failed","message":"owner campaign create failed","details":{},"request_id":""}
+=== RUN   TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_update
+    owner_campaign_lost_response_iter5824_test.go:258: obsolete keyed receipt after token disable: 400 {"code":"owner_campaign_update_failed","message":"owner campaign update failed","details":{},"request_id":""}
+--- FAIL: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen (0.17s)
+    --- FAIL: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_create (0.00s)
+    --- FAIL: TestIter5824OwnerLostResponseKeyedRecoverAfterReopen/revoked_token_update (0.00s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.180s
+FAIL

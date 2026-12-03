@@ -1,0 +1,14 @@
+=== RUN   TestOwnerCampaign4537DisableReplayAfterTokenInactivation
+--- PASS: TestOwnerCampaign4537DisableReplayAfterTokenInactivation (0.06s)
+=== RUN   TestOwnerCampaign4538FreshDisablePermittedWhenTokenInactive
+--- PASS: TestOwnerCampaign4538FreshDisablePermittedWhenTokenInactive (0.01s)
+=== RUN   TestOwnerCampaign4537DisableReplayAfterTokenInactivation
+--- PASS: TestOwnerCampaign4537DisableReplayAfterTokenInactivation (0.00s)
+=== RUN   TestOwnerCampaign4538FreshDisablePermittedWhenTokenInactive
+--- PASS: TestOwnerCampaign4538FreshDisablePermittedWhenTokenInactive (0.01s)
+=== RUN   TestOwnerCampaign4537DisableReplayAfterTokenInactivation
+--- PASS: TestOwnerCampaign4537DisableReplayAfterTokenInactivation (0.01s)
+=== RUN   TestOwnerCampaign4538FreshDisablePermittedWhenTokenInactive
+--- PASS: TestOwnerCampaign4538FreshDisablePermittedWhenTokenInactive (0.01s)
+PASS
+ok  	command-line-arguments	0.107s

@@ -5,14 +5,12 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
-	"strings"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+	"scavium-netgen/cmd/scavium-faucet/internal/walletproof"
 
-	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 )
 
 const walletChallengeTTL = 5 * time.Minute
@@ -70,22 +68,10 @@ func randomHex(n int) (string, error) {
 }
 
 func verifyWalletSignature(address common.Address, message, signature string) error {
-	sig := strings.TrimPrefix(strings.TrimSpace(signature), "0x")
-	raw, err := hex.DecodeString(sig)
-	if err != nil || len(raw) != 65 {
-		return claimError(ErrClaimRejected, "invalid_wallet_signature")
-	}
-	if raw[64] >= 27 {
-		raw[64] -= 27
-	}
-	if raw[64] > 1 {
-		return claimError(ErrClaimRejected, "invalid_wallet_signature")
-	}
-	pub, err := crypto.SigToPub(accounts.TextHash([]byte(message)), raw)
+	recovered, err := walletproof.RecoverPersonalSigner(message, signature)
 	if err != nil {
 		return claimError(ErrClaimRejected, "invalid_wallet_signature")
 	}
-	recovered := crypto.PubkeyToAddress(*pub)
 	if recovered != address {
 		return claimError(ErrClaimRejected, "wallet_signature_mismatch")
 	}

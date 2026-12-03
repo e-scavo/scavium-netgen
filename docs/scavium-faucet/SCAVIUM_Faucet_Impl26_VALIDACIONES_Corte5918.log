@@ -1,0 +1,15 @@
+SCAVIUM Faucet Impl26 Corte5918 - validaciones REALMENTE ejecutadas
+Última base APLICADA 5822; base técnica previa 5906; acumulativo 5823-5918.
+Go 1.23.2 linux/amd64, GOMODCACHE offline, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+RED 5907: 4 escenarios de blocklist add/remove con audit eliminado/modificado/duplicado FALLARON (bug real). GREEN 5908: x3 PASS.
+REGRESSION 5909 primera pasada: fixture sintética de recibo legacy sin evento de audit FALLÓ; fixture corregida para reflejar commit real, repetición x3 PASS.
+RED 5910: 3 escenarios de allowlist keyed con audit eliminado/modificado/duplicado FALLARON (bug real). GREEN 5911: x3 PASS, no-op legacy sin audit PASS.
+GREEN 5912: reabrir SQLite; drift/repair de audit y replay sin duplicados x3 PASS.
+RED 5913: no-op allowlist ocultaba audit ausente de inserción keyed previa; GREEN x3 PASS.
+RED 5914 base 5906: recibo no-op anterior a creación de fila aceptado; GREEN x3 PASS. Intento preliminar con fuentes entre dos directorios NO ejecutó prueba.
+GREEN 5915: EXPLAIN usa índice 070 x3 PASS. GREEN 5916: upgrade simulado index-only en SQLite existente preserva recibo x3 PASS.
+REGRESSION 5917: selección SQLite blocklist/allowlist/legacy/multiproceso/reapertura/index, -count=3, 84 resultados principales+subtests PASS.
+VET 5917: go vet -p 2 -tests=false 6 paquetes PASS. BUILD 5917: go build -p 2 ./cmd/scavium-faucet/... PASS. GOFMT 5917: sin diferencias.
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, race general y E2E prolongados.
+NO EJECUTADOS POR DEPENDENCIA EXTERNA: aceptación Flutter/Wallet, proxy real, RPC EVM real, custodia Ed25519 real, migraciones 069/070 sobre datos productivos del usuario.
+LIMITES: auditoría histórica no vincula criptográficamente payload individual; no-op de legacy sin recibo keyed conserva compatibilidad.

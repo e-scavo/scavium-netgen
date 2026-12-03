@@ -1,0 +1,1 @@
+PASS (exit 0; no stdout/stderr): go vet -p 2 -tests=false ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/internal/httpapi ./cmd/scavium-faucet/internal/admin ./cmd/scavium-faucet/internal/faucet ./cmd/scavium-faucet/internal/domain ./cmd/scavium-faucet/internal/revocationauthority

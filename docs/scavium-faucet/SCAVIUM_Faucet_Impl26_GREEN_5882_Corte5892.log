@@ -1,0 +1,8 @@
+=== RUN   TestIter5881OwnerWalletRejectsHighSMalleableSignature
+--- PASS: TestIter5881OwnerWalletRejectsHighSMalleableSignature (0.21s)
+=== RUN   TestIter5881OwnerWalletRejectsHighSMalleableSignature
+--- PASS: TestIter5881OwnerWalletRejectsHighSMalleableSignature (0.25s)
+=== RUN   TestIter5881OwnerWalletRejectsHighSMalleableSignature
+--- PASS: TestIter5881OwnerWalletRejectsHighSMalleableSignature (0.13s)
+PASS
+ok  	command-line-arguments	0.597s

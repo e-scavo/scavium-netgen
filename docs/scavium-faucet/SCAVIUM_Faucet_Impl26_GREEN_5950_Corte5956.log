@@ -1,0 +1,152 @@
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/address
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/amount
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/token
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/campaign
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/retry_count
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/idempotency
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/address
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/amount
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/token
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/campaign
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/retry_count
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/idempotency
+--- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift (0.13s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/address (0.07s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/amount (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/token (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/campaign (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/retry_count (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/idempotency (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/address (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/amount (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/token (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/campaign (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/retry_count (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/idempotency (0.01s)
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion/cancel
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion/retry
+--- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion (0.01s)
+    --- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion/cancel (0.01s)
+    --- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion/retry (0.00s)
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction
+--- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory (0.02s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed (0.01s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction (0.00s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed (0.01s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction (0.01s)
+=== RUN   TestClaimControl4245RetryCancelDurable
+=== RUN   TestClaimControl4245RetryCancelDurable/retry
+=== RUN   TestClaimControl4245RetryCancelDurable/cancel
+--- PASS: TestClaimControl4245RetryCancelDurable (0.01s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/retry (0.01s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/cancel (0.00s)
+=== RUN   TestClaimControl4251ImmutableReceipts
+--- PASS: TestClaimControl4251ImmutableReceipts (0.00s)
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/address
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/amount
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/token
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/campaign
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/retry_count
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/idempotency
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/address
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/amount
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/token
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/campaign
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/retry_count
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/idempotency
+--- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift (0.10s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/address (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/amount (0.03s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/token (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/campaign (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/retry_count (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/idempotency (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/address (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/amount (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/token (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/campaign (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/retry_count (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/idempotency (0.00s)
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion/cancel
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion/retry
+--- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion (0.01s)
+    --- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion/cancel (0.00s)
+    --- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion/retry (0.00s)
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction
+--- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory (0.02s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed (0.01s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction (0.00s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed (0.01s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction (0.00s)
+=== RUN   TestClaimControl4245RetryCancelDurable
+=== RUN   TestClaimControl4245RetryCancelDurable/retry
+=== RUN   TestClaimControl4245RetryCancelDurable/cancel
+--- PASS: TestClaimControl4245RetryCancelDurable (0.01s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/retry (0.01s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/cancel (0.00s)
+=== RUN   TestClaimControl4251ImmutableReceipts
+--- PASS: TestClaimControl4251ImmutableReceipts (0.00s)
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/address
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/amount
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/token
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/campaign
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/retry_count
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/idempotency
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/address
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/amount
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/token
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/campaign
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/retry_count
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/idempotency
+--- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift (0.07s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/address (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/amount (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/token (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/campaign (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/retry_count (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/idempotency (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/address (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/amount (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/token (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/campaign (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/retry_count (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/idempotency (0.01s)
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion/cancel
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion/retry
+--- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion (0.01s)
+    --- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion/cancel (0.01s)
+    --- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion/retry (0.01s)
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction
+--- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory (0.02s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed (0.01s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction (0.01s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed (0.01s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction (0.01s)
+=== RUN   TestClaimControl4245RetryCancelDurable
+=== RUN   TestClaimControl4245RetryCancelDurable/retry
+=== RUN   TestClaimControl4245RetryCancelDurable/cancel
+--- PASS: TestClaimControl4245RetryCancelDurable (0.01s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/retry (0.00s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/cancel (0.01s)
+=== RUN   TestClaimControl4251ImmutableReceipts
+--- PASS: TestClaimControl4251ImmutableReceipts (0.01s)
+PASS
+ok  	command-line-arguments	0.455s

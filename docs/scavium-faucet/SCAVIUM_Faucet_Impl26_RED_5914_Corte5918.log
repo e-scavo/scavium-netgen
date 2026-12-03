@@ -1,0 +1,6 @@
+=== RUN   TestAllowlist5914NoOpReceiptCannotPredatePersistedEntry
+    allowlist_receipt_audit_iter5910_test.go:126: replayed no-op receipt predating its entry: <nil>
+--- FAIL: TestAllowlist5914NoOpReceiptCannotPredatePersistedEntry (0.07s)
+FAIL
+FAIL	command-line-arguments	0.071s
+FAIL

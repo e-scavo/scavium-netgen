@@ -1,0 +1,100 @@
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/canonical
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/legacy-v
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/whitespace
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/high-s
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/bad-hex
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/empty
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/truncated
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/zero-r
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/bad-v
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/oversize
+--- PASS: TestIter5885RecoverPersonalSignerCanonicalParity (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/canonical (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/legacy-v (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/whitespace (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/high-s (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/bad-hex (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/empty (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/truncated (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/zero-r (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/bad-v (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/oversize (0.00s)
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/canonical
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/legacy-v
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/whitespace
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/high-s
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/bad-hex
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/empty
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/truncated
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/zero-r
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/bad-v
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/oversize
+--- PASS: TestIter5885RecoverPersonalSignerCanonicalParity (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/canonical (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/legacy-v (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/whitespace (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/high-s (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/bad-hex (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/empty (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/truncated (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/zero-r (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/bad-v (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/oversize (0.00s)
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/canonical
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/legacy-v
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/whitespace
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/high-s
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/bad-hex
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/empty
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/truncated
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/zero-r
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/bad-v
+=== RUN   TestIter5885RecoverPersonalSignerCanonicalParity/oversize
+--- PASS: TestIter5885RecoverPersonalSignerCanonicalParity (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/canonical (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/legacy-v (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/whitespace (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/high-s (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/bad-hex (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/empty (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/truncated (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/zero-r (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/bad-v (0.00s)
+    --- PASS: TestIter5885RecoverPersonalSignerCanonicalParity/oversize (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/walletproof	0.021s
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory
+--- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory (0.00s)
+=== RUN   TestInMemoryInvalidTokenDoesNotConsumeWalletChallenge
+--- PASS: TestInMemoryInvalidTokenDoesNotConsumeWalletChallenge (0.00s)
+=== RUN   TestIter5883WalletProofRejectsHighSMalleableSignature
+--- PASS: TestIter5883WalletProofRejectsHighSMalleableSignature (0.00s)
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory
+--- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory (0.00s)
+=== RUN   TestInMemoryInvalidTokenDoesNotConsumeWalletChallenge
+--- PASS: TestInMemoryInvalidTokenDoesNotConsumeWalletChallenge (0.00s)
+=== RUN   TestIter5883WalletProofRejectsHighSMalleableSignature
+--- PASS: TestIter5883WalletProofRejectsHighSMalleableSignature (0.00s)
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory
+--- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory (0.00s)
+=== RUN   TestInMemoryInvalidTokenDoesNotConsumeWalletChallenge
+--- PASS: TestInMemoryInvalidTokenDoesNotConsumeWalletChallenge (0.00s)
+=== RUN   TestIter5883WalletProofRejectsHighSMalleableSignature
+--- PASS: TestIter5883WalletProofRejectsHighSMalleableSignature (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.028s

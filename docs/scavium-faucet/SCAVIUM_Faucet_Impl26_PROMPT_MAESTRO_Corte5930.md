@@ -1,0 +1,9 @@
+# SCAVIUM Faucet - Implementacion 26 - PROMPT MAESTRO corte 5930
+
+**Ultima base APLICADA 5822. Ultimo generado 5823-5930 NO aplicado. Proxima 5931.** Mantener nomenclatura `scavium-netgen-phaseX.impl26.iter5823-N.zip` y toda diferencia acumulativa respecto de base 5822, no solamente ultima intervencion. Auditoria `docs/scavium-faucet/phasex-impl26-static-implementation-audit.md` append-only (prefijo 5918 byte por byte). Tres docs HANDOFF/PROMPT_MAESTRO/PROXIMA_TAREA CorteN bajo docs/scavium-faucet, logs, manifiesto SHA256, CRC y reconstruccion necesarios.
+
+Corte 5919-5930: RED reproducidos en claim control cancel/retry, invitation create, token create y campaign disable keyed cuando auditoria original ausente/alterada/duplicada; se corrigieron mediante helper de auditoria unica bajo transaccion, sin modificar hashes ni esquema. Claim control comprueba ademas reason y next_attempt_at sin depender exclusivamente de updated_at. Tres grupos GREEN x2; campaign GREEN x3; pruebas SQLite con reopen, drift y reparacion x3; regresion focal historica 54 ejecuciones principales PASS; vet seis paquetes, go build Faucet y gofmt PASS. No SQLite integral, no race general.
+
+Pendientes PX1 snapshots+069/070 en DB real; PX5.1 proxy/firewall/XFF/roles; PX5.2 Flutter Wallet Web/Android, captcha/riesgo/proof-IP/E2E/adaptadores; PX5.3 Ed25519 independiente; PX5.4/PX6.1 RPC EVM externo/finality/reorg; PX5.5 integrales usuario DIFERIDAS. Fallback IP legacy requiere medicion de rendimiento; audit legacy no firma payload. No alterar autoridad verificada, confianza proxy, go.mod/go.sum ni migraciones sin necesidad. Hashes/logs gitignore historicos de 5822 sin falsa restauracion.
+
+Global historico 82%/18%, +0pp; X.5 sin formula historica verificable, implementacion funcional separada no cuantificable. Cero hitos generales nuevos cerrados. NO APLICAR TODAVIA.

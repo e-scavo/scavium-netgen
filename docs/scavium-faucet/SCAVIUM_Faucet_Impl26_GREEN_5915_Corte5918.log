@@ -1,0 +1,8 @@
+=== RUN   TestAllowlist5915OriginalKeyedReceiptUsesIndexedLookup
+--- PASS: TestAllowlist5915OriginalKeyedReceiptUsesIndexedLookup (0.08s)
+=== RUN   TestAllowlist5915OriginalKeyedReceiptUsesIndexedLookup
+--- PASS: TestAllowlist5915OriginalKeyedReceiptUsesIndexedLookup (0.01s)
+=== RUN   TestAllowlist5915OriginalKeyedReceiptUsesIndexedLookup
+--- PASS: TestAllowlist5915OriginalKeyedReceiptUsesIndexedLookup (0.00s)
+PASS
+ok  	command-line-arguments	0.098s

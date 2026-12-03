@@ -1,0 +1,6 @@
+=== RUN   TestOwnerCampaign4162CreateReplayAfterScheduleExpiration
+--- PASS: TestOwnerCampaign4162CreateReplayAfterScheduleExpiration (0.88s)
+=== RUN   TestOwnerCampaign4162CreateReplayAfterScheduleExpiration
+--- PASS: TestOwnerCampaign4162CreateReplayAfterScheduleExpiration (0.84s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.732s

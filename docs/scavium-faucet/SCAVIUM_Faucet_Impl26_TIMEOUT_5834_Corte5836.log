@@ -1,0 +1,5 @@
+=== SCAVIUM Impl26 focus 5831-5834: real commands and exit codes ===
+go version go1.23.2 linux/amd64
+[1] HTTP owner and existing claim postcommit focus x2
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	9.837s
+[2] SQLite owner claims / campaign 118x / indexed 569x focus

@@ -57,6 +57,13 @@ func (s *Store) DisableCampaignKey4399(ctx context.Context, id, actor, key strin
 		if enabled != 0 || updatedAt != receiptAt {
 			return ErrCampaignDisableReplayStale4431
 		}
+		auditOK, auditErr := adminReceiptAuditAt5922(ctx, tx, "campaign_disable", actor, id, "", receiptAt)
+		if auditErr != nil {
+			return auditErr
+		}
+		if !auditOK {
+			return ErrCampaignDisableReplayStale4431
+		}
 		return nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {

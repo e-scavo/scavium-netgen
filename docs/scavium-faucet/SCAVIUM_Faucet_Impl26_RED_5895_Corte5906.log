@@ -1,0 +1,5 @@
+--- FAIL: TestBlocklist5895SQLiteLegacyNoncanonicalIPRows (0.00s)
+    blocklist_ip_equivalence_iter5894_test.go:45: legacy IP row bypassed: blocked=false reason="" err=<nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.086s
+FAIL

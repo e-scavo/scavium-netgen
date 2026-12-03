@@ -1,0 +1,34 @@
+=== RUN   TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof
+--- PASS: TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof (0.00s)
+=== RUN   TestClaim5547InMemoryCancellationDoesNotBurnWalletProof
+--- PASS: TestClaim5547InMemoryCancellationDoesNotBurnWalletProof (0.00s)
+=== RUN   TestClaim5548InMemoryProofExpiresBetweenVerifyAndCommit
+--- PASS: TestClaim5548InMemoryProofExpiresBetweenVerifyAndCommit (0.00s)
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory
+--- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory (0.00s)
+=== RUN   TestPersistentOwnerWalletProofConsumesOnceIter51
+--- PASS: TestPersistentOwnerWalletProofConsumesOnceIter51 (0.00s)
+=== RUN   TestIter5883WalletProofRejectsHighSMalleableSignature
+--- PASS: TestIter5883WalletProofRejectsHighSMalleableSignature (0.00s)
+=== RUN   TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof
+--- PASS: TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof (0.00s)
+=== RUN   TestClaim5547InMemoryCancellationDoesNotBurnWalletProof
+--- PASS: TestClaim5547InMemoryCancellationDoesNotBurnWalletProof (0.00s)
+=== RUN   TestClaim5548InMemoryProofExpiresBetweenVerifyAndCommit
+--- PASS: TestClaim5548InMemoryProofExpiresBetweenVerifyAndCommit (0.00s)
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent
+=== RUN   TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory
+--- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse (0.01s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/persistent (0.00s)
+    --- PASS: TestIter5795OwnerReadOnlyProofCheckPreservesOneUse/memory (0.01s)
+=== RUN   TestPersistentOwnerWalletProofConsumesOnceIter51
+--- PASS: TestPersistentOwnerWalletProofConsumesOnceIter51 (0.00s)
+=== RUN   TestIter5883WalletProofRejectsHighSMalleableSignature
+--- PASS: TestIter5883WalletProofRejectsHighSMalleableSignature (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.062s

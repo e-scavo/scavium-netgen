@@ -1,0 +1,23 @@
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed
+    claim_control_replay_history_iter5945_test.go:38: unsafe replay after signed: <nil>
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction
+    claim_control_replay_history_iter5945_test.go:38: unsafe replay after transaction: <nil>
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed
+    claim_control_replay_history_iter5945_test.go:38: unsafe replay after signed: <nil>
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction
+    claim_control_replay_history_iter5945_test.go:38: unsafe replay after transaction: <nil>
+--- FAIL: TestClaimControl5945ReplayRejectsLaterPayoutHistory (0.08s)
+    --- FAIL: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed (0.07s)
+    --- FAIL: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction (0.00s)
+    --- FAIL: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed (0.00s)
+    --- FAIL: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction (0.00s)
+=== RUN   TestClaimControl4245RetryCancelDurable
+=== RUN   TestClaimControl4245RetryCancelDurable/retry
+=== RUN   TestClaimControl4245RetryCancelDurable/cancel
+--- PASS: TestClaimControl4245RetryCancelDurable (0.02s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/retry (0.01s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/cancel (0.01s)
+FAIL
+FAIL	command-line-arguments	0.107s
+FAIL

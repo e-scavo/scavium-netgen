@@ -1,0 +1,5 @@
+--- FAIL: TestBlocklist5902LegacyIPKeyedReceiptStillReplays (0.06s)
+    blocklist_historic_receipt_iter5902_test.go:36: historic receipt replay rejected: blocklist request key conflict
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.070s
+FAIL

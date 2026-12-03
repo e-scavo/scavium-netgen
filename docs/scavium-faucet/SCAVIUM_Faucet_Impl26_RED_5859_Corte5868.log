@@ -1,0 +1,8 @@
+--- FAIL: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority (0.46s)
+    --- FAIL: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/create (0.23s)
+        owner_campaign_receipt_verified_iter5859_test.go:62: verified-token ordinary create replay accepted: <nil>
+    --- FAIL: TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority/update (0.23s)
+        owner_campaign_receipt_verified_iter5859_test.go:62: verified-token ordinary update replay accepted: <nil>
+FAIL
+FAIL	command-line-arguments	0.470s
+FAIL

@@ -1,0 +1,63 @@
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/deleted
+    admin_keyed_audit_iter5919_test.go:58: deleted replay with changed evidence: got <nil>
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/actor
+    admin_keyed_audit_iter5919_test.go:58: actor replay with changed evidence: got <nil>
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/duplicate
+    admin_keyed_audit_iter5919_test.go:58: duplicate replay with changed evidence: got <nil>
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/reason
+    admin_keyed_audit_iter5919_test.go:58: reason replay with changed evidence: got <nil>
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/next_attempt
+    admin_keyed_audit_iter5919_test.go:58: next_attempt replay with changed evidence: got <nil>
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/deleted
+    admin_keyed_audit_iter5919_test.go:58: deleted replay with changed evidence: got <nil>
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/actor
+    admin_keyed_audit_iter5919_test.go:58: actor replay with changed evidence: got <nil>
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/duplicate
+    admin_keyed_audit_iter5919_test.go:58: duplicate replay with changed evidence: got <nil>
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/reason
+    admin_keyed_audit_iter5919_test.go:58: reason replay with changed evidence: got <nil>
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/next_attempt
+    admin_keyed_audit_iter5919_test.go:58: next_attempt replay with changed evidence: got <nil>
+--- FAIL: TestAdmin5919ClaimControlReplayRequiresAuditAndState (0.13s)
+    --- FAIL: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/deleted (0.06s)
+    --- FAIL: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/actor (0.00s)
+    --- FAIL: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/duplicate (0.00s)
+    --- FAIL: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/reason (0.01s)
+    --- FAIL: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/next_attempt (0.03s)
+    --- FAIL: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/deleted (0.01s)
+    --- FAIL: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/actor (0.01s)
+    --- FAIL: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/duplicate (0.00s)
+    --- FAIL: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/reason (0.00s)
+    --- FAIL: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/next_attempt (0.00s)
+=== RUN   TestAdmin5920InvitationReplayRequiresOriginalAudit
+=== RUN   TestAdmin5920InvitationReplayRequiresOriginalAudit/deleted
+    admin_keyed_audit_iter5919_test.go:100: deleted replay with changed evidence: got <nil>
+=== RUN   TestAdmin5920InvitationReplayRequiresOriginalAudit/actor
+    admin_keyed_audit_iter5919_test.go:100: actor replay with changed evidence: got <nil>
+=== RUN   TestAdmin5920InvitationReplayRequiresOriginalAudit/duplicate
+    admin_keyed_audit_iter5919_test.go:100: duplicate replay with changed evidence: got <nil>
+=== RUN   TestAdmin5920InvitationReplayRequiresOriginalAudit/detail
+    admin_keyed_audit_iter5919_test.go:100: detail replay with changed evidence: got <nil>
+--- FAIL: TestAdmin5920InvitationReplayRequiresOriginalAudit (0.03s)
+    --- FAIL: TestAdmin5920InvitationReplayRequiresOriginalAudit/deleted (0.01s)
+    --- FAIL: TestAdmin5920InvitationReplayRequiresOriginalAudit/actor (0.01s)
+    --- FAIL: TestAdmin5920InvitationReplayRequiresOriginalAudit/duplicate (0.01s)
+    --- FAIL: TestAdmin5920InvitationReplayRequiresOriginalAudit/detail (0.00s)
+=== RUN   TestAdmin5921TokenCreateReplayRequiresOriginalAudit
+=== RUN   TestAdmin5921TokenCreateReplayRequiresOriginalAudit/deleted
+    admin_keyed_audit_iter5919_test.go:135: deleted replay with changed evidence: got <nil>
+=== RUN   TestAdmin5921TokenCreateReplayRequiresOriginalAudit/actor
+    admin_keyed_audit_iter5919_test.go:135: actor replay with changed evidence: got <nil>
+=== RUN   TestAdmin5921TokenCreateReplayRequiresOriginalAudit/duplicate
+    admin_keyed_audit_iter5919_test.go:135: duplicate replay with changed evidence: got <nil>
+=== RUN   TestAdmin5921TokenCreateReplayRequiresOriginalAudit/detail
+    admin_keyed_audit_iter5919_test.go:135: detail replay with changed evidence: got <nil>
+--- FAIL: TestAdmin5921TokenCreateReplayRequiresOriginalAudit (0.02s)
+    --- FAIL: TestAdmin5921TokenCreateReplayRequiresOriginalAudit/deleted (0.00s)
+    --- FAIL: TestAdmin5921TokenCreateReplayRequiresOriginalAudit/actor (0.00s)
+    --- FAIL: TestAdmin5921TokenCreateReplayRequiresOriginalAudit/duplicate (0.00s)
+    --- FAIL: TestAdmin5921TokenCreateReplayRequiresOriginalAudit/detail (0.00s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.185s
+FAIL

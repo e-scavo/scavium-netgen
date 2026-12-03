@@ -7,8 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // ErrOwnerCampaignPreflightStale5794 is an advisory stale unkeyed CAS result.
@@ -119,14 +120,19 @@ func (s *SQLiteReadAdminService) OwnerCampaignMutationPreflight(ctx context.Cont
 		if campaign.OwnerAddress != owner {
 			return domain.Campaign{}, ErrNotFound
 		}
-		if err := tokenOwned(campaign.TokenID, action == "disable"); err != nil {
+		// Iter5831: a keyed retry must reach the durable receipt even if the
+		// backing token was disabled since its original commit. Ownership is
+		// still verified here; the final transactional writer enforces whether
+		// a replay is stale (409) or a new operation is forbidden.
+		allowDisabled := action == "disable" || req.RequestKey != ""
+		if err := tokenOwned(campaign.TokenID, allowDisabled); err != nil {
 			return domain.Campaign{}, err
 		}
 		return campaign, nil
 	}
 	switch action {
 	case "create":
-		if err := tokenOwned(req.TokenID, false); err != nil {
+		if err := tokenOwned(req.TokenID, req.RequestKey != ""); err != nil {
 			return err
 		}
 		if hasCampaigns && req.RequestKey == "" {
@@ -143,7 +149,7 @@ func (s *SQLiteReadAdminService) OwnerCampaignMutationPreflight(ctx context.Cont
 		if err != nil {
 			return err
 		}
-		if err := tokenOwned(req.TokenID, false); err != nil {
+		if err := tokenOwned(req.TokenID, req.RequestKey != ""); err != nil {
 			return err
 		}
 		// Only unkeyed CAS can be preflighted: keyed retries must first

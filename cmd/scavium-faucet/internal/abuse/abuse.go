@@ -1,6 +1,7 @@
 package abuse
 
 import (
+	"net"
 	"strings"
 	"sync"
 	"time"
@@ -38,10 +39,17 @@ func ValidKeyType(keyType KeyType) bool {
 	}
 }
 
-// CanonicalizeBlocklistValue normalizes a blocklist value according to the
-// existing abuse key behavior.
-func CanonicalizeBlocklistValue(_ KeyType, value string) string {
-	return strings.ToLower(strings.TrimSpace(value))
+// CanonicalizeBlocklistValue normalizes IP identities consistently with the
+// claim rate limiter, while leaving address/fingerprint and historical
+// unparseable values under their established case-insensitive semantics.
+func CanonicalizeBlocklistValue(keyType KeyType, value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if keyType == KeyTypeIP {
+		if ip := net.ParseIP(value); ip != nil {
+			return ip.String()
+		}
+	}
+	return value
 }
 
 // Blocklist is a concurrent in-memory blocklist keyed by IP address,

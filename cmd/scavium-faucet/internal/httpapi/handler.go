@@ -2694,6 +2694,12 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 				WriteError(w, r, http.StatusConflict, "campaign_request_key_conflict", "campaign request key conflict", nil)
 				return
 			}
+			// Iter5825: a keyed create receipt superseded by a newer campaign
+			// version is a definitive conflict, not a transient SQLite outage.
+			if errors.Is(err, sqlite.ErrCampaignVersionConflict) {
+				WriteError(w, r, http.StatusConflict, "campaign_version_conflict", "campaign version conflict", nil)
+				return
+			}
 			if err != nil {
 				writeOwnerCampaignServiceError5500(w, r, err, "owner_campaign_create_failed", "owner campaign create failed")
 				return
@@ -2895,6 +2901,12 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 			if err != nil {
 				if errors.Is(err, sqlite.ErrCampaignRequestKeyConflict) {
 					WriteError(w, r, http.StatusConflict, "campaign_request_key_conflict", "campaign request key conflict", nil)
+					return
+				}
+				// Iter5825: the durable disable receipt no longer describes
+				// current state after a later reactivation or update.
+				if errors.Is(err, sqlite.ErrCampaignDisableReplayStale4431) {
+					WriteError(w, r, http.StatusConflict, "campaign_disable_superseded", "campaign disable superseded", nil)
 					return
 				}
 				writeOwnerCampaignServiceError5500(w, r, err, "owner_campaign_disable_failed", "owner campaign disable failed")

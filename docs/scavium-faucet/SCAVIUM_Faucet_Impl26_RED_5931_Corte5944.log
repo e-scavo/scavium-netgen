@@ -1,0 +1,37 @@
+=== RUN   TestPolicy5931KeyedReplayRequiresAudit
+=== RUN   TestPolicy5931KeyedReplayRequiresAudit/set_deleted
+    policy_receipt_integrity_iter5931_test.go:34: tampered audit replay must conflict, got <nil>
+=== RUN   TestPolicy5931KeyedReplayRequiresAudit/set_wrong_actor
+    policy_receipt_integrity_iter5931_test.go:34: tampered audit replay must conflict, got <nil>
+=== RUN   TestPolicy5931KeyedReplayRequiresAudit/set_wrong_action
+    policy_receipt_integrity_iter5931_test.go:34: tampered audit replay must conflict, got <nil>
+=== RUN   TestPolicy5931KeyedReplayRequiresAudit/set_wrong_time
+    policy_receipt_integrity_iter5931_test.go:34: tampered audit replay must conflict, got <nil>
+=== RUN   TestPolicy5931KeyedReplayRequiresAudit/clear_deleted
+    policy_receipt_integrity_iter5931_test.go:34: tampered audit replay must conflict, got <nil>
+=== RUN   TestPolicy5931KeyedReplayRequiresAudit/clear_wrong_actor
+    policy_receipt_integrity_iter5931_test.go:34: tampered audit replay must conflict, got <nil>
+=== RUN   TestPolicy5931KeyedReplayRequiresAudit/clear_wrong_action
+    policy_receipt_integrity_iter5931_test.go:34: tampered audit replay must conflict, got <nil>
+=== RUN   TestPolicy5931KeyedReplayRequiresAudit/clear_wrong_time
+    policy_receipt_integrity_iter5931_test.go:34: tampered audit replay must conflict, got <nil>
+--- FAIL: TestPolicy5931KeyedReplayRequiresAudit (0.10s)
+    --- FAIL: TestPolicy5931KeyedReplayRequiresAudit/set_deleted (0.07s)
+    --- FAIL: TestPolicy5931KeyedReplayRequiresAudit/set_wrong_actor (0.00s)
+    --- FAIL: TestPolicy5931KeyedReplayRequiresAudit/set_wrong_action (0.00s)
+    --- FAIL: TestPolicy5931KeyedReplayRequiresAudit/set_wrong_time (0.00s)
+    --- FAIL: TestPolicy5931KeyedReplayRequiresAudit/clear_deleted (0.00s)
+    --- FAIL: TestPolicy5931KeyedReplayRequiresAudit/clear_wrong_actor (0.00s)
+    --- FAIL: TestPolicy5931KeyedReplayRequiresAudit/clear_wrong_action (0.00s)
+    --- FAIL: TestPolicy5931KeyedReplayRequiresAudit/clear_wrong_time (0.00s)
+=== RUN   TestPolicy5932KeyedReplayRejectsSilentRowDrift
+=== RUN   TestPolicy5932KeyedReplayRejectsSilentRowDrift/set
+    policy_receipt_integrity_iter5931_test.go:58: silent policy drift must conflict, got <nil>
+=== RUN   TestPolicy5932KeyedReplayRejectsSilentRowDrift/clear
+    policy_receipt_integrity_iter5931_test.go:58: silent policy drift must conflict, got <nil>
+--- FAIL: TestPolicy5932KeyedReplayRejectsSilentRowDrift (0.01s)
+    --- FAIL: TestPolicy5932KeyedReplayRejectsSilentRowDrift/set (0.00s)
+    --- FAIL: TestPolicy5932KeyedReplayRejectsSilentRowDrift/clear (0.00s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.123s
+FAIL

@@ -1,0 +1,86 @@
+=== RUN   TestIter5881OwnerWalletRejectsHighSMalleableSignature
+--- PASS: TestIter5881OwnerWalletRejectsHighSMalleableSignature (0.17s)
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error
+--- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter (0.18s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback (0.01s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers (0.01s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error (0.00s)
+=== RUN   TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse
+--- PASS: TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse (0.17s)
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/create
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/update
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/disable
+--- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof (0.55s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/create (0.17s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/update (0.18s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/disable (0.21s)
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/duplicate
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/duplicate
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/duplicate
+--- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit (1.41s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/missing (0.21s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/detail (0.17s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/duplicate (0.14s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/missing (0.14s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/detail (0.17s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/duplicate (0.15s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/missing (0.15s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/detail (0.14s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/duplicate (0.14s)
+=== RUN   TestIter5881OwnerWalletRejectsHighSMalleableSignature
+--- PASS: TestIter5881OwnerWalletRejectsHighSMalleableSignature (0.14s)
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error
+=== RUN   TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error
+--- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter (0.14s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/empty_callback (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/two_successful_writers (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_duplicate_error (0.00s)
+    --- PASS: TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter/swallowed_first_error (0.00s)
+=== RUN   TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse
+--- PASS: TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse (0.13s)
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/create
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/update
+=== RUN   TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/disable
+--- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof (0.53s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/create (0.20s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/update (0.18s)
+    --- PASS: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof/disable (0.16s)
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/duplicate
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/duplicate
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/duplicate
+--- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit (1.37s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/missing (0.14s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/detail (0.15s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/duplicate (0.15s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/missing (0.17s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/detail (0.18s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/duplicate (0.16s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/missing (0.12s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/detail (0.16s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/duplicate (0.15s)
+PASS
+ok  	command-line-arguments	4.824s

@@ -40,8 +40,8 @@ func (s *Store) CreateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 		return domain.FaucetTokenCatalogEntry{}, err
 	}
 	defer tx.Rollback()
-	var oldHash, result string
-	err = tx.QueryRowContext(ctx, `SELECT request_hash,result_json FROM admin_token_request_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldHash, &result)
+	var oldHash, result, receiptAt string
+	err = tx.QueryRowContext(ctx, `SELECT request_hash,result_json,created_at FROM admin_token_request_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldHash, &result, &receiptAt)
 	if err == nil {
 		if oldHash != hash {
 			return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenRequestKeyConflict
@@ -52,6 +52,13 @@ func (s *Store) CreateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 		}
 		current, readErr := scanFaucetToken(tx.QueryRowContext(ctx, `SELECT id,symbol,name,token_type,token_address,decimals,amount_wei,daily_budget_wei,enabled,owner_address,source,metadata,created_at,updated_at FROM faucet_tokens WHERE id=?`, token.ID))
 		if readErr != nil || !reflect.DeepEqual(current, saved) {
+			return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
+		}
+		auditOK, auditErr := adminReceiptAuditAt5922(ctx, tx, "token_create", actor, token.ID, "", receiptAt)
+		if auditErr != nil {
+			return domain.FaucetTokenCatalogEntry{}, auditErr
+		}
+		if !auditOK {
 			return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
 		}
 		if err := ctx.Err(); err != nil {

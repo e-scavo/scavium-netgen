@@ -1,0 +1,14 @@
+=== RUN   TestOwnerCampaign3942InvalidSignatureThenValid
+--- PASS: TestOwnerCampaign3942InvalidSignatureThenValid (0.11s)
+=== RUN   TestIter5887HTTPHighSWalletProofPreservesChallengeThenCanonicalCommit
+--- PASS: TestIter5887HTTPHighSWalletProofPreservesChallengeThenCanonicalCommit (0.13s)
+=== RUN   TestIter5785SignedOwnerChallengeSurvivesUnsupportedAdapterAndIsSingleUse
+--- PASS: TestIter5785SignedOwnerChallengeSurvivesUnsupportedAdapterAndIsSingleUse (0.10s)
+=== RUN   TestOwnerCampaign3942InvalidSignatureThenValid
+--- PASS: TestOwnerCampaign3942InvalidSignatureThenValid (0.11s)
+=== RUN   TestIter5887HTTPHighSWalletProofPreservesChallengeThenCanonicalCommit
+--- PASS: TestIter5887HTTPHighSWalletProofPreservesChallengeThenCanonicalCommit (0.10s)
+=== RUN   TestIter5785SignedOwnerChallengeSurvivesUnsupportedAdapterAndIsSingleUse
+--- PASS: TestIter5785SignedOwnerChallengeSurvivesUnsupportedAdapterAndIsSingleUse (0.12s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.682s

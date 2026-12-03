@@ -1,0 +1,10 @@
+=== RUN   TestPolicy5935LegacyReceiptReopenAndAuditRepair
+--- PASS: TestPolicy5935LegacyReceiptReopenAndAuditRepair (0.16s)
+=== RUN   TestPolicy5936BudgetAndUnknownRowReplayDrift
+--- PASS: TestPolicy5936BudgetAndUnknownRowReplayDrift (0.06s)
+=== RUN   TestPolicy5935LegacyReceiptReopenAndAuditRepair
+--- PASS: TestPolicy5935LegacyReceiptReopenAndAuditRepair (0.14s)
+=== RUN   TestPolicy5936BudgetAndUnknownRowReplayDrift
+--- PASS: TestPolicy5936BudgetAndUnknownRowReplayDrift (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.376s

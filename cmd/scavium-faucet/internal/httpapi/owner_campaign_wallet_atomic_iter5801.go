@@ -3,12 +3,13 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"github.com/ethereum/go-ethereum/common"
 	"net/http"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 type ownerCampaignAtomicWriter5801 interface {
@@ -56,9 +57,20 @@ func ownerCampaignAtomicProofError5801(w http.ResponseWriter, r *http.Request, e
 // back to the legacy proof-first write, which could burn authorization on a
 // failed or concurrent administrative transaction.
 func ownerCampaignStoreCompatible5809(w http.ResponseWriter, r *http.Request, read faucet.ReadService, ownerSvc admin.OwnerCampaignService) bool {
-	_, persistent := read.(*faucet.PersistentReadService)
+	// Iter5832: the proof reader may be wrapped by middleware/decorators.
+	// A type assertion on the reader is insufficient: wrappers can hide the
+	// atomic-store contract while retaining a consuming VerifyWalletProof.
+	// Never downgrade the official SQLite writer to a proof-first mutation.
 	_, adminSQLite := ownerSvc.(*admin.SQLiteReadAdminService)
-	if persistent && adminSQLite {
+	// Iter5833: a decorator around the administrative writer can likewise
+	// hide OwnerCampaignAtomicStore5801. A known SQLite proof source must
+	// never be allowed to fall back to consume-then-write, regardless of
+	// the concrete type used by the administrative adapter.
+	proofSQLite := false
+	if source, ok := read.(interface{ WalletChallengeAtomicStore5801() any }); ok {
+		_, proofSQLite = source.WalletChallengeAtomicStore5801().(*sqlite.Store)
+	}
+	if adminSQLite || proofSQLite {
 		if _, ok := ownerCampaignAtomicWriterFor5801(read, ownerSvc); !ok {
 			WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
 			return false

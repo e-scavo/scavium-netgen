@@ -1,0 +1,23 @@
+SCAVIUM Faucet - Implementacion 26 - Corte 5844
+ULTIMA BASE APLICADA 5822; ultimo estado GENERADO previo 5836; acumulativo 5823-5844.
+Toolchain efectivo: go1.23.2 linux/amd64, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+GOMODCACHE=/mnt/data/impl26-5823-work/deps; GOCACHE=/mnt/data/impl26-5823-work/gocache.
+
+VALIDACION FOCAL REAL (seleccion explicita de archivos Go productivos SQLite + los dos tests nuevos; NO suite integral):
+- TestIter5837WalletMutationRejectsCrossStoreTransaction (create/update/disable): PASS.
+- TestIter5840NestedWalletTransactionsFailClosed: PASS.
+- TestIter5841WalletCrossHandleSameFileRequiresStoreIdentity: PASS.
+- TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse: PASS.
+- Seleccion completa -count=5 -timeout 65s -v: PASS, 20 ejecuciones de pruebas principales, 15 subpruebas 5837.
+- GREEN inicial 5837 -count=2: PASS despues de corregir fixture del caso disable. El primer intento fallo por variable err residual en el test, no por una regresion productiva.
+- gofmt -l de los tres archivos nuevos/modificados: sin resultados (formateados).
+- go vet -p 2 -tests=false seis paquetes: PASS, salida vacia.
+- go build -p 2 ./cmd/scavium-faucet/...: PASS, salida vacia.
+
+NO CONCLUYENTE POR LIMITACION DE COMPILACION DE TESTS HISTORICOS:
+- Se intentaron selecciones focales con `go test` sobre el paquete sqlite/httpapi completo; el ejecutor excedio el timeout compilando la gran coleccion historica de archivos *_test.go. No se declaran PASS ni FAIL de ellas.
+- Se sustituyo por compilacion seleccionada de TODOS los Go productivos SQLite mas dos archivos de pruebas auto-contenidas nuevos, y por vet/build sin tests.
+
+DIFERIDO POR ACUERDO: SQLite integral concluyente, race general y E2E prolongados.
+NO EJECUTADO POR INFRAESTRUCTURA EXTERNA: Flutter Wallet web/android, RPC EVM/reorg real, proxy/firewall/XFF reales, custodia Ed25519 operacional, migracion 069 con datos del usuario.
+NO SE CAMBIARON: politicas de revocacion de tokens verificados, fallback, XFF/proxy, go.mod, go.sum, migraciones SQLite (069 sigue incluida del corte 5830).

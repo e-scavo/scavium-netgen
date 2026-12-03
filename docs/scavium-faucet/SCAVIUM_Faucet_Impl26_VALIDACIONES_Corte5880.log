@@ -1,0 +1,28 @@
+SCAVIUM Faucet Impl26 - Corte5880 - pruebas efectivamente ejecutadas
+Base aplicada por usuario: 5822. Base tecnica: 5868. Diferencial nuevo: 5869-5880.
+Entorno: Go 1.23.2 linux/amd64, GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local,
+GOMODCACHE=/mnt/data/impl26-5823-work/deps, GOCACHE=/mnt/data/impl26-5823-work/gocache.
+
+RED 5869: TestIter5869*; 9 subcasos FAIL (create/update/disable x missing/detail/duplicate audit); noop positivo PASS.
+GREEN 5871: TestIter5869* y TestIter5870* -count=2 PASS (9 rechazos, noop permitido).
+REGRESION 5872: seleccion SQLite ampliada -count=1 FAIL SOLO TestOwnerCampaign4162CreateReplayAfterScheduleExpiration;
+  fixture historica simulaba tiempo corrompiendo el created_at del receipt. Se corrigio la fixture para
+  esperar expiracion real de un horario corto; la seguridad de receipt NO se debilito.
+RED 5873: TestIter5873MutatedUpdateReceiptDateCannotBypassAudit FAIL (receipt adulterado como noop);
+  TestOwnerCampaign4162CreateReplayAfterScheduleExpiration PASS tras correccion de fixture.
+GREEN 5873: TestIter5869/5870/5873 y TestOwnerCampaign4162 -count=2 PASS.
+GREEN 5875: TestIter5874WalletAuditedReceiptRepairPreservesSignedProof y TestIter5875NoopReceiptRequiresOriginalStateAudit -count=2 PASS;
+  firmas Ethereum reales, cierre/reapertura SQLite, rollback de challenge, reparacion de audit y recuperacion.
+REGRESION SQLITE 5876: seleccion historica+actual, go test -count=2 -timeout 120s PASS;
+  80 registros principales PASS, no suite integral SQLite.
+REGRESION HTTP 5877: 4 pruebas seleccionadas x2 PASS: lost response, lifecycle ECDSA y errores proof/storage.
+REGRESION CLAIMS 5878: 5 pruebas x2 PASS; no suite integral.
+go vet -p 2 -tests=false seis paquetes: PASS sin diagnosticos.
+go build -p 2 ./cmd/scavium-faucet/...: PASS sin diagnosticos.
+gofmt -l en los cinco Go intervenidos: salida vacia (PASS).
+
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, race general, E2E prolongados.
+NO EJECUTADOS POR ENTORNO: Flutter Wallet Web/Android, proxy/firewall reales, RPC EVM externo,
+custodia Ed25519 operacional, migracion 069 sobre base real.
+No se considera validada ninguna suite no ejecutada. La prueba historica 4162 fue corregida
+porque modificaba pruebas durables en vez de dejar vencer realmente su horario.

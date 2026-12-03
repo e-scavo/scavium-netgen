@@ -1,0 +1,6 @@
+=== RUN   TestIter5881OwnerWalletRejectsHighSMalleableSignature
+    owner_campaign_wallet_signature_iter5881_test.go:35: high-S signature accepted: err=callback should not run callback=true
+--- FAIL: TestIter5881OwnerWalletRejectsHighSMalleableSignature (0.12s)
+FAIL
+FAIL	command-line-arguments	0.128s
+FAIL

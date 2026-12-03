@@ -1,0 +1,5 @@
+--- FAIL: TestBlocklist5896KeyedRemovalDetectsLegacyAliasReintroduced (0.06s)
+    blocklist_keyed_legacy_iter5896_test.go:25: keyed removal replay accepted re-blocked IP: <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.070s
+FAIL

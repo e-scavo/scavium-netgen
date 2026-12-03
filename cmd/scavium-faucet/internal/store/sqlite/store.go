@@ -2234,10 +2234,21 @@ func (s *Store) AdminBlocklistRemove(ctx context.Context, keyType abuse.KeyType,
 	if canonical == "" {
 		return errors.New("empty blocklist value")
 	}
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM admin_blocklist WHERE key_type = ? AND key_value = ?`, string(keyType), canonical); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM admin_blocklist WHERE key_type = ? AND key_value = ?`, string(keyType), canonical); err != nil {
 		return fmt.Errorf("remove admin blocklist entry: %w", err)
 	}
-	return nil
+	if err := removeBlocklistLegacyIPAliases5895(ctx, tx, keyType, canonical); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // IsBlocked checks whether a persisted blocklist entry exists for keyType and value.
@@ -2256,6 +2267,21 @@ func (s *Store) IsBlocked(ctx context.Context, keyType abuse.KeyType, value stri
 	err := s.db.QueryRowContext(ctx, `SELECT reason FROM admin_blocklist WHERE key_type = ? AND key_value = ? LIMIT 1`, string(keyType), canonical).Scan(&reason)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
+			if keyType == abuse.KeyTypeIP {
+				keys, aliasErr := blocklistLegacyIPKeys5895(ctx, s.db, canonical)
+				if aliasErr != nil {
+					return false, "", aliasErr
+				}
+				for _, key := range keys {
+					err = s.db.QueryRowContext(ctx, `SELECT reason FROM admin_blocklist WHERE key_type = 'ip' AND key_value = ? LIMIT 1`, key).Scan(&reason)
+					if err == nil {
+						return true, reason, nil
+					}
+					if !errors.Is(err, sql.ErrNoRows) {
+						return false, "", err
+					}
+				}
+			}
 			return false, "", nil
 		}
 		return false, "", fmt.Errorf("check admin blocklist: %w", err)

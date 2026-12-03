@@ -1,0 +1,46 @@
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/duplicate
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/duplicate
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/duplicate
+--- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit (1.06s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/missing (0.17s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/detail (0.12s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/duplicate (0.10s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/missing (0.12s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/detail (0.11s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/duplicate (0.11s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/missing (0.10s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/detail (0.11s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/duplicate (0.10s)
+=== RUN   TestIter5870UnchangedOwnerUpdateReceiptNeedsNoPhantomAudit
+--- PASS: TestIter5870UnchangedOwnerUpdateReceiptNeedsNoPhantomAudit (0.10s)
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/duplicate
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/duplicate
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/missing
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/detail
+=== RUN   TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/duplicate
+--- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit (0.91s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/missing (0.12s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/detail (0.09s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/create/duplicate (0.10s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/missing (0.10s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/detail (0.10s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/update/duplicate (0.10s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/missing (0.10s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/detail (0.10s)
+    --- PASS: TestIter5869OwnerCampaignReceiptsRequireOriginalAudit/disable/duplicate (0.11s)
+=== RUN   TestIter5870UnchangedOwnerUpdateReceiptNeedsNoPhantomAudit
+--- PASS: TestIter5870UnchangedOwnerUpdateReceiptNeedsNoPhantomAudit (0.16s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.237s
