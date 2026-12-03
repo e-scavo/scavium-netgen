@@ -24,8 +24,13 @@ func TestFence1153ChildAttemptsSecondUnresolved(t *testing.T) {
 	if err == nil {
 		t.Fatal("second OS process inserted a concurrent unresolved signed attempt")
 	}
-	if !strings.Contains(strings.ToLower(err.Error()), "unique") {
+	message := strings.ToLower(err.Error())
+	if !strings.Contains(message, "unique") && !strings.Contains(message, "versioned signed journal key cannot be replaced") {
 		t.Fatalf("unexpected rejection: %v", err)
+	}
+	var count int
+	if e := s.db.QueryRowContext(context.Background(), `SELECT count(*) FROM signed_transaction_attempts WHERE claim_id='multi-1153-b'`).Scan(&count); e != nil || count != 0 {
+		t.Fatalf("rejected second journal was nevertheless persisted: count=%d err=%v", count, e)
 	}
 }
 func TestFence1153GlobalSingletonEnforcedAcrossProcesses(t *testing.T) {

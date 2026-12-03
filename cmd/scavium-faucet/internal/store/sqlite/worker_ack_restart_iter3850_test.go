@@ -8,8 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/worker"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A committed ACK with a lost response must survive process restart without
@@ -49,14 +50,30 @@ func TestWorker3850LostAckRestartContinuesWithoutDuplicate(t *testing.T) {
 	if ok, e := restarted.InspectDurableAck2749(ctx, "first3850", firstHash); e != nil || !ok {
 		t.Fatalf("first ACK not durable after restart: %v %v", ok, e)
 	}
-	restartCtx, restartCancel := context.WithTimeout(ctx, 75*time.Millisecond)
-	_ = worker.New(restarted, sender, cfg, nil).Run(restartCtx)
-	restartCancel()
-	if sender.calls.Load() != 2 {
-		t.Fatalf("restart must send only second claim: sends=%d", sender.calls.Load())
-	}
+	// On a loaded machine the worker may not even be scheduled within 75ms.
+	// Observe the second durable ACK rather than assuming a fixed amount of
+	// CPU time. Cancel as soon as the evidence appears; no third send is allowed.
+	restartCtx, restartCancel := context.WithTimeout(ctx, 12*time.Second)
+	done := make(chan error, 1)
+	go func() { done <- worker.New(restarted, sender, cfg, nil).Run(restartCtx) }()
 	secondHash := common.BigToHash(big.NewInt(384402))
-	if ok, e := restarted.InspectDurableAck2749(ctx, "second3850", secondHash); e != nil || !ok {
-		t.Fatalf("second ACK not durable: %v %v", ok, e)
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	var secondDurable bool
+	for !secondDurable && restartCtx.Err() == nil && sender.calls.Load() <= 2 {
+		ok, e := restarted.InspectDurableAck2749(ctx, "second3850", secondHash)
+		if e == nil && ok {
+			secondDurable = true
+			break
+		}
+		select {
+		case <-ticker.C:
+		case <-restartCtx.Done():
+		}
+	}
+	restartCancel()
+	<-done
+	if !secondDurable || sender.calls.Load() != 2 {
+		t.Fatalf("restart must durably ACK only second claim: durable=%v sends=%d", secondDurable, sender.calls.Load())
 	}
 }

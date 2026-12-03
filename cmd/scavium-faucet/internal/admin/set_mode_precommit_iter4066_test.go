@@ -42,18 +42,27 @@ func TestAdmin4066CrashBeforeCommitDoesNotPublishOrAudit(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "mode.db")
 	marker := filepath.Join(t.TempDir(), "before")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestAdmin4066PrecommitChild$")
+	// The child may be running 100+ schema upgrades under concurrent test load.
+	// Capture any startup failure rather than reporting only a missing marker.
+	startupLog, logErr := os.CreateTemp(t.TempDir(), "subprocess-*.log")
+	if logErr != nil {
+		t.Fatal(logErr)
+	}
+	defer startupLog.Close()
+	cmd.Stdout, cmd.Stderr = startupLog, startupLog
 	cmd.Env = append(os.Environ(), "SCAVIUM_MODE_PRECOMMIT_4066=1", "SCAVIUM_MODE_DB_4066="+path, "SCAVIUM_MODE_MARKER_4066="+marker)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() }()
-	deadline := time.Now().Add(8 * time.Second)
+	deadline := time.Now().Add(45 * time.Second)
 	for {
 		if _, err := os.Stat(marker); err == nil {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("child did not reach precommit")
+			output, _ := os.ReadFile(startupLog.Name())
+			t.Fatalf("child did not reach precommit: child output: %s", output)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

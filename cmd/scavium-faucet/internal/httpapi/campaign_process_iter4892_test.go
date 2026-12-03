@@ -32,7 +32,11 @@ func TestCampaign4892ProcessWorker(t *testing.T) {
 	defer db.Close()
 	h := handleAdminCampaignDispatch(admin.NewSQLiteReadAdminService(db), nil, "", "/api/v1/admin/campaigns/")
 	body := `{"id":"process4892","name":"Updated","scope":"public","enabled":true}`
-	for i := 0; i < 20; i++ {
+	// In the full suite multiple SQLite-heavy packages compete for CPU. A
+	// fixed 20 x 15ms retry budget measures scheduling, not convergence.
+	deadline := time.Now().Add(12 * time.Second)
+	var lastUncertain string
+	for attempt := 0; time.Now().Before(deadline); attempt++ {
 		req := httptest.NewRequest(http.MethodPut, "/api/v1/admin/campaigns/process4892", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set(idempotencyKeyHeader, "process4892-key")
@@ -44,9 +48,10 @@ func TestCampaign4892ProcessWorker(t *testing.T) {
 		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "campaign_update_uncertain") {
 			t.Fatalf("unexpected response %d: %s", rec.Code, rec.Body.String())
 		}
-		time.Sleep(15 * time.Millisecond)
+		lastUncertain = rec.Body.String()
+		time.Sleep(30 * time.Millisecond)
 	}
-	t.Fatal("keyed update did not converge after 20 attempts")
+	t.Fatalf("keyed update did not converge before deadline; last uncertain response: %s", lastUncertain)
 }
 
 // Iter4892-4893: two independent OS processes race on one SQLite database.

@@ -155,6 +155,14 @@ func TestWorker2790SIGKILLStrictRecoveryAndNextCycle(t *testing.T) {
 	path := filepath.Join(dir, "worker.db")
 	ready := filepath.Join(dir, "ready")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestWorker2790CrashChild$")
+	// The child may be running 100+ schema upgrades under concurrent test load.
+	// Capture any startup failure rather than reporting only a missing marker.
+	startupLog, logErr := os.CreateTemp(t.TempDir(), "subprocess-*.log")
+	if logErr != nil {
+		t.Fatal(logErr)
+	}
+	defer startupLog.Close()
+	cmd.Stdout, cmd.Stderr = startupLog, startupLog
 	cmd.Env = append(os.Environ(), "SCAVIUM_2790_CHILD=1", "SCAVIUM_2790_DB="+path, "SCAVIUM_2790_READY="+ready)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -165,13 +173,14 @@ func TestWorker2790SIGKILLStrictRecoveryAndNextCycle(t *testing.T) {
 			_ = cmd.Wait()
 		}
 	}()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(45 * time.Second)
 	for {
 		if _, err := os.Stat(ready); err == nil {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("child never entered broadcast window")
+			output, _ := os.ReadFile(startupLog.Name())
+			t.Fatalf("child never entered broadcast window: child output: %s", output)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

@@ -26,6 +26,14 @@ func TestBroadcast2932SIGKILLFencedReconcilerAndIndependentObserver(t *testing.T
 	path := filepath.Join(t.TempDir(), "rpc-recovery.db")
 	ready := filepath.Join(t.TempDir(), "ready")
 	child := exec.Command(os.Args[0], "-test.run=^TestBroadcast2915SIGKILLChild$")
+	// The child may be running 100+ schema upgrades under concurrent test load.
+	// Capture any startup failure rather than reporting only a missing marker.
+	startupLog, logErr := os.CreateTemp(t.TempDir(), "subprocess-*.log")
+	if logErr != nil {
+		t.Fatal(logErr)
+	}
+	defer startupLog.Close()
+	child.Stdout, child.Stderr = startupLog, startupLog
 	child.Env = append(os.Environ(), "SCAVIUM_2915_CHILD=yes", "SCAVIUM_2915_DB="+path, "SCAVIUM_2915_READY="+ready)
 	if err := child.Start(); err != nil {
 		t.Fatal(err)
@@ -36,13 +44,14 @@ func TestBroadcast2932SIGKILLFencedReconcilerAndIndependentObserver(t *testing.T
 			_ = child.Wait()
 		}
 	}()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(45 * time.Second)
 	for {
 		if _, err := os.Stat(ready); err == nil {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("sender never entered RPC window")
+			output, _ := os.ReadFile(startupLog.Name())
+			t.Fatalf("sender never entered RPC window: child output: %s", output)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

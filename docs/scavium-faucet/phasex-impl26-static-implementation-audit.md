@@ -18432,3 +18432,47 @@ Se registraron **18 subcasos RED reproducidos** antes de correccion (3+6+1+3+4+1
 **Comprobaciones del ZIP final:** consultar VALIDACIONES, MANIFEST y DIFF Corte6143; la comparacion desde 5994 preserva archivos de cortes previos y confirma tres documentos de continuidad. La documentacion original permanece como prefijo sin alteraciones.
 
 **Verificacion reconstruida Corte6143 (previa a empaquetado definitivo):** paquete candidato 5995-6143 extraido encima de copia independiente de la base aplicada confirmada 5994; los **5947 archivos** reconstruidos coinciden byte a byte con estado final. CRC, manifiesto y `sha256sum -c` PASS. Los **116 miembros** del incremental acumulativo 5995-6129 siguen presentes; difieren solo `store.go` y auditoria ampliada mediante append. Regresion SQLite focal `-count=2` sobre el repositorio reconstruido PASS. Se reempaqueta despues de registrar esta evidencia y se comprueba de nuevo el paquete final. No equivale a SQLite integral concluyente, race general ni E2E real.
+
+
+## Corte 6143.6 - Correctivo focal de pruebas integrales observadas por el usuario (subiteraciones 6143.1-6143.6)
+
+**ULTIMA BASE APLICADA CONFIRMADA: 6143**, ZIP completo actualizado entregado por el usuario. No se avanzo a 6144. Diferencial correctivo 6143.1-6143.6 exclusivamente sobre 6143; siguiente iteracion ordinaria 6144 solo tras confirmacion de aplicacion y validacion local. Historial hasta 6143 conservado byte a byte; este texto es append-only. No se agregan migraciones 102+, no se alteran SQL 001-101 ni Go de produccion.
+
+### Evidencia de origen y cinco ciclos reales de correccion
+
+El usuario ejecuto `go test -count=1 -timeout=7200s ./...` sobre 6143, que reporto 10 fallos en cinco paquetes (admin 2, app 1, faucet 1, httpapi 1, sqlite 5). Esos fallos provienen del log del usuario, no de RED reconstruidos localmente. El primer intento de build focal en el entorno de la asistencia agoto el timeout durante preparacion/compilacion de dependencias offline y no se marca como PASS.
+
+1. **6143.1 - Paridad 1635:** el escritor SQLite conserva el instante REAL de aprobacion, mientras el test creaba un claim con reloj simulado; bajo carga superior a un segundo, aprobacion prevalece correctamente sobre CreatedAt. El test ahora siembra un claim SQLite con el MISMO instante persistido usado en memoria para comparar AddressStatus; las pruebas especificas de approval siguen independientes. No se toca la aritmetica productiva ni el contrato de cooldown.
+2. **6143.2 - Compatibilidad 5862 y singleton 1153:** editar solamente `result_json` de un receipt sellado 075 no equivale a un receipt historico v1. Ahora se exige rechazo del downgrade y se simula pre-075 real (drop de columnas/triggers/markers en DB temporal, reopen y replay), sin inventar firma. En el singleton, la nueva barrera SQL 096 puede rechazar antes del indice UNIQUE; se aceptan ambos errores previstos y se verifica que la segunda fila no fue insertada.
+3. **6143.3 - Lost ACK/restart 3850:** se reemplaza una ventana de 75ms por una observacion con deadline de 12s del ACK durable del segundo claim. Se detiene el worker al observarlo; se exige exactamente dos envios totales y ninguna duplicacion del primero.
+4. **6143.4 - Keyed campaign 4892:** las 20 tentativas con pausas de 15ms (~300ms) eran vulnerables a scheduling bajo la suite completa. Ahora existe limite real de 12s para convergencia, se conserva la exigencia de `200 OK` o `503 campaign_update_uncertain`, y se informa la ultima respuesta para diagnostico. La asercion final de dos eventos auditados permanece intacta.
+5. **6143.5 - Subprocesos SIGKILL:** 4065, 4066, 2790, 2713 y 2932 esperaban una marca en 8-10s. Ahora se concede hasta 45s para inicializacion SQLite bajo contencion y se captura salida stdout/stderr del hijo ante fallo; no se relajaron las aserciones posteriores sobre SIGKILL, atomicidad, recovery, RPC o auditoria.
+6. **6143.6 - Consolidacion y QA:** pruebas, vet, build, historial, documentos y ZIP. Esta etapa NO se cuenta como ciclo con cambio funcional.
+
+**Archivos afectados:** diez archivos de tests Go historicos, esta auditoria y documentos de corte. Cero archivos Go de produccion modificados. Los tests originales mantienen sus nombres y siguen comprobando los contratos; no se suprimieron ni se marcaron SKIP.
+
+### Validaciones realmente ejecutadas
+
+- 10 tests fallidos segun log de usuario, en ejecucion aislada una vez: PASS.
+- Los mismos 10 tests en cinco paquetes, `-count=5 -p 2`: PASS en los cinco paquetes.
+- Paridad 1635 con semilla de instante identico, `-count=20`: PASS.
+- Los mismos 10 tests en cinco paquetes, `-count=10 -p 5 -parallel 8` TRAS el ajuste de paridad: PASS en los cinco paquetes.
+- Seleccion de replays historicos pre-075, sellos 6044/6056, upgrade multiproceso 6049, indice 6134 y recovery del ACK, `-count=2`: PASS.
+- `go vet -p 2` para cinco paquetes: PASS. `go build -p 2 ./cmd/scavium-faucet/...`: PASS.
+- Los diez tests en cinco paquetes `-count=2`, sobre el repositorio RECONSTRUIDO por extraccion del ZIP completo 6143 y overlay del correctivo 6143.1-6143.6: PASS.
+- `go test ./...` completo y `go test -race ./...` no reejecutados en el entorno de asistencia. El log de suite completa original tiene FAIL; solo el usuario puede confirmar un PASS nuevo de esa suite en su maquina. SQLite integral concluyente/race general/E2E prolongados siguen diferidos como politica del desarrollo.
+
+### Hitos generales, porcentajes y lo restante
+
+| Hito | Antes 6143 | Ahora 6143.6 | % previo / actual | Pendiente para cierre general |
+|---|---|---|---|---|
+| PX1 | Upgrade sintetico/DDL reforzado | Igual, tests legacy alineados | Sin peso / sin peso | 069-101 sobre copia SQLite real, backup, rollback y restauracion |
+| PX5.1 | Pendiente | Sin cambio | Sin peso / sin peso | Proxy/firewall/XFF/roles desplegados |
+| PX5.2 | Parcial | Sin cambio de producto | Sin peso / sin peso | Wallet Web/Android, captcha, proof-IP, adapters y E2E |
+| PX5.3 | Pendiente | Sin cambio | Sin peso / sin peso | Ed25519 custodios/aprobadores independientes y rotacion |
+| PX5.4 | RPC simulado | Sin cambio | Sin peso / sin peso | RPC EVM externo y transportes reales |
+| PX5.5 | Integral/race diferidas | Focales del log corregidas | Sin peso / sin peso | Suite integral nueva del usuario, SQLite/race/E2E prolongados |
+| PX6.1 | Finality/reorg simulado | Sin cambio | Sin peso / sin peso | Reorg/finality con cadena real |
+| Transversal | Pendiente | 10 tests estabilizados; no cierre general | Sin peso / sin peso | Contencion multiproceso sostenida y evidencia de suite completa nueva |
+
+**Global historico 82% -> 82% (+0pp), 18% pendiente. PX5/X.5 y avance funcional granular sin ponderacion historica verificable. Ningun hito general funcional cerrado en este correctivo.** Se recomienda APLICAR correctivo 6143.1-6143.6 directamente sobre 6143, SIN avance a 6144, y repetir localmente la suite completa cuando el usuario lo considere conveniente para comprobar los 10 fallos bajo sus cargas reales. No se requieren migraciones SQLite adicionales.

@@ -101,11 +101,12 @@ func TestIter5861WalletDisableStaleReceiptPreservesChallengeAcrossReopen(t *test
 // version-based replay contract; new receipts must use the richer snapshot.
 func TestIter5862DisableReceiptLegacyCompatibility(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "legacy5862.db"))
+	dbPath := filepath.Join(t.TempDir(), "legacy5862.db")
+	s, err := Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	owner := common.HexToAddress("0x0000000000000000000000000000000000005862")
 	_, err = s.CreateFaucetToken(ctx, domain.FaucetTokenCatalogEntry{ID: "token5862", Symbol: "W", Name: "W", Type: domain.TokenTypeERC20, Address: common.HexToAddress("0x0000000000000000000000000000000000005862"), Decimals: 18, AmountWei: big.NewInt(1), DailyBudgetWei: big.NewInt(100), Enabled: true, OwnerAddress: owner, Source: "wallet_registration"})
 	if err != nil {
@@ -125,10 +126,45 @@ func TestIter5862DisableReceiptLegacyCompatibility(t *testing.T) {
 	if result == `{"status":"disabled"}` {
 		t.Fatal("new receipt still uses legacy version-only representation")
 	}
+	// A receipt issued with migration 075 is sealed. Editing only its JSON
+	// cannot manufacture an authentic pre-075 receipt, and must be rejected.
 	if _, err := s.db.ExecContext(ctx, `UPDATE owner_campaign_request_results SET result_json='{"status":"disabled"}' WHERE request_key='key5862'`); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.DisableOwnerCampaignWithAuditKey(ctx, owner, c.ID, "owner", "key5862"); !errors.Is(err, ErrCampaignDisableReplayStale4431) {
+		t.Fatalf("a sealed receipt accepted a synthetic legacy downgrade: %v", err)
+	}
+	// Recreate the historical pre-075 format while the database is closed to
+	// application writes, then let Open upgrade it. This is the meaningful
+	// legacy-compatibility check; the new digest cannot be retro-invented.
+	for _, statement := range []string{
+		`DROP TRIGGER IF EXISTS trg_owner_campaign_receipt_sealed_delete_077`,
+		`DROP TRIGGER IF EXISTS trg_owner_campaign_receipt_sealed_identity_078`,
+		`DROP TRIGGER IF EXISTS trg_owner_campaign_receipt_sealed_replace_079`,
+		`DROP TRIGGER IF EXISTS trg_owner_campaign_receipt_evidence_immutable_075`,
+		`ALTER TABLE owner_campaign_request_results DROP COLUMN receipt_sha256`,
+		`ALTER TABLE owner_campaign_request_results DROP COLUMN receipt_kind`,
+		`DELETE FROM schema_migrations WHERE name IN ('075_owner_campaign_receipt_evidence.sql','076_owner_campaign_receipt_evidence_immutable.sql','077_owner_campaign_receipt_sealed_delete_guard.sql','078_owner_campaign_receipt_sealed_identity_guard.sql','079_owner_campaign_receipt_sealed_replace_guard.sql')`,
+	} {
+		if _, err := s.db.ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Open(dbPath) // upgrade without rewriting the legacy row
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kind, seal string
+	if err := s.db.QueryRowContext(ctx, `SELECT receipt_kind,receipt_sha256 FROM owner_campaign_request_results WHERE request_key='key5862'`).Scan(&kind, &seal); err != nil {
+		t.Fatal(err)
+	}
+	if kind != "" || seal != "" {
+		t.Fatalf("upgrade fabricated evidence for pre-075 receipt: %q %q", kind, seal)
+	}
 	if err := s.DisableOwnerCampaignWithAuditKey(ctx, owner, c.ID, "owner", "key5862"); err != nil {
-		t.Fatalf("legacy v1 receipt rejected: %v", err)
+		t.Fatalf("authentic legacy v1 receipt rejected: %v", err)
 	}
 }
