@@ -1,0 +1,22 @@
+# SCAVIUM Faucet - Validaciones focales corte 6097
+Base aplicada 5994; nuevo ZIP acumulativo 5995-6097. Go 1.23.2 linux/amd64, modulo 1.23.2, GOPROXY=off GOSUMDB=off. No pruebas integrales.
+
+RED_6069.log: 9 casos RED en 3 tablas, por DELETE, UPDATE de identidad y INSERT OR REPLACE (3 por operacion).
+GREEN_6077.log: focales GREEN x2 para migrations 080-088.
+GREEN_6079.log: upgrade concurrente sintetico con 3 procesos, replays historicos intactos, x2 PASS.
+RED_6080.log: 7 casos RED adicionales de REPLACE que evadia triggers de DELETE existentes.
+GREEN_6087.log: RED de 7 familias corregidos por 089-095 y los primeros 9, x2 PASS.
+GREEN_6088.log: test de upgrade concurrente pre-089 simulado con tres procesos, comprobacion de 7 filas y markers, x2 PASS.
+GREEN_6092.log: prueba de comparacion de todas las columnas de receipt original y verificacion de identidad post-upgrade, x2 PASS.
+CROSS_6090.log: 86 fuentes productivas SQLite, 43 archivos tests seleccionados x2 PASS.
+CROSS_6093.log: 86 fuentes productivas SQLite, 44 archivos tests seleccionados x2 PASS.
+IP_6093.log: tests focales IP/canonical/blocklist y abuse, -count=2 PASS.
+CHAIN_6093.log: tests focales chain con RPC/receipt/finality/reorg SIMULADO, -count=2 PASS. NO RPC real.
+VET_6094.log: go vet -p 2 ./cmd/scavium-faucet/internal/store/sqlite PASS.
+BUILD_6094.log: go build -p 2 ./cmd/scavium-faucet/... PASS.
+Nota: comando combinado de validaciones agoto timeout DESPUES de registrar CROSS/IP/CHAIN como PASS; vet y build se ejecutaron nuevamente por separado con resultado PASS. No reclamar como PASS el comando combinado truncado.
+
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, race general, go test ./... y E2E prolongados. NO EJECUTADOS POR ENTORNO: DB SQLite real del usuario, EVM RPC real, Flutter, XFF/proxy real, Ed25519 hardware/productivo.
+Recomendacion: APLICAR sobre 5994 tras backup de SQLite. Integridad CRC, SHA256, manifiesto y reconstruccion se documentan despues del empaquetado.
+RECONSTRUCTED_GREEN_6097.log: regresion SQLite de 86 fuentes y 44 archivos de tests -count=2 sobre arbol reconstruido EXCLUSIVAMENTE desde base aplicada 5994 + ZIP 5995-6097, PASS.
+PACKAGING_6097: 88 miembros acumulativos (7 modificados / 81 nuevos), 0 removidos/renombrados, CRC y SHA256 externos, manifest y reconstruccion byte a byte de 5908 archivos PASS. Miembros del acumulativo 6068 preservados salvo append-only de auditoria.

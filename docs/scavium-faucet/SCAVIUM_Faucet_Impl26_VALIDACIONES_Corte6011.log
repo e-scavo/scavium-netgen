@@ -1,0 +1,47 @@
+SCAVIUM Faucet - Implementacion 26 - VALIDACIONES Corte6011
+Base aplicada confirmada: 5994; iteraciones 5995-6011; Go 1.23.2 linux/amd64.
+GOPROXY=off GOSUMDB=off GOMAXPROCS=2, go -p 2; 84 archivos .go productivos SQLite + tests focales explicitamente seleccionados.
+NO se compilaron/testearon todos los ~1370 archivos de tests SQLite.
+
+RED REPRODUCIDOS (fallaron los asserts antes del cambio productivo):
+== RED 5995-5996: 6 subcasos ==
+- TestClaimControl5995ReplayRejectsDisplacedReceiptAudit/cancel: forged receipt+audit chronology accepted: <nil>
+- TestClaimControl5995ReplayRejectsDisplacedReceiptAudit/retry: forged receipt+audit chronology accepted: <nil>
+- TestClaimControl5996LegacyReplayRejectsForgedStatusAndCreation/cancel/status: forged legacy status accepted: <nil>
+- TestClaimControl5996LegacyReplayRejectsForgedStatusAndCreation/cancel/created_at: forged legacy created_at accepted: <nil>
+- TestClaimControl5996LegacyReplayRejectsForgedStatusAndCreation/retry/status: forged legacy status accepted: <nil>
+- TestClaimControl5996LegacyReplayRejectsForgedStatusAndCreation/retry/created_at: forged legacy created_at accepted: <nil>
+Nota: la PRIMERA tentativa de RED fallo por el trigger de inmutabilidad SQLite. Se corrigio SOLO la fixture deshabilitandolo para simular daño/importacion; ese intento NO se cuenta como RED funcional.
+== RED 5999: 2 subcasos ==
+- TestAllowlist5999InsertedReceiptCannotBecomeNoOp/backdated_generation: forged inserted receipt recognized as no-op: <nil>
+- TestAllowlist5999InsertedReceiptCannotBecomeNoOp/backdated_without_origin: forged inserted receipt recognized as no-op: <nil>
+== RED 6003-6004: 3 subcasos ==
+- TestBlocklist6003ReplayRejectsCoordinatedReasonAndGenerationDrift/reason: coordinated reason drift accepted: <nil>
+- TestBlocklist6003ReplayRejectsCoordinatedReasonAndGenerationDrift/generation: coordinated generation drift accepted: <nil>
+- TestBlocklist6004RemoveReceiptRejectsForgedGeneration: forged remove receipt accepted: <nil>
+
+GREEN tras cambios:
+- GREEN_5997-5998.log: test claim 5995/5996 y legacy 5950/5952/5953/snapshot 5947, -count=2: PASS.
+- GREEN_6000.log: allowlist 5999, 5910-5914, 4234, -count=2: PASS.
+- GREEN_6001-6002.log: upgrade pre074/reopen/invalid marker, -count=2: PASS.
+- GREEN_6002_additional.log: generación futura sin receipt invalido, -count=3: PASS.
+- GREEN_6005.log: blocklist 6003/6004, 5902/5907, 4224, -count=3: PASS.
+- GREEN_6006-6007.log: tres subprocesos SQLite misma clave allowlist + rollback tras trigger, -count=2: PASS.
+- GREEN_6008_cross_regression.log: 23 archivos *_test.go seleccionados, 84 .go productivos + store_test.go, -count=2: PASS.
+- VET_6008.log: go vet de 84 fuentes productivas del paquete sqlite: PASS (exit 0, sin salida).
+- BUILD_6008.log: go build -p 2 ./cmd/scavium-faucet/... : PASS (exit 0, sin salida).
+- PROOF_IP_6008.log: go test ./cmd/scavium-faucet/internal/iputil ./cmd/scavium-faucet/internal/abuse -count=1: PASS ambos paquetes.
+- CHAIN_6009.log: go test ./cmd/scavium-faucet/internal/chain -run '^(TestInspect145[67]|TestInspectSignedAttempt|TestPersistedPayout|TestInspection56[234]|TestConfirmations|TestInspectRejects)' -count=2: PASS.
+- IP_INDEX_6009.log: 5894-5895/5938-5939 index y equivalencias IP, -count=2: PASS.
+
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, go test -race general, E2E prolongados y go test ./... .
+NO EJECUTADOS POR ENTORNO: SQLite real del usuario, migracion 069-074 real/rollback con backup productivo, RPC EVM real, cadena/reorg/finality real, proxy/firewall/XFF desplegados, Wallet Flutter Web/Android, custodia Ed25519/hardware.
+No se alteran protocolos Wallet/RPC/XFF, go.mod/go.sum ni migraciones 001-073. Nuevos receipts allowlist no equivalen a evidencia criptografica autenticada frente a administrador de la BD malicioso.
+
+INTEGRIDAD DEL INCREMENTAL Y PRUEBAS SOBRE ARBOL RECONSTRUIDO:
+- Base real reconstruida: ZIP completo 5982 + ZIP incremental aplicado 5983-5994 = 5827 archivos.
+- ZIP provisional 5995-6011: 16 rutas precisas, 4 modificadas, 12 nuevas, 0 eliminadas/renombradas. CRC: PASS.
+- Overlay de los tres ZIPs: 5839 archivos coinciden byte por byte por SHA256 con el arbol de trabajo; prefijo historico completo de auditoria intacto.
+- MANIFEST: 15 entradas SHA256 verificadas, excluye su propio SHA para evitar circularidad.
+- Test focal sobre arbol reconstruido (claim control 5995/5996/5952/5953, allowlist 5999/6001/6002/6006/6007, blocklist 6003/6004/5902): PASS con -count=1.
+- Tras anexar estas evidencias solo documentales, regenerar ZIP y comprobar CRC/delta/manifest/SHA256 una vez mas. No hay cambios productivos despues de esa reconstruccion.

@@ -18082,3 +18082,353 @@ Produccion modificada: `campaign_disable_key_iter4399.go`, `store.go` (UpdateCam
 **RECOMENDACION: APLICAR** el correctivo de integridad de receipts de altas de token/invitacion sobre base aplicada 5982: incorpora cuatro cierres de seguridad locales, con regresiones focales y compilacion OK. Esto **NO** implica validacion integral, aceptacion externa o 100% de PhaseX. Confirmar aplicacion antes de cambiar la base a 5994; si no se aplica, el siguiente incremental debera seguir acumulando desde 5982. El ZIP contiene manifiesto, diff desde 5982, tres documentos de continuidad y validaciones.
 
 **Verificacion adicional de packaging 5994:** el ZIP provisional 5983-5994 se superpuso al ZIP completo aplicado 5982, se contrastaron SHA256 de los **5827 archivos** contra el arbol final y se ejecuto en el arbol reconstruido el grupo de regresion focal con resultado PASS. La entrega final reempaca solo anexos de evidencia, sin alterar codigo; se comprueba CRC y diff nuevamente. Esto no sustituye pruebas SQLite integrales ni race general.
+
+## Corte 6011 - Replay administrativo y compatibilidad de origen (iteraciones 5995-6011)
+
+**Ultima base EFECTIVAMENTE APLICADA confirmada por el usuario: 5994.** La base de trabajo se reconstruyo desde el ZIP completo del estado 5982 mas el ZIP diferencial aplicado 5983-5994, conservando el prefijo historico completo. El nuevo ZIP `5995-6011` es diferencial respecto a 5994, no a 5982. No se reescriben hechos ni hashes historicos.
+
+### Tres ciclos funcionales reales: RED, implementacion y regresion
+
+1. **Claim control (5995-5998):** RED en `claim_control_receipt_binding_iter5995_test.go`, con seis subcasos (cancel/retry): auditoria y receipt `created_at` desplazados conjuntamente; para receipts pre-072 sin digest, `result_status` y fila de claim modificados en tandem; para receipts pre-072, creacion del claim desplazada al futuro. Replays devolvian `nil`. En `claim_control_key_iter4245.go`, GREEN vincula obligatoriamente `receipt.created_at == result_updated_at == requests.updated_at`, exige `result_status` de la operacion original (`queued`/`rejected`), valida timestamps canonicos y cronologia `requests.created_at <= updated_at`. Mantiene la aceptacion documentada de receipts historicos legitimamente creados. Pruebas RED reproducidas tras ajustar la fixture para simular una BD importada sin trigger de inmutabilidad: el primer intento habia fallado solo por el trigger, NO se contabiliza como RED funcional.
+2. **Allowlist (5999-6002):** RED con dos escenarios de alteracion coordinada de `campaign_allowlist.created_at` y `admin_allowlist_request_results.state_generation`, con/sin la auditoria original; un recibo originalmente de insercion pasaba por un no-op historico. GREEN en `allowlist_key_iter4233.go` + migracion aditiva **074** `074_admin_allowlist_receipt_origin_kind.sql`. Los **recibos nuevos** escriben `receipt_kind='insert'/'noop'` dentro de la misma transaccion; replay exige origen coherente, no admite marcador desconocido ni no-op futuro/invalidado. Los **recibos anteriores a 074** mantienen `receipt_kind=''` sin backfill ni atribuirles evidencia inexistente; una auditoria en el instante del recibo contradice su reclasificacion como no-op. Limitacion reconocida: si un actor controla y reescribe coherentemente fila, receipt, audit y marker, un hash ordinario no es autenticacion criptografica. Test 6001 simulo pre-074, upgrade, `Migrate` repetido, recibos antiguos y nuevos con reapertura (PASS); test 6002 valida tipo corrupto y origen futuro (PASS).
+3. **Blocklist (6003-6005):** tres RED demostrados: cambiar en paralelo `admin_blocklist.reason` y `result_reason`; cambiar en paralelo `blocked_at` y `state_generation`; falsificar una generacion no vacia en recibo de eliminacion. `blocklist_key_iter4223.go` ahora exige `result_reason` igual al motivo ya vinculado por el fingerprint original, alta con `state_generation == receipt.created_at` y tiempo canonico, baja con `state_generation=''`. Tres rechazos GREEN, compatible con recibos IPv6 legacy historicos sin cambiar algoritmo del fingerprint.
+
+### Integracion y cobertura focal
+
+- **6006:** prueba con tres subprocesos reales apuntando a la misma SQLite y misma clave de alta de allowlist. Se verifica exactamente un recibo insert, una auditoria y una entrada, y un recibo no-op posterior. PASS `-count=2`.
+- **6007:** trigger de fallo de escritura de receipt provoca rollback completo de entrada y auditoria; eliminado el trigger, se acepta nueva alta y replay. PASS `-count=2`.
+- **6008:** regresion focal transversal sobre 23 archivos de tests elegidos y 84 fuentes productivas SQLite, `-count=2`, PASS; `go vet` de fuentes y `go build ./cmd/scavium-faucet/...` PASS. `internal/iputil` y `internal/abuse` PASS, sin modificar limite de confianza de XFF.
+- **6009:** inspeccion de receipts, finality y reorg con doubles de RPC de cadena PASS `-count=2`; compatibilidad de IP legacy/index IPv6 con SQLite sintetica PASS `-count=2`. Nada de esto acredita cadena RPC real, despliegue XFF real o rendimiento del indice bajo carga real.
+- **6010-6011:** consolidacion documental y ZIP diferencial; **no** se cuentan como ciclos de implementacion productiva.
+
+**Alcance:** tres fuentes productivas editadas; cinco archivos de tests nuevos; una migracion SQL aditiva (074). Sin cambios en `go.mod`, `go.sum`, wallet, RPC, autoridad Ed25519, proxy, ni migraciones 001-073. No se borran ni renombran archivos. No existe MAC/firma externa para autenticar el historial SQLite frente a una reescritura maliciosa completa.
+
+### Hitos generales, pendientes y porcentajes
+
+| Hito | Antes 5994 | Ahora 6011 | Porcentaje anterior/actual | Pendiente concreto para cierre |
+|---|---|---|---|---|
+| PX1 (migraciones) | Pendiente | Pendiente, simulacion 074 PASS | No calibrado / no calibrado | Upgrades reales 069-074, backup/restauracion, snapshots historicos reales y rollback |
+| PX5.1 (infra) | Pendiente | Pendiente | No calibrado / no calibrado | Proxy/firewall/XFF/roles desplegados y evidencia de red confiable |
+| PX5.2 (wallet/antifraude) | Parcial reforzado | Parcial reforzado: allowlist/blocklist | No calibrado / no calibrado | Flutter Web/Android, captcha/riesgo, proof-IP/adapters y E2E reales |
+| PX5.3 (Ed25519) | Pendiente | Pendiente | No calibrado / no calibrado | Custodios independientes, rotacion y operacion productiva |
+| PX5.4 (RPC) | Pendiente | Pendiente; dobles focales PASS | No calibrado / no calibrado | RPC real, fallos de transporte/identidad/recibos canonicos |
+| PX5.5 (validaciones) | Diferido | Diferido; control de claims y allowlist focal PASS | No calibrado / no calibrado | SQLite integral concluyente, `go test -race` general y E2E largos por el usuario |
+| PX6.1 (finality/reorg) | Pendiente | Pendiente; dobles focales PASS | No calibrado / no calibrado | Cadena EVM real y reorg/finality comprobables |
+| Transversal | Pendiente | Pendiente; multiproceso allowlist focal PASS | No calibrado / no calibrado | Pruebas sostenidas multiproceso con carga real y regresion historica residual |
+
+**Global historico: 82% -> 82% (+0 puntos porcentuales), 18% pendiente. PX5/X.5 y porcentaje funcional granular no calculables por falta de ponderacion historica verificable.** Se cerraron **tres grupos de defectos focales** (11 subcasos RED comprobados), no un hito general PX al 100%. Pruebas SQLite integral concluyente, race general, E2E largos y `go test ./...` siguen DIFERIDAS POR ACUERDO. No se ejecutaron en este entorno DB real del usuario, RPC EVM/Flutter, proxy desplegado ni hardware productivo.
+
+**Aplicacion recomendada: APLICAR** sobre 5994 por cierre de tres grupos de fallos demostrados, nueva evidencia de origen persistente para allowlist y validaciones focales positivas. Al aplicar migracion 074 en la maquina real, realizar backup habitual antes de migrar; no confundir prueba sintetica de upgrade con restauracion real. Proxima iteracion **6012**, siempre diferencial desde 6011 solo despues de confirmacion de aplicacion. Documentos `PROMPT_MAESTRO`, `HANDOFF` y `PROXIMA_TAREA` correspondientes al corte 6011 se incluyen en el ZIP junto con diff/manifest/validaciones.
+
+**Integridad adicional del corte 6011:** se reconstruyo el repositorio completo con el ZIP base 5982, el diferencial aplicado 5983-5994 y el nuevo incremental 5995-6011. Se verificaron 5839 hashes de archivo iguales a la copia de trabajo, 16 rutas exactas de delta (4 modificadas/12 nuevas), 0 borrados/renombrados, CRC, manifiesto de 15 hashes (excluye autocita) y prefijo historico intacto. Las regresiones focales de claim/allowlist/blocklist corrieron y pasaron sobre el arbol reconstruido. El ZIP definitivo contiene solamente la ampliacion documental posterior a esta comprobacion; se vuelve a verificar sin atribuir pruebas no ejecutadas.
+
+
+## Corte 6024 - Migraciones concurrentes y receipts administrativos (6012-6024)
+
+**Ultima base EFECTIVAMENTE APLICADA confirmada: 5994.** Corte 5995-6011 generado y NO confirmado como aplicado. Este corte 5995-6024 acumula ambos grupos de modificaciones sobre la base 5994. No reiniciar numeracion: siguiente iteracion 6025. No se altera ni se corrige retrospectivamente el prefijo historico de auditoria.
+
+### Tres ciclos funcionales con pruebas RED -> GREEN
+
+1. **6012-6015, arranque SQLite y migraciones concurrentes:** RED reproducido en `migration_concurrent_iter6012_test.go` con aplicacion tardia de migracion ya confirmada (UNIQUE), cinco concurrentes (tabla ya creada) y tres `Open` en procesos distintos contra upgrade sintetico pre-074 (UNIQUE). GREEN en `store.go`: `applyMigration` intenta reservar primero el nombre con `INSERT ... ON CONFLICT(name) DO NOTHING` dentro de la MISMA transaccion que ejecuta DDL; el primer write serializa concurrentes y el duplicado omite DDL. Ante error de DDL, el rollback elimina tambien el marcador provisional. Test de rollback/recuperacion PASS. NO se modifican los archivos SQL 001-074 ni se invalida la semantica de `Migrate` en series antiguas.
+2. **6016-6017, replay keyed de update token:** RED en `token_update_receipt_iter6016_test.go` para auditoria borrada, duplicada, fecha modificada conjuntamente con respuesta/estado, y payload cambiado conjuntamente con respuesta/estado. GREEN en `store.go`: compara `receipt.created_at` con `saved.updated_at`, exige una sola auditoria original actor/accion/target/instante y que la respuesta represente el mismo fingerprint canonico de los campos solicitados. Los fingerprints historicos previos a la normalizacion/Source se siguen admitiendo si la solicitud original es identica; se preserva el contrato donde Source no es mutable por este endpoint. No se atribuyen garantias retroactivas de snapshot a los antiguos receipts.
+3. **6018-6019, replay keyed de review de registro:** RED en `registration_review_receipt_iter6018_test.go` para auditoria borrada/duplicada y reason/version de registro adulteradas. GREEN: la validacion revisa el registro y auditoria EN LA MISMA transaccion, exige status/reason/version/cronologia originales y retorna el registro leido dentro de esa transaccion. `ErrRegistrationReviewReplayStale6018` distingue el estado corrupto de reutilizacion distinta de idempotency key. Se conserva formato historico: audit `created_at` RFC3339 a segundos; receipt/registro con precision original.
+
+### Verificacion de compatibilidad y limites
+
+- **6020:** `token_update_legacy_iter6020_test.go` comprueba dos fingerprints historicos (raw previo a canonizacion, y Source incluido) con un replay valido, PASS x2.
+- **6021:** seleccion de 24 archivos de tests / 84 fuentes SQLite productivas, `-count=2`, PASS tras incorporar fixture previa `seedToken4459` a la seleccion (el primer intento no compilo solo por faltante de dicha fixture en el conjunto de pruebas especificado; no fue un fallo productivo). `go vet` de 84 fuentes PASS; `go build ./cmd/scavium-faucet/...` PASS. `internal/iputil` y `internal/abuse` PASS. RED originales preservados como logs de trabajo.
+- **6022-6024:** consolidacion documental, diferencial desde 5994, manifiesto SHA256, ZIP y reconstruccion verificable, sin contabilizar como nuevas correcciones productivas.
+
+**LIMITES:** los tests RED consideran alteracion parcial/fuera de banda de BD; hashes y auditorias alojados en la misma SQLite NO son firmas/MAC contra reescritura maliciosa completa de DB. No se corrieron `go test ./...`, SQLite integral concluyente, `go test -race` general ni E2E prolongados POR ACUERDO. No se probaron upgrade 069-074 en BD REAL del usuario, RPC EVM en vivo/reorg real, XFF/firewall productivo, Flutter Web/Android ni custodios Ed25519/hardware. El upgrade 074 se probo sintetico y con procesos, NO sustituye un backup real.
+
+### Hitos generales y pendientes de aceptacion
+
+| Hito | Estado anterior (6011) | Estado actual (6024) | Anterior / actual (calibrado) | Falta para cerrar |
+|---|---|---|---|---|
+| PX1 | Pendiente | Pendiente, concurrent startup corregido | No calibrado / no calibrado | Upgrades 069-074 reales con backup, rollback/restauracion y registros historicos |
+| PX5.1 | Pendiente | Pendiente | No calibrado / no calibrado | Proxy/firewall/XFF/roles desplegados y prueba externa de frontera confiable |
+| PX5.2 | Parcial reforzado | Parcial reforzado, integridad admin | No calibrado / no calibrado | Wallet Flutter Web/Android, captcha/riesgo, proof-IP/adapters y E2E |
+| PX5.3 | Pendiente | Pendiente | No calibrado / no calibrado | Custodios Ed25519 independientes, rotacion y operacion productiva |
+| PX5.4 | Pendiente | Pendiente | No calibrado / no calibrado | RPC EVM externo, fallos de transporte e identidad |
+| PX5.5 | Diferido | Diferido por acuerdo; mas tests focales PASS | No calibrado / no calibrado | SQLite integral concluyente, race general y E2E prolongados por usuario |
+| PX6.1 | Pendiente | Pendiente | No calibrado / no calibrado | Finality/reorg de cadena real con evidencia |
+| Transversal | Pendiente | Avance focal: migraciones multiproceso y receipts | No calibrado / no calibrado | Carga multiproceso sostenida y cobertura historica residual |
+
+**Global historico: 82% -> 82% (+0 puntos porcentuales), resto 18%. X.5 y avance funcional granular: no calculables sin ponderacion heredada.** Cierre de tres grupos de fallos concretos y compatibilidad focal, NO cierre de un hito general PX al 100%. Proxima iteracion **6025**. El ZIP acumulativo debe llamarse `scavium-netgen-phaseX.impl26.iter5995-6024.zip` mientras la ultima base aplicada confirmada siga siendo 5994; si el usuario confirma previamente 6011, reconciliar la base y documentarlo en el proximo corte, nunca asumirlo.
+
+**Decision recomendada: APLICAR** 5995-6024 sobre 5994, una vez hecho backup habitual de SQLite (incluye la migracion 074 procedente de 6011). NO solicitar integrales/race general prematuramente.
+
+**Cierre de integridad 6024:** el diferencial acumulativo desde la base aplicada 5994 contiene 27 entradas (5 modificadas, 22 nuevas, 0 borradas o renombradas); 5849 archivos coinciden byte a byte tras reconstruir; SHA256 externo y CRC del ZIP PASS. Regresion focal ejecutada tambien sobre repositorio reconstruido (25 tests elegidos/84 fuentes productivas, -count=2) PASS. La auditoria historica previa a este corte permanece prefijo byte-identico.
+
+
+## Corte 6038 - Receipts de owner campaigns y migracion bajo cancelacion (6025-6038)
+
+**Ultima base efectivamente APLICADA confirmada: 5994.** Ultimo ZIP generado 5995-6024 sin confirmacion de aplicacion. Nuevo paquete **5995-6038** es acumulativo y diferencial desde **5994**, arrastra integra la migracion 074 y los cambios de 5995-6024. Proxima iteracion **6039**. El prefijo historico de auditoria hasta 6024 permanece byte-identico.
+
+### Tres hallazgos RED comprobados y correcciones reales
+
+1. **6025-6027, creacion owner campaign:** `TestOwnerCampaign6025CreateReplayRejectsRequestPayloadDrift` reprodujo RED (`nil` indebidamente) si un escritor externo alteraba conjuntamente el nombre de la campana y el `result_json` del receipt, dejando request_hash y audit intactos. Se introdujo `ownerCampaignRequestedFieldsCurrent6027` y una comprobacion en `CreateOwnerCampaignWithAuditKey`: el resultado debe coincidir con todos los campos controlados originalmente por la peticion (id, name, token_id, scope, enabled, budget, schedule). GREEN x2. No se confunde coincidencia de fila/JSON con prueba de originalidad de la solicitud.
+2. **6026-6027, actualizacion CAS owner campaign:** `TestOwnerCampaign6026UpdateReplayRejectsRequestPayloadDrift` reprodujo RED por la misma alteracion coordinada contra la actualizacion con CAS. Se reutiliza el helper para exigir correspondencia de los campos solicitados antes de certificar el recibo. Se preserva la comparacion por instante de fechas opcionales y la validacion de estado, auditoria y autorizacion ya existentes. GREEN x2.
+3. **6028-6029, cronologia de creacion:** `TestOwnerCampaign6028CreateReplayRejectsForgedCreationLineage` reprodujo RED cuando fila y JSON atrasaban `created_at` 24h pero conservaban el audit y version `updated_at` reales. En creaciones keyed originales, `created_at` y `updated_at` proceden del mismo instante de servidor. Su equivalencia temporal se exige en replay. GREEN x2, incluidos replays de horarios equivalentes y agenda expirada.
+
+### Otros ciclos focales y regresiones
+
+- **6030:** `TestMigration6030CancelledUnderExternalWriterRetriable`: writer externo mantiene `BEGIN IMMEDIATE`, intento de migracion con deadline corto falla sin marcador ni DDL, se libera lock y misma migracion pasa/repite de forma idempotente. PASS x2. El timeout real observado responde a busy handler SQLite; no se atribuye cancelacion inmediata ni se cambio la implementacion del driver.
+- **6031:** el caso de `created_at` posterior a `updated_at` durante un replay CAS ya era rechazado por la validacion de lifecycle de `scanCampaign`. Se conserva su prueba, sin atribuirse una correccion nueva (el primer test requeria una clase concreta de error y se alineo con el contrato preexistente: rechazo, no clase de error especifica).
+- **6032-6035:** cross-regression focal de **29 archivos de tests y 85 fuentes productivas SQLite**, `-count=2`, PASS; seleccion incluye 6012, 6016, 6018, 5983 y tests historicos owner-campaign. Al preparar la seleccion, se retiro una ruta de test heredada que no existe (`admin_receipt_audit_iter5922_test.go`); no es un fallo productivo ni se altera la auditoria antigua.
+- **6033:** `go vet` de fuentes SQLite PASS, `go build ./cmd/scavium-faucet/...` PASS, IP/abuse focal `-count=2` PASS.
+- **6034:** subcasos adicionales alteran scope, budget, enabled y starts_at tanto en SQLite como en JSON del receipt; todos rechazados por el contrato nuevo PASS x2.
+- **6036-6038:** comprobacion de diff acumulativo desde 5994, documentos de continuidad, manifiesto, ZIP CRC/SHA256 y reconstruccion independiente. No contar como nuevas implementaciones productivas.
+
+**Integridad y limite de amenaza:** se testea alteracion parcial/fuera de banda de registros y resultado; no se afirma autenticidad criptografica frente a un atacante capaz de reescribir simultaneamente toda la SQLite, incluido el ledger y los audits. Los recibos preexistentes no reciben hashes retroactivos ni migraciones inventadas. No se modifica la politica de autoridad, Wallet, proxy o RPC. Queda por auditar el linaje de `created_at` en updates sobre campañas importadas cuando la creacion original carece de prueba inmutable.
+
+### Hitos generales, antes vs actual, y faltantes de cierre
+
+| Hito | Antes 6024 | Ahora 6038 | Porcentaje anterior / actual | Pendiente concreto para cierre |
+|---|---|---|---|---|
+| PX1 | Pendiente | Pendiente; cancelacion migracion focal PASS | No calibrado / no calibrado | Upgrades 069-074 sobre backup REAL, restauracion y rollback aceptados |
+| PX5.1 | Pendiente | Pendiente | No calibrado / no calibrado | Proxy, firewall, XFF autentico y roles desplegados |
+| PX5.2 | Parcial reforzado | Parcial reforzado; receipts owner campaign | No calibrado / no calibrado | Wallet Flutter Web/Android, captcha/riesgo, proof-IP/adapters y E2E |
+| PX5.3 | Pendiente | Pendiente | No calibrado / no calibrado | Ed25519 custodios/aprobadores independientes y rotacion |
+| PX5.4 | Pendiente | Pendiente | No calibrado / no calibrado | RPC EVM externo, fallos de transporte/identidad reales |
+| PX5.5 | Diferido | Diferido; cross-regression focal PASS | No calibrado / no calibrado | SQLite integral concluyente, race general, E2E prolongados (usuario) |
+| PX6.1 | Pendiente | Pendiente | No calibrado / no calibrado | Finality/reorg de cadena EVM real y evidencia |
+| Transversal | Pendiente | Avance focal owner receipts + locks SQLite | No calibrado / no calibrado | Multiproceso sostenido y auditorias legacy restantes |
+
+**Indicador global historico: 82% -> 82% (+0pp), 18% pendiente. PX5/X.5 y avance funcional granular no medibles sin ponderacion historica confiable. No se cerro un hito general al 100%.** Se cerraron tres casos concretos RED/GREEN y un contrato focal de cancelacion/verificacion bajo lock. La politica de pruebas permanece: SQLite integral concluyente, `go test -race` general, `go test ./...` y E2E prolongados DIFERIDOS POR ACUERDO. No se ejecuto migracion en SQLite real del usuario, RPC EVM real, Flutter, proxy productivo o hardware.
+
+**Recomendacion de aplicacion: APLICAR** `5995-6038` directamente sobre 5994 con respaldo SQLite previo (incluye 074); no aplicar primero 5995-6024. Solo una nueva confirmacion del usuario convertira 6038 en base aplicada. La proxima iteracion 6039 sera diferencial 6039-N desde 6038 si se confirma; en caso contrario 5995-N desde 5994.
+
+**Verificacion sobre arbol reconstruido (6038):** 5858 archivos comparados por SHA256 contra fuente, seleccion focal SQLite de 29 tests / 85 fuentes productivas con `-count=2` PASS, CRC y SHA256 externo del ZIP PASS. El codigo de esta reconstruccion coincide con el codigo que se entrega.
+
+
+## Corte 6055 - Owner campaign receipt evidence e inmutabilidad (iteraciones 6039-6055)
+
+**Base APLICADA confirmada: 5994.** ZIP anterior 5995-6038 generado, pero el usuario NO ha confirmado aplicacion. Nuevo ZIP **5995-6055** es acumulativo desde 5994; contiene 5995-6038 completo y las implementaciones 6039-6055. Proxima iteracion 6056 (nueva base 6055 SOLO tras confirmacion de aplicacion). Archivo historico append-only: prefijo hasta 6038 conservado exactamente.
+
+### Evidencia RED y correcciones productivas
+
+1. **6039/6040, owner campaign keyed disable:** `TestOwnerCampaign6039DisableReceiptRejectsCoordinatedRowAndJSONDrift` reprodujo RED real: modificacion simultanea de `campaigns.name` y JSON snapshot de `owner_campaign_request_results` con audit, updated_at y hash de solicitud intactos devolvia `nil`. Migracion 075 agrego `receipt_kind` y `receipt_sha256` a `owner_campaign_request_results`, y se almacenan atomicos con receipt, mutacion y audit. `ownerCampaignReceiptSeal6040` liga owner/key/hash/JSON/momento/tipo. Replay compara evidencia antes de aceptar estado. GREEN focal x2. No se modifica la autorizacion, solo integridad.
+2. **6042, owner keyed no-op CAS:** `TestOwnerCampaign6042NoopReceiptRejectsCoordinatedChronologyDrift` reprodujo RED real: cambiar `created_at` tanto en fila como en JSON de resultado, sin tocar audit, admitia replay no-op indebidamente. GREEN con digest y `receipt_kind='noop'` distinto de `update`, y chequeo de tiempo de receipt posterior a version persistida para no-op nuevo. Se sellan asimismo los nuevos `create`, `update` y `disable`. Recibos legacy pre-075 siguen con evidencia vacia y comprobaciones historicas, sin hashes ni origen inventados.
+3. **6043-6045, forward compatibility:** prueba de upgrade simulando esquema pre-075 (se retiran columnas y marcadores antes de Open) prueba que no hay backfill y create/no-op antiguos siguen replayables. Nuevos cuatro tipos se persisten con digest. Intentos de modificar tipo/digest detectados.
+4. **6046, proteccion downgrade:** se detecto que cambiar simultaneamente `receipt_kind` y `receipt_sha256` a vacio aparentaria un receipt legacy. Se incorporo migracion 076 con trigger inmutable para evidence sellada. El primer intento con trigger en archivo 075 fallo RED con `SQL logic error: incomplete input` por splitter de migraciones. Se movio el trigger a 076 marcada `-- migration:single-statement` sin cambiar el parser; GREEN x2. El trigger impide UPDATE de evidence de sellos nuevos, pero un atacante con control completo del esquema SQLite podria eludirlo: no atribuir firma externa.
+5. **6047-6048, regresion:** la primera corrida cruzada fallo por una expectativa textual historica en test `owner_campaign_ledger_integrity_iter4175_test.go`: ahora la evidencia de JSON corrupto devuelve `ErrCampaignVersionConflict` antes de deserializacion. Se corrigio SOLO el test para exigir conflicto tipado; nueva regresion PASS x2. No se relajo la politica de rechazo.
+6. **6049:** upgrade multiproceso real temporal de tres procesos sobre 075+076, simulando BD con receipt legacy anterior a ambos migraciones; marcadores correctos, sin duplicacion, legacy intacto PASS x2.
+7. **6050-6052:** vet SQLite, build faucet, IP/abuse focal, RPC/reorg/finality simulado y EXPLAIN INDEX IPv6, allowlist, claims focal PASS. No se atribuye acceptance con RPC real ni escalabilidad real a tests sinteticos.
+8. **6053-6055:** documentos de continuidad, auditoria append-only, diff acumulativo, manifiesto, ZIP y reconstruccion. Estas etapas NO se cuentan como implementaciones funcionales.
+
+### Hitos generales, porcentajes y faltantes
+
+| Hito | Antes (6038) | Actual (6055) | % anterior/actual por hito | Faltante para cierre general |
+|---|---|---|---|---|
+| PX1 | Pendiente | Pendiente, upgrades 075/076 sinteticos PASS | No calibrado / no calibrado | Migraciones 069-076 en BD real con backup/restore y rollback verificados |
+| PX5.1 | Pendiente | Pendiente | No calibrado / no calibrado | XFF, firewall, proxy, roles desplegados y prueba de red real |
+| PX5.2 | Parcial reforzado | Parcial reforzado por receipts owner | No calibrado / no calibrado | Flutter Wallet Web/Android, captcha/riesgo, proof-IP/adapters y E2E reales |
+| PX5.3 | Pendiente | Pendiente | No calibrado / no calibrado | Custodios Ed25519 independientes, rotacion y operacion productiva |
+| PX5.4 | Pendiente | Pendiente, pruebas RPC dobles PASS | No calibrado / no calibrado | RPC EVM real, identidad/recibos canonicos y errores de transporte |
+| PX5.5 | Diferido | Diferido; regresion focal PASS | No calibrado / no calibrado | SQLite integral concluyente, race general, E2E prolongados por usuario |
+| PX6.1 | Pendiente | Pendiente; reorg/finality simulado PASS | No calibrado / no calibrado | Cadena real finality/reorg con evidencia |
+| Transversal | Pendiente | Avance focal receipts + migraciones multiproceso | No calibrado / no calibrado | Contencion sostenida y cobertura audit historica residual |
+
+**Global historico: 82% -> 82% (+0pp), 18% pendiente. PX5/X.5 y avance funcional granular NO cuantificables con pesos historicos verificables. No se cerro hito general PX al 100%.** Se cerraron dos defectos RED/GREEN y reforzo focal adicional frente a downgrade (no proteccion contra full-db tamper).
+
+**Pruebas diferidas por acuerdo:** SQLite integral concluyente, go test -race general, go test ./... y E2E prolongados. NO ejecutadas por entorno: BD real, EVM RPC real, Flutter, XFF/roles productivos y Ed25519 de hardware.
+
+**Recomendacion: APLICAR** `5995-6055` sobre ultima base aplicada confirmada 5994, previo backup SQLite porque incluye migraciones 074,075,076. No requiere instalar 6038 primero. Manifiesto y checksum externo; test de CRC y reconstruccion desde 5994 antes de publicacion.
+
+
+## Corte 6068 - Owner campaign receipt sealed identity and replacement guards (iteraciones 6056-6068)
+
+**Ultima base APLICADA confirmada por el usuario: 5994.** Ultimo ZIP previo generado `5995-6055`, NO confirmado como aplicado. Este corte `5995-6068` incluye todos los cambios 5995..6068 respecto de 5994. Siguiente iteracion 6069, con diferencial 6069-N solo si el usuario confirma haber aplicado 6068; de lo contrario continuar 5995-N desde 5994. Mantener historial append-only.
+
+### Tres ciclos de defectos reales RED -> GREEN
+
+1. **6056 RED:** `TestOwnerCampaign6056SealedReceiptCannotBeDeletedAndKeyReused` comprobo que un `DELETE` SQL de un recibo sellado `create` dejaba la clave libre, permitiendo reutilizarla para un `disable` sobre la misma campana (resultado indebido `nil`). **6058 GREEN:** migracion aditiva `077_owner_campaign_receipt_sealed_delete_guard.sql` agrega trigger BEFORE DELETE para recibos con evidencia; la transicion ilegítima deja de ser posible por DELETE ordinario.
+2. **6057 RED:** `TestOwnerCampaign6057SealedReceiptIdentityCannotMove` reprodujo `UPDATE owner_campaign_request_results SET request_key=...` aceptado contra un recibo sellado, liberando la clave original. **6058 GREEN:** migracion aditiva `078_owner_campaign_receipt_sealed_identity_guard.sql` rechaza UPDATE de `owner_address` o `request_key` de filas selladas si cambia el valor.
+3. **6059 RED:** `TestOwnerCampaign6059SealedReceiptCannotBeReplaced` demostro que `INSERT OR REPLACE` podia borrar/reemplazar implicitamente un recibo sellado por otro sin evidence. DELETE trigger no se ejecuta en esta via de SQLite cuando `recursive_triggers` esta desactivado. **6060 GREEN:** migracion `079_owner_campaign_receipt_sealed_replace_guard.sql`, BEFORE INSERT con consulta de clave sellada existente, rechaza esa sustitucion antes de resolver conflicto UNIQUE.
+
+Las tres migraciones 077-079 contienen `-- migration:single-statement` y cada trigger se crea en una unica transaccion/ejecucion de migracion. Sin modificaciones de produccion Go, sin nuevas columnas, sin reescritura de recibos anteriores a 075. Los tres triggers se aplican exclusivamente a registros con `receipt_kind` o `receipt_sha256` presentes. Evidencia criptografica sigue siendo SHA256 dentro de SQLite y NO equivale a firma externa; atacante que puede DROP TRIGGER, DROP TABLE, manipular schema_migrations o reemplazar toda la BD queda fuera de garantia. Operaciones SQL ordinarias explicitamente cubiertas: DELETE, UPDATE owner/key, INSERT OR REPLACE sobre clave sellada.
+
+### Compatibilidad y regresiones
+
+- **6061:** prueba `TestOwnerCampaign6061UnsealedLegacyReceiptsRemainUnsealed` comprueba que un recibo sintetico historico con evidencia vacia NO queda sometido retroactivamente a las nuevas restricciones. No se inventan sellos ni pruebas de autenticidad para la epoca anterior a 075.
+- **6062:** se actualizaron SOLO las fixtures de pruebas de upgrade `owner_campaign_receipt_upgrade_iter6043_test.go` y `owner_campaign_migration_multiprocess_iter6049_test.go` para desmontar/retirar correctamente los nuevos triggers y marcadores antes de simular un esquema anterior a 075. El test multiproceso con tres aperturas verifica marcadores 075-079, creacion nueva post-upgrade, rechazo DELETE, UPDATE de identidad, REPLACE y replay historico. PASS -count=2.
+- **6063:** regresion cruzada seleccionada: 86 fuentes SQLite productivas y 33 archivos de pruebas seleccionados, `-count=2`, PASS. Contiene pruebas historicas de claim control, tokens, allow/block list, campanas, recibos, migraciones y las nuevas.
+- **6064:** `go vet ./cmd/scavium-faucet/internal/store/sqlite`, `go build -p 2 ./cmd/scavium-faucet/...`, tests focales `iputil`/`abuse` x2 PASS.
+- **6065:** tests simulados focales de watcher RPC/receipt/finality/reorg x2 PASS y tres tests SQLite de indices / plan de consultas para IPv6, allowlist, claims x2 PASS. No son pruebas en cadena EVM real, ni bajo cardinalidades productivas.
+- **6066-6068:** auditoria, documentacion de corte, manifiesto, ZIP diferencial acumulativo y reconstruccion independiente. No se cuentan como cambios productivos.
+
+### Hitos generales, estados, porcentajes y faltantes de cierre
+
+| Hito | Antes 6055 | Actual 6068 | % anterior / actual | Faltante concreto para cierre |
+|---|---|---|---|---|
+| PX1 | Pendiente; upgrade sintetico 075/076 PASS | Pendiente; 077-079 y upgrade concurrente focal PASS | No calibrado / no calibrado | Upgrades 069-079 con BD real, backup, rollback y restore verificados |
+| PX5.1 | Pendiente | Pendiente | No calibrado / no calibrado | XFF confiable, proxy, firewall y roles desplegados con pruebas de red |
+| PX5.2 | Parcial reforzado | Parcial reforzado por bloqueo de reutilizacion de claves | No calibrado / no calibrado | Flutter Wallet Web/Android, captcha/riesgo, proof-IP/adapters y E2E reales |
+| PX5.3 | Pendiente | Pendiente | No calibrado / no calibrado | Custodia/aprobadores Ed25519 realmente independientes y rotacion |
+| PX5.4 | Pendiente, simulacion RPC PASS | Pendiente, simulacion RPC focal PASS | No calibrado / no calibrado | RPC EVM externo, identidad y fallos reales de transporte |
+| PX5.5 | Diferido | Diferido; regresion focal PASS | No calibrado / no calibrado | SQLite integral concluyente, race general, E2E largos por usuario |
+| PX6.1 | Pendiente | Pendiente, finality/reorg simulado PASS | No calibrado / no calibrado | Finality/reorg contra cadena real con evidencia |
+| Transversal | Pendiente | Mayor proteccion del ledger sellado contra DELETE/UPDATE identidad/REPLACE | No calibrado / no calibrado | Contencion sostenida y auditoria residual de replays legacy |
+
+**Global historico 82% -> 82% (+0pp), 18% pendiente. PX5/X.5, avance funcional granular y porcentaje por hito carecen de denominador calibrado; no inventar cifras. Ningun hito general cerrado al 100%.** Tres defectos focales RED/GREEN cerrados sin declarar aceptacion PhaseX completa.
+
+**Pruebas diferidas por acuerdo:** SQLite integral concluyente, race general, `go test ./...`, E2E prolongados. **No ejecutadas por entorno:** migracion en SQLite real del usuario, RPC EVM real, Flutter, infraestructura XFF/proxy/firewall y hardware/Ed25519 productivo.
+
+**Decision provisional: APLICAR** acumulativo `5995-6068` sobre ultima base aplicada confirmada 5994, previo backup SQLite porque incluye migraciones 074-079. No aplicar 6055 por separado. Recomendar pruebas locales integrales solo cuando cierren los hitos generales pactados. Ver HANDOFF, PROXIMA_TAREA, PROMPT_MAESTRO, VALIDACIONES y MANIFEST Corte6068.
+
+**Verificacion del paquete final 6068:** tras incorporar evidencia de logs, ZIP diferencial acumulativo de **61 archivos (7 modificados / 54 nuevos), 0 eliminados, 0 renombrados**. La reconstruccion desde 5994 compara por SHA256 **5.881 archivos**. CRC y `sha256sum -c` del ZIP externos PASS. La regresion cruzada focal repetida sobre arbol reconstruido (86 fuentes/33 tests `-count=2`) PASS. El manifiesto de miembros excluye su propio SHA para evitar circularidad; la integridad del ZIP se verifica con el archivo `.zip.sha256` externo. Los primeros 2.402.825 bytes de auditoria del corte 6055 se conservan intactos. Se incluye archivo EVIDENCIA Corte6068 con salidas RED/GREEN.
+
+## Corte 6097 - Non-owner admin receipt namespace and REPLACE guards (iteraciones 6069-6097)
+
+**Ultima base APLICADA confirmada: 5994.** Ultimo ZIP generado 5995-6068 no confirmado aplicado. El nuevo ZIP **5995-6097** es diferencial acumulativo desde 5994 e incluye todas las modificaciones 5995-6097. Proxima iteracion 6098. No reescribir auditoria append-only ni los cortes historicos.
+
+### Evidencia RED y correcciones productivas
+
+1. **6069 RED:** los receipts persistentes `admin_token_request_results`, `admin_invitation_request_results` y `admin_campaign_mutation_results` aceptaban `DELETE` ordinario, liberando la clave para otra peticion. Tres RED reproducidos con nuevas fixtures de recibos legitimos. **6070-6071 GREEN:** migraciones aditivas **080-082** instalan BEFORE DELETE en cada tabla.
+2. **6072 RED:** los mismos tres receipts permitian `UPDATE` de las columnas que forman la identidad unica (`actor,request_key` o `operation,request_key`), liberando la clave anterior. Tres RED reproducidos. **6073-6074 GREEN:** **083-085** bloquean cambios en las columnas de identidad (no bloquean cambios de payload usados por las fixtures de replay historico).
+3. **6075 RED:** `INSERT OR REPLACE` podia sustituir los tres receipts pasando por la resolucion interna de conflictos SQLite, que no dispara el trigger DELETE cuando `recursive_triggers=OFF`. Tres RED reproducidos. **6076-6077 GREEN:** BEFORE INSERT condicional **086-088** rechaza la reutilizacion de claves persistidas.
+4. **6078-6079:** test de upgrade desde esquema pre-080 sintetico, tres procesos simultaneos, preservacion de todas las columnas de receipts, replays legitimos y marcadores 080-088 unicos. PASS x2. No es upgrade de BD real.
+5. **6080 RED:** siete familias con triggers existentes de DELETE/UPDATE tambien permitian `INSERT OR REPLACE`: `admin_blocklist_request_results`, `admin_allowlist_request_results`, `admin_claim_control_results`, `admin_runtime_policy_request_results`, `admin_mode_request_results`, `admin_registration_review_results`, `admin_verified_activation_results`. Siete RED reales reproducidos con `recursive_triggers=OFF` explicitamente en la conexion.
+6. **6081-6087 GREEN:** migraciones aditivas **089-095** agregan un trigger BEFORE INSERT por tabla que rechaza claves primarias existentes, cerrando REPLACE sin alterar recibos legados.
+7. **6088:** tres procesos concurren para aplicar sinteticamente 089-095 sobre BD con receipts preexistentes; comprueba marcadores unicos, todos los campos originales sin modificaciones, y rechazos REPLACE efectivos. PASS x2.
+8. **6089-6093:** regresiones SQLite de 86 fuentes productivas y 44 archivos tests seleccionados `-count=2` PASS, IP/abuse focal x2 PASS, chain con mocks RPC/reorg/finality focal x2 PASS. Se reforzo la fixture 6078 para comparar todas las columnas, no solo keys. Un comando combinado de validacion agoto timeout tras escribir resultados cruzados/chain; vet y build se separaron.
+9. **6094:** `go vet -p 2 ./cmd/scavium-faucet/internal/store/sqlite` PASS, `go build -p 2 ./cmd/scavium-faucet/...` PASS. **6095-6097:** auditoria, documentos de corte, manifiesto, ZIP y reconstruccion independiente; no son implementaciones nuevas.
+
+**Resumen funcional:** 16 RED reproducidos -> GREEN (9 en tres ledgers, 7 en otros siete); cuatro grupos funcionales; 16 migraciones SQL aditivas 080-095, cuatro archivos de pruebas Go nuevos; cero cambios Go productivos. Los receipts antiguos NO se reescriben, NO reciben sellos retroactivos y siguen sujetos a las garantias de su epoca. Un atacante capaz de DROP TRIGGER, alterar schema_migrations o reemplazar toda la BD queda fuera de esta defensa. No afirmar integridad criptografica.
+
+### Hitos generales, antes vs actual, porcentaje y pendiente
+
+| Hito | Antes 6068 | Actual 6097 | % anterior / actual | Pendiente concreto para cierre |
+|---|---|---|---|---|
+| PX1 | Pendiente, upgrades 077-079 focal | Pendiente, upgrades 080-095 y multiproceso focal PASS | No calibrado / no calibrado | Upgrades 069-095 contra copia de BD REAL, backup, rollback y restore |
+| PX5.1 | Pendiente | Pendiente | No calibrado / no calibrado | Proxy/firewall/XFF confiable y roles desplegados con prueba de red |
+| PX5.2 | Parcial reforzado | Parcial reforzado; persistencia admin receipt | No calibrado / no calibrado | Flutter Wallet Web/Android, captcha/riesgo, proof-IP/adapters y E2E |
+| PX5.3 | Pendiente | Pendiente | No calibrado / no calibrado | Custodios/aprobadores Ed25519 independientes y rotacion |
+| PX5.4 | Pendiente, RPC simulado PASS | Pendiente, RPC simulado PASS | No calibrado / no calibrado | RPC EVM real, fallos transport/identidad y receipt real |
+| PX5.5 | Diferido | Diferido, regresiones focales PASS | No calibrado / no calibrado | SQLite integral concluyente, race general y E2E largos usuario |
+| PX6.1 | Pendiente, mocks PASS | Pendiente, mocks PASS | No calibrado / no calibrado | Reorg/finality con cadena real y evidencia |
+| Transversal | Pendiente, guards owner | Avance focal: 10 ledgers admin con proteccion contra reemplazo | No calibrado / no calibrado | Carga multiproceso sostenida, legacy lineage y cardinalidad IPv6 sintetica |
+
+**Global historico 82% -> 82% (+0pp), 18% pendiente. PX5/X.5, avance funcional granular y porcentajes individuales no cuantificables con ponderaciones historicas. No se cerro hito general alguno.** Politica de pruebas: SQLite integral concluyente, race general, go test ./... y E2E largos **DIFERIDOS POR ACUERDO**. No ejecutados por entorno: upgrade en DB real, EVM real, Flutter, proxy/XFF/roles y hardware Ed25519. Decision: **APLICAR** acumulativo 5995-6097 sobre ultima base aplicada confirmada 5994, con backup SQLite previo, sin aplicar 6068 por separado. Proxima iteracion 6098.
+
+**Validacion final de integridad del corte 6097:** ZIP acumulativo desde la base aplicada 5994: 88 archivos diferenciales (7 modificados, 81 nuevos), cero eliminados/renombrados. Comprobacion CRC, manifiesto, SHA256 externo y reconstruccion por hash de los **5908 archivos** del arbol final PASS. Todos los miembros del acumulativo previo 5995-6068 siguen presentes y son identicos salvo el archivo de auditoria, ampliado exclusivamente mediante append. Los tres archivos HANDOFF/PROMPT_MAESTRO/PROXIMA_TAREA Corte6097 estan incluidos. La seleccion focal SQLite de 86 fuentes y 44 archivos tests se volvio a ejecutar sobre el arbol reconstruido con `-count=2` y dio PASS. No se computa como validacion integral, race general ni EVM real.
+
+
+## Corte 6112 - Journal firmado y evidencia de aprobacion: proteccion de sustitucion SQL (6098-6112)
+
+**ULTIMA BASE APLICADA CONFIRMADA: 5994.** Ultimo ZIP generado **5995-6097 no confirmado aplicado**. Nuevo ZIP **5995-6112** es diferencial acumulativo desde 5994. Mantiene todos los cambios 5995-6097; proxima iteracion 6113. Los primeros 2416565 bytes de la auditoria hasta el corte 6097 permanecen intactos (append-only).
+
+### Evidencia RED previa y correcciones productivas
+
+Seis defectos centrales se reprodujeron en RED antes de su GREEN: (1) `INSERT OR REPLACE` sobrescribia el intento durable de un claim versionado y permitia reescritura de firma/hash/nonce; (2) sustituia un snapshot inmutable de politica de aprobacion; (3) sustituia la fila de request versionado con intento firmado y reescribia su identidad economica; (4) `UPDATE OR REPLACE` sobre un intento legacy desplazaba otro journal versionado por `tx_hash`; (5) `UPDATE OR REPLACE` en requests desplazaba un request versionado con journal por colision de `idempotency_key`; (6) `UPDATE` directo podia mover el `id` de un request versionado con journal. Se agrego ademas verificacion de colision por UNIQUE `tx_hash` entre claims y por `idempotency_key` en INSERT, y cambio directo de clave de idempotencia. La reconstruccion RED sin migraciones 096-101 muestra **ocho tests fallando**; la version GREEN con ellas pasa x2. No extrapolar estos ataques SQL a explotacion de la cadena real.
+
+**Migraciones 096-101 (seis SQL aditivos; cero cambios Go productivos):**
+
+1. `096_signed_journal_versioned_replace_guard.sql`: impide INSERT/REPLACE sobre `signed_transaction_attempts` al competir por `claim_id` o `tx_hash` con un journal versionado; distingue el mantenimiento legacy de version 0.
+2. `097_approval_snapshot_replace_guard.sql`: protege el `claim_id` del snapshot de aprobacion ante REPLACE, preservando evidencia previa a reinicio.
+3. `098_versioned_signed_claim_replace_guard.sql`: protege requests con journal versionado ante REPLACE por identidad `id` o clave de idempotencia.
+4. `099_signed_journal_update_replace_collision_guard.sql`: impide que UPDATE OR REPLACE de una fila distinta borre un journal versionado por conflicto UNIQUE.
+5. `100_versioned_claim_update_replace_collision_guard.sql`: impide UPDATE OR REPLACE desde otras filas hacia las identidades de un claim versionado con journal.
+6. `101_journaled_claim_identity_immutable.sql`: evita mover `requests.id` o modificar su `idempotency_key` una vez existe journal versionado; status/ACK permanecen permitidos.
+
+No se editaron migraciones 001-095 ni se reconstruyeron evidencias legacy: los snapshots antiguos ausentes permanecen ausentes; los claims version0 conservan reparaciones historicas. Los triggers NO son un sello criptografico frente a un administrador capaz de alterar schema/DB.
+
+### Iteraciones y comprobaciones efectivamente realizadas
+
+| Iteraciones | Trabajo material y verificacion | Resultado |
+|---|---|---|
+| 6098-6100 | Tres RED (journal, snapshot, request versionado); migraciones 096-098 y GREEN | PASS x2 |
+| 6101-6102 | Colisiones cruzadas por tx_hash e idempotency_key, pruebas legacy, correccion fixture unresolved->ACK | PASS x2 |
+| 6103 | RED UPDATE OR REPLACE del journal, migracion 099 | GREEN x2 |
+| 6104 | RED UPDATE OR REPLACE de requests, migracion 100 | GREEN x2 |
+| 6105 | RED UPDATE directo de identidad firmada, migracion 101 | GREEN x2 |
+| 6106 | Prueba nueva upgrade sintetico pre-096 con 3 procesos, seis markers unicos y snapshot de todas las columnas | PASS x2 |
+| 6107 | Regresion cruzada seleccionada, 86 fuentes SQLite + 53 archivos de tests | PASS x2 |
+| 6108 | IP/abuso focal, RPC/finality simulado, go vet SQLite y go build faucet | PASS |
+| 6109-6112 | Registro RED/GREEN, auditoria append-only, corte y comprobacion ZIP acumulativo | Ver validaciones del paquete |
+
+**Pruebas diferidas por acuerdo:** SQLite integral concluyente, race general, `go test ./...`, E2E prolongados. **No ejecutadas por entorno:** upgrades con DB real, EVM RPC real, Flutter, despliegue XFF/proxy/firewall o hardware Ed25519.
+
+### Hitos generales, anterior y actual, porcentaje y cierre pendiente
+
+| Hito | Antes 6097 | Actual 6112 | % anterior / actual | Pendiente concreto para cierre |
+|---|---|---|---|---|
+| PX1 | Pendiente: upgrade sintetico 080-095 | Pendiente: upgrades 096-101 sinteticos PASS | No calibrado / no calibrado | Upgrades 069-101 sobre copia de DB REAL; respaldo, rollback y restore |
+| PX5.1 | Pendiente | Pendiente | No calibrado / no calibrado | Proxy/firewall/XFF/roles desplegados y pruebas de red |
+| PX5.2 | Parcial reforzado | Parcial reforzado | No calibrado / no calibrado | Flutter Wallet Web/Android, captcha, proof-IP/adapters y E2E |
+| PX5.3 | Pendiente | Pendiente | No calibrado / no calibrado | Custodios/aprobadores Ed25519 independientes y rotacion |
+| PX5.4 | RPC simulado PASS | RPC simulado PASS | No calibrado / no calibrado | RPC EVM real, transport/identidad y receipt real |
+| PX5.5 | Integral/race diferidas | Integral/race diferidas, focales PASS | No calibrado / no calibrado | SQLite integral/race/E2E prolongados por usuario |
+| PX6.1 | Simulaciones finality/reorg PASS | Simulaciones finality/reorg PASS | No calibrado / no calibrado | Finality/reorg con cadena EVM real |
+| Transversal | Proteccion de diez recibos administrativos | Reforzada barrera duradera firmada y snapshots | No calibrado / no calibrado | Contencion sostenida y linaje historico residual |
+
+**Avance historico global 82% -> 82% (+0 puntos porcentuales) / 18% pendiente. PX5/X.5, avance funcional granular y porcentajes por hito carecen de denominador ponderado verificable. Ningun hito general cerrado 100%.** Se cerraron cinco grupos funcionales especificos de defensa SQL, no la aceptacion general de PhaseX. Decision recomendada **APLICAR** acumulativo 5995-6112 sobre ultima base aplicada confirmada 5994, previo respaldo SQLite por migraciones 074-101. Sin suite SQLite integral ni race general hasta el cierre pactado.
+
+**Verificacion final reconstruida del corte 6112:** seleccion SQLite de 86 fuentes y 53 archivos test focales con `-count=2`, sobre el repositorio reconstruido desde la base aplicada 5994 + ZIP 5995-6112: **PASS**; `sha256sum -c` externo **PASS**. Tras incorporar esta evidencia documental se repaqueta para recalcular CRC/manifiesto/hash final. El prefijo historico completo previo a 6112 sigue intacto.
+
+## Corte 6129 - Motor de migraciones: parser, preaplicacion y recuperacion de esquema (iteraciones 6113-6129)
+
+**ULTIMA BASE APLICADA CONFIRMADA 5994.** ZIP anterior 5995-6112 solo generado, NO aplicado segun confirmacion disponible. El incremental de este corte es 5995-6129 y contiene el diferencial acumulativo desde 5994. Proxima iteracion 6130. Los 2423003 bytes historicos previos a esta seccion se preservan literalmente (append-only).
+
+### Seis ciclos funcionales RED -> GREEN
+
+1. **6113-6115 - parser SQL:** tres RED reales: division de sentencias en `;` dentro de literales, perdida de lineas `--` dentro de cadenas multilinea y falso reconocimiento de directiva `-- migration:single-statement` incluida en datos SQL. Correccion: scanner que respeta comillas simples/dobles/backticks/corchetes, comentarios SQL y escapes de comillas. La primera version fallo con migracion HISTORICA 057 (creacion de tabla + triggers anotados); segunda version admite marcadores en comentarios SQL reales en cualquier posicion, sin permitir marcadores falsificados por datos. GREEN y regresiones PASS.
+2. **6116 - schema drift firmado:** seis RED: eliminar uno por uno los triggers 096-101 sin borrar su marcador dejaba `Migrate/Open` con exito falso. Se agrega comprobacion de PRESENCIA por `sqlite_master` de los seis triggers firmados al finalizar Migrate. GREEN PASS; no repara datos ni valida equivalencia criptografica de definiciones.
+3. **6117 - SQL incompleto:** RED de comentario `/*` sin cerrar tras DDL, que confirmaba marker y tabla parcial. Nuevo splitter con error por cadenas/comentarios incompletos; rollback transaccional evita marcador y tabla parcial. GREEN PASS.
+4. **6119-6120 - reparacion parcial ADD COLUMN:** tres RED por definiciones preexistentes con tipo, NOT NULL o DEFAULT distintos, previamente convalidadas tras `duplicate column name`. Correccion compara `pragma_table_info` en la misma transaccion y solo admite un duplicado compatible; una columna correctamente preaplicada sigue aceptada. GREEN PASS.
+5. **6121 - migracion vacia:** cuatro RED: blanco, line comments, block comments, o marcador solo. Se rechazaba cero sentencias reales demasiado tarde y se marcaba aplicada. La ruta ahora exige SQL ejecutable y revierte el marker provisional. GREEN PASS.
+6. **6124 - CHECK faltante:** RED por columna supuestamente preaplicada sin `CHECK(version IN (0,1))`. Se coteja CHECK del DDL esperado contra SQL textual del CREATE TABLE normalizado antes de convalidar la reparacion, sin afirmar equivalencia SQL general. GREEN PASS. **6125:** tests positivos de identificadores citados, comentarios de bloque y CHECK equivalente.
+
+Se registraron **18 subcasos RED reproducidos** antes de correccion (3+6+1+3+4+1), seis grupos funcionales reales. Archivos productivos modificados: solo `cmd/scavium-faucet/internal/store/sqlite/store.go`; cinco archivos Go de pruebas nuevas; cero nuevas migraciones SQL, cero reescrituras de migraciones 001-101. Iteraciones 6126 PASS de regresiones seleccionadas, vet y build; 6127 documentacion y auditoria; 6128 verificacion de paquete y reconstruccion; 6129 consolidacion final. No contar tareas exclusivamente documentales como implementaciones funcionales.
+
+### Hitos generales, estado anterior/actual, porcentajes y faltantes
+
+| Hito | Antes 6112 | Actual 6129 | % anterior / actual | Pendiente concreto para cierre general |
+|---|---|---|---|---|
+| PX1 | Pendiente, upgrades 096-101 sinteticos PASS | Pendiente; motor de migraciones y preflight de barreras reforzados | Sin peso / sin peso | Backup, migraciones reales 069-101, rollback y restore en copia real del usuario |
+| PX5.1 | Pendiente | Pendiente | Sin peso / sin peso | Proxy, firewall, XFF y roles desplegados con validacion de red |
+| PX5.2 | Parcial reforzado | Parcial reforzado, sin cambios de Wallet | Sin peso / sin peso | Flutter Wallet Web/Android, captcha/proof-IP/adapters y E2E reales |
+| PX5.3 | Pendiente | Pendiente | Sin peso / sin peso | Aprobadores/custodios Ed25519 independientes, rotacion y operacion productiva |
+| PX5.4 | RPC simulado PASS | RPC simulado PASS, sin cambio | Sin peso / sin peso | RPC EVM real y fallas de transporte, identidad y canonical receipts |
+| PX5.5 | Integral/race diferidas | Integral/race diferidas, focales PASS | Sin peso / sin peso | SQLite integral/race/E2E largos por usuario cuando se acuerde |
+| PX6.1 | Finality/reorg simulado PASS | Finality/reorg simulado PASS | Sin peso / sin peso | Finality/reorg con cadena real y evidencia |
+| Transversal | Pendiente integridad historica | Avance focal: parser y schema markers mas consistentes | Sin peso / sin peso | Contencion sostenida y linaje SQL historico residual |
+
+**Global historico: 82% -> 82% (+0pp), 18% pendiente. PX5/X.5 y porcentaje funcional granular NO cuantificables sin ponderacion heredada. Ningun hito general cerrado 100%.** Pruebas focales, `go vet` y build PASS; SQLite integral, race general y E2E extensos DIFERIDOS POR ACUERDO. No se ejecutaron SQLite real, RPC EVM real ni despliegue de infraestructura. Se recomienda APLICAR 5995-6129 sobre 5994 con respaldo SQLite previo (acumulativo incluye migraciones 074-101). No aplicar cortes intermedios por separado.
+
+**Verificacion de reconstruccion del corte 6129:** el primer ZIP candidato de 116 archivos diferenciales se aplico a una copia independiente de la base confirmada 5994; comparacion byte a byte de 5936 archivos: PASS. Se retuvieron los 104 archivos del acumulativo anterior, cambiando solo store.go y la auditoria append-only. La regresion SQLite focal `-count=2` del arbol reconstruido PASS y `sha256sum -c` del candidato PASS. Tras incorporar este registro se reconstruye el ZIP definitivo y se verifican nuevamente CRC, hash externo, manifiesto y reconstruccion. Estas pruebas NO equivalen a SQLite integral/race general/E2E productivos.
+
+
+## Corte 6143 - Integridad estructural de SQLite: triggers firmados, CHECK y unicidad de intento (6130-6143)
+
+**ULTIMA BASE APLICADA CONFIRMADA: 5994.** Ultimo acumulativo generado 5995-6129 SIN confirmacion de aplicacion. Este nuevo paquete **5995-6143** agrega todos los cambios al diferencial desde 5994; siguiente iteracion **6144**. Prefijo historico de auditoria hasta corte 6129 preservado byte a byte; sin reescritura. Ninguna migracion SQL nueva: ultima migration 101.
+
+### Tres ciclos funcionales reales con RED -> GREEN
+
+1. **6130 RED / 6131 GREEN — triggers de pagos firmados:** los seis triggers requeridos por migraciones 096-101 podian ser borrados y sustituidos por `CREATE TRIGGER` inofensivos del mismo nombre. `Migrate` y `Open` los aceptaban por comprobar exclusivamente `sqlite_master.name`. **Seis subcasos RED** (un trigger por vez). Ahora se compara el SQL real del trigger con la definicion EMBEBIDA correspondiente, tokenizando SQL para ignorar comentarios y formato y preservar tokens de literales e identificadores; SQLite elimina `IF NOT EXISTS` del DDL guardado, por lo que se normaliza esta unica diferencia conocida. Si difieren, apertura y migracion fallan explicitamente. GREEN `-count=2` PASS. No se convierte en verificacion criptografica ni se modifica el esquema.
+2. **6132 RED / 6133 GREEN — `CHECK` faltante suplantado por texto:** el reparador de `ALTER TABLE ... ADD COLUMN` aceptaba una columna sin restriccion si el texto esperado `CHECK (...)` estaba solo en un `DEFAULT` de texto de otra columna o comentario del `CREATE TABLE`. **Dos subcasos RED**. Se reemplaza la comprobacion por substring por cotejo de tokens SQL, que ignora comentarios y no interpreta literales citados como clausulas. GREEN `-count=2` PASS, incluido CHECK genuino y reparacion historica positiva. No se afirma equivalencia semantica de todas las expresiones SQL.
+3. **6134 RED / 6135 GREEN — indice unico de intentos sin resolver:** podia reabrirse una base con marcadores 012/013 aplicados sin `idx_signed_attempts_single_unresolved`, o con un indice NO UNIQUE distinto con el mismo nombre. **Dos subcasos RED**. Ahora se coteja su DDL real frente a la definicion embebida de la migracion 013; se preserva el flujo legitimo de reparacion de 013 si esta pendiente. GREEN `-count=2` PASS.
+
+**6136 pruebas positivas:** formatos equivalentes de trigger e indice (saltos de linea/espacios) no se rechazan erroneamente; reapertura PASS. **6137 pruebas cruzadas:** SQLite focal con tests seleccionados de migraciones, upgrades concurrentes, journal firmado, snapshots y campañas `-count=2` PASS; `go vet` SQLite y `go build -p 2 ./cmd/scavium-faucet/...` PASS. **6138 pruebas focales:** IP/abuso PASS x2; RPC/watcher simulado PASS x2. Los escenarios RED originales suman **diez subcasos** (6+2+2) y todos quedan GREEN. Tres ciclos con cambios efectivos productivos concentrados en `cmd/scavium-faucet/internal/store/sqlite/store.go`, cuatro nuevos archivos Go de tests. No se alteraron migraciones SQL, pagos, contratos RPC ni Wallet. 6139-6143 documentacion, empaquetado y comprobaciones del acumulativo; NO contarlas como ciclos funcionales.
+
+### Hitos generales y pendientes: antes 6129 / despues 6143
+
+| Hito | Antes 6129 | Ahora 6143 | % antes / ahora | Pendiente concreto para cierre |
+|---|---|---|---|---|
+| PX1 | Motor de upgrades focal reforzado | Drift DDL de seis triggers e indice firmado detectable; CHECK mas robusto | Sin ponderacion / sin ponderacion | Upgrades 069-101 en copia de SQLite REAL, backup/restauracion/rollback y datos antiguos |
+| PX5.1 | Pendiente | Pendiente | Sin ponderacion / sin ponderacion | Proxy/firewall/XFF/roles de confianza desplegados, prueba de red |
+| PX5.2 | Parcial | Parcial, sin cambios Wallet | Sin ponderacion / sin ponderacion | Flutter Wallet Web/Android, captcha/riesgo, proof-IP/adapters y E2E |
+| PX5.3 | Pendiente | Pendiente | Sin ponderacion / sin ponderacion | Ed25519 custodios/aprobadores independientes, rotacion y operacion real |
+| PX5.4 | RPC simulado PASS | RPC simulado PASS, no real | Sin ponderacion / sin ponderacion | RPC EVM real, transporte, canonico y aceptacion externa |
+| PX5.5 | Integral/race diferidas | Integral/race diferidas | Sin ponderacion / sin ponderacion | SQLite integral concluyente, race general y E2E prolongados acordados |
+| PX6.1 | Finality/reorg simulado PASS | Sin cambio funcional | Sin ponderacion / sin ponderacion | Finality/reorg con cadena EVM real |
+| Transversal | Schema-presence inicial, reparacion parcial | Comprobacion DDL firmada e indice; restriccion CHECK no suplantable por comentario | Sin ponderacion / sin ponderacion | Carga multiproceso sostenida, drift residual, linaje historico, fraude IPv6 sintetico |
+
+**Global historico 82% -> 82% (+0pp), 18% pendiente. PX5/X.5 y avance funcional granular NO cuantificables con ponderacion historica heredada. Ningun hito general cerrado 100%.** Quedaron cerrados tres bloques focales de integridad de esquema. No atribuir a los checks una garantia contra un adversario con control del binario y DB.
+
+**Validaciones diferidas por acuerdo:** SQLite integral concluyente, `go test -race` general, `go test ./...`, E2E largos. **No ejecutadas por entorno:** migracion en SQLite real del usuario, RPC EVM externo/cadena real, Flutter, infraestructura operativa, hardware y Ed25519 productivo. Este corte usa Go 1.23.2 y dependencias locales con `GOPROXY=off`; las pruebas puntuales han pasado. **Decision propuesta: APLICAR** el acumulativo desde 5994 con respaldo de SQLite antes del primer arranque por incorporar migraciones 074-101 de cortes anteriores; ninguna migracion 102+ nueva en 6130-6143.
+
+**Comprobaciones del ZIP final:** consultar VALIDACIONES, MANIFEST y DIFF Corte6143; la comparacion desde 5994 preserva archivos de cortes previos y confirma tres documentos de continuidad. La documentacion original permanece como prefijo sin alteraciones.
+
+**Verificacion reconstruida Corte6143 (previa a empaquetado definitivo):** paquete candidato 5995-6143 extraido encima de copia independiente de la base aplicada confirmada 5994; los **5947 archivos** reconstruidos coinciden byte a byte con estado final. CRC, manifiesto y `sha256sum -c` PASS. Los **116 miembros** del incremental acumulativo 5995-6129 siguen presentes; difieren solo `store.go` y auditoria ampliada mediante append. Regresion SQLite focal `-count=2` sobre el repositorio reconstruido PASS. Se reempaqueta despues de registrar esta evidencia y se comprueba de nuevo el paquete final. No equivale a SQLite integral concluyente, race general ni E2E real.

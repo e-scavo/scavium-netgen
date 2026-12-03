@@ -1,0 +1,34 @@
+SCAVIUM Faucet Implementacion 26 - VALIDACIONES Corte6143 (2026-12-03)
+BASE APLICADA CONFIRMADA: 5994. Estado generado anterior: 5995-6129 (NO confirmado aplicado).
+Go: go1.23.2 linux/amd64; GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local.
+
+RED PREVIO A PRODUCCION (fallos esperados reproducidos):
+- TestMigration6130SignedRecoveryGuardSameNameWrongBodyFailsClosed : 6/6 subtests FAIL; Open/Migrate aceptaban seis triggers falsos con nombre intacto.
+- TestMigration6132CHECKTextInLiteralOrCommentDoesNotRepair : 2/2 subtests FAIL; CHECK suplantado en DEFAULT y comentario.
+- TestMigration6134SignedAttemptUniqueIndexMissingOrWeakFailsClosed : 2/2 subtests FAIL; indice ausente o nonunique con mismo nombre.
+Total: 10 subcasos RED efectivos. Logs originales guardados en EVIDENCIA Corte6143.
+
+GREEN EJECUTADO:
+- go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run '^Test(Migration6130|Migration6116)' -count=2 -timeout 120s : PASS
+- go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run '^Test(Migration6130|Migration6132|Migration612[45]|Migration6116)' -count=2 -timeout 120s : PASS
+- go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run '^Test(Migration6130|Migration6132|Migration6134|MigrationRepairCreatesUnresolvedIndex112|Migration6116|Migration612[45])' -count=2 : PASS
+- go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run '^Test(Migration613[0246]|Migration612|Migration6116|MigrationRepairCreatesUnresolvedIndex112|Signed6106)' -count=2 : PASS
+- go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run '^Test(Migration|MigrateHandlesPartiallyAppliedAddColumnMigrations|Signed610|SignedJournal6098|Approval6099|OwnerCampaign6049|OwnerCampaign6061)' -count=2 -timeout 120s : PASS
+- go vet ./cmd/scavium-faucet/internal/store/sqlite : PASS
+- go build -p 2 ./cmd/scavium-faucet/... : PASS
+- go test -p 2 ./cmd/scavium-faucet/internal/iputil ./cmd/scavium-faucet/internal/abuse -run '^Test' -count=2 : PASS
+- go test -p 2 ./cmd/scavium-faucet/internal/chain -run '^Test(Watcher675|Watcher678|Watcher687|TokenAuthority)' -count=2 : PASS (SIMULADO, NO CADENA REAL)
+
+PROVISIONAL GREEN inicial de trigger: FAIL por diferencia `IF NOT EXISTS` que SQLite elimina en sqlite_master y 2 nombres de archivos 099/100; corregido, luego GREEN PASS. No se cuentan errores provisionales como pruebas aprobadas.
+
+DIFERIDAS POR ACUERDO: SQLite integral concluyente, `go test -race` general, `go test ./...`, E2E largos.
+NO EJECUTADAS por entorno: upgrade en DB SQLite real del usuario, chain/RPC EVM real, Flutter, infraestructura operativa, hardware custodios Ed25519.
+
+ZIP FINAL: ver DIFF/MANIFEST y sha256 externo; reconstruccion de base 5994 + ZIP y pruebas SQLite focales repetidas en copia independiente. No equiparar estas pruebas focales con suite integral.
+RECONSTRUCCION SOBRE ZIP CANDIDATO (post empaquetado 6141):
+- zip CRC PASS; manifiesto PASS; SHA256 externo PASS.
+- 127 archivos diferenciales desde 5994, 7 modificados / 120 nuevos, 0 eliminaciones/renombramientos.
+- 5.947 archivos del repositorio reconstruidos byte a byte; PASS.
+- Los 116 miembros de 5995-6129 siguen incluidos; solo store.go y auditoria difieren (append-only); PASS.
+- go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run '^Test(Migration|MigrateHandlesPartiallyAppliedAddColumnMigrations|Signed610|SignedJournal6098|Approval6099|OwnerCampaign6049|OwnerCampaign6061)' -count=2 sobre repo reconstruido: PASS.
+Luego de agregar esta evidencia el ZIP se reempaqueta y valida nuevamente SHA256, manifiesto, CRC y reconstruccion. Los tests focales no son SQLite integral ni race general.

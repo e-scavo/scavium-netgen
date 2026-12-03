@@ -656,8 +656,8 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 		return err
 	}
 	defer ownerCampaignRollback5801(tx, ownTx5801)
-	var existingHash, result, receiptAt string
-	err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json, created_at FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &result, &receiptAt)
+	var existingHash, result, receiptAt, receiptKind, receiptSeal string
+	err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json, created_at, receipt_kind, receipt_sha256 FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &result, &receiptAt, &receiptKind, &receiptSeal)
 	if err == nil {
 		var authorized int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=? AND lower(c.owner_address)=lower(?) AND lower(t.owner_address)=lower(?)`, id, owner.Hex(), owner.Hex()).Scan(&authorized); err != nil {
@@ -668,6 +668,9 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 		}
 		if existingHash != hash {
 			return ErrCampaignRequestKeyConflict
+		}
+		if !ownerCampaignReceiptValid6040(owner.Hex(), requestKey, hash, result, receiptAt, receiptKind, receiptSeal, "disable") {
+			return ErrCampaignDisableReplayStale4431
 		}
 		// Iter5858: new receipts bind the complete disabled campaign state;
 		// legacy receipts retain their historical version-only contract.
@@ -690,6 +693,9 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 		}
 		version, parseErr := parseTime(receiptAt)
 		if parseErr != nil {
+			return ErrCampaignDisableReplayStale4431
+		}
+		if !ownerCampaignReceiptChronology6040(receiptAt, receiptKind, "disable", version) {
 			return ErrCampaignDisableReplayStale4431
 		}
 		auditCurrent, auditErr := ownerCampaignReceiptAuditCurrent5871(ctx, tx, "campaign_disable", actor, id, receiptAt, version)
@@ -747,7 +753,7 @@ func (s *Store) DisableOwnerCampaignWithAuditKey(ctx context.Context, owner comm
 	if err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)`, owner.Hex(), requestKey, hash, disableReceipt, now); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at, receipt_kind, receipt_sha256) VALUES (?, ?, ?, ?, ?, ?, ?)`, owner.Hex(), requestKey, hash, disableReceipt, now, "disable", ownerCampaignReceiptSeal6040(owner.Hex(), requestKey, hash, disableReceipt, now, "disable")); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
@@ -888,8 +894,8 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 		}
 		digest := sha256.Sum256(fingerprint)
 		requestHash = hex.EncodeToString(digest[:])
-		var existingHash, resultJSON, receiptAt string
-		err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json, created_at FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &resultJSON, &receiptAt)
+		var existingHash, resultJSON, receiptAt, receiptKind, receiptSeal string
+		err = tx.QueryRowContext(ctx, `SELECT request_hash, result_json, created_at, receipt_kind, receipt_sha256 FROM owner_campaign_request_results WHERE owner_address = ? AND request_key = ?`, owner.Hex(), requestKey).Scan(&existingHash, &resultJSON, &receiptAt, &receiptKind, &receiptSeal)
 		if err == nil {
 			// A replay must not revive authority after campaign/token transfer.
 			var authorized int
@@ -902,6 +908,9 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 			if existingHash != requestHash {
 				return domain.Campaign{}, ErrCampaignRequestKeyConflict
 			}
+			if !ownerCampaignReceiptValid6040(owner.Hex(), requestKey, requestHash, resultJSON, receiptAt, receiptKind, receiptSeal, "update") {
+				return domain.Campaign{}, ErrCampaignVersionConflict
+			}
 			var replay domain.Campaign
 			if err := json.Unmarshal([]byte(resultJSON), &replay); err != nil {
 				return domain.Campaign{}, err
@@ -910,6 +919,15 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 			// record even when its request fingerprint still matches.
 			if replay.ID != campaign.ID || replay.OwnerAddress != owner || replay.TokenID != campaign.TokenID {
 				return domain.Campaign{}, errors.New("invalid persisted campaign update result")
+			}
+			// Iter6027: a forged receipt and an out-of-band row edit can agree
+			// with each other while disagreeing with the request whose hash was
+			// stored. Bind the returned business fields to the original request.
+			if !ownerCampaignRequestedFieldsCurrent6027(replay, campaign) {
+				return domain.Campaign{}, ErrCampaignVersionConflict
+			}
+			if !ownerCampaignReceiptChronology6040(receiptAt, receiptKind, "update", replay.UpdatedAt) {
+				return domain.Campaign{}, ErrCampaignVersionConflict
 			}
 			// Iter5849: a receipt must still match EVERY committed field, even
 			// if legacy recovery wrote an unversioned campaign change.
@@ -1026,7 +1044,7 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 			if err != nil {
 				return domain.Campaign{}, err
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)`, owner.Hex(), requestKey, requestHash, string(encoded), mutationAt); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at, receipt_kind, receipt_sha256) VALUES (?, ?, ?, ?, ?, ?, ?)`, owner.Hex(), requestKey, requestHash, string(encoded), mutationAt, "noop", ownerCampaignReceiptSeal6040(owner.Hex(), requestKey, requestHash, string(encoded), mutationAt, "noop")); err != nil {
 				return domain.Campaign{}, err
 			}
 		}
@@ -1072,7 +1090,7 @@ func (s *Store) updateOwnerCampaignWithAuditVersionKey(ctx context.Context, owne
 		if err != nil {
 			return domain.Campaign{}, err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)`, owner.Hex(), requestKey, requestHash, string(encoded), mutationAt); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at, receipt_kind, receipt_sha256) VALUES (?, ?, ?, ?, ?, ?, ?)`, owner.Hex(), requestKey, requestHash, string(encoded), mutationAt, "update", ownerCampaignReceiptSeal6040(owner.Hex(), requestKey, requestHash, string(encoded), mutationAt, "update")); err != nil {
 			return domain.Campaign{}, err
 		}
 	}
@@ -1149,8 +1167,8 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 	}
 	defer ownerCampaignRollback5801(tx, ownTx5801)
 	if requestKey != "" {
-		var oldHash, resultJSON, receiptAt string
-		err := tx.QueryRowContext(ctx, `SELECT request_hash, result_json, created_at FROM owner_campaign_request_results WHERE owner_address=? AND request_key=?`, owner.Hex(), requestKey).Scan(&oldHash, &resultJSON, &receiptAt)
+		var oldHash, resultJSON, receiptAt, receiptKind, receiptSeal string
+		err := tx.QueryRowContext(ctx, `SELECT request_hash, result_json, created_at, receipt_kind, receipt_sha256 FROM owner_campaign_request_results WHERE owner_address=? AND request_key=?`, owner.Hex(), requestKey).Scan(&oldHash, &resultJSON, &receiptAt, &receiptKind, &receiptSeal)
 		if err == nil {
 			// Re-check present ownership before revealing a historical result.
 			var authorized int
@@ -1163,6 +1181,9 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 			if oldHash != requestHash {
 				return domain.Campaign{}, ErrCampaignRequestKeyConflict
 			}
+			if !ownerCampaignReceiptValid6040(owner.Hex(), requestKey, requestHash, resultJSON, receiptAt, receiptKind, receiptSeal, "create") {
+				return domain.Campaign{}, ErrCampaignVersionConflict
+			}
 			var persisted domain.Campaign
 			if err := json.Unmarshal([]byte(resultJSON), &persisted); err != nil {
 				return domain.Campaign{}, err
@@ -1171,6 +1192,21 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 			// result belonging to another campaign or owner.
 			if persisted.ID != campaign.ID || persisted.OwnerAddress != owner || persisted.TokenID != campaign.TokenID {
 				return domain.Campaign{}, errors.New("invalid persisted campaign create result")
+			}
+			// Iter6027: comparing a replay only to its matching SQLite row
+			// does not prove that the row still represents the original request.
+			if !ownerCampaignRequestedFieldsCurrent6027(persisted, campaign) {
+				return domain.Campaign{}, ErrCampaignVersionConflict
+			}
+			// Iter6029: keyed creation always wrote created_at and updated_at
+			// at the same server instant. A re-written campaign and matching
+			// receipt JSON must not backdate the creation while keeping the
+			// original audit/version unchanged. Preserve equivalent timezones.
+			if !persisted.CreatedAt.Equal(persisted.UpdatedAt) {
+				return domain.Campaign{}, ErrCampaignVersionConflict
+			}
+			if !ownerCampaignReceiptChronology6040(receiptAt, receiptKind, "create", persisted.UpdatedAt) {
+				return domain.Campaign{}, ErrCampaignVersionConflict
 			}
 			// Iter5849: check the whole committed result, not only the version
 			// and enabled bit: unversioned legacy writes can change other
@@ -1238,7 +1274,7 @@ func (s *Store) createOwnerCampaignWithAuditKey(ctx context.Context, owner commo
 		if err != nil {
 			return domain.Campaign{}, err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)`, owner.Hex(), requestKey, requestHash, string(encoded), formatTime(now)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO owner_campaign_request_results (owner_address, request_key, request_hash, result_json, created_at, receipt_kind, receipt_sha256) VALUES (?, ?, ?, ?, ?, ?, ?)`, owner.Hex(), requestKey, requestHash, string(encoded), formatTime(now), "create", ownerCampaignReceiptSeal6040(owner.Hex(), requestKey, requestHash, string(encoded), formatTime(now), "create")); err != nil {
 			return domain.Campaign{}, err
 		}
 	}

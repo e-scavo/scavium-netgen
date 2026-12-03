@@ -1,0 +1,99 @@
+# Evidencia de ejecucion focal - corte 6068
+# RED sobre 6055, GREEN tras 077-079, regresion seleccionada y reconstruida
+
+===== RED_6056-6057.log =====
+=== RUN   TestOwnerCampaign6056SealedReceiptCannotBeDeletedAndKeyReused
+    owner_campaign_receipt_immutable_identity_iter6056_test.go:26: RED: deleted create receipt allowed reuse by disable: <nil>
+--- FAIL: TestOwnerCampaign6056SealedReceiptCannotBeDeletedAndKeyReused (0.07s)
+=== RUN   TestOwnerCampaign6057SealedReceiptIdentityCannotMove
+    owner_campaign_receipt_immutable_identity_iter6056_test.go:54: sealed receipt identity could be moved: UPDATE owner_campaign_request_results SET request_key='moved-6057' WHERE request_key='create-6057'
+--- FAIL: TestOwnerCampaign6057SealedReceiptIdentityCannotMove (0.00s)
+FAIL
+FAIL	command-line-arguments	0.078s
+FAIL
+
+===== RED_6059.log =====
+=== RUN   TestOwnerCampaign6056SealedReceiptCannotBeDeletedAndKeyReused
+--- PASS: TestOwnerCampaign6056SealedReceiptCannotBeDeletedAndKeyReused (0.05s)
+=== RUN   TestOwnerCampaign6057SealedReceiptIdentityCannotMove
+--- PASS: TestOwnerCampaign6057SealedReceiptIdentityCannotMove (0.00s)
+=== RUN   TestOwnerCampaign6059SealedReceiptCannotBeReplaced
+    owner_campaign_receipt_immutable_identity_iter6056_test.go:78: sealed receipt replaced by an unsealed forged receipt
+--- FAIL: TestOwnerCampaign6059SealedReceiptCannotBeReplaced (0.00s)
+FAIL
+FAIL	command-line-arguments	0.059s
+FAIL
+
+===== GREEN_6060.log =====
+=== RUN   TestOwnerCampaign6056SealedReceiptCannotBeDeletedAndKeyReused
+--- PASS: TestOwnerCampaign6056SealedReceiptCannotBeDeletedAndKeyReused (0.05s)
+=== RUN   TestOwnerCampaign6057SealedReceiptIdentityCannotMove
+--- PASS: TestOwnerCampaign6057SealedReceiptIdentityCannotMove (0.00s)
+=== RUN   TestOwnerCampaign6059SealedReceiptCannotBeReplaced
+--- PASS: TestOwnerCampaign6059SealedReceiptCannotBeReplaced (0.00s)
+PASS
+ok  	command-line-arguments	0.062s
+
+===== GREEN_6062.log =====
+=== RUN   TestOwnerCampaign6056SealedReceiptCannotBeDeletedAndKeyReused
+--- PASS: TestOwnerCampaign6056SealedReceiptCannotBeDeletedAndKeyReused (0.05s)
+=== RUN   TestOwnerCampaign6057SealedReceiptIdentityCannotMove
+--- PASS: TestOwnerCampaign6057SealedReceiptIdentityCannotMove (0.00s)
+=== RUN   TestOwnerCampaign6059SealedReceiptCannotBeReplaced
+--- PASS: TestOwnerCampaign6059SealedReceiptCannotBeReplaced (0.00s)
+=== RUN   TestOwnerCampaign6061UnsealedLegacyReceiptsRemainUnsealed
+--- PASS: TestOwnerCampaign6061UnsealedLegacyReceiptsRemainUnsealed (0.00s)
+=== RUN   TestOwnerCampaign6049UpgradeProcess
+--- PASS: TestOwnerCampaign6049UpgradeProcess (0.00s)
+=== RUN   TestOwnerCampaign6049ConcurrentOpenUpgrade075And076
+--- PASS: TestOwnerCampaign6049ConcurrentOpenUpgrade075And076 (0.14s)
+=== RUN   TestOwnerCampaign6043Pre075ReceiptsSurviveUpgrade
+--- PASS: TestOwnerCampaign6043Pre075ReceiptsSurviveUpgrade (0.10s)
+=== RUN   TestOwnerCampaign6044NewReceiptKindsAndTamperedSeal
+--- PASS: TestOwnerCampaign6044NewReceiptKindsAndTamperedSeal (0.00s)
+=== RUN   TestOwnerCampaign6045HalfWrittenEvidenceCannotDowngradeToLegacy
+--- PASS: TestOwnerCampaign6045HalfWrittenEvidenceCannotDowngradeToLegacy (0.00s)
+=== RUN   TestOwnerCampaign6056SealedReceiptCannotBeDeletedAndKeyReused
+--- PASS: TestOwnerCampaign6056SealedReceiptCannotBeDeletedAndKeyReused (0.00s)
+=== RUN   TestOwnerCampaign6057SealedReceiptIdentityCannotMove
+--- PASS: TestOwnerCampaign6057SealedReceiptIdentityCannotMove (0.00s)
+=== RUN   TestOwnerCampaign6059SealedReceiptCannotBeReplaced
+--- PASS: TestOwnerCampaign6059SealedReceiptCannotBeReplaced (0.00s)
+=== RUN   TestOwnerCampaign6061UnsealedLegacyReceiptsRemainUnsealed
+--- PASS: TestOwnerCampaign6061UnsealedLegacyReceiptsRemainUnsealed (0.00s)
+=== RUN   TestOwnerCampaign6049UpgradeProcess
+--- PASS: TestOwnerCampaign6049UpgradeProcess (0.00s)
+=== RUN   TestOwnerCampaign6049ConcurrentOpenUpgrade075And076
+--- PASS: TestOwnerCampaign6049ConcurrentOpenUpgrade075And076 (0.11s)
+=== RUN   TestOwnerCampaign6043Pre075ReceiptsSurviveUpgrade
+--- PASS: TestOwnerCampaign6043Pre075ReceiptsSurviveUpgrade (0.09s)
+=== RUN   TestOwnerCampaign6044NewReceiptKindsAndTamperedSeal
+--- PASS: TestOwnerCampaign6044NewReceiptKindsAndTamperedSeal (0.01s)
+=== RUN   TestOwnerCampaign6045HalfWrittenEvidenceCannotDowngradeToLegacy
+--- PASS: TestOwnerCampaign6045HalfWrittenEvidenceCannotDowngradeToLegacy (0.00s)
+PASS
+ok  	command-line-arguments	0.541s
+
+===== CROSS_6063.log =====
+sources=86 tests=33
+ok  	command-line-arguments	21.951s
+
+===== VET_6064.log =====
+(exit 0; no output)
+
+===== BUILD_6064.log =====
+(exit 0; no output)
+
+===== IP_6064.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.007s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.003s
+
+===== CHAIN_6065.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.007s
+
+===== INDEX_6065.log =====
+ok  	command-line-arguments	1.482s
+
+===== RECONSTRUCTED_GREEN_6068.log =====
+sources=86 tests=33
+ok  	command-line-arguments	22.559s

@@ -1,0 +1,37 @@
+SCAVIUM Faucet Implementacion 26 - VALIDACIONES Corte6129 (2026-12-03)
+BASE APLICADA: 5994. ZIP anterior generado: 5995-6112 (no aplicado confirmado).
+Go: go1.23.2 linux/amd64. GOPROXY=off GOSUMDB=off.
+
+RED PREVIOS A CORRECCION (errores esperados y reproducidos):
+6113-6115 migration_sql_boundary_iter6113_test.go: 3 casos FAIL; semicolon in string, multiline comment-like literal and forged directive.
+Primer GREEN provisional: migracion 057 fallo (incomplete input); se corrigio reconocimiento del marcador en comentarios reales sin cambiar el SQL original.
+6116 missing signed recovery guards: 6 subtests FAIL por Migrate/Open aceptando trigger ausente.
+6117 unfinished block comment: FAIL; commit parcial con marker.
+6119 wrong pre-existing ADD COLUMN: 3 subtests FAIL (tipo, NOT NULL, DEFAULT).
+6121 empty SQL/comment only: 4 subcasos FAIL (marker commit sin DDL).
+6124 pre-existing column missing CHECK: FAIL (marker commit sin constraint).
+TOTAL: 18 escenarios/subcasos RED; GREEN posteriores PASS.
+
+GREEN FOCAL:
+- go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run '^Test(Migration611|Migration612[014]|MigrateHandlesPartiallyAppliedAddColumnMigrations|MigrationRepairCreatesUnresolvedIndex112)' -count=2 -timeout 120s : PASS
+- go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run '^TestMigration6125' -count=2 -timeout 120s : PASS
+- go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run '^Test(Migration|MigrateHandlesPartiallyAppliedAddColumnMigrations|Signed610|SignedJournal6098|Approval6099|OwnerCampaign6049|OwnerCampaign6061)' -count=2 -timeout 120s : PASS (corte 6126)
+- go vet ./cmd/scavium-faucet/internal/store/sqlite : PASS (corte 6126)
+- go build -p 2 ./cmd/scavium-faucet/... : PASS (corte 6126)
+- go test -p 2 ./cmd/scavium-faucet/internal/iputil ./cmd/scavium-faucet/internal/abuse -run '^Test' -count=2 : PASS
+- go test -p 2 ./cmd/scavium-faucet/internal/chain -run '^Test(Watcher675|Watcher678|Watcher687|TokenAuthority)' -count=2 : PASS (simulado, no RPC real)
+
+NO CORRIDAS POR ACUERDO: SQLite integral concluyente; go test -race general; go test ./...; E2E extensos.
+NO CORRIDAS POR ENTORNO: DB SQLite real del usuario, RPC EVM real, Flutter Wallet, XFF/proxy/firewall operativo, hardware/Ed25519 real.
+
+LIMITES DE ALCANCE: comprobacion de existencia de seis triggers NO es autenticacion del contenido del esquema; columnas CHECK inspeccionadas por SQL textual normalizado, no parser semantico de SQLite. No crear migraciones 102+ sin necesidad.
+
+[La reconstruccion y hash final del ZIP se certifican externamente y en el manifiesto/diff tras empaquetado.]
+
+RECONSTRUCCION PRE-FINAL (despues de empaquetado candidato):
+- zip CRC PASS; manifiesto PASS; checksum externo PASS.
+- 116 archivos diferenciales (7 modificados / 109 nuevos), 0 eliminaciones/renombramientos.
+- 5.936 archivos de repositorio reconstruidos byte a byte desde 5994 + ZIP candidato: PASS.
+- Los 104 miembros del acumulativo 5995-6112 siguen presentes; solamente cambiaron store.go y auditoria append-only: PASS.
+- go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run '^Test(Migration|MigrateHandlesPartiallyAppliedAddColumnMigrations|Signed610|SignedJournal6098|Approval6099|OwnerCampaign6049|OwnerCampaign6061)' -count=2 -timeout 120s sobre repo reconstruido: PASS.
+El ZIP final se vuelve a crear despues de incorporar esta evidencia; se comprueba CRC, SHA256, manifiesto, reconstruccion y equivalencia de archivos de codigo nuevamente.

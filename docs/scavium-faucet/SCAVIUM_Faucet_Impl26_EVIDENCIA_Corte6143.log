@@ -1,0 +1,68 @@
+===== RED_6130.log =====
+--- FAIL: TestMigration6130SignedRecoveryGuardSameNameWrongBodyFailsClosed (0.86s)
+    --- FAIL: TestMigration6130SignedRecoveryGuardSameNameWrongBodyFailsClosed/trg_signed_journal_versioned_no_replace_096 (0.10s)
+        migration_signed_schema_definition_iter6130_test.go:33: Migrate accepted same-name forged signed guard trg_signed_journal_versioned_no_replace_096: <nil>
+        migration_signed_schema_definition_iter6130_test.go:37: Open accepted forged trigger trg_signed_journal_versioned_no_replace_096
+    --- FAIL: TestMigration6130SignedRecoveryGuardSameNameWrongBodyFailsClosed/trg_approval_snapshot_no_replace_097 (0.11s)
+        migration_signed_schema_definition_iter6130_test.go:33: Migrate accepted same-name forged signed guard trg_approval_snapshot_no_replace_097: <nil>
+        migration_signed_schema_definition_iter6130_test.go:37: Open accepted forged trigger trg_approval_snapshot_no_replace_097
+    --- FAIL: TestMigration6130SignedRecoveryGuardSameNameWrongBodyFailsClosed/trg_versioned_signed_claim_no_replace_098 (0.18s)
+        migration_signed_schema_definition_iter6130_test.go:33: Migrate accepted same-name forged signed guard trg_versioned_signed_claim_no_replace_098: <nil>
+        migration_signed_schema_definition_iter6130_test.go:37: Open accepted forged trigger trg_versioned_signed_claim_no_replace_098
+    --- FAIL: TestMigration6130SignedRecoveryGuardSameNameWrongBodyFailsClosed/trg_signed_journal_update_replace_collision_099 (0.14s)
+        migration_signed_schema_definition_iter6130_test.go:33: Migrate accepted same-name forged signed guard trg_signed_journal_update_replace_collision_099: <nil>
+        migration_signed_schema_definition_iter6130_test.go:37: Open accepted forged trigger trg_signed_journal_update_replace_collision_099
+    --- FAIL: TestMigration6130SignedRecoveryGuardSameNameWrongBodyFailsClosed/trg_versioned_claim_update_replace_collision_100 (0.17s)
+        migration_signed_schema_definition_iter6130_test.go:33: Migrate accepted same-name forged signed guard trg_versioned_claim_update_replace_collision_100: <nil>
+        migration_signed_schema_definition_iter6130_test.go:37: Open accepted forged trigger trg_versioned_claim_update_replace_collision_100
+    --- FAIL: TestMigration6130SignedRecoveryGuardSameNameWrongBodyFailsClosed/trg_journaled_claim_identity_immutable_101 (0.17s)
+        migration_signed_schema_definition_iter6130_test.go:33: Migrate accepted same-name forged signed guard trg_journaled_claim_identity_immutable_101: <nil>
+        migration_signed_schema_definition_iter6130_test.go:37: Open accepted forged trigger trg_journaled_claim_identity_immutable_101
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.871s
+FAIL
+
+===== RED_6132.log =====
+--- FAIL: TestMigration6132CHECKTextInLiteralOrCommentDoesNotRepair (0.19s)
+    --- FAIL: TestMigration6132CHECKTextInLiteralOrCommentDoesNotRepair/literal (0.10s)
+        migration_check_spoof_iter6132_test.go:28: SQL comment/literal spoofed an enforced column CHECK
+    --- FAIL: TestMigration6132CHECKTextInLiteralOrCommentDoesNotRepair/comment (0.09s)
+        migration_check_spoof_iter6132_test.go:28: SQL comment/literal spoofed an enforced column CHECK
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.195s
+FAIL
+
+===== RED_6134.log =====
+--- FAIL: TestMigration6134SignedAttemptUniqueIndexMissingOrWeakFailsClosed (0.22s)
+    --- FAIL: TestMigration6134SignedAttemptUniqueIndexMissingOrWeakFailsClosed/dropped (0.12s)
+        migration_unresolved_index_iter6134_test.go:33: Migrate accepted invalid signed-attempt index: <nil>
+        migration_unresolved_index_iter6134_test.go:41: Open accepted missing/weak unresolved signed index
+    --- FAIL: TestMigration6134SignedAttemptUniqueIndexMissingOrWeakFailsClosed/nonunique-same-name (0.09s)
+        migration_unresolved_index_iter6134_test.go:33: Migrate accepted invalid signed-attempt index: <nil>
+        migration_unresolved_index_iter6134_test.go:41: Open accepted missing/weak unresolved signed index
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.220s
+FAIL
+
+===== GREEN_6131_FINAL.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.685s
+
+===== GREEN_6132.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	3.475s
+
+===== GREEN_6135.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	4.593s
+
+===== GREEN_6136.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	5.162s
+
+===== logs/REGRESSION_6137.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	18.773s
+
+===== logs/IP_ABUSE_6138.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.010s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.004s
+
+===== logs/CHAIN_6138.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.008s
+

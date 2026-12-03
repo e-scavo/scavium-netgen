@@ -1,0 +1,85 @@
+### RED reproducido con migration 096-101 ausentes en copia aislada
+=== RUN   TestSignedJournal6098ReplaceCannotRewriteCommittedIdentity
+    signed_and_approval_replace_iter6098_test.go:33: REPLACE overwrote versioned signed journal without firing its DELETE/UPDATE fences
+--- FAIL: TestSignedJournal6098ReplaceCannotRewriteCommittedIdentity (0.10s)
+=== RUN   TestApproval6099ReplaceCannotRewritePolicySnapshot
+    signed_and_approval_replace_iter6098_test.go:60: REPLACE bypassed immutable approval policy snapshot
+--- FAIL: TestApproval6099ReplaceCannotRewritePolicySnapshot (0.10s)
+=== RUN   TestSignedRequest6100ReplaceCannotRewriteJournaledEconomics
+    signed_and_approval_replace_iter6098_test.go:87: REPLACE overwrote economic reservation of signed claim
+--- FAIL: TestSignedRequest6100ReplaceCannotRewriteJournaledEconomics (0.10s)
+=== RUN   TestSigned6101ConflictingTxHashCannotDisplaceAnotherClaim
+    signed_replace_conflicts_iter6101_test.go:29: tx_hash UNIQUE conflict displaced versioned claim journal
+--- FAIL: TestSigned6101ConflictingTxHashCannotDisplaceAnotherClaim (0.09s)
+=== RUN   TestSigned6102IdempotencyCollisionCannotDisplaceVersionedClaim
+    signed_replace_conflicts_iter6101_test.go:63: idempotency collision displaced journaled versioned claim
+--- FAIL: TestSigned6102IdempotencyCollisionCannotDisplaceVersionedClaim (0.09s)
+=== RUN   TestSigned6103UpdateOrReplaceCannotDisplaceVersionedTxHash
+    signed_replace_conflicts_iter6101_test.go:100: UPDATE OR REPLACE stole protected signed journal hash
+--- FAIL: TestSigned6103UpdateOrReplaceCannotDisplaceVersionedTxHash (0.09s)
+=== RUN   TestSigned6104UpdateOrReplaceCannotStealJournaledClaimKey
+    signed_replace_conflicts_iter6101_test.go:130: UPDATE OR REPLACE stole journaled claim idempotency key
+--- FAIL: TestSigned6104UpdateOrReplaceCannotStealJournaledClaimKey (0.08s)
+=== RUN   TestSigned6105JournaledClaimIdentityCannotMove
+    signed_replace_conflicts_iter6101_test.go:152: direct UPDATE moved journaled claim primary identity
+--- FAIL: TestSigned6105JournaledClaimIdentityCannotMove (0.15s)
+FAIL
+FAIL	command-line-arguments	0.807s
+FAIL
+### GREEN focal + upgrade concurrente
+=== RUN   TestSignedJournal6098ReplaceCannotRewriteCommittedIdentity
+--- PASS: TestSignedJournal6098ReplaceCannotRewriteCommittedIdentity (0.10s)
+=== RUN   TestApproval6099ReplaceCannotRewritePolicySnapshot
+--- PASS: TestApproval6099ReplaceCannotRewritePolicySnapshot (0.10s)
+=== RUN   TestSignedRequest6100ReplaceCannotRewriteJournaledEconomics
+--- PASS: TestSignedRequest6100ReplaceCannotRewriteJournaledEconomics (0.10s)
+=== RUN   TestSigned6101ConflictingTxHashCannotDisplaceAnotherClaim
+--- PASS: TestSigned6101ConflictingTxHashCannotDisplaceAnotherClaim (0.10s)
+=== RUN   TestSigned6102IdempotencyCollisionCannotDisplaceVersionedClaim
+--- PASS: TestSigned6102IdempotencyCollisionCannotDisplaceVersionedClaim (0.10s)
+=== RUN   TestSigned6103UpdateOrReplaceCannotDisplaceVersionedTxHash
+--- PASS: TestSigned6103UpdateOrReplaceCannotDisplaceVersionedTxHash (0.10s)
+=== RUN   TestSigned6104UpdateOrReplaceCannotStealJournaledClaimKey
+--- PASS: TestSigned6104UpdateOrReplaceCannotStealJournaledClaimKey (0.11s)
+=== RUN   TestSigned6105JournaledClaimIdentityCannotMove
+--- PASS: TestSigned6105JournaledClaimIdentityCannotMove (0.13s)
+=== RUN   TestSigned6106UpgradeChild
+--- PASS: TestSigned6106UpgradeChild (0.00s)
+=== RUN   TestSigned6106ConcurrentUpgradeKeepsSignedAndApprovalEvidence
+--- PASS: TestSigned6106ConcurrentUpgradeKeepsSignedAndApprovalEvidence (0.17s)
+=== RUN   TestSignedJournal6098ReplaceCannotRewriteCommittedIdentity
+--- PASS: TestSignedJournal6098ReplaceCannotRewriteCommittedIdentity (0.10s)
+=== RUN   TestApproval6099ReplaceCannotRewritePolicySnapshot
+--- PASS: TestApproval6099ReplaceCannotRewritePolicySnapshot (0.09s)
+=== RUN   TestSignedRequest6100ReplaceCannotRewriteJournaledEconomics
+--- PASS: TestSignedRequest6100ReplaceCannotRewriteJournaledEconomics (0.08s)
+=== RUN   TestSigned6101ConflictingTxHashCannotDisplaceAnotherClaim
+--- PASS: TestSigned6101ConflictingTxHashCannotDisplaceAnotherClaim (0.10s)
+=== RUN   TestSigned6102IdempotencyCollisionCannotDisplaceVersionedClaim
+--- PASS: TestSigned6102IdempotencyCollisionCannotDisplaceVersionedClaim (0.14s)
+=== RUN   TestSigned6103UpdateOrReplaceCannotDisplaceVersionedTxHash
+--- PASS: TestSigned6103UpdateOrReplaceCannotDisplaceVersionedTxHash (0.14s)
+=== RUN   TestSigned6104UpdateOrReplaceCannotStealJournaledClaimKey
+--- PASS: TestSigned6104UpdateOrReplaceCannotStealJournaledClaimKey (0.10s)
+=== RUN   TestSigned6105JournaledClaimIdentityCannotMove
+--- PASS: TestSigned6105JournaledClaimIdentityCannotMove (0.11s)
+=== RUN   TestSigned6106UpgradeChild
+--- PASS: TestSigned6106UpgradeChild (0.00s)
+=== RUN   TestSigned6106ConcurrentUpgradeKeepsSignedAndApprovalEvidence
+--- PASS: TestSigned6106ConcurrentUpgradeKeepsSignedAndApprovalEvidence (0.12s)
+PASS
+ok  	command-line-arguments	2.012s
+### REGRESION SELECCIONADA
+ok  	command-line-arguments	27.009s
+### IP FOCAL
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.008s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.008s
+### RPC SIMULADO FOCAL
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.014s
+### VET / BUILD
+go vet sqlite PASS (exit 0; no output)
+go build faucet PASS (exit 0; no output)
+### RECONSTRUCCION sobre base aplicada 5994 + ZIP 5995-6112
+sources=86 testfiles=53
+ok command-line-arguments (go test -count=2 -timeout=90s, PASS)
+sha256sum -c ZIP: PASS; se reempaqueta por append-only documental final.

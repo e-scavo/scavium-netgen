@@ -37,8 +37,8 @@ func (s *Store) AddCampaignAllowlistEntryWithAuditKey(ctx context.Context, entry
 		return err
 	}
 	defer tx.Rollback()
-	var oldHash, oldCampaign, oldAddress, oldNote, oldGeneration, oldReceiptAt string
-	err = tx.QueryRowContext(ctx, `SELECT request_hash,campaign_id,address,note,state_generation,created_at FROM admin_allowlist_request_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldHash, &oldCampaign, &oldAddress, &oldNote, &oldGeneration, &oldReceiptAt)
+	var oldHash, oldCampaign, oldAddress, oldNote, oldGeneration, oldReceiptAt, oldReceiptKind string
+	err = tx.QueryRowContext(ctx, `SELECT request_hash,campaign_id,address,note,state_generation,created_at,receipt_kind FROM admin_allowlist_request_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldHash, &oldCampaign, &oldAddress, &oldNote, &oldGeneration, &oldReceiptAt, &oldReceiptKind)
 	if err == nil {
 		if oldHash != hash || oldCampaign != entry.CampaignID || oldAddress != address || oldNote != entry.Note {
 			return ErrAllowlistRequestKeyConflict
@@ -51,14 +51,35 @@ func (s *Store) AddCampaignAllowlistEntryWithAuditKey(ctx context.Context, entry
 		if err != nil {
 			return err
 		}
-		// Iter5910: preserve the historical no-op receipt, but an entry
-		// actually inserted by this keyed operation requires its audit.
+		// Iter6000: new receipts distinguish an insertion from an existing-row
+		// no-op. A backdated row+generation must never downgrade an inserted
+		// receipt into the weaker legacy no-op evidence path.
+		if oldReceiptKind != "" && oldReceiptKind != "insert" && oldReceiptKind != "noop" {
+			return ErrAllowlistReplayStateConflict
+		}
+		if oldReceiptKind == "insert" && oldReceiptAt != oldGeneration {
+			return ErrAllowlistReplayStateConflict
+		}
+		if oldReceiptKind == "noop" && oldReceiptAt == oldGeneration {
+			return ErrAllowlistReplayStateConflict
+		}
+		// Iter5910: preserve historical no-op receipts, but an entry actually
+		// inserted by a keyed operation requires its original unique audit.
 		currentAudit, auditErr := allowlistReceiptAuditCurrent5910(ctx, tx, actor, oldCampaign, oldAddress, oldReceiptAt, oldGeneration)
 		if auditErr != nil {
 			return auditErr
 		}
 		if !currentAudit {
 			return ErrAllowlistReplayStateConflict
+		}
+		if oldReceiptKind != "insert" && oldReceiptAt != oldGeneration {
+			var actionsAtReceipt int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM admin_audit_logs WHERE action='campaign_allowlist_add' AND target=? AND created_at=?`, oldCampaign, oldReceiptAt).Scan(&actionsAtReceipt); err != nil {
+				return err
+			}
+			if actionsAtReceipt != 0 {
+				return ErrAllowlistReplayStateConflict
+			}
 		}
 		return nil
 	}
@@ -93,7 +114,19 @@ func (s *Store) AddCampaignAllowlistEntryWithAuditKey(ctx context.Context, entry
 			return err
 		}
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_allowlist_request_results(actor,request_key,request_hash,campaign_id,address,note,created_at,state_generation) VALUES(?,?,?,?,?,?,?,?)`, actor, key, hash, entry.CampaignID, address, entry.Note, now, persistedGeneration); err != nil {
+	receiptKind := "noop"
+	if n == 1 {
+		receiptKind = "insert"
+	} else {
+		// New no-op receipts must carry a canonical, older entry generation.
+		// Do not durably record an impossible future or unparseable lineage.
+		generation, parseErr := parseTime(persistedGeneration)
+		receivedAt, receiptErr := parseTime(now)
+		if parseErr != nil || receiptErr != nil || formatTime(generation) != persistedGeneration || !receivedAt.After(generation) {
+			return ErrAllowlistReplayStateConflict
+		}
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_allowlist_request_results(actor,request_key,request_hash,campaign_id,address,note,created_at,state_generation,receipt_kind) VALUES(?,?,?,?,?,?,?,?,?)`, actor, key, hash, entry.CampaignID, address, entry.Note, now, persistedGeneration, receiptKind); err != nil {
 		return err
 	}
 	if err = ctx.Err(); err != nil {

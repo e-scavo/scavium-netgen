@@ -1,0 +1,19 @@
+SCAVIUM Faucet - Impl26 Validaciones Corte 6038
+Toolchain go1.23.2 linux/amd64, modulo 1.23.2, GOPROXY=off, GOSUMDB=off, GOMAXPROCS=2.
+
+[RED] TestOwnerCampaign6025CreateReplayRejectsRequestPayloadDrift: replay devolvio nil con fila+JSON name modificados, previa a correccion. RED_owner_payload6025.log.
+[RED] TestOwnerCampaign6026UpdateReplayRejectsRequestPayloadDrift: replay devolvio nil con fila+JSON name modificados, previa a correccion. RED_owner_payload6025.log.
+[GREEN] Nuevas validaciones + legacy time zones y expired schedule, -count=2: PASS. GREEN_owner_payload6027.log.
+[RED] TestOwnerCampaign6028CreateReplayRejectsForgedCreationLineage: replay devolvio nil tras backdate de created_at conjunto, anterior a correccion. RED_owner_lineage6028.log.
+[GREEN] Tras exigir createdAt=updatedAt en create keyed: -count=2 PASS, GREEN_owner_lineage6029.log.
+[FOCAL] TestMigration6030CancelledUnderExternalWriterRetriable -count=2 PASS: lock externo, contexto deadline, no marker ni DDL, liberacion lock, retry/idempotencia. MIGRATION_cancel_6030.log. Driver puede agotar SQLite busy timeout; no prometemos retorno inmediato.
+[EXISTENTE] TestOwnerCampaign6031UpdateReplayRejectsImpossibleChronology: inicialmente fallo por expectativa de tipo exacto de error; scanCampaign YA rechazaba lifecycle invalido. Ajuste test, sin cambio productivo; PASS x2. GREEN_owner_all6031.log.
+[FOCAL] TestOwnerCampaign6034CreateReceiptBindsScopeBudgetEnabledAndSchedule, 4 subcasos -count=2 PASS. GREEN_broad6034.log.
+[REGRESSION] primera lista incluyo ruta historica inexistente admin_receipt_audit_iter5922_test.go, corregida solo la lista de seleccion, sin codigo productivo. Segunda lista 29 test files/85 fuentes SQLite, -count=2 PASS (GREEN_cross_6032.log, GREEN_cross_6035.log).
+[STATIC] go vet 85 fuentes sqlite PASS; go build ./cmd/scavium-faucet/... PASS; go test iputil/abuse -count=2 PASS (VET_6033.log, BUILD_6033.log, IP_6033.log).
+
+[DIFERIDO POR ACUERDO] SQLite integral concluyente; go test -race general; go test ./...; E2E prolongados.
+[NO EJECUTADO POR ENTORNO] Migraciones 069-074 en BD real del usuario; RPC EVM real, finality/reorg real; Flutter Web/Android; proxy/firewall/XFF/roles desplegados; custodia Ed25519/hardware.
+[ALCANCE] Pruebas focales con SQLite temporal sintetica; hashes/audit en la misma SQLite no acreditan autenticidad contra reescritura completa de DB.
+[ZIP] Diferencial acumulativo desde confirmada 5994. Incluye cortes 6011,6024,6038, audit append-only, manifest/diff. Ver SHA256 externo y validacion de reconstruccion.
+[RECONSTRUCTION] 5858 hashes de archivo coinciden; pruebas focales sobre arbol reconstruido, 29 test files/85 fuentes, -count=2 PASS (RECONSTRUCTED_GREEN_6038.log). SHA256 externo del ZIP PASS.

@@ -68,6 +68,22 @@ func (s *Store) AdminBlocklistWithAuditKey(ctx context.Context, add bool, kt abu
 			replayValue = oldValue
 			legacy = true
 		}
+		// Iter6005: the durable request hash binds the original reason, while
+		// the receipt records the resulting reason. A coordinated edit of the
+		// live row and cached result must not silently change that original
+		// request. Insertions also share the audit/receipt timestamp with the
+		// blocked row; removals never carry an entry generation.
+		if oldReason != reason {
+			return ErrBlocklistReplayStateConflict
+		}
+		if add {
+			version, parseErr := parseTime(oldCreatedAt)
+			if oldGeneration != oldCreatedAt || parseErr != nil || formatTime(version) != oldCreatedAt {
+				return ErrBlocklistReplayStateConflict
+			}
+		} else if oldGeneration != "" {
+			return ErrBlocklistReplayStateConflict
+		}
 		var currentReason, currentGeneration string
 		stateErr := tx.QueryRowContext(ctx, `SELECT reason,blocked_at FROM admin_blocklist WHERE key_type=? AND key_value=?`, string(kt), replayValue).Scan(&currentReason, &currentGeneration)
 		if add {

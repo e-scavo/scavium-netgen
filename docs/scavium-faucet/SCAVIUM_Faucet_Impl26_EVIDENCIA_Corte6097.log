@@ -1,0 +1,64 @@
+# Evidencia RED y GREEN - Implementacion 26, corte 6097
+## RED antes de migraciones 080-088
+--- FAIL: TestAdminReceipt6069DeletionCannotFreePermanentKey (0.06s)
+    --- FAIL: TestAdminReceipt6069DeletionCannotFreePermanentKey/token (0.05s)
+        admin_receipt_namespace_guards_iter6069_test.go:47: receipt in admin_token_request_results was deletable; committed key can be reused
+    --- FAIL: TestAdminReceipt6069DeletionCannotFreePermanentKey/invitation (0.00s)
+        admin_receipt_namespace_guards_iter6069_test.go:47: receipt in admin_invitation_request_results was deletable; committed key can be reused
+    --- FAIL: TestAdminReceipt6069DeletionCannotFreePermanentKey/campaign (0.00s)
+        admin_receipt_namespace_guards_iter6069_test.go:47: receipt in admin_campaign_mutation_results was deletable; committed key can be reused
+--- FAIL: TestAdminReceipt6072IdentityCannotMovePermanentKey (0.01s)
+    --- FAIL: TestAdminReceipt6072IdentityCannotMovePermanentKey/token (0.00s)
+        admin_receipt_namespace_guards_iter6069_test.go:59: receipt identity in admin_token_request_results moved; committed key can be reused
+    --- FAIL: TestAdminReceipt6072IdentityCannotMovePermanentKey/invitation (0.00s)
+        admin_receipt_namespace_guards_iter6069_test.go:59: receipt identity in admin_invitation_request_results moved; committed key can be reused
+    --- FAIL: TestAdminReceipt6072IdentityCannotMovePermanentKey/campaign (0.00s)
+        admin_receipt_namespace_guards_iter6069_test.go:59: receipt identity in admin_campaign_mutation_results moved; committed key can be reused
+--- FAIL: TestAdminReceipt6075ReplaceCannotBypassDeletionGuard (0.01s)
+    --- FAIL: TestAdminReceipt6075ReplaceCannotBypassDeletionGuard/token (0.00s)
+        admin_receipt_namespace_guards_iter6069_test.go:73: receipt in admin_token_request_results can be replaced without hitting DELETE guard
+    --- FAIL: TestAdminReceipt6075ReplaceCannotBypassDeletionGuard/invitation (0.00s)
+        admin_receipt_namespace_guards_iter6069_test.go:73: receipt in admin_invitation_request_results can be replaced without hitting DELETE guard
+    --- FAIL: TestAdminReceipt6075ReplaceCannotBypassDeletionGuard/campaign (0.00s)
+        admin_receipt_namespace_guards_iter6069_test.go:73: receipt in admin_campaign_mutation_results can be replaced without hitting DELETE guard
+FAIL
+FAIL	command-line-arguments	0.087s
+FAIL
+
+## GREEN despues de migraciones 080-088
+ok  	command-line-arguments	0.109s
+
+## RED en los otros 7 ledgers antes de migraciones 089-095
+--- FAIL: TestAdminReceipt6080ReplaceCannotEraseImmutableLedger (0.06s)
+    --- FAIL: TestAdminReceipt6080ReplaceCannotEraseImmutableLedger/blocklist (0.05s)
+        admin_receipt_replace_legacy_iter6080_test.go:33: REPLACE silently bypassed immutable receipt in admin_blocklist_request_results
+    --- FAIL: TestAdminReceipt6080ReplaceCannotEraseImmutableLedger/allowlist (0.00s)
+        admin_receipt_replace_legacy_iter6080_test.go:33: REPLACE silently bypassed immutable receipt in admin_allowlist_request_results
+    --- FAIL: TestAdminReceipt6080ReplaceCannotEraseImmutableLedger/claim (0.00s)
+        admin_receipt_replace_legacy_iter6080_test.go:33: REPLACE silently bypassed immutable receipt in admin_claim_control_results
+    --- FAIL: TestAdminReceipt6080ReplaceCannotEraseImmutableLedger/policy (0.00s)
+        admin_receipt_replace_legacy_iter6080_test.go:33: REPLACE silently bypassed immutable receipt in admin_runtime_policy_request_results
+    --- FAIL: TestAdminReceipt6080ReplaceCannotEraseImmutableLedger/mode (0.00s)
+        admin_receipt_replace_legacy_iter6080_test.go:33: REPLACE silently bypassed immutable receipt in admin_mode_request_results
+    --- FAIL: TestAdminReceipt6080ReplaceCannotEraseImmutableLedger/registration (0.00s)
+        admin_receipt_replace_legacy_iter6080_test.go:33: REPLACE silently bypassed immutable receipt in admin_registration_review_results
+    --- FAIL: TestAdminReceipt6080ReplaceCannotEraseImmutableLedger/activation (0.00s)
+        admin_receipt_replace_legacy_iter6080_test.go:33: REPLACE silently bypassed immutable receipt in admin_verified_activation_results
+FAIL
+FAIL	command-line-arguments	0.067s
+FAIL
+
+## GREEN despues de migraciones 089-095
+ok  	command-line-arguments	0.410s
+
+## Upgrade multiproceso y regresion
+ok  	command-line-arguments	0.927s
+ok  	command-line-arguments	0.403s
+sources=86 tests=44
+ok  	command-line-arguments	25.017s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.007s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.003s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.094s
+
+## Compilacion y vet
+VET_6094 y BUILD_6094: ambos PASS (stdout sin mensajes, exit code 0).

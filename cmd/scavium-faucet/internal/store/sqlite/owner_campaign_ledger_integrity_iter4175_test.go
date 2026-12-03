@@ -2,11 +2,12 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum/common"
+	"errors"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	"strings"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestOwnerCampaign4175RejectCorruptedReplayResults(t *testing.T) {
@@ -28,7 +29,8 @@ func TestOwnerCampaign4175RejectCorruptedReplayResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.CreateOwnerCampaignWithAuditKey(ctx, owner, c, "owner", "create4175"); err == nil || !strings.Contains(err.Error(), "invalid persisted campaign create result") {
+	// The new sealed result rejects damaged JSON before deserialization.
+	if _, err = s.CreateOwnerCampaignWithAuditKey(ctx, owner, c, "owner", "create4175"); !errors.Is(err, ErrCampaignVersionConflict) {
 		t.Fatalf("create replay corruption: %v", err)
 	}
 	c.Name = "updated"
@@ -40,7 +42,7 @@ func TestOwnerCampaign4175RejectCorruptedReplayResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.UpdateOwnerCampaignWithAuditCASKey(ctx, owner, c, "owner", formatTime(created.UpdatedAt), "update4175"); err == nil || !strings.Contains(err.Error(), "invalid persisted campaign update result") {
+	if _, err = s.UpdateOwnerCampaignWithAuditCASKey(ctx, owner, c, "owner", formatTime(created.UpdatedAt), "update4175"); !errors.Is(err, ErrCampaignVersionConflict) {
 		t.Fatalf("update replay corruption: %v", err)
 	}
 }

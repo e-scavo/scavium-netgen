@@ -1,0 +1,30 @@
+SCAVIUM Faucet Impl26 - VALIDACIONES Corte 6024
+Go 1.23.2 linux/amd64, GOPROXY=off, GOSUMDB=off, GOMAXPROCS=2.
+
+[RED] Migration tests `go test` seleccion sqlite run TestMigration601[234], antes de fix. exit=1:
+- TestMigration6012ApplyIsAtomicAndIdempotent: UNIQUE constraint failed: schema_migrations.name (1555).
+- TestMigration6013ConcurrentEntrantsAndFailedDDL: 4 errores de tabla ya existente.
+- TestMigration6014ConcurrentOpenUpgrade074: un subprocess Open UNIQUE. Evidencia RED_migration_6012.log.
+[GREEN] Mismo set -count=2 PASS (GREEN_migration_6015.log).
+
+[RED] Token update TestToken6016 -count=1 exit=1:
+- deleted_audit, duplicate_audit, shifted_receipt_time, changed_request_fields aceptados indebidamente (nil).
+[GREEN] Token update + 4198/4526/4202 seleccionado -count=2 PASS (GREEN_update_6017.log).
+
+[RED] Registration review TestReview6018 -count=1 exit=1:
+- audit_removed, audit_duplicated, reason_changed, version_shifted aceptados indebidamente (nil).
+[GREEN] Review 6018 + review 4305/4307/4309/4310/4312 -count=2 PASS (GREEN_review_6019.log).
+
+[GREEN] Legacy token fingerprints `TestToken6020LegacyUpdateFingerprintsRemainReplayable`, dos variantes + TestToken6016 -count=2 PASS.
+[REGRESSION] Primera seleccion de 23 tests: compilacion exit=1 por fixture seedToken4459 faltante en listado seleccionado, sin error de codigo productivo; se agrega archivo token_disable_atomic_iter4459_test.go.
+[REGRESSION] 24 archivos *_test.go y 84 fuentes productivas SQLite, -count=2 -timeout=120s: PASS (GREEN_cross_6020.log).
+[STATIC] go vet 84 fuentes SQLite: PASS. go build ./cmd/scavium-faucet/...: PASS.
+[IP] go test ./cmd/scavium-faucet/internal/iputil/... ./cmd/scavium-faucet/internal/abuse/... -count=1: PASS.
+
+[DIFERIDO POR ACUERDO] SQLite integral concluyente, go test -race general, go test ./..., E2E prolongados.
+[NO EJECUTADO POR ENTORNO] Migraciones 069-074 en copia de BD real usuario; proxy/XFF/roles desplegados, Wallet Flutter, RPC EVM real/reorg/finality real, custodios Ed25519/hardware.
+[ALCANCE] Pruebas focales sinteticas, no afirmar certificacion en produccion; logs RED preservados fuera del incremental, resultados reproducibles con tests incluidos.
+[INTEGRIDAD] ZIP 5995-6024 incremental desde ultima base aplicada 5994, CRC, manifiesto SHA256 y reconstruccion del arbol completo; ver archivos DIFF/MANIFEST/ZIP SHA externo.
+[RECONSTRUCCION FINAL] base confirmada 5994 + ZIP 5995-6024 reconstruye 5849 archivos con hashes SHA256 identicos al arbol de trabajo. CRC ZIP PASS. El manifiesto de 26 entradas corresponde a 27 miembros; no incluye su propio SHA.
+[RECONSTRUCCION TEST] sobre ese arbol reconstruido: 25 archivos de tests y 84 fuentes productivas SQLite -count=2 -timeout=120s PASS (RECONSTRUCTION_TEST_6024.log), exit 0. No se cuenta como suite integral.
+[SHA256 EXTERNO] sha256sum -c ...zip.sha256 PASS (repetir tras reempacar metadatos definitivos).

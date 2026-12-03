@@ -1,0 +1,19 @@
+# Implementacion 26 - Validaciones focales corte 6068
+Base aplicada confirmada: 5994. Paquete acumulativo 5995-6068.
+Go 1.23.2 linux/amd64, modulo 1.23.2, GOPROXY=off GOSUMDB=off. No suites integrales/race general.
+
+RED_6056-6057.log: TestOwnerCampaign6056... RED: DELETE seguido de DisableOwnerCampaignWithAuditKey devolvio nil (reuso no autorizado). TestOwnerCampaign6057... RED: UPDATE request_key de receipt sellado fue aceptado.
+GREEN_6058.log: 2 pruebas RED anteriores GREEN tras migraciones 077 y 078.
+RED_6059.log: TestOwnerCampaign6059... RED: INSERT OR REPLACE sustituyo sealed receipt por unsealed.
+GREEN_6060.log: TestOwnerCampaign6056/6057/6059 GREEN tras 079.
+GREEN_6062.log: pruebas 6043,6044,6045,6049,6056,6057,6059 y 6061, -count=2 PASS, incluyendo tres procesos upgrade simulado 075-079, sellos nuevos y legacy sin backfill.
+CROSS_6063.log: 86 archivos de fuentes SQLite productivas, 33 archivos de pruebas (incluye store_test.go), -count=2 PASS.
+VET_6064.log: go vet ./cmd/scavium-faucet/internal/store/sqlite PASS.
+BUILD_6064.log: go build -p 2 ./cmd/scavium-faucet/... PASS.
+IP_6064.log: go test ./cmd/scavium-faucet/internal/iputil ./cmd/scavium-faucet/internal/abuse -count=2 PASS.
+CHAIN_6065.log: TestWatcher675, TestInspect1456, TestAuthority1102 con mocks RPC -count=2 PASS.
+INDEX_6065.log: SQLite index tests 5696/5915/5938, -count=2 PASS.
+
+Limite: SQLite integral concluyente, go test -race general, go test ./..., E2E prolongados DIFERIDOS POR ACUERDO. No se ejecuto BD real de usuario, RPC EVM real, Wallet Flutter, XFF/proxy productivo, hardware/roles independientes. No es aceptacion de integridad frente a DROP TRIGGER / esquema completo malicioso.
+RECONSTRUCTED_GREEN_6068.log: sobre arbol reconstruido desde 5994 + ZIP diferencial, 86 fuentes/33 tests SQLite -count=2 PASS.
+PACKAGING_6068: comparacion SHA256 de 5881 archivos, 61 miembros (7 modificados / 54 nuevos), CRC/sha externos PASS; se conserva prefijo audit desde 5994 y desde 6055. Evidence compacta en SCAVIUM_Faucet_Impl26_EVIDENCIA_Corte6068.log.

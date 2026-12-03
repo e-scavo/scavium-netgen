@@ -42,18 +42,29 @@ func (s *Store) AdminClaimControlWithAuditKey(ctx context.Context, retry bool, i
 		if oldOperation != operation || oldID != id {
 			return ErrClaimControlRequestKeyConflict
 		}
-		var currentStatus, currentUpdated, currentReason string
+		var currentStatus, currentUpdated, currentReason, claimCreated string
 		var nextAttempt sql.NullString
-		err = tx.QueryRowContext(ctx, `SELECT status,updated_at,reason,next_attempt_at FROM requests WHERE id=?`, id).
-			Scan(&currentStatus, &currentUpdated, &currentReason, &nextAttempt)
+		err = tx.QueryRowContext(ctx, `SELECT status,updated_at,reason,next_attempt_at,created_at FROM requests WHERE id=?`, id).
+			Scan(&currentStatus, &currentUpdated, &currentReason, &nextAttempt, &claimCreated)
 		if err == sql.ErrNoRows {
 			return ErrClaimControlReplayStateConflict
 		}
 		if err != nil {
 			return err
 		}
-		if currentStatus != oldStatus || currentUpdated != oldUpdated || oldUpdated == "" ||
-			currentReason != reason || nextAttempt.Valid {
+		// Iter5997: the receipt certifies one precise transition. It must not
+		// accept a rewritten result status on older receipts without snapshots,
+		// nor a moved receipt/audit time which no longer matches the row version.
+		if oldStatus != status || currentStatus != status || currentUpdated != oldUpdated ||
+			oldUpdated == "" || receiptAt != oldUpdated || currentReason != reason || nextAttempt.Valid {
+			return ErrClaimControlReplayStateConflict
+		}
+		// Iter5998: legacy receipts have no snapshot, but their claim creation
+		// still must be a canonical timestamp not later than the transition.
+		created, createdErr := parseTime(claimCreated)
+		updated, updatedErr := parseTime(oldUpdated)
+		if createdErr != nil || updatedErr != nil || formatTime(created) != claimCreated ||
+			formatTime(updated) != oldUpdated || created.After(updated) {
 			return ErrClaimControlReplayStateConflict
 		}
 		// A receipt is not independent proof of a safe transition: the original

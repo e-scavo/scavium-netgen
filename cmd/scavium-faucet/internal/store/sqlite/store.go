@@ -207,7 +207,200 @@ func (s *Store) Migrate(ctx context.Context) error {
 		}
 	}
 
+	// Iter6116: marker-only checks silently accepted missing signed-payout
+	// recovery guards after a partial external schema repair. Do not repair
+	// them by fabricating history; refuse to open until the schema is restored.
+	if err := s.verifySignedRecoveryGuards6116(ctx); err != nil {
+		return err
+	}
+
 	return nil
+}
+
+// verifySignedRecoveryGuards6116 validates the critical signed-payout SQL
+// barriers introduced in 096-101. A recorded migration without its trigger
+// must not be interpreted as a complete upgrade.
+// Recovery guards are checked against the embedded migration DDL, not just
+// their names. An out-of-band trigger with an identical name but a harmless
+// body must not silently disable the signed payout fences. This is a schema
+// drift check, not an external cryptographic attestation.
+func (s *Store) verifySignedRecoveryGuards6116(ctx context.Context) error {
+	guards := [...]struct{ filename, name string }{
+		{"096_signed_journal_versioned_replace_guard.sql", "trg_signed_journal_versioned_no_replace_096"},
+		{"097_approval_snapshot_replace_guard.sql", "trg_approval_snapshot_no_replace_097"},
+		{"098_versioned_signed_claim_replace_guard.sql", "trg_versioned_signed_claim_no_replace_098"},
+		{"099_signed_journal_update_replace_collision_guard.sql", "trg_signed_journal_update_replace_collision_099"},
+		{"100_versioned_claim_update_replace_collision_guard.sql", "trg_versioned_claim_update_replace_collision_100"},
+		{"101_journaled_claim_identity_immutable.sql", "trg_journaled_claim_identity_immutable_101"},
+	}
+	for _, guard := range guards {
+		var installed string
+		if err := s.db.QueryRowContext(ctx,
+			`SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?`, guard.name).Scan(&installed); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("signed recovery schema missing required trigger %s", guard.name)
+			}
+			return fmt.Errorf("verify signed recovery guard %s: %w", guard.name, err)
+		}
+		embedded, err := fs.ReadFile(migrations.FS, guard.filename)
+		if err != nil {
+			return fmt.Errorf("read signed recovery guard %s: %w", guard.name, err)
+		}
+		want, err := migrationTriggerTokens6131(string(embedded))
+		if err != nil {
+			return fmt.Errorf("parse expected signed recovery guard %s: %w", guard.name, err)
+		}
+		got, err := migrationTriggerTokens6131(installed)
+		if err != nil {
+			return fmt.Errorf("parse installed signed recovery guard %s: %w", guard.name, err)
+		}
+		if len(got) != len(want) {
+			return fmt.Errorf("signed recovery schema trigger definition mismatch %s", guard.name)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				return fmt.Errorf("signed recovery schema trigger definition mismatch %s", guard.name)
+			}
+		}
+	}
+	if err := s.verifySignedUnresolvedIndex6135(ctx); err != nil {
+		return err
+	}
+	return nil
+}
+
+// verifySignedUnresolvedIndex6135 checks the unique partial index that
+// enforces a single unresolved signed transaction across all SQLite writers.
+// A recorded 012/013 migration is insufficient when the index was removed or
+// replaced with a non-unique one under the same name.
+func (s *Store) verifySignedUnresolvedIndex6135(ctx context.Context) error {
+	const name = "idx_signed_attempts_single_unresolved"
+	var installed string
+	if err := s.db.QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE type='index' AND name=?`, name).Scan(&installed); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("signed recovery schema missing required index %s", name)
+		}
+		return fmt.Errorf("inspect signed recovery index %s: %w", name, err)
+	}
+	embedded, err := fs.ReadFile(migrations.FS, "013_repair_single_unresolved_signed_attempt.sql")
+	if err != nil {
+		return fmt.Errorf("read signed recovery index %s: %w", name, err)
+	}
+	want, err := migrationDDLTokens6132(string(embedded))
+	if err != nil {
+		return fmt.Errorf("parse expected signed recovery index %s: %w", name, err)
+	}
+	got, err := migrationDDLTokens6132(installed)
+	if err != nil {
+		return fmt.Errorf("parse installed signed recovery index %s: %w", name, err)
+	}
+	// SQLite removes IF NOT EXISTS from persisted index SQL.
+	if len(want) > 6 && want[0] == "CREATE" && want[1] == "UNIQUE" && want[2] == "INDEX" && want[3] == "IF" && want[4] == "NOT" && want[5] == "EXISTS" {
+		want = append(want[:3], want[6:]...)
+	}
+	if len(got) != len(want) {
+		return fmt.Errorf("signed recovery index definition mismatch %s", name)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			return fmt.Errorf("signed recovery index definition mismatch %s", name)
+		}
+	}
+	return nil
+}
+
+// migrationTriggerTokens6131 compares SQLite trigger DDL lexically: it ignores
+// formatting and SQL comments while keeping identifiers and literal values as
+// separate tokens. This avoids relying on fragile strings.Fields comparisons
+// or comparing only names. The embedded 096-101 migrations each define one
+// CREATE TRIGGER. Trailing semicolons are not retained by sqlite_master.
+func migrationTriggerTokens6131(input string) ([]string, error) {
+	tokens, err := migrationDDLTokens6132(input)
+	if err != nil {
+		return nil, err
+	}
+	if len(tokens) < 3 || tokens[0] != "CREATE" || tokens[1] != "TRIGGER" {
+		return nil, errors.New("expected CREATE TRIGGER SQL")
+	}
+	// SQLite strips IF NOT EXISTS from the stored trigger DDL.
+	if len(tokens) >= 6 && tokens[2] == "IF" && tokens[3] == "NOT" && tokens[4] == "EXISTS" {
+		tokens = append(tokens[:2], tokens[5:]...)
+	}
+	return tokens, nil
+}
+
+// Tokenize DDL without treating SQL comments and literals as executable
+// constraints. Preserving token boundaries prevents substring-based checks
+// from being spoofed by text in a DEFAULT value or a preceding comment.
+func migrationDDLTokens6132(input string) ([]string, error) {
+	tokens := make([]string, 0, 100)
+	for i := 0; i < len(input); {
+		c := input[i]
+		if c == ' ' || c == '\n' || c == '\r' || c == '\t' {
+			i++
+			continue
+		}
+		if i+1 < len(input) && c == '-' && input[i+1] == '-' {
+			i += 2
+			for i < len(input) && input[i] != '\n' {
+				i++
+			}
+			continue
+		}
+		if i+1 < len(input) && c == '/' && input[i+1] == '*' {
+			end := strings.Index(input[i+2:], "*/")
+			if end == -1 {
+				return nil, errors.New("unterminated trigger SQL comment")
+			}
+			i += end + 4
+			continue
+		}
+		if c == '\'' || c == '"' || c == '`' || c == '[' {
+			start := i
+			end := c
+			if c == '[' {
+				end = ']'
+			}
+			i++
+			done := false
+			for i < len(input) {
+				if input[i] == end {
+					i++
+					if end != ']' && i < len(input) && input[i] == end {
+						i++
+						continue
+					}
+					done = true
+					break
+				}
+				i++
+			}
+			if !done {
+				return nil, errors.New("unterminated quoted trigger SQL")
+			}
+			tokens = append(tokens, input[start:i])
+			continue
+		}
+		if c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' {
+			start := i
+			for i < len(input) {
+				x := input[i]
+				if x >= 'A' && x <= 'Z' || x >= 'a' && x <= 'z' || x >= '0' && x <= '9' || x == '_' {
+					i++
+				} else {
+					break
+				}
+			}
+			tokens = append(tokens, strings.ToUpper(input[start:i]))
+			continue
+		}
+		tokens = append(tokens, string(c))
+		i++
+	}
+	for len(tokens) > 0 && tokens[len(tokens)-1] == ";" {
+		tokens = tokens[:len(tokens)-1]
+	}
+	return tokens, nil
 }
 
 func (s *Store) applyMigration(ctx context.Context, name string, sqlText string) error {
@@ -217,23 +410,53 @@ func (s *Store) applyMigration(ctx context.Context, name string, sqlText string)
 	}
 	defer tx.Rollback()
 
+	// Iter6015: claim this migration inside the SAME transaction as its DDL.
+	// The first write obtains SQLite's writer reservation and serializes
+	// concurrent Open/Migrate processes that both observed a missing marker.
+	// A committed peer wins the conflict and this transaction skips its DDL;
+	// if our DDL fails, rolling back also removes our provisional marker.
+	claim, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations(name, applied_at)
+		VALUES (?, ?) ON CONFLICT(name) DO NOTHING`, name, formatTime(time.Now().UTC()))
+	if err != nil {
+		return fmt.Errorf("claim migration %s: %w", name, err)
+	}
+	inserted, err := claim.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("inspect migration claim %s: %w", name, err)
+	}
+	if inserted == 0 {
+		return nil // another migrator has already committed it
+	}
+
 	// Iter2582: SQLite trigger bodies contain internal semicolons. A migration
 	// explicitly marked as a single statement must be executed whole; the
 	// legacy splitter remains unchanged for existing migrations.
-	statements := splitMigrationStatements(sqlText)
-	if strings.Contains(sqlText, "-- migration:single-statement") {
+	statements, parseErr := splitMigrationStatementsChecked6117(sqlText)
+	if parseErr != nil {
+		return fmt.Errorf("parse migration %s: %w", name, parseErr)
+	}
+	// Iter6121: comments and whitespace are not a successful schema change.
+	// Otherwise an empty migration can permanently claim its version marker.
+	if len(statements) == 0 {
+		return fmt.Errorf("migration %s contains no executable SQL", name)
+	}
+	if migrationSingleStatement6115(sqlText) {
 		statements = []string{sqlText}
 	}
 	for _, stmt := range statements {
 		if _, err := tx.ExecContext(ctx, stmt); err != nil {
 			if isAlreadyAppliedAddColumn(stmt, err) {
-				continue
+				// Iter6119: an existing column can be a mismatched out-of-band
+				// definition. Verify its declared shape before treating a
+				// duplicate as a safe partial migration repair.
+				if shapeErr := verifyDuplicateColumnShape6119(ctx, tx, stmt); shapeErr == nil {
+					continue
+				} else {
+					return fmt.Errorf("apply migration %s: incompatible pre-existing column in %q: %w", name, stmt, shapeErr)
+				}
 			}
 			return fmt.Errorf("apply migration %s: %w", name, err)
 		}
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)`, name, formatTime(time.Now().UTC())); err != nil {
-		return fmt.Errorf("record migration %s: %w", name, err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit migration %s: %w", name, err)
@@ -241,26 +464,263 @@ func (s *Store) applyMigration(ctx context.Context, name string, sqlText string)
 	return nil
 }
 
-func splitMigrationStatements(sqlText string) []string {
-	// Strip standalone SQL comments without discarding the following DDL.
-	// Previously a leading comment caused the entire statement to be skipped,
-	// while its migration was still marked as applied.
-	lines := strings.Split(sqlText, "\n")
-	for i, line := range lines {
-		if strings.HasPrefix(strings.TrimSpace(line), "--") {
-			lines[i] = ""
+// migrationSingleStatement6115 recognizes opt-in markers only in actual SQL
+// line comments (including those after preceding DDL, as in migration 057).
+// A quoted text payload cannot impersonate the directive.
+func migrationSingleStatement6115(sqlText string) bool {
+	const (
+		normal = iota
+		single
+		double
+		backtick
+		bracket
+		block
+	)
+	state := normal
+	for i := 0; i < len(sqlText); i++ {
+		c := sqlText[i]
+		next := byte(0)
+		if i+1 < len(sqlText) {
+			next = sqlText[i+1]
+		}
+		switch state {
+		case block:
+			if c == '*' && next == '/' {
+				state = normal
+				i++
+			}
+		case single, double, backtick:
+			q := byte('\'')
+			if state == double {
+				q = '"'
+			} else if state == backtick {
+				q = '`'
+			}
+			if c == q {
+				if next == q {
+					i++
+				} else {
+					state = normal
+				}
+			}
+		case bracket:
+			if c == ']' {
+				state = normal
+			}
+		default:
+			switch {
+			case c == '-' && next == '-':
+				end := strings.IndexByte(sqlText[i:], '\n')
+				if end < 0 {
+					end = len(sqlText) - i
+				}
+				if strings.TrimSpace(sqlText[i:i+end]) == "-- migration:single-statement" {
+					return true
+				}
+				i += end - 1
+			case c == '/' && next == '*':
+				state = block
+				i++
+			case c == '\'':
+				state = single
+			case c == '"':
+				state = double
+			case c == '`':
+				state = backtick
+			case c == '[':
+				state = bracket
+			}
 		}
 	}
-	parts := strings.Split(strings.Join(lines, "\n"), ";")
-	statements := make([]string, 0, len(parts))
-	for _, part := range parts {
-		stmt := strings.TrimSpace(part)
-		if stmt == "" || strings.HasPrefix(stmt, "--") {
+	return false
+}
+
+// splitMigrationStatements respects quoted strings/identifiers and both SQL
+// comment forms. Splitting on raw semicolons used to corrupt strings in data
+// migrations and could mark a partially parsed migration as applied.
+// Trigger bodies remain explicitly opted into the single-statement protocol.
+func splitMigrationStatements(sqlText string) []string {
+	statements, _ := splitMigrationStatementsChecked6117(sqlText)
+	return statements
+}
+
+// The checked path is used by migrations so unfinished comments or strings
+// cannot turn a partially executed script into a committed schema marker.
+func splitMigrationStatementsChecked6117(sqlText string) ([]string, error) {
+	const (
+		normal = iota
+		singleQuote
+		doubleQuote
+		backtickQuote
+		bracketQuote
+		lineComment
+		blockComment
+	)
+	state := normal
+	var statement strings.Builder
+	result := make([]string, 0, 4)
+	flush := func() {
+		if s := strings.TrimSpace(statement.String()); s != "" {
+			result = append(result, s)
+		}
+		statement.Reset()
+	}
+	for i := 0; i < len(sqlText); i++ {
+		ch := sqlText[i]
+		next := byte(0)
+		if i+1 < len(sqlText) {
+			next = sqlText[i+1]
+		}
+		switch state {
+		case lineComment:
+			if ch == '\n' {
+				statement.WriteByte('\n')
+				state = normal
+			}
+		case blockComment:
+			if ch == '*' && next == '/' {
+				i++
+				statement.WriteByte(' ')
+				state = normal
+			}
+		case singleQuote, doubleQuote, backtickQuote:
+			statement.WriteByte(ch)
+			quote := byte('\'')
+			if state == doubleQuote {
+				quote = '"'
+			} else if state == backtickQuote {
+				quote = '`'
+			}
+			if ch == quote {
+				if next == quote { // SQLite escapes quotes by doubling.
+					statement.WriteByte(next)
+					i++
+				} else {
+					state = normal
+				}
+			}
+		case bracketQuote:
+			statement.WriteByte(ch)
+			if ch == ']' {
+				state = normal
+			}
+		default:
+			switch {
+			case ch == '-' && next == '-':
+				state = lineComment
+				statement.WriteByte(' ')
+				i++
+			case ch == '/' && next == '*':
+				state = blockComment
+				statement.WriteByte(' ')
+				i++
+			case ch == '\'':
+				state = singleQuote
+				statement.WriteByte(ch)
+			case ch == '"':
+				state = doubleQuote
+				statement.WriteByte(ch)
+			case ch == '`':
+				state = backtickQuote
+				statement.WriteByte(ch)
+			case ch == '[':
+				state = bracketQuote
+				statement.WriteByte(ch)
+			case ch == ';':
+				flush()
+			default:
+				statement.WriteByte(ch)
+			}
+		}
+	}
+	if state != normal && state != lineComment {
+		return nil, fmt.Errorf("unterminated quoted literal or block comment in migration SQL")
+	}
+	flush()
+	return result, nil
+}
+
+// verifyDuplicateColumnShape6119 allows the historical partial-upgrade
+// repair path only when SQLite reports the same column type, nullability and
+// simple DEFAULT expression that the intended ADD COLUMN declares. All
+// embedded migrations currently use unquoted table/column names and simple
+// defaults; unsupported shapes fail closed rather than inventing a repair.
+func verifyDuplicateColumnShape6119(ctx context.Context, tx *sql.Tx, stmt string) error {
+	fields := strings.Fields(stmt)
+	if len(fields) < 7 || !strings.EqualFold(fields[0], "ALTER") ||
+		!strings.EqualFold(fields[1], "TABLE") ||
+		!strings.EqualFold(fields[3], "ADD") ||
+		!strings.EqualFold(fields[4], "COLUMN") {
+		return errors.New("unsupported add-column syntax")
+	}
+	tableName, columnName, columnType := fields[2], fields[5], fields[6]
+	var expectedNotNull bool
+	var expectedDefault sql.NullString
+	for i := 7; i < len(fields); i++ {
+		if strings.EqualFold(fields[i], "NOT") && i+1 < len(fields) && strings.EqualFold(fields[i+1], "NULL") {
+			expectedNotNull = true
+			i++
+		} else if strings.EqualFold(fields[i], "DEFAULT") {
+			if i+1 >= len(fields) {
+				return errors.New("missing DEFAULT expression")
+			}
+			expectedDefault = sql.NullString{String: fields[i+1], Valid: true}
+			i++
+		}
+	}
+	var actualType string
+	var actualNotNull int
+	var actualDefault sql.NullString
+	err := tx.QueryRowContext(ctx, `SELECT type, "notnull", dflt_value FROM pragma_table_info(?) WHERE name=? COLLATE NOCASE`, tableName, columnName).Scan(&actualType, &actualNotNull, &actualDefault)
+	if err != nil {
+		return fmt.Errorf("inspect existing column %s.%s: %w", tableName, columnName, err)
+	}
+	if !strings.EqualFold(actualType, columnType) || (actualNotNull != 0) != expectedNotNull ||
+		actualDefault.Valid != expectedDefault.Valid ||
+		(actualDefault.Valid && actualDefault.String != expectedDefault.String) {
+		return fmt.Errorf("column %s.%s differs: expected type=%q not-null=%t default=%v, got type=%q not-null=%d default=%v", tableName, columnName, columnType, expectedNotNull, expectedDefault, actualType, actualNotNull, actualDefault)
+	}
+	// PRAGMA table_info omits CHECK constraints. Compare actual SQL tokens,
+	// not substrings: a quoted DEFAULT or SQL comment can contain arbitrary
+	// text that looks like a CHECK but provides no enforcement.
+	for i := 7; i < len(fields); i++ {
+		if !strings.EqualFold(fields[i], "CHECK") && !strings.HasPrefix(strings.ToUpper(fields[i]), "CHECK(") {
 			continue
 		}
-		statements = append(statements, stmt)
+		expected := strings.TrimSuffix(strings.Join(fields[i:], " "), ";")
+		var createSQL string
+		if err := tx.QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE type='table' AND name=?`, tableName).Scan(&createSQL); err != nil {
+			return fmt.Errorf("inspect CHECK on table %s: %w", tableName, err)
+		}
+		tokens, err := migrationDDLTokens6132(createSQL)
+		if err != nil {
+			return fmt.Errorf("parse table DDL for %s: %w", tableName, err)
+		}
+		want, err := migrationDDLTokens6132(expected)
+		if err != nil {
+			return fmt.Errorf("parse expected CHECK %s: %w", expected, err)
+		}
+		found := false
+		for j := 0; j+len(want) <= len(tokens); j++ {
+			match := true
+			for k := range want {
+				if tokens[j+k] != want[k] {
+					match = false
+					break
+				}
+			}
+			if match {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("column %s.%s is missing required CHECK %s", tableName, columnName, expected)
+		}
+		break
 	}
-	return statements
+
+	return nil
 }
 
 func isAlreadyAppliedAddColumn(stmt string, err error) bool {
@@ -7192,6 +7652,15 @@ func (s *Store) UpdateFaucetToken(ctx context.Context, token domain.FaucetTokenC
 	return s.GetFaucetToken(ctx, token.ID)
 }
 
+// tokenUpdateFingerprint6017 retains the byte-identical canonical request
+// hash introduced before this cut. Source and server-owned times are excluded
+// by the original update contract; legacy replay hashes remain accepted.
+func tokenUpdateFingerprint6017(token domain.FaucetTokenCatalogEntry, actor string) string {
+	raw, _ := json.Marshal([]string{"token_update", actor, token.ID, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), fmt.Sprint(token.Decimals), bigString(token.AmountWei), bigString(token.DailyBudgetWei), fmt.Sprint(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Metadata)})
+	digest := sha256.Sum256(raw)
+	return hex.EncodeToString(digest[:])
+}
+
 // UpdateFaucetTokenWithAudit commits a token mutation and its audit entry together.
 func (s *Store) UpdateFaucetTokenWithAudit(ctx context.Context, token domain.FaucetTokenCatalogEntry, actor string) (domain.FaucetTokenCatalogEntry, error) {
 	return s.updateFaucetTokenWithAuditKey(ctx, token, actor, "")
@@ -7262,11 +7731,9 @@ func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 	var requestHash string
 	if requestKey != "" {
 		// The key namespace is shared with token disable: cross-operation reuse conflicts.
-		raw, _ := json.Marshal([]string{"token_update", actor, token.ID, strings.TrimSpace(token.Symbol), strings.TrimSpace(token.Name), string(token.Type), tokenAddressHex(token.Address), fmt.Sprint(token.Decimals), bigString(token.AmountWei), bigString(token.DailyBudgetWei), fmt.Sprint(token.Enabled), tokenAddressHex(token.OwnerAddress), strings.TrimSpace(token.Metadata)})
-		digest := sha256.Sum256(raw)
-		requestHash = hex.EncodeToString(digest[:])
-		var oldHash, result string
-		lookupErr := tx.QueryRowContext(ctx, `SELECT request_hash,result_json FROM admin_token_request_results WHERE actor=? AND request_key=?`, actor, requestKey).Scan(&oldHash, &result)
+		requestHash = tokenUpdateFingerprint6017(token, actor)
+		var oldHash, result, receiptAt string
+		lookupErr := tx.QueryRowContext(ctx, `SELECT request_hash,result_json,created_at FROM admin_token_request_results WHERE actor=? AND request_key=?`, actor, requestKey).Scan(&oldHash, &result, &receiptAt)
 		if lookupErr == nil {
 			// Iter4826: retain replay compatibility for request hashes committed
 			// before Source was excluded from the update fingerprint. New keys
@@ -7294,6 +7761,25 @@ func (s *Store) updateFaucetTokenWithAuditKey(ctx context.Context, token domain.
 				return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
 			}
 			if !reflect.DeepEqual(current, saved) {
+				return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
+			}
+			// Iter6017: the update's audited instant is the same server-owned
+			// instant persisted in its result and receipt. State and JSON can
+			// otherwise be forged together without changing the audit lineage.
+			if saved.CreatedAt.IsZero() || saved.UpdatedAt.IsZero() || saved.CreatedAt.After(saved.UpdatedAt) || formatTime(saved.UpdatedAt) != receiptAt {
+				return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
+			}
+			// Compare the canonical effective request with the cached response,
+			// including historic keys whose original hash used raw strings or
+			// Source. Do not silently restore a different requested policy.
+			if tokenUpdateFingerprint6017(saved, actor) != requestHash {
+				return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
+			}
+			auditOK, auditErr := adminReceiptAuditAt5922(ctx, tx, "token_update", actor, token.ID, "", receiptAt)
+			if auditErr != nil {
+				return domain.FaucetTokenCatalogEntry{}, auditErr
+			}
+			if !auditOK {
 				return domain.FaucetTokenCatalogEntry{}, ErrAdminTokenReplayStateConflict
 			}
 			if err := ctx.Err(); err != nil {
@@ -7959,6 +8445,7 @@ func (s *Store) ReviewTokenRegistrationAtomicKey4305(ctx context.Context, id str
 }
 
 var ErrRegistrationReviewKeyConflict4305 = errors.New("registration review idempotency key conflict")
+var ErrRegistrationReviewReplayStale6018 = errors.New("registration review replay state conflict")
 
 func (s *Store) reviewTokenRegistrationAtomic4305(ctx context.Context, id string, status domain.TokenRegistrationStatus, reason, actor string, now time.Time, key string) (domain.FaucetTokenRegistration, error) {
 	if s == nil || s.db == nil {
@@ -7993,8 +8480,8 @@ func (s *Store) reviewTokenRegistrationAtomic4305(ctx context.Context, id string
 	}
 	defer tx.Rollback()
 	if key != "" {
-		var oldID, oldStatus, oldReason string
-		err := tx.QueryRowContext(ctx, `SELECT registration_id, status, reason FROM admin_registration_review_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldID, &oldStatus, &oldReason)
+		var oldID, oldStatus, oldReason, receiptAt string
+		err := tx.QueryRowContext(ctx, `SELECT registration_id, status, reason, created_at FROM admin_registration_review_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldID, &oldStatus, &oldReason, &receiptAt)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return domain.FaucetTokenRegistration{}, err
 		}
@@ -8002,12 +8489,33 @@ func (s *Store) reviewTokenRegistrationAtomic4305(ctx context.Context, id string
 			if oldID != id || oldStatus != string(status) || oldReason != strings.TrimSpace(reason) {
 				return domain.FaucetTokenRegistration{}, ErrRegistrationReviewKeyConflict4305
 			}
-			// The reviewed registration is immutable through the administrative API.
-			// Read it after closing the read transaction to avoid connection starvation.
+			// Iter6019: a receipt is evidence of the original review transition,
+			// not unconditional permission to accept a later, unrelated row.
+			// The original writer persisted nanoseconds in receipt/registration,
+			// but truncated the audit timestamp to RFC3339 seconds. Preserve
+			// that historical encoding rather than inventing retroactive hashes.
+			reviewAt, timeErr := parseTime(receiptAt)
+			if timeErr != nil || formatTime(reviewAt) != receiptAt {
+				return domain.FaucetTokenRegistration{}, ErrRegistrationReviewReplayStale6018
+			}
+			current, readErr := scanTokenRegistration(tx.QueryRowContext(ctx, `SELECT id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at FROM token_registrations WHERE id=?`, id))
+			if readErr != nil || current.Status != status || current.Reason != oldReason || current.UpdatedAt.IsZero() || current.CreatedAt.IsZero() || current.CreatedAt.After(reviewAt) || formatTime(current.UpdatedAt) != receiptAt {
+				return domain.FaucetTokenRegistration{}, ErrRegistrationReviewReplayStale6018
+			}
+			auditOK, auditErr := adminReceiptAuditAt5922(ctx, tx, "token_registration_review", actor, id, string(status), reviewAt.UTC().Format(time.RFC3339))
+			if auditErr != nil {
+				return domain.FaucetTokenRegistration{}, auditErr
+			}
+			if !auditOK {
+				return domain.FaucetTokenRegistration{}, ErrRegistrationReviewReplayStale6018
+			}
+			if err := ctx.Err(); err != nil {
+				return domain.FaucetTokenRegistration{}, err
+			}
 			if err := tx.Commit(); err != nil {
 				return domain.FaucetTokenRegistration{}, err
 			}
-			return s.GetTokenRegistration(ctx, id)
+			return current, nil
 		}
 	}
 	var reg domain.FaucetTokenRegistration

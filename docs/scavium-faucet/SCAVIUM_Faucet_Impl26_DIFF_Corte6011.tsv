@@ -1,0 +1,17 @@
+change	path
+modified	cmd/scavium-faucet/internal/store/sqlite/allowlist_key_iter4233.go
+added	cmd/scavium-faucet/internal/store/sqlite/allowlist_multiprocess_iter6006_test.go
+added	cmd/scavium-faucet/internal/store/sqlite/allowlist_origin_generation_iter5999_test.go
+added	cmd/scavium-faucet/internal/store/sqlite/allowlist_upgrade_iter6001_test.go
+modified	cmd/scavium-faucet/internal/store/sqlite/blocklist_key_iter4223.go
+added	cmd/scavium-faucet/internal/store/sqlite/blocklist_receipt_content_iter6003_test.go
+modified	cmd/scavium-faucet/internal/store/sqlite/claim_control_key_iter4245.go
+added	cmd/scavium-faucet/internal/store/sqlite/claim_control_receipt_binding_iter5995_test.go
+added	cmd/scavium-faucet/migrations/074_admin_allowlist_receipt_origin_kind.sql
+added	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_DIFF_Corte6011.tsv
+added	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6011.md
+added	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_MANIFEST_Corte6011.sha256
+added	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6011.md
+added	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6011.md
+added	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6011.log
+modified	docs/scavium-faucet/phasex-impl26-static-implementation-audit.md

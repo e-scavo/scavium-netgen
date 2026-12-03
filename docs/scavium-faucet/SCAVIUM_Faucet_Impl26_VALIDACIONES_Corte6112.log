@@ -1,0 +1,17 @@
+# SCAVIUM Faucet - Implementacion 26 - VALIDACIONES Corte6112
+BASE APLICADA CONFIRMADA: 5994; NUEVO ZIP 5995-6112 (incluye 5995-6097).
+Go 1.23.2 linux/amd64, modulo 1.23.2, GOPROXY=off GOSUMDB=off, GOMAXPROCS=2.
+- RED_6098_6105.log: go test con nuevas pruebas pero SIN migraciones 096-101: ocho Test... FAIL como evidencia esperada.
+- GREEN_6108.log: ocho replays y TestSigned6106 upgrade PASS -count=2.
+- Upgrade sintetico pre-096: tres procesos, markers 096-101 unicos, comparacion de TODAS las columnas en requests/signed_transaction_attempts/claim_approval_policy_snapshots_3300, PASS x2.
+- REGRESSION_6107.log: 86 fuentes sqlite, 53 archivos de tests seleccionados -count=2 PASS (NO suite integral).
+- IP_6108.log: tests focales iputil/abuse -count=2 PASS.
+- CHAIN_6108.log: RPC/finality/receipt simulados -count=2 PASS; NO RPC real.
+- VET_6108.log: go vet -p 2 ./cmd/scavium-faucet/internal/store/sqlite PASS.
+- BUILD_6108.log: go build -p 2 ./cmd/scavium-faucet/... PASS.
+- Una fixture legacy inicialmente fallo por UNIQUE idx_signed_attempts_single_unresolved, se corrigio para ACK antes de insertar siguiente intento. Las ejecuciones finales pasaron x2.
+DIFERIDAS POR ACUERDO: SQLite integral concluyente, race general, go test ./..., E2E prolongados.
+NO EJECUTADAS por entorno: migracion sobre SQLite real del usuario; RPC/chain EVM reales; Flutter Web/Android; proxy/firewall/XFF desplegados; custodia real Ed25519.
+Se registrara validacion final de integridad y reconstruccion tras empaquetado.
+VERIFICACION SOBRE ARBOL RECONSTRUIDO DESDE BASE APLICADA 5994 + ZIP 5995-6112: fuentes SQLite 86 + testfiles seleccionados 53, -count=2 PASS (RECONSTRUCTED_GREEN_6112.log).
+COMPROBACION EXTERNA sha256sum -c (pre-final): PASS. Despues de agregar esta evidencia a la auditoria append-only se reempaqueta y valida nuevamente el ZIP final.

@@ -1,0 +1,20 @@
+# Implementacion 26 - Validaciones focales corte 6055
+Base aplicada confirmada 5994. Corte acumulativo 5995-6055.
+Go 1.23.2 linux/amd64, modulo 1.23.2, dependencias offline. NO GO TEST ./... ni race general.
+
+RED_6039_6042.log: Dos pruebas RED fallan con replay nil indebidamente (disable y noop update). Fallos efectivamente observados ANTES de correccion.
+GREEN_6040.log: Ambos casos PASS tras 075 + helper de validacion, antes de trigger.
+GREEN_6045.log: 5 casos de upgrade/kind/digest/lineage PASS x2.
+GREEN_6046.log: Primer intento de trigger junto a 075: FAIL SQL incomplete input; se separo 076 con -- migration:single-statement y ejecucion focal x2 PASS.
+GREEN_cross_6047.log: regression con 86 fuentes / 31 tests, FAIL por expectativa textual 4175 desalineada con nuevo contrato de conflicto de version. Se corrige fixture, no produccion.
+GREEN_cross_6048.log: 86 fuentes SQLite y 31 tests seleccionados x2 PASS.
+GREEN_cross_6049.log: 86 fuentes SQLite y 32 tests seleccionados x2 PASS, incluye 3 procesos upgrade 075/076.
+VET_6050.log: go vet ./cmd/scavium-faucet/internal/store/sqlite PASS.
+BUILD_6050.log: go build -p 2 ./cmd/scavium-faucet/... PASS.
+IP_6050.log: go test ./cmd/scavium-faucet/internal/iputil ./cmd/scavium-faucet/internal/abuse -count=2 PASS.
+CHAIN_6051.log: siete pruebas focales de RPC/finality/reorg simulados -count=2 PASS.
+INDEX_6052.log: 3 archivos de tests de EXPLAIN QUERY PLAN/index allowlist/IPv6/claim address -count=2 PASS.
+
+Cobertura LIMITADA: no RPC EVM real; no base SQLite del usuario; no proxy/firewall/XFF desplegado; no Wallet Flutter Web/Android ni hardware/roles Ed25519. SQLite integral, race general, go test ./..., y E2E prolongados DIFERIDOS por acuerdo con el usuario.
+
+ZIP desde 5994 reconstruible; SHA256 definitivo se entrega EXTERNAMENTE en archivo .zip.sha256 para evitar autoreferencia de manifiesto.

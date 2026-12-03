@@ -1,0 +1,95 @@
+SCAVIUM Faucet Impl26 Corte6129 - EVIDENCIA DE EJECUCION (no sustituye pruebas integrales)
+Base aplicada 5994; Go 1.23.2; GOPROXY=off
+
+=== RED_6113_6115.log ===
+--- FAIL: TestMigration6113QuotedSemicolonsSurvive (0.00s)
+    migration_sql_boundary_iter6113_test.go:18: quoted semicolons split into incorrect SQL statements: []string{"CREATE TABLE parser_6113 (id INTEGER PRIMARY KEY, message TEXT NOT NULL)", "INSERT INTO parser_6113(id,message) VALUES (1,'alpha", "beta')", "INSERT INTO parser_6113(id,message) VALUES (2,'literal ''quoted''", "tail')"}
+--- FAIL: TestMigration6114MultilineLiteralAndInlineComment (0.00s)
+    migration_sql_boundary_iter6113_test.go:42: unexpected tokenization: []string{"CREATE TABLE parser_6114 (id INTEGER PRIMARY KEY, message TEXT)", "INSERT INTO parser_6114 VALUES (1, 'first line\n\nlast line')", "ignore\nINSERT INTO parser_6114 VALUES (2, 'second')"}
+--- FAIL: TestMigration6115DirectiveOnlyInStandaloneHeaderComment (0.00s)
+    migration_sql_boundary_iter6113_test.go:62: SQL data spoofed single statement migration directive
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.006s
+FAIL
+
+=== RED_6116.log ===
+--- FAIL: TestMigration6116MissingSignedRecoveryFenceIsNotSilentlyAccepted (0.75s)
+    --- FAIL: TestMigration6116MissingSignedRecoveryFenceIsNotSilentlyAccepted/trg_signed_journal_versioned_no_replace_096 (0.19s)
+        migration_signed_schema_guard_iter6116_test.go:33: missing signed recovery trigger "trg_signed_journal_versioned_no_replace_096" was silently accepted: <nil>
+    --- FAIL: TestMigration6116MissingSignedRecoveryFenceIsNotSilentlyAccepted/trg_approval_snapshot_no_replace_097 (0.11s)
+        migration_signed_schema_guard_iter6116_test.go:33: missing signed recovery trigger "trg_approval_snapshot_no_replace_097" was silently accepted: <nil>
+    --- FAIL: TestMigration6116MissingSignedRecoveryFenceIsNotSilentlyAccepted/trg_versioned_signed_claim_no_replace_098 (0.11s)
+        migration_signed_schema_guard_iter6116_test.go:33: missing signed recovery trigger "trg_versioned_signed_claim_no_replace_098" was silently accepted: <nil>
+    --- FAIL: TestMigration6116MissingSignedRecoveryFenceIsNotSilentlyAccepted/trg_signed_journal_update_replace_collision_099 (0.11s)
+        migration_signed_schema_guard_iter6116_test.go:33: missing signed recovery trigger "trg_signed_journal_update_replace_collision_099" was silently accepted: <nil>
+    --- FAIL: TestMigration6116MissingSignedRecoveryFenceIsNotSilentlyAccepted/trg_versioned_claim_update_replace_collision_100 (0.12s)
+        migration_signed_schema_guard_iter6116_test.go:33: missing signed recovery trigger "trg_versioned_claim_update_replace_collision_100" was silently accepted: <nil>
+    --- FAIL: TestMigration6116MissingSignedRecoveryFenceIsNotSilentlyAccepted/trg_journaled_claim_identity_immutable_101 (0.11s)
+        migration_signed_schema_guard_iter6116_test.go:33: missing signed recovery trigger "trg_journaled_claim_identity_immutable_101" was silently accepted: <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.756s
+FAIL
+
+=== RED_6117.log ===
+--- FAIL: TestMigration6117UnterminatedBlockCommentRollsBack (0.11s)
+    migration_incomplete_sql_iter6117_test.go:21: partial SQL was marked applied despite unfinished block comment
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.120s
+FAIL
+
+=== RED_6119.log ===
+--- FAIL: TestMigration6119WrongExistingColumnCannotBeMarkedApplied (0.37s)
+    --- FAIL: TestMigration6119WrongExistingColumnCannotBeMarkedApplied/wrong-type (0.09s)
+        migration_duplicate_column_iter6119_test.go:29: wrongly shaped existing column recorded as a successful migration
+    --- FAIL: TestMigration6119WrongExistingColumnCannotBeMarkedApplied/wrong-nullability (0.17s)
+        migration_duplicate_column_iter6119_test.go:29: wrongly shaped existing column recorded as a successful migration
+    --- FAIL: TestMigration6119WrongExistingColumnCannotBeMarkedApplied/wrong-default (0.11s)
+        migration_duplicate_column_iter6119_test.go:29: wrongly shaped existing column recorded as a successful migration
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.471s
+FAIL
+
+=== RED_6121.log ===
+--- FAIL: TestMigration6121EmptyOrCommentOnlyDDLNotApplied (0.46s)
+    migration_empty_sql_iter6121_test.go:17: empty SQL was silently marked applied: "   \n\t"
+    migration_empty_sql_iter6121_test.go:21: empty migration committed marker: n=1 err=<nil>
+    migration_empty_sql_iter6121_test.go:17: empty SQL was silently marked applied: "-- explanatory comment\n-- another comment;\n"
+    migration_empty_sql_iter6121_test.go:21: empty migration committed marker: n=1 err=<nil>
+    migration_empty_sql_iter6121_test.go:17: empty SQL was silently marked applied: "/* only block comment; */"
+    migration_empty_sql_iter6121_test.go:21: empty migration committed marker: n=1 err=<nil>
+    migration_empty_sql_iter6121_test.go:17: empty SQL was silently marked applied: "-- migration:single-statement\n-- only marker"
+    migration_empty_sql_iter6121_test.go:21: empty migration committed marker: n=1 err=<nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.464s
+FAIL
+
+=== RED_6124.log ===
+--- FAIL: TestMigration6124ExistingColumnWithoutCheckDoesNotRepair (0.11s)
+    migration_duplicate_column_iter6119_test.go:74: CHECK-less partial migration was silently accepted
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.113s
+FAIL
+
+=== GREEN_6124.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	3.525s
+
+=== GREEN_6125.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.374s
+
+=== logs/REGRESSION_6126_FINAL.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	17.684s
+
+=== go vet ./cmd/scavium-faucet/internal/store/sqlite ===
+PASS (empty stdout)
+=== go build -p 2 ./cmd/scavium-faucet/... ===
+PASS (empty stdout)
+=== IP / ABUSE ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.005s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.006s
+=== RPC CHAIN SIMULATED ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.005s
+
+=== RECONSTRUCCION CANDIDATA 6128 ===
+ok   scavium-netgen/cmd/scavium-faucet/internal/store/sqlite   16.619s
+sha256sum -c scavium-netgen-phaseX.impl26.iter5995-6129.zip.sha256 : OK
+Reconstruccion de 5936 archivos y preservacion de 104 miembros previos: PASS.
