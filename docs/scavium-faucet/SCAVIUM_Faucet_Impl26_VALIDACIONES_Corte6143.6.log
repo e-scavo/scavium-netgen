@@ -1,0 +1,32 @@
+SCAVIUM Faucet Implementacion 26 - VALIDACIONES Corte6143.6
+BASE APLICADA CONFIRMADA: 6143 (ZIP COMPLETO DEL USUARIO)
+ULTIMO GENERADO: correctivo 6143.1-6143.6, sin nuevas migraciones SQL ni cambios de produccion
+Toolchain: go1.23.2 linux/amd64, modulo 1.23.2, dependencias offline, GOPROXY=off GOSUMDB=off
+ORIGEN: log adjunto por el usuario, suite ./... con 10 fallos previos en 5 paquetes; no son RED reproducidos localmente.
+PRIMER INTENTO LOCAL: timeout en preparacion/compilacion inicial del paquete SQLite; NO PASS.
+
+CORRECCIONES TEST (5 ciclos reales):
+6143.1 test 1635 sembrar misma CreatedAt UTC en SQLite/memoria, sin interferencia del reloj real de aprobacion; no tocar matematica prod.
+6143.2 test 5862 pre075 autentico y 1153 trigger vs UNIQUE + no insercion.
+6143.3 test 3850 espera condicion ACK durable bajo 12s y conteo exacto.
+6143.4 test 4892 deadline 12s y reporte de ultima incertidumbre.
+6143.5 tests 4065/4066/2790/2713/2932 deadline 45s, stdout/stderr de hijo capturados.
+6143.6 consolidacion QA y paquete, no ciclo funcional independiente.
+
+EJECUTADO:
+- 3 tests SQLite (5862, 1153, 3850) -count=1: PASS.
+- 5 tests admin/app/faucet/httpapi -count=1: PASS.
+- 2 tests SQLite SIGKILL (2713, 2932) -count=1: PASS.
+- 10 tests originales en 5 paquetes, -p 2 -count=5: PASS todos.
+- Paridad 1635 con semilla de igual instante, -count=20: PASS.
+- 10 tests originales en 5 paquetes, -p 5 -parallel 8 -count=10 TRAS esta correccion: PASS todos.
+- Seleccion historica (6043 pre075, 6044 seal, 6049 upgrade, 6056, 6134, 3844/3850) -count=2: PASS.
+- go vet -p 2 para admin/app/faucet/httpapi/sqlite: PASS.
+- go build -p 2 ./cmd/scavium-faucet/...: PASS.
+- Reconstruccion real ZIP 6143 + overlay correctivo; tests focales de los diez fallos -count=2: PASS en los cinco paquetes.
+- SHA256 externo del ZIP candidato previo a registrar esta evidencia: PASS; se vuelve a verificar el definitivo.
+
+
+DIFERIDO/NO EJECUTADO ASISTENCIA: go test ./... completo; SQLite integral concluyente; go test -race general; E2E largos; RPC EVM real, Flutter, infraestructura.
+NO DECLARAR PASS DE SUITE GENERAL HASTA NUEVO LOG DEL USUARIO.
+Subiteraciones con archivo modificado: 6143.1-6143.5. Archivos cambiados: 11, nuevos: 7. Eliminados: 0.

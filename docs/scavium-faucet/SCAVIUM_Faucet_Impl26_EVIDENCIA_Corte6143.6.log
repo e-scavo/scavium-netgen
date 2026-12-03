@@ -1,0 +1,37 @@
+REGISTRO DE EVIDENCIA FOCALES Corte6143.6
+ORIGEN DEL FAIL ORIGINAL: `Texto pegado(20261203-184524).txt` aportado por usuario.
+10 fallos originales:
+admin: 4065, 4066 (hijos no alcanzaron marcador antes de 8s)
+app: 2790 (hijo no alcanzo ventana broadcast antes de 10s)
+faucet: 1635 (diferencia tiempo sqlite vs memoria)
+httpapi: 4892 (20 reintentos de 15ms no convergieron)
+sqlite: 2932, 2713 (hijos no listos a 10s); 5862 (downgrade de recibo sellado aceptado por test); 1153 (trigger nuevo, no UNIQUE); 3850 (ACK en 75ms no observado)
+
+EJECUCIONES LOCALES (10 TESTS) -COUNT=5 -P 2:
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	1.248s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	1.198s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.259s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.716s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	3.094s
+
+EJECUCIONES LOCALES (10 TESTS) -COUNT=10 -P 5 -PARALLEL 8, VET Y BUILD:
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	4.439s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	4.070s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.784s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	2.102s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	5.809s
+VET PASS
+BUILD PASS
+
+REGRESION HISTORICA -COUNT=2:
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	5.712s
+
+Los errores originales son evidencia del usuario; no se reejecuto la suite completa ni se conto el timeout inicial de compilacion como exito.
+
+RECONSTRUCCION DESDE ZIP COMPLETO 6143 + OVERLAY CORRECTIVO, TESTS -COUNT=2:
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	0.491s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	0.464s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.102s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.294s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.445s
+
