@@ -1,0 +1,34 @@
+=== RUN   TestInvitation3648DirectConsumeDisabledCampaign
+--- PASS: TestInvitation3648DirectConsumeDisabledCampaign (0.08s)
+=== RUN   TestInvitation3649ConcurrentDisableAndConsume
+--- PASS: TestInvitation3649ConcurrentDisableAndConsume (1.63s)
+=== RUN   TestInvitation3648DirectConsumeDisabledCampaign
+--- PASS: TestInvitation3648DirectConsumeDisabledCampaign (0.10s)
+=== RUN   TestInvitation3649ConcurrentDisableAndConsume
+--- PASS: TestInvitation3649ConcurrentDisableAndConsume (1.67s)
+=== RUN   TestInvitation3648DirectConsumeDisabledCampaign
+--- PASS: TestInvitation3648DirectConsumeDisabledCampaign (0.07s)
+=== RUN   TestInvitation3649ConcurrentDisableAndConsume
+--- PASS: TestInvitation3649ConcurrentDisableAndConsume (1.62s)
+=== RUN   TestInvitation3648DirectConsumeDisabledCampaign
+--- PASS: TestInvitation3648DirectConsumeDisabledCampaign (0.07s)
+=== RUN   TestInvitation3649ConcurrentDisableAndConsume
+--- PASS: TestInvitation3649ConcurrentDisableAndConsume (1.44s)
+=== RUN   TestInvitation3648DirectConsumeDisabledCampaign
+--- PASS: TestInvitation3648DirectConsumeDisabledCampaign (0.07s)
+=== RUN   TestInvitation3649ConcurrentDisableAndConsume
+--- PASS: TestInvitation3649ConcurrentDisableAndConsume (1.39s)
+=== RUN   TestInvitation3648DirectConsumeDisabledCampaign
+--- PASS: TestInvitation3648DirectConsumeDisabledCampaign (0.06s)
+=== RUN   TestInvitation3649ConcurrentDisableAndConsume
+--- PASS: TestInvitation3649ConcurrentDisableAndConsume (1.51s)
+=== RUN   TestInvitation3648DirectConsumeDisabledCampaign
+--- PASS: TestInvitation3648DirectConsumeDisabledCampaign (0.07s)
+=== RUN   TestInvitation3649ConcurrentDisableAndConsume
+--- PASS: TestInvitation3649ConcurrentDisableAndConsume (1.54s)
+=== RUN   TestInvitation3648DirectConsumeDisabledCampaign
+--- PASS: TestInvitation3648DirectConsumeDisabledCampaign (0.08s)
+=== RUN   TestInvitation3649ConcurrentDisableAndConsume
+--- PASS: TestInvitation3649ConcurrentDisableAndConsume (1.44s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	13.266s

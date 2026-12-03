@@ -123,7 +123,9 @@ func TestRequestLoggingMiddlewareWritesSafeFields(t *testing.T) {
 	req.RemoteAddr = "10.0.0.1:4567"
 	req.Header.Set(requestIDHeader, "test-request-id")
 	req.Header.Set(correlationIDHeader, "test-correlation-id")
-	req.Header.Set("X-Forwarded-For", "203.0.113.9, 10.0.0.1")
+	// Single trusted proxy appends its observed client as the rightmost hop.
+	// The leftmost value may be injected by the client and is not authoritative.
+	req.Header.Set("X-Forwarded-For", "198.51.100.12, 203.0.113.9")
 	rec := httptest.NewRecorder()
 
 	NewHandler(Dependencies{

@@ -34,22 +34,54 @@ func (s *Store) AdminClaimControlWithAuditKey(ctx context.Context, retry bool, i
 		return err
 	}
 	defer tx.Rollback()
-	var oldOperation, oldID, oldStatus, oldUpdated string
-	err = tx.QueryRowContext(ctx, `SELECT operation,claim_id,result_status,result_updated_at FROM admin_claim_control_results WHERE actor=? AND request_key=?`, actor, key).Scan(&oldOperation, &oldID, &oldStatus, &oldUpdated)
+	var oldOperation, oldID, oldStatus, oldUpdated, oldSnapshot, receiptAt string
+	err = tx.QueryRowContext(ctx, `SELECT operation,claim_id,result_status,result_updated_at,claim_snapshot_sha256,created_at
+        FROM admin_claim_control_results WHERE actor=? AND request_key=?`, actor, key).
+		Scan(&oldOperation, &oldID, &oldStatus, &oldUpdated, &oldSnapshot, &receiptAt)
 	if err == nil {
 		if oldOperation != operation || oldID != id {
 			return ErrClaimControlRequestKeyConflict
 		}
-		var currentStatus, currentUpdated string
-		err = tx.QueryRowContext(ctx, `SELECT status,updated_at FROM requests WHERE id=?`, id).Scan(&currentStatus, &currentUpdated)
+		var currentStatus, currentUpdated, currentReason string
+		var nextAttempt sql.NullString
+		err = tx.QueryRowContext(ctx, `SELECT status,updated_at,reason,next_attempt_at FROM requests WHERE id=?`, id).
+			Scan(&currentStatus, &currentUpdated, &currentReason, &nextAttempt)
 		if err == sql.ErrNoRows {
 			return ErrClaimControlReplayStateConflict
 		}
 		if err != nil {
 			return err
 		}
-		if currentStatus != oldStatus || currentUpdated != oldUpdated || oldUpdated == "" {
+		if currentStatus != oldStatus || currentUpdated != oldUpdated || oldUpdated == "" ||
+			currentReason != reason || nextAttempt.Valid {
 			return ErrClaimControlReplayStateConflict
+		}
+		// A receipt is not independent proof of a safe transition: the original
+		// audit must still exist uniquely, and no payout may have appeared since.
+		validAudit, err := adminReceiptAuditAt5922(ctx, tx, action, actor, id, "", receiptAt)
+		if err != nil {
+			return err
+		}
+		if !validAudit {
+			return ErrClaimControlReplayStateConflict
+		}
+		var signed, broadcast int
+		if err := tx.QueryRowContext(ctx, `SELECT
+            (SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=?),
+            (SELECT COUNT(*) FROM transactions WHERE request_id=?)`, id, id).Scan(&signed, &broadcast); err != nil {
+			return err
+		}
+		if signed != 0 || broadcast != 0 {
+			return ErrClaimControlReplayStateConflict
+		}
+		if oldSnapshot != "" {
+			currentSnapshot, err := claimControlSnapshot5947(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if currentSnapshot != oldSnapshot {
+				return ErrClaimControlReplayStateConflict
+			}
 		}
 		return nil
 	}
@@ -59,7 +91,22 @@ func (s *Store) AdminClaimControlWithAuditKey(ctx context.Context, retry bool, i
 	if err = rejectLiveReconciliationFence356(ctx, tx); err != nil {
 		return fmt.Errorf("audited administrative claim transition blocked: %w", err)
 	}
-	now := formatTime(time.Now().UTC())
+	// Never move an administrative version backwards, including when a
+	// historical or external writer persisted an updated_at in the future.
+	nowTime := time.Now().UTC()
+	var previousUpdated string
+	if err := tx.QueryRowContext(ctx, `SELECT updated_at FROM requests WHERE id=?`, id).Scan(&previousUpdated); err != nil && err != sql.ErrNoRows {
+		return err
+	} else if err == nil && previousUpdated != "" {
+		prior, parseErr := parseTime(previousUpdated)
+		if parseErr != nil {
+			return fmt.Errorf("invalid prior claim version: %w", parseErr)
+		}
+		if !nowTime.After(prior) {
+			nowTime = prior.Add(time.Nanosecond)
+		}
+	}
+	now := formatTime(nowTime)
 	var result sql.Result
 	if retry {
 		result, err = tx.ExecContext(ctx, `UPDATE requests SET status=?,reason='',next_attempt_at=NULL,updated_at=? WHERE id=? AND (status=? OR (status=? AND COALESCE(TRIM(reason),'') != ?)) AND NOT EXISTS (SELECT 1 FROM signed_transaction_attempts WHERE claim_id=requests.id) AND NOT EXISTS (SELECT 1 FROM transactions WHERE request_id=requests.id)`, status, now, id, string(domain.ClaimStatusFailed), string(domain.ClaimStatusRejected), "cancelled by admin")
@@ -79,7 +126,13 @@ func (s *Store) AdminClaimControlWithAuditKey(ctx context.Context, retry bool, i
 	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs(action,actor,target,detail,created_at) VALUES(?,?,?,?,?)`, action, actor, id, "", now); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_claim_control_results(actor,request_key,operation,claim_id,result_status,result_updated_at,created_at) VALUES(?,?,?,?,?,?,?)`, actor, key, operation, id, status, now, now); err != nil {
+	snapshot, err := claimControlSnapshot5947(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO admin_claim_control_results(
+        actor,request_key,operation,claim_id,result_status,result_updated_at,created_at,claim_snapshot_sha256)
+        VALUES(?,?,?,?,?,?,?,?)`, actor, key, operation, id, status, now, now, snapshot); err != nil {
 		return err
 	}
 	if err = ctx.Err(); err != nil {

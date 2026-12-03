@@ -65,7 +65,10 @@ func (s *Store) InspectUnresolvedSendingOnChain(ctx context.Context, client chai
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, ctxErr
 	}
-	if err != nil || rpcChainIDBefore == nil || rpcChainIDBefore.Cmp(big.NewInt(snapshot.Identity.ChainID)) != 0 {
+	if err != nil {
+		return nil, fmt.Errorf("reconciliation RPC chain ID lookup failed before inspection: %w", err)
+	}
+	if rpcChainIDBefore == nil || rpcChainIDBefore.Cmp(big.NewInt(snapshot.Identity.ChainID)) != 0 {
 		return nil, errors.New("reconciliation RPC chain ID mismatch before inspection")
 	}
 	result, err := chain.InspectPersistedPayout(ctx, client, snapshot.Identity, snapshot.SignedTx, minConfirmations)
@@ -81,7 +84,10 @@ func (s *Store) InspectUnresolvedSendingOnChain(ctx context.Context, client chai
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, ctxErr
 	}
-	if err != nil || rpcChainIDAfter == nil || rpcChainIDAfter.Cmp(rpcChainIDBefore) != 0 {
+	if err != nil {
+		return nil, fmt.Errorf("reconciliation RPC chain ID lookup failed during inspection: %w", err)
+	}
+	if rpcChainIDAfter == nil || rpcChainIDAfter.Cmp(rpcChainIDBefore) != 0 {
 		return nil, errors.New("reconciliation RPC chain ID changed during inspection")
 	}
 	// The RPC call can take arbitrarily long. Re-read durable evidence after

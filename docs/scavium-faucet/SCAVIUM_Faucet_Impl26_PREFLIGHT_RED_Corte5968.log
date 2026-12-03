@@ -1,0 +1,14 @@
+=== RUN   TestRequestLoggingMiddlewareWritesSafeFields
+    handler_test.go:161: remote_ip = "10.0.0.1", want 203.0.113.9
+--- FAIL: TestRequestLoggingMiddlewareWritesSafeFields (0.00s)
+=== RUN   TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof
+    owner_campaign_business_preflight_iter5791_test.go:69: missing token status=503 proof=0 body={"code":"owner_campaigns_unavailable","message":"owner campaigns unavailable","details":{},"request_id":""}
+--- FAIL: TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof (0.08s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.084s
+=== RUN   TestPersistentClaimIdempotencyPreflightIter43
+    persistent_idempotency_preflight_iter43_test.go:19: expected capability rejection before wallet proof, got claim rejected: invalid_address
+--- FAIL: TestPersistentClaimIdempotencyPreflightIter43 (0.00s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.004s
+FAIL

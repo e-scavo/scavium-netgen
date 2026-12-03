@@ -1,0 +1,5 @@
+=== go vet selected packages ===
+VET PASS
+=== go build command packages ===
+BUILD PASS
+=== gofmt changed sources ===

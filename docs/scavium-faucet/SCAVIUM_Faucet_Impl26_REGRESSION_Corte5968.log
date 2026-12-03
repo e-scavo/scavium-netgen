@@ -1,0 +1,446 @@
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/deleted
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/actor
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/duplicate
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/reason
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/next_attempt
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/deleted
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/actor
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/duplicate
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/reason
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/next_attempt
+--- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState (0.11s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/deleted (0.06s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/actor (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/duplicate (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/reason (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/next_attempt (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/deleted (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/actor (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/duplicate (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/reason (0.01s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/next_attempt (0.01s)
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_retry
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_cancel
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/invitation
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/token
+--- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair (0.34s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_retry (0.09s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_cancel (0.08s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/invitation (0.08s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/token (0.08s)
+=== RUN   TestAuthority4963RejectsRPCDriftAtPersistenceBoundary
+=== RUN   TestAuthority4963RejectsRPCDriftAtPersistenceBoundary/token
+=== RUN   TestAuthority4963RejectsRPCDriftAtPersistenceBoundary/campaign
+--- PASS: TestAuthority4963RejectsRPCDriftAtPersistenceBoundary (0.01s)
+    --- PASS: TestAuthority4963RejectsRPCDriftAtPersistenceBoundary/token (0.00s)
+    --- PASS: TestAuthority4963RejectsRPCDriftAtPersistenceBoundary/campaign (0.01s)
+=== RUN   TestAuthority4964RejectsRPCDriftOnDurableReplay
+=== RUN   TestAuthority4964RejectsRPCDriftOnDurableReplay/token
+=== RUN   TestAuthority4964RejectsRPCDriftOnDurableReplay/campaign
+--- PASS: TestAuthority4964RejectsRPCDriftOnDurableReplay (0.01s)
+    --- PASS: TestAuthority4964RejectsRPCDriftOnDurableReplay/token (0.01s)
+    --- PASS: TestAuthority4964RejectsRPCDriftOnDurableReplay/campaign (0.01s)
+=== RUN   TestAuthority4912VerifiedActivationRestartReplayAndRevocation
+=== RUN   TestAuthority4912VerifiedActivationRestartReplayAndRevocation/token
+=== RUN   TestAuthority4912VerifiedActivationRestartReplayAndRevocation/campaign
+--- PASS: TestAuthority4912VerifiedActivationRestartReplayAndRevocation (0.03s)
+    --- PASS: TestAuthority4912VerifiedActivationRestartReplayAndRevocation/token (0.01s)
+    --- PASS: TestAuthority4912VerifiedActivationRestartReplayAndRevocation/campaign (0.01s)
+=== RUN   TestCampaignWrites1042RejectDisabledCatalogTokenAcrossFourRoutes
+--- PASS: TestCampaignWrites1042RejectDisabledCatalogTokenAcrossFourRoutes (0.01s)
+=== RUN   TestCampaignCreation1042AllowsEnabledCatalogTokenAndUnaffectedNative
+--- PASS: TestCampaignCreation1042AllowsEnabledCatalogTokenAndUnaffectedNative (0.00s)
+=== RUN   TestClaimControl4252ConcurrentFirstWritesAcrossProcesses
+--- PASS: TestClaimControl4252ConcurrentFirstWritesAcrossProcesses (0.11s)
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion/cancel
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion/retry
+--- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion (0.01s)
+    --- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion/cancel (0.00s)
+    --- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion/retry (0.00s)
+=== RUN   TestClaimControl5962InvalidVersionIsAtomicAndRecoverable
+=== RUN   TestClaimControl5962InvalidVersionIsAtomicAndRecoverable/cancel
+=== RUN   TestClaimControl5962InvalidVersionIsAtomicAndRecoverable/retry
+--- PASS: TestClaimControl5962InvalidVersionIsAtomicAndRecoverable (0.01s)
+    --- PASS: TestClaimControl5962InvalidVersionIsAtomicAndRecoverable/cancel (0.00s)
+    --- PASS: TestClaimControl5962InvalidVersionIsAtomicAndRecoverable/retry (0.00s)
+=== RUN   TestClaimControl4245RetryCancelDurable
+=== RUN   TestClaimControl4245RetryCancelDurable/retry
+=== RUN   TestClaimControl4245RetryCancelDurable/cancel
+--- PASS: TestClaimControl4245RetryCancelDurable (0.01s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/retry (0.01s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/cancel (0.00s)
+=== RUN   TestClaimControl4246LedgerFailureRollsBack
+--- PASS: TestClaimControl4246LedgerFailureRollsBack (0.01s)
+=== RUN   TestClaimControl5952HistoricReceiptStillReplaysAfterMigration
+=== RUN   TestClaimControl5952HistoricReceiptStillReplaysAfterMigration/cancel
+=== RUN   TestClaimControl5952HistoricReceiptStillReplaysAfterMigration/retry
+--- PASS: TestClaimControl5952HistoricReceiptStillReplaysAfterMigration (0.01s)
+    --- PASS: TestClaimControl5952HistoricReceiptStillReplaysAfterMigration/cancel (0.00s)
+    --- PASS: TestClaimControl5952HistoricReceiptStillReplaysAfterMigration/retry (0.00s)
+=== RUN   TestClaimControl5953UpgradePre072DatabaseInPlace
+--- PASS: TestClaimControl5953UpgradePre072DatabaseInPlace (0.01s)
+=== RUN   TestClaimControl4249ConcurrentFirstWritesAcrossProcesses
+--- PASS: TestClaimControl4249ConcurrentFirstWritesAcrossProcesses (0.11s)
+=== RUN   TestClaimControl4251ImmutableReceipts
+--- PASS: TestClaimControl4251ImmutableReceipts (0.01s)
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction
+--- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory (0.02s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed (0.00s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction (0.00s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed (0.00s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction (0.00s)
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/address
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/amount
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/token
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/campaign
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/retry_count
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/idempotency
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/address
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/amount
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/token
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/campaign
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/retry_count
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/idempotency
+--- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift (0.05s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/address (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/amount (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/token (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/campaign (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/retry_count (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/idempotency (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/address (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/amount (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/token (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/campaign (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/retry_count (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/idempotency (0.00s)
+=== RUN   TestInvitation3648DirectConsumeDisabledCampaign
+--- PASS: TestInvitation3648DirectConsumeDisabledCampaign (0.08s)
+=== RUN   TestInvitation3649ConcurrentDisableAndConsume
+--- PASS: TestInvitation3649ConcurrentDisableAndConsume (1.95s)
+=== RUN   TestLifecycle5964BusyRetryReopensAttemptAndStopsOnCancellation
+--- PASS: TestLifecycle5964BusyRetryReopensAttemptAndStopsOnCancellation (0.03s)
+=== RUN   TestInspect3862PreservesRPCIdentityTransportError
+=== RUN   TestInspect3862PreservesRPCIdentityTransportError/before-receipt
+=== RUN   TestInspect3862PreservesRPCIdentityTransportError/after-receipt
+--- PASS: TestInspect3862PreservesRPCIdentityTransportError (0.01s)
+    --- PASS: TestInspect3862PreservesRPCIdentityTransportError/before-receipt (0.01s)
+    --- PASS: TestInspect3862PreservesRPCIdentityTransportError/after-receipt (0.01s)
+=== RUN   TestInspectUnresolvedSendingOnChain235
+--- PASS: TestInspectUnresolvedSendingOnChain235 (0.00s)
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsTamperedPayload236
+--- PASS: TestInspectUnresolvedSendingOnChainRejectsTamperedPayload236 (0.00s)
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsUnsafeState237
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/missing-journal
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/resolved
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/non-sending
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/hash-mismatch
+--- PASS: TestInspectUnresolvedSendingOnChainRejectsUnsafeState237 (0.02s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/missing-journal (0.01s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/resolved (0.00s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/non-sending (0.00s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/hash-mismatch (0.01s)
+=== RUN   TestInspectUnresolvedSendingOnChainRequiresCanonicalRPC238
+--- PASS: TestInspectUnresolvedSendingOnChainRequiresCanonicalRPC238 (0.00s)
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsNonCanonicalClient238
+--- PASS: TestInspectUnresolvedSendingOnChainRejectsNonCanonicalClient238 (0.00s)
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/payload
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/resolved
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/claim-status
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/claim-timestamp
+--- PASS: TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239 (0.02s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/payload (0.00s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/resolved (0.01s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/claim-status (0.01s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/claim-timestamp (0.00s)
+=== RUN   TestInspectUnresolvedSendingOnChainStableAfterRPC240
+--- PASS: TestInspectUnresolvedSendingOnChainStableAfterRPC240 (0.01s)
+=== RUN   TestInspectSendingRejectsRPCNetworkSwitch254
+--- PASS: TestInspectSendingRejectsRPCNetworkSwitch254 (0.01s)
+=== RUN   TestTokenLifecycle1413AuditAndCascadeChronology
+--- PASS: TestTokenLifecycle1413AuditAndCascadeChronology (0.01s)
+=== RUN   TestWorker3850LostAckRestartContinuesWithoutDuplicate
+2026/12/03 11:26:06 ERROR worker: ack claim claim_id=first3850 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+2026/12/03 11:26:06 ERROR worker: stopping after batch error error="persist acknowledgement for claim first3850: ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+--- PASS: TestWorker3850LostAckRestartContinuesWithoutDuplicate (0.19s)
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/deleted
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/actor
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/duplicate
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/reason
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/next_attempt
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/deleted
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/actor
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/duplicate
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/reason
+=== RUN   TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/next_attempt
+--- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState (0.03s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/deleted (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/actor (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/duplicate (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/reason (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/cancel/next_attempt (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/deleted (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/actor (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/duplicate (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/reason (0.00s)
+    --- PASS: TestAdmin5919ClaimControlReplayRequiresAuditAndState/retry/next_attempt (0.00s)
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_retry
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_cancel
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/invitation
+=== RUN   TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/token
+--- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair (0.38s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_retry (0.08s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/claim_cancel (0.10s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/invitation (0.08s)
+    --- PASS: TestAdmin5924KeyedAuditsSurviveSQLiteReopenAndRepair/token (0.12s)
+=== RUN   TestAuthority4963RejectsRPCDriftAtPersistenceBoundary
+=== RUN   TestAuthority4963RejectsRPCDriftAtPersistenceBoundary/token
+=== RUN   TestAuthority4963RejectsRPCDriftAtPersistenceBoundary/campaign
+--- PASS: TestAuthority4963RejectsRPCDriftAtPersistenceBoundary (0.01s)
+    --- PASS: TestAuthority4963RejectsRPCDriftAtPersistenceBoundary/token (0.01s)
+    --- PASS: TestAuthority4963RejectsRPCDriftAtPersistenceBoundary/campaign (0.01s)
+=== RUN   TestAuthority4964RejectsRPCDriftOnDurableReplay
+=== RUN   TestAuthority4964RejectsRPCDriftOnDurableReplay/token
+=== RUN   TestAuthority4964RejectsRPCDriftOnDurableReplay/campaign
+--- PASS: TestAuthority4964RejectsRPCDriftOnDurableReplay (0.01s)
+    --- PASS: TestAuthority4964RejectsRPCDriftOnDurableReplay/token (0.01s)
+    --- PASS: TestAuthority4964RejectsRPCDriftOnDurableReplay/campaign (0.01s)
+=== RUN   TestAuthority4912VerifiedActivationRestartReplayAndRevocation
+=== RUN   TestAuthority4912VerifiedActivationRestartReplayAndRevocation/token
+=== RUN   TestAuthority4912VerifiedActivationRestartReplayAndRevocation/campaign
+--- PASS: TestAuthority4912VerifiedActivationRestartReplayAndRevocation (0.03s)
+    --- PASS: TestAuthority4912VerifiedActivationRestartReplayAndRevocation/token (0.01s)
+    --- PASS: TestAuthority4912VerifiedActivationRestartReplayAndRevocation/campaign (0.01s)
+=== RUN   TestCampaignWrites1042RejectDisabledCatalogTokenAcrossFourRoutes
+--- PASS: TestCampaignWrites1042RejectDisabledCatalogTokenAcrossFourRoutes (0.00s)
+=== RUN   TestCampaignCreation1042AllowsEnabledCatalogTokenAndUnaffectedNative
+--- PASS: TestCampaignCreation1042AllowsEnabledCatalogTokenAndUnaffectedNative (0.00s)
+=== RUN   TestClaimControl4252ConcurrentFirstWritesAcrossProcesses
+--- PASS: TestClaimControl4252ConcurrentFirstWritesAcrossProcesses (0.12s)
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion/cancel
+=== RUN   TestClaimControl5950TimestampMustAdvancePastPriorVersion/retry
+--- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion (0.01s)
+    --- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion/cancel (0.01s)
+    --- PASS: TestClaimControl5950TimestampMustAdvancePastPriorVersion/retry (0.00s)
+=== RUN   TestClaimControl5962InvalidVersionIsAtomicAndRecoverable
+=== RUN   TestClaimControl5962InvalidVersionIsAtomicAndRecoverable/cancel
+=== RUN   TestClaimControl5962InvalidVersionIsAtomicAndRecoverable/retry
+--- PASS: TestClaimControl5962InvalidVersionIsAtomicAndRecoverable (0.01s)
+    --- PASS: TestClaimControl5962InvalidVersionIsAtomicAndRecoverable/cancel (0.00s)
+    --- PASS: TestClaimControl5962InvalidVersionIsAtomicAndRecoverable/retry (0.00s)
+=== RUN   TestClaimControl4245RetryCancelDurable
+=== RUN   TestClaimControl4245RetryCancelDurable/retry
+=== RUN   TestClaimControl4245RetryCancelDurable/cancel
+--- PASS: TestClaimControl4245RetryCancelDurable (0.01s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/retry (0.00s)
+    --- PASS: TestClaimControl4245RetryCancelDurable/cancel (0.00s)
+=== RUN   TestClaimControl4246LedgerFailureRollsBack
+--- PASS: TestClaimControl4246LedgerFailureRollsBack (0.00s)
+=== RUN   TestClaimControl5952HistoricReceiptStillReplaysAfterMigration
+=== RUN   TestClaimControl5952HistoricReceiptStillReplaysAfterMigration/cancel
+=== RUN   TestClaimControl5952HistoricReceiptStillReplaysAfterMigration/retry
+--- PASS: TestClaimControl5952HistoricReceiptStillReplaysAfterMigration (0.01s)
+    --- PASS: TestClaimControl5952HistoricReceiptStillReplaysAfterMigration/cancel (0.00s)
+    --- PASS: TestClaimControl5952HistoricReceiptStillReplaysAfterMigration/retry (0.00s)
+=== RUN   TestClaimControl5953UpgradePre072DatabaseInPlace
+--- PASS: TestClaimControl5953UpgradePre072DatabaseInPlace (0.01s)
+=== RUN   TestClaimControl4249ConcurrentFirstWritesAcrossProcesses
+--- PASS: TestClaimControl4249ConcurrentFirstWritesAcrossProcesses (0.10s)
+=== RUN   TestClaimControl4251ImmutableReceipts
+--- PASS: TestClaimControl4251ImmutableReceipts (0.00s)
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed
+=== RUN   TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction
+--- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory (0.02s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/signed (0.00s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=false/transaction (0.00s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/signed (0.01s)
+    --- PASS: TestClaimControl5945ReplayRejectsLaterPayoutHistory/retry=true/transaction (0.01s)
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/address
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/amount
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/token
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/campaign
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/retry_count
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/idempotency
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/address
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/amount
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/token
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/campaign
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/retry_count
+=== RUN   TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/idempotency
+--- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift (0.06s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/address (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/amount (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/token (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/campaign (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/retry_count (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=false/idempotency (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/address (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/amount (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/token (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/campaign (0.01s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/retry_count (0.00s)
+    --- PASS: TestClaimControl5947ReplayRejectsSilentClaimDrift/retry=true/idempotency (0.00s)
+=== RUN   TestInvitation3648DirectConsumeDisabledCampaign
+--- PASS: TestInvitation3648DirectConsumeDisabledCampaign (0.14s)
+=== RUN   TestInvitation3649ConcurrentDisableAndConsume
+--- PASS: TestInvitation3649ConcurrentDisableAndConsume (1.97s)
+=== RUN   TestLifecycle5964BusyRetryReopensAttemptAndStopsOnCancellation
+--- PASS: TestLifecycle5964BusyRetryReopensAttemptAndStopsOnCancellation (0.03s)
+=== RUN   TestInspect3862PreservesRPCIdentityTransportError
+=== RUN   TestInspect3862PreservesRPCIdentityTransportError/before-receipt
+=== RUN   TestInspect3862PreservesRPCIdentityTransportError/after-receipt
+--- PASS: TestInspect3862PreservesRPCIdentityTransportError (0.02s)
+    --- PASS: TestInspect3862PreservesRPCIdentityTransportError/before-receipt (0.01s)
+    --- PASS: TestInspect3862PreservesRPCIdentityTransportError/after-receipt (0.01s)
+=== RUN   TestInspectUnresolvedSendingOnChain235
+--- PASS: TestInspectUnresolvedSendingOnChain235 (0.03s)
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsTamperedPayload236
+--- PASS: TestInspectUnresolvedSendingOnChainRejectsTamperedPayload236 (0.02s)
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsUnsafeState237
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/missing-journal
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/resolved
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/non-sending
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/hash-mismatch
+--- PASS: TestInspectUnresolvedSendingOnChainRejectsUnsafeState237 (0.06s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/missing-journal (0.01s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/resolved (0.01s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/non-sending (0.00s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsUnsafeState237/hash-mismatch (0.04s)
+=== RUN   TestInspectUnresolvedSendingOnChainRequiresCanonicalRPC238
+--- PASS: TestInspectUnresolvedSendingOnChainRequiresCanonicalRPC238 (0.01s)
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsNonCanonicalClient238
+--- PASS: TestInspectUnresolvedSendingOnChainRejectsNonCanonicalClient238 (0.00s)
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/payload
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/resolved
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/claim-status
+=== RUN   TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/claim-timestamp
+--- PASS: TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239 (0.02s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/payload (0.00s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/resolved (0.01s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/claim-status (0.01s)
+    --- PASS: TestInspectUnresolvedSendingOnChainRejectsConcurrentJournalMutation239/claim-timestamp (0.01s)
+=== RUN   TestInspectUnresolvedSendingOnChainStableAfterRPC240
+--- PASS: TestInspectUnresolvedSendingOnChainStableAfterRPC240 (0.01s)
+=== RUN   TestInspectSendingRejectsRPCNetworkSwitch254
+--- PASS: TestInspectSendingRejectsRPCNetworkSwitch254 (0.02s)
+=== RUN   TestTokenLifecycle1413AuditAndCascadeChronology
+--- PASS: TestTokenLifecycle1413AuditAndCascadeChronology (0.01s)
+=== RUN   TestWorker3850LostAckRestartContinuesWithoutDuplicate
+2026/12/03 11:26:10 ERROR worker: ack claim claim_id=first3850 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+2026/12/03 11:26:10 ERROR worker: stopping after batch error error="persist acknowledgement for claim first3850: ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+--- PASS: TestWorker3850LostAckRestartContinuesWithoutDuplicate (0.17s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	6.548s
+=== RUN   TestCampaign4892ProcessWorker
+--- PASS: TestCampaign4892ProcessWorker (0.00s)
+=== RUN   TestCampaign4892IndependentProcessesKeyedUpdate
+--- PASS: TestCampaign4892IndependentProcessesKeyedUpdate (0.12s)
+=== RUN   TestClaimControl4248HTTPPersistentReplay
+=== RUN   TestClaimControl4248HTTPPersistentReplay/retry
+=== RUN   TestClaimControl4248HTTPPersistentReplay/cancel
+--- PASS: TestClaimControl4248HTTPPersistentReplay (0.19s)
+    --- PASS: TestClaimControl4248HTTPPersistentReplay/retry (0.10s)
+    --- PASS: TestClaimControl4248HTTPPersistentReplay/cancel (0.09s)
+=== RUN   TestRequestLoggingMiddlewareWritesSafeFields
+--- PASS: TestRequestLoggingMiddlewareWritesSafeFields (0.00s)
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/create-without-token
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/update-missing
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/disable-missing
+--- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/create-without-token (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/update-missing (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/disable-missing (0.00s)
+=== RUN   TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof
+--- PASS: TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof (0.07s)
+=== RUN   TestCampaign4892ProcessWorker
+--- PASS: TestCampaign4892ProcessWorker (0.00s)
+=== RUN   TestCampaign4892IndependentProcessesKeyedUpdate
+--- PASS: TestCampaign4892IndependentProcessesKeyedUpdate (0.09s)
+=== RUN   TestClaimControl4248HTTPPersistentReplay
+=== RUN   TestClaimControl4248HTTPPersistentReplay/retry
+=== RUN   TestClaimControl4248HTTPPersistentReplay/cancel
+--- PASS: TestClaimControl4248HTTPPersistentReplay (0.15s)
+    --- PASS: TestClaimControl4248HTTPPersistentReplay/retry (0.07s)
+    --- PASS: TestClaimControl4248HTTPPersistentReplay/cancel (0.08s)
+=== RUN   TestRequestLoggingMiddlewareWritesSafeFields
+--- PASS: TestRequestLoggingMiddlewareWritesSafeFields (0.00s)
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/create-without-token
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/update-missing
+=== RUN   TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/disable-missing
+--- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/create-without-token (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/update-missing (0.00s)
+    --- PASS: TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof/disable-missing (0.00s)
+=== RUN   TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof
+--- PASS: TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof (0.08s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.707s
+=== RUN   TestParity1635AddressCooldownAcrossBackends
+--- PASS: TestParity1635AddressCooldownAcrossBackends (0.04s)
+=== RUN   TestPersistentClaimIdempotencyPreflightIter43
+--- PASS: TestPersistentClaimIdempotencyPreflightIter43 (0.00s)
+=== RUN   TestParity1635AddressCooldownAcrossBackends
+--- PASS: TestParity1635AddressCooldownAcrossBackends (0.05s)
+=== RUN   TestPersistentClaimIdempotencyPreflightIter43
+--- PASS: TestPersistentClaimIdempotencyPreflightIter43 (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.096s
+=== RUN   TestAdmin4065CrashChild
+--- PASS: TestAdmin4065CrashChild (0.00s)
+=== RUN   TestAdmin4065CrashAfterCommitRecoversWithoutDuplicate
+--- PASS: TestAdmin4065CrashAfterCommitRecoversWithoutDuplicate (0.09s)
+=== RUN   TestAdmin4066PrecommitChild
+--- PASS: TestAdmin4066PrecommitChild (0.00s)
+=== RUN   TestAdmin4066CrashBeforeCommitDoesNotPublishOrAudit
+--- PASS: TestAdmin4066CrashBeforeCommitDoesNotPublishOrAudit (0.11s)
+=== RUN   TestAdmin4065CrashChild
+--- PASS: TestAdmin4065CrashChild (0.00s)
+=== RUN   TestAdmin4065CrashAfterCommitRecoversWithoutDuplicate
+--- PASS: TestAdmin4065CrashAfterCommitRecoversWithoutDuplicate (0.12s)
+=== RUN   TestAdmin4066PrecommitChild
+--- PASS: TestAdmin4066PrecommitChild (0.00s)
+=== RUN   TestAdmin4066CrashBeforeCommitDoesNotPublishOrAudit
+--- PASS: TestAdmin4066CrashBeforeCommitDoesNotPublishOrAudit (0.11s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	0.442s
+=== RUN   TestWorker2790CrashChild
+--- PASS: TestWorker2790CrashChild (0.00s)
+=== RUN   TestWorker2790SIGKILLStrictRecoveryAndNextCycle
+=== RUN   TestWorker2790SIGKILLStrictRecoveryAndNextCycle/wrong-chain
+=== RUN   TestWorker2790SIGKILLStrictRecoveryAndNextCycle/missing-receipt
+=== RUN   TestWorker2790SIGKILLStrictRecoveryAndNextCycle/insufficient-finality
+--- PASS: TestWorker2790SIGKILLStrictRecoveryAndNextCycle (0.19s)
+    --- PASS: TestWorker2790SIGKILLStrictRecoveryAndNextCycle/wrong-chain (0.00s)
+    --- PASS: TestWorker2790SIGKILLStrictRecoveryAndNextCycle/missing-receipt (0.00s)
+    --- PASS: TestWorker2790SIGKILLStrictRecoveryAndNextCycle/insufficient-finality (0.00s)
+=== RUN   TestWorker2790CrashChild
+--- PASS: TestWorker2790CrashChild (0.00s)
+=== RUN   TestWorker2790SIGKILLStrictRecoveryAndNextCycle
+=== RUN   TestWorker2790SIGKILLStrictRecoveryAndNextCycle/wrong-chain
+=== RUN   TestWorker2790SIGKILLStrictRecoveryAndNextCycle/missing-receipt
+=== RUN   TestWorker2790SIGKILLStrictRecoveryAndNextCycle/insufficient-finality
+--- PASS: TestWorker2790SIGKILLStrictRecoveryAndNextCycle (0.15s)
+    --- PASS: TestWorker2790SIGKILLStrictRecoveryAndNextCycle/wrong-chain (0.00s)
+    --- PASS: TestWorker2790SIGKILLStrictRecoveryAndNextCycle/missing-receipt (0.00s)
+    --- PASS: TestWorker2790SIGKILLStrictRecoveryAndNextCycle/insufficient-finality (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	0.347s

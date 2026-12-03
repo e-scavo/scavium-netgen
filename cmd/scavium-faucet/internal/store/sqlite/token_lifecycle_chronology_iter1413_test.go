@@ -2,10 +2,11 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Iter1412-1413: on-chain token activation and dependent campaign shutdown
@@ -31,11 +32,12 @@ func TestTokenLifecycle1413AuditAndCascadeChronology(t *testing.T) {
 	if err := s.RevalidateAndEnableCampaign(ctx, campaign.ID, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DisableTokenWithAudit(ctx, id, "operator"); err != nil {
-		t.Fatal(err)
-	}
+	// Current security contract forbids ordinary disable of a verified token.
+	// The independently signed extraordinary path must still preserve the
+	// same timestamp for the token, its campaigns and the audit.
+	revokeVerifiedCampaign5814(t, s, id, campaign.ID)
 	var tokenAt, campaignAt, auditAt string
-	if err := s.db.QueryRowContext(ctx, `SELECT t.updated_at,c.updated_at,a.created_at FROM faucet_tokens t JOIN campaigns c ON c.token_id=t.id JOIN admin_audit_logs a ON a.target=t.id AND a.action='token_disable' WHERE t.id=? AND c.id=?`, id, campaign.ID).Scan(&tokenAt, &campaignAt, &auditAt); err != nil || tokenAt != campaignAt || tokenAt != auditAt {
+	if err := s.db.QueryRowContext(ctx, `SELECT t.updated_at,c.updated_at,a.created_at FROM faucet_tokens t JOIN campaigns c ON c.token_id=t.id JOIN admin_audit_logs a ON a.target=t.id AND a.action='token_disable_extraordinary' WHERE t.id=? AND c.id=?`, id, campaign.ID).Scan(&tokenAt, &campaignAt, &auditAt); err != nil || tokenAt != campaignAt || tokenAt != auditAt {
 		t.Fatalf("cascade chronology: %q %q %q %v", tokenAt, campaignAt, auditAt, err)
 	}
 	var tokenEnabled, campaignEnabled int

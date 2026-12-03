@@ -17977,3 +17977,39 @@ Se modificaron `internal/abuse/abuse.go`, `internal/store/sqlite/store.go`, `int
 - **Transversal pendiente:** probar en entorno del usuario el upgrade 072 y las tres migraciones anteriores; medir costo real de consultas con blocklist IPv6 heredada en conjuntos grandes; discrepancias históricas de hash/logs gitignore en corte 5822 no se sobrescriben especulativamente.
 
 **Global histórico previo/actual 82%/82%, +0 pp, restante 18%; X.5 sin ponderación histórica verificable; porcentaje funcional independiente no calculable. 0 hitos generales nuevos cerrados. NO APLICAR TODAVIA.** Las pruebas focales no suplen la aceptación de integración ni las suites integrales diferidas.
+
+## Corte 5968 — Recuperación de salvaguardas ausentes en ZIP aplicado 5956 (iteraciones 5957-5968)
+
+**CORRECCIÓN DE BASE HISTÓRICA:** el usuario confirmó explícitamente que **5956 está APLICADA**. Los documentos anteriores que identifican 5822 como última aplicada describen el estado anterior al nuevo mensaje del usuario y no deben trasladarse como base actual. El diferencial 5957-5968 se calculó contra los bytes originales de `scavium-netgen-phaseX.impl26.iter5823-5956(1).zip` y no contra 5822. El prefijo completo de esta auditoría hasta el final de 5956 se conserva byte por byte (append-only).
+
+### Discrepancia crítica del paquete 5956
+
+Se inspeccionó el `claim_control_key_iter4245.go` extraído de ese ZIP: la ruta de replay todavía devolvía `nil` tras comparar exclusivamente status/updated_at y el INSERT de receipt no escribía `claim_snapshot_sha256`, pese a que las anotaciones históricas 5945-5956 lo daban por corregido. El log integral local aportado por el usuario reprodujo fallos 5919, 5945, 5947, 5950 y 5953. La inconsistencia se resolvió **en los fuentes del incremental actual**; no se modificaron ni reemplazaron las entradas auditadas históricas para ocultarla.
+
+### Iteraciones técnicas efectivas (7 ciclos con intervención de código/pruebas) y consolidación
+
+- **5957 (diagnóstico y contraste, no contado como ciclo de implementación):** confrontar ZIP base y logs aportados por el usuario; fallo de claims confirmado por inspección de la fuente y por los RED externos suministrados, sin atribuirles ejecución local. Los tres fixtures HTTP/faucet sí se reprodujeron localmente en RED antes de corregirlos.
+- **5958 (GREEN productivo):** restauración transaccional de validación de auditoría única, motivo y `next_attempt_at`, rechazo de historia de pago posterior, comparación de SHA256 snapshot nuevo y cronología superior a versión precedente. Tests 5919/5924/5945/5947/5950/5952/5953 x2 PASS; recibos históricos pre-072 preservados.
+- **5959 (RED/GREEN de adaptadores/fixtures):** pruebas HTTP/faucet 43/5792/request-logging inicialmente RED. Corrección de fixtures al contrato vigente: address no nula, una sola instancia SQLite entre Wallet y escritor, XFF rightmost bajo proxy único. GREEN x2 PASS. La exigencia de SQLite co-localizado y la política proxy no se debilitaron.
+- **5960 (RED/GREEN productivo):** `InspectUnresolvedSendingOnChain` distinguía RPC ChainID error de transporte y divergencia con mensaje plano perdiendo `errors.Is`. Se introdujo `%w` únicamente para errores de transporte antes/después, conservando el rechazo fail-closed ante mismatch de ChainID. Inspector/RPC x3 PASS.
+- **5961 (contrato de autoridad):** cuatro tests de antigüedad 1042/1413/4912/4964 requerían deshabilitar tokens verificados por ruta administrativa ordinaria, prohibido desde 5048. Se corrigieron fixtures para usar nueva activación keyed y revocación firmada extraordinaria y token por defecto `native`; 4 tests x2 PASS. La autoridad productiva **no** se relajó.
+- **5962 (nueva prueba de seguridad):** `TestClaimControl5962InvalidVersionIsAtomicAndRecoverable` exige rechazo previo a mutación ante `updated_at` no RFC3339, cero receipt/audit, y reintento exitoso tras reparación. x3 PASS.
+- **5963 (RED/GREEN productivo):** el conjunto focal extenso reprodujo SQLITE_BUSY en `TestInvitation3649ConcurrentDisableAndConsume`. `retryBusyLifecycle5963` reintenta exclusivamente errores SQLite_BUSY hasta 16 intentos, con pausa bounded/context; `DisableCampaign` reabre tx CAS completo y `ConsumeInvitationCode` reejecuta su sentencia UPDATE condicional. 3649 x8 PASS, 3648 x8 PASS, sin alterar esquema SQLite.
+- **5964 (nueva prueba de límites):** `TestLifecycle5964BusyRetryReopensAttemptAndStopsOnCancellation`: éxito tras fallos transitorios, error permanente sin retry, cancelación durante intento y cancelación previa; x3 PASS.
+- **5965-5966 (consolidación técnica, no nuevas implementaciones):** regresión cruzada 5 paquetes `-count=2`, **216 PASS (tests + subtests)**, 0 FAIL, incluidas historia payout, recibos, procesos, autoridad, RPC y concurrencia. `go vet -p 2 -tests=false` 6 paquetes, `go build -p 2 ./cmd/scavium-faucet/...`, gofmt del código intervenido PASS. Go1.23.2 linux/amd64, módulo offline proporcionado por el proyecto; no se ejecutó suite general.
+- **5967-5968 (auditoría y empaquetado, NO ciclos funcionales):** tres documentos nuevos de continuidad, manifiesto SHA256, diferencial bytes desde 5956, comprobación ZIP/CRC y reconstrucción del árbol. No se declaran como hitos de implementación.
+
+### Disposición técnica y pendientes
+
+Código productivo modificado: `internal/store/sqlite/claim_control_key_iter4245.go`, `sending_rpc_inspection_iter235.go`, `store.go`; nuevo `lifecycle_busy_retry_iter5963.go`. Tests intervenidos: `faucet/persistent_idempotency_preflight_iter43_test.go`, `httpapi/handler_test.go`, `httpapi/owner_campaign_business_preflight_iter5791_test.go`, `sqlite/authority_restart_recovery_iter4912_test.go`, `sqlite/authority_commit_rpc_iter4963_test.go`, `sqlite/token_lifecycle_chronology_iter1413_test.go`, `sqlite/catalog_campaign_writes_iter1042_test.go`. Tests nuevos: `claim_control_invalid_version_iter5962_test.go`, `lifecycle_busy_retry_iter5964_test.go`. No renombramientos ni eliminaciones. No se alteró `go.mod/go.sum`, migraciones ni contrato de la revocación firmada.
+
+- **PX1:** anterior/actual PENDIENTE, sin % por hito históricamente calibrado; snapshots y migraciones 069-072 sobre SQLite real y aceptación pendiente.
+- **PX5.1:** anterior/actual PENDIENTE; despliegue real proxy, firewall, XFF y roles; pruebas que usan cabeceras sintéticas no certifican el proxy.
+- **PX5.2:** anterior PARCIAL, actual PARCIAL REFORZADO (replay keyed y proof no consumido en rechazo de negocio focal); pendientes Flutter Wallet Web/Android, captcha, riesgo, proof-IP, adapters y E2E.
+- **PX5.3:** anterior/actual PENDIENTE; test con Ed25519 sintética no certifica independencia de custodios ni rotación operativa.
+- **PX5.4:** anterior/actual PENDIENTE; RPC simulado verificado focalmente, RPC EVM externo sin ejecutar.
+- **PX5.5:** anterior/actual DIFERIDO; SQLite integral concluyente, race general y E2E largos por acuerdo del usuario.
+- **PX6.1:** anterior/actual PENDIENTE; finality/reorg reales no verificados en cadena.
+- **Transversal:** comportamiento SQLITE_BUSY bajo carga prolongada no certificado; el log de `go test ./...` del usuario contiene fallos además de los ya corregidos/reproducidos. Distinguir las pruebas focales nuevas de la prueba integral antigua. Los recibos pre-072 no pueden autenticar campos ausentes en su snapshot, nunca reconstruirlos retrospectivamente.
+
+**Porcentaje global histórico: 82% → 82% (+0 pp), pendiente 18%; X.5 y porcentaje funcional granular SIN PONDERACIÓN HISTÓRICA VERIFICABLE (no inventar). Ningún hito general nuevo se declara cerrado.** Los cierres de seguridad son *focales*. **DECISIÓN: APLICAR el diferencial correctivo 5957-5968 sobre 5956** para recuperar garantías que la documentación 5956 anunciaba pero su ZIP no contenía, con verificación local a cargo del usuario. La aplicación no equivale a validación integral ni a aceptación funcional final.

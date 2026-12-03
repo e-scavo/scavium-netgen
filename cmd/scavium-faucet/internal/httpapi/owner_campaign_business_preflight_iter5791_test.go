@@ -7,10 +7,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A controlled non-consuming signature check models a valid signed proof
@@ -20,6 +21,16 @@ type proofChecked5791 struct{ *proofFault5500 }
 func (*proofChecked5791) CheckWalletProof(context.Context, common.Address, string, string) error {
 	return nil
 }
+
+// A proof adapter for SQLite tests must expose the same durable store as the
+// campaign writer. Without this contract, production intentionally returns 503
+// before any business preflight: falling back to proof-first is unsafe.
+type proofSQLite5792 struct {
+	*proofChecked5791
+	store *sqlite.Store
+}
+
+func (p *proofSQLite5792) WalletChallengeAtomicStore5801() any { return p.store }
 
 // A deterministic ownership or duplicate rejection must not burn a Wallet
 // challenge; the final admin writer still checks authority atomically.
@@ -63,7 +74,7 @@ func TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBefo
 	defer db.Close()
 	owner := common.HexToAddress(owner5500)
 	svc := admin.NewSQLiteReadAdminService(db)
-	proof := &proofChecked5791{proofFault5500: &proofFault5500{}}
+	proof := &proofSQLite5792{proofChecked5791: &proofChecked5791{proofFault5500: &proofFault5500{}}, store: db}
 	rec := sendOwner5500(t, proof, svc, http.MethodPost, "/api/v1/wallet/campaigns", ownerPayload5500, nil)
 	if rec.Code != http.StatusBadRequest || proof.calls != 0 {
 		t.Fatalf("missing token status=%d proof=%d body=%s", rec.Code, proof.calls, rec.Body.String())

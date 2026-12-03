@@ -66,7 +66,7 @@ func TestCampaignCreation1042AllowsEnabledCatalogTokenAndUnaffectedNative(t *tes
 	}{
 		{"direct-1042", "active-1042", false},
 		{"audited-1042", "active-1042", true},
-		{"native-1042", "SCAV", false},
+		{"native-1042", "native", false},
 	} {
 		c := domain.Campaign{ID: tc.id, Name: "Campaign", TokenID: tc.token, Scope: domain.CampaignScopePublic, Enabled: true, CreatedAt: now, UpdatedAt: now}
 		var created domain.Campaign

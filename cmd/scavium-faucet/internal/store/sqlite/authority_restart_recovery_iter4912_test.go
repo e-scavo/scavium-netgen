@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Iter4912-4913: a successful verified activation and its durable receipt must
@@ -69,12 +70,22 @@ func TestAuthority4912VerifiedActivationRestartReplayAndRevocation(t *testing.T)
 				t.Fatalf("audits=%d err=%v", count, err)
 			}
 			if kind == "token" {
-				err = reader.DisableTokenWithAudit(ctx, target, "operator")
+				// Ordinary disable cannot revoke a verified grant. Use
+				// independent, signed extraordinary revocation instead.
+				now := time.Now().UTC()
+				dependent := "verified-restart-4912-dependent"
+				if _, err := reader.CreateCampaign(ctx, domain.Campaign{ID: dependent, Name: "Dependent", TokenID: target, Scope: domain.CampaignScopePublic, Enabled: false, CreatedAt: now, UpdatedAt: now}); err != nil {
+					t.Fatal(err)
+				}
+				if err := reader.RevalidateAndEnableCampaign(ctx, dependent, "operator", rpc, 31337, 2, common.Hash{}); err != nil {
+					t.Fatal(err)
+				}
+				revokeVerifiedCampaign5814(t, reader, target, dependent)
 			} else {
 				err = reader.DisableCampaignWithAudit(ctx, target, "operator")
-			}
-			if err != nil {
-				t.Fatal(err)
+				if err != nil {
+					t.Fatal(err)
+				}
 			}
 			if err := run(reader); !errors.Is(err, ErrVerifiedActivationReplayStale4438) {
 				t.Fatalf("revoked replay: %v", err)

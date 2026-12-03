@@ -6247,6 +6247,13 @@ func (s *Store) DisableCampaign(ctx context.Context, id string) error {
 	if id == "" || id != strings.TrimSpace(id) {
 		return ErrNotFound
 	}
+	// Under concurrent redemption a deferred WAL read transaction can lose
+	// its writer upgrade (SQLITE_BUSY_SNAPSHOT). Restart the entire CAS,
+	// never just the UPDATE, so a newer disable/version remains visible.
+	return retryBusyLifecycle5963(ctx, func() error { return s.disableCampaignAttempt5963(ctx, id) })
+}
+
+func (s *Store) disableCampaignAttempt5963(ctx context.Context, id string) error {
 	// Iter4874: Keep direct SQLite campaign revocations monotonic just like
 	// fallback campaign revocations. Read and write in the same transaction;
 	// malformed stored chronology fails closed instead of being overwritten.
@@ -6446,6 +6453,12 @@ func (s *Store) ConsumeInvitationCode(ctx context.Context, code string) error {
 	if code == "" || code != strings.TrimSpace(code) {
 		return ErrNotFound
 	}
+	// Every retry repeats the single conditional statement; it must not
+	// perform a read-then-write reservation which could redeem after disable.
+	return retryBusyLifecycle5963(ctx, func() error { return s.consumeInvitationAttempt5963(ctx, code) })
+}
+
+func (s *Store) consumeInvitationAttempt5963(ctx context.Context, code string) error {
 	// Iter1785: a malformed SQLite counter must never be coerced by arithmetic,
 	// and unlimited invitation codes must not overflow int64 after repeated use.
 	// Keep the guard in the atomic UPDATE so separate processes cannot race it.
