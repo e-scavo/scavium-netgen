@@ -1,0 +1,8 @@
+SCAVIUM Faucet Implementacion 26 - Corte6488.12
+Base confirmada: ZIP usuario 6488.10 (arbol completo)
+Delta: 6488.11-6488.12; reconciliacion TTL productivo + migrador rollback en servicio previamente detenido
+Pruebas Go focales -count=2: PASS; go vet: PASS; build Faucet: PASS
+Migrador Python 11 escenarios: PASS; bash -n: PASS
+VPS: no modificada; el servicio sigue detenido segun ultimo operador
+SQLite integral, go test ./..., race general, E2E largos: NO ejecutados
+La generacion del ZIP valida CRC, SHA256, audit append-only y reconstruccion independiente.

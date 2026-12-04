@@ -1,0 +1,10 @@
+SCAVIUM Faucet - Corte6488.11-6488.12 (laboratorio offline)
+- app TestLiveRecoveryLeaseWindow6488_11 y regresiones worker: go test -count=2 (PASS)
+- sqlite tests focales contención, lease expirado, generación sucesora, recibo lento: go test -count=2 (PASS)
+- go vet app/sqlite (PASS)
+- go build ./cmd/scavium-faucet (PASS)
+- bash -n migrador (PASS)
+- Python migrador real emulado con systemctl/curl/sqlite3 de laboratorio: 11 escenarios (PASS); incluye despliegue y rollback partiendo de servicio detenido
+- VPS real: sin acceso remoto en esta sesión; evidencia previa del usuario indica worker detenido, clock NTP, fence libre
+- NO ejecutados: SQLite integral, go test ./..., race general, E2E largos y test EVM real
+- Cambio TTL no elimina verificación de generación, owner, vencimiento o continuidad; inferencia de causa plausible, aún NO validada en VPS

@@ -537,6 +537,10 @@ print_failure_journal() {
 # may have written data; rolling a live database backward could lose claims.
 rollback_armed=no
 activation_modified=no
+# Corte6488.12: a controlled testing incident may intentionally leave the
+# service stopped. A failed redeploy must never restart the broken prior
+# worker merely because its executable was restored.
+previous_service_active=unknown
 rollback_on_failure() {
     local rc=$?
     trap - EXIT
@@ -553,11 +557,22 @@ rollback_on_failure() {
             fi
             local restore_rc=$?
             if [[ "$restore_rc" -eq 0 ]]; then
-                systemctl restart "${svc}.service"
-                if systemctl is-active --quiet "${svc}.service"; then
-                    echo "[migrate] rollback: prior executable restored; service active" >&2
+                if [[ "$previous_service_active" == "yes" ]]; then
+                    systemctl restart "${svc}.service"
+                    if systemctl is-active --quiet "${svc}.service"; then
+                        echo "[migrate] rollback: prior executable restored; service active" >&2
+                    else
+                        echo "[migrate] CRITICAL: prior executable restored but service is NOT active" >&2
+                    fi
                 else
-                    echo "[migrate] CRITICAL: prior executable restored but service is NOT active" >&2
+                    # Preserve the operator's intentional stop. The broken
+                    # previous worker must not be re-enabled on rollback.
+                    systemctl stop "${svc}.service"
+                    if systemctl is-active --quiet "${svc}.service"; then
+                        echo "[migrate] CRITICAL: rollback failed to stop prior service" >&2
+                    else
+                        echo "[migrate] rollback: prior executable restored; service remains stopped (pre-deploy state)" >&2
+                    fi
                 fi
             else
                 echo "[migrate] CRITICAL: executable rollback failed (rc=${restore_rc}); inspect manually" >&2
@@ -635,6 +650,17 @@ elif [[ -x "$legacy_binary" ]]; then
     chmod 0755 "$previous_direct_backup"
 else
     fail "no supported active binary found; expected $current_path symlink or executable $legacy_binary"
+fi
+
+# Snapshot the pre-deployment service state before any write or activation.
+# An inactive testing service can be deliberately upgraded, but rollback must
+# not accidentally restart the previous known-failing worker.
+if systemctl is-active --quiet "${svc}.service"; then
+    previous_service_active=yes
+    echo "[migrate] prior service state: active"
+else
+    previous_service_active=no
+    echo "[migrate] prior service state: inactive; rollback will preserve stop"
 fi
 
 echo "[migrate] activation mode: $activation_mode"

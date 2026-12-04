@@ -725,6 +725,12 @@ func liveRecoveryClientAvailable550(client chain.ChainClient) bool {
 	return true
 }
 
+// liveRecoveryLeaseTTL6488_11 exceeds both SQLite's 5s busy timeout and
+// the renewal deadline (TTL/2), with enough margin for scheduling jitter.
+// This does not relax fencing: every lease is still checked for ownership,
+// generation, exact expiry and uninterrupted renewal before any mutation.
+const liveRecoveryLeaseTTL6488_11 = 30 * time.Second
+
 // liveRecoveryCallback472 is the sole production binding for the canonical,
 // lease-renewed payout recovery gate. Each callback has its own random owner;
 // neither startup nor a worker batch can bypass the strict SQLite inventory.
@@ -750,8 +756,13 @@ func liveRecoveryCallback472(cfg config.Config, store *sqlite.Store, client chai
 	}
 	return store.ConfirmedRecoveryPreflight422(sqlite.ConfirmedRecoveryPreflightConfig422{
 		Client: client, MinConfirmations: cfg.MinConfirmations,
-		Owner:    "faucet-live-" + hex.EncodeToString(entropy[:]),
-		LeaseTTL: 3 * time.Second, MaxClaims: 1000,
+		Owner: "faucet-live-" + hex.EncodeToString(entropy[:]),
+		// Corte6488.11: SQLite's busy_timeout is 5s. A 3s lease can
+		// expire before an otherwise recoverable competing writer returns,
+		// causing a fail-closed restart loop on a busy live faucet. Keep
+		// the heartbeat and strict per-generation expiration checks; this
+		// only allows longer bounded recovery under real SQLite contention.
+		LeaseTTL: liveRecoveryLeaseTTL6488_11, MaxClaims: 1000,
 	}), nil
 }
 

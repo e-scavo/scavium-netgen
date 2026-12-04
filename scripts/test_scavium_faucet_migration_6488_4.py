@@ -54,7 +54,16 @@ case "$1" in
       *"-p Environment"*) echo "HOME=$TEST_SIGNER_HOME" ;;
     esac
     exit 0 ;;
+  stop)
+    if [ "$SCENARIO" = smoke_fail_initially_inactive ] || [ "$SCENARIO" = success_initially_inactive ]; then
+      rm -f "$TEST_STATE_DIR/activated"
+      touch "$TEST_STATE_DIR/stopped"
+    fi
+    exit 0 ;;
   restart)
+    if [ "$SCENARIO" = smoke_fail_initially_inactive ] || [ "$SCENARIO" = success_initially_inactive ]; then
+      touch "$TEST_STATE_DIR/activated"
+    fi
     if [ "$SCENARIO" = restart_fail_once ] && [ ! -f "$TEST_STATE_DIR/restartfailed" ]; then
       touch "$TEST_STATE_DIR/restartfailed"
       exit 1
@@ -65,6 +74,9 @@ case "$1" in
     fi
     exit 0 ;;
   is-active)
+    if [ "$SCENARIO" = smoke_fail_initially_inactive ] || [ "$SCENARIO" = success_initially_inactive ]; then
+      [ -f "$TEST_STATE_DIR/activated" ] || exit 3
+    fi
     if [ "$SCENARIO" = startup_exits ] && [ -f "$TEST_STATE_DIR/backend_checked" ] && [ ! -f "$TEST_STATE_DIR/exit_checked" ]; then
       touch "$TEST_STATE_DIR/exit_checked"
       exit 3
@@ -99,7 +111,7 @@ case "$*" in
       exit 7
     fi
     ;;
-  *"/ready"*) if [ "$SCENARIO" = smoke_fail ]; then exit 22; fi ;;
+  *"/ready"*) if [ "$SCENARIO" = smoke_fail ] || [ "$SCENARIO" = smoke_fail_initially_inactive ]; then exit 22; fi ;;
 esac
 exit 0
 ''')
@@ -179,7 +191,7 @@ source.backup(dest); dest.close(); source.close()
             subprocess.run(['tar', 'xzf', str(backups / 'verified-backup.tar.gz'), '-C', str(check_dir)], check=True)
             self.assertEqual(sqlite3.connect(check_dir / 'db' / 'scavium-faucet.db').execute('SELECT label FROM evidence').fetchone()[0], 'keep')
             self.assertEqual(sqlite3.connect(db).execute('SELECT label FROM evidence').fetchall(), sqlite3.connect(check_dir / 'db' / 'scavium-faucet.db').execute('SELECT label FROM evidence').fetchall())
-            if scenario in ('success', 'slow_start'):
+            if scenario in ('success', 'slow_start', 'success_initially_inactive'):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn('NEW-VERSION', old.read_text())
                 self.assertIn('[migrate] migration completed', result.stdout)
@@ -187,7 +199,11 @@ source.backup(dest); dest.close(); source.close()
             else:
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(old.read_bytes(), old_bytes, result.stdout + result.stderr)
-                if scenario != 'nginx_reload_fail':
+                if scenario == 'smoke_fail_initially_inactive':
+                    self.assertIn('service remains stopped (pre-deploy state)', result.stderr)
+                    self.assertTrue((root / 'stopped').exists())
+                    self.assertFalse((root / 'activated').exists())
+                elif scenario != 'nginx_reload_fail':
                     self.assertIn('rollback: prior executable restored; service active', result.stderr)
                 else:
                     self.assertEqual(nginx_file.read_text(), 'old-nginx-config\n')
@@ -199,6 +215,12 @@ source.backup(dest); dest.close(); source.close()
 
     def test_successful_activation(self):
         self.run_case('success')
+
+    def test_previously_stopped_service_can_be_deployed(self):
+        self.run_case('success_initially_inactive')
+
+    def test_failed_upgrade_does_not_restart_previously_stopped_worker(self):
+        self.run_case('smoke_fail_initially_inactive')
 
     def test_slow_start_warms_up_before_public_smoke(self):
         self.run_case('slow_start')

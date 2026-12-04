@@ -19772,3 +19772,16 @@ PX1: ensayo y baseline 068 completos **localmente**; faltan copia SQLite legacy 
 | 6488.10 | `maintenance/staging-acceptance/main.go`: corrige `--generate-test-wallet` detectado en `os.Args[1:]`; prueba de opciones y error de uso; ejecucion binaria con clave 0600 y rechazo de sobrescritura | Go focal -count=2 PASS; vet PASS; build PASS; CLI real PASS |
 
 **Pendientes reales:** configurar CAPTCHA (aun `disabled`) y verificar navegador/wallet y claim firmado controlado; PX5.4/PX6.1 EVM real, PX1 SQLite legacy, PX5.3 custodios, PX5.5 y transversal aceptacion pendiente. No incluir claves ni tokens de prueba en este ZIP. Sin modificaciones de binario de servicio Go, migrador, SQL 001-101, go.mod/go.sum ni reglas de pago/fences/ACK. Integrales/race/E2E prolongados diferidos. **Global historico 82% / 18%; cero hitos generales 100%. Decision: APLICAR solo en desarrollo y recompilar CLI, conservar VPS 6488.9.**
+
+
+## Corte6488.11-6488.12 - Incidente fence en testing (2026-12-04)
+
+**Contexto real proporcionado por operador:** Faucet testing 6488.9 activo tras migración, aceptación pública read-only PASS y admin sin credenciales 401/401. Posteriormente el worker produjo errores recurrentes `renewing reconciliation fence lost during initial inspection`, lease stale/expired y reinicios. El operador paró el servicio. `NTPSynchronized=yes`, tabla fence generación 377, owner vacío, vencimiento epoch **al inspeccionar detenido**. No prueba bloqueo persistente ni permite establecer causa única.
+
+**6488.11 (código Go):** en `internal/app/app.go` se reemplazó el TTL fijo de 3 segundos del callback de recuperación productivo por una constante de 30 segundos. `store/sqlite/store.go` configura busy_timeout(5000), que supera el lease anterior. El heartbeat renueva cada TTL/3 y timeout TTL/2; la ventana anterior podía caducar bajo contención normal. No se toca el motor SQLite de fences, ni se cambian las validaciones de generación/owner/expiry, journal, RPC, confirmaciones, emisión o ACK.
+
+**6488.12 (script de despliegue):** el migrador registra si el servicio estaba activo antes de sustituir el binario. Si falló el despliegue iniciado con servicio detenido, restaura el anterior **sin activarlo**. Las instalaciones que estaban activas mantienen la restauración y restart previos. La restauración automática nunca reescribe SQLite.
+
+**Evidencia local:** app tests focales 2 pasadas, SQLite contención/lease/gen tests 2 pasadas, `go vet` y build Faucet PASS. Python migrador 11 escenarios (incluye estado inicialmente detenido): PASS, bash -n PASS. Suites integrales/race/E2E prolongados: diferidas. Pruebas sobre VPS/EVM tras este corte: no ejecutadas; el supuesto arreglo de contención deberá confirmarse operativamente.
+
+**Integridad:** delta exclusivo 6488.11-6488.12 sobre ZIP completo 6488.10 aplicado en desarrollo; cambios de código delimitados al callback app, test focal, migrador y suite de migración; SQL 001-101 y go.mod/go.sum intactos. Se mantienen los tres documentos de continuidad y política permanente de prioridad funcional. Histórico global 82% / 18% sin recálculo, cero hitos generales cerrados al 100%. **Decisión: aplicar primero al repositorio de desarrollo; desplegar solo en testing con backup, sin hacer claim antes de observar estabilidad.**
