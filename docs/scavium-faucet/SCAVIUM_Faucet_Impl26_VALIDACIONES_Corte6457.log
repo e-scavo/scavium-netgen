@@ -1,0 +1,12 @@
+Impl26 Corte6457 — validación focal ejecutada el 2026-12-04
+Entorno: Go 1.23.2 linux/amd64; GOTOOLCHAIN=local GOPROXY=off.
+1a iteración de pruebas: TestRecovery6452/6453 FAIL (fixture con ? en ruta SQLite tratado como query URI) -> corregido usando URL.EscapedPath, reejecución PASS.
+1a integración worker: TestLiveRecovery6454StrandedSendingCannotStartOrPoll PASS.
+1a integración reorg: TestDetached6455ReorgOrReceiptDriftNeverCorroborated PASS.
+Paquete maintenance/recovery-inspect completo: PASS (go test -count=1 -timeout=180s).
+App focal x2: LiveRecovery6454 + LiveStartupRecovery477 + LiveRecoveryBindingEmptyJournal + LiveRecoveryOrphanSignedAttempt597 PASS.
+Approver rollover paquete completo focal: PASS.
+go vet focal (recovery-inspect, app, approver-rollover): PASS.
+go build faucet y recovery-inspect: PASS.
+No se ejecutaron SQLite integral, go test ./..., race general ni E2E prolongados.
+No se han ejecutado pruebas contra red EVM, navegador, CAPTCHA, Flutter, infraestructura TLS pública ni custodios hardware reales.

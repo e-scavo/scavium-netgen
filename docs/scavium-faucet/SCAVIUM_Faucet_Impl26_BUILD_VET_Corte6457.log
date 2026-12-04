@@ -1,0 +1,6 @@
+Impl26 Corte6457 — builds y vet focal
+Go 1.23.2 linux/amd64, GOTOOLCHAIN=local GOPROXY=off
+go vet ./cmd/scavium-faucet/maintenance/recovery-inspect ./cmd/scavium-faucet/internal/app ./cmd/scavium-faucet/maintenance/approver-rollover: PASS
+go build ./cmd/scavium-faucet/maintenance/recovery-inspect: PASS
+go build ./cmd/scavium-faucet: PASS
+Go general/race/SQLite integral no ejecutados por acuerdo.

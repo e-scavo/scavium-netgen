@@ -1,0 +1,11 @@
+SCAVIUM Faucet Impl26 Corte6442 — verificacion de entrega
+Base aplicada por usuario: 6428. Incremental acumulativo: 6429-6442. Proximo: 6443.
+Base snapshot: scavium-netgen-phaseX.impl26.iter6144-6428(1).zip (arbol completo)
+Delta anterior: scavium-netgen-phaseX.impl26.iter6429-6434.zip (NO aplicado por usuario)
+Archivos cambiados respecto a 6428 (incluidos nuevos archivos de validacion): 37.
+Archivos totales del incremental incluyendo DIFF y MANIFEST: 39.
+Archivos totales de snapshot reconstruido: 6346.
+Se verifican: CRC de ZIPs de entrada y salida, SHA256 por archivo, auditoria append-only (6428 y 6434),
+prohibicion de mutar SQL, retencion completa del delta 6434, correspondencia delta 6442 y
+reconstruccion exacta byte por byte de snapshot 6428 + 6429-6442 contra el arbol actual.
+No se han ejecutado pruebas SQLite/RPC/TLS/custodios reales ni suites integrales.

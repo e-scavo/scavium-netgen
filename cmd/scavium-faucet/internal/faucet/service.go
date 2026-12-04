@@ -37,6 +37,7 @@ type ConfigResponse struct {
 	Tokens              []TokenResponse `json:"tokens,omitempty"`
 	CooldownSeconds     int             `json:"cooldown_seconds"`
 	ExplorerTxURL       string          `json:"explorer_tx_url"`
+	WalletPublicRPCURL  string          `json:"wallet_public_rpc_url,omitempty"`
 	DryRun              bool            `json:"dry_run"`
 	RateLimitIPPerHour  int             `json:"rate_limit_ip_per_hour"`
 	RateLimitAddrPerDay int             `json:"rate_limit_addr_per_day"`
@@ -249,6 +250,7 @@ func (s *InMemoryReadService) Config(ctx context.Context) (ConfigResponse, error
 		Tokens:              tokens,
 		CooldownSeconds:     s.cfg.CooldownSeconds,
 		ExplorerTxURL:       s.cfg.ExplorerTxURL,
+		WalletPublicRPCURL:  s.cfg.WalletPublicRPCURL,
 		DryRun:              s.cfg.DryRun,
 		RateLimitIPPerHour:  s.cfg.RateLimitIPPerHour,
 		RateLimitAddrPerDay: s.cfg.RateLimitAddrPerDay,

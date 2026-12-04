@@ -37,7 +37,8 @@ func run(args []string, out io.Writer, now time.Time) error {
 	fs := flag.NewFlagSet("approver-rollover", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	approvalPath := fs.String("approval", "", "standalone signed-authorization JSON")
-	signatureHex := fs.String("signature", "", "Ed25519 signature as lowercase hex")
+	signatureHex := fs.String("signature", "", "current phase Ed25519 signature as lowercase hex")
+	standbySignatureHex := fs.String("standby-signature", "", "optional independent standby Ed25519 signature over the SAME authorization; enforces dual-custodian proof")
 	primaryHex := fs.String("primary-public-key", "", "currently active approver public key, lowercase hex")
 	nextHex := fs.String("next-public-key", "", "independent standby public key, lowercase hex")
 	expectChain := fs.String("expect-chain-id", "", "known EVM chain ID, canonical decimal")
@@ -51,6 +52,9 @@ func run(args []string, out io.Writer, now time.Time) error {
 	}
 	if fs.NArg() != 0 || *approvalPath == "" || *signatureHex == "" || *primaryHex == "" || *nextHex == "" || *expectChain == "" || *expectToken == "" {
 		return errors.New("required: --approval --signature --primary-public-key --next-public-key --expect-chain-id --expect-token-id")
+	}
+	if *standbySignatureHex != "" && *expectPhase != "" {
+		return errors.New("--standby-signature verifies all phases and cannot be combined with --expect-phase")
 	}
 	if *expectPhase != "" && *expectPhase != "current" && *expectPhase != "overlap" && *expectPhase != "promoted" {
 		return errors.New("invalid --expect-phase")
@@ -100,6 +104,22 @@ func run(args []string, out io.Writer, now time.Time) error {
 	// The same domain-separated digest and verification rules as the live endpoint.
 	oldOK := revocationauthority.Verify(primary, auth, signature, now) == nil
 	nextOK := revocationauthority.Verify(next, auth, signature, now) == nil
+	if *standbySignatureHex != "" {
+		// Strictly prove both independent custodians signed the identical,
+		// domain-separated approval and that each signature is accepted only
+		// by its intended phase. No private-key access or config mutations.
+		standbySignature, e := parseHex(*standbySignatureHex, ed25519.SignatureSize)
+		if e != nil {
+			return fmt.Errorf("standby signature: %w", e)
+		}
+		if !oldOK || revocationauthority.Verify(next, auth, standbySignature, now) != nil {
+			return errors.New("dual-custodian evidence incomplete, mismatched or expired")
+		}
+		fingerprintPrimary := sha256.Sum256(primary)
+		fingerprintNext := sha256.Sum256(next)
+		_, err = fmt.Fprintf(out, "approval_sha256=%x\nprimary_key_sha256=%x\nnext_key_sha256=%x\ndual_proof_verified=true\ncurrent=true\noverlap=true\npromoted_standby=true\ndeployment_authorized=false\nrevocation_authorized=false\n", digest, fingerprintPrimary, fingerprintNext)
+		return err
+	}
 	if !oldOK && !nextOK {
 		return errors.New("signature not valid under current or standby public key, or authorization expired")
 	}

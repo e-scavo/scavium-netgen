@@ -1,0 +1,19 @@
+SCAVIUM Faucet Impl26 Corte6488 - pruebas focales
+UTC 2026-12-04T20:54:50Z
+Last applied 6428, previous generated 6478
+--- acceptance CLI Go x2 ---
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/staging-acceptance	0.746s
+--- HTTPAPI real contracts x1 ---
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.671s
+--- PX1 Go focal ---
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal	0.165s
+--- PX5.4 inspector focal ---
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect	0.313s
+--- targeted go vet ---
+--- Go builds (output discarded) ---
+PASS focal
+NOT RUN: go test ./..., SQLite integral, general race, prolonged E2E, real staging/network/wallet
+--- PX1 actual test names x2 ---
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal	0.305s
+--- PX5.4 actual test names x2 ---
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect	0.573s

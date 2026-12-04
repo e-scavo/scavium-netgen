@@ -32,6 +32,7 @@ const (
 	EnvNetworkName                          = "SCAVIUM_FAUCET_NETWORK_NAME"
 	EnvSymbol                               = "SCAVIUM_FAUCET_SYMBOL"
 	EnvExplorerTxURL                        = "SCAVIUM_FAUCET_EXPLORER_TX_URL"
+	EnvWalletPublicRPCURL                   = "SCAVIUM_FAUCET_WALLET_PUBLIC_RPC_URL"
 	EnvAmountWei                            = "SCAVIUM_FAUCET_AMOUNT_WEI"
 	EnvTokensJSON                           = "SCAVIUM_FAUCET_TOKENS_JSON"
 	EnvDefaultTokenID                       = "SCAVIUM_FAUCET_DEFAULT_TOKEN_ID"
@@ -115,18 +116,21 @@ type tokenConfigJSON struct {
 
 // Config is the validated runtime configuration required by the faucet service.
 type Config struct {
-	BindAddr                             string
-	PublicBaseURL                        string
-	RPCURL                               string
-	RPCSecondaryURLs                     []string
-	ChainID                              int64
-	TokenAutoApprove                     bool
-	TokenAuthorityRole                   common.Hash
-	NetworkName                          string
-	Symbol                               string
-	Tokens                               []TokenConfig
-	DefaultTokenID                       string
-	ExplorerTxURL                        string
+	BindAddr           string
+	PublicBaseURL      string
+	RPCURL             string
+	RPCSecondaryURLs   []string
+	ChainID            int64
+	TokenAutoApprove   bool
+	TokenAuthorityRole common.Hash
+	NetworkName        string
+	Symbol             string
+	Tokens             []TokenConfig
+	DefaultTokenID     string
+	ExplorerTxURL      string
+	// WalletPublicRPCURL is an explicitly published wallet onboarding endpoint.
+	// It must never default to the sender RPC (which may contain secrets).
+	WalletPublicRPCURL                   string
 	AmountWei                            *big.Int
 	CooldownSeconds                      int
 	DryRun                               bool
@@ -206,6 +210,7 @@ func FromEnv(lookup func(string) string) (Config, error) {
 	cfg.NetworkName = envOrDefault(lookup, EnvNetworkName, cfg.NetworkName)
 	cfg.Symbol = envOrDefault(lookup, EnvSymbol, cfg.Symbol)
 	cfg.ExplorerTxURL = envOrDefault(lookup, EnvExplorerTxURL, cfg.ExplorerTxURL)
+	cfg.WalletPublicRPCURL = strings.TrimSpace(lookup(EnvWalletPublicRPCURL))
 
 	if raw := strings.TrimSpace(lookup(EnvTokenAutoApprove)); raw != "" {
 		value, err := strconv.ParseBool(raw)
@@ -589,6 +594,13 @@ func (c Config) Validate() error {
 			errs = append(errs, errors.New("secondary RPC URLs must not duplicate primary RPC URL"))
 		}
 	}
+	// Iter6463: only an explicit operator-published HTTPS endpoint may be
+	// exported to untrusted browsers and injected wallets. Never expose RPCURL.
+	if c.WalletPublicRPCURL != "" {
+		if err := validateWalletPublicRPCURL6463(c.WalletPublicRPCURL); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", EnvWalletPublicRPCURL, err))
+		}
+	}
 	if c.ChainID <= 0 {
 		errs = append(errs, errors.New("chain ID must be positive"))
 	}
@@ -953,6 +965,30 @@ func validateRPCURL(raw string) error {
 		if err != nil || n < 1 || n > 65535 {
 			return errors.New("RPC URL port must be between 1 and 65535")
 		}
+	}
+	return nil
+}
+
+// validateWalletPublicRPCURL6463 is deliberately stricter than the operator's
+// backend RPC URL: this value is sent to arbitrary site visitors' wallets.
+// A private/credential-bearing sender endpoint must never leak to clients.
+func validateWalletPublicRPCURL6463(raw string) error {
+	if raw != strings.TrimSpace(raw) || len(raw) > 1024 {
+		return errors.New("wallet RPC URL must be trimmed and at most 1024 bytes")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u == nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || u.ForceQuery || u.Opaque != "" {
+		return errors.New("wallet RPC URL must be an absolute HTTPS URL without userinfo, query or fragment")
+	}
+	if err := validateRPCURL(raw); err != nil {
+		return err
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") {
+		return errors.New("wallet RPC URL must use a publicly reachable hostname")
+	}
+	if ip := net.ParseIP(host); ip != nil && (!ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback()) {
+		return errors.New("wallet RPC URL cannot target a private, loopback or reserved IP")
 	}
 	return nil
 }

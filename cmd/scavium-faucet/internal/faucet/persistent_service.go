@@ -387,6 +387,7 @@ func (s *PersistentReadService) Config(ctx context.Context) (ConfigResponse, err
 		Tokens:              tokens,
 		CooldownSeconds:     s.runtimeCooldownSeconds(policy),
 		ExplorerTxURL:       s.cfg.ExplorerTxURL,
+		WalletPublicRPCURL:  s.cfg.WalletPublicRPCURL,
 		DryRun:              s.cfg.DryRun,
 		RateLimitIPPerHour:  s.runtimeRateLimitIPPerHour(policy),
 		RateLimitAddrPerDay: s.runtimeRateLimitAddrPerDay(policy),

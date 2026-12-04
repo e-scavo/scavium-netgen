@@ -1,0 +1,13 @@
+SCAVIUM Faucet Impl26 Corte6488 - incremental integrity report
+LAST APPLIED BASE: 6428
+PREVIOUS GENERATED: 6429-6478 (NOT applied)
+NEW CUMULATIVE GENERATED: 6429-6488 (NOT confirmed applied)
+NEXT CODE: 6489
+CRC of base/current ZIP, manifest SHA256 for every entry, all previous delta entries
+retained unchanged (except append-only audit), no deleted files, unchanged SQL
+001-101 and dependencies, new CLI/tests/guide/three continuity documents included,
+and independent reconstruction byte-verified from applied snapshot 6428.
+FOCUSED TESTS: SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6488.log
+NOT EXECUTED: go test ./..., SQLite integral, general race, prolonged E2E,
+real testing deployment, real EVM, browser/CAPTCHA, custodians/hardware.
+RECOMMENDATION: APPLY ONLY TO ISOLATED TESTING, NOT PRODUCTION.

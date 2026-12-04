@@ -1,0 +1,11 @@
+# SCAVIUM Faucet — Implementación 26 — PROMPT MAESTRO Corte6470
+
+**Última base APLICADA confirmada: 6428.** Anterior incremental generado: `6429–6462` **NO aplicado**. Actual generado: `6429–6470`, todavía **NO confirmado aplicado**. Próxima iteración **6471**, mantener ZIP diferencial acumulativo `6429–N` sobre 6428 hasta confirmación expresa del usuario.
+
+**Política OBLIGATORIA:** `docs/scavium-faucet/SCAVIUM_Faucet_Impl26_POLITICA_CIERRE_HITOS.md`. Priorizar cierre general de capacidades e integraciones por encima de hardening marginal, con seguridad crítica intacta. Prohibido liberar fences/markers, rebroadcast ambiguo, perder ACK o exponer claves para acelerar hitos. Migraciones SQL 001–101 y go.mod/go.sum intactos.
+
+**Implementación desde 6463:** PX5.2/5.1 Web EIP-3085 opcional para wallets sin la red, RPC público explícito de solo onboarding (nunca fallback al sender), API pública, proveedor EIP-1193 y preflight de despliegue. PX1 ensayo histórico ahora puede exigir prefijo exacto de migraciones 001–068 para evaluar 069–101 y conservar esa comprobación en bundle verificable. Go tests focales repetidos, Node wallet/claim, preflight Python, vet y builds PASS; ver `SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6470.log` y `phasex-impl26-px1-px52-operational-acceptance-6470.md`. No se ejecutó navegador ni SQLite del usuario; no declarar validaciones externas.
+
+**Siguientes prioridades desde 6471:** no ampliar marginalmente la misma funcionalidad si sólo resta aceptación externa. PX1 copia SQLite legada y restauración real; PX5.1 despliegue firewall/TLS/XFF y RPC público, PX5.2 wallet/CAPTCHA real y Flutter fuera de repositorio, PX5.3 custodios/hardware/promoción real, PX5.4 worker y EVM reales, PX6.1 consenso real. Si no hay datos externos, avanzar autónomamente con otro contrato funcional demostrable, evitando ciclos infinitos de tests marginales. PX5.5 general, race, SQLite integral, E2E largos diferidos por acuerdo.
+
+**Avance global histórico: 82% / 18% pendiente** (+0pp sin denominador ponderado auditado), PX5/X.5 sin porcentaje independiente, ningún hito general cerrado 100%. Actualizar auditoría estática append-only y tres documentos de continuidad, verificar CRC/SHA256, DIFF/manifiesto, SQL inmutable y reconstrucción del ZIP desde base 6428 en cada entrega. **Decisión: continuar acumulando, NO APLICAR**.

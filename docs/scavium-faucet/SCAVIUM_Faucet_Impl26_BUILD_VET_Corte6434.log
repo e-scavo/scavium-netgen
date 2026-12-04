@@ -1,0 +1,5 @@
+-- Go vet focused: CLI, frontend, HTTPAPI, captcha, app --
+go vet PASS
+-- Build faucet --
+-- Build recovery-inspect --
+both builds PASS

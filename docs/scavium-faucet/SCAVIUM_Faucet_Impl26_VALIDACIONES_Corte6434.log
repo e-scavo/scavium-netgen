@@ -1,0 +1,20 @@
+Corte6434 - PX5.4/PX5.2 focalizadas; no suite general, race ni E2E real
+UTC 2026-12-04 19:48:01
+-- Node browser contract --
+PX5.2 recaptcha v2 widget -> HTTP claim token -> reset/expiry PASS
+public claim retry: ambiguous result same key, accepted new key, changed identity new key PASS
+session idempotency 6403 PASS
+public wallet browser/API synthetic E2E: signed+manual+chain mismatch+account change+challenge mismatch PASS
+6368 EIP-6963 frontend multi-wallet claims, switch invalidation and manual fallback PASS
+wallet switch browser/API synthetic E2E: network switch and subsequent signed claim PASS
+wallet adapter: 9 behavioral checks PASS
+6366 EIP-6963 discovery provider selection and legacy fallback PASS
+network switch operational checks PASS
+-- Go CLI complete 2x --
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect	2.724s
+-- Go frontend/captcha complete 2x --
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	0.008s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/captcha	0.021s
+-- Go HTTP selected --
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	1.790s
+PASS focal regression

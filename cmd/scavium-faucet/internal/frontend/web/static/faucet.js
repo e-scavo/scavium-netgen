@@ -13,6 +13,9 @@
     tokenCatalogStatus: "loading",
     explorerURLSafe: false,
     chainID: null,
+    networkName: "",
+    nativeSymbol: "",
+    walletPublicRPCURL: "",
     wallet: null,
     walletDiscovery: null,
     walletProviderID: "",
@@ -177,6 +180,21 @@
           return;
         }
       }
+      // Iter6430: the backend already supports reCAPTCHA site verification.
+      // Supply the corresponding v2 checkbox widget, using the same single-use
+      // token and expiry/reset contract as hCaptcha and Turnstile.
+      if (state.captchaProvider === "recaptcha") {
+        await loadScriptOnce("recaptcha-api", "https://www.google.com/recaptcha/api.js?render=explicit");
+        if (window.grecaptcha && typeof window.grecaptcha.render === "function") {
+          state.captchaWidgetID = window.grecaptcha.render(widget, {
+            sitekey: state.captchaSiteKey,
+            callback: setCaptchaToken,
+            "expired-callback": resetCaptchaToken,
+            "error-callback": resetCaptchaToken,
+          });
+          return;
+        }
+      }
       if (state.captchaProvider === "hcaptcha") {
         await loadScriptOnce("hcaptcha-api", "https://js.hcaptcha.com/1/api.js?render=explicit");
         if (window.hcaptcha && typeof window.hcaptcha.render === "function") {
@@ -203,6 +221,9 @@
     }
     if (state.captchaProvider === "hcaptcha" && window.hcaptcha && state.captchaWidgetID != null) {
       window.hcaptcha.reset(state.captchaWidgetID);
+    }
+    if (state.captchaProvider === "recaptcha" && window.grecaptcha && state.captchaWidgetID != null) {
+      window.grecaptcha.reset(state.captchaWidgetID);
     }
   }
 
@@ -435,6 +456,9 @@
     var data = await readJSON(response);
 
     state.chainID = Number.isSafeInteger(data.chain_id) ? data.chain_id : null;
+    state.networkName = typeof data.network_name === "string" ? data.network_name : "";
+    state.nativeSymbol = typeof data.symbol === "string" ? data.symbol : "";
+    state.walletPublicRPCURL = typeof data.wallet_public_rpc_url === "string" ? data.wallet_public_rpc_url : "";
     state.explorerTxURL = data.explorer_tx_url || "";
     state.explorerURLSafe = validExplorerTemplate(state.explorerTxURL);
 
@@ -829,7 +853,9 @@
     }
     setBusy(btn, true, "Switching...");
     try {
-      await state.wallet.switchChain(BigInt(state.chainID));
+      await state.wallet.switchChain(BigInt(state.chainID), {
+        rpcURL: state.walletPublicRPCURL, chainName: state.networkName, symbol: state.nativeSymbol,
+      });
       await refreshWalletChainControl();
       setStatus(el("msg"), "Wallet network matches the faucet. You may sign the ownership challenge.", "success");
     } catch (_) {

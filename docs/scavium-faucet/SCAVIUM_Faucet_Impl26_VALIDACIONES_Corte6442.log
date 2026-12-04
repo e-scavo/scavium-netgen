@@ -1,0 +1,22 @@
+SCAVIUM Faucet Impl26 Corte6442 — Validación focal ejecutada el 2026-12-04
+Base confirmada aplicada por usuario: 6428. Entrega pendiente de aplicar 6429-6442.
+
+[6435] Adaptación CSP nginx reCAPTCHA v2: Python preflight focal PASS.
+[6436] Validación de CSP por proveedor hcaptcha/turnstile/recaptcha: Python PASS.
+[6437] Verificador Ed25519 de doble custodio con firmas reales generadas en memoria: go test -count=1 y -count=2 approver-rollover PASS.
+[6438] Inspección opt-in listeners ss + snapshots positivos/negativos: Python PASS.
+[6439] Conexiones CSP externas, cotejo exacto backend/nginx; regresión inicial RED detectó js.hcaptcha.com no presente en connect-src. Corregido en ambas CSP. Python PASS 10 tests; Go HTTPAPI seleccionado PASS.
+[6440] Revisión de procedimientos PX1/PX5.1/PX5.3 y continuidad documental.
+[6441] Regresión focal:
+  go test -count=2 ./cmd/scavium-faucet/maintenance/approver-rollover PASS
+  go test -count=1 -run 'UpgradeRehearsal|UpgradeBundle' ./cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal PASS
+  go test -count=1 -run 'SecurityHeaders|Captcha|CaptchaTrustedProxyPipeline6431' ./cmd/scavium-faucet/internal/httpapi PASS
+  python3 -m unittest -q scripts/test_scavium_faucet_deployment_preflight.py PASS (10 tests)
+  node scripts/impl26/test-public-captcha-recaptcha-6430.cjs PASS
+  go vet four target packages PASS tras corregir error del comando inicial (internal/frontend/web no tiene Go).
+  go build faucet, approver-rollover y sqlite-upgrade-rehearsal PASS.
+[6442] Integridad de entrega, auditoría append-only, manifiestos y reconstrucción del corte: ver INTEGRIDAD_Corte6442.log.
+
+NO ejecutado por acuerdo: go test ./..., SQLite integral concluyente, race general, E2E prolongados.
+NO observado: TLS/nginx/firewall, custodios/hardware, RPC/EVM real, SQLite del usuario, navegador y proveedores CAPTCHA reales, Flutter.
+Los PASS focales no permiten declarar cerrado un hito general sin su aceptación operativa externa.

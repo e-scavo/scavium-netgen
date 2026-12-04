@@ -1,0 +1,34 @@
+UTC 2026-12-04T20:08:22Z
+BASE APLICADA 6428 - FOCAL ONLY - Impl26 6443-6451
+
+CMD: go test -count=2 -timeout=90s ./cmd/scavium-faucet/maintenance/recovery-inspect
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect	3.453s
+PASS
+
+CMD: go test -count=2 -timeout=120s ./cmd/scavium-faucet/internal/httpapi -run TestPublicHTTPSProxyCaptchaClaimAndResume6443|TestClaimCaptchaTrustedProxyPipeline6431
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	1.028s
+PASS
+
+CMD: go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/captcha
+ok  	scavium-netgen/cmd/scavium-faucet/internal/captcha	0.016s
+PASS
+
+CMD: python3 scripts/test_scavium_faucet_deployment_preflight.py
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 0.008s
+
+OK
+PASS
+
+CMD: python3 scripts/impl26/test-nginx-proxy-live-6447.py
+PASS: real nginx -t, local TLS proxy, upstream headers, public CAPTCHA CSP replacement
+PASS
+
+CMD: node scripts/impl26/test-public-captcha-recaptcha-6430.cjs
+PX5.2 recaptcha v2 widget -> HTTP claim token -> reset/expiry PASS
+PASS
+
+CMD: go vet ./cmd/scavium-faucet/maintenance/recovery-inspect ./cmd/scavium-faucet/internal/httpapi ./cmd/scavium-faucet/internal/captcha
+PASS
+Long SQLite integral / go test ./... / race / real infra/EVM/browser/custodians NOT RUN.

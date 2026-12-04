@@ -1,0 +1,15 @@
+SCAVIUM Faucet Impl26 Corte6462 - entrega incremental verificada
+Base APLICADA confirmada: 6428 (ZIP snapshot scavium-netgen-phaseX.impl26.iter6144-6428(1).zip).
+Anterior generado: 6429-6457 (NO aplicado por usuario).
+Nuevo acumulativo: 6429-6462 (NO confirmado aplicado).
+Iteraciones internas reales: 6458-6462. Siguiente 6463.
+Archivos cambiados/nuevos respecto snapshot 6428 antes de metadatos: 73.
+Entradas de ZIP con DIFF, MANIFEST e INTEGRIDAD: 76.
+Archivos de snapshot final reconstruido: 6383.
+Checks: CRC ZIP base, anterior y nuevo; SHA256 de cada entrada de manifest;
+ausencia de eliminaciones; retencion inalterada de delta 6457 salvo
+main.go, operational_acceptance_6452_test.go y audit append-only;
+inmutabilidad de migraciones 001-101 y go.mod/go.sum; tres docs y politica;
+reconstruccion byte a byte de snapshot 6428 + diferencial 6429-6462.
+Focales y builds PASS (VALIDACIONES_Corte6462.log); suites generales, race,
+SQLite integral, E2E largos y pruebas reales RPC/Flutter/custodios diferidas.

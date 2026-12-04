@@ -1,9 +1,11 @@
 // recovery-inspect reports durable pending-broadcast evidence without modifying
-// the database, running migrations, contacting an RPC, or sending transactions.
+// the database, running migrations, or sending transactions. Optional RPC
+// observations use read-only methods and cannot clear a durable barrier.
 // A report is NEVER approval to remove a fence or rebroadcast a payment.
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +14,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"path/filepath"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
@@ -21,15 +24,20 @@ import (
 var ErrManualReview6410 = errors.New("manual signed-payout recovery review required; no re-broadcast authorized")
 
 type Report6410 struct {
-	Status           string                      `json:"status"`
-	MarkerPresent    bool                        `json:"marker_present"`
-	UnresolvedSigned int                         `json:"unresolved_signed"`
-	ClaimID          string                      `json:"claim_id,omitempty"`
-	TxHash           string                      `json:"tx_hash,omitempty"`
-	JournalVerified  bool                        `json:"journal_verified,omitempty"`
-	JournalChainID   int64                       `json:"journal_chain_id,omitempty"`
-	Message          string                      `json:"message"`
-	RPC              *RecoveryRPCObservation6417 `json:"rpc,omitempty"`
+	Status                string                      `json:"status"`
+	MarkerPresent         bool                        `json:"marker_present"`
+	UnresolvedSigned      int                         `json:"unresolved_signed"`
+	SendingReservations   int                         `json:"sending_reservations"`
+	SendingClassification string                      `json:"sending_classification,omitempty"`
+	SendingClaimID        string                      `json:"sending_claim_id,omitempty"`
+	SendingUpdatedAtUTC   string                      `json:"sending_updated_at_utc,omitempty"`
+	ClaimID               string                      `json:"claim_id,omitempty"`
+	TxHash                string                      `json:"tx_hash,omitempty"`
+	JournalVerified       bool                        `json:"journal_verified,omitempty"`
+	JournalChainID        int64                       `json:"journal_chain_id,omitempty"`
+	Message               string                      `json:"message"`
+	RPC                   *RecoveryRPCObservation6417 `json:"rpc,omitempty"`
+	Operator              OperatorDecision6429        `json:"operator"`
 }
 
 func inspect6410(ctx context.Context, filename string, expectedChainID int64) (Report6410, error) {
@@ -55,6 +63,30 @@ func inspect6410(ctx context.Context, filename string, expectedChainID int64) (R
 	if !marker {
 		if unresolved > 0 {
 			result.Status = "unresolved_signed"
+			// Iter6444: the marker may have been cleared while a single
+			// verified signed attempt remains. Inspect it without claiming
+			// the transaction was never broadcast.
+			result = inspectDetachedJournal6444(ctx, store, result, expectedChainID)
+			return result, ErrManualReview6410
+		}
+		// Iter6452: a missing RPC marker and an empty signed journal do not
+		// establish that no payout reservation is stranded. Consult the same
+		// read-only sending inventory as the live worker startup gate.
+		// This branch never clears, retries or creates a payment.
+		sending, inspectErr := store.InspectSendingRecoveryEvidence(ctx)
+		if inspectErr != nil {
+			return result, fmt.Errorf("inspect sending reservations: %w", inspectErr)
+		}
+		result.SendingReservations = len(sending)
+		if len(sending) != 0 {
+			result.SendingClassification = sending[0].Classification
+			// Iter6459: the invariant permits one active sending claim. Give
+			// the human operator its exact incident reference and timestamp,
+			// rather than requiring an ad-hoc write-capable SQLite query.
+			// No address, private key or signed transaction bytes are exposed.
+			result.SendingClaimID = sending[0].ClaimID
+			result.SendingUpdatedAtUTC = sending[0].UpdatedAt.UTC().Format(time.RFC3339Nano)
+			result.Status = "stranded_sending_without_journal"
 			return result, ErrManualReview6410
 		}
 		result.Status = "no_broadcast_marker"
@@ -98,6 +130,7 @@ func runWithRPC6417(ctx context.Context, args []string, output io.Writer, dial f
 	chainID := flags.Int64("chain-id", 0, "expected EVM chain ID")
 	rpcURL := flags.String("rpc-url", "", "optional read-only JSON-RPC endpoint to inspect the pending signed hash")
 	secondaryRPC := flags.String("corroborate-rpc-url", "", "optional distinct second read-only RPC for receipt corroboration")
+	reportFile := flags.String("report-file", "", "optional NEW 0600 JSON evidence file (never overwrites existing evidence)")
 	confirmations := flags.Uint64("min-confirmations", 12, "minimum canonical receipt confirmations for the diagnostic")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -127,7 +160,8 @@ func runWithRPC6417(ctx context.Context, args []string, output io.Writer, dial f
 		}
 	}
 	report, inspectErr := inspect6410(ctx, *database, *chainID)
-	if *rpcURL != "" && report.Status == "verified_pending_barrier" && errors.Is(inspectErr, ErrManualReview6410) {
+	if *rpcURL != "" && (report.Status == "verified_pending_barrier" ||
+		report.Status == "unresolved_signed" && report.JournalVerified) && errors.Is(inspectErr, ErrManualReview6410) {
 		// The signed marker remains pending regardless of what the RPC reports.
 		rpc, err := dial(ctx, *rpcURL)
 		if err != nil {
@@ -146,16 +180,64 @@ func runWithRPC6417(ctx context.Context, args []string, output io.Writer, dial f
 						return report, errors.Join(ErrManualReview6410, fmt.Errorf("corroborating RPC unavailable: %v", dialErr))
 					}
 					defer second.Close()
+					if report.Status == "unresolved_signed" {
+						return corroborateDetachedJournalRPC6445(ctx, *database, report, rpc, second, *confirmations)
+					}
 					return corroborateRecoveryRPC6419(ctx, *database, report, rpc, second, *confirmations)
+				}
+				if report.Status == "unresolved_signed" {
+					return observeDetachedJournalRPC6444(ctx, *database, report, rpc, *confirmations)
 				}
 				return observeRecoveryRPC6417(ctx, *database, report, rpc, *confirmations)
 			}()
 		}
 	}
-	if encodeErr := json.NewEncoder(output).Encode(report); encodeErr != nil {
+	report.Operator = classifyOperatorDecision6429(report)
+	// Iter6453: materialize the exact read-only decision for human incident
+	// handoff, even when the expected exit status is manual review. Neither
+	// this evidence file nor the JSON report authorizes any state transition.
+	payload, encodeErr := json.Marshal(report)
+	if encodeErr != nil {
 		return encodeErr
 	}
+	payload = append(payload, '\n')
+	if *reportFile != "" {
+		if err := writeRecoveryReport6453(*reportFile, payload); err != nil {
+			return fmt.Errorf("persist operator evidence: %w", err)
+		}
+	}
+	if _, err := output.Write(payload); err != nil {
+		return err
+	}
 	return inspectErr
+}
+
+// writeRecoveryReport6453 creates an immutable-by-convention incident record.
+// Exclusive creation prevents accidentally replacing evidence from another
+// recovery run. It does NOT write to SQLite or perform any RPC operations.
+func writeRecoveryReport6453(path string, payload []byte) error {
+	if path == "" {
+		return errors.New("report filename required")
+	}
+	if filepath.Clean(path) == "." {
+		return errors.New("report filename must be a regular file")
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	_, writeErr := io.Copy(f, bytes.NewReader(payload))
+	if writeErr == nil {
+		writeErr = f.Sync()
+	}
+	closeErr := f.Close()
+	if writeErr != nil || closeErr != nil {
+		// A failed write is not valid durable evidence; do not leave a
+		// truncated report that could be mistaken for an incident record.
+		_ = os.Remove(path)
+		return errors.Join(writeErr, closeErr)
+	}
+	return nil
 }
 
 func main() {

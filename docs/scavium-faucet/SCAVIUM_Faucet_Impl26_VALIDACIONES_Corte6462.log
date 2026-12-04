@@ -1,0 +1,16 @@
+SCAVIUM Faucet Impl26 Corte6462 - validaciones focalizadas ejecutadas
+go version go1.23.2 linux/amd64
+[GO] recovery-inspect completo (2x)
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect	5.165s
+[GO] app worker 6454/6460 y startup 477 (2x)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	1.119s
+[GO] approver-rollover completo
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/approver-rollover	0.006s
+[GO] HTTPAPI contratos clave/captcha/proxy
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.586s
+[GO] PX1 rehearsal existente
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal	0.880s
+[VET] tres paquetes focales
+[BUILD] faucet, recovery-inspect, approver-rollover
+TODO PASS
+NO ejecutados: go test ./..., SQLite integral, race general, E2E prolongados, EVM real, Flutter, navegador real, infraestructura/custodios reales.

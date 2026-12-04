@@ -1,0 +1,19 @@
+Corte6478 - focal validations, executed in container with go1.23.2; no integral suites
+UTC 2026-12-04T20:46:41Z
+1. Python deployment/cutover tests
+----------------------------------------------------------------------
+Ran 20 tests in 0.024s
+
+OK
+2. Go PX1 inspection plus migration/restore focal cases, count=2
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal	1.440s
+3. Go PX5.3 dual custodian and inspector focal
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/approver-rollover	0.013s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect	1.348s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	0.456s
+4. Node wallet/CAPTCHA focal
+PX5.2 unknown chain optional wallet registration: PASS
+PX5.2 new wallet on unregistered EVM network -> add -> sign -> claim: PASS
+5. Go vet packages
+6. Go builds (discard binaries)
+ALL FOCAL CHECKS PASS

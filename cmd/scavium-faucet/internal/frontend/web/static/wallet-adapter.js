@@ -48,12 +48,39 @@
         update(accounts[0]);
         return current;
       },
-      switchChain: async function (expected) {
+      switchChain: async function (expected, optionsForChain) {
         requireProvider();
         if (!current) throw Error('connect a wallet account before switching chain');
         if (typeof expected !== 'bigint' || expected <= 0n) throw Error('invalid expected chain ID');
         var account = current;
-        await provider.request({method:'wallet_switchEthereumChain', params:[{chainId:'0x'+expected.toString(16)}]});
+        var chainHex = '0x'+expected.toString(16);
+        try {
+          await provider.request({method:'wallet_switchEthereumChain', params:[{chainId:chainHex}]});
+        } catch (error) {
+          // Iter6463: add the chain ONLY after the provider reports "unknown
+          // chain" (EIP-1193 4902) and the operator explicitly published a
+          // browser-safe RPC. Never copy the sender RPC from server config.
+          var unknown = error && (error.code === 4902 ||
+            (error.data && error.data.originalError && error.data.originalError.code === 4902));
+          if (!unknown || !optionsForChain || !optionsForChain.rpcURL) throw error;
+          var details = optionsForChain;
+          var rpc;
+          try { rpc = new URL(details.rpcURL); } catch (_) { throw Error('invalid public wallet RPC URL'); }
+          if (rpc.protocol !== 'https:' || !rpc.hostname || rpc.username || rpc.password || rpc.search || rpc.hash ||
+              typeof details.chainName !== 'string' || !details.chainName.trim() ||
+              typeof details.symbol !== 'string' || !/^[A-Za-z0-9]{2,12}$/.test(details.symbol)) {
+            throw Error('invalid public wallet chain metadata');
+          }
+          if (disposed || !current || current.toLowerCase() !== account.toLowerCase()) throw Error('wallet account changed during network setup');
+          await provider.request({method:'wallet_addEthereumChain',params:[{
+            chainId:chainHex, chainName:details.chainName,
+            nativeCurrency:{name:details.symbol, symbol:details.symbol, decimals:18},
+            rpcUrls:[rpc.href],
+          }]});
+          if (disposed || !current || current.toLowerCase() !== account.toLowerCase()) throw Error('wallet account changed during network setup');
+          // Adding need not select the newly added chain; verify afterwards.
+          await provider.request({method:'wallet_switchEthereumChain',params:[{chainId:chainHex}]});
+        }
         if (disposed || !current || current.toLowerCase() !== account.toLowerCase()) throw Error('wallet account changed during network switch');
         var observed = await provider.request({method:'eth_chainId'});
         if (typeof observed !== 'string' || !/^0x[0-9a-fA-F]+$/.test(observed) || BigInt(observed) !== expected) {

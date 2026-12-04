@@ -1,0 +1,11 @@
+SCAVIUM Faucet Impl26 Corte6434 - auditoria preliminar de integridad
+
+Fuente inspeccionada: ZIP snapshot completo 6144-6428 (6.391 entradas, CRC unzip -t PASS).
+Ultima base aplicada expresamente confirmada en documentos: 6143. Aplicacion 6428 NO confirmada en este chat.
+Iteraciones funcionales 6429-6433: operator recovery, Web reCAPTCHA v2, proof-IP/captcha HTTP y rechazo de HTTP provider no-2xx; 6432 runbooks.
+Pruebas: 9 Node PASS, CLI completo Go x2 PASS, frontend/captcha Go completo x2 PASS, HTTPAPI seleccionados x2 PASS; go vet x5 y builds faucet/CLI PASS.
+SQL 001-101 no modificadas. Auditoria previa append-only sin reescritura. Suites SQLite integral, general Go, race general y E2E largos deliberadamente NO ejecutadas.
+Sin validacion RPC EVM real, SQLite real del usuario, Flutter o infraestructura desplegada.
+
+Los hashes de los paquetes y verificaciones mecanicas finales se registran en archivos de verificacion externos al ZIP para evitar referencias circulares.
+Reconstruccion exacta desde ZIP 6143 NO verificable en esta sesion: no se adjunto esa base. Se comprueba superposicion 6429-6434 sobre snapshot 6428 y todos los hashes de files modificados.

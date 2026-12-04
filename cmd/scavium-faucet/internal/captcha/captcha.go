@@ -81,6 +81,11 @@ func (v *HTTPVerifier) Verify(ctx context.Context, token string, remoteIP string
 		return domain.CaptchaDecision{}, fmt.Errorf("captcha: http: %w", err)
 	}
 	defer resp.Body.Close()
+	// Iter6433: a provider HTTP error can never be accepted as a positive
+	// verification, even if a gateway returns syntactically valid success JSON.
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return domain.CaptchaDecision{}, fmt.Errorf("captcha: verification endpoint returned HTTP %d", resp.StatusCode)
+	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 	if err != nil {

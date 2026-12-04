@@ -3,7 +3,7 @@ package httpapi
 import "net/http"
 
 const (
-	securityContentSecurityPolicy = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src https://hcaptcha.com https://*.hcaptcha.com https://challenges.cloudflare.com; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://js.hcaptcha.com https://challenges.cloudflare.com"
+	securityContentSecurityPolicy = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://js.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net; frame-src https://hcaptcha.com https://*.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://js.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net"
 	securityPermissionsPolicy     = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
 )
 

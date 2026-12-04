@@ -1,0 +1,30 @@
+SCAVIUM Faucet Impl26 Corte6470 - focused executed checks (base applied 6428)
+UTC 2026-12-04 20:30:47
+go version go1.23.2 linux/amd64
+[GO] public wallet config and HTTPAPI, service; 2 repetitions
+ok  	scavium-netgen/cmd/scavium-faucet/internal/config	0.006s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.020s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.025s
+[GO] PX1 exact prefix and previous rehearsal; 2 repetitions
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal	0.827s
+[GO] PX5.4 6458/6460 targeted regressions
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect	0.194s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	0.273s
+[GO] PX5.3 dual custodian
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/approver-rollover	0.009s
+[JS] browser/wallet and known existing flows
+network switch operational checks PASS
+PX5.2 unknown chain optional wallet registration: PASS
+wallet switch browser/API synthetic E2E: network switch and subsequent signed claim PASS
+PX5.2 new wallet on unregistered EVM network -> add -> sign -> claim: PASS
+public wallet browser/API synthetic E2E: signed+manual+chain mismatch+account change+challenge mismatch PASS
+PX5.2 recaptcha v2 widget -> HTTP claim token -> reset/expiry PASS
+claim resume 6407 PASS
+[PY] deployment preflight (includes public wallet RPC)
+----------------------------------------------------------------------
+Ran 11 tests in 0.011s
+
+OK
+[VET] changed Go packages and recovery
+[BUILD] faucet and the two operator CLIs
+FOCUSED PASS; NOT RUN: general go test ./..., race, SQLite integral, real browser/Flutter/wallet/RPC and prolonged E2E

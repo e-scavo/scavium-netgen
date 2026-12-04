@@ -1,0 +1,14 @@
+SCAVIUM Faucet Impl26 Corte6478 - integrity report
+Last APPLIED: 6428; previously generated: 6429-6470 NOT APPLIED;
+new cumulative: 6429-6478 (not confirmed applied). Next code: 6479.
+Cycles: 6471-6478; public wallet RPC identity preflight, approver deployment
+phase/pin, SQLite read-only historical inventory, regressions and package integrity.
+Previous differential retained unchanged except deployment-preflight.py,
+sqlite-upgrade-rehearsal/main.go and append-only static audit; source pycache
+restored byte-for-byte to the previous cumulative package.
+CRC of base/current ZIP, manifest SHA256 for all its entries, deps and SQL
+001-101 immutable, three continuity docs and policy, no deleted files, and
+independent reconstruction of 6428 + 6429-6478 all byte-verified.
+Focused tests/vet/build: SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6478.log.
+NOT EXECUTED: go test ./..., SQLite integral, general race, prolonged E2E,
+real EVM, real browser/Flutter/CAPTCHA, deployed network or custodians.
