@@ -1,0 +1,352 @@
+
+===== red6307.log =====
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero
+    abuse_maintenance_row_ids_iter6307_test.go:32: preflight certified unreachable ID 0
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative
+    abuse_maintenance_row_ids_iter6307_test.go:32: preflight certified unreachable ID -9
+--- FAIL: TestMaintenance6307RejectsNonPositiveHistoricalIDs (0.38s)
+    --- FAIL: TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero (0.13s)
+    --- FAIL: TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative (0.25s)
+=== RUN   TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater
+--- PASS: TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater (0.12s)
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob
+    ack_inspection_claim_storage_iter6310_test.go:43: tampered request accepted: true <nil>
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob
+    ack_inspection_claim_storage_iter6310_test.go:43: tampered request accepted: true <nil>
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/amount_integer
+    ack_inspection_claim_storage_iter6310_test.go:43: tampered request accepted: true <nil>
+--- FAIL: TestAck6310RejectsRequestIdentityPhysicalDrift (0.32s)
+    --- FAIL: TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob (0.10s)
+    --- FAIL: TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob (0.12s)
+    --- FAIL: TestAck6310RejectsRequestIdentityPhysicalDrift/amount_integer (0.09s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.836s
+FAIL
+
+===== green6308.log =====
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative
+--- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs (0.25s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero (0.13s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative (0.11s)
+=== RUN   TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater
+--- PASS: TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater (0.11s)
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/amount_integer
+    ack_inspection_claim_storage_iter6310_test.go:43: tampered request accepted: true <nil>
+--- FAIL: TestAck6310RejectsRequestIdentityPhysicalDrift (0.32s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob (0.10s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob (0.11s)
+    --- FAIL: TestAck6310RejectsRequestIdentityPhysicalDrift/amount_integer (0.11s)
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative
+--- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs (0.20s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero (0.10s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative (0.11s)
+=== RUN   TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater
+--- PASS: TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater (0.10s)
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/amount_integer
+    ack_inspection_claim_storage_iter6310_test.go:43: tampered request accepted: true <nil>
+--- FAIL: TestAck6310RejectsRequestIdentityPhysicalDrift (0.33s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob (0.11s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob (0.10s)
+    --- FAIL: TestAck6310RejectsRequestIdentityPhysicalDrift/amount_integer (0.12s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.361s
+FAIL
+
+===== green6311.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.280s
+
+===== red6312b.log =====
+=== RUN   TestMaintenance6312DirectPagingRejectsUnreachableRows
+    abuse_maintenance_direct_page_iter6312_test.go:25: direct preview certified incomplete IDs: {NextID:1 Scanned:1 WouldUpdate:1 AlreadyCanonical:0 Invalid:0 Complete:true}
+    abuse_maintenance_direct_page_iter6312_test.go:28: direct backfill skipped nonpositive IDs: {NextID:1 Scanned:1 Updated:1 Complete:true}
+    abuse_maintenance_direct_page_iter6312_test.go:35: backfill wrote despite precheck failure: 2001:db8::55
+--- FAIL: TestMaintenance6312DirectPagingRejectsUnreachableRows (0.25s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.254s
+FAIL
+
+===== green6313.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.492s
+
+===== red6314.log =====
+=== RUN   TestMaintenance6314DirectPagingRejectsInvertedHighWater
+    abuse_maintenance_cursor_bounds_iter6314_test.go:19: preview certified inverted range {NextID:9 Scanned:0 WouldUpdate:0 AlreadyCanonical:0 Invalid:0 Complete:true}
+    abuse_maintenance_cursor_bounds_iter6314_test.go:22: backfill certified inverted range {NextID:9 Scanned:0 Updated:0 Complete:true}
+--- FAIL: TestMaintenance6314DirectPagingRejectsInvertedHighWater (0.23s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.232s
+FAIL
+
+===== green6315.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.631s
+
+===== store_regression_real.log =====
+=== RUN   TestAbuse6164LegacyIPBackfillBoundedAndResumable
+--- PASS: TestAbuse6164LegacyIPBackfillBoundedAndResumable (0.12s)
+=== RUN   TestMaintenance6314DirectPagingRejectsInvertedHighWater
+--- PASS: TestMaintenance6314DirectPagingRejectsInvertedHighWater (0.13s)
+=== RUN   TestMaintenance6312DirectPagingRejectsUnreachableRows
+--- PASS: TestMaintenance6312DirectPagingRejectsUnreachableRows (0.09s)
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative
+--- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs (0.19s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero (0.10s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative (0.10s)
+=== RUN   TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater
+--- PASS: TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater (0.10s)
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift/removed
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift/zero
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift/negative
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift/text
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift/blob
+--- PASS: TestMaintenance6298RejectsSequenceCounterDrift (0.61s)
+    --- PASS: TestMaintenance6298RejectsSequenceCounterDrift/removed (0.11s)
+    --- PASS: TestMaintenance6298RejectsSequenceCounterDrift/zero (0.10s)
+    --- PASS: TestMaintenance6298RejectsSequenceCounterDrift/negative (0.16s)
+    --- PASS: TestMaintenance6298RejectsSequenceCounterDrift/text (0.11s)
+    --- PASS: TestMaintenance6298RejectsSequenceCounterDrift/blob (0.13s)
+=== RUN   TestMaintenance6298AcceptsLegitimateDeletedRowHighWater
+--- PASS: TestMaintenance6298AcceptsLegitimateDeletedRowHighWater (0.10s)
+=== RUN   TestMaintenance6300RejectsAmbiguousSequenceName
+=== RUN   TestMaintenance6300RejectsAmbiguousSequenceName/ABUSE_SIGNALS
+=== RUN   TestMaintenance6300RejectsAmbiguousSequenceName/Abuse_Signals
+--- PASS: TestMaintenance6300RejectsAmbiguousSequenceName (0.21s)
+    --- PASS: TestMaintenance6300RejectsAmbiguousSequenceName/ABUSE_SIGNALS (0.10s)
+    --- PASS: TestMaintenance6300RejectsAmbiguousSequenceName/Abuse_Signals (0.10s)
+=== RUN   TestMaintenance6300RejectsDuplicateSequenceRows
+--- PASS: TestMaintenance6300RejectsDuplicateSequenceRows (0.09s)
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/created_blob
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/updated_blob
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/malformed_created
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/malformed_updated
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/inverted
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/future_created
+--- PASS: TestAck6287ClaimChronologyPhysicalDrift (0.57s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/created_blob (0.09s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/updated_blob (0.09s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/malformed_created (0.09s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/malformed_updated (0.10s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/inverted (0.10s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/future_created (0.10s)
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob
+--- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift (0.20s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob (0.11s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob (0.09s)
+=== RUN   TestAck6296PendingRejectsForeignRPCHashOwnership
+=== RUN   TestAck6296PendingRejectsForeignRPCHashOwnership/text
+=== RUN   TestAck6296PendingRejectsForeignRPCHashOwnership/blob
+--- PASS: TestAck6296PendingRejectsForeignRPCHashOwnership (0.11s)
+    --- PASS: TestAck6296PendingRejectsForeignRPCHashOwnership/text (0.00s)
+    --- PASS: TestAck6296PendingRejectsForeignRPCHashOwnership/blob (0.00s)
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/sender
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/recipient
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/value
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/negative_block
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/negative_gas
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/blob_from
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/blob_value
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/blob_block
+--- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift (1.02s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/sender (0.10s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/recipient (0.11s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/value (0.12s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/negative_block (0.12s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/negative_gas (0.26s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/blob_from (0.11s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/blob_value (0.10s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/blob_block (0.10s)
+=== RUN   TestAck6261InspectionRetainsLegacyOptionalMetadata
+--- PASS: TestAck6261InspectionRetainsLegacyOptionalMetadata (0.11s)
+=== RUN   TestAbuse6164LegacyIPBackfillBoundedAndResumable
+--- PASS: TestAbuse6164LegacyIPBackfillBoundedAndResumable (0.14s)
+=== RUN   TestMaintenance6314DirectPagingRejectsInvertedHighWater
+--- PASS: TestMaintenance6314DirectPagingRejectsInvertedHighWater (0.10s)
+=== RUN   TestMaintenance6312DirectPagingRejectsUnreachableRows
+--- PASS: TestMaintenance6312DirectPagingRejectsUnreachableRows (0.10s)
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative
+--- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs (0.19s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero (0.10s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative (0.09s)
+=== RUN   TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater
+--- PASS: TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater (0.10s)
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift/removed
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift/zero
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift/negative
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift/text
+=== RUN   TestMaintenance6298RejectsSequenceCounterDrift/blob
+--- PASS: TestMaintenance6298RejectsSequenceCounterDrift (0.52s)
+    --- PASS: TestMaintenance6298RejectsSequenceCounterDrift/removed (0.11s)
+    --- PASS: TestMaintenance6298RejectsSequenceCounterDrift/zero (0.10s)
+    --- PASS: TestMaintenance6298RejectsSequenceCounterDrift/negative (0.09s)
+    --- PASS: TestMaintenance6298RejectsSequenceCounterDrift/text (0.10s)
+    --- PASS: TestMaintenance6298RejectsSequenceCounterDrift/blob (0.11s)
+=== RUN   TestMaintenance6298AcceptsLegitimateDeletedRowHighWater
+--- PASS: TestMaintenance6298AcceptsLegitimateDeletedRowHighWater (0.10s)
+=== RUN   TestMaintenance6300RejectsAmbiguousSequenceName
+=== RUN   TestMaintenance6300RejectsAmbiguousSequenceName/ABUSE_SIGNALS
+=== RUN   TestMaintenance6300RejectsAmbiguousSequenceName/Abuse_Signals
+--- PASS: TestMaintenance6300RejectsAmbiguousSequenceName (0.28s)
+    --- PASS: TestMaintenance6300RejectsAmbiguousSequenceName/ABUSE_SIGNALS (0.10s)
+    --- PASS: TestMaintenance6300RejectsAmbiguousSequenceName/Abuse_Signals (0.18s)
+=== RUN   TestMaintenance6300RejectsDuplicateSequenceRows
+--- PASS: TestMaintenance6300RejectsDuplicateSequenceRows (0.10s)
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/created_blob
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/updated_blob
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/malformed_created
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/malformed_updated
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/inverted
+=== RUN   TestAck6287ClaimChronologyPhysicalDrift/future_created
+--- PASS: TestAck6287ClaimChronologyPhysicalDrift (0.67s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/created_blob (0.10s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/updated_blob (0.10s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/malformed_created (0.12s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/malformed_updated (0.12s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/inverted (0.11s)
+    --- PASS: TestAck6287ClaimChronologyPhysicalDrift/future_created (0.11s)
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob
+--- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift (0.26s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob (0.15s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob (0.11s)
+=== RUN   TestAck6296PendingRejectsForeignRPCHashOwnership
+=== RUN   TestAck6296PendingRejectsForeignRPCHashOwnership/text
+=== RUN   TestAck6296PendingRejectsForeignRPCHashOwnership/blob
+--- PASS: TestAck6296PendingRejectsForeignRPCHashOwnership (0.11s)
+    --- PASS: TestAck6296PendingRejectsForeignRPCHashOwnership/text (0.00s)
+    --- PASS: TestAck6296PendingRejectsForeignRPCHashOwnership/blob (0.00s)
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/sender
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/recipient
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/value
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/negative_block
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/negative_gas
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/blob_from
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/blob_value
+=== RUN   TestAck6261InspectionRejectsTransactionMetadataDrift/blob_block
+--- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift (0.99s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/sender (0.11s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/recipient (0.13s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/value (0.14s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/negative_block (0.10s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/negative_gas (0.09s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/blob_from (0.11s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/blob_value (0.10s)
+    --- PASS: TestAck6261InspectionRejectsTransactionMetadataDrift/blob_block (0.20s)
+=== RUN   TestAck6261InspectionRetainsLegacyOptionalMetadata
+--- PASS: TestAck6261InspectionRetainsLegacyOptionalMetadata (0.10s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	7.533s
+
+===== cli_integration.log =====
+=== RUN   TestMaintenance6217ApplyBoundedByPreviewHighWater
+--- PASS: TestMaintenance6217ApplyBoundedByPreviewHighWater (0.24s)
+=== RUN   TestMaintenance6232ReadOnlyPostcheckRejectsResidualAliasesAndUnfinishedScan
+--- PASS: TestMaintenance6232ReadOnlyPostcheckRejectsResidualAliasesAndUnfinishedScan (0.25s)
+=== RUN   TestMaintenance6303CLIRejectsBrokenSequenceWithoutMutation
+--- PASS: TestMaintenance6303CLIRejectsBrokenSequenceWithoutMutation (0.10s)
+=== RUN   TestMaintenance6316CLIRejectsUnreachableIDsWithoutMutation
+--- PASS: TestMaintenance6316CLIRejectsUnreachableIDsWithoutMutation (0.09s)
+=== RUN   TestMaintenance6217ApplyBoundedByPreviewHighWater
+--- PASS: TestMaintenance6217ApplyBoundedByPreviewHighWater (0.24s)
+=== RUN   TestMaintenance6232ReadOnlyPostcheckRejectsResidualAliasesAndUnfinishedScan
+--- PASS: TestMaintenance6232ReadOnlyPostcheckRejectsResidualAliasesAndUnfinishedScan (0.21s)
+=== RUN   TestMaintenance6303CLIRejectsBrokenSequenceWithoutMutation
+--- PASS: TestMaintenance6303CLIRejectsBrokenSequenceWithoutMutation (0.10s)
+=== RUN   TestMaintenance6316CLIRejectsUnreachableIDsWithoutMutation
+--- PASS: TestMaintenance6316CLIRejectsUnreachableIDsWithoutMutation (0.10s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	1.344s
+
+===== ack_recovery_regression.log =====
+=== RUN   TestMaintenance6314DirectPagingRejectsInvertedHighWater
+--- PASS: TestMaintenance6314DirectPagingRejectsInvertedHighWater (0.09s)
+=== RUN   TestMaintenance6312DirectPagingRejectsUnreachableRows
+--- PASS: TestMaintenance6312DirectPagingRejectsUnreachableRows (0.10s)
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative
+--- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs (0.20s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero (0.11s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative (0.09s)
+=== RUN   TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater
+--- PASS: TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater (0.09s)
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob
+--- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift (0.31s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob (0.20s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob (0.11s)
+=== RUN   TestAck3856ReadbackRespectsGlobalRPCFence
+--- PASS: TestAck3856ReadbackRespectsGlobalRPCFence (0.10s)
+=== RUN   TestAck2269SIGKILLSuccessorLeaseBlocksAck
+--- PASS: TestAck2269SIGKILLSuccessorLeaseBlocksAck (0.09s)
+=== RUN   TestAck2270SIGKILLStaleReleaseCannotUnblockAck
+--- PASS: TestAck2270SIGKILLStaleReleaseCannotUnblockAck (0.04s)
+=== RUN   TestAck2271SIGKILLDuplicateAckCannotDuplicatePayout
+--- PASS: TestAck2271SIGKILLDuplicateAckCannotDuplicatePayout (0.03s)
+=== RUN   TestWorker3850LostAckRestartContinuesWithoutDuplicate
+2026/12/04 14:48:09 ERROR worker: ack claim claim_id=first3850 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+2026/12/04 14:48:09 ERROR worker: stopping after batch error error="persist acknowledgement for claim first3850: ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+2026/12/04 14:48:09 ERROR worker: stopping after batch error error="inspect payout reconciliation fence: context canceled"
+--- PASS: TestWorker3850LostAckRestartContinuesWithoutDuplicate (0.21s)
+=== RUN   TestMaintenance6314DirectPagingRejectsInvertedHighWater
+--- PASS: TestMaintenance6314DirectPagingRejectsInvertedHighWater (0.10s)
+=== RUN   TestMaintenance6312DirectPagingRejectsUnreachableRows
+--- PASS: TestMaintenance6312DirectPagingRejectsUnreachableRows (0.11s)
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero
+=== RUN   TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative
+--- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs (0.19s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/zero (0.10s)
+    --- PASS: TestMaintenance6307RejectsNonPositiveHistoricalIDs/negative (0.10s)
+=== RUN   TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater
+--- PASS: TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater (0.10s)
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob
+=== RUN   TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob
+--- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift (0.20s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/address_blob (0.10s)
+    --- PASS: TestAck6310RejectsRequestIdentityPhysicalDrift/amount_blob (0.10s)
+=== RUN   TestAck3856ReadbackRespectsGlobalRPCFence
+--- PASS: TestAck3856ReadbackRespectsGlobalRPCFence (0.09s)
+=== RUN   TestAck2269SIGKILLSuccessorLeaseBlocksAck
+--- PASS: TestAck2269SIGKILLSuccessorLeaseBlocksAck (0.04s)
+=== RUN   TestAck2270SIGKILLStaleReleaseCannotUnblockAck
+--- PASS: TestAck2270SIGKILLStaleReleaseCannotUnblockAck (0.03s)
+=== RUN   TestAck2271SIGKILLDuplicateAckCannotDuplicatePayout
+--- PASS: TestAck2271SIGKILLDuplicateAckCannotDuplicatePayout (0.03s)
+=== RUN   TestWorker3850LostAckRestartContinuesWithoutDuplicate
+2026/12/04 14:48:10 ERROR worker: ack claim claim_id=first3850 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+2026/12/04 14:48:10 ERROR worker: stopping after batch error error="persist acknowledgement for claim first3850: ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost response after SQLite commit"
+2026/12/04 14:48:10 ERROR worker: stopping after batch error error="inspect payout reconciliation fence: context canceled"
+--- PASS: TestWorker3850LostAckRestartContinuesWithoutDuplicate (0.13s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.406s
+
+===== VET AND BUILDS =====
+go vet four packages exit 0
+go build faucet exit 0
+go build CLI exit 0

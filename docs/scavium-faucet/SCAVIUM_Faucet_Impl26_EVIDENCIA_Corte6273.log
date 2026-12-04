@@ -1,0 +1,138 @@
+Impl26 Corte6273: logs focales de ejecucion reales. Logs vet/build vacios = salida estandar vacia con exit=0 observado en consola.
+
+===== impl26-6261-red-offline.log =====
+--- FAIL: TestAck6261InspectionRejectsTransactionMetadataDrift (0.93s)
+    --- FAIL: TestAck6261InspectionRejectsTransactionMetadataDrift/sender (0.11s)
+        ack_inspection_tx_lineage_iter6261_test.go:34: modified transaction sender accepted: ok=true err=<nil>
+    --- FAIL: TestAck6261InspectionRejectsTransactionMetadataDrift/recipient (0.17s)
+        ack_inspection_tx_lineage_iter6261_test.go:34: modified transaction recipient accepted: ok=true err=<nil>
+    --- FAIL: TestAck6261InspectionRejectsTransactionMetadataDrift/value (0.11s)
+        ack_inspection_tx_lineage_iter6261_test.go:34: modified transaction value accepted: ok=true err=<nil>
+    --- FAIL: TestAck6261InspectionRejectsTransactionMetadataDrift/negative_block (0.11s)
+        ack_inspection_tx_lineage_iter6261_test.go:34: modified transaction negative_block accepted: ok=true err=<nil>
+    --- FAIL: TestAck6261InspectionRejectsTransactionMetadataDrift/negative_gas (0.10s)
+        ack_inspection_tx_lineage_iter6261_test.go:34: modified transaction negative_gas accepted: ok=true err=<nil>
+    --- FAIL: TestAck6261InspectionRejectsTransactionMetadataDrift/blob_from (0.12s)
+        ack_inspection_tx_lineage_iter6261_test.go:34: modified transaction blob_from accepted: ok=true err=<nil>
+    --- FAIL: TestAck6261InspectionRejectsTransactionMetadataDrift/blob_value (0.10s)
+        ack_inspection_tx_lineage_iter6261_test.go:34: modified transaction blob_value accepted: ok=true err=<nil>
+    --- FAIL: TestAck6261InspectionRejectsTransactionMetadataDrift/blob_block (0.10s)
+        ack_inspection_tx_lineage_iter6261_test.go:34: modified transaction blob_block accepted: ok=true err=<nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.029s
+FAIL
+
+
+===== impl26-6262-green.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.782s
+
+
+===== impl26-6263-red.log =====
+--- FAIL: TestAck6263InspectionRejectsVersionedReservationDrift (0.65s)
+    --- FAIL: TestAck6263InspectionRejectsVersionedReservationDrift/amount (0.10s)
+        ack_inspection_reservation_iter6263_test.go:70: versioned amount drift accepted: true <nil>
+    --- FAIL: TestAck6263InspectionRejectsVersionedReservationDrift/recipient (0.22s)
+        ack_inspection_reservation_iter6263_test.go:70: versioned recipient drift accepted: true <nil>
+    --- FAIL: TestAck6263InspectionRejectsVersionedReservationDrift/type (0.11s)
+        ack_inspection_reservation_iter6263_test.go:70: versioned type drift accepted: true <nil>
+    --- FAIL: TestAck6263InspectionRejectsVersionedReservationDrift/contract (0.11s)
+        ack_inspection_reservation_iter6263_test.go:70: versioned contract drift accepted: true <nil>
+    --- FAIL: TestAck6263InspectionRejectsVersionedReservationDrift/version (0.11s)
+        ack_inspection_reservation_iter6263_test.go:67: setup mutation: constraint failed: CHECK constraint failed: signed_payout_reservation_version IN (0, 1) (275)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.651s
+FAIL
+
+
+===== impl26-6264-green.log =====
+--- FAIL: TestAck6263InspectionRejectsVersionedReservationDrift (0.44s)
+    --- FAIL: TestAck6263InspectionRejectsVersionedReservationDrift/contract (0.13s)
+        ack_inspection_reservation_iter6263_test.go:69: versioned contract drift accepted: true <nil>
+--- FAIL: TestAck6263InspectionRejectsVersionedReservationDrift (0.43s)
+    --- FAIL: TestAck6263InspectionRejectsVersionedReservationDrift/contract (0.10s)
+        ack_inspection_reservation_iter6263_test.go:69: versioned contract drift accepted: true <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.879s
+FAIL
+
+
+===== impl26-6264-green2.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.651s
+
+
+===== impl26-6265-red.log =====
+--- FAIL: TestAck6265InspectionRejectsTransactionChronologyDrift (0.64s)
+    --- FAIL: TestAck6265InspectionRejectsTransactionChronologyDrift/created_blob (0.11s)
+        ack_inspection_tx_chronology_iter6265_test.go:44: drift created_blob accepted: true <nil>
+    --- FAIL: TestAck6265InspectionRejectsTransactionChronologyDrift/updated_blob (0.09s)
+        ack_inspection_tx_chronology_iter6265_test.go:44: drift updated_blob accepted: true <nil>
+    --- FAIL: TestAck6265InspectionRejectsTransactionChronologyDrift/bad_created (0.10s)
+        ack_inspection_tx_chronology_iter6265_test.go:44: drift bad_created accepted: true <nil>
+    --- FAIL: TestAck6265InspectionRejectsTransactionChronologyDrift/future_updated (0.18s)
+        ack_inspection_tx_chronology_iter6265_test.go:44: drift future_updated accepted: true <nil>
+    --- FAIL: TestAck6265InspectionRejectsTransactionChronologyDrift/inverted (0.16s)
+        ack_inspection_tx_chronology_iter6265_test.go:44: drift inverted accepted: true <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.647s
+FAIL
+
+
+===== impl26-6266-green.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	4.011s
+
+
+===== impl26-6267-cross.log =====
+--- FAIL: TestAck2765SIGKILLAfterCommitInspectDurableNoReplay (0.11s)
+    ack_recovery_endtoend_iter2764_test.go:126: lost ACK response not durably verified: false durable ACK contradicts versioned reservation: unsupported reserved token type ""
+--- FAIL: TestAck2765SIGKILLAfterCommitInspectDurableNoReplay (0.05s)
+    ack_recovery_endtoend_iter2764_test.go:126: lost ACK response not durably verified: false durable ACK contradicts versioned reservation: unsupported reserved token type ""
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	9.405s
+FAIL
+
+
+===== impl26-6268-cross-green.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	9.510s
+
+
+===== impl26-6269-red-full.log =====
+--- FAIL: TestAbuse6269MaintenanceRejectsNonTextIPStorage (0.11s)
+    abuse_maintenance_storage_iter6269_test.go:29: preview classified BLOB IP as text: {NextID:2 Scanned:2 WouldUpdate:2 AlreadyCanonical:0 Invalid:0 Complete:true}
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.113s
+FAIL
+
+
+===== impl26-6270-green.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.724s
+
+
+===== impl26-6271-regression.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	10.971s
+
+
+===== impl26-6271-cli.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	4.040s
+
+
+===== impl26-6271-vet.log =====
+[stdout/stderr vacios; exit=0 observado]
+
+===== impl26-6271-build-faucet.log =====
+[stdout/stderr vacios; exit=0 observado]
+
+===== impl26-6271-build-cli.log =====
+[stdout/stderr vacios; exit=0 observado]
+
+===== impl26-6272-final.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	3.705s
+
+
+===== impl26-6272-final-vet.log =====
+[stdout/stderr vacios; exit=0 observado]
+
+===== impl26-6272-final-build-faucet.log =====
+[stdout/stderr vacios; exit=0 observado]
+
+===== impl26-6272-final-build-cli.log =====
+[stdout/stderr vacios; exit=0 observado]

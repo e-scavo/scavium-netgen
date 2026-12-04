@@ -1,0 +1,10 @@
+# scavium-netgen/cmd/scavium-faucet/internal/config [scavium-netgen/cmd/scavium-faucet/internal/config.test]
+cmd/scavium-faucet/internal/config/worker_audit_fallback_6399_test.go:11:30: defaultCfg.WorkerAuditReadFailoverEnabled undefined (type Config has no field or method WorkerAuditReadFailoverEnabled)
+cmd/scavium-faucet/internal/config/worker_audit_fallback_6399_test.go:12:80: undefined: EnvWorkerAuditReadFailoverEnabled
+cmd/scavium-faucet/internal/config/worker_audit_fallback_6399_test.go:14:24: cfg.WorkerAuditReadFailoverEnabled undefined (type Config has no field or method WorkerAuditReadFailoverEnabled)
+cmd/scavium-faucet/internal/config/worker_audit_fallback_6399_test.go:16:65: undefined: EnvWorkerAuditReadFailoverEnabled
+cmd/scavium-faucet/internal/config/worker_audit_fallback_6399_test.go:17:51: undefined: EnvWorkerAuditReadFailoverEnabled
+cmd/scavium-faucet/internal/config/worker_audit_fallback_6399_test.go:18:85: undefined: EnvWorkerAuditReadFailoverEnabled
+cmd/scavium-faucet/internal/config/worker_audit_fallback_6399_test.go:22:35: undefined: EnvWorkerAuditReadFailoverEnabled
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/config [build failed]
+FAIL

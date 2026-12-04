@@ -1,0 +1,8 @@
+SCAVIUM Faucet - Implementacion 26 - Corte6406
+Base aplicada confirmada: 6143
+Ultimo generado: 6406
+Nombre del diferencial acumulativo: scavium-netgen-phaseX.impl26.iter6144-6406.zip
+Procedimiento: reconstruccion independiente sobre ZIP completo 6143 + overlay diferencial.
+Validaciones: nombres unicos, CRC de ZIP, manifiesto SHA256 excepto su propio archivo, auditoria append-only, tres documentos de continuidad, igualdad SHA256 de cada archivo final.
+Resultado de reconstruccion anterior de control: PASS. Valores finales exactos del nuevo paquete en archivo .zip.sha256 externo y en el informe de entrega.
+Sin eliminaciones ni renombramientos. No se modificaron las migraciones 001-101.

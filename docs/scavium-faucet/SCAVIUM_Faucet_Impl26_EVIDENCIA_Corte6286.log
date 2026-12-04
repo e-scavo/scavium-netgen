@@ -1,0 +1,171 @@
+Impl26 Corte6286: logs focales de ejecucion real. Vet/build stdout vacio significa exit=0 observado en ejecucion set -e.
+
+===== impl26-6274-red.log =====
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/empty_token_blob
+    ack_reservation_storage_iter6274_test.go:36: corrupt legacy v1 storage accepted: ok=true err=<nil>
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/recipient_blob
+    ack_reservation_storage_iter6274_test.go:36: corrupt legacy v1 storage accepted: ok=true err=<nil>
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/amount_blob
+    ack_reservation_storage_iter6274_test.go:36: corrupt legacy v1 storage accepted: ok=true err=<nil>
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/contract_blob
+    ack_reservation_storage_iter6274_test.go:36: corrupt legacy v1 storage accepted: ok=true err=<nil>
+--- FAIL: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage (0.56s)
+    --- FAIL: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/empty_token_blob (0.24s)
+    --- FAIL: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/recipient_blob (0.11s)
+    --- FAIL: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/amount_blob (0.11s)
+    --- FAIL: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/contract_blob (0.10s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.562s
+FAIL
+
+
+===== impl26-6275-green.log =====
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/empty_token_blob
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/recipient_blob
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/amount_blob
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/contract_blob
+--- PASS: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage (0.54s)
+    --- PASS: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/empty_token_blob (0.10s)
+    --- PASS: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/recipient_blob (0.23s)
+    --- PASS: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/amount_blob (0.11s)
+    --- PASS: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/contract_blob (0.10s)
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/empty_token_blob
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/recipient_blob
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/amount_blob
+=== RUN   TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/contract_blob
+--- PASS: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage (0.43s)
+    --- PASS: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/empty_token_blob (0.11s)
+    --- PASS: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/recipient_blob (0.11s)
+    --- PASS: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/amount_blob (0.09s)
+    --- PASS: TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage/contract_blob (0.11s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.974s
+
+
+===== impl26-6276-red.log =====
+=== RUN   TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance
+    abuse_maintenance_future_marker_iter6276_test.go:28: maintenance certified unknown future migration
+--- FAIL: TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance (0.09s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.097s
+FAIL
+
+
+===== impl26-6277-green.log =====
+=== RUN   TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance
+--- PASS: TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance (0.10s)
+=== RUN   TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance
+--- PASS: TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance (0.10s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.210s
+
+
+===== impl26-6278-red.log =====
+=== RUN   TestMaintenance6278RejectsBinaryMigrationMarkers
+=== RUN   TestMaintenance6278RejectsBinaryMigrationMarkers/name_blob
+    abuse_maintenance_marker_storage_iter6278_test.go:34: maintenance accepted binary migration marker
+=== RUN   TestMaintenance6278RejectsBinaryMigrationMarkers/timestamp_blob
+    abuse_maintenance_marker_storage_iter6278_test.go:34: maintenance accepted binary migration marker
+--- FAIL: TestMaintenance6278RejectsBinaryMigrationMarkers (0.30s)
+    --- FAIL: TestMaintenance6278RejectsBinaryMigrationMarkers/name_blob (0.16s)
+    --- FAIL: TestMaintenance6278RejectsBinaryMigrationMarkers/timestamp_blob (0.13s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.303s
+FAIL
+
+
+===== impl26-6279-green.log =====
+=== RUN   TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance
+--- PASS: TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance (0.11s)
+=== RUN   TestMaintenance6278RejectsBinaryMigrationMarkers
+=== RUN   TestMaintenance6278RejectsBinaryMigrationMarkers/name_blob
+=== RUN   TestMaintenance6278RejectsBinaryMigrationMarkers/timestamp_blob
+--- PASS: TestMaintenance6278RejectsBinaryMigrationMarkers (0.35s)
+    --- PASS: TestMaintenance6278RejectsBinaryMigrationMarkers/name_blob (0.25s)
+    --- PASS: TestMaintenance6278RejectsBinaryMigrationMarkers/timestamp_blob (0.10s)
+=== RUN   TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance
+--- PASS: TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance (0.10s)
+=== RUN   TestMaintenance6278RejectsBinaryMigrationMarkers
+=== RUN   TestMaintenance6278RejectsBinaryMigrationMarkers/name_blob
+=== RUN   TestMaintenance6278RejectsBinaryMigrationMarkers/timestamp_blob
+--- PASS: TestMaintenance6278RejectsBinaryMigrationMarkers (0.19s)
+    --- PASS: TestMaintenance6278RejectsBinaryMigrationMarkers/name_blob (0.09s)
+    --- PASS: TestMaintenance6278RejectsBinaryMigrationMarkers/timestamp_blob (0.09s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.867s
+
+
+===== impl26-6280-regression.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	12.426s
+
+
+===== impl26-6281-cli.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	3.939s
+
+
+===== impl26-6281-vet.log =====
+[stdout/stderr vacios; exit=0 observado]
+
+===== impl26-6281-build-faucet.log =====
+[stdout/stderr vacios; exit=0 observado]
+
+===== impl26-6281-build-cli.log =====
+[stdout/stderr vacios; exit=0 observado]
+
+===== impl26-6282-red.log =====
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory/view
+    abuse_maintenance_marker_table_iter6282_test.go:40: maintenance accepted substituted marker inventory view
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory/missing_primary_key
+    abuse_maintenance_marker_table_iter6282_test.go:40: maintenance accepted substituted marker inventory missing_primary_key
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory/wrong_name_type
+    abuse_maintenance_marker_table_iter6282_test.go:40: maintenance accepted substituted marker inventory wrong_name_type
+--- FAIL: TestMaintenance6282RejectsReplacedMigrationInventory (0.32s)
+    --- FAIL: TestMaintenance6282RejectsReplacedMigrationInventory/view (0.11s)
+    --- FAIL: TestMaintenance6282RejectsReplacedMigrationInventory/missing_primary_key (0.11s)
+    --- FAIL: TestMaintenance6282RejectsReplacedMigrationInventory/wrong_name_type (0.11s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.329s
+FAIL
+
+
+===== impl26-6283-green.log =====
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory/view
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory/missing_primary_key
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory/wrong_name_type
+--- PASS: TestMaintenance6282RejectsReplacedMigrationInventory (0.29s)
+    --- PASS: TestMaintenance6282RejectsReplacedMigrationInventory/view (0.10s)
+    --- PASS: TestMaintenance6282RejectsReplacedMigrationInventory/missing_primary_key (0.09s)
+    --- PASS: TestMaintenance6282RejectsReplacedMigrationInventory/wrong_name_type (0.09s)
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory/view
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory/missing_primary_key
+=== RUN   TestMaintenance6282RejectsReplacedMigrationInventory/wrong_name_type
+--- PASS: TestMaintenance6282RejectsReplacedMigrationInventory (0.29s)
+    --- PASS: TestMaintenance6282RejectsReplacedMigrationInventory/view (0.10s)
+    --- PASS: TestMaintenance6282RejectsReplacedMigrationInventory/missing_primary_key (0.10s)
+    --- PASS: TestMaintenance6282RejectsReplacedMigrationInventory/wrong_name_type (0.09s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.582s
+
+
+===== impl26-6284-regression.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	11.905s
+
+
+===== impl26-6284-cli.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	3.992s
+
+
+===== impl26-6284-vet.log =====
+[stdout/stderr vacios; exit=0 observado]
+
+===== impl26-6284-build-faucet.log =====
+[stdout/stderr vacios; exit=0 observado]
+
+===== impl26-6284-build-cli.log =====
+[stdout/stderr vacios; exit=0 observado]

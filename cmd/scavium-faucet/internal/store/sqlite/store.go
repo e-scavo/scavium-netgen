@@ -213,6 +213,45 @@ func (s *Store) Migrate(ctx context.Context) error {
 	if err := s.verifySignedRecoveryGuards6116(ctx); err != nil {
 		return err
 	}
+	// Iter6145: a completed administrative or owner receipt migration also
+	// requires its actual persisted trigger body; a same-name no-op is drift.
+	if err := s.verifyHistoricalReceiptGuards6145(ctx); err != nil {
+		return err
+	}
+	// Iter6154: earlier versioned-payout, receipt and audit fences must
+	// also match their historical DDL, not just migration marker names.
+	if err := s.verifyLegacySecurityGuards6154(ctx); err != nil {
+		return err
+	}
+	// Iter6157: protect the historical one-shot reconciliation constraint.
+	if err := s.verifyReconciliationActionIndex6157(ctx); err != nil {
+		return err
+	}
+	// Iter6227: physical anti-abuse indexes must remain intact on ordinary
+	// production Open, not only in the separate IP maintenance preflight.
+	// A recorded migration 003 is not proof of installed index keys or order.
+	if err := s.verifyAbuseMaintenanceIndexes6205(ctx); err != nil {
+		return fmt.Errorf("verify production abuse indexes: %w", err)
+	}
+	// Iter6229: the index names can survive an out-of-band rebuild that
+	// drops column evidence or removes AUTOINCREMENT from the high-water ID.
+	// Reuse the read-only, strict shape checks already established by the
+	// maintenance preflight; never silently repair a completed migration.
+	if err := s.verifyAbuseMaintenanceTargetColumns6203(ctx); err != nil {
+		return fmt.Errorf("verify production abuse columns: %w", err)
+	}
+	if err := s.verifyAbuseMaintenanceAutoincrement6219(ctx); err != nil {
+		return fmt.Errorf("verify production abuse identity: %w", err)
+	}
+	// Iter6239: the migration 003 defaults are as important as column types.
+	// Out-of-band rebuilds must not silently inject a different IP or score.
+	if err := s.verifyAbuseMaintenanceDefaults6239(ctx); err != nil {
+		return fmt.Errorf("verify production abuse defaults: %w", err)
+	}
+	// Iter6242: extra UNIQUE/FK constraints can silently prevent new evidence.
+	if err := s.verifyAbuseMaintenanceConstraints6242(ctx); err != nil {
+		return fmt.Errorf("verify production abuse constraints: %w", err)
+	}
 
 	return nil
 }
@@ -646,60 +685,90 @@ func splitMigrationStatementsChecked6117(sqlText string) ([]string, error) {
 // embedded migrations currently use unquoted table/column names and simple
 // defaults; unsupported shapes fail closed rather than inventing a repair.
 func verifyDuplicateColumnShape6119(ctx context.Context, tx *sql.Tx, stmt string) error {
-	fields := strings.Fields(stmt)
-	if len(fields) < 7 || !strings.EqualFold(fields[0], "ALTER") ||
-		!strings.EqualFold(fields[1], "TABLE") ||
-		!strings.EqualFold(fields[3], "ADD") ||
-		!strings.EqualFold(fields[4], "COLUMN") {
+	// Iter6167: use SQL tokens rather than strings.Fields. The latter splits
+	// a quoted DEFAULT with spaces and can treat CHECK text inside a literal
+	// as an executable column constraint. Unknown ADD COLUMN shapes fail
+	// closed; this deliberately is not an arbitrary SQL expression parser.
+	fields, err := migrationDDLTokens6132(stmt)
+	if err != nil {
+		return fmt.Errorf("tokenize ADD COLUMN: %w", err)
+	}
+	if len(fields) < 7 || fields[0] != "ALTER" || fields[1] != "TABLE" || fields[3] != "ADD" || fields[4] != "COLUMN" {
 		return errors.New("unsupported add-column syntax")
 	}
 	tableName, columnName, columnType := fields[2], fields[5], fields[6]
 	var expectedNotNull bool
 	var expectedDefault sql.NullString
-	for i := 7; i < len(fields); i++ {
-		if strings.EqualFold(fields[i], "NOT") && i+1 < len(fields) && strings.EqualFold(fields[i+1], "NULL") {
-			expectedNotNull = true
-			i++
-		} else if strings.EqualFold(fields[i], "DEFAULT") {
-			if i+1 >= len(fields) {
-				return errors.New("missing DEFAULT expression")
+	var checks [][]string
+	for i := 7; i < len(fields); {
+		switch fields[i] {
+		case "NOT":
+			if expectedNotNull || i+1 >= len(fields) || fields[i+1] != "NULL" {
+				return errors.New("unsupported NOT NULL constraint")
 			}
-			expectedDefault = sql.NullString{String: fields[i+1], Valid: true}
-			i++
+			expectedNotNull = true
+			i += 2
+		case "DEFAULT":
+			if expectedDefault.Valid {
+				return errors.New("duplicate DEFAULT expression")
+			}
+			var next int
+			expectedDefault, next, err = migrationDefaultLiteral6182(fields, i+1)
+			if err != nil {
+				return fmt.Errorf("parse column DEFAULT: %w", err)
+			}
+			i = next
+		case "CHECK":
+			if i+1 >= len(fields) || fields[i+1] != "(" {
+				return errors.New("malformed column CHECK")
+			}
+			start, depth := i, 0
+			i++ // skip CHECK; count balanced parentheses from its opening token
+			for i < len(fields) {
+				switch fields[i] {
+				case "(":
+					depth++
+				case ")":
+					depth--
+				}
+				i++
+				if depth < 0 {
+					return errors.New("unbalanced column CHECK")
+				}
+				if depth == 0 {
+					break
+				}
+			}
+			if depth != 0 {
+				return errors.New("unterminated column CHECK")
+			}
+			checks = append(checks, fields[start:i])
+		default:
+			return fmt.Errorf("unsupported ADD COLUMN modifier %q", fields[i])
 		}
 	}
 	var actualType string
 	var actualNotNull int
 	var actualDefault sql.NullString
-	err := tx.QueryRowContext(ctx, `SELECT type, "notnull", dflt_value FROM pragma_table_info(?) WHERE name=? COLLATE NOCASE`, tableName, columnName).Scan(&actualType, &actualNotNull, &actualDefault)
+	err = tx.QueryRowContext(ctx, `SELECT type, "notnull", dflt_value FROM pragma_table_info(?) WHERE name=? COLLATE NOCASE`, tableName, columnName).Scan(&actualType, &actualNotNull, &actualDefault)
 	if err != nil {
 		return fmt.Errorf("inspect existing column %s.%s: %w", tableName, columnName, err)
 	}
-	if !strings.EqualFold(actualType, columnType) || (actualNotNull != 0) != expectedNotNull ||
-		actualDefault.Valid != expectedDefault.Valid ||
-		(actualDefault.Valid && actualDefault.String != expectedDefault.String) {
+	if !strings.EqualFold(actualType, columnType) || (actualNotNull != 0) != expectedNotNull || !migrationDefaultsMatch6182(expectedDefault, actualDefault) {
 		return fmt.Errorf("column %s.%s differs: expected type=%q not-null=%t default=%v, got type=%q not-null=%d default=%v", tableName, columnName, columnType, expectedNotNull, expectedDefault, actualType, actualNotNull, actualDefault)
 	}
-	// PRAGMA table_info omits CHECK constraints. Compare actual SQL tokens,
-	// not substrings: a quoted DEFAULT or SQL comment can contain arbitrary
-	// text that looks like a CHECK but provides no enforcement.
-	for i := 7; i < len(fields); i++ {
-		if !strings.EqualFold(fields[i], "CHECK") && !strings.HasPrefix(strings.ToUpper(fields[i]), "CHECK(") {
-			continue
-		}
-		expected := strings.TrimSuffix(strings.Join(fields[i:], " "), ";")
-		var createSQL string
-		if err := tx.QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE type='table' AND name=?`, tableName).Scan(&createSQL); err != nil {
-			return fmt.Errorf("inspect CHECK on table %s: %w", tableName, err)
-		}
-		tokens, err := migrationDDLTokens6132(createSQL)
-		if err != nil {
-			return fmt.Errorf("parse table DDL for %s: %w", tableName, err)
-		}
-		want, err := migrationDDLTokens6132(expected)
-		if err != nil {
-			return fmt.Errorf("parse expected CHECK %s: %w", expected, err)
-		}
+	if len(checks) == 0 {
+		return nil
+	}
+	var createSQL string
+	if err := tx.QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE type='table' AND name=? COLLATE NOCASE`, tableName).Scan(&createSQL); err != nil {
+		return fmt.Errorf("inspect CHECK on table %s: %w", tableName, err)
+	}
+	tokens, err := migrationColumnDefinitionTokens6148(createSQL, columnName)
+	if err != nil {
+		return fmt.Errorf("parse column DDL %s.%s: %w", tableName, columnName, err)
+	}
+	for _, want := range checks {
 		found := false
 		for j := 0; j+len(want) <= len(tokens); j++ {
 			match := true
@@ -715,11 +784,9 @@ func verifyDuplicateColumnShape6119(ctx context.Context, tx *sql.Tx, stmt string
 			}
 		}
 		if !found {
-			return fmt.Errorf("column %s.%s is missing required CHECK %s", tableName, columnName, expected)
+			return fmt.Errorf("column %s.%s is missing required CHECK %s", tableName, columnName, strings.Join(want, " "))
 		}
-		break
 	}
-
 	return nil
 }
 
@@ -756,7 +823,7 @@ func (s *Store) RecordAbuseSignal(ctx context.Context, signal domain.AbuseSignal
 	`,
 		string(signal.Kind),
 		address,
-		strings.TrimSpace(signal.RemoteIP),
+		canonicalAbuseSignalIP6160(signal.RemoteIP),
 		strings.TrimSpace(signal.Fingerprint),
 		strings.TrimSpace(signal.UserAgent),
 		strings.TrimSpace(signal.ClaimID),
@@ -830,8 +897,16 @@ func abuseSignalWhere(filter domain.AbuseSignalFilter) ([]string, []any, bool) {
 	}
 	clauses = append(clauses, "kind IN ("+strings.Join(kindPlaceholders, ",")+")")
 	if remoteIP := strings.TrimSpace(filter.RemoteIP); remoteIP != "" {
-		clauses = append(clauses, "remote_ip = ?")
-		args = append(args, remoteIP)
+		canonical := canonicalAbuseSignalIP6160(remoteIP)
+		if canonical != remoteIP {
+			// Preserve an exact-match path for historical noncanonical rows
+			// while all new writes use one canonical IP identity.
+			clauses = append(clauses, "remote_ip IN (?, ?)")
+			args = append(args, canonical, remoteIP)
+		} else {
+			clauses = append(clauses, "remote_ip = ?")
+			args = append(args, canonical)
+		}
 	}
 	if filter.Address != (common.Address{}) {
 		clauses = append(clauses, "address = ?")

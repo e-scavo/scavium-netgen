@@ -1,0 +1,13 @@
+SCAVIUM Faucet Implementación 26 — VALIDACIONES Corte6237
+BASE CONFIRMADA 6143, último estado anterior 6144–6225 NO confirmado aplicado. Este corte 6144–6237 acumulativo.
+6226 RED real (3): Open productivo aceptó índice remote_ip ausente, mismo nombre índice de otra columna e índice kind ausente. GREEN 6227 -count=2.
+6228 RED real (3): Open aceptó abuso reconstruido sin AUTOINCREMENT, remote_ip nullable y remote_ip BLOB, pese a índices recreados. GREEN 6229 -count=2.
+6230 RED real (3): backfill devolvía éxito si trigger AFTER UPDATE restauraba IP, alteraba score hermano o claim_id. GREEN 6231 -count=2, rollback verificado por test.
+6232 RED real (modo): flag --check-normalized desconocida; 6233 GREEN -count=2 en residuales, incompleto, invalid, combinaciones y operación autorizada.
+6234 regresión SQLite/ACK/migraciones, mantenimiento completo seleccionado PASS -count=2.
+6235 go vet cuatro paquetes PASS, go build faucet PASS, go build CLI PASS; IP/abuso/proxy focal x2 PASS.
+6236 positivo DDL equivalente e índice BINARY ASC y columna extra PASS -count=2.
+6237 auditoría, documentos de continuidad, manifiesto, diff, CRC, SHA256 y reconstrucción independiente desde 6143.
+Nota: la primera invocación 6226 se hizo sin apuntar GOPATH al caché offline, devolvió error de módulos ausentes; reejecutada con GOPATH=/mnt/data/impl26-gopath, reproduce RED real. NO computar el error de dependencias como fallo de código.
+DIFERIDO POR ACUERDO: SQLite integral concluyente, go test ./..., race general, E2E largos.
+NO EJECUTADO POR ENTORNO: DB SQLite real usuario, mantenimiento real, RPC EVM real, reorg/finality reales, Flutter, proxy/firewall/hardware desplegados.

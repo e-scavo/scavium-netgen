@@ -1,0 +1,21 @@
+SCAVIUM Faucet - Implementacion 26 - Validaciones Corte6351
+Base aplicada 6143; base generada 6339; intervencion 6340-6351.
+
+1. PX5.3 - herramienta Ed25519 de ensayo de rotacion independiente:
+   go test -count=2 ./cmd/scavium-faucet/maintenance/approver-rollover ./cmd/scavium-faucet/approve
+   PASS x2; firmas Ed25519 reales en test, principal, coexistencia y promovida; rechaza retirada, adelantada, expirada, identidad distinta, JSON ambiguo.
+2. HTTP/SQLite - TestExtraordinary5395TwoKeyRolloverHTTPAndDurableFingerprint:
+   primer intento SIN GOPATH offline: FAIL de preparacion por dependencias no disponibles (DNS/proxy.golang.org), no fallo de test.
+   reintento con GOPATH=/mnt/data/impl26-6296/gopath GOPROXY=off GOSUMDB=off:
+   PASS -count=2. Incluye consumo persistente de nonce, promocion y rechazo de replay en SQLite sintetica.
+3. PX5.1 - python3 -m unittest -v scripts/test_scavium_faucet_deployment_preflight.py
+   Primer ciclo: FAIL de test positivo por parseo incorrecto de valor de proxy_pass; corregido.
+   Final: PASS (8 pruebas): proxy/XFF, roles, claves, systemd activo, URL, probe GET sintetico sin credenciales.
+4. go vet ./cmd/scavium-faucet/maintenance/approver-rollover ./cmd/scavium-faucet/approve ./cmd/scavium-faucet/internal/revocationauthority ./cmd/scavium-faucet/internal/httpapi: PASS.
+5. go build -o /tmp/... ./cmd/scavium-faucet/maintenance/approver-rollover y faucet: PASS.
+6. No modificadas migraciones SQL 001-101 ni claves privadas en el arbol. Herramientas no realizan mutaciones de configuracion/DB.
+
+DIFERIDAS por acuerdo: go test ./... general, SQLite integral concluyente, race general, E2E largos.
+NO EJECUTADAS: nginx -t/systemd real, firewall real, TLS/DNS, custodios independientes reales, RPC EVM real, Flutter, hardware, SQLite productiva. --probe-live solo probado con opener simulado (NO accedio a la red).
+
+El resultado sintetico no cierra PX5.1 ni PX5.3 generales; deja herramientas para validacion real sin bloquear otros hitos.

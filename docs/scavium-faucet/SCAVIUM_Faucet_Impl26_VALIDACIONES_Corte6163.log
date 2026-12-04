@@ -1,0 +1,72 @@
+SCAVIUM Faucet — Implementación 26 — VALIDACIONES Corte6163 (2026-12-04)
+Base: ZIP físico completo 6143 (contiene 6143.1–6143.6), 6152 aún no aplicado
+Entorno: Go 1.23.2 linux/amd64, módulo Go 1.23.2 de entorno compat, GOPATH aislado, GOPROXY=off, GOSUMDB=off
+Comandos: go test -p 2 ./cmd/scavium-faucet/internal/store/sqlite -run TestMigration61.../TestAbuse...; go test -p 2 seis paquetes seleccionados -run RealIP/Claim5900/Admin; go vet -p 2 siete paquetes; go build -p 2 ./cmd/scavium-faucet/...
+
+[RED 6153/6156 (esperado antes de fixes)] FAIL esperado en RED, corregido
+--- FAIL: TestMigration6153LegacySecurityTriggerBodyDriftRejected (0.28s)
+    --- FAIL: TestMigration6153LegacySecurityTriggerBodyDriftRejected/requests_signed_reservation_version_immutable_2582 (0.01s)
+        migration_legacy_guards_iter6153_test.go:37: rewritten guard with same name accepted or error lacks trigger identity: <nil>
+    --- FAIL: TestMigration6153LegacySecurityTriggerBodyDriftRejected/signed_attempt_delete_fence_2587 (0.01s)
+        migration_legacy_guards_iter6153_test.go:37: rewritten guard with same name accepted or error lacks trigger identity: <nil>
+    --- FAIL: TestMigration6153LegacySecurityTriggerBodyDriftRejected/admin_policy_revision_audit_insert (0.01s)
+        migration_legacy_guards_iter6153_test.go:37: rewritten guard with same name accepted or error lacks trigger identity: <nil>
+    --- FAIL: TestMigration6153LegacySecurityTriggerBodyDriftRejected/extraordinary_revocation_immutable_nonce_replacement (0.00s)
+        migration_legacy_guards_iter6153_test.go:37: rewritten guard with same name accepted or error lacks trigger identity: <nil>
+--- FAIL: TestMigration6156ReconciliationIdempotencyIndexDriftRejected (0.33s)
+    --- FAIL: TestMigration6156ReconciliationIdempotencyIndexDriftRejected/missing (0.13s)
+        migration_reconciliation_index_iter6156_test.go:32: drift in reconciliation uniqueness accepted: <nil>
+    --- FAIL: TestMigration6156ReconciliationIdempotencyIndexDriftRejected/same-name-nonunique (0.10s)
+        migration_reconciliation_index_iter6156_test.go:32: drift in reconciliation uniqueness accepted: <nil>
+    --- FAIL: TestMigration6156ReconciliationIdempotencyIndexDriftRejected/different-unique-columns (0.10s)
+        migration_reconciliation_index_iter6156_test.go:32: drift in reconciliation uniqueness accepted: <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.626s
+FAIL
+
+[GREEN 6154] PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.862s
+
+[GREEN 6155] PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.006s
+
+[GREEN 6157 x2] PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	5.943s
+
+[GREEN 6158] PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.610s
+
+[RED 6159 (esperado antes de fix)] FAIL esperado en RED, corregido
+--- FAIL: TestAbuse6159IPv6AndMappedIPSignalsHaveSameCounterIdentity (0.26s)
+    abuse_ip_canonical_iter6159_test.go:27: canonical IPv6 quota should count both aliases; count=1 err=<nil>
+    abuse_ip_canonical_iter6159_test.go:31: noncanonical IPv6 input must hit same quota; count=1 err=<nil>
+    abuse_ip_canonical_iter6159_test.go:41: IPv6 and mapped-v4 aliases must not inflate rotating-IP heuristic; distinct=4 err=<nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.268s
+FAIL
+
+[GREEN 6160 x2] PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.259s
+
+[GREEN 6161] PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.090s
+
+[REGRESSION 6162 SQLite x2] PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	14.813s
+
+[REGRESSION 6162 Cross packages] PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.006s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.008s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.096s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	2.908s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	5.307s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	0.203s
+
+[VET 6163] PASS, salida vacía, exit 0
+
+[BUILD 6163] PASS, salida vacía, exit 0
+
+Nota QA: intento preliminar de regresión 6162 con regexp de -run mal balanceada dio error de sintaxis en el selector, NO es fallo de código. Se corrigió el selector y la regresión PASS x2. No hay suite general PASS declarada.
+Pruebas DIFERIDAS POR ACUERDO: SQLite integral concluyente, go test ./... completo, go test -race general, E2E prolongados.
+NO EJECUTADAS por depender de usuario/entorno: SQLite real productiva, RPC EVM real, proxy/firewall, Flutter, hardware Ed25519, producción.
+No se ha producido auto-reparación de DDL histórico ni backfill irreversible de señales IP antiguas.

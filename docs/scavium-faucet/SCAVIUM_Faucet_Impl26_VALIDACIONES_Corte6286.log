@@ -1,0 +1,20 @@
+# VALIDACIONES Implementacion 26 Corte6286 - 2026-12-04
+Base aplicada 6143; ultimo generado anterior 6144-6273; nuevo acumulativo 6144-6286.
+6274 RED: 4 casos BLOB de reserva v1 historica aceptados. Primer fixture de Prepare v1 vacia fallo por contrato normal; fixture corregido antes de contar RED.
+6275 GREEN: version 1 exige campos de reserva fisicamente TEXT aun cuando token_type esta vacio. PASS x2.
+6276 RED: unknown 999_future_change.sql aceptado en preflight.
+6277 GREEN: rechazo de migracion futura desconocida, PASS x2.
+6278 RED: nombre BLOB y applied_at BLOB aceptados en marcadores, 2 RED.
+6279 GREEN: typeof TEXT para ambos, PASS x2.
+6280 PASS: regression ACK/SQLite/mantenimiento seleccionada -count=2.
+6281 PASS: CLI mantenimiento -count=2; go vet de 3 paquetes; go build faucet y CLI.
+6282 RED: schema_migrations sustituida por VIEW / tabla sin PK / nombre PK BLOB, 3 RED.
+6283 GREEN: tabla fisica, name TEXT PK, applied_at TEXT NOT NULL; PASS x2.
+6284 PASS: regresion final focal SQLite/ACK y CLI -count=2, go vet, go build faucet y CLI.
+6285/6286: auditoria append-only, manifest, diff, SHA256, CRC y reconstruccion independiente desde ZIP completo 6143.
+
+EJECUTADAS SATISFACTORIAMENTE: nuevas pruebas RED->GREEN (4 ciclos, 10 casos) x2; focales cruzadas ACK/SQLite y CLI x2, go vet/build.
+ERROR DE FIXTURE CORREGIDO: PrepareSignedTransaction rechazo token_type vacio en escenario original de 6274; se reestructuro la prueba con un ACK inicialmente valido y alteracion post-ACK para reproducir la compatibilidad legacy.
+DIFERIDAS POR ACUERDO: SQLite integral concluyente, go test ./..., go test -race general, E2E prolongados.
+NO EJECUTADAS POR ENTORNO: SQLite real, backfill real, RPC EVM real, Flutter, firewall/proxy/infra/hardware.
+No se declara validacion de producto en mainnet ni verificacion de autenticidad criptografica de datos almacenados frente a control total SQLite.

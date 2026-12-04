@@ -1,0 +1,19 @@
+SCAVIUM Faucet Impl26 Corte6188 — VALIDACIONES REALES
+Base física ZIP 6143; estado generado previo 6144–6176 no confirmado aplicado; entrega nueva acumulativa 6144–6188.
+RED 6177: TestMaintenance6177 -> FAIL dos casos: `sqlite.Open` re-aplicó marker 101 eliminado y creó esquema sobre archivo vacío. Real, no error de compilación.
+GREEN 6178: go test -count=2 -run '^TestMaintenance(6170|6177)' maintenance/abuse-ip-normalize -> PASS.
+RED 6179: TestMaintenance6179LiteralDatabaseFilenameWithQueryDelimiter -> FAIL preflight validó archivo con ?, writable abría otro archivo sin schema.
+GREEN 6180: go test -count=2 -run '^TestMaintenance(6170|6177|6179)' -> PASS.
+RED 6181: TestMigration6181 -> FAIL cinco subcasos válidos: decimal, signed-decimal, fractional, scientific, hexadecimal; NULL y signed-plus pasaron; default diferente rechazado (positivo fail-closed).
+GREEN 6182: go test -count=2 -run '^(TestMigration(6181|6166|6147|6148|6119|6120|6124|6125|6132))' sqlite -> PASS 5.827s.
+RED 6183: TestMaintenance6183 -> FAIL flag --verify-only inexistente.
+QA 6184: compilación FAIL por variable ctx no definida en el código nuevo; error propio corregido en 6185.
+GREEN 6185: go test -count=2 -run '^TestMaintenance(6170|6177|6179|6183)' maintenance -> PASS 1.339s.
+REGRESSION 6186: go test -count=2 -timeout=90s -run '^(Test(Migration(6181|6166|6147|6148|6119|6120|6124|6125|6132|6134|6136|6150|6158)|Abuse(6164|6159|6161)|Ack(2437|2438|2440|2450|2272|2273)))' sqlite -> PASS 8.880s.
+REGRESSION 6187: go test -count=2 -timeout=60s maintenance, iputil, abuse -> PASS tres paquetes; go vet sqlite/maintenance/iputil/abuse PASS; go build faucet + maintenance CLI PASS.
+RED 6188: TestMaintenance6188ReadOnlyPreflightVerifiesTargetTable -> FAIL: base sin `abuse_signals` pero marcador 003 existente fue aprobada.
+GREEN 6188: añadir comprobación de tabla física y forma id/remote_ip, go test -count=2 -run '^TestMaintenance(6170|6177|6179|6183|6188)' -> PASS 1.436s.
+FINAL 6188: sqlite focal seleccionado x2 PASS 8.398s; mantenimiento/iputil/abuse x2 PASS 1.398s / 0.004s / 0.003s; go vet 4 paquetes PASS; builds faucet + maintenance PASS. Logs reales en evidencia.
+DIFERIDO POR ACUERDO: SQLite integral concluyente, go test ./..., race general, E2E prolongados.
+NO EJECUTADO POR LIMITACIÓN EXTERNA: SQLite real del usuario, Flutter, EVM RPC real, red/proxy/firewall/hardware, backfill real.
+INTEGRIDAD: ver manifest, diff, SHA256 y reconstrucción desde ZIP 6143; sin migraciones SQL reescritas.

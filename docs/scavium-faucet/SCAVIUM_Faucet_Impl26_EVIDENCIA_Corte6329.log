@@ -1,0 +1,77 @@
+Corte6329 - evidencia de ejecucion focal (sin suites integrales)
+
+
+==== RED iter6319 - secuencia de paginas ====
+--- FAIL: TestMaintenance6319DirectPagesRejectSequenceDrift (0.43s)
+    --- FAIL: TestMaintenance6319DirectPagesRejectSequenceDrift/deleted (0.12s)
+        abuse_maintenance_page_sequence_iter6319_test.go:26: preview certified corrupted sequence: {NextID:1 Scanned:1 WouldUpdate:1 AlreadyCanonical:0 Invalid:0 Complete:true}
+        abuse_maintenance_page_sequence_iter6319_test.go:27: backfill changed corrupted sequence: {NextID:1 Scanned:1 Updated:1 Complete:true}
+        abuse_maintenance_page_sequence_iter6319_test.go:30: page mutated IP after invalid sequence: "2001:db8::11"
+    --- FAIL: TestMaintenance6319DirectPagesRejectSequenceDrift/reset (0.11s)
+        abuse_maintenance_page_sequence_iter6319_test.go:26: preview certified corrupted sequence: {NextID:1 Scanned:1 WouldUpdate:1 AlreadyCanonical:0 Invalid:0 Complete:true}
+        abuse_maintenance_page_sequence_iter6319_test.go:27: backfill changed corrupted sequence: {NextID:1 Scanned:1 Updated:1 Complete:true}
+        abuse_maintenance_page_sequence_iter6319_test.go:30: page mutated IP after invalid sequence: "2001:db8::11"
+    --- FAIL: TestMaintenance6319DirectPagesRejectSequenceDrift/ambiguous (0.09s)
+        abuse_maintenance_page_sequence_iter6319_test.go:26: preview certified corrupted sequence: {NextID:1 Scanned:1 WouldUpdate:1 AlreadyCanonical:0 Invalid:0 Complete:true}
+        abuse_maintenance_page_sequence_iter6319_test.go:27: backfill changed corrupted sequence: {NextID:1 Scanned:1 Updated:1 Complete:true}
+        abuse_maintenance_page_sequence_iter6319_test.go:30: page mutated IP after invalid sequence: "2001:db8::11"
+    --- FAIL: TestMaintenance6319DirectPagesRejectSequenceDrift/blob (0.11s)
+        abuse_maintenance_page_sequence_iter6319_test.go:26: preview certified corrupted sequence: {NextID:1 Scanned:1 WouldUpdate:1 AlreadyCanonical:0 Invalid:0 Complete:true}
+        abuse_maintenance_page_sequence_iter6319_test.go:27: backfill changed corrupted sequence: {NextID:1 Scanned:1 Updated:1 Complete:true}
+        abuse_maintenance_page_sequence_iter6319_test.go:30: page mutated IP after invalid sequence: "2001:db8::11"
+--- FAIL: TestMaintenance6319HighWaterRejectsUnreachableRows (0.10s)
+    abuse_maintenance_page_sequence_iter6319_test.go:41: high-water certified unreachable ID with result -1
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.659s
+FAIL
+
+
+==== GREEN iter6320 - secuencia de paginas ====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.412s
+
+
+==== RED iter6321 - evidencia hermana ====
+--- FAIL: TestMaintenance6321PageRejectsCorruptSiblingEvidence (0.38s)
+    --- FAIL: TestMaintenance6321PageRejectsCorruptSiblingEvidence/kind_blob (0.10s)
+        abuse_maintenance_row_storage_iter6321_test.go:33: preview certified invalid sibling evidence: {NextID:1 Scanned:1 WouldUpdate:1 AlreadyCanonical:0 Invalid:0 Complete:true}
+        abuse_maintenance_row_storage_iter6321_test.go:36: backfill changed invalid sibling evidence: {NextID:1 Scanned:1 Updated:1 Complete:true}
+        abuse_maintenance_row_storage_iter6321_test.go:43: IP changed despite corrupted sibling evidence: "2001:db8::7"
+    --- FAIL: TestMaintenance6321PageRejectsCorruptSiblingEvidence/score_blob (0.15s)
+        abuse_maintenance_row_storage_iter6321_test.go:33: preview certified invalid sibling evidence: {NextID:1 Scanned:1 WouldUpdate:1 AlreadyCanonical:0 Invalid:0 Complete:true}
+        abuse_maintenance_row_storage_iter6321_test.go:36: backfill changed invalid sibling evidence: {NextID:1 Scanned:1 Updated:1 Complete:true}
+        abuse_maintenance_row_storage_iter6321_test.go:43: IP changed despite corrupted sibling evidence: "2001:db8::7"
+    --- FAIL: TestMaintenance6321PageRejectsCorruptSiblingEvidence/time_blob (0.13s)
+        abuse_maintenance_row_storage_iter6321_test.go:33: preview certified invalid sibling evidence: {NextID:1 Scanned:1 WouldUpdate:1 AlreadyCanonical:0 Invalid:0 Complete:true}
+        abuse_maintenance_row_storage_iter6321_test.go:36: backfill changed invalid sibling evidence: {NextID:1 Scanned:1 Updated:1 Complete:true}
+        abuse_maintenance_row_storage_iter6321_test.go:43: IP changed despite corrupted sibling evidence: "2001:db8::7"
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.488s
+FAIL
+
+
+==== GREEN iter6322 - evidencia hermana ====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.467s
+
+
+==== RED iter6323 - rowid ACK ====
+--- FAIL: TestAck6323RejectsUnreachableReceiptRowIDs (0.45s)
+    --- FAIL: TestAck6323RejectsUnreachableReceiptRowIDs/zero (0.34s)
+        ack_inspection_rowid_iter6323_test.go:41: accepted ID 0: true <nil>
+    --- FAIL: TestAck6323RejectsUnreachableReceiptRowIDs/negative (0.11s)
+        ack_inspection_rowid_iter6323_test.go:41: accepted ID -17: true <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.459s
+FAIL
+
+
+==== GREEN iter6324 - rowid ACK ====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.387s
+
+
+==== Recheck dos conexiones iter6325 ====
+=== RUN   TestMaintenance6325RechecksSequenceAfterSeparateHandleChanges
+--- PASS: TestMaintenance6325RechecksSequenceAfterSeparateHandleChanges (0.11s)
+=== RUN   TestMaintenance6325RechecksSequenceAfterSeparateHandleChanges
+--- PASS: TestMaintenance6325RechecksSequenceAfterSeparateHandleChanges (0.16s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.282s

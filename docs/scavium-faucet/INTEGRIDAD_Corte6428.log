@@ -1,0 +1,14 @@
+Implementacion 26 Corte 6428 - integridad del ajuste documental
+
+BASE APLICADA CONFIRMADA: 6143.
+CORTE FUNCIONAL ANTERIOR: 6427.
+CORTE ACTUAL: 6428 (solo documentos).
+RANGO ACUMULATIVO: 6144-6428.
+CODIGO: IDENTICO al corte 6427; NO nuevas pruebas Go/Node ni migraciones.
+AUDITORIA: append-only; bytes previos conservados sin modificacion.
+PRIORIDAD: cierre funcional de hitos antes de hardening marginal no bloqueante.
+TRES DOCUMENTOS: PROMPT_MAESTRO/HANDOFF/PROXIMA_TAREA Corte6428.
+DECISION: APLICAR para establecer base de continuidad si el usuario cambia de chat.
+
+La verificacion posterior a la generacion comprueba CRC, SHA256 externo,
+entradas del manifiesto y reconstruccion independiente sobre ZIP completo 6143.

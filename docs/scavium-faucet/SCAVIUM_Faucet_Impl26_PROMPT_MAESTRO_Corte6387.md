@@ -1,0 +1,7 @@
+# SCAVIUM Faucet - Implementacion 26 - PROMPT MAESTRO Corte6387
+
+**BASE APLICADA 6143. ULTIMO GENERADO 6144-6387 NO CONFIRMADO APLICADO. PROXIMA ITERACION 6388.** Generar proximo ZIP `scavium-netgen-phaseX.impl26.iter6144-N.zip` acumulativo desde 6143 hasta confirmacion explicita. Auditoria append-only, migraciones 001-101 inmutables, manifiesto SHA256, DIFF, pruebas reales, reconstruccion fisica y tres archivos de continuidad exactamente nombrados.
+
+Priorizar **cierres funcionales** sobre endurecimientos marginales. PX5.2: seleccion EIP-6963 y `wallet_switchEthereumChain` opt-in ya implementados, firma y claim HTTP+SQLite sintenticos PASS. PX5.4/PX6.1: CLI RPC compara cadena, recibo, muestras temporales y ahora ensaya fallo de primario con genesis/hash historico confiable en `--failover-drill`; standby validado incluso si primario sano. Startup go-ethereum selecciona secundario tras HTTP 503 en test PASS. Nunca confundir esto con failover de emisiones de pagos en ejecucion ni finality real. Tests Node/Go x2, vet y compilaciones PASS; log Corte6387.
+
+Pendientes: PX1 SQLite usuario, PX5.1 TLS/firewall/proxy real, PX5.2 Flutter Web/Android/captcha/proof-IP/adapters y E2E, PX5.3 custodios independientes, PX5.4 RPC real/failover continuo, PX5.5 SQLite/race/integrales largos diferidos, PX6.1 reorg/finality real, transversal contencion sostenida y linaje. Global historico 82%/18% (+0pp), X.5 no ponderado, cero hitos generales 100%. **NO APLICAR TODAVIA** y seguir acumulando mientras haya tareas autonomas posibles.

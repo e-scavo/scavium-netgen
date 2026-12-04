@@ -363,6 +363,20 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 				_ = app.Close(context.Background())
 				return nil, errors.New("canonical audit requires RPC receipt and header inspection")
 			}
+			// Iter6400: the audit may use a pinned, independently validated standby
+			// for READS only. The worker's recovery preflight, sender and nonce
+			// management stay on the selected startup RPC.
+			if cfg.WorkerAuditReadFailoverEnabled {
+				observer, observerErr := workerAuditReadClient6400(ctx, cfg, senderBundle.selectedRPC, senderBundle.chainClient)
+				if observerErr != nil {
+					_ = app.Close(context.Background())
+					return nil, observerErr
+				}
+				canonicalRPC = observer.(interface {
+					TransactionReceipt(context.Context, common.Hash) (*types.Receipt, error)
+					HeaderByNumber(context.Context, *big.Int) (*types.Header, error)
+				})
+			}
 			w.WithCanonicalAudit2944(func(ctx context.Context) error {
 				_, err := store.RunCanonicalAuditCycleLeased2948(ctx, canonicalRPC, cfg.CanonicalAuditBatchSize)
 				return err
@@ -375,7 +389,28 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 		watcherCfg := chain.DefaultWatcherConfig()
 		watcherCfg.PollInterval = time.Duration(cfg.WatcherPollSeconds) * time.Second
 		watcherCfg.MinConfirmations = cfg.MinConfirmations
-		w := chain.NewWatcherWithMetrics(store, senderBundle.chainClient, watcherCfg, nil, metrics)
+		watcherRPC := chain.ChainClient(senderBundle.chainClient)
+		// Iter6391: optional runtime failover for watcher READS ONLY. Sender,
+		// nonce, startup recovery and worker fences remain pinned to the
+		// originally selected RPC. There is never a broadcast retry here.
+		if cfg.WatcherReadFailoverEnabled {
+			urls := chain.CandidateRPCURLs(cfg.RPCURL, cfg.RPCSecondaryURLs)
+			standbys := make([]string, 0, len(urls))
+			for _, url := range urls {
+				if url != senderBundle.selectedRPC {
+					standbys = append(standbys, url)
+				}
+			}
+			anchorCtx, anchorCancel := context.WithTimeout(ctx, 10*time.Second)
+			fallback, fallbackErr := chain.NewWatcherReadFallback6388(anchorCtx, watcherRPC, standbys, cfg.ChainID, 12)
+			anchorCancel()
+			if fallbackErr != nil {
+				_ = app.Close(context.Background())
+				return nil, fmt.Errorf("configure watcher read failover: %w", fallbackErr)
+			}
+			watcherRPC = fallback
+		}
+		w := chain.NewWatcherWithMetrics(store, watcherRPC, watcherCfg, nil, metrics)
 		// Iter610-612: the watcher can mutate terminal journal state even with
 		// the payout worker disabled. Guard its reads and terminal writes too.
 		w.RequireReceiptFence642().WithSafetyGuard612(func(ctx context.Context) error {

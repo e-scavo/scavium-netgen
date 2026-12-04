@@ -1,0 +1,124 @@
+SCAVIUM Faucet Implementación 26 — Evidencia Corte6215
+Nota: log vacío de vet/build significa salida vacía, EXIT 0 documentado por comando set -e. La tanda cross 6211 fue interrumpida por timeout y NO constituye PASS.
+
+
+=== impl26-red-6201.log ===
+--- FAIL: TestMaintenance6201PreflightRejectsIPIndexDrift (0.49s)
+    --- FAIL: TestMaintenance6201PreflightRejectsIPIndexDrift/dropped (0.12s)
+        abuse_maintenance_index_iter6201_test.go:38: altered or missing abuse IP lookup index certified as safe
+    --- FAIL: TestMaintenance6201PreflightRejectsIPIndexDrift/wrong_column (0.09s)
+        abuse_maintenance_index_iter6201_test.go:38: altered or missing abuse IP lookup index certified as safe
+    --- FAIL: TestMaintenance6201PreflightRejectsIPIndexDrift/partial (0.09s)
+        abuse_maintenance_index_iter6201_test.go:38: altered or missing abuse IP lookup index certified as safe
+    --- FAIL: TestMaintenance6201PreflightRejectsIPIndexDrift/unique (0.09s)
+        abuse_maintenance_index_iter6201_test.go:38: altered or missing abuse IP lookup index certified as safe
+    --- FAIL: TestMaintenance6201PreflightRejectsIPIndexDrift/two_keys (0.10s)
+        abuse_maintenance_index_iter6201_test.go:38: altered or missing abuse IP lookup index certified as safe
+--- FAIL: TestMaintenance6201PreflightRejectsMissingKindColumn (0.19s)
+    abuse_maintenance_index_iter6201_test.go:82: preflight certified target table missing signal kind
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.784s
+FAIL
+
+
+=== impl26-green-6202.log ===
+--- FAIL: TestMaintenance6201PreflightRejectsMissingKindColumn (0.11s)
+    abuse_maintenance_index_iter6201_test.go:82: preflight certified target table missing signal kind
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.837s
+FAIL
+
+
+=== impl26-green-6203.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.502s
+
+
+=== impl26-red-6204.log ===
+--- FAIL: TestMaintenance6204PreflightRejectsOtherLegacyLookupIndexDrift (0.61s)
+    --- FAIL: TestMaintenance6204PreflightRejectsOtherLegacyLookupIndexDrift/kind_dropped (0.10s)
+        abuse_maintenance_indexes_iter6204_test.go:34: preflight accepted tampered historical abuse index
+    --- FAIL: TestMaintenance6204PreflightRejectsOtherLegacyLookupIndexDrift/created_at_dropped (0.21s)
+        abuse_maintenance_indexes_iter6204_test.go:34: preflight accepted tampered historical abuse index
+    --- FAIL: TestMaintenance6204PreflightRejectsOtherLegacyLookupIndexDrift/fingerprint_wrong_key (0.11s)
+        abuse_maintenance_indexes_iter6204_test.go:34: preflight accepted tampered historical abuse index
+    --- FAIL: TestMaintenance6204PreflightRejectsOtherLegacyLookupIndexDrift/address_partial (0.09s)
+        abuse_maintenance_indexes_iter6204_test.go:34: preflight accepted tampered historical abuse index
+    --- FAIL: TestMaintenance6204PreflightRejectsOtherLegacyLookupIndexDrift/claim_id_unique (0.10s)
+        abuse_maintenance_indexes_iter6204_test.go:34: preflight accepted tampered historical abuse index
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.616s
+FAIL
+
+
+=== impl26-green-6205.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.261s
+
+
+=== impl26-red-6206.log ===
+--- FAIL: TestMaintenance6206PreviewUsesFixedHighWaterUnderConcurrentAppends (0.10s)
+    main_iter6206_test.go:64: preview included rows appended after start, or omitted its checkpoint fence: preview-page=1 scanned=1 would-update=1 canonical=0 invalid=0 next-id=1 complete=false
+        preview-page=2 scanned=1 would-update=1 canonical=0 invalid=0 next-id=2 complete=false
+        preview-page=3 scanned=1 would-update=1 canonical=0 invalid=0 next-id=3 complete=false
+        preview-page=4 scanned=0 would-update=0 canonical=0 invalid=0 next-id=3 complete=true
+        preview-total-scanned=3 would-update=3 canonical=0 invalid=0 next-id=3 complete=true
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.103s
+FAIL
+
+
+=== impl26-green-6207.log ===
+--- FAIL: TestMaintenance6195PreviewLiteralQuestionFilenameAndNoDatabaseCreation (0.17s)
+    main_iter6195_test.go:41: missing bounded report: "preview-page=1 scanned=1 would-update=1 canonical=0 invalid=0 next-id=1 complete=true through-id=1\npreview-total-scanned=1 would-update=1 canonical=0 invalid=0 next-id=1 complete=true through-id=1\n"
+--- FAIL: TestMaintenance6195PreviewLiteralQuestionFilenameAndNoDatabaseCreation (0.22s)
+    main_iter6195_test.go:41: missing bounded report: "preview-page=1 scanned=1 would-update=1 canonical=0 invalid=0 next-id=1 complete=true through-id=1\npreview-total-scanned=1 would-update=1 canonical=0 invalid=0 next-id=1 complete=true through-id=1\n"
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.855s
+FAIL
+
+
+=== impl26-green-6208.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.826s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.981s
+
+
+=== impl26-red-6209.log ===
+--- FAIL: TestMaintenance6209ResumePreviewPreservesPreviousHighWater (0.11s)
+    main_iter6209_test.go:46: arguments: flag provided but not defined: -through-id
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.118s
+FAIL
+
+
+=== impl26-green-6210.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	1.652s
+
+
+=== impl26-regression-6211-sqlite.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	7.745s
+
+
+=== impl26-regression-6211-cross.log ===
+
+
+
+=== impl26-regression-6212-maint.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	2.708s
+
+
+=== impl26-regression-6212-ip.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.005s
+
+
+=== impl26-regression-6212-abuse.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.002s
+
+
+=== impl26-vet-6213.log ===
+
+
+
+=== impl26-build-6213.log ===
+
+
+
+=== impl26-build-maint-6213.log ===

@@ -1,0 +1,15 @@
+SCAVIUM Faucet - validaciones Corte6295 (2026-12-04)
+RED TestAck6287: 6/6 casos fallidos reales antes del cambio (BLOB created/updated, malformed created/updated, inverted, future).
+RED TestMaintenance6289: 3/3 casos fallidos reales antes de corregir preflight (applied_at empty/invalid/future).
+RED TestMaintenance6290: 2/2 casos fallidos reales (PK NOCASE y RTRIM).
+GREEN x2 ACK6287 y Maintenance6289.
+GREEN x2 Maintenance6290 + marker storage 6278 y marker table 6282.
+PASS x2 regression_focus.log ACK y SQLite focales.
+PASS x2 regression_final.log ACK/maintenance, timezone offsets y PRIMARY KEY DESC incompatible.
+PASS x2 cli_focus2.log maintenance CLI seleccionado (opt-in/verify/preview/postcheck).
+PASS go vet focal para SQLite, faucet, CLI.
+PASS go build faucet y CLI offline go1.23.2.
+INCOMPLETA suite CLI sin filtro por timeout; no representa PASS ni FAIL del producto.
+DIFERIDAS SQLite integral, go test ./..., race general, E2E largos.
+NO EJECUTADAS: SQLite productiva, RPC EVM real, Flutter, infraestructura, hardware.
+ZIP CRC y reconstruccion externa: se registran en manifiesto/informe al generar.

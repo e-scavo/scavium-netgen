@@ -1,0 +1,14 @@
+SCAVIUM Faucet — Impl26 EVIDENCIA Corte6163
+
+6153: TestMigration6153... RED real: cuatro triggers 021-068 sustituidos por el mismo nombre y SQL sin guardia. Migrate retornaba nil, FAIL reproducido.
+6154: nueva verificación 32 triggers 021–068, comparando DDL embebido y sqlite_master, GREEN PASS. Se conserva integridad de Migrate/Open.
+6155: parser de CREATE TRIGGER múltiple con CASE...END, quoted fake y comentarios; PASS x2.
+6156: TestMigration6156... tres RED reales: índice 018 faltante/no-único/reordenado; Migrate devolvía nil.
+6157: verificador índice único 018 por SQL normalizado; GREEN x2 PASS, migraciones 6146 y 6150 también PASS.
+6158: 32 triggers × (ausencia + no-op) comprobados y restaurados sobre DB limpia; 64 situaciones de drift rechazadas, DDL de formato equivalente y replays 018/024 PASS.
+6159: TestAbuse6159... tres RED reales: IPv6 alias count 1 en vez de 2 (dos consultas), distinct-IP 4 en lugar de 2 (v4-mapeado). 6160: canonicalización al escribir señales y filtrar IP; GREEN x2 PASS.
+6161: cuenta exacta de fila histórica con literal IPv6 no canónica, nueva fila canónica y EXPLAIN INDEXED BY remoto; PASS. Otras variantes históricas no son plenamente cubiertas, se documenta como pendiente.
+6162: tests focales de migraciones y abuso SQLite -count=2 PASS, cross-package IP/abuso/faucet/httpapi/admin/app PASS.
+6163: vet y build Go focos PASS, documentación y paquete incremental con verificación de reconstrucción.
+
+9 iteraciones con cambios efectivos (6153-6161) y 2 de validación/consolidación (6162-6163). 3 ciclos RED/GREEN, 10 subcasos RED comprobados. Cero migraciones SQL nuevas/cambiadas (máximo 101); cero archivos borrados/renombrados. No suites SQLite integral/race general/E2E largos.

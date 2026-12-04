@@ -51,6 +51,8 @@ Configuration is loaded from environment variables at startup via `internal/conf
 | `SCAVIUM_FAUCET_WORKER_POLL_SECONDS` | `5` | Worker polling interval in seconds |
 | `SCAVIUM_FAUCET_WATCHER_ENABLED` | `false` (dry-run), auto `true` (non-dry-run) | Enables the background watcher that polls for on-chain confirmations; automatically enabled in production (`DRY_RUN=false`) unless explicitly set |
 | `SCAVIUM_FAUCET_WATCHER_POLL_SECONDS` | `15` | Watcher polling interval in seconds |
+| `SCAVIUM_FAUCET_WORKER_AUDIT_READ_FAILOVER_ENABLED` | `false` | Opt-in standby **only for canonical audit reads**; needs live worker, canonical audit and a secondary RPC. Sender, nonce and recovery preflight remain pinned to the original selected RPC. |
+| `SCAVIUM_FAUCET_WATCHER_READ_FAILOVER_ENABLED` | `false` | Opt-in runtime watcher **read-only** fallback after transport failure. Requires live watcher and at least one secondary RPC URL. Every fallback rechecks chain ID, genesis and a trusted historical block; sender/worker/broadcast remain on the startup RPC. |
 | `SCAVIUM_FAUCET_MIN_CONFIRMATIONS` | `1` | Minimum on-chain confirmations required before a claim is marked `confirmed` |
 
 ## Validation rules
@@ -106,6 +108,7 @@ SCAVIUM_FAUCET_WORKER_ENABLED=true
 SCAVIUM_FAUCET_WORKER_POLL_SECONDS=5
 SCAVIUM_FAUCET_WATCHER_ENABLED=true
 SCAVIUM_FAUCET_WATCHER_POLL_SECONDS=15
+# SCAVIUM_FAUCET_WATCHER_READ_FAILOVER_ENABLED=false
 SCAVIUM_FAUCET_MIN_CONFIRMATIONS=1
 
 SCAVIUM_FAUCET_TRUSTED_PROXY=127.0.0.1

@@ -1,0 +1,19 @@
+SCAVIUM Faucet Implementacion 26 - Corte6376 - Evidencias focales, entorno Go 1.23.2 (GOPROXY=off) / Node 22
+BASE: 6143 aplicado; 6365 generado anterior; 6366-6376 trabajo actual. SIN pruebas reales productivas.
+
+RED 6366: node test-wallet-discovery-6366.cjs: Cannot find module wallet-discovery.js. GREEN con modulo; resultado PASS.
+RED 6369: go test -run TestTimeline63: undefined runTimeline. GREEN con timeline.go; PASS x2.
+RED 6373: TestRPC6373ReceiptMustRemainStableBetweenSamples: recibo cambiado entre muestras retornaba nil. GREEN: detectado ErrCanonicalMismatch; paquete PASS x2.
+PASS node scripts/impl26/test-wallet-discovery-6366.cjs
+PASS node scripts/impl26/test-wallet-adapter-6352.cjs
+PASS node scripts/impl26/test-public-wallet-flow-6356.cjs
+PASS node scripts/impl26/test-public-wallet-6963-6368.cjs
+PASS go test -count=2 -timeout=90s ./cmd/scavium-faucet/maintenance/rpc-rehearsal
+PASS go test -count=2 -timeout=90s ./cmd/scavium-faucet/internal/frontend
+PASS go test -count=2 -timeout=90s -run 'TestWebWallet6372|TestClaim5542SignedWalletInvalidKeyRetrySQLite|TestClaim5551CancellationBoundaryAndSignedRetry' ./cmd/scavium-faucet/internal/httpapi
+PASS go vet ./cmd/scavium-faucet/maintenance/rpc-rehearsal ./cmd/scavium-faucet/internal/frontend ./cmd/scavium-faucet/internal/httpapi
+PASS go build faucet + maintenance/rpc-rehearsal (binarios guardados fuera del ZIP)
+
+DIFERIDO POR ACUERDO: SQLite integral concluyente, go test ./..., race general, E2E prolongados.
+NO EJECUTADO: Flutter, navegador/wallet reales, EVM/RPC real, deployment, SQLite del usuario, hardware.
+Ver logs de la intervencion en artefactos de trabajo; el ZIP incluye esta evidencia consolidada.

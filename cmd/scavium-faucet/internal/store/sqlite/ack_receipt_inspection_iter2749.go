@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum/common"
 )
 
@@ -42,19 +44,34 @@ func (s *Store) InspectDurableAck2749(ctx context.Context, claimID string, hash 
 	if statusType != "text" {
 		return false, errors.New("durable ack claim status has invalid SQLite type")
 	}
+	// Iter6311: a signed transaction hash does not make the request's
+	// economic identity trustworthy if SQLite has converted these required
+	// TEXT fields to BLOB/INTEGER storage after the ACK was persisted.
+	if err := verifyAckClaimStorage6311(ctx, tx, claimID); err != nil {
+		return false, err
+	}
+	// Iter6288: a matching journal is not sufficient when the persisted
+	// claim lifecycle itself has physically invalid or impossible dates.
+	if err := verifyAckClaimChronology6288(ctx, tx, claimID); err != nil {
+		return false, err
+	}
 	// Iter2752: only protocol states with defined ACK semantics are readable.
 	// A malformed terminal state must never be interpreted as a missing ACK.
 	if status != "sending" && status != "sent" {
 		return false, fmt.Errorf("durable ACK inspection cannot interpret claim status %q", status)
 	}
-	var txCount, matchCount, invalidType int
+	var txCount, matchCount, invalidType, invalidID int
 	err = tx.QueryRowContext(ctx, `SELECT count(*),
   coalesce(sum(CASE WHEN typeof(tx_hash)='text' AND lower(tx_hash)=lower(?) THEN 1 ELSE 0 END),0),
-  coalesce(sum(CASE WHEN typeof(tx_hash)<>'text' THEN 1 ELSE 0 END),0)
-  FROM transactions WHERE request_id=?`, hash.Hex(), claimID).Scan(&txCount, &matchCount, &invalidType)
+  coalesce(sum(CASE WHEN typeof(tx_hash)<>'text' THEN 1 ELSE 0 END),0),
+  coalesce(sum(CASE WHEN typeof(id)<>'integer' OR id<=0 THEN 1 ELSE 0 END),0)
+  FROM transactions WHERE request_id=?`, hash.Hex(), claimID).Scan(&txCount, &matchCount, &invalidType, &invalidID)
 	if err != nil {
 		return false, err
 	}
+	// Iter6324: a terminal receipt's AUTOINCREMENT identity is part of its
+	// durable row contract. SQLite permits out-of-band updates to ID=0 or
+	// negative IDs, which cannot be treated as legitimate appended evidence.
 	var journalCount, journalMatch, journalHashMatch, journalInvalidResolution int
 	err = tx.QueryRowContext(ctx, `SELECT count(*),
   coalesce(sum(CASE WHEN typeof(tx_hash)='text' AND lower(tx_hash)=lower(?) AND typeof(resolved_at)='text' AND length(trim(resolved_at))>0 THEN 1 ELSE 0 END),0),
@@ -65,8 +82,36 @@ func (s *Store) InspectDurableAck2749(ctx context.Context, claimID string, hash 
 		return false, err
 	}
 	// Iter2764: an empty or whitespace-only resolved_at is not durable resolution.
-	if journalInvalidResolution != 0 || txCount > 1 || journalCount > 1 || (journalCount == 1 && journalHashMatch != 1) || invalidType > 0 || (txCount == 1 && matchCount != 1) || (journalCount == 1 && journalMatch != 1 && status == "sent") {
+	if journalInvalidResolution != 0 || txCount > 1 || journalCount > 1 || (journalCount == 1 && journalHashMatch != 1) || invalidType > 0 || invalidID > 0 || (txCount == 1 && matchCount != 1) || (journalCount == 1 && journalMatch != 1 && status == "sent") {
 		return false, errors.New("durable ack evidence contradicts requested hash or journal")
+	}
+	// Iter6262: optional transaction metadata must retain its original storage
+	// shape and, for signed transfers, agree with the RLP journal. Read within
+	// the SAME transaction as the journal to avoid cross-commit conclusions.
+	signedEvidence := domain.Transaction{Hash: hash}
+	if txCount == 1 {
+		signedEvidence, err = inspectAckTxWitness6262(ctx, tx, claimID, hash, journalCount == 1)
+		if err != nil {
+			return false, err
+		}
+	}
+	// Iter6251: matching hash columns are not enough to attest a durable
+	// signed payout. A tampered RLP, nonce, chain or signer must not be
+	// interpreted as a committed or safely pending ACK. Reuse the same
+	// cryptographic journal check as Ack, within this read snapshot. Legacy
+	// unsigned/hash-only ACKs have no journal row and remain supported.
+	if journalCount == 1 && journalHashMatch == 1 {
+		if err := verifyAckJournalShape6253(ctx, tx, claimID); err != nil {
+			return false, err
+		}
+		if err := validateAckSignedPayload2009(ctx, tx, claimID, hash.Hex(), signedEvidence); err != nil {
+			return false, fmt.Errorf("durable ACK signed lineage is invalid: %w", err)
+		}
+		// Iter6264: even valid signed bytes cannot certify a v1 claim whose
+		// amount, recipient or asset was modified after preparation.
+		if err := verifyAckReservedPayout6264(ctx, tx, claimID); err != nil {
+			return false, err
+		}
 	}
 	// Impl26/3197: a matching hash alone is not a durable ACK when the
 	// transaction row has a contradictory lifecycle. A legacy/corrupt row
@@ -163,6 +208,19 @@ func (s *Store) InspectDurableAck2749(ctx context.Context, claimID string, hash 
 	}
 	if globalRPCWindows != 0 && status == "sent" {
 		return false, errors.New("durable ACK inspection blocked by unresolved global RPC broadcast window")
+	}
+	// Iter6297: a different claim's unresolved RPC window owning this same
+	// hash is contradictory even when this claim is still sending. A pending
+	// inspection returns (false,nil) only for inconclusive evidence, not for
+	// a demonstrable collision with another owner's broadcast attempt. BLOB
+	// hash storage must not evade detection through Go/SQLite conversions.
+	var foreignRPCOwners int
+	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM broadcast_inflight
+  WHERE claim_id<>? AND lower(CAST(tx_hash AS TEXT))=lower(?)`, claimID, hash.Hex()).Scan(&foreignRPCOwners); err != nil {
+		return false, fmt.Errorf("inspect foreign RPC broadcast hash owners: %w", err)
+	}
+	if foreignRPCOwners != 0 {
+		return false, errors.New("durable ack hash belongs to another RPC broadcast window")
 	}
 	if status == "sent" {
 		if txCount != 1 || matchCount != 1 || (journalCount == 1 && journalMatch != 1) {

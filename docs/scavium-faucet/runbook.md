@@ -147,6 +147,8 @@ The response includes process-local counters for accepted claims, rejected claim
 
 ### Phase 22 RPC failover and wallet runtime visibility
 
+RPC failover for the sender and worker remains intentionally startup-only. Since Iter6388 an explicit opt-in `SCAVIUM_FAUCET_WATCHER_READ_FAILOVER_ENABLED=true` adds runtime failover for **watcher read operations only**. See [watcher read failover runbook](phasex-impl26-px54-watcher-read-failover-runbook.md); it does not switch the signed sender/nonce manager or authorize retries of ambiguous payments. The default (`false`) preserves historical behavior.
+
 RPC failover is intentionally startup-only. Configure the primary endpoint in `SCAVIUM_FAUCET_RPC_URL` and optional fallback candidates in `SCAVIUM_FAUCET_RPC_SECONDARY_URLS`. On startup the app dials candidates in order and validates the configured chain ID before keeping one. After startup, one selected RPC client is shared by sender, watcher, readiness, and wallet visibility. Do not treat this as load balancing or high availability; if the selected endpoint degrades later, alerts and operator restart/failover remain the safe response.
 
 Admin-only wallet visibility is available at:

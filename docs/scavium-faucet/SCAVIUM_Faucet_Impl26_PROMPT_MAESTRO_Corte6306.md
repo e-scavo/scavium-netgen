@@ -1,0 +1,11 @@
+# SCAVIUM Faucet - Implementacion 26 - PROMPT MAESTRO Corte6306
+
+**Ultima base APLICADA confirmada: 6143. Ultimo generado: 6144-6306 sin confirmacion de aplicacion. Proxima iteracion: 6307.** Si 6306 no esta aplicado, siguiente diferencial es 6144-N desde 6143. Si confirma aplicado, siguiente 6307-N desde 6306. Respetar historico 6152..6306, auditoria append-only, tres documentos de continuidad, manifiesto, DIFF, pruebas reales y reconstruccion independiente de ZIP.
+
+## Cambios 6296-6306
+
+Tres bloques funcionales reales: (1) inspeccion de ACK pendiente rechaza propietario extranjero de barrera RPC con mismo hash en la misma lectura SQLite, sin romper precedencia historica de error global RPC para ACK confirmado; (2) el preflight de IP verifica el contador entero positivo `sqlite_sequence` contra la identidad ID y rechaza ausencia, reduccion y cambios de tipo; (3) rechaza nombres de secuencia ambiguos por capitalizacion y entradas duplicadas. Tres ciclos RED-GREEN, 8 RED concluyentes y un caso BLOB validado luego del fix, primera regresion historica de mensaje ACK FAIL y luego PASS x2; test CLI opt-in/verify/preview sin efectos colaterales PASS x2. No cambia migraciones 001-101 ni activa el backfill.
+
+Pruebas focales ACK/SQLite y CLI -count=2 PASS; go vet y go build faucet/CLI PASS. Primera compilacion inicial agotó limite de ejecucion, sin resultado y sin contarse como test. **Diferir** `go test ./...`, SQLite integral concluyente, race general y E2E largos. No declarar pruebas sobre SQLite real del usuario, EVM RPC real, Flutter o infraestructura.
+
+**Global historico 82%/18% (+0pp), X.5 no cuantificable sin ponderaciones, ningun hito general completamente cerrado.** Pendientes y bloqueos: PX1 backup/upgrade/restore en SQLite real; PX5.1 proxy/XFF/firewall/roles; PX5.2 proof-IP/adapters/Flutter/captcha/E2E y mantenimiento en copia; PX5.3 custodios/rotacion/hardware; PX5.4 RPC EVM real; PX5.5 integrales diferidas; PX6.1 reorg/finality reales; transversal contencion multiproceso, journal/lineage residual y deriva de esquema. Mantener multiples iteraciones con RED/GREEN verificable, corregir regresiones, continuar pendientes independientes. No pedir aplicar cada iteracion. APLICAR 6144-6306 desde 6143 solo con backup SQLite consistente, sin backfill productivo.

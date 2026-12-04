@@ -1,0 +1,3 @@
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	0.008s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.423s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/worker	0.016s

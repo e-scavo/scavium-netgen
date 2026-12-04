@@ -1,0 +1,13 @@
+SCAVIUM Faucet Impl26 — EVIDENCIA Corte6152
+
+6144: test Go de triggers con nombre válido pero cuerpo inoperante: cinco clases de guardas; intento de RED no concluyente (compilación inicial excedió límite).
+6145: guardas de DDL persistente sobre los 20 triggers administrativos/owner 076-095. GREEN -count=1 PASS.
+6146: 20 tests de ausencia de guardas + equivalente DDL formateado. GREEN de 6144/6146 -count=2 PASS.
+6147: RED real de CHECK en otra columna y CHECK de tabla: DOS FAIL documentados en VALIDACIONES antes de la modificación; marker se habría registrado incorrectamente.
+6148: extracción de tokens de definición top-level específica de columna; GREEN de 6144/6146/6147/6148/6132 -count=2 PASS.
+6149: regresión histórica acotada migrations + admin receipt + owner 604 + allowlist + policy -count=1 PASS.
+6150: test Go de re-migración 020,038,039,040,041 en DB reconstruida con columnas existentes -count=3 PASS, DDL intacto.
+6151: diez tests locales corregidos 6143.6, cinco paquetes -count=2 PASS.
+6152: go vet (cinco paquetes), go build faucet PASS. No se ejecutó suite general SQLite/race.
+
+Balance: 6 iteraciones con código/tests intervenidos (6144/6145/6146/6147/6148/6150); 3 rondas de QA/validaciones (6149/6151/6152) no contadas como funcionales. No nuevas migraciones SQL, no tests desactivados.

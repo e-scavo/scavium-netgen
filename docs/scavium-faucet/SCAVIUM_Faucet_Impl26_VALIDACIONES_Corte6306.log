@@ -1,0 +1,15 @@
+SCAVIUM Faucet - Implementacion 26 - Validaciones Corte6306, 2026-12-04
+RED TestAck6296: propietario de ventana RPC ajeno con mismo hash TEXT aceptado como pending; primer caso BLOB fallo por error en limpieza de fixture, corregido antes de GREEN.
+GREEN TestAck6296 x2: hash TEXT y BLOB extranjero rechazados, hash extranjero distinto tolerado, ACK pending valido permanece pending.
+RED TestMaintenance6298: 5/5 corrupciones sqlite_sequence (fila ausente, cero, negativa, TEXT, BLOB) aceptadas.
+GREEN TestMaintenance6298 x2: cinco corrupciones rechazadas, tabla vacia y contador historico tras DELETE aceptados.
+RED TestMaintenance6300: 2/2 variantes de capitalizacion distinta de nombre de secuencia aceptadas; duplicate row ya rechazada.
+GREEN TestMaintenance6300 x2: variantes de nombre no canonico y duplicado rechazados.
+REGRESION inicial TestAck3856: FAIL por cambio de precedencia del mensaje global RPC en estado sent; se ajusto el orden de verificaciones.
+PASS regresion final ACK/SQLite y mantenimiento seleccionados -count=2 (regression_ack_store_final.log).
+PASS CLI seleccionado -count=2 (regression_cli_selected.log).
+PASS TestMaintenance6303CLIRejectsBrokenSequenceWithoutMutation -count=2.
+PASS go vet SQLite/faucet/CLI, go build faucet y CLI (ejecutados sobre estado final).
+INCOMPLETA: primera compilacion/ejecucion de TestAck6296 agoto timeout externo antes del resultado, no se computa PASS/FAIL.
+DIFERIDAS: SQLite integral concluyente; go test ./...; race general; E2E largos.
+NO EJECUTADAS: SQLite productiva del usuario, RPC EVM real, Flutter, infraestructura, hardware, backfill productivo.

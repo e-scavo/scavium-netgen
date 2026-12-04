@@ -1,0 +1,15 @@
+SCAVIUM Faucet Implementación 26 — VALIDACIONES Corte6200
+BASE: ZIP COMPLETO 6143 APLICADO CONFIRMADO; PREVIO GENERADO: 6144-6188, NO APLICADO CONFIRMADO; DIFERENCIAL NUEVO: 6144-6200.
+6189 PRETEST: primera ejecución sin GOPATH offline correcto -> no llegó a compilar, no contabilizada RED funcional; re-ejecución con GOPATH=/mnt/data/impl26-gopath: RED de compilación método PreviewLegacyAbuseSignalIPs undefined y RED CLI flag --preview inexistente.
+6190 GREEN: go test -count=2 TestLegacy6189|TestMaintenance6189|TestAbuse6164 etc sqlite + maintenance -> PASS.
+6191 RED: test nuevo falla por helper abuseMaintenanceWriterDSN6192 undefined (RED de compilación para comportamiento aún no agregado, no un fallo conductual reproducido de OpenAbuseIPMaintenance).
+6192 GREEN: escritor con mode=rw/no creación, prueba nombres ? y regresiones CLI antiguas x2 -> PASS.
+6193 RED CONDUCTUAL: --verify-only con ctx cancelado devuelve nil y certifica validación -> FAIL reproducido.
+6194 GREEN: contextos de mantenimiento/preflight y signal.NotifyContext CLI; tests 6177/6179/6183/6188/6189/6193 y store x2 -> PASS.
+6195 PASS: nuevo test compara reporte con número efectivamente actualizado, exige conexión read-only, path OS literal con ?, paginación y exclusión; PASS x1.
+6196 PASS: clasificador compartido preview/writer, regressions x2 de backfill/migraciones/CLI -> PASS.
+6197 PASS: SQLite seleccionado migration, abuse, legacy preview, ACK 2272/2273/2437/2438/2440/2450 x2 (8.870s); cross maintenance/iputil/abuse x2 -> PASS (2.281s, 0.004s, 0.002s). NO suite SQLite integral.
+6198 PASS: go vet sqlite/maintenance/iputil/abuse (EXIT 0), go build faucet (EXIT 0), go build maintenance CLI (EXIT 0).
+6199/6200: audit/documentos/procedimiento, manifiesto, diff, ZIP y reconstrucción desde base aplicada; ver informe de empaquetado.
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, go test ./..., race general, E2E largos.
+NO EJECUTADOS POR LIMITACIÓN EXTERNA: DB real usuario, RPC EVM real, Flutter, hardware, proxy/firewall, backfill real/producción.

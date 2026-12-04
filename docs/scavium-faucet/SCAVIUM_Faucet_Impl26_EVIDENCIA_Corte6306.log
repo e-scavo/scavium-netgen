@@ -1,0 +1,11 @@
+Evidencias Corte6306 - reproducciones reales en entorno linux go1.23.2 offline.
+RED: TestAck6296PendingRejectsForeignRPCHashOwnership/text -> false,nil (falla esperada antes del fix). Test BLOB inicial no pudo ejecutar por fixture, corregido.
+GREEN x2: TestAck6296 (TEXT/BLOB) y caso ajeno hash diferente PASS.
+RED: TestMaintenance6298RejectsSequenceCounterDrift 5 fallos reales.
+GREEN x2: TestMaintenance6298RejectsSequenceCounterDrift y AcceptsLegitimateDeletedRowHighWater PASS.
+RED: TestMaintenance6300RejectsAmbiguousSequenceName 2 fallos reales; duplicado ya PASS.
+GREEN x2: TestMaintenance6300 (ambiguedad y duplicacion) PASS.
+FAIL historico detectado: TestAck3856ReadbackRespectsGlobalRPCFence (mensaje). Se reordeno guard para compatibilidad; PASS regresion final x2.
+CLI TEST PASS x2: TestMaintenance6303CLIRejectsBrokenSequenceWithoutMutation.
+REGR ACK SQLite x2 PASS, CLI seleccionado x2 PASS; go vet y build faucet/CLI PASS.
+Fuentes de evidencia de ejecucion en logs internos de trabajo; resumen reproducible aqui. NUNCA clasificar compilacion inicial por timeout como prueba exitosa.

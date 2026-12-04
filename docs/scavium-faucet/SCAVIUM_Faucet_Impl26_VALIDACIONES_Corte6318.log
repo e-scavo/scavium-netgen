@@ -1,0 +1,16 @@
+SCAVIUM Faucet Impl26 Corte6318 | Base 6143 aplicada, ultimo generado 6306 no confirmado
+Numeracion 6307-6318; solo pruebas reales. GOPROXY=off, GOSUMDB=off, go1.23.2 linux/amd64, modulo Go 1.24.0 bajo compatibilidad.
+RED 6307 (test TestMaintenance6307): ID 0 e ID -9 aceptados por preflight, 2 FAIL. Positivo deleted high-water PASS.
+RED 6310 (test TestAck6310): BLOB de address y amount_wei aceptados como ACK, 2 FAIL. Caso preliminar amount_wei=1 no es RED valido: TEXT affinity normaliza asignacion, retirado.
+GREEN 6308/6311 x2: TestMaintenance6307 / TestAck6310 PASS.
+RED 6312: test TestMaintenance6312, preview y writer certificaban pagina omitiendo ID 0; writer mutaba otro registro, 2 FAIL.
+GREEN 6313 x2: guarda dentro de transacciones y rollback sin mutaciones PASS.
+RED 6314: preview/backfill retornaban Complete ante afterID>throughID, 2 FAIL.
+GREEN 6315 x2: rechazo de rango invertido, caso vacio valido PASS.
+PASS 6316: CLI verify-only/preview/check-normalized/apply, ID negativo sin mutacion, x2. Legacy CLI 6217/6232/6303 x2 PASS.
+PASS 6317: ACK/SQLite seleccionados (incluye SIGKILL 2269/2270/2271, global RPC 3856, lost ACK restart 3850), -count=2.
+PASS 6317: 4 paquetes go vet; go build faucet y CLI.
+INCOMPLETA inicialmente: primera regex de regresion store demasiado restrictiva no selecciono casos; rerun correcto con -v, tests seleccionados efectivamente ejecutados x2 PASS (store_regression_real.log).
+DIFERIDAS POR ACUERDO: SQLite integral, go test ./..., race general, E2E largos.
+NO EJECUTADAS: SQLite real, RPC EVM real, Flutter, infraestructura, hardware, backfill productivo.
+MIGRACIONES SQL 001-101 no modificadas.

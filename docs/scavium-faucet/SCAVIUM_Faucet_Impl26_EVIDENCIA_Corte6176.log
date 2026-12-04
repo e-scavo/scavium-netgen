@@ -1,0 +1,13 @@
+SCAVIUM Faucet Impl26 Corte6176 — evidencia RED/GREEN y revisión
+RED 6164 [impl26-red-6164.log]: s.NormalizeLegacyAbuseSignalIPs undefined, 9 usos de test (fallo compilación esperado; test primero).
+GREEN 6165 [impl26-green-6165.log]: ok sqlite 0.639s x2, transacción/resume/rollback/idempotencia.
+RED 6166 [impl26-red-6166.log]: TestMigration6166QuotedDefaultContainingSpacesDoesNotBreakValidRepair falla en spaced-text, check-looking-literal, escaped-quote; TestMigration6166QuotedDEFAULTWithRealCHECKReplays falla. En todos los casos el parser antiguo toma solo el primer fragmento del DEFAULT entrecomillado.
+REGRESIÓN PROPIA 6167 [impl26-green-6167.log]: 'unsupported ADD COLUMN modifier (': cierre de CHECK prematuro, corregido en 6168.
+REGRESIÓN PROPIA 6168 [impl26-green-6168.log]: 'inspect CHECK on table REQUESTS: sql: no rows'; tokens uppercase vs tabla case-sensitive sqlite_master, corregido en 6169.
+GREEN 6169 [impl26-green-6169.log]: ok sqlite 5.092s (x2).
+FIXTURE CLI 6170 [impl26-green-6170.log]: s.DB undefined en test; fixture corregida con conexión SQLite de prueba, sin cambiar interfaz Store.
+GREEN CLI 6171 [impl26-green-6171.log]: ok maintenance 0.528s (x2).
+REGRESSION 6172 [impl26-regression-6172.log]: sqlite 12.100s PASS x2, maintenance no tests to run en ese selector.
+CROSS 6173 [impl26-cross-6173.log]: resultado parcial; mantenimiento 0.996s, iputil 0.012s, abuse 0.005s, faucet 19.585s PASS; herramienta interrumpida por timeout antes de otros resultados. No contabilizar como PASS completo.
+VET/BUILD 6174: exit=0, CLI y faucet ejecutables compilados correctamente. HTTP/admin/app focales 6175 PASS.
+No se han ejecutado pruebas contra archivos privados o infra del usuario. No se han alterado migraciones SQL 001-101.

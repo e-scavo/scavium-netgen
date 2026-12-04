@@ -1,0 +1,14 @@
+# Evidencia de ejecucion - Corte6295 (2026-12-04)
+# Base 6143 completa; overlay acumulativo 6144-6286; ultima intervencion 6287-6295.
+RED inicial nueve casos: red_initial2.log: TestMaintenance6289 (3), TestAck6287 (6), FAIL real.
+GREEN inicial nueve: green_1.log: TestMaintenance6289 y TestAck6287 -count=2 PASS.
+RED colacion: red_marker_collation.log: TestMaintenance6290 NOCASE/RTRIM (2) FAIL real.
+GREEN colacion: green_marker_collation.log: TestMaintenance6290/6278/6282 -count=2 PASS.
+Regresion SQLite seleccionada: regression_focus.log: PASS -count=2.
+Primer go vet erroneo: ruta ./cmd/scavium-faucet/internal/store sin Go files; comando corregido, go_vet.log PASS.
+Go build faucet y CLI: go_build.log PASS.
+Regresion final con compatibilidad offset y PK DESC: regression_final.log: PASS -count=2.
+Suite CLI no filtrada: cli_final.log sin salida antes de timeout del entorno; INCOMPLETA, no PASS.
+CLI seleccionada: cli_focus.log PASS; cli_focus2.log -count=2 PASS.
+Ultimo go vet seleccionado: go_vet_final.log PASS.
+No se ejecuto go test ./..., SQLite integral, race general, E2E largo ni hardware/RPC/SQLite real.

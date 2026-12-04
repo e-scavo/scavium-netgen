@@ -1,0 +1,70 @@
+SCAVIUM Faucet Impl26 Corte6200 — EVIDENCIA DE EJECUCIÓN (los logs sin salida de vet/build tienen EXIT 0 anotado en VALIDACIONES)
+
+=== impl26-red-6189.log ===
+# scavium-netgen/cmd/scavium-faucet/internal/store/sqlite [scavium-netgen/cmd/scavium-faucet/internal/store/sqlite.test]
+cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_preview_iter6189_test.go:23:18: s.PreviewLegacyAbuseSignalIPs undefined (type *Store has no field or method PreviewLegacyAbuseSignalIPs)
+cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_preview_iter6189_test.go:30:19: s.PreviewLegacyAbuseSignalIPs undefined (type *Store has no field or method PreviewLegacyAbuseSignalIPs)
+cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_preview_iter6189_test.go:37:18: s.PreviewLegacyAbuseSignalIPs undefined (type *Store has no field or method PreviewLegacyAbuseSignalIPs)
+cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_preview_iter6189_test.go:53:17: s.PreviewLegacyAbuseSignalIPs undefined (type *Store has no field or method PreviewLegacyAbuseSignalIPs)
+cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_preview_iter6189_test.go:56:17: s.PreviewLegacyAbuseSignalIPs undefined (type *Store has no field or method PreviewLegacyAbuseSignalIPs)
+cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_preview_iter6189_test.go:61:17: s.PreviewLegacyAbuseSignalIPs undefined (type *Store has no field or method PreviewLegacyAbuseSignalIPs)
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite [build failed]
+--- FAIL: TestMaintenance6189PreviewReadOnlyAndMutuallyExclusive (0.12s)
+    main_iter6189_test.go:35: read-only preview failed: arguments: flag provided but not defined: -preview
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.122s
+FAIL
+
+=== impl26-green-6190.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.065s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.618s
+
+=== impl26-regression-6190.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.627s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	1.532s
+
+=== impl26-red-6191.log ===
+# scavium-netgen/cmd/scavium-faucet/internal/store/sqlite [scavium-netgen/cmd/scavium-faucet/internal/store/sqlite.test]
+cmd/scavium-faucet/internal/store/sqlite/abuse_maintenance_existing_iter6191_test.go:15:32: undefined: abuseMaintenanceWriterDSN6192
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite [build failed]
+FAIL
+
+=== impl26-green-6192.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.217s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	1.325s
+
+=== impl26-red-6193.log ===
+--- FAIL: TestMaintenance6193VerifyOnlyHonorsAlreadyCanceledContext (0.10s)
+    main_iter6193_test.go:24: canceled verify-only should not report success: <nil>
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.102s
+FAIL
+
+=== impl26-green-6194.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.044s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	1.526s
+
+=== impl26-green-6195.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.309s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.380s
+
+=== impl26-green-6196.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.948s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	2.059s
+
+=== impl26-regression-6197-sqlite.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	8.870s
+
+=== impl26-regression-6197-cross.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	2.281s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.004s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.002s
+
+=== impl26-vet-6198.log ===
+[sin salida; resultado EXIT 0 documentado]
+
+=== impl26-build-6198.log ===
+[sin salida; resultado EXIT 0 documentado]
+
+=== impl26-build-maint-6198.log ===
+[sin salida; resultado EXIT 0 documentado]

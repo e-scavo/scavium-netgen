@@ -1,0 +1,113 @@
+SCAVIUM Faucet Impl26 Corte6237: logs focales seleccionados. Vet/build silenciosos con exit=0 son exitosos según comando set -e; no implican validación real de producción.
+
+
+===== impl26-red-6226.log =====
+--- FAIL: TestMigration6226ProductionOpenRejectsAbuseIndexDrift (0.36s)
+    --- FAIL: TestMigration6226ProductionOpenRejectsAbuseIndexDrift/missing_ip_index (0.16s)
+        migration_abuse_index_iter6226_test.go:36: production Open accepted altered anti-abuse index with applied marker 003
+    --- FAIL: TestMigration6226ProductionOpenRejectsAbuseIndexDrift/substituted_ip_index (0.10s)
+        migration_abuse_index_iter6226_test.go:36: production Open accepted altered anti-abuse index with applied marker 003
+    --- FAIL: TestMigration6226ProductionOpenRejectsAbuseIndexDrift/missing_kind_index (0.10s)
+        migration_abuse_index_iter6226_test.go:36: production Open accepted altered anti-abuse index with applied marker 003
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.368s
+FAIL
+
+
+
+===== impl26-green-6227.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.749s
+
+
+
+===== impl26-red-6228.log =====
+--- FAIL: TestMigration6228ProductionOpenRejectsRebuiltAbuseTableShape (0.41s)
+    --- FAIL: TestMigration6228ProductionOpenRejectsRebuiltAbuseTableShape/recyclable_identity (0.11s)
+        migration_abuse_shape_iter6228_test.go:41: production Open accepted re-created incompatible abuse evidence table
+    --- FAIL: TestMigration6228ProductionOpenRejectsRebuiltAbuseTableShape/nullable_ip (0.09s)
+        migration_abuse_shape_iter6228_test.go:41: production Open accepted re-created incompatible abuse evidence table
+    --- FAIL: TestMigration6228ProductionOpenRejectsRebuiltAbuseTableShape/wrong_ip_type (0.21s)
+        migration_abuse_shape_iter6228_test.go:41: production Open accepted re-created incompatible abuse evidence table
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.417s
+FAIL
+
+
+
+===== impl26-green-6229.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.354s
+
+
+
+===== impl26-red-6230.log =====
+--- FAIL: TestAbuse6230BackfillRejectsTriggerSideEffects (0.25s)
+    --- FAIL: TestAbuse6230BackfillRejectsTriggerSideEffects/revert_ip (0.08s)
+        abuse_legacy_backfill_iter6230_test.go:34: normalizer committed with trigger-induced evidence rewrite
+    --- FAIL: TestAbuse6230BackfillRejectsTriggerSideEffects/rewrite_sibling (0.08s)
+        abuse_legacy_backfill_iter6230_test.go:34: normalizer committed with trigger-induced evidence rewrite
+    --- FAIL: TestAbuse6230BackfillRejectsTriggerSideEffects/rewrite_claim_id (0.09s)
+        abuse_legacy_backfill_iter6230_test.go:34: normalizer committed with trigger-induced evidence rewrite
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.250s
+FAIL
+
+
+
+===== impl26-green-6231.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.207s
+
+
+
+===== impl26-red-6232.log =====
+--- FAIL: TestMaintenance6232ReadOnlyPostcheckRejectsResidualAliasesAndUnfinishedScan (0.20s)
+    main_iter6232_test.go:39: postcheck accepted unnormalized evidence: err=arguments: flag provided but not defined: -check-normalized output=
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.201s
+FAIL
+
+
+
+===== impl26-green-6233.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.486s
+
+
+
+===== impl26-regression-6234-cli.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	3.868s
+
+
+
+===== impl26-regression-6234-sqlite.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	14.818s
+
+
+
+===== impl26-cross-6235-ip.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.005s
+
+
+
+===== impl26-cross-6235-abuse.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.005s
+
+
+
+===== impl26-cross-6235-http.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.040s
+
+
+
+===== impl26-vet-6235.log =====
+[stdout/stderr vacío; exit=0 verificado en ejecución]
+
+
+===== impl26-build-6235-faucet.log =====
+[stdout/stderr vacío; exit=0 verificado en ejecución]
+
+
+===== impl26-build-6235-cli.log =====
+[stdout/stderr vacío; exit=0 verificado en ejecución]
+
+
+===== impl26-green-6236.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.223s

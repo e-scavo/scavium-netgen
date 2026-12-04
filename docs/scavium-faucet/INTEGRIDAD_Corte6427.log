@@ -1,0 +1,7 @@
+Implementacion 26 Corte 6427 - auditoria de reconstruccion
+Base aplicada confirmada: 6143; ZIP generado 6144-6427 acumulativo.
+Go tests focales CLI x2 PASS; app/chain seleccionados x2 PASS; go vet PASS; build faucet/CLI PASS.
+Suite SQLite integral, general Go, race general, E2E largos diferidos.
+No pruebas en EVM/SQLite real del usuario.
+Migraciones SQL 001-101 no modificadas. Auditoria previa conservada byte a byte.
+Los hashes finales y la verificacion de reconstruccion se realizan fuera del ZIP.

@@ -1,0 +1,14 @@
+AssertionError [ERR_ASSERTION]: reload after lost response must reuse same key
++ actual - expected
+
++ 'fresh-key-2'
+- 'fresh-key-1'
+             ^
+
+    at /mnt/data/impl26-6399/work/scavium-netgen/scripts/impl26/test-public-claim-session-6403.cjs:29:71 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'fresh-key-2',
+  expected: 'fresh-key-1',
+  operator: 'strictEqual'
+}

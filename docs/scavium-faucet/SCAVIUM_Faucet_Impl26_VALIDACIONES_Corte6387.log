@@ -1,0 +1,15 @@
+SCAVIUM Faucet - Implementacion 26 - VALIDACIONES Corte6387 - 2026-12-04
+Base aplicada 6143; ultimo generado 6144-6376; nuevo corte 6144-6387 acumulativo.
+RED 6377: node test-wallet-network-switch-6377.cjs => TypeError w.switchChain is not a function.
+GREEN 6378-6379: cambio EIP-1193 explicito, eventos chainChanged y DOM; PASS Node x1.
+RED 6380: go test -run TestRPCFailoverDrill638 => undefined runPinnedFailoverDrill (compilacion).
+GREEN 6381: failover read-only con genesis y anchor preaprobados; PASS Go focal x2.
+6382: Node Web DOM/API de switch de red y claim firmado PASS.
+6383: HTTP real local go-ethereum NewValidatedClient, primario 503 y secundario chain ID correcto PASS x2.
+RED 6384: dos pruebas conductuales demostraron falso PASS con standby caido o en fork aunque primario sano.
+GREEN 6385: standby verificado aun con primario sano, fail-closed ante mismatch; PASS x2.
+6386: Node x6 scripts PASS; Go rpc-rehearsal paquete completo PASS x2; Go chain seleccionada PASS x2; Go HTTP/frontend seleccionada PASS x2; TestWebWallet6372SignedClaimHTTPAndSQLiteRestart PASS x2.
+6386: go vet chain/frontend/httpapi/rpc-rehearsal PASS, go build faucet y cli PASS, deps GOPATH offline.
+NO EJECUTADO POR ACUERDO: SQLite integral concluyente, go test ./..., race general, E2E prolongados.
+NO EJECUTADO POR LIMITACION EXTERNA: Flutter Web/Android, wallet/navegador real, RPC EVM real, infraestructura de despliegue/hardware.
+Nota: la primera prueba chain sin GOPATH offline fallo por modulo go-ethereum no disponible en cache por defecto; se repitio con el cache offline disponible y paso x2. Dos fixtures iniciales del nuevo test standby contenian error de sintaxis en la prueba, reparado antes de clasificar los RED conductuales.

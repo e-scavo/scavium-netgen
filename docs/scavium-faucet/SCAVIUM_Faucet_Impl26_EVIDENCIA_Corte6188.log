@@ -1,0 +1,102 @@
+SCAVIUM Faucet Impl26 Corte6188 — EVIDENCIA DE EJECUCIÓN (salidas capturadas; vacío con EXIT 0 para vet/build)
+
+=== impl26-red-6177.log ===
+--- FAIL: TestMaintenance6177RefusesIncompleteMigrationWithoutRepair (0.10s)
+    main_iter6177_test.go:24: maintenance silently replayed missing schema migration
+--- FAIL: TestMaintenance6177RefusesEmptyExistingFileWithoutInitializingSchema (0.09s)
+    main_iter6177_test.go:34: maintenance initialized an empty file instead of rejecting an uninitialized DB
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.192s
+FAIL
+
+=== impl26-green-6178.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.701s
+
+=== impl26-red-6179.log ===
+--- FAIL: TestMaintenance6179LiteralDatabaseFilenameWithQueryDelimiter (0.17s)
+    main_iter6179_test.go:42: valid literal filename rejected: open existing maintenance database (without schema migration): recheck maintenance schema: read existing migration markers: SQL logic error: no such table: schema_migrations (1)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.174s
+FAIL
+
+=== impl26-green-6180.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	1.003s
+
+=== impl26-red-6181.log ===
+--- FAIL: TestMigration6181CompatibleNumericDefaultsDuringPartialRepair (0.79s)
+    --- FAIL: TestMigration6181CompatibleNumericDefaultsDuringPartialRepair/decimal (0.11s)
+        migration_numeric_defaults_iter6181_test.go:30: identical default should repair: apply migration fixture_6181_decimal.sql: incompatible pre-existing column in "ALTER TABLE numeric_defaults_6181 ADD COLUMN version REAL DEFAULT 1.25": unsupported ADD COLUMN modifier "."
+    --- FAIL: TestMigration6181CompatibleNumericDefaultsDuringPartialRepair/signed-decimal (0.09s)
+        migration_numeric_defaults_iter6181_test.go:30: identical default should repair: apply migration fixture_6181_signed-decimal.sql: incompatible pre-existing column in "ALTER TABLE numeric_defaults_6181 ADD COLUMN version REAL DEFAULT -1.25": unsupported ADD COLUMN modifier "."
+    --- FAIL: TestMigration6181CompatibleNumericDefaultsDuringPartialRepair/fractional (0.09s)
+        migration_numeric_defaults_iter6181_test.go:30: identical default should repair: apply migration fixture_6181_fractional.sql: incompatible pre-existing column in "ALTER TABLE numeric_defaults_6181 ADD COLUMN version REAL DEFAULT .5": unsupported DEFAULT expression
+    --- FAIL: TestMigration6181CompatibleNumericDefaultsDuringPartialRepair/scientific (0.09s)
+        migration_numeric_defaults_iter6181_test.go:30: identical default should repair: apply migration fixture_6181_scientific.sql: incompatible pre-existing column in "ALTER TABLE numeric_defaults_6181 ADD COLUMN version REAL DEFAULT 1e-2": unsupported ADD COLUMN modifier "-"
+    --- FAIL: TestMigration6181CompatibleNumericDefaultsDuringPartialRepair/hexadecimal (0.09s)
+        migration_numeric_defaults_iter6181_test.go:30: identical default should repair: apply migration fixture_6181_hexadecimal.sql: incompatible pre-existing column in "ALTER TABLE numeric_defaults_6181 ADD COLUMN version INTEGER DEFAULT 0x2A": column NUMERIC_DEFAULTS_6181.VERSION differs: expected type="INTEGER" not-null=false default={0X2A true}, got type="INTEGER" not-null=0 default={0x2A true}
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.885s
+FAIL
+
+=== impl26-green-6182.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	5.827s
+
+=== impl26-red-6183.log ===
+--- FAIL: TestMaintenance6183VerifyOnlyOnHealthyAndDamagedDatabase (0.10s)
+    main_iter6183_test.go:29: valid DB read-only verification failed: arguments: flag provided but not defined: -verify-only
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.104s
+FAIL
+
+=== impl26-green-6184.log ===
+# scavium-netgen/cmd/scavium-faucet/internal/store/sqlite
+cmd/scavium-faucet/internal/store/sqlite/abuse_maintenance_open_iter6178.go:57:47: undefined: ctx
+FAIL	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize [build failed]
+FAIL
+
+=== impl26-green-6185.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	1.339s
+
+=== impl26-regression-6186-sqlite.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	8.880s
+
+=== impl26-regression-6187-cross.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	1.438s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.009s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.005s
+
+=== impl26-vet-6187.log ===
+[sin salida: ver resultado de exit en VALIDACIONES]
+
+=== impl26-build-6187.log ===
+[sin salida: ver resultado de exit en VALIDACIONES]
+
+=== impl26-build-cli-6187.log ===
+[sin salida: ver resultado de exit en VALIDACIONES]
+
+=== impl26-red-6188.log ===
+--- FAIL: TestMaintenance6188ReadOnlyPreflightVerifiesTargetTable (0.11s)
+    main_iter6188_test.go:33: read-only preflight certified a database without abuse_signals
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.116s
+FAIL
+
+=== impl26-green-6188.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	1.436s
+
+=== impl26-regression-6188-final-sqlite.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	8.398s
+
+=== impl26-regression-6188-final-cross.log ===
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	1.398s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.004s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.003s
+
+=== impl26-vet-6188-final.log ===
+[sin salida: ver resultado de exit en VALIDACIONES]
+
+=== impl26-build-6188-final.log ===
+[sin salida: ver resultado de exit en VALIDACIONES]
+
+=== impl26-build-maint-6188-final.log ===
+[sin salida: ver resultado de exit en VALIDACIONES]

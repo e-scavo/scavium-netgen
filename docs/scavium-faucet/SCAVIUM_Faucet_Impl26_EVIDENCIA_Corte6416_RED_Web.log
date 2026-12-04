@@ -1,0 +1,27 @@
+AssertionError [ERR_ASSERTION]: resume action must exist in the Web UI
+    at /mnt/data/impl26-6407/current/scavium-netgen/scripts/impl26/test-public-claim-resume-6407.cjs:34:10
+    at Object.<anonymous> (/mnt/data/impl26-6407/current/scavium-netgen/scripts/impl26/test-public-claim-resume-6407.cjs:53:3)
+    at Module._compile (node:internal/modules/cjs/loader:1730:14)
+    at Object..js (node:internal/modules/cjs/loader:1895:10)
+    at Module.load (node:internal/modules/cjs/loader:1465:32)
+    at Function._load (node:internal/modules/cjs/loader:1282:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    at node:internal/main/run_main_module:36:49 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: '<!DOCTYPE html>\n' +
+    '<html lang="en" data-theme="dark">\n' +
+    '<head>\n' +
+    '  <meta charset="UTF-8" />\n' +
+    '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
+    '  <title>SCAVIUM Faucet</title>\n' +
+    '  <style>\n' +
+    '    :root {\n' +
+    '      --scavo-brand-primary: #F97316;\n' +
+    '      --scavo-brand-primary-soft: #FDBA74;\n' +
+    '...',
+  expected: /id="btn-resume-claim"/,
+  operator: 'match'
+}

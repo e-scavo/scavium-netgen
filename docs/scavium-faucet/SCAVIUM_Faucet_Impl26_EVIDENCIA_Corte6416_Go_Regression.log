@@ -1,0 +1,4 @@
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect	0.868s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.906s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	0.027s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.041s

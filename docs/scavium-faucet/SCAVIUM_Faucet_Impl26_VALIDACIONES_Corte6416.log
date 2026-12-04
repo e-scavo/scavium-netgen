@@ -1,0 +1,18 @@
+SCAVIUM Faucet Impl26 Corte6416 - validation record - 2026-12-04
+Base confirmed applied: 6143. Prior generated: 6406, NOT confirmed applied.
+Work: 6407-6416. No SQL migrations changed. No production/wallet/EVM deployments tested.
+
+PASS - Node RED genuine: missing Resume Last Claim button; GREEN test-public-claim-resume-6407.cjs.
+PASS - Nine Node scripts: frontend wallet/discovery/network, idempotency/reload, new claim status resume.
+PASS - Go new recovery tool and readonly store tests twice (6411, 6412, 6414).
+PASS - Go selected app/chain/broadcast recovery tests twice.
+PASS - HTTP/SQLite wallet proof, frontend, worker selected regressions twice.
+PASS - go vet: six relevant packages.
+PASS - go build: faucet and recovery-inspect operator CLI.
+Fixture corrections: a test's SQLite filename was opened through an unsafe URI
+string and another test assumed pre-existing WAL sidecars were absent. Fixed the
+fixtures/expectations; not counted as production defects.
+Deferred by agreement: conclusive full SQLite suite, full go test ./...,
+general race, prolonged E2E.
+Not executed: user real SQLite, EVM RPC real, browser/wallet real,
+Flutter Web/Android, deployment/proxy/hardware.

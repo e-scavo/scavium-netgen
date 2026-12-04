@@ -1,0 +1,91 @@
+Impl26 Corte6249: evidencia focal. Logs vacíos para vet/build con exit=0 son correctos. La tanda 6245 terminó por timeout y no valida ningún resultado.
+
+
+===== impl26-red-6238.log =====
+--- FAIL: TestMigration6238RejectsAbuseDefaultDrift (0.62s)
+    --- FAIL: TestMigration6238RejectsAbuseDefaultDrift/ip_redirected (0.12s)
+        migration_abuse_defaults_iter6238_test.go:34: Open accepted drift in ip_redirected
+    --- FAIL: TestMigration6238RejectsAbuseDefaultDrift/score_inflated (0.22s)
+        migration_abuse_defaults_iter6238_test.go:34: Open accepted drift in score_inflated
+    --- FAIL: TestMigration6238RejectsAbuseDefaultDrift/address_default_missing (0.14s)
+        migration_abuse_defaults_iter6238_test.go:34: Open accepted drift in address_default_missing
+    --- FAIL: TestMigration6238RejectsAbuseDefaultDrift/kind_default_injected (0.14s)
+        migration_abuse_defaults_iter6238_test.go:34: Open accepted drift in kind_default_injected
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.871s
+FAIL
+
+
+
+===== impl26-green-6239.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.072s
+
+
+
+===== impl26-red-6241.log =====
+--- FAIL: TestMigration6241RejectsUnexpectedAbuseConstraints (0.34s)
+    --- FAIL: TestMigration6241RejectsUnexpectedAbuseConstraints/unique_evidence (0.20s)
+        migration_abuse_constraints_iter6241_test.go:56: Open accepted unexpected constraint: unique_evidence
+    --- FAIL: TestMigration6241RejectsUnexpectedAbuseConstraints/foreign_key_claim (0.14s)
+        migration_abuse_constraints_iter6241_test.go:56: Open accepted unexpected constraint: foreign_key_claim
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.473s
+FAIL
+
+
+
+===== impl26-green-6242.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.774s
+
+
+
+===== impl26-red-6243.log =====
+--- FAIL: TestMigration6243RejectsUnexpectedAbuseCHECK (0.21s)
+    --- FAIL: TestMigration6243RejectsUnexpectedAbuseCHECK/table_check (0.10s)
+        migration_abuse_check_iter6243_test.go:46: production Open accepted hidden CHECK restriction
+    --- FAIL: TestMigration6243RejectsUnexpectedAbuseCHECK/column_check (0.11s)
+        migration_abuse_check_iter6243_test.go:46: production Open accepted hidden CHECK restriction
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.321s
+FAIL
+
+
+
+===== impl26-green-6244.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.608s
+
+
+
+===== impl26-regression-6245-sqlite.log =====
+[sin salida stdout/stderr]
+
+
+===== impl26-regression-6246-sqlite.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	7.141s
+
+
+
+===== impl26-regression-6246-cli.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	3.957s
+
+
+
+===== impl26-vet-6247.log =====
+[sin salida stdout/stderr]
+
+
+===== impl26-build-6247-faucet.log =====
+[sin salida stdout/stderr]
+
+
+===== impl26-build-6247-cli.log =====
+[sin salida stdout/stderr]
+
+
+===== impl26-cross-6248-sqlite.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.210s
+
+
+
+===== impl26-cross-6248-http.log =====
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.006s

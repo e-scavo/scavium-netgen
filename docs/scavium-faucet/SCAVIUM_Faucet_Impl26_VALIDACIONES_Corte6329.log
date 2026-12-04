@@ -1,0 +1,18 @@
+Corte6329 - entorno Go 1.23.2 linux/amd64, GOPATH offline, GOCACHE local, GOPROXY=off
+Comandos ejecutados con -count=2:
+  go test -count=2 -timeout=90s -run '^TestAck(2749|2751|2755|2757|2758|3200|3856|6250|6252|6259|6261|6263|6265|6287|6296|6310|6323)' -v ./cmd/scavium-faucet/internal/store/sqlite
+    PASS: 116 entradas RUN incluidas subpruebas y dos repeticiones.
+  go test -count=2 -timeout=90s -run '^(TestMaintenance(6201|6218|6221|6230|6254|6276|6298|6300|6312|6314|6319|6321)|TestAbuse6164|TestLegacy6207)' -v ./cmd/scavium-faucet/internal/store/sqlite
+    PASS: 108 entradas RUN incluidas subpruebas y dos repeticiones.
+  go test -count=2 -timeout=40s -run '^TestMaintenance6325' -v ./cmd/scavium-faucet/internal/store/sqlite
+    PASS dos conexiones SQLite, drift posterior al preflight, sin mutaciones, recuperacion valida.
+  go test -count=2 -timeout=90s -run '^(TestMaintenance(6319|6321|6325)|TestAck6323|TestAck3856ReadbackRespectsGlobalRPCFence|TestAck6259SignedLineageInspectionAfterReopen)' ./cmd/scavium-faucet/internal/store/sqlite
+    PASS.
+  go vet ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/internal/abuse ./cmd/scavium-faucet/maintenance/abuse-ip-normalize ./cmd/scavium-faucet
+    PASS.
+  go build -o /tmp/faucet ./cmd/scavium-faucet
+  go build -o /tmp/abuse-ip-normalize ./cmd/scavium-faucet/maintenance/abuse-ip-normalize
+    PASS ambos.
+FALLOS REPRODUCIDOS ANTES DE LA CORRECCION: iter6319=5, iter6321=3, iter6323=2; corregidos y repetidos PASS.
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, go test ./..., race general, E2E prolongados.
+NO EJECUTADOS: DB real del usuario, RPC EVM real, Flutter, infraestructura/hardware, backfill productivo, contencion multiproceso sostenida.

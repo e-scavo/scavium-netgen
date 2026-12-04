@@ -1,0 +1,17 @@
+SCAVIUM Faucet Impl26 Corte6176 — pruebas efectivamente ejecutadas
+Base: ZIP completo 6143; diferencial acumulativo incluye 6144–6163.
+RED 6164: go test -run ^TestAbuse6164 sqlite -> FAIL build (método aún no implementado), detalles en EVIDENCIA.
+GREEN 6165: go test -count=2 -run ^TestAbuse6164 ./cmd/scavium-faucet/internal/store/sqlite -> PASS 0.639s.
+RED 6166: go test -count=1 -run ^TestMigration6166 sqlite -> FAIL (cuatro compatibilidades DEFAULT legítimas rechazadas).
+QA 6167: focales -count=2 -> FAIL por error de parser CHECK en código nuevo.
+QA 6168: focales -count=2 -> FAIL por búsqueda sqlite_master caso sensible introducida durante cambio.
+GREEN 6169: go test -count=2 -run tests Migration6166/6119/6120/6124/6125/6132/6147/6148/6150/Abuse6164 sqlite -> PASS 5.092s.
+CLI 6170: primera compilación test FAIL (fixture llamaba s.DB() que no existe). Corregido fixture (database/sql), no se exportó DB.
+CLI 6171: go test -count=2 ./cmd/scavium-faucet/maintenance/abuse-ip-normalize -> PASS 0.528s.
+REGRESSION 6172: go test -count=2 -timeout=90s -run '^(TestMigration(6119|6120|6124|6125|6132|6134|6136|6144|6145|6146|6147|6148|6150|6153|6155|6156|6158|6166)|TestAbuse(6159|6161|6164))' ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/maintenance/abuse-ip-normalize -> sqlite PASS 12.100s; CLI reported 'no tests to run' (no declarar sus tests PASS aquí).
+CROSS 6173: go test -count=2 -timeout=90s ./cmd/scavium-faucet/maintenance/abuse-ip-normalize ./cmd/scavium-faucet/internal/iputil ./cmd/scavium-faucet/internal/abuse ./cmd/scavium-faucet/internal/faucet ./cmd/scavium-faucet/internal/httpapi ./cmd/scavium-faucet/internal/admin ./cmd/scavium-faucet/internal/app -> COMANDO EXTERNO TIMEOUT. Solo CLI/iputil/abuse/faucet reportaron PASS en log, HTTP/admin/app no concluyentes. No registrar CROSS PASS.
+VET 6174: go vet ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/maintenance/abuse-ip-normalize ./cmd/scavium-faucet/internal/iputil ./cmd/scavium-faucet/internal/abuse -> PASS.
+BUILD 6174: go build -o /tmp/scavium-faucet-impl26-6174 ./cmd/scavium-faucet y go build -o /tmp/scavium-abuse-maint-impl26-6174 ./cmd/scavium-faucet/maintenance/abuse-ip-normalize -> PASS.
+TARGET 6175: go test -count=1 -timeout=40s -run '^(TestAdmin5417TrustedProxyAppendedXFF|TestAdmin5474ReservedForwardedIdentityThroughRouter|TestRole5296AdminScopeAndCanonicality|TestLive550TypedNilCanonicalClientFailsClosed)$' ./cmd/scavium-faucet/internal/httpapi ./cmd/scavium-faucet/internal/admin ./cmd/scavium-faucet/internal/app -> PASS en 3 paquetes.
+DIFERIDO POR ACUERDO: SQLite integral concluyente, go test ./..., race general, E2E largos.
+NO EJECUTADO POR ENTORNO: DB SQLite real del usuario, proxy/firewall/hardware, Flutter, EVM/RPC real.

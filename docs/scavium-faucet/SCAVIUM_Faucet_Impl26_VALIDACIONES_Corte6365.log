@@ -1,0 +1,33 @@
+SCAVIUM Faucet - Impl26 - VALIDACIONES Corte6365
+Base aplicada 6143; base generada 6351; intervencion 6352-6365.
+
+1. PX5.2 wallet EIP-1193:
+   node scripts/impl26/test-wallet-adapter-6352.cjs -> PASS
+   node scripts/impl26/test-public-wallet-flow-6356.cjs -> PASS
+   node --check ambos JS -> PASS
+   RED de componente ausente -> GREEN. RED de conexion inicial accountsChanged -> GREEN.
+   RED de texto de boton tras conexion -> GREEN.
+   Incluye challenge HTTP sintetico, firma personal_sign, cambio de cuenta,
+   mismatch de chain ID, desafio para otra direccion, modo manual.
+2. PX5.4/PX6.1 RPC rehearsal:
+   go test -count=2 ./cmd/scavium-faucet/maintenance/rpc-rehearsal -> PASS
+   RED de CLI ausente -> GREEN; RED de recibo ausente -> GREEN.
+   RED de redirect HTTP 307 seguido automaticamente -> GREEN (reanudacion rechazada).
+   Casos: two endpoints, genesis drift, network ID mismatch, fork/reorg,
+   block changed between reads, malformed headers, insufficient depth,
+   receipt canonical/pending/failed, invalid/insufficient confirmation.
+3. Frontend/API regresiones:
+   go test -count=2 ./cmd/scavium-faucet/internal/frontend -> PASS
+   go test -count=2 -run 'TestPublicConfig|TestWalletChallenge|TestWalletConfigAlias' ./cmd/scavium-faucet/internal/httpapi -> PASS
+4. go vet ./cmd/scavium-faucet/internal/frontend ./cmd/scavium-faucet/internal/httpapi ./cmd/scavium-faucet/maintenance/rpc-rehearsal -> PASS
+5. go build ./cmd/scavium-faucet y CLI RPC -> PASS, ambos binarios generados fuera del ZIP.
+6. CLI rechaza URL invalida, exit=1 -> PASS.
+7. Infraestructura/productivo NO EJECUTADO: Ethereum RPC real, Flutter/Android,
+   browser/wallet real, captcha real, SQLite productiva, nodo, hardware,
+   firewall y despliegue.
+8. DIFERIDAS POR ACUERDO: SQLite integral, go test ./... general, race
+   general, E2E prolongados.
+9. Ninguna migracion SQL 001-101 cambiada; no claves privadas en herramientas.
+
+Controles de integridad ZIP, manifiesto, CRC y reconstruccion independiente:
+se anexan despues de crear el ZIP final.

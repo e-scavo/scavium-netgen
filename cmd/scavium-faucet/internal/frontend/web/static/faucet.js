@@ -12,6 +12,11 @@
     selectedTokenID: "",
     tokenCatalogStatus: "loading",
     explorerURLSafe: false,
+    chainID: null,
+    wallet: null,
+    walletDiscovery: null,
+    walletProviderID: "",
+    pendingClaimAttempt: null,
   };
 
   function el(id) {
@@ -429,6 +434,7 @@
     var response = await fetch("/api/v1/config", { headers: { Accept: "application/json" } });
     var data = await readJSON(response);
 
+    state.chainID = Number.isSafeInteger(data.chain_id) ? data.chain_id : null;
     state.explorerTxURL = data.explorer_tx_url || "";
     state.explorerURLSafe = validExplorerTemplate(state.explorerTxURL);
 
@@ -686,6 +692,7 @@
       var response = await fetch("/api/v1/claim/" + encodeURIComponent(claimID), { headers: { Accept: "application/json" } });
       var data = await readJSON(response);
       if (!response.ok) {
+        if (response.status === 404) clearLastClaim6408();
         return;
       }
 
@@ -695,6 +702,7 @@
       setStatus(el("msg"), stateText[0], stateText[1]);
 
       if (state.statusStopSet[s]) {
+        clearLastClaim6408();
         if (state.pollTimer) {
           clearInterval(state.pollTimer);
           state.pollTimer = null;
@@ -714,6 +722,238 @@
     state.pollTimer = setInterval(function () {
       pollClaim(claimID);
     }, 3000);
+  }
+
+  function walletChanged(address) {
+    var connect = el("btn-wallet-connect");
+    var disconnect = el("btn-wallet-disconnect");
+    if (!address) setHidden(el("btn-wallet-switch-network"), true);
+    if (address) {
+      el("address").value = address;
+      if (connect) connect.textContent = "Change Wallet Account";
+      setHidden(disconnect, false);
+      if (el("wallet-status")) el("wallet-status").textContent = "Connected: " + address;
+    } else {
+      if (connect) connect.textContent = "Connect Wallet";
+      setHidden(disconnect, true);
+      if (el("wallet-status")) el("wallet-status").textContent = "Manual address mode. Wallet proof requires reconnecting.";
+    }
+  }
+
+  function refreshWalletProviders() {
+    var select = el("wallet-provider");
+    if (!select || !state.walletDiscovery) return;
+    var providers = state.walletDiscovery.list();
+    var selected = select.value;
+    var present = providers.some(function (item) {return item.id === selected;});
+    select.innerHTML = "";
+    providers.forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.label; // Never inject untrusted wallet metadata as markup.
+      select.appendChild(option);
+    });
+    if (present) select.value = selected;
+    else if (providers.length) select.value = providers[0].id;
+    setHidden(el("wallet-provider-row"), providers.length === 0);
+  }
+
+  function setupWalletProviders() {
+    if (!window.ScaviumWalletDiscovery) return;
+    state.walletDiscovery = window.ScaviumWalletDiscovery.create({
+      target: window, legacyProvider: window.ethereum, onChange: refreshWalletProviders,
+    });
+    state.walletDiscovery.start();
+  }
+
+  function resetSelectedWallet() {
+    if (state.wallet) state.wallet.dispose();
+    state.wallet = null;
+    state.walletProviderID = "";
+  }
+
+  async function refreshWalletChainControl() {
+    var connected = state.wallet;
+    var btn = el("btn-wallet-switch-network");
+    if (!connected || !connected.account() || !Number.isSafeInteger(state.chainID) || state.chainID <= 0) {
+      setHidden(btn, true);
+      return;
+    }
+    try {
+      var actual = await connected.chainID();
+      // A stale event from a previously selected wallet must not change this UI.
+      if (state.wallet !== connected) return;
+      setHidden(btn, actual === BigInt(state.chainID));
+    } catch (_) {
+      if (state.wallet === connected) setHidden(btn, true);
+    }
+  }
+
+  async function connectWallet() {
+    if (!window.ScaviumWalletAdapter) {
+      setStatus(el("msg"), "Wallet adapter unavailable. Enter an address manually.", "warn");
+      return;
+    }
+    var selected = el("wallet-provider") ? el("wallet-provider").value : "";
+    var provider = state.walletDiscovery ? state.walletDiscovery.provider(selected) : window.ethereum;
+    if (!state.wallet || state.walletProviderID !== selected) {
+      resetSelectedWallet();
+      state.walletProviderID = selected;
+      state.wallet = window.ScaviumWalletAdapter.create({
+        provider: provider,
+        onChange: walletChanged,
+        onNetworkChange: refreshWalletChainControl,
+      });
+    }
+    var btn = el("btn-wallet-connect");
+    setBusy(btn, true, "Connecting...");
+    try {
+      await state.wallet.connect();
+      // Do not change networks without an explicit user action.
+      await refreshWalletChainControl();
+      setStatus(el("msg"), "Wallet connected. You may sign an optional ownership challenge.", "success");
+    } catch (_) {
+      setStatus(el("msg"), "Wallet connection failed or was declined. Manual address entry remains available.", "warn");
+    } finally {
+      setBusy(btn, false);
+      if (btn) btn.textContent = state.wallet && state.wallet.account()
+        ? "Change Wallet Account" : "Connect Wallet";
+    }
+  }
+
+  async function switchWalletNetwork() {
+    var btn = el("btn-wallet-switch-network");
+    if (!state.wallet || !state.wallet.account() || !Number.isSafeInteger(state.chainID) || state.chainID <= 0) {
+      setStatus(el("msg"), "Connect a wallet and load the faucet network before switching.", "warn");
+      return;
+    }
+    setBusy(btn, true, "Switching...");
+    try {
+      await state.wallet.switchChain(BigInt(state.chainID));
+      await refreshWalletChainControl();
+      setStatus(el("msg"), "Wallet network matches the faucet. You may sign the ownership challenge.", "success");
+    } catch (_) {
+      setStatus(el("msg"), "Wallet network switch was declined or unavailable. You can switch manually in your wallet.", "warn");
+    } finally { setBusy(btn, false); }
+  }
+
+  async function signWalletClaimProof(address) {
+    if (!state.wallet || !state.wallet.account() || state.wallet.account().toLowerCase() !== address.toLowerCase()) {
+      throw Error("Connect the wallet for this address before signing.");
+    }
+    if (!Number.isSafeInteger(state.chainID) || state.chainID <= 0) {
+      throw Error("Faucet network chain ID unavailable. Ownership proof cannot be signed.");
+    }
+    var chainID = await state.wallet.chainID();
+    if (chainID !== BigInt(state.chainID)) {
+      throw Error("Wallet network does not match the faucet chain. Select the correct network in your wallet.");
+    }
+    var response = await fetch("/api/v1/wallet/challenge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({address: address}),
+    });
+    var challenge = await readJSON(response);
+    if (!response.ok || !challenge || typeof challenge.id !== "string" || !challenge.id ||
+        typeof challenge.message !== "string" || !challenge.message ||
+        String(challenge.address || "").toLowerCase() !== address.toLowerCase()) {
+      throw Error("Unable to obtain a valid faucet wallet challenge.");
+    }
+    var signature = await state.wallet.sign(challenge.message, address);
+    if (!state.wallet.account() || state.wallet.account().toLowerCase() !== address.toLowerCase()) {
+      throw Error("Wallet account changed. Please retry.");
+    }
+    return {wallet_challenge_id: challenge.id, wallet_signature: signature};
+  }
+
+  // Iter6403: only the *non-secret* idempotency handle survives a reload in
+  // this tab after an ambiguous POST. No captcha token, challenge or signature
+  // is persisted. Browsers blocking sessionStorage keep the in-memory behavior.
+  var claimAttemptSessionKey6403 = "scavium-faucet-claim-attempt-v1";
+  var claimAttemptLifetime6403 = 30 * 60 * 1000;
+
+  function claimAttemptStorage6403() {
+    try { return window.sessionStorage || null; } catch (_) { return null; }
+  }
+
+  function clearClaimAttempt6403() {
+    state.pendingClaimAttempt = null;
+    var storage = claimAttemptStorage6403();
+    if (storage) { try { storage.removeItem(claimAttemptSessionKey6403); } catch (_) {} }
+  }
+
+  function recoverClaimAttempt6403(identity) {
+    if (state.pendingClaimAttempt && state.pendingClaimAttempt.identity === identity) {
+      return state.pendingClaimAttempt;
+    }
+    var storage = claimAttemptStorage6403();
+    if (!storage) return null;
+    try {
+      var attempt = JSON.parse(storage.getItem(claimAttemptSessionKey6403) || "null");
+      if (attempt && attempt.identity === identity && typeof attempt.key === "string" &&
+          /^[a-zA-Z0-9_-]{1,128}$/.test(attempt.key) &&
+          Number.isFinite(attempt.at) && attempt.at <= Date.now() &&
+          Date.now() - attempt.at <= claimAttemptLifetime6403) return attempt;
+    } catch (_) {}
+    return null;
+  }
+
+  function persistClaimAttempt6403(attempt) {
+    var storage = claimAttemptStorage6403();
+    if (!storage) return;
+    try { storage.setItem(claimAttemptSessionKey6403, JSON.stringify(attempt)); } catch (_) {}
+  }
+
+  // Iter6408: a completed POST returns a non-secret claim handle. Keep only
+  // that opaque handle within the current tab so users can explicitly resume
+  // status polling after reload. Never persist proof material or auto-submit.
+  var lastClaimStorageKey6408 = "scavium-faucet-last-claim-v1";
+  var lastClaimLifetime6408 = 24 * 60 * 60 * 1000;
+
+  function validLastClaimID6408(value) {
+    return typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+  }
+
+  function loadLastClaim6408() {
+    var storage = claimAttemptStorage6403();
+    if (!storage) return null;
+    try {
+      var item = JSON.parse(storage.getItem(lastClaimStorageKey6408) || "null");
+      if (item && validLastClaimID6408(item.id) && Number.isFinite(item.at) &&
+          item.at <= Date.now() && Date.now() - item.at <= lastClaimLifetime6408) {
+        return item;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function refreshResumeClaim6408() {
+    setHidden(el("btn-resume-claim"), !loadLastClaim6408());
+  }
+
+  function clearLastClaim6408() {
+    var storage = claimAttemptStorage6403();
+    if (storage) { try { storage.removeItem(lastClaimStorageKey6408); } catch (_) {} }
+    refreshResumeClaim6408();
+  }
+
+  function saveLastClaim6408(id) {
+    if (!validLastClaimID6408(id)) return;
+    var storage = claimAttemptStorage6403();
+    if (storage) {
+      try { storage.setItem(lastClaimStorageKey6408, JSON.stringify({id: id, at: Date.now()})); } catch (_) {}
+    }
+    refreshResumeClaim6408();
+  }
+
+  function resumeLastClaim6408() {
+    var item = loadLastClaim6408();
+    if (!item) {
+      clearLastClaim6408();
+      return;
+    }
+    setStatus(el("msg"), "Checking last accepted claim without submitting another request...", "info");
+    startPolling(item.id);
   }
 
   async function submitClaim(ev) {
@@ -743,16 +983,36 @@
       body.captcha_token = captchaToken;
     }
 
+    // Iter6393: an HTTP transport failure may occur AFTER the server created
+    // the claim. Reuse its idempotency key on the next explicit user retry,
+    // but never across a different address, token, or proof mode.
+    var proofEnabled = !!(el("wallet-proof-enabled") && el("wallet-proof-enabled").checked);
+    var identity = addr.toLowerCase() + "|" + (tokenID || "") + "|" + String(proofEnabled);
+    if (!state.pendingClaimAttempt || state.pendingClaimAttempt.identity !== identity) {
+      state.pendingClaimAttempt = recoverClaimAttempt6403(identity) ||
+        { identity: identity, key: newIdempotencyKey(), at: Date.now() };
+    }
+    var attemptKey = state.pendingClaimAttempt.key;
+    var requestStarted = false;
+
     var submitBtn = el("btn-send");
     setBusy(submitBtn, true, "Submitting...");
     setStatus(el("msg"), "Submitting claim...", "info");
 
     try {
+      if (el("wallet-proof-enabled") && el("wallet-proof-enabled").checked) {
+        setStatus(el("msg"), "Requesting a one-time wallet signature...", "info");
+        var proof = await signWalletClaimProof(addr);
+        body.wallet_challenge_id = proof.wallet_challenge_id;
+        body.wallet_signature = proof.wallet_signature;
+      }
+      requestStarted = true;
+      persistClaimAttempt6403(state.pendingClaimAttempt);
       var response = await fetch("/api/v1/claim", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": newIdempotencyKey(),
+          "Idempotency-Key": attemptKey,
         },
         body: JSON.stringify(body),
       });
@@ -760,11 +1020,15 @@
       setBusy(submitBtn, false);
 
       if (!response.ok) {
+        // A 5xx response does not prove that the server failed to persist the
+        // claim. Preserve the retry key; 4xx responses are definitive rejects.
+        if (response.status < 500) clearClaimAttempt6403();
         refreshCaptcha();
         renderClaimError(data);
         return;
       }
 
+      clearClaimAttempt6403();
       renderClaim(data);
       var currentStatus = String(data.status || "queued").toLowerCase();
       var stateText = formatClaimState(currentStatus);
@@ -772,12 +1036,24 @@
 
       var claimID = data.id || data.claim_id;
       if (claimID) {
+        saveLastClaim6408(claimID);
         startPolling(claimID);
       }
       refreshCaptcha();
-    } catch (_) {
+    } catch (err) {
       setBusy(submitBtn, false);
-      setStatus(el("msg"), "Network error while submitting claim.", "error");
+      if (!requestStarted) clearClaimAttempt6403();
+      if (el("wallet-proof-enabled") && el("wallet-proof-enabled").checked) {
+        var msg = requestStarted
+          ? "Claim response unavailable after signing. Retry the same address and token to check safely."
+          : err && err.message && /wallet|chain|challenge|network/i.test(err.message)
+            ? err.message : "Unable to sign wallet proof or submit claim. Retry the one-time challenge.";
+        setStatus(el("msg"), msg, "error");
+      } else {
+        setStatus(el("msg"), requestStarted
+          ? "Claim response unavailable. Retry the same address and token to safely check the result."
+          : "Network error while submitting claim.", "error");
+      }
     }
   }
 
@@ -837,6 +1113,18 @@
 
   function bindEvents() {
     el("claim-form").addEventListener("submit", submitClaim);
+    el("btn-resume-claim").addEventListener("click", resumeLastClaim6408);
+    el("btn-wallet-connect").addEventListener("click", connectWallet);
+    el("btn-wallet-switch-network").addEventListener("click", switchWalletNetwork);
+    var walletProvider = el("wallet-provider");
+    if (walletProvider) walletProvider.addEventListener("change", function () {
+      resetSelectedWallet(); // Switching provider invalidates any pending signature.
+      walletChanged("");
+    });
+    el("btn-wallet-disconnect").addEventListener("click", function () {
+      if (state.wallet) state.wallet.disconnect();
+      setStatus(el("msg"), "Manual address mode. You can enter any valid address.", "info");
+    });
     el("btn-refresh").addEventListener("click", function () {
       loadPublicStatus().catch(function () {
         setStatus(el("msg"), "Unable to refresh status.", "warn");
@@ -865,6 +1153,8 @@
 
   async function init() {
     bindEvents();
+    refreshResumeClaim6408();
+    setupWalletProviders();
     try {
       await loadConfig();
     } catch (_) {

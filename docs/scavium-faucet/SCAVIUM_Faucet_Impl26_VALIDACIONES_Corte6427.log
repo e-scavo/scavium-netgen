@@ -1,0 +1,17 @@
+Implementacion 26 / Corte 6427 / 2026-12-04
+Base aplicada confirmada 6143; ultimo generado anterior 6416.
+
+RED 6417 (resultado real): go test -run TestRecoveryOnChain641: ERROR de compilacion undefined observeRecoveryRPC6417.
+RED 6419 (resultado real): go test -run TestRecoveryOnChain6419: ERROR de compilacion undefined corroborateRecoveryRPC6419.
+GREEN 6417: `go test -count=2 -run TestRecoveryOnChain641`: PASS.
+GREEN 6419: `go test -count=2 -run TestRecoveryOnChain641`: PASS.
+CLI 6421-6422: `go test -count=2 -run TestRecoveryCLI642`: PASS.
+HTTP 6423: `go test -count=1 -run TestRecoveryCLI6423 -v`: PASS.
+HTTP fork 6424: `go test -count=2 -run TestRecoveryOnChain641|TestRecoveryCLI642`: PASS.
+REGRESION CLI 6425: `go test -count=2 -timeout=90s ./cmd/scavium-faucet/maintenance/recovery-inspect`: PASS.
+CRUZADA 6425: `go test -count=2 -timeout=75s -run TestRecoveryInspection6414|TestWorkerAuditHTTP6401StandbyReadOnly|TestWatcherReadCycle6396ReceiptViaAnchoredSecondary|TestReadFallback6388TransportAndNoBroadcast ./cmd/scavium-faucet/internal/{app,chain}`: PASS.
+VET 6426: `go vet ./cmd/scavium-faucet/maintenance/recovery-inspect ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/internal/chain`: PASS.
+BUILD 6426: `go build -o /tmp/recovery-inspect.bin ./cmd/scavium-faucet/maintenance/recovery-inspect`: PASS.
+BUILD 6426: `go build -o /tmp/faucet.bin ./cmd/scavium-faucet`: PASS.
+
+Go 1.23.2 linux/amd64; modulo cache offline. No se declaran como ejecutadas la suite SQLite integral, `go test ./...`, race general, E2E prolongados, ni pruebas sobre RPC EVM real/SQLite productiva, Flutter, navegador y custodios reales. El CLI NO automatiza recovery ni broadcast; observaciones requieren revision manual.

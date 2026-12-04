@@ -1,0 +1,15 @@
+# VALIDACIONES Implementación 26 Corte6260 / 2026-12-04
+Base aplicada 6143; previo generado 6144–6249; este corte acumulativo 6144–6260.
+6250 RED: cinco subcasos journal firmado corrupto admitido por inspector ACK.
+6251 GREEN: cinco subcasos corregidos PASS x2.
+6252 RED: seis subcasos de drift de almacenamiento y tiempo futuro admitidos. NOTA: dos fixtures iniciales CAS TEXT no representaban drift persistido porque SQLite aplicó INTEGER affinity; cambiados por BLOB para GREEN real.
+6253 GREEN: seis subcasos corregidos PASS x2; intento intermedio con fixtures TEXT falló exclusivamente por diseño incorrecto del test y se corrigió.
+6254 RED: siete subcasos de panic ante contexto/store nil.
+6255 GREEN: siete subcasos corregidos PASS x2.
+6256 PASS: tests seleccionados de ACK y SQLite históricos, -count=2.
+6257 PASS: CLI mantenedor completo, -count=2.
+6258 PASS: go vet SQLite/CLI/HTTP/faucet; go build faucet y CLI.
+6259 PASS: test de reapertura de ACK corrupto/restaurado x2; reejecución vet y regresión focal x2 PASS.
+6260: comprobación ZIP, manifest, diff, SHA, auditoría append-only y reconstrucción desde base aplicada.
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, go test ./..., race general, E2E largos.
+NO EJECUTADOS por entorno: SQLite real, backfill real, RPC EVM real, Flutter, despliegue firewall/proxy/hardware.

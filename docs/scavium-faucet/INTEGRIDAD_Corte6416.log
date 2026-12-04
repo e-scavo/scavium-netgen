@@ -1,0 +1,9 @@
+SCAVIUM Faucet Impl26 Corte6416 - file-integrity audit
+Last applied base: 6143. Prior generated: 6406, NOT confirmed applied.
+New generated: 6144-6416. Next historical iteration 6417.
+Previous ZIP 6406 file names preserved: 326.
+Prior-to-inventory changes (without this log/manifest/DIFF): new=338 modified=10.
+Audit prefix identical to source 6143 and prior 6406; append-only.
+No code or SQL migrations deleted. No files renamed.
+ZIP CRC, per-file byte reconstruction, SHA256 and manifest verified by independent build-cut verification after archive creation.
+SQLite integral, full go test ./..., general race and prolonged E2E are deferred by agreement.

@@ -1,0 +1,43 @@
+SCAVIUM Faucet Impl26 — VALIDACIONES Corte6152 (2026-12-04)
+BASE: ZIP completo 6143 proporcionado por el usuario (archivos 6143.6 incluidos)
+ENTORNO: go1.23.2 linux/amd64, GOPATH aislado, GOPROXY=off, GOSUMDB=off
+
+REPRODUCCION RED 6147 ANTES de reparar (esperada FAIL; 2 subcasos):
+--- FAIL: TestMigration6147CHECKOnOtherColumnCannotImpersonateColumnDDL (0.26s)
+    --- FAIL: TestMigration6147CHECKOnOtherColumnCannotImpersonateColumnDDL/other-column (0.13s)
+        migration_check_scope_iter6147_test.go:30: column-level CHECK spoofed by constraint outside the column definition
+    --- FAIL: TestMigration6147CHECKOnOtherColumnCannotImpersonateColumnDDL/table-constraint (0.12s)
+        migration_check_scope_iter6147_test.go:30: column-level CHECK spoofed by constraint outside the column definition
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.260s
+FAIL
+
+[GREEN 6145 -count=1]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.569s
+
+[GREEN 6146 -count=2]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	5.015s
+
+[GREEN 6148 -count=2]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	6.225s
+
+[REGRESION 6149 -count=1]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	13.068s
+
+[REPLAY 6150 -count=3]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.324s
+
+[TEN FIXED 6151 -count=2]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	0.601s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	0.582s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.201s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.381s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.562s
+
+[VET 6152] PASS, go vet -p 2 cinco paquetes (log vacío, exit 0)
+[BUILD 6152] PASS, go build -p 2 ./cmd/scavium-faucet/... (log vacío, exit 0)
+[NO CONTAR COMO RED] test 6144 intento inicial: compilación/dependencias excedió timeout externo, sin resultado.
+
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, go test ./... completo, go test -race general, E2E prolongados.
+NO EJECUTADOS POR ENTORNO / DEPENDENCIAS: SQLite real productiva, RPC EVM real, Flutter, despliegue infra, firmas Ed25519 físicas.
+No se ejecutaron scripts destructivos sobre DB del usuario. Sin modificaciones de migraciones SQL.

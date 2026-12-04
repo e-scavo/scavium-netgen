@@ -1,0 +1,5 @@
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.017s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/config	0.005s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	1.011s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/worker	0.007s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	0.007s

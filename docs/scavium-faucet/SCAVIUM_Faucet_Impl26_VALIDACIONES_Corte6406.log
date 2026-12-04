@@ -1,0 +1,11 @@
+Corte6406 - pruebas focales de iter6399-6406 (2026-12-04)
+RED Go compilacion: WorkerAuditReadFailoverEnabled/EnvWorkerAuditReadFailoverEnabled ausentes -> red_config.log.
+GREEN Go config+app: TestWorkerAuditFallback6399Configuration + TestWorkerAuditFallback6400Wiring -count=2 PASS.
+HTTP JSON-RPC: TestWorkerAuditHTTP6401StandbyReadOnly -count=2 PASS; fixture inicial de params (numero,bool) reparado, no defecto productivo.
+RED Node session reload: clave idempotente cambia al recargar -> red_web.log.
+GREEN Node session+historical retry PASS -> green_web.log.
+Node regresiones: session, retry, public wallet/browser API, EIP6963, network switching, adapter y discovery: 8 scripts PASS -> node_regressions.log.
+Go tests focales seleccionados chain/config/app/worker/frontend -count=2 PASS -> go_regressions.log.
+Go vet x5 PASS -> vet_final.log. Go build faucet PASS -> build_final.log.
+Pruebas diferidas acordadas: SQLite integral concluyente, go test ./..., -race general, E2E prolongados.
+No realizadas: RPC EVM real, browser/wallet real, Flutter Web/Android, DB productiva, infraestrutura/hardware.

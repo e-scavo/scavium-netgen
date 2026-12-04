@@ -1,0 +1,14 @@
+Impl26 Corte6249; base aplicada 6143; último generado previo 6144–6237.
+6238: cuatro subcasos RED reales: ip_redirected, score_inflated, address_default_missing, kind_default_injected; Open aceptaba esquema alterado.
+6239: defaults físicos 003 validados en Open y mantenimiento; test GREEN -count=2, incluye equivalencia de blancos/numerales con paréntesis.
+6241: dos RED reales: UNIQUE adicional y FOREIGN KEY añadida; Open aceptaba ambos. Prueba positiva índice adicional no único.
+6242: nueva guarda constraints; GREEN -count=2.
+6243: dos RED reales: CHECK agregado a tabla y columna; Open aceptaba ambos; test positivo literal CHECK.
+6244: tokenizer SQL reutilizado para detectar CHECK ejecutable; GREEN -count=2.
+6245: tanda amplia de tests SQL/ACK agotó timeout del entorno, salida sin resultado, no se declara PASS ni fallo funcional.
+6246: regresión focal SQLite/003/maintenance -count=2 PASS; CLI mantenimiento -count=2 PASS.
+6247: go vet SQLite/CLI/IP/http PASS; go build faucet PASS; go build CLI PASS.
+6248: ACK/IP/abuso focal -count=2 PASS; proxy/http focal -count=2 PASS.
+6249: inspección ZIP/CRC/SHA256, auditoría append-only y reconstrucción completa desde 6143.
+DIFERIDO POR ACUERDO: SQLite integral, go test ./..., race general, E2E prolongados.
+NO EJECUTADO: SQLite real, backfill real, RPC EVM real, Flutter, infraestructura/proxy/hardware operativos.

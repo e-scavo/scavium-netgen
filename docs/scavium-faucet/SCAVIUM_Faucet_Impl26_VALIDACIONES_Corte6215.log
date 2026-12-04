@@ -1,0 +1,17 @@
+SCAVIUM Faucet Implementación 26 — VALIDACIONES Corte6215
+Base aplicada confirmada: 6143. Último estado generado previo 6144–6200, no confirmado aplicado. Nuevo diferencial acumulativo 6144–6215.
+6201 RED: 5 variantes de índice remote_ip y 1 columna kind ausente pasaban verify-only. GO TEST falla en 6 subcasos (ver impl26-red-6201.log).
+6202 implementación index remote_ip; prueba no GREEN total porque kind ausente todavía podía pasar (ver impl26-green-6202.log).
+6203 GREEN x2: columnas físicas tipo/nullability/PK y remote IP index comprobados, test RED anterior PASS.
+6204 RED: otros cinco índices de migración 003 ausentes o cambiados pasan verificación (5 FAIL esperados).
+6205 GREEN x2: seis índices originales verificados físicamente con PRAGMA, test nuevo PASS.
+6206 RED FUNCIONAL: preview incluyó registro insertado concurrentemente tras primera página (scanned 3 cuando al inicio había 2).
+6207 implementación highwater por ejecución; primera regresión focal detecta cambio de semántica complete en test 6195, corregido 6208.
+6208 GREEN x2: preview bajo highwater, borde exacto, cancelación, regression previa y CLI PASS.
+6209 RED: CLI sin bandera --through-id no puede reanudar preview con highwater previo.
+6210 GREEN x2: --through-id opt-in solo preview con validaciones.
+6211 SQLite focal ACK (2272/2273/2437/2438/2440/2450), migraciones/abuso/maintenance seleccionados -count=2 PASS (7.745s). Tanda cruzada de regex amplia TIMEOUT/INCOMPLETA, no contada PASS.
+6212 mantenimiento/IP/abuso seleccionados x2 PASS (2.708s, 0.005s, 0.002s).
+6213 go vet sqlite/maintenance/iputil/abuse EXIT 0; build faucet EXIT 0; build CLI EXIT 0.
+DIFERIDOS POR ACUERDO: SQLite integral concluyente, go test ./..., race general, E2E largos.
+NO EJECUTADOS POR ENTORNO: DB SQLite usuario, RPC EVM real, Flutter, hardware, firewall, proxy desplegado, backfill productivo.

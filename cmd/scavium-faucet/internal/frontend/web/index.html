@@ -587,6 +587,22 @@
           <label for="address">Scavium Address</label>
           <input type="text" id="address" placeholder="0x..." autocomplete="off" spellcheck="false" />
         </div>
+        <div id="wallet-provider-row" class="field hidden">
+          <label for="wallet-provider">Wallet provider</label>
+          <select id="wallet-provider" aria-describedby="wallet-status"></select>
+        </div>
+        <div class="inline-actions" aria-label="Optional wallet connection">
+          <button id="btn-wallet-connect" class="secondary" type="button">Connect Wallet</button>
+          <button id="btn-wallet-switch-network" class="secondary hidden" type="button">Switch to Faucet Network</button>
+          <button id="btn-wallet-disconnect" class="secondary hidden" type="button">Use Manual Address</button>
+        </div>
+        <p id="wallet-status" class="note" aria-live="polite">You can enter an address manually; wallet connection is optional.</p>
+        <div class="field">
+          <label for="wallet-proof-enabled">
+            <input id="wallet-proof-enabled" type="checkbox" /> Sign a one-time wallet ownership challenge (optional)
+          </label>
+          <p class="note">Your wallet signs only the faucet challenge. Never enter a seed phrase or private key.</p>
+        </div>
         <div id="token-row" class="field hidden">
           <label for="token-id">Token</label>
           <select id="token-id" aria-describedby="token-note token-status"></select>
@@ -605,6 +621,7 @@
         <div class="actions">
           <button id="btn-send" type="submit">Send Funds</button>
           <button id="btn-refresh" class="secondary" type="button">Refresh Faucet</button>
+          <button id="btn-resume-claim" class="secondary hidden" type="button">Resume Last Claim</button>
         </div>
         <div class="inline-actions" aria-label="Address tools">
           <button id="btn-address-status" class="secondary" type="button">Check Eligibility</button>
@@ -656,6 +673,8 @@
     </footer>
   </main>
 
+  <script src="/static/wallet-discovery.js" defer></script>
+  <script src="/static/wallet-adapter.js" defer></script>
   <script src="/static/faucet.js" defer></script>
 </body>
 </html>

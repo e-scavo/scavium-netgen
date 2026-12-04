@@ -1,0 +1,8 @@
+session idempotency 6403 PASS
+public claim retry: ambiguous result same key, accepted new key, changed identity new key PASS
+public wallet browser/API synthetic E2E: signed+manual+chain mismatch+account change+challenge mismatch PASS
+6368 EIP-6963 frontend multi-wallet claims, switch invalidation and manual fallback PASS
+wallet switch browser/API synthetic E2E: network switch and subsequent signed claim PASS
+wallet adapter: 9 behavioral checks PASS
+6366 EIP-6963 discovery provider selection and legacy fallback PASS
+network switch operational checks PASS

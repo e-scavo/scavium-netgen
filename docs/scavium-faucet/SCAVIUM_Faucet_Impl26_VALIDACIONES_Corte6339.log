@@ -1,0 +1,15 @@
+Corte 6339 - Go 1.23.2 linux/amd64, GOPATH/GOCACHE offline, GOPROXY=off GOSUMDB=off
+Pruebas:
+ - go test -count=2 ./cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal  -> PASS
+ - go test -count=2 -run '^(TestMigrateCreatesRequiredTables|TestMigrateCreatesIndexes|TestMigrateHandlesPartiallyAppliedAddColumnMigrations|TestMigration6116MissingSignedRecoveryFenceIsNotSilentlyAccepted|TestMigration6146EquivalentReceiptDDLFormattingAccepted)$' ./cmd/scavium-faucet/internal/store/sqlite -> PASS
+ - go vet ./cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet -> PASS
+ - go build .../cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal -> PASS
+ - go build .../cmd/scavium-faucet -> PASS
+ - TestUpgradeRehearsalBoundary068To1016335 -> PASS x2 (claim histórico conservado)
+ - TestUpgradeRehearsalLiteralSpecialPaths6336 -> RED real previo, GREEN x2
+ - TestUpgradeBundleIndependentVerifier6333 -> RED real previo, GREEN x2
+ - TestUpgradeRehearsalFailedMigrationNeverPublishes6336 -> PASS x2
+ - TestUpgradeRehearsalMigrationAndRestore6330 -> RED compilacion previa (CLI ausente), GREEN x2
+Diferidas por acuerdo: go test ./... general, SQLite integral concluyente, race general, E2E largos.
+No ejecutados: SQLite real del usuario, rollback de servicio/systemd, RPC EVM real, Flutter, infraestructura/hardware, backfill productivo.
+Limitacion: reporte y conteos no prueban equivalencia semantica de cada registro o autenticidad criptografica externa de archivos.

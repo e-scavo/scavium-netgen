@@ -60,7 +60,9 @@ const (
 	EnvWorkerPollSeconds                    = "SCAVIUM_FAUCET_WORKER_POLL_SECONDS"
 	EnvCanonicalAuditEnabled                = "SCAVIUM_FAUCET_CANONICAL_AUDIT_ENABLED"
 	EnvCanonicalAuditBatchSize              = "SCAVIUM_FAUCET_CANONICAL_AUDIT_BATCH_SIZE"
+	EnvWorkerAuditReadFailoverEnabled       = "SCAVIUM_FAUCET_WORKER_AUDIT_READ_FAILOVER_ENABLED"
 	EnvWatcherEnabled                       = "SCAVIUM_FAUCET_WATCHER_ENABLED"
+	EnvWatcherReadFailoverEnabled           = "SCAVIUM_FAUCET_WATCHER_READ_FAILOVER_ENABLED"
 	EnvWatcherPollSeconds                   = "SCAVIUM_FAUCET_WATCHER_POLL_SECONDS"
 	EnvMinConfirmations                     = "SCAVIUM_FAUCET_MIN_CONFIRMATIONS"
 	// EnvPrivateKey holds the hex-encoded private key used to sign transactions.
@@ -151,7 +153,9 @@ type Config struct {
 	WorkerPollSeconds                    int
 	CanonicalAuditEnabled                bool
 	CanonicalAuditBatchSize              int
+	WorkerAuditReadFailoverEnabled       bool
 	WatcherEnabled                       bool
+	WatcherReadFailoverEnabled           bool
 	WatcherPollSeconds                   int
 	MinConfirmations                     uint64
 	// PrivateKeyHex is the hex-encoded signer key. Not required when DryRun=true.
@@ -409,6 +413,13 @@ func FromEnv(lookup func(string) string) (Config, error) {
 		}
 		cfg.CanonicalAuditBatchSize = v
 	}
+	if raw := strings.TrimSpace(lookup(EnvWorkerAuditReadFailoverEnabled)); raw != "" {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s: %w", EnvWorkerAuditReadFailoverEnabled, err)
+		}
+		cfg.WorkerAuditReadFailoverEnabled = enabled
+	}
 	if raw := strings.TrimSpace(lookup(EnvWatcherEnabled)); raw != "" {
 		v, err := strconv.ParseBool(raw)
 		if err != nil {
@@ -417,6 +428,13 @@ func FromEnv(lookup func(string) string) (Config, error) {
 		cfg.WatcherEnabled = v
 	} else if !cfg.DryRun {
 		cfg.WatcherEnabled = true
+	}
+	if raw := strings.TrimSpace(lookup(EnvWatcherReadFailoverEnabled)); raw != "" {
+		v, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s: %w", EnvWatcherReadFailoverEnabled, err)
+		}
+		cfg.WatcherReadFailoverEnabled = v
 	}
 	if raw := strings.TrimSpace(lookup(EnvWatcherPollSeconds)); raw != "" {
 		v, err := strconv.Atoi(raw)
@@ -659,6 +677,19 @@ func (c Config) Validate() error {
 	}
 	if c.CanonicalAuditEnabled && (c.DryRun || !c.WorkerEnabled) {
 		errs = append(errs, errors.New("canonical audit requires a live enabled worker"))
+	}
+	if c.WorkerAuditReadFailoverEnabled {
+		if !c.CanonicalAuditEnabled || c.DryRun || !c.WorkerEnabled {
+			errs = append(errs, errors.New("worker audit read failover requires live canonical audit and enabled worker"))
+		}
+		if len(c.RPCSecondaryURLs) == 0 {
+			errs = append(errs, errors.New("worker audit read failover requires secondary RPC URL"))
+		}
+	}
+	if c.WatcherReadFailoverEnabled {
+		if c.DryRun || !c.WatcherEnabled || len(c.RPCSecondaryURLs) == 0 {
+			errs = append(errs, errors.New("watcher read failover requires live watcher and secondary RPC URL"))
+		}
 	}
 	if c.WatcherPollSeconds <= 0 {
 		errs = append(errs, errors.New("watcher poll seconds must be positive"))

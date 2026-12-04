@@ -1,0 +1,19 @@
+# VALIDACIONES Implementacion 26 Corte6273 - 2026-12-04
+Base aplicada confirmada 6143, anterior generado 6144-6260, nuevo acumulativo 6144-6273.
+6261 RED efectivo: ocho drift de metadata de transaccion de ACK persistido.
+6262 GREEN: ocho casos corregidos, PASS -count=2.
+6263 RED efectivo: tres subcasos validos de reserva v1 adulterada. Dos tests preliminares invalidos/irrelevantes fueron retirados (version 9 bloqueada por CHECK; token_address nativo fuera del contrato de pago firmado).
+6264 GREEN: reserva v1 ligada a signed payload; pruebas especificas PASS x2.
+6265 RED: cinco subcasos de timestamps invalidos/tipos BLOB/tiempo futuro/inversion.
+6266 GREEN: cronologia ACK corregida, PASS x2.
+6267 ERROR ejecutado: una regresion historica ACK con SIGKILL rechazo v1 de tipo vacio.
+6268 CORREGIDO: compatibilidad v1 token_type vacio, regresion cross PASS -count=2.
+6269 RED efectivo: preview aceptaba remote_ip BLOB fisicamente, aunque el backfill CAS ya fallaba cerrado.
+6270 GREEN: preview y apply rechazan BLOB IP fisico, prueba nueva y regresion antigua PASS -count=2.
+6271 PASS: sqlite ACK/cancelacion seleccionada -count=2; CLI completo -count=2; go vet cuatro paquetes; go build faucet y CLI.
+6272 PASS: v1 pendiente alterada falla cerrada; pruebas x2, go vet y compilacion final PASS.
+6273: CRC, diff de 6143 y reconstruccion independiente sobre ZIP de base, manifiesto, SHA256 y auditoria append-only.
+ERROR DE ENTORNO INICIAL: primer intento 6261 sin GOPATH offline no encontro modulos en proxy; se repitio con GOPATH=/mnt/data/impl26-gopath y GOPROXY=off, obteniendo RED genuino. No atribuir el fallo de red al producto.
+DIFERIDAS POR ACUERDO: SQLite integral concluyente, go test ./..., race general y E2E prolongados.
+NO EJECUTADO EN ENTORNO DEL USUARIO: SQLite real, backfill real, RPC EVM real, Flutter, proxy/firewall, hardware.
+No se reivindica certificacion criptografica de datos ante control externo total de la DB ni prueba de blockchain real.

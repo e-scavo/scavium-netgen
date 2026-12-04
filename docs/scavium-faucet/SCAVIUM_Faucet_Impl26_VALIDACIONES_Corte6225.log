@@ -1,0 +1,13 @@
+SCAVIUM Faucet Implementación 26 — VALIDACIONES Corte6225
+BASE: 6143 completo aplicado confirmado. Último previo generado: 6144–6215 no confirmado aplicado. Nuevo: 6144–6225 acumulativo.
+6216 RED: `NormalizeLegacyAbuseSignalIPsThrough` undefined, CLI --through-id en apply rechazado (impl26-red-6216-6217.log).
+6217 GREEN x2: writer bounded y apply autorizado, regresión backfill anterior y preview PASS (impl26-green-6217.log).
+6218 RED: tres variantes de índices originales con NOCASE/RTRIM/DESC incorrecto pasaban preflight.
+6219 RED: tabla abuse_signals sin AUTOINCREMENT pasaba; GREEN x2 ambos subbloques más índices anteriores (impl26-red-6218-6219.log, impl26-green-6218-6219.log).
+6220 RED funcional: apply sin resumen ni through-id en salida; GREEN x2 test de pagina truncada y reanudación (impl26-red-6220.log, impl26-green-6220.log).
+6221 GREEN x2: DDL equivalente (comillas y espacios/comentarios) y rechazo de AUTOINCREMENT en comentario (impl26-green-6221.log).
+6222 regresión: sqlite PASS x2, CLI FAIL x2 por contrato desactualizado test6209 (impl26-regression-6222.log). No declarar esta tanda PASS general.
+6223 regresión correcta: sqlite, maintenance, iputil, abuse seleccionadas PASS x2, test6209 corregido al exigir backup aún para apply bound (impl26-regression-6223.log).
+6224 regresión IP, proxy, abuso, ACK/lineage seleccionada PASS x2 (impl26-regression-6224-cross.log). go vet cuatro paquetes PASS, go build faucet PASS, go build CLI PASS (salidas silenciosas / exit=0).
+DIFERIDO POR ACUERDO: SQLite integral concluyente, go test ./..., race general y E2E largos.
+NO EJECUTADO POR ENTORNO: DB SQLite usuario, backfill real, RPC EVM real, Flutter, hardware, firewall, proxy desplegado.

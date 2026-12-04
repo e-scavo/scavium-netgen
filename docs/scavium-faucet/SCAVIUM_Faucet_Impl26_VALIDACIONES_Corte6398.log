@@ -1,0 +1,75 @@
+SCAVIUM Faucet Corte6398 - Evidencia ejecutada - 2026-12-04
+RED de compilacion inicial watcher y conducta Web reproducidos y resueltos.
+No ejecutar SQLite integral/race/suite general ni E2E prolongados por acuerdo.
+No validacion con datos reales usuario, EVM ni navegador real.
+
+=== Red inicial watcher API: ===
+# scavium-netgen/cmd/scavium-faucet/internal/chain [scavium-netgen/cmd/scavium-faucet/internal/chain.test]
+cmd/scavium-faucet/internal/chain/watcher_read_failover_6388_test.go:49:14: undefined: newWatcherReadFallback6388
+cmd/scavium-faucet/internal/chain/watcher_read_failover_6388_test.go:64:10: undefined: newWatcherReadFallback6388
+cmd/scavium-faucet/internal/chain/watcher_read_failover_6388_test.go:71:9: undefined: newWatcherReadFallback6388
+cmd/scavium-faucet/internal/chain/watcher_read_failover_6388_test.go:79:12: undefined: newWatcherReadFallback6388
+cmd/scavium-faucet/internal/chain/watcher_read_failover_6388_test.go:81:9: undefined: newWatcherReadFallback6388
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/chain [build failed]
+FAIL
+
+
+=== Error inicial compilacion propia watcher corregido: ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.005s
+
+
+=== RED Web retry: ===
+AssertionError [ERR_ASSERTION]: ambiguous network response must retry same key
++ actual - expected
+
++ 'claim-key-1'
+- 'claim-key-2'
+             ^
+
+    at /mnt/data/impl26-6388/scavium-netgen/scripts/impl26/test-public-claim-retry-6393.cjs:41:9 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'claim-key-1',
+  expected: 'claim-key-2',
+  operator: 'strictEqual'
+}
+
+
+=== HTTP real RPC: ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.016s
+
+
+=== Config: ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/config	0.003s
+
+
+=== HTTP+SQLite: ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.463s
+
+
+=== Regresion Go: ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.026s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/config	0.003s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.413s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	0.005s
+
+
+=== Regresion Node: ===
+public claim retry: ambiguous result same key, accepted new key, changed identity new key PASS
+wallet adapter: 9 behavioral checks PASS
+public wallet browser/API synthetic E2E: signed+manual+chain mismatch+account change+challenge mismatch PASS
+network switch operational checks PASS
+wallet switch browser/API synthetic E2E: network switch and subsequent signed claim PASS
+6366 EIP-6963 discovery provider selection and legacy fallback PASS
+6368 EIP-6963 frontend multi-wallet claims, switch invalidation and manual fallback PASS
+
+
+=== Vet y build: ===
+go vet PASS
+faucet build PASS
+rpc rehearsal build PASS
+
+
+=== Watcher full polling cycle 6396 ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.003s
+
