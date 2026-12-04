@@ -19500,3 +19500,211 @@ El usuario ratifico la prioridad **cerrar hitos funcionales generales e integrac
 **Global historico 82% → 82% (+0pp), restante 18%; PX5/X.5 sin denominador ponderado. Cero hitos generales cerrados adicionalmente.** Tests Go / Node / E2E en este corte: **no ejecutados** por no haber cambios funcionales. Se preserva la evidencia de pruebas anteriores; las suites integrales siguen diferidas. Los nuevos controles documentales no constituyen una validacion productiva.
 
 **Decision APLICAR el diferencial 6144–6428 directamente sobre 6143** si se desea cambiar de chat con una base clara; no requiere aplicar 6427 por separado. Al confirmar aplicado 6428, siguiente paquete 6429–N; si no, mantener 6144–N desde 6143.
+
+## Corte 6434 — PX5.4 procedimiento de operador y PX5.2 CAPTCHA/proof-IP Web integrados localmente (2026-12-04)
+
+**Prioridad normativa:** cerrar hitos funcionales generales y sus integraciones antes del hardening no bloqueante. Proteger barreras RPC, nonces, evidencia durable y confianza proxy/XFF. Última base aplicada **documentalmente confirmada**: 6143; snapshot fuente recibido en este diálogo: 6428 **sin confirmación expresa de aplicación**. Incrementales entregados según ambos caminos (principal 6144–6434 acumulativo sobre 6143; alternativo 6429–6434 solo para base 6428 ya aplicada).
+
+| Iteración | Implementación verificable | Validación |
+|---|---|---|
+| 6429 | PX5.4 `recovery-inspect` agrega objeto `operator`, 13 resultados prácticos para barreras firmadas y observaciones RPC, con `payout_authorized=false` y `fence_release_authorized=false` incluso con `corroborated:true` | Go CLI unit/focal PASS; CLI completo `-count=2` PASS |
+| 6430 | PX5.2 widget Web reCAPTCHA v2 (`grecaptcha.render/reset`), callback token, expiración, CSP proveedor | Node mock browser→token→POST→reset/expiry PASS |
+| 6431 | PX5.2 integración HTTP real local de captcha provider mediante endpoint `httptest`, persistencia de claim y `RemoteIP` desde peer/proxy único IPv4/IPv6; pruebas de XFF engañoso | Go HTTPAPI `-count=2` PASS |
+| 6432 | Runbooks completos PX5.4 contingencia worker/read-only/operador y PX5.2 CAPTCHA/proxy | Docs `phasex-impl26-px54-worker-recovery-operator-6432.md`, `...px52-captcha-ip-integration-6432.md` |
+| 6433 | CAPTCHA adapter fail-closed ante HTTP proveedor no-2xx con JSON `success:true`; evita aceptación inconsistente | Pruebas Go captcha `-count=2` PASS |
+| 6434 | Regresiones Node x9, Go focal x2, vet CLI/frontend/httpapi/captcha/app y build faucet/CLI, documentación, manifiestos, ZIP y revisión de integridad | `SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6434.log`, `...BUILD_VET_Corte6434.log` |
+
+### Estado de hitos generales (6428 → 6434)
+
+| Hito | Antes | Ahora | % histórico por hito | Criterio de cierre restante |
+|---|---|---|---|---|
+| PX1 | upgrade/restore sintético | sin cambio | no ponderado | migraciones SQLite reales 069–101 en copia, backup/rollback y restore |
+| PX5.1 | preflight proxy/TLS/nginx/firewall | sin cambio | no ponderado | topología firewall, XFF, roles y HTTPS reales |
+| PX5.2 | Web wallet/claim idempotente/captcha parcial | widget reCAPTCHA v2 y token HTTP, pipeline proof-IP/captcha ensayado localmente | no ponderado | navegador y proveedores CAPTCHA reales, wallet real, Flutter Web/Android externo, E2E |
+| PX5.3 | CLI rotación Ed25519 simulada | sin cambio | no ponderado | aprobaciones y custodios independientes/hardware reales |
+| PX5.4 | observación RPC dual read-only y journal | clasificación de operador + procedimiento de incidente sin autorización automática | no ponderado | ensayo de reconciliación autorizado worker/RPC EVM real, sin dobles pagos |
+| PX5.5 | suites focalizadas | nuevas regresiones focales PASS | no ponderado | SQLite integral/general/race/E2E prolongados diferidos |
+| PX6.1 | reorg/finality sintéticos | interpretación operacional de recibos no canónicos | no ponderado | reorg/finality en EVM real |
+| Transversal | ACK/SQLite/linaje | sin cambio de rutas de escritura | no ponderado | contención multiproceso sostenida y hardening residual posterior |
+
+**Global histórico 82% → 82% (+0 puntos porcentuales); restante 18%. PX5/X.5 no tiene ponderación auditada. Ningún hito general al 100%.** Se cerraron subcontratos locales PX5.2 y PX5.4, no su aceptación productiva. Migraciones SQL 001–101 no intervenidas y sender/worker/nonce/fences no modificados por el CLI.
+
+**PASS ejecutados:** 9 regresiones Node; Go CLI completo x2, frontend/captcha completos x2 y HTTPAPI seleccionado x2; `go vet` de cinco paquetes y builds binarios. **Diferido/no ejecutado:** pruebas SQLite integral, `go test ./...`, race general, E2E prolongados, EVM/SQLite real del usuario, navegador y proveedores externos reales, Flutter, red/hardware. **Auditoría append-only:** contenido anterior al encabezado Corte6434 preservado byte a byte. **Reconstitución:** se puede comprobar la superposición 6429–6434 sobre snapshot 6428; una reconstrucción independiente desde 6143 requerirá su ZIP de base, no presente aquí.
+
+**Decisión: NO requerir aplicación ni pruebas integrales todavía**; continuar acumulando capacidades funcionales autónomas, especialmente PX1/PX5.1/PX5.3, y realizar validación externa cuando se cierre el bloque correspondiente. Si se usa el ZIP principal acumulativo, sólo contra base 6143; si ya está aplicado 6428, usar el diferencial 6429–6434.
+
+
+## Corte 6442 — Integración de despliegue CAPTCHA, puerto seguro y prueba dual Ed25519 (2026-12-04)
+
+**Base APLICADA confirmada por el usuario: 6428.** Último paquete generado previamente: 6429–6434, **no aplicado**, acumulado aquí. Nuevo incremental diferencial acumulativo `6429–6442`; nueva iteración `6443`. Preservada política de cierre funcional antes de hardening marginal. SQL 001–101, sender/worker/fences y migrador productivo sin modificaciones.
+
+| Iteración | Implementación, prueba o corrección **real** | Evidencia y resultado |
+|---|---|---|
+| 6435 | Adaptación de CSP en plantilla nginx pública para el widget reCAPTCHA v2 Web; eliminación de bloqueo HTTPS a nivel reverse proxy | Python preflight focal PASS |
+| 6436 | Incorporación de contrato preflight por proveedor con aserciones `script-src` y `frame-src`; rechazo de CSP obsoleto y provider inválido | Python unit PASS |
+| 6437 | PX5.3 CLI dual firmas de custodios: dos firmas Ed25519 distintas sobre mismo digest; verificación por claves asignadas, tiempo, token y cadena; no promoción | Go tests de dual-custodian PASS; pruebas negativas de swap, caducidad y manipulación |
+| 6438 | PX5.1 `--probe-listeners` opt-in con `ss -H -ltn`: bind seguro backend/RPC, puertos RPC/metrics no públicos, HTTPS presente | 10 pruebas Python de preflight, incluidas capturas positivas/negativas, PASS |
+| 6439 | Integración CSP de `connect-src` nginx y Go; regresión inicial encontró ausencia de `js.hcaptcha.com` en conjunto esperado, corregido en ambos | Python PASS (10), Go HTTPAPI focal PASS |
+| 6440 | Procedimientos operativos PX1, PX5.1/PX5.2 y PX5.3 en nuevas guías de aceptación externa | Guías y revisión manual local |
+| 6441 | Regresiones focales cruzadas Go, Node y Python, go vet, build tres comandos | PASS tras corregir paquete de vet invocado (sin código Go en `frontend/web`); ver VALIDACIONES_Corte6442 |
+| 6442 | Tres documentos de continuidad, auditoría append-only, paquetes, diferencias, SHA256 y reconstrucción desde base 6428 | Ver INTEGRIDAD_Corte6442 |
+
+### Estado de hitos generales (6434 → 6442)
+
+| Hito | Capacidad previa | Capacidad nueva verificada localmente | Código/integración pendiente | Requisito externo pendiente |
+|---|---|---|---|---|
+| PX1 | Ensayo sintético y verificador de bundle 068→101 | Revalidación focal PASS; runbook final de aceptación | Ajustes si aparecen datos legados incompatibles; migrador existente sin cambio | SQLite de origen representativa, backup/upgrade/rollback/restauración y datos reales |
+| PX5.1 | Preflight nginx/systemd/proxy/TLS | CSP nginx correspondiente a CAPTCHA real + prueba opt-in de escuchas de puertos | Adaptar topología distinta de nginx local si el entorno lo exige | Firewall cloud/host, acceso externo, roles, certificados y despliegue |
+| PX5.2 | Web CAPTCHA reCAPTCHA/hCaptcha/Turnstile y pipeline IP/HTTPAPI local | CSP público nginx alineado con Go, controles `script/frame/connect` ensayados | Adaptadores Flutter externos y ajustes que revelen E2E | Claves/API CAPTCHA, navegador, wallet, Flutter, proxy real |
+| PX5.3 | CLI prueba de firma individual y fases | Prueba conjunta de dos firmas independientes en un mismo payload | Promoción sigue siendo procedimiento humano y despliegue de config | Custodios/hardware reales, fase overlap/promocion, rechazo clave antigua y auditoría |
+| PX5.4 | Inspector RPC dual read-only y clasificación operador | Sin modificación funcional | Reconciliación humana autorizada y procedimiento sobre worker real | EVM real y aprobación operativa, sin rebroadcast automático |
+| PX5.5 | Regresiones focales | Nuevos PASS Python/Go/Node; vet/build | Integración final de flujos restantes | Suites integral SQLite/general/race/E2E prolongados diferidos |
+| PX6.1 | Reorg/finality sintéticos | Sin modificación | Integración con consenso real | Reorg/finality real observados |
+| Transversal | ACK/SQLite/linaje | Sin cambio rutas de pago ni persistencia | Contención restante y hardening residual posterior | Carga multiproceso sostenida |
+
+**Avance global histórico 82% → 82% (+0pp), 18% pendiente**: no hay denominador auditado de valor funcional para atribuir % individuales. PX5/X.5 no ponderado. **Ningún hito general cerrado 100% adicionalmente**; sí quedaron subintegraciones locales verificadas. No se suplantaron validaciones externas.
+
+**Diferido:** integral SQLite, `go test ./...`, race general y E2E largos. **No probado:** SQLite/RPC EVM reales, firewall/TLS/deploy, custodios y hardware, CAPTCHA real, navegador/Flutter. **Decisión NO APLICAR AÚN:** continuar acumulando sobre base aplicada 6428, siguiente paquete 6429–N, hasta completar bloques funcionales y comunicar aplicación.
+
+
+## Corte 6451 — Recuperación de journal detached y contratos TLS-proxy locales (2026-12-04)
+
+**Última base APLICADA confirmada: 6428.** Corte previo generado `6429–6442`, NO aplicado. Nuevo incremental acumulativo `6429–6451` sobre 6428; siguiente iteración 6452. Prioridad obligatoria: cierre de hitos funcionales, seguridad crítica intacta; hardening marginal después. Migraciones SQL 001–101, rutas sender/worker/fences y go.mod/go.sum sin modificaciones.
+
+| Iteración | Trabajo ejecutado | Evidencia / resultado |
+|---|---|---|
+| 6443 | Ensayo Go Web asset/config HTTPS proxy simulado → CAPTCHA HTTP → claim SQLite → idempotencia/consulta; XFF falsificado no altera IP transmitida | `TestPublicHTTPSProxyCaptchaClaimAndResume6443` PASS |
+| 6444 | PX5.4 CLI `recovery-inspect` detecta exactamente un journal firmado consistente SIN `broadcast_inflight`, antes sin observación RPC; nuevo observador RPC solo lectura y comprobación de identidad durable | Go CLI PASS |
+| 6445 | Corroboración RPC dual de journal detached: chain ID, génesis, hash, status, bloque y profundidad; nunca permite escribir/pagar | Go focal PASS |
+| 6446 | Negativos de RPC NotFound, fork, red ajena, cambio de marcador, génesis distinta; clasificación manual | Go focal PASS |
+| 6447 | PX5.1/5.2 `nginx -t` y nginx auténtico local con TLS autofirmado y upstream fixture: CSP sustituto, cabeceras XFF/IP/HTTPS; primera falla del **test** por capitalización `X-Real-IP`, corregida y reejecutada | Python script PASS; ninguna modificación nginx productiva |
+| 6448 | `run6410` / RPC HTTP real local x2 para caso SIN marker, confirma recibo canónico pero salida no cero y autorizaciones falsas; prohibida transmisión | Go focal PASS |
+| 6449 | Si chain configurada difiere del journal detached, no se invoca RPC ni marca verificación | Go focal PASS |
+| 6450 | Go `recovery-inspect` x2, HTTPAPI/proxy seleccionado x2, captcha, Python preflight x10, nginx real local, Node widget, `go vet` y builds 3 comandos | Logs `SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6451.log` y `...BUILD_VET_Corte6451.log` PASS |
+| 6451 | Guías y tres documentos de continuidad; auditoría append-only, manifiesto/hash, DIFF, ZIP y reconstrucción independiente de base 6428 | `INTEGRIDAD_Corte6451.log` |
+
+### Estado de hitos (6442 → 6451), código/integración y bloqueo restante
+
+| Hito | Antes | Ahora, comprobado localmente | Falta código/integración | Validación real pendiente |
+|---|---|---|---|---|
+| PX1 | rehearsal 068→101 y restore sintético | sin cambio | ajustar sólo si difiere SQLite legada | copia 069–101, backup/rollback y restore real |
+| PX5.1 | nginx/CSP/listener preflight | nginx ejecutable + TLS de laboratorio + cabeceras + CSP comprobados | adaptación a topología externa si aplica | nginx/TLS/CA/firewall/roles/IP real |
+| PX5.2 | Web wallet/CAPTCHA/proof-IP en Go y JS | claim HTTPS simulado por proxy y persistencia/idempotencia verificados | Flutter externo y ajustes de navegador real | wallet, CAPTCHA, navegador/Flutter E2E |
+| PX5.3 | CLI prueba de doble custodio | sin cambio | promoción manual/autorizada y comprobación tras despliegue | independencia real, hardware, clave vieja rechazada |
+| PX5.4 | barrera RPC y journal, inspección dual read-only | ahora incluye **journal verificado sin marcador**, RPC dual HTTP local y operador conservador | ensayo integrado del reconciliador worker con journal detached | RPC EVM real, failover/autoridad operativa sin duplicados |
+| PX5.5 | focales | nuevas focales x2/Node/Python/vet/build PASS | aceptación de hitos general pendiente | integrales SQLite/general/race/E2E prolongados diferidos |
+| PX6.1 | recibos/reorg sintéticos | receipt fork detached reproducido localmente | integración ante finality/reorg real | consenso real |
+| Transversal | SQLite/ACK/linaje | sin nuevas escrituras ni broadcast | contención de producción y hardening residual después | multiproceso sostenido |
+
+**Avance global histórico 82% → 82% (+0 puntos porcentuales), restante 18%, X.5 sin denominador ponderado. Ningún hito general cerrado 100%.** Se cerraron contratos locales acotados del inspector detached y de proxy TLS, no aceptación funcional productiva. Toda salida de `recovery-inspect` con journal pendiente mantiene manual review obligatorio, `payout_authorized=false`, `fence_release_authorized=false`; incluso con observación dual canónica no hay `UPDATE/DELETE` ni `eth_sendRawTransaction`.
+
+**PASS realmente ejecutados:** tests focales Go package completo CLI x2, HTTPAPI seleccionado x2, captcha, 10 test Python preflight, nginx real local con TLS, Node captcha Web, `go vet` y builds Faucet/recovery-inspect/approver-rollover. **No ejecutados por acuerdo:** SQLite integral, `go test ./...`, race general, E2E largos. **No certificado:** EVM/SQLite del usuario, nginx/red externa, navegador+wallet/proveedor CAPTCHA reales, custodios/hardware y Flutter. **Decisión NO APLICAR** al concluir: continuar acumulando sobre 6428, próximo diferencial `6429–N` hasta nueva base expresamente aplicada.
+
+
+## Corte 6457 — Contrato de incidente/reconciliación PX5.4 y reorg PX6.1 (2026-12-04)
+
+**Base APLICADA:** 6428. **Anterior generado NO aplicado:** 6429–6451. Nuevo ZIP acumulativo 6429–6457. Siguiente 6458. Política de cierre funcional antes de hardening marginal vigente; seguridad crítica sin alteraciones de emisión y SQL.
+
+| Iteración | Implementación o validación efectiva | Verificación |
+|---|---|---|
+| 6452 | `recovery-inspect` cruza inventario real sending con ausencia de marker/journal; informe `stranded_sending_without_journal`, código operador y revisión manual, sin requeue | Primer test FAIL por URI fixture; corregido URL escaping, PASS |
+| 6453 | `--report-file` guarda exclusivamente evidencia JSON 0600, no sobrescribe existente ni confunde salida no cero manual con aprobación; elimina reporte parcial ante error de escritura | Go focal PASS |
+| 6454 | Focal integración SQLite con el liveWorker startup/poll preflight real: ausencia marker+journal pero sending persistido bloquea ambos modos | Go app focal x2 PASS |
+| 6455 | PX6.1 journal detached: doble lectura header + receipt detecta reorg misma altura / cambio de ejecución y evita corroboración positiva | Go focal PASS |
+| 6456 | Regresiones focales de paquetes recovery-inspect completo, app seleccionado y approver-rollover, go vet y compilaciones | PASS; logs Corte6457 |
+| 6457 | Guía, auditoría append-only, documentos de continuidad, diff, manifest, SHA256 y ZIP acumulativo desde base aplicada | verificar INTEGRIDAD_Corte6457.log |
+
+### Pendientes de cierre real
+
+| Hito | Antes (6451) | Actual (6457) | Falta integración de código | Validación externa bloqueante |
+|---|---|---|---|---|
+| PX1 | Rehearsal sintético 068–101 | sin cambio | sólo reparar fallo encontrado con datos legados | migraciones 069–101/rollback/restore SQLite real |
+| PX5.1 | nginx/TLS proxy local | sin cambio | adaptación topología real cuando corresponda | red/firewall/TLS/XFF/roles reales |
+| PX5.2 | CAPTCHA + claim + HTTPS/proxy simulado | sin cambio | Flutter externo y ajustes por browser real | navegador/wallet/CAPTCHA/Flutter E2E |
+| PX5.3 | doble firma Ed25519 | aprobado en regresión focal | despliegue/promoción autorizada | custodios/hardware independientes y clave vieja rechazada |
+| PX5.4 | journal detached RPC dual | reserva sending huérfana visible, evidencia JSON persistible y worker fail-closed verificado | reconciliación autorizada con worker/EVM real | permisos humanos/RPC EVM, sin pagos duplicados |
+| PX5.5 | focales | nuevas focales PASS | finalización de aceptación por hito | integral SQLite/general/race/E2E largos diferidos |
+| PX6.1 | reorg sintético | reorg durante inspección detached no corroborado | consenso EVM en integración | finality/reorg real |
+| Transversal | ACK/fences/nonce | sin cambio ruta productiva de pagos | contención larga/hardening posterior | carga multiproceso sostenida |
+
+**Porcentaje global histórico: 82% → 82% (+0pp), 18% pendiente. PX5/X.5 no ponderado; ningún hito general 100% cerrado.** Sin datos para recálculo. Localmente cerradas uniones operativas acotadas, no aceptación de producción. **No ejecutado:** SQLite integral, `go test ./...`, race general, E2E prolongados, ni EVM/Flutter/infra/custodios/SQLite representativa reales. **Decisión NO APLICAR todavía:** continuar acumulando funcionalidad sobre base 6428.
+
+
+## Corte6462 — Implementaciones 6458–6462 (2026-12-04)
+
+**Base APLICADA 6428.** Anterior generado 6429–6457 NO aplicado; actual 6429–6462 NO confirmado aplicado; siguiente 6463. Se mantiene la política permanente de **cerrar hitos funcionales generales primero y hardening marginal después**, con límites críticos intactos. Auditar este apartado como append-only; no reescribir el historial.
+
+| Iteración | Implementación o validación efectiva | Verificación |
+|---|---|---|
+| 6458 | Integración focal de inspector read-only de journal detached, corroboración mediante dos RPC simulados independientes, reconciliación Store con fence, refusals por falta de depth/fork, ACK único canónico y reconexión SQLite | Primer Go build FAIL por selector duplicado en fake ChainClient; corregido con delegación explícita. PASS |
+| 6459 | Referencia operativa de reserva `sending` huérfana en informe (`sending_claim_id`, `sending_updated_at_utc`), sin SQL escritora ni información de firma | Go TestRecovery6452 PASS |
+| 6460 | Aceptación integrada de worker `liveStartupRecovery475`: missing/reverted/fork bloquean, receipt canónico con 3 confirmaciones ACK, reinicio no duplica | Go PASS |
+| 6461 | Focal completo recovery-inspect x2, app seleccionado x2, rollover, HTTPAPI verificación de llaves, PX1 rehearsal, go vet y compilaciones faucet/CLI | PASS, ver VALIDACIONES_Corte6462.log |
+| 6462 | Documento PX5.4, tres documentos de continuidad, auditoría append-only, DIFF/manifiesto SHA256 y ZIP acumulativo reconstruible | INTEGRIDAD_Corte6462.log |
+
+**Estado por hito:** PX5.4 y PX6.1 integración E2E local de journal firmado/fork/finality más amplia, pero pendiente RPC/worker/EVM reales y permisos humanos. PX5.1 proxy/firewall/TLS real; PX5.2 wallet/CAPTCHA/browser real y Flutter fuera de este repositorio; PX5.3 custodios independientes/hardware/promoción real; PX1 copia SQLite legada 069–101/rollback y restore; PX5.5 suites integrales diferidas; transversal carga multiproceso/hardening final. Ningún hito general 100% cerrado. Global histórico **82% → 82%** (+0pp), 18% pendiente, X.5 sin ponderación; no inventar recálculo.
+
+**No ejecutado:** SQLite integral, `go test ./...`, race general, E2E prolongados, ni EVM/Flutter/browser/infra/custodios reales. SQL 001–101, go.mod y go.sum sin cambios. **Decisión: NO APLICAR** aún, continuar acumulando desde 6428.
+
+
+## Corte6470 — Cierres de integración locales PX5.2, PX5.1, PX1 (2026-12-04)
+
+**Base aplicada confirmada:** 6428; previo generado `6429–6462` no aplicado; actual `6429–6470` no confirmado aplicado. Siguiente 6471; diferencial acumulativo `6429–N`. Se priorizaron cierres funcionales verificables sobre hardening marginal, conforme a `SCAVIUM_Faucet_Impl26_POLITICA_CIERRE_HITOS.md`.
+
+| Iter. | Modificación funcional o prueba real | Evidencia |
+|---|---|---|
+| 6463 | Web EIP-1193 soporta alta opt-in de cadena desconocida (4902) mediante EIP-3085; API/config sólo divulgan un RPC público HTTPS explícito, nunca sender | Node wallet previos y Go PASS |
+| 6464 | Contratos Go config + servicio y Node de alta/rechazo/URL/cambio de cuenta | PASS |
+| 6465 | E2E sintético del navegador Web: red desconocida, wallet add, switch, challenge, firma, claim | Node PASS |
+| 6466 | CLI SQLite rehearsal `--expect-before-migrations` y verificador de bundle comprueban prefijo 001–068 exacto, evitan PASS falso por origen distinto | Go focal PASS |
+| 6467 | Preflight despliegue valida RPC público opt-in y recomienda configuración explícita; HTTPAPI asegura no exposición del RPC privado | Python 11 tests + Go PASS |
+| 6468 | Runbook PX1/PX5.1/PX5.2 + environment example opcional | Documento entrega |
+| 6469 | Go focal x2 en bloques nuevos, PX5.3/PX5.4 seleccionado, Node anteriores y nuevos, Python, go vet y 3 builds | `SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6470.log` PASS |
+| 6470 | Auditoría y 3 documentos continuidad, DIFF/manifiesto, hashes/CRC/ZIP y reconstrucción exacta desde 6428 | `INTEGRIDAD_Corte6470.log` |
+
+### Estado de aceptación y pendientes reales
+
+PX1: ensayo y baseline 068 completos **localmente**; faltan copia SQLite legacy representativa, rollback real, restauración. PX5.1: preflight/nginx/TLS/puertos y RPC onboarding declarativo locales; falta firewall, proxy, TLS/CA reales. PX5.2: Web admite adición consentida de red desconocida, claim/captcha/proof/IP; faltan browser, wallet, proveedores CAPTCHA reales, endpoint público disponible y Flutter externo. PX5.3: doble custodio local; custodios/hardware/promoción real pendiente. PX5.4: recuperación read-only+worker fenced local; EVM/worker/RPC real y autoridad externa pendientes. PX5.5: focales PASS, integrales diferidas. PX6.1: reorg/finality sintéticos, consenso real pendiente. Transversal: contención multiproceso/aceptación y hardening posterior pendientes.
+
+**Global histórico 82% -> 82% (+0pp); faltante 18%; PX5/X.5 sin ponderación independiente. Ningún hito general cerrado 100%.** No se ejecutaron SQLite integral, `go test ./...`, race general, E2E prolongados, ni pruebas productivas reales. SQL 001–101, go.mod, go.sum y rutas de emisión/fences sin modificaciones. **NO APLICAR todavía**, continuar acumulando desde 6428.
+
+
+## Corte6478 — Integración operativa PX1/PX5.1/PX5.2/PX5.3 (2026-12-04)
+
+**Base aplicada confirmada:** 6428; anterior generado 6429–6470 NO aplicado; actual 6429–6478 NO aplicado confirmado. Próxima iteración 6479. Este apartado es **APPEND-ONLY**, preserva todo el historial previo. Objetivo: cerrar capacidades funcionales verificables, sin hardening marginal de forma indefinida.
+
+| Iteración | Cambio efectivo | Verificación |
+|---|---|---|
+| 6471 | `scripts/scavium-faucet-deployment-preflight.py`: opt-in RPC público wallet HTTPS `eth_chainId` + génesis JSON-RPC de solo lectura, pin opcional de génesis | Python nuevo PASS |
+| 6472 | Fallos de mismatch cadena/génesis, provider error y respuesta excesiva sin filtrar secretos | Python nuevo PASS |
+| 6473 | PX5.3: fase current/overlap/promoted para claves Ed25519 públicas con SHA256 pin de nueva y ausencia de retirada | Python PASS |
+| 6474 | CLI integral de flags `--probe-wallet-rpc`, `--rollover-phase`, `--expected-active-key-sha256`, `--retired-key-sha256`; opt-in sin red por defecto | Python CLI PASS |
+| 6475 | PX1: `sqlite-upgrade-rehearsal --inspect-only`, informe JSON de marcadores y conteos agregados sin escribir ni migrar | Go focal PASS |
+| 6476 | Verificación de fuente inmutable, rechazo de symlink, prefijo erróneo y uso incompatible | Go focal x2 PASS |
+| 6477 | Regresiones focales Python 20, Go PX1/PX5.3/PX5.4 x2, Node wallet, go vet, 3 Go builds | `VALIDACIONES_Corte6478.log` PASS |
+| 6478 | Guía operativa, auditoría append-only, 3 documentos, DIFF/manifiesto/SHA256/ZIP y reconstrucción desde base aplicada 6428 | `INTEGRIDAD_Corte6478.log` |
+
+**Situación de hitos generales** (todos pendientes de evidencia real): PX1 inspección histórica y upgrade/restore sintéticos disponibles; falta copia SQLite legada consistente y restauración externa. PX5.1 RPC público identidad opt-in, nginx/TLS/proxy local; faltan TLS/firewall/XFF/roles/red reales. PX5.2 wallet EIP-3085/proof/IP/CAPTCHA Web local; faltan browser/wallet/CAPTCHA reales, RPC público operativo y Flutter externo. PX5.3 fase/pin/dual firmas locales; faltan custodios/hardware y promoción con rechazo antiguo real. PX5.4 worker/recovery local; falta EVM real y autoridad humana. PX6.1 reorg/finality sintético; falta consenso EVM. PX5.5 pruebas integrales diferidas. Transversal: contención sostenida/hardening posterior. No se alteró código de emisión, fences, ACK, SQL 001–101 ni dependencias. **Global histórico 82% -> 82% (+0pp) y pendiente 18%, PX5/X.5 no ponderado, cero hitos generales 100% cerrados.** No se ejecutaron SQLite integral, `go test ./...`, race general, E2E prolongado, ni pruebas de infraestructura o custodios reales. **NO APLICAR, continuar acumulando desde 6428.**
+
+## Corte6488 — Aceptación dirigida en testing y test wallet local (2026-12-04)
+
+**Base aplicada confirmada:** 6428. Anterior generado 6429–6478 NO aplicado; actual generado 6429–6488 NO confirmado aplicado. Próximo 6489. Este bloque se **AÑADE AL FINAL** sin reescribir auditoría previa. Directiva permanente: primero cierres funcionales e integración en testing, luego hardening profundo no bloqueante; mantener seguridad crítica y suites integrales diferidas.
+
+| Iteración | Cambio efectivo / ciclo | Validación verificable |
+|---|---|---|
+| 6479 | Nuevo CLI `maintenance/staging-acceptance`: `GET` público read-only sobre URL/host/chain esperados, TLS y JSON sin secretos | Go HTTPAPI + SQLite focal PASS |
+| 6480 | Modo opt-in de firma EIP-191 `personal_sign` de wallet test desde archivo protegido, reclamo HTTP firmado, replay idempotente y GET de ID | Go SQLite focal PASS x2 |
+| 6481 | Validación host HTTP/TLS, explicit YES_TEST_FUNDS, `dry_run`, token y dirección, archivo 0600 sin symlinks, sin tx EVM | Go guards PASS |
+| 6482 | CAPTCHA proveedor HTTP local simulado, rechazo sin mutación y prueba válida con registro único | Go CAPTCHA HTTPAPI SQLite PASS |
+| 6483 | Formato exacto del challenge wallet, nonce RFC3339/TTL, rechazo de mensaje alterado antes de firmar | Go focal PASS |
+| 6484 | Verificación TLS obligatoria, no redirects; conservar ID durable incluso si falla comprobación posterior | Go focal PASS |
+| 6485 | Generador de wallet descartable local, `0600`, creación exclusiva y salida sólo dirección pública | Go focal PASS |
+| 6486 | Regresiones cruzadas focales HTTPAPI, SQLite histórico, recovery, vet y builds; no suites integrales | `VALIDACIONES_Corte6488.log` PASS |
+| 6487 | Guía operativa de testing, modes separados, restricciones, evidencia y puntos de cierre | `phasex-impl26-staging-acceptance-6488.md` |
+| 6488 | Auditoría append-only, 3 docs de continuidad, diff/manifiesto SHA256, CRC y reconstrucción desde base 6428 | `INTEGRIDAD_Corte6488.log` |
+
+**Límite:** no se realizaron pruebas con navegador, infraestructura/chain EVM real, CAPTCHA externo, clave del usuario, custodios reales ni SQLite legacy representativa. Ni `go test ./...`, SQLite integral, race general o E2E prolongados. El nuevo modo firmado crea reclamos de test solo tras autorización y nunca envía transacciones Ethereum; la prueba no certifica finality. SQL 001–101, go.mod/go.sum y rutas productivas de pago/fences/ACK intactos.
+
+**Hitos:** PX1 upgrade/restore legado real pendiente; PX5.1 preflight/read-only local disponible, validar HTTPS/firewall/roles/XFF reales; PX5.2 firmado+CAPTCHA local disponible, validar wallet/browser/CAPTCHA E2E real y Flutter externo; PX5.3 custodios/hardware/promoción reales pendientes; PX5.4 reconciliación worker/EVM real pendiente; PX5.5 integrales diferidas; PX6.1 reorg/finality real pendiente; transversal contención sostenida/hardening posterior. **Hitos generales cerrados al 100%: 0. Global histórico 82% -> 82%, restante 18% sin recálculo; PX5/X.5 no ponderado.**
+
+**Decisión: APLICAR acumulativo 6429–6488 únicamente en testing aislado con copia de seguridad para comenzar aceptación real; NO producción.** Solo actualizar base aplicada tras confirmación expresa del usuario.
