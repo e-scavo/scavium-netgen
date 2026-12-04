@@ -19708,3 +19708,17 @@ PX1: ensayo y baseline 068 completos **localmente**; faltan copia SQLite legacy 
 **Hitos:** PX1 upgrade/restore legado real pendiente; PX5.1 preflight/read-only local disponible, validar HTTPS/firewall/roles/XFF reales; PX5.2 firmado+CAPTCHA local disponible, validar wallet/browser/CAPTCHA E2E real y Flutter externo; PX5.3 custodios/hardware/promoción reales pendientes; PX5.4 reconciliación worker/EVM real pendiente; PX5.5 integrales diferidas; PX6.1 reorg/finality real pendiente; transversal contención sostenida/hardening posterior. **Hitos generales cerrados al 100%: 0. Global histórico 82% -> 82%, restante 18% sin recálculo; PX5/X.5 no ponderado.**
 
 **Decisión: APLICAR acumulativo 6429–6488 únicamente en testing aislado con copia de seguridad para comenzar aceptación real; NO producción.** Solo actualizar base aplicada tras confirmación expresa del usuario.
+
+## Corte6488.3 — Corrección operativa previa a aceptación real (2026-12-04)
+
+**Base aplicada confirmada por usuario en el árbol de desarrollo: 6488.** No se asumió que el servicio de testing de la VPS se haya actualizado. Tres subiteraciones correctivas `6488.1`–`6488.3`; esta entrada es estrictamente **append-only** respecto del histórico hasta 6488.
+
+| Subiteración | Defecto/implementación efectiva | Prueba focal |
+|---|---|---|
+| 6488.1 | Restaurar en `scripts/scavium-faucet-deployment-preflight.py` la implementación ya presente en el ZIP bajo nombre `... copy.py` (RPC público/cadena/génesis, fases de custodios, listeners, CSP). Restaurar test canónico ampliado. | 9 tests RPC/rotación que antes fallaban y 11 tests de despliegue: 20 PASS |
+| 6488.2 | Makefile `make build` y release incluyen seis herramientas de mantenimiento, incluido `staging-acceptance` (15 ejecutables en total) | `make -n build` / `make -n release` PASS, sin lanzar suites integrales |
+| 6488.3 | Migrador exige `sqlite3 .backup` consistente; se elimina copia simple online de SQLite y WAL como fallback; documentación y revisión estática | `bash -n`, `--plan` sin remotos, validación de fallback y regresión Python PASS |
+
+**Hallazgo real del ZIP 6488:** la ruta canónica preflight estaba atrasada respecto de las pruebas/guías 6478. No contabilizar como válidas en el archivo del usuario las pruebas de ese módulo hasta aplicar esta corrección. No se alteraron binarios de Faucet, rutas de pago/sender/fences, SQL 001–101, go.mod/go.sum ni estado de SQLite del usuario. La instalación remota aún necesita inventario sin secretos y pruebas reales. Integrales/race/E2E prolongados diferidos. **Global histórico 82% / pendiente 18%, +0 pp, ningún hito general cerrado 100%.**
+
+**Decisión:** aplicar sólo el correctivo local `6488.1–6488.3` sobre 6488; inspeccionar VPS antes de ejecutar migración. Siguiente trabajo funcional 6489 después de preparar testing.

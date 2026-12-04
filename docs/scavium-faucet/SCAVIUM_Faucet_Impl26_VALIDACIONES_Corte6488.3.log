@@ -1,0 +1,8 @@
+Corte 6488.1-6488.3 — Pruebas focales (2026-12-04)
+Comprobación inicial sobre ZIP 6488 antes de corrección: python3 -m unittest -q scripts.test_scavium_faucet_cutover_6471: 9 tests FAILED (errores de funciones y flags ausentes).
+Tras reparar preflight canónico: python3 -m unittest -q scripts.test_scavium_faucet_cutover_6471 scripts.test_scavium_faucet_deployment_preflight: 20 tests PASS.
+Shell scripts: bash -n scripts/migrate-scavium-faucet-phase30.sh scripts/deploy-scavium-faucet-safe.sh PASS.
+Migra --plan con binario de prueba /usr/bin/true y placeholders controlados: PASS; NO hubo SSH ni cambios remotos.
+Makefile: make -n build confirma 9 binarios principales + 6 mantenimientos, total 15. make -n release confirma ambos grupos. No ejecuta pruebas integrales.
+GO: no recompilado en este entorno (Go 1.23.2; proyecto exige 1.24). Usuario reporta compilación de binario principal 6488 OK.
+NO realizados: VPS real, migración SQLite de datos reales, EVM, test captcha real, go test ./..., race general, SQLite integral, E2E prolongado.

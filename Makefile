@@ -13,6 +13,17 @@ CMDS := \
 	scavium-faucet \
 	scavium-stress-test
 
+# Operational tooling is built alongside the main services but retains
+# distinct binary names; source paths are under cmd/scavium-faucet/maintenance.
+MAINTENANCE_CMDS := \
+	abuse-ip-normalize \
+	approver-rollover \
+	recovery-inspect \
+	rpc-rehearsal \
+	sqlite-upgrade-rehearsal \
+	staging-acceptance
+MAINTENANCE_BINS := $(addprefix $(BIN_DIR)/,$(MAINTENANCE_CMDS))
+
 GO := go
 GOFMT := gofmt
 TARGET_OS ?= linux
@@ -25,7 +36,7 @@ all: build
 
 help:
 	@echo "Available targets:"
-	@echo "  make build              Build all binaries into ./bin"
+	@echo "  make build              Build service and maintenance binaries into ./bin"
 	@echo "  make clean              Remove ./bin and ./dist"
 	@echo "  make fmt                Run gofmt on all Go files"
 	@echo "  make tidy               Run go mod tidy"
@@ -37,7 +48,7 @@ help:
 	@echo "  make build"
 	@echo "  make release TARGET_OS=linux TARGET_ARCH=amd64"
 
-build: $(BIN_DIR) $(addprefix $(BIN_DIR)/,$(CMDS))
+build: $(BIN_DIR) $(addprefix $(BIN_DIR)/,$(CMDS)) $(MAINTENANCE_BINS)
 
 $(BIN_DIR):
 	@mkdir -p $(BIN_DIR)
@@ -45,6 +56,11 @@ $(BIN_DIR):
 $(BIN_DIR)/%:
 	@echo "==> Building $*"
 	$(GO) build -o $(BIN_DIR)/$* ./cmd/$*
+
+# Static pattern rule overrides the generic cmd rule for maintenance commands.
+$(MAINTENANCE_BINS): $(BIN_DIR)/%: 
+	@echo "==> Building maintenance $*"
+	$(GO) build -o $@ ./cmd/scavium-faucet/maintenance/$*
 
 fmt:
 	@echo "==> Formatting Go files"
@@ -68,6 +84,10 @@ release: tidy test
 	@for cmd in $(CMDS); do \
 		echo "==> Releasing $$cmd"; \
 		GOOS=$(TARGET_OS) GOARCH=$(TARGET_ARCH) $(GO) build -trimpath -ldflags="-s -w" -o $(DIST_DIR)/$(TARGET_OS)-$(TARGET_ARCH)/$$cmd ./cmd/$$cmd ; \
+	done
+	@for cmd in $(MAINTENANCE_CMDS); do \
+		echo "==> Releasing maintenance $$cmd"; \
+		GOOS=$(TARGET_OS) GOARCH=$(TARGET_ARCH) $(GO) build -trimpath -ldflags="-s -w" -o $(DIST_DIR)/$(TARGET_OS)-$(TARGET_ARCH)/$$cmd ./cmd/scavium-faucet/maintenance/$$cmd ; \
 	done
 
 release-linux-amd64:

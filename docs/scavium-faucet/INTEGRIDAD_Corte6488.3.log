@@ -1,0 +1,14 @@
+SCAVIUM Faucet — Integridad Corte6488.3 (2026-12-04)
+Base: ZIP completo de árbol aplicado 6488 proporcionado por usuario.
+Ámbito: 6488.1–6488.3 (preflight canónico, Makefile, backup consistente de migración, documentos).
+Pruebas: preflight Python 20/20 PASS x2; bash -n dos deploy scripts PASS;
+          migrate --plan sin SSH PASS; Makefile -n build 15 binarios PASS;
+          Makefile -n release PASS; comprobación estática de sqlite3 .backup obligatorio PASS.
+Auditoría: append-only respecto de 6488 PASS.
+Dependencias go.mod/go.sum y migraciones SQL: intactas PASS.
+Documentos continuidad PROMPT/HANDOFF/PROXIMA_TAREA Corte6488.3: incluidos.
+ZIP CRC y manifest de SHA256 de payload: a verificar tras empaquetado.
+No se ejecutaron pruebas Go por falta de toolchain Go1.24 en entorno del asistente,
+ni suites integrales, ni tests contra VPS/SQLite real/EVM/CAPTCHA real.
+Activación VPS: NO realizada. Aplicación local del correctivo: recomendada; desplegar
+sobre VPS sólo después del inventario de configuración y backup.

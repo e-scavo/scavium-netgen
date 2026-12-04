@@ -59,6 +59,7 @@ Safety:
   - Privileged filesystem/systemd work is performed remotely through REMOTE_SUDO.
   - The current symlink target is captured before activation when the server uses a release layout.
   - Legacy/direct binary deployments using APP_PATH/bin/scavium-faucet are supported and backed up before replacement.
+  - A consistent sqlite3 .backup is mandatory; direct online file-copy fallback is forbidden.
   - A remote backup is created and verified before activation.
   - The DB remains outside the release directory.
   - If post-activation smoke fails, the previous symlink or direct binary is restored and the service is restarted.
@@ -496,6 +497,9 @@ command -v tar >/dev/null 2>&1 || fail "tar not installed"
 command -v sha256sum >/dev/null 2>&1 || fail "sha256sum not installed"
 command -v curl >/dev/null 2>&1 || fail "curl not installed"
 command -v systemctl >/dev/null 2>&1 || fail "systemctl not installed"
+# An online SQLite database may have WAL data that cannot safely be copied
+# with plain cp. Require a consistent SQLite online backup before activation.
+command -v sqlite3 >/dev/null 2>&1 || fail "sqlite3 CLI required for consistent online backup; install sqlite3 on the VPS before migration"
 
 print_config_audit
 generate_env_candidate
@@ -543,16 +547,9 @@ if [[ "$activation_mode" == "direct_binary" ]]; then
     chmod 0755 "$work_dir/binary/scavium-faucet.previous"
 fi
 
-if command -v sqlite3 >/dev/null 2>&1; then
-    sqlite3 "$db_path" ".backup '${work_dir}/db/scavium-faucet.db'"
-else
-    cp -p "$db_path" "$work_dir/db/scavium-faucet.db"
-    for suffix in -wal -shm; do
-        if [[ -f "${db_path}${suffix}" ]]; then
-            cp -p "${db_path}${suffix}" "$work_dir/db/scavium-faucet.db${suffix}"
-        fi
-    done
-fi
+# SQLite .backup takes a consistent snapshot while the service is running.
+# If it fails (including SQLITE_BUSY), stop before changing the active binary.
+sqlite3 "$db_path" ".backup '${work_dir}/db/scavium-faucet.db'"
 cp -p "$env_file" "$work_dir/config/scavium-faucet.env"
 if [[ -f "$remote_nginx_site" ]]; then
     cp -p "$remote_nginx_site" "$work_dir/config/scavium-faucet.nginx.conf"
