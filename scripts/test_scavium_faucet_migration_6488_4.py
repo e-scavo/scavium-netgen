@@ -65,6 +65,10 @@ case "$1" in
     fi
     exit 0 ;;
   is-active)
+    if [ "$SCENARIO" = startup_exits ] && [ -f "$TEST_STATE_DIR/backend_checked" ] && [ ! -f "$TEST_STATE_DIR/exit_checked" ]; then
+      touch "$TEST_STATE_DIR/exit_checked"
+      exit 3
+    fi
     if [ "$SCENARIO" = inactive_once ] && [ -f "$TEST_STATE_DIR/inactivefailed" ] && [ ! -f "$TEST_STATE_DIR/inactivechecked" ]; then
       touch "$TEST_STATE_DIR/inactivechecked"
       exit 3
@@ -81,6 +85,20 @@ exit 0
 ''')
             executable(bin_path / 'curl', '''
 case "$*" in
+  *"127.0.0.1:18080/health"*)
+    if [ "$SCENARIO" = slow_start ]; then
+      n=0
+      if [ -f "$TEST_STATE_DIR/probes" ]; then n=$(cat "$TEST_STATE_DIR/probes"); fi
+      n=$((n + 1))
+      echo "$n" > "$TEST_STATE_DIR/probes"
+      if [ "$n" -le 2 ]; then exit 7; fi
+    fi
+    if [ "$SCENARIO" = startup_timeout ]; then exit 7; fi
+    if [ "$SCENARIO" = startup_exits ]; then
+      touch "$TEST_STATE_DIR/backend_checked"
+      exit 7
+    fi
+    ;;
   *"/ready"*) if [ "$SCENARIO" = smoke_fail ]; then exit 22; fi ;;
 esac
 exit 0
@@ -125,6 +143,7 @@ source.backup(dest); dest.close(); source.close()
                 'SMOKE_BASE_URL': 'https://test.example.invalid',
                 'SMOKE_ADMIN_CHECKS': 'no',
                 'POST_ACTIVATION_SLEEP': '0',
+                'STARTUP_READY_TIMEOUT_SECONDS': '5',
                 'KEEP_FAILED_RELEASE': 'yes',
                 'REMOTE_STAGE_DIR': str(stage),
                 'FAILURE_JOURNAL_LINES': '1',
@@ -160,10 +179,11 @@ source.backup(dest); dest.close(); source.close()
             subprocess.run(['tar', 'xzf', str(backups / 'verified-backup.tar.gz'), '-C', str(check_dir)], check=True)
             self.assertEqual(sqlite3.connect(check_dir / 'db' / 'scavium-faucet.db').execute('SELECT label FROM evidence').fetchone()[0], 'keep')
             self.assertEqual(sqlite3.connect(db).execute('SELECT label FROM evidence').fetchall(), sqlite3.connect(check_dir / 'db' / 'scavium-faucet.db').execute('SELECT label FROM evidence').fetchall())
-            if scenario == 'success':
+            if scenario in ('success', 'slow_start'):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn('NEW-VERSION', old.read_text())
                 self.assertIn('[migrate] migration completed', result.stdout)
+                self.assertIn('local /health ready', result.stdout)
             else:
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(old.read_bytes(), old_bytes, result.stdout + result.stderr)
@@ -179,6 +199,15 @@ source.backup(dest); dest.close(); source.close()
 
     def test_successful_activation(self):
         self.run_case('success')
+
+    def test_slow_start_warms_up_before_public_smoke(self):
+        self.run_case('slow_start')
+
+    def test_startup_timeout_restores_previous_binary(self):
+        self.run_case('startup_timeout')
+
+    def test_process_exit_during_warmup_rolls_back(self):
+        self.run_case('startup_exits')
 
     def test_restart_failure_rolls_back(self):
         self.run_case('restart_fail_once')

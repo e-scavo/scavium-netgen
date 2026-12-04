@@ -19750,3 +19750,14 @@ PX1: ensayo y baseline 068 completos **localmente**; faltan copia SQLite legacy 
 | 6488.7 | Guard del migrador remoto comprueba HOME efectivo en live mode y que usuario del servicio pueda escribir, antes de backup o swap; caso negativo sin backup y casos de rollback repetidos. Guía de drop-in y continuidad. | Migración Python 6 PASS, preflight 12 PASS, repetidos x2; bash -n PASS |
 
 **No se ha vuelto a desplegar en VPS:** el operador debe instalar drop-in systemd y aplicar delta antes de repetir `--execute`; tests de laboratorio no certifican infraestructura. No cambió código Go, pagos/fences/ACK, migraciones SQL 001–101, go.mod/go.sum ni claves. Cero hitos generales cerrados al 100%, histórico global 82%/18% sin recálculo, X.5 no ponderado. Suites integrales/race/E2E prolongadas diferidas. Prioridad: aceptación operativa en testing para cierres funcionales.
+
+## Corte6488.9 — Diagnóstico de arranque tardío durante actualización de testing (2026-12-04)
+
+**Base repo aplicada confirmada:** 6488.7; **VPS testing** ejecuta versión anterior tras segundo intento fallido de `--execute` y rollback. El log de la nueva versión muestra `systemd Started` y luego 502 HTTP inmediato; sin error de app ni `listening` antes de revertir. No se diagnostica aún la causa final del inicio lento. No confundir 502 prematuro con error interno demostrado.
+
+| Subiteración | Implementación efectiva | Prueba focal |
+|---|---|---|
+| 6488.8 | Migrador aguarda `/health` **local** con límite configurable (90s predeterminado) antes de smoke público; conserva todas las verificaciones y rollback. Detecta servicio inactivo durante espera; limita consulta a bind local. | Migración real emulada en sandbox; escenario arranque lento y timeout PASS |
+| 6488.9 | Ensayos adicionales de caída del servicio mientras se espera, documentación de aceptación y diagnóstico, auditoría y continuidad sin cambiar Go/SQL. | 9 escenarios Python de migración PASS, preflight Python 12 PASS, `bash -n` PASS, `--plan` sin cambios remotos PASS |
+
+**No se probó la VPS con este delta.** El nuevo timeout no resuelve por sí solo un posible fallo de RPC/reconciliación; si no escucha dentro del límite, debe investigarse el journal y el estado del servicio. No se modifica la emisión, signer lock, fences, ACK, go.mod/go.sum ni migraciones 001–101. Suites integrales/race/E2E prolongados diferidas. **Global histórico 82% / pendiente 18%, cero hitos generales cerrados 100%.** Próxima iteración correctiva 6488.10 sólo ante incidencia verificada; funcional 6489 tras aceptación real. **Decisión: aplicar correctivo sólo al árbol de desarrollo 6488.7 y reintentar testing bajo control; no producción.**

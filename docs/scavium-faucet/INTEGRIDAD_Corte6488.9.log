@@ -1,0 +1,8 @@
+SCAVIUM Faucet — Integridad Corte6488.9
+Base ZIP completo reportado aplicado al repositorio: 6488.7. VPS testing conserva ejecutable anterior tras rollback observado.
+Subiteraciones 6488.8–6488.9: script de migración (ready HTTP local acotado), test de escenarios, documentación de aceptación y corte.
+Auditoría estática append-only sobre contenido 6488.7.
+Tres documentos de continuidad nuevos, guía de testing, validaciones, DIFF y manifiesto SHA256 incluidos.
+Sin cambios en Go, migraciones SQL 001–101, go.mod/go.sum, claves ni configuración aplicada a VPS.
+Reconciliación independiente y ZIP CRC comprobables mediante archivos de verificación externos del mismo corte.
+No se han ejecutado pruebas contra la VPS ni integrales prolongadas.

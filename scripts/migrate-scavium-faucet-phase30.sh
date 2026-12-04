@@ -36,7 +36,8 @@ Optional environment:
   LOCAL_BASE_URL              Backward-compatible alias for SMOKE_BASE_URL.
                               Set explicitly to http://127.0.0.1:18080 only when the service is known to listen there.
   SMOKE_ADMIN_CHECKS          yes/no. Default: yes when ADMIN token can be read by root from REMOTE_ENV_FILE
-  POST_ACTIVATION_SLEEP       Seconds to wait before smoke. Default: 2
+  POST_ACTIVATION_SLEEP       Optional delay after restart. Default: 2
+  STARTUP_READY_TIMEOUT_SECONDS  Max seconds to await local HTTP readiness before public smoke. Default: 90
   FAILURE_JOURNAL_LINES       Journal lines printed before rollback on smoke failure. Default: 80
   SMOKE_TIMEOUT_SECONDS       Timeout for public smoke requests. Default: 15
   SMOKE_ADMIN_TIMEOUT_SECONDS Timeout for admin smoke requests. Default: 30
@@ -62,7 +63,8 @@ Safety:
   - A consistent sqlite3 .backup is mandatory; direct online file-copy fallback is forbidden.
   - A remote backup is created and verified before activation.
   - The DB remains outside the release directory.
-  - If restart, is-active or post-activation smoke fails, the previous executable is restored and restart is retried.
+  - After restart, wait (bounded) for local /health before public smoke; do not infer failed startup from an immediate proxy 502.
+  - If restart, readiness, is-active or post-activation smoke fails, the previous executable is restored and restart is retried.
   - No automatic SQLite rollback is attempted after activation. Investigate/recover from the verified backup manually if needed.
   - By default this script does not overwrite nginx, certbot, firewall, systemd templates, env files, or secrets.
   - It can generate root-readable env/nginx candidate files on the VPS so operators can review exact differences without copying secrets back locally.
@@ -186,6 +188,8 @@ REMOTE_SUDO="${REMOTE_SUDO-sudo}"
 SMOKE_BASE_URL="${SMOKE_BASE_URL:-${LOCAL_BASE_URL:-https://${DEPLOY_HOST}}}"
 SMOKE_ADMIN_CHECKS="${SMOKE_ADMIN_CHECKS:-yes}"
 POST_ACTIVATION_SLEEP="${POST_ACTIVATION_SLEEP:-2}"
+STARTUP_READY_TIMEOUT_SECONDS="${STARTUP_READY_TIMEOUT_SECONDS:-90}"
+[[ "$STARTUP_READY_TIMEOUT_SECONDS" =~ ^[0-9]+$ ]] && (( STARTUP_READY_TIMEOUT_SECONDS >= 5 && STARTUP_READY_TIMEOUT_SECONDS <= 600 )) || die "STARTUP_READY_TIMEOUT_SECONDS must be an integer between 5 and 600"
 KEEP_FAILED_RELEASE="${KEEP_FAILED_RELEASE:-yes}"
 FAILURE_JOURNAL_LINES="${FAILURE_JOURNAL_LINES:-80}"
 SMOKE_TIMEOUT_SECONDS="${SMOKE_TIMEOUT_SECONDS:-15}"
@@ -243,6 +247,7 @@ Env file:             $REMOTE_ENV_FILE
 Backup bundle:        $REMOTE_BACKUP_BUNDLE
 Smoke base URL:       $SMOKE_BASE_URL
 Failure journal:      $FAILURE_JOURNAL_LINES lines
+Startup readiness:    ${STARTUP_READY_TIMEOUT_SECONDS}s max (local HTTP)
 Smoke timeout:        ${SMOKE_TIMEOUT_SECONDS}s public / ${SMOKE_ADMIN_TIMEOUT_SECONDS}s admin
 Smoke retries:        $SMOKE_RETRIES
 Config candidates:    $CONFIG_CANDIDATES
@@ -271,6 +276,7 @@ backup_bundle="__REMOTE_BACKUP_BUNDLE__"
 base_url="__SMOKE_BASE_URL__"
 smoke_admin="__SMOKE_ADMIN_CHECKS__"
 post_sleep="__POST_ACTIVATION_SLEEP__"
+startup_ready_timeout="__STARTUP_READY_TIMEOUT_SECONDS__"
 keep_failed="__KEEP_FAILED_RELEASE__"
 remote_stage_dir="__REMOTE_STAGE_DIR__"
 failure_journal_lines="__FAILURE_JOURNAL_LINES__"
@@ -479,6 +485,41 @@ restore_applied_config_candidates() {
     fi
 }
 
+# Startup recovery may perform RPC verification and fenced SQLite reconciliation
+# before the process opens its HTTP listener. Do not equate an initial nginx
+# 502 with a failed rollout: wait for the local backend, with a hard deadline.
+# Never bypass startup recovery or disable the signer lock to make smoke pass.
+wait_for_local_backend() {
+    local bind_addr local_url start elapsed tries=0
+    bind_addr="$(grep -E '^SCAVIUM_FAUCET_BIND_ADDR=' "$env_file" | tail -1 | cut -d= -f2- || true)"
+    bind_addr="${bind_addr:-127.0.0.1:18080}"
+    case "$bind_addr" in
+        127.*:*|localhost:*|\[::1\]:*) local_url="http://${bind_addr}/health" ;;
+        0.0.0.0:*) local_url="http://127.0.0.1:${bind_addr##*:}/health" ;;
+        *) fail "cannot safely probe non-loopback bind address '${bind_addr}'; review service binding before rollout" ;;
+    esac
+    start=$SECONDS
+    echo "[migrate] startup: waiting up to ${startup_ready_timeout}s for local /health (before public smoke)"
+    while true; do
+        tries=$((tries + 1))
+        if curl --noproxy '*' -fsS --connect-timeout 2 --max-time 3 "$local_url" >/dev/null 2>&1; then
+            elapsed=$((SECONDS - start))
+            echo "[migrate] startup: local /health ready after ${elapsed}s (${tries} probes)"
+            return 0
+        fi
+        if ! systemctl is-active --quiet "${svc}.service"; then
+            fail "service left active state during startup readiness; see rollback journal"
+        fi
+        elapsed=$((SECONDS - start))
+        if (( elapsed >= startup_ready_timeout )); then
+            echo "[migrate] startup: local HTTP did not become ready in ${elapsed}s" >&2
+            systemctl show "${svc}.service" -p ActiveState -p SubState -p MainPID -p NRestarts -p ExecMainStatus >&2 || true
+            fail "startup readiness timeout; worker recovery/RPC or service configuration may be blocking; rollback required"
+        fi
+        sleep 2
+    done
+}
+
 print_failure_journal() {
     if [[ -n "$activation_started_utc" ]]; then
         echo "[migrate] service journal since activation ${activation_started_utc} (last ${failure_journal_lines} lines):" >&2
@@ -681,6 +722,7 @@ activation_started_utc="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 systemctl restart "${svc}.service"
 systemctl is-active --quiet "${svc}.service"
 sleep "$post_sleep"
+wait_for_local_backend
 
 set +e
 curl_probe health "$smoke_timeout" "$base_url/health"
@@ -747,6 +789,7 @@ REMOTE_SCRIPT=${REMOTE_SCRIPT//__REMOTE_BACKUP_BUNDLE__/$REMOTE_BACKUP_BUNDLE}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_BASE_URL__/$SMOKE_BASE_URL}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_ADMIN_CHECKS__/$SMOKE_ADMIN_CHECKS}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__POST_ACTIVATION_SLEEP__/$POST_ACTIVATION_SLEEP}
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__STARTUP_READY_TIMEOUT_SECONDS__/$STARTUP_READY_TIMEOUT_SECONDS}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__KEEP_FAILED_RELEASE__/$KEEP_FAILED_RELEASE}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__REMOTE_STAGE_DIR__/$REMOTE_STAGE_DIR}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__FAILURE_JOURNAL_LINES__/$FAILURE_JOURNAL_LINES}
