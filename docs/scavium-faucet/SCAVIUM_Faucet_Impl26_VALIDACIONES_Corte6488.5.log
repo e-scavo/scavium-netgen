@@ -1,0 +1,11 @@
+SCAVIUM Faucet — validaciones focales Corte6488.5 (2026-12-04)
+
+Cambio implementado: rollback remoto en fallo de restart / is-active / smoke / reload nginx; actualización atómica binario directo.
+
+bash -n scripts/migrate-scavium-faucet-phase30.sh: PASS
+python3 -m unittest -v scripts.test_scavium_faucet_migration_6488_4: 5 tests PASS, repetidos x2
+Python tests funcionales: 1) success; 2) systemctl restart falla; 3) is-active falla; 4) smoke /ready falla; 5) recarga nginx falla y env/nginx revierten; SQLite backup verificado, no rollback DB.
+python3 -m unittest discover -s scripts -p test_scavium_faucet_cutover_6471.py: 9 tests PASS
+make -n build: PASS (15 targets, sin compilar); 15 builds Go reportados PASS por usuario previamente sobre 6488.3; no se atribuye compilación Go nueva.
+
+NO ejecutado: update VPS, EVM, navegador, CAPTCHA externo, go test ./..., race general, SQLite integral, E2E prolongados. Los tests remotos usan comandos emulados, no servicios reales.

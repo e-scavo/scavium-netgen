@@ -19722,3 +19722,19 @@ PX1: ensayo y baseline 068 completos **localmente**; faltan copia SQLite legacy 
 **Hallazgo real del ZIP 6488:** la ruta canónica preflight estaba atrasada respecto de las pruebas/guías 6478. No contabilizar como válidas en el archivo del usuario las pruebas de ese módulo hasta aplicar esta corrección. No se alteraron binarios de Faucet, rutas de pago/sender/fences, SQL 001–101, go.mod/go.sum ni estado de SQLite del usuario. La instalación remota aún necesita inventario sin secretos y pruebas reales. Integrales/race/E2E prolongados diferidos. **Global histórico 82% / pendiente 18%, +0 pp, ningún hito general cerrado 100%.**
 
 **Decisión:** aplicar sólo el correctivo local `6488.1–6488.3` sobre 6488; inspeccionar VPS antes de ejecutar migración. Siguiente trabajo funcional 6489 después de preparar testing.
+
+
+## Corte6488.5 — Correctivo de rollback de despliegue en testing (2026-12-04)
+
+**Base de desarrollo aplicada confirmada:** 6488.3 (usuario compiló los 15 ejecutables). **VPS testing** continúa en binario previo: no hay confirmación de actualización remota. Subiteraciones reales **6488.4–6488.5**, delta exclusivo sobre 6488.3; siguiente funcional 6489 tras aceptación real. Enfoque: bloquear defecto crítico de migración, sin ampliar hardening marginal.
+
+| Subiteración | Implementación efectiva | Evidencia focal |
+|---|---|---|
+| 6488.4 | `migrate-scavium-faucet-phase30.sh`: trap EXIT armado tras backup SQLite verificado; al fallar restart/is-active/smoke revierte binario/symlink y candidatos nginx/env, reinicia versión anterior y registra aviso de NO rollback DB; señalización INT/TERM. | Test ejecutando script remoto real con systemctl/curl simulados: restart failure, inactive, smoke fail, success, PASS |
+| 6488.5 | En instalación por binario directo, copia nueva a archivo contiguo y hace `mv` atómico; candidato nginx marcado aplicado antes de reload para restaurarlo si éste falla. | Test focal de recarga nginx fallida, restitución env/nginx y backup SQLite, PASS; suite 5 escenarios x2; `bash -n`, preflight Python seleccionado PASS |
+
+**Pruebas reales ejecutadas:** Python focal migración 5 escenarios x2, Python preflight 9 y validación sintáctica shell. Ejecución local emulada del script remoto contra SQLite de laboratorio y comandos systemctl/curl/nginx simulados; **no** se actualizó la VPS, no se invocaron RPC reales ni se realizaron E2E prolongados. `make build` de 15 programas fue informado PASS por el usuario sobre 6488.3; el correctivo no modifica código Go ni requiere recompilar. SQL 001–101, go.mod/go.sum y rutas de pago/ACK/fences intactas.
+
+**Nota de recuperación:** la reversión automática alcanza binario y cambios de configuración realizados por el migrador, **no la base SQLite**; su respaldo transaccional se conserva para una restauración manual aprobada y sin pérdida de reclamos. La reversión automática también podría fallar por problemas del sistema: inspeccionar alerta CRITICAL.
+
+**Estado de hitos:** PX1 SQLite legada/rollback real pendiente; PX5.1 validación VPS TLS/firewall/XFF/roles pendiente; PX5.2 navegador/wallet/CAPTCHA/Flutter pendiente; PX5.3 custodios/hardware; PX5.4 reconciliación supervisada sobre EVM real; PX5.5 integrales diferidas; PX6.1 reorg/finality real; transversal contención sostenida. Hitos generales 100% cerrados: **0**. Histórico global **82% / 18% pendiente**, sin recálculo. **Decisión:** APLICAR correctivo 6488.4–6488.5 **solo al árbol de desarrollo 6488.3** y luego actualizar exclusivamente testing con backup y aceptación read-only, NO producción.

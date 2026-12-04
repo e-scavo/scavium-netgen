@@ -1,0 +1,7 @@
+SCAVIUM Faucet — Integridad documental Corte6488.5
+Base confirmada en desarrollo: 6488.3; diferencial nuevo: 6488.4–6488.5
+Auditoría estática append-only: PASS (hash/byte prefix conservado)
+Sin modificaciones en migraciones SQL 001–101, go.mod, go.sum ni código Go: PASS
+Tres documentos de continuidad nuevos: PASS
+Manifiesto SHA256/diff: verificados durante la construcción y reconstrucción
+No se ha desplegado ni modificado la VPS de testing mediante este paquete.

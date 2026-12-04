@@ -58,11 +58,12 @@ Safety:
   - The local binary and generated migration script are first copied to REMOTE_STAGE_DIR.
   - Privileged filesystem/systemd work is performed remotely through REMOTE_SUDO.
   - The current symlink target is captured before activation when the server uses a release layout.
-  - Legacy/direct binary deployments using APP_PATH/bin/scavium-faucet are supported and backed up before replacement.
+  - Legacy/direct binary deployments using APP_PATH/bin/scavium-faucet are supported, backed up, and replaced with an atomic same-directory rename.
   - A consistent sqlite3 .backup is mandatory; direct online file-copy fallback is forbidden.
   - A remote backup is created and verified before activation.
   - The DB remains outside the release directory.
-  - If post-activation smoke fails, the previous symlink or direct binary is restored and the service is restarted.
+  - If restart, is-active or post-activation smoke fails, the previous executable is restored and restart is retried.
+  - No automatic SQLite rollback is attempted after activation. Investigate/recover from the verified backup manually if needed.
   - By default this script does not overwrite nginx, certbot, firewall, systemd templates, env files, or secrets.
   - It can generate root-readable env/nginx candidate files on the VPS so operators can review exact differences without copying secrets back locally.
   - Env candidates preserve active values for keys still present in the new template, keep new template keys as-is, and append legacy active keys as comments when they no longer exist in the new template.
@@ -450,9 +451,9 @@ apply_config_candidates_if_requested() {
             cp -p "$remote_nginx_site" "$nginx_pre_apply_backup"
         fi
         install -m 0644 "$nginx_candidate" "$remote_nginx_site"
+        nginx_candidate_applied="yes"
         if nginx -t; then
             systemctl reload nginx
-            nginx_candidate_applied="yes"
             echo "[migrate] config apply: installed nginx candidate to $remote_nginx_site and reloaded nginx"
         else
             echo "[migrate] config apply: nginx -t failed; restoring previous nginx site" >&2
@@ -487,6 +488,50 @@ print_failure_journal() {
         journalctl -u "${svc}.service" -n "$failure_journal_lines" --no-pager >&2 || true
     fi
 }
+
+# Once the verified database backup exists, any abnormal exit (including a
+# failed systemctl restart or is-active) must restore the previous executable.
+# Unlike a post-smoke-only branch, EXIT also catches failures under set -e.
+# The database is intentionally NEVER restored automatically: the new process
+# may have written data; rolling a live database backward could lose claims.
+rollback_armed=no
+activation_modified=no
+rollback_on_failure() {
+    local rc=$?
+    trap - EXIT
+    if [[ "$rc" -ne 0 && "$rollback_armed" == "yes" ]]; then
+        set +e
+        echo "[migrate] activation failed (exit=${rc}); starting fail-safe rollback" >&2
+        print_failure_journal
+        restore_applied_config_candidates
+        if [[ "$activation_modified" == "yes" ]]; then
+            if [[ "$activation_mode" == "release_symlink" ]]; then
+                ln -sfn "$previous_target" "$current_path"
+            else
+                install -m 0755 "$previous_direct_backup" "$legacy_binary"
+            fi
+            local restore_rc=$?
+            if [[ "$restore_rc" -eq 0 ]]; then
+                systemctl restart "${svc}.service"
+                if systemctl is-active --quiet "${svc}.service"; then
+                    echo "[migrate] rollback: prior executable restored; service active" >&2
+                else
+                    echo "[migrate] CRITICAL: prior executable restored but service is NOT active" >&2
+                fi
+            else
+                echo "[migrate] CRITICAL: executable rollback failed (rc=${restore_rc}); inspect manually" >&2
+            fi
+        fi
+        echo "[migrate] SQLite has NOT been rolled back automatically. Verified backup: $backup_bundle" >&2
+        if [[ "$keep_failed" != "yes" && "$activation_mode" == "release_symlink" ]]; then
+            rm -rf "$release_path"
+        fi
+    fi
+    exit "$rc"
+}
+trap rollback_on_failure EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 [[ "$(id -u)" -eq 0 ]] || fail "privileged migration script must run as root; set REMOTE_SUDO=sudo or run with a root DEPLOY_USER"
 [[ -x "$staged_binary" ]] || fail "staged binary is missing or not executable: $staged_binary"
@@ -590,12 +635,19 @@ rm -rf "$work_dir"
     (cd "$verify_dir" && sha256sum -c SHA256SUMS >/dev/null)
 )
 echo "[migrate] backup verified: $backup_bundle"
+rollback_armed=yes
 apply_config_candidates_if_requested
 
+# Arm executable restoration before either potentially partial activation.
+activation_modified=yes
 if [[ "$activation_mode" == "release_symlink" ]]; then
     ln -sfn "$release_path" "$current_path"
 else
-    install -m 0755 "$staged_binary" "$legacy_binary"
+    # Install beside the running executable, then switch the directory entry
+    # atomically. Never expose a partially copied binary to systemd restarts.
+    legacy_candidate="${legacy_binary}.new-${backup_id}"
+    install -m 0755 "$staged_binary" "$legacy_candidate"
+    mv -f "$legacy_candidate" "$legacy_binary"
     [[ -x "$legacy_binary" ]] || fail "new binary is missing or not executable after direct install: $legacy_binary"
 fi
 activation_started_utc="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
@@ -632,26 +684,12 @@ fi
 set -e
 
 if [[ "$health_rc" -ne 0 || "$ready_rc" -ne 0 || "$status_rc" -ne 0 || "$tokens_rc" -ne 0 || "$admin_rc" -ne 0 ]]; then
-    print_failure_journal
-    restore_applied_config_candidates
-    if [[ "$activation_mode" == "release_symlink" ]]; then
-        echo "[migrate] smoke failed; rolling back symlink to $previous_target" >&2
-        ln -sfn "$previous_target" "$current_path"
-        rollback_message="previous release was reactivated"
-    else
-        echo "[migrate] smoke failed; restoring previous direct binary to $legacy_binary" >&2
-        install -m 0755 "$previous_direct_backup" "$legacy_binary"
-        rollback_message="previous direct binary was restored"
-    fi
-    systemctl restart "${svc}.service"
-    systemctl is-active --quiet "${svc}.service" || true
-    if [[ "$keep_failed" != "yes" && "$activation_mode" == "release_symlink" ]]; then
-        rm -rf "$release_path"
-    fi
-    fail "migration failed and $rollback_message"
+    fail "post-activation smoke failed (health=${health_rc}, ready=${ready_rc}, status=${status_rc}, tokens=${tokens_rc}, admin=${admin_rc}); rollback required"
 fi
 
-rm -rf "$remote_stage_dir"
+# Activation is accepted only after every smoke check has succeeded.
+rollback_armed=no
+rm -rf "$remote_stage_dir" || echo "[migrate] warning: could not remove stage dir: $remote_stage_dir" >&2
 
 echo "[migrate] migration completed"
 if [[ "$activation_mode" == "release_symlink" ]]; then
