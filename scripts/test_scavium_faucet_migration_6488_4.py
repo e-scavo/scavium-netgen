@@ -35,7 +35,7 @@ class MigrationActivationRollbackTests(unittest.TestCase):
             executable(old, 'echo OLD-VERSION')
             executable(new, 'echo NEW-VERSION')
             old_bytes = old.read_bytes()
-            env_file.write_text('SCAVIUM_FAUCET_ADMIN_TOKEN=\n')
+            env_file.write_text('SCAVIUM_FAUCET_ADMIN_TOKEN=\nSCAVIUM_FAUCET_DRY_RUN=false\n')
             initial_env = env_file.read_bytes()
             nginx_file = root / 'nginx.conf'
             nginx_file.write_text('old-nginx-config\n')
@@ -48,6 +48,12 @@ class MigrationActivationRollbackTests(unittest.TestCase):
             conn.close()
             executable(bin_path / 'systemctl', '''
 case "$1" in
+  show)
+    case "$*" in
+      *"-p User"*) echo "scavium-faucet" ;;
+      *"-p Environment"*) echo "HOME=$TEST_SIGNER_HOME" ;;
+    esac
+    exit 0 ;;
   restart)
     if [ "$SCENARIO" = restart_fail_once ] && [ ! -f "$TEST_STATE_DIR/restartfailed" ]; then
       touch "$TEST_STATE_DIR/restartfailed"
@@ -83,6 +89,11 @@ exit 0
             # Remote script requires root; isolate the privilege check in the sandbox.
             executable(bin_path / 'id', 'if [ "$1" = -u ]; then echo 0; else /usr/bin/id "$@"; fi')
             executable(bin_path / 'nginx', 'exit 0')
+            executable(bin_path / 'runuser', '''
+if [ "$1" != "-u" ] || [ "$2" != "scavium-faucet" ] || [ "$3" != "--" ]; then exit 31; fi
+shift 3
+"$@"
+''')
             # sqlite3 CLI is absent in this sandbox: implement the exact .backup behavior using libsqlite.
             sqlite_fake = '''#!/usr/bin/env python3
 import sqlite3, sys, re
@@ -135,8 +146,14 @@ source.backup(dest); dest.close(); source.close()
             script = root / 'remote-migration.sh'
             script.write_text('#!/usr/bin/env bash\n' + remote + '\n')
             env = dict(os.environ)
-            env.update(SCENARIO=scenario, TEST_STATE_DIR=str(root), PATH=str(bin_path) + ':' + env.get('PATH', ''))
+            env.update(SCENARIO=scenario, TEST_STATE_DIR=str(root), TEST_SIGNER_HOME=('/nonexistent' if scenario == 'missing_signer_home' else str(root)), PATH=str(bin_path) + ':' + env.get('PATH', ''))
             result = subprocess.run(['bash', str(script)], env=env, text=True, capture_output=True, timeout=30)
+            if scenario == 'missing_signer_home':
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn('live signer lock HOME is missing', result.stderr)
+                self.assertFalse((backups / 'verified-backup.tar.gz').exists())
+                self.assertEqual(old.read_bytes(), old_bytes)
+                return
             self.assertTrue((backups / 'verified-backup.tar.gz').exists(), result.stdout + result.stderr)
             check_dir = root / 'backup-check'
             check_dir.mkdir()
@@ -156,6 +173,9 @@ source.backup(dest); dest.close(); source.close()
                     self.assertEqual(nginx_file.read_text(), 'old-nginx-config\n')
                     self.assertEqual(env_file.read_bytes(), initial_env)
                 self.assertIn('SQLite has NOT been rolled back automatically', result.stderr)
+
+    def test_missing_live_signer_home_rejected_before_backup_or_activation_6488_7(self):
+        self.run_case('missing_signer_home')
 
     def test_successful_activation(self):
         self.run_case('success')

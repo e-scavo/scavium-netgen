@@ -546,6 +546,33 @@ command -v systemctl >/dev/null 2>&1 || fail "systemctl not installed"
 # with plain cp. Require a consistent SQLite online backup before activation.
 command -v sqlite3 >/dev/null 2>&1 || fail "sqlite3 CLI required for consistent online backup; install sqlite3 on the VPS before migration"
 
+# Pre-activation guard: provisioned service accounts have passwd home
+# /nonexistent, but the live Go signer lock needs a real private HOME.
+# Reject that mismatch BEFORE backing up/activating a new live binary.
+preflight_live_signer_home() {
+    local dry_run user unit_env home passwd_home
+    dry_run="$(sed -n 's/^SCAVIUM_FAUCET_DRY_RUN=//p' "$env_file" | tail -1 | tr '[:upper:]' '[:lower:]')"
+    [[ "$dry_run" == "false" ]] || return 0
+    user="$(systemctl show "${svc}.service" -p User --value)"
+    [[ -n "$user" ]] || fail "cannot determine systemd service user for live signer lock preflight"
+    home="$(sed -n 's/^HOME=//p' "$env_file" | tail -1)"
+    if [[ -z "$home" ]]; then
+        unit_env="$(systemctl show "${svc}.service" -p Environment --value)"
+        if [[ " $unit_env " =~ [[:space:]]HOME=([^[:space:]]+) ]]; then
+            home="${BASH_REMATCH[1]}"
+        fi
+    fi
+    if [[ -z "$home" ]]; then
+        passwd_home="$(getent passwd "$user" | cut -d: -f6)"
+        home="$passwd_home"
+    fi
+    [[ "$home" == /* && -d "$home" ]] || fail "live signer lock HOME is missing: ${home:-<unset>}; configure systemd Environment=HOME=/var/lib/scavium-faucet before migrating"
+    command -v runuser >/dev/null 2>&1 || fail "runuser required to validate live signer lock HOME ownership"
+    runuser -u "$user" -- test -w "$home" || fail "live signer lock HOME is not writable by service user $user: $home"
+    echo "[migrate] signer lock HOME verified for service user $user: $home"
+}
+
+preflight_live_signer_home
 print_config_audit
 generate_env_candidate
 generate_nginx_candidate

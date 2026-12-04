@@ -19738,3 +19738,15 @@ PX1: ensayo y baseline 068 completos **localmente**; faltan copia SQLite legacy 
 **Nota de recuperación:** la reversión automática alcanza binario y cambios de configuración realizados por el migrador, **no la base SQLite**; su respaldo transaccional se conserva para una restauración manual aprobada y sin pérdida de reclamos. La reversión automática también podría fallar por problemas del sistema: inspeccionar alerta CRITICAL.
 
 **Estado de hitos:** PX1 SQLite legada/rollback real pendiente; PX5.1 validación VPS TLS/firewall/XFF/roles pendiente; PX5.2 navegador/wallet/CAPTCHA/Flutter pendiente; PX5.3 custodios/hardware; PX5.4 reconciliación supervisada sobre EVM real; PX5.5 integrales diferidas; PX6.1 reorg/finality real; transversal contención sostenida. Hitos generales 100% cerrados: **0**. Histórico global **82% / 18% pendiente**, sin recálculo. **Decisión:** APLICAR correctivo 6488.4–6488.5 **solo al árbol de desarrollo 6488.3** y luego actualizar exclusivamente testing con backup y aceptación read-only, NO producción.
+
+
+## Corte6488.7 — Corrección operativa del HOME de bloqueo exclusivo en testing (2026-12-04)
+
+**Última base aplicada en repo confirmada:** 6488.5. **VPS:** migración de nuevo binario fallida, rollback del ejecutable previo observado en logs. Incremental 6488.6–6488.7 sólo sobre 6488.5. **Problema real:** `acquire exclusive signer identity: resolve signer lock home: lstat /nonexistent: no such file or directory`, debido a cuenta de servicio con `/nonexistent` y `os.UserHomeDir` validado con `EvalSymlinks`. El nuevo servicio no llegó a iniciar; nginx devolvió 502. El backup SQLite previo fue verificado, no se revirtió DB y no debe hacerse sin evaluación.
+
+| Subiteración | Implementación efectiva | Evidencia focal |
+|---|---|---|
+| 6488.6 | Unit template fija HOME en `/var/lib/scavium-faucet` (StateDirectory permitido por ProtectHome) y preflight estático rechaza HOME ausente/no válido. Tests de contrato de deployment agregados. | Python preflight 12 PASS |
+| 6488.7 | Guard del migrador remoto comprueba HOME efectivo en live mode y que usuario del servicio pueda escribir, antes de backup o swap; caso negativo sin backup y casos de rollback repetidos. Guía de drop-in y continuidad. | Migración Python 6 PASS, preflight 12 PASS, repetidos x2; bash -n PASS |
+
+**No se ha vuelto a desplegar en VPS:** el operador debe instalar drop-in systemd y aplicar delta antes de repetir `--execute`; tests de laboratorio no certifican infraestructura. No cambió código Go, pagos/fences/ACK, migraciones SQL 001–101, go.mod/go.sum ni claves. Cero hitos generales cerrados al 100%, histórico global 82%/18% sin recálculo, X.5 no ponderado. Suites integrales/race/E2E prolongadas diferidas. Prioridad: aceptación operativa en testing para cierres funcionales.

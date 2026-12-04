@@ -1,0 +1,8 @@
+SCAVIUM Faucet — Validaciones focales Corte6488.7 (2026-12-04)
+- `bash -n scripts/migrate-scavium-faucet-phase30.sh`: PASS
+- `bash -n scripts/provision-scavium-faucet-vps.sh`: PASS
+- `python3 -m unittest -q scripts.test_scavium_faucet_migration_6488_4 scripts.test_scavium_faucet_deployment_preflight`: 18 tests PASS, corrida 1
+- misma suite focal: 18 tests PASS, corrida 2
+- nuevo escenario: LIVE + HOME inexistente rechaza antes del backup/swap; mismo rollback suite previo 5 casos PASS.
+- integración Go no recompilada (no se modificó Go); el `make build` de usuario en 6488.3 fue reportado PASS, no se reejecutó aquí.
+- No se ejecutó en VPS ni se repitió `--execute`. SQLite integral, `go test ./...`, race general y E2E largos permanecen diferidos.

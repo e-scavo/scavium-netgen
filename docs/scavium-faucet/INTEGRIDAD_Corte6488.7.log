@@ -1,0 +1,7 @@
+SCAVIUM Faucet — Integridad Corte6488.7
+Base aplicada confirmada: archivo ZIP completo reportado como 6488.5; VPS mantiene binario anterior tras rollback.
+Auditoría estática append-only: comprobada igualdad exacta del prefijo de 6488.5.
+No se modificaron cmd/** (Go), go.mod, go.sum ni migraciones SQL.
+Tres documentos de continuidad agregados para Corte6488.7.
+Manifiesto SHA256/diff diferencial, prueba ZIP CRC y reconstrucción independiente desde ZIP aplicado 6488.5: verificación externa adjunta.
+No se ha aplicado el delta al servidor ni se ha probado servicio nuevo real.

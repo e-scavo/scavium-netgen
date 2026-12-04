@@ -163,6 +163,8 @@ run "install -d -o root -g root -m 0755 /opt/scavium-faucet"
 run "install -d -o root -g root -m 0755 /opt/scavium-faucet/bin"
 run "install -d -o root -g scavium-faucet -m 0750 /etc/scavium-faucet"
 run "install -d -o scavium-faucet -g scavium-faucet -m 0750 /var/lib/scavium-faucet"
+# StateDirectory is intentionally the runtime HOME via the unit template;
+# passwd home stays /nonexistent so the service account remains non-login.
 run "install -d -o root -g root -m 0755 /var/www/certbot"
 
 # Binary

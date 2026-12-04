@@ -77,6 +77,13 @@ class PreflightContractTests(unittest.TestCase):
         env["SCAVIUM_FAUCET_EXTRAORDINARY_APPROVER_NEXT_PUBLIC_KEY"] = env["SCAVIUM_FAUCET_EXTRAORDINARY_APPROVER_PUBLIC_KEY"]
         self.assertEqual(preflight.validate(env, self.nginx, self.service, require_rollover=True)["status"], "FAIL")
 
+    def test_live_signer_home_matches_writable_systemd_state_6488_6(self):
+        self.assertEqual(preflight.validate(self.env, self.nginx, self.service)["status"], "PASS")
+        missing_home = self.service.replace("Environment=HOME=/var/lib/scavium-faucet\n", "")
+        self.assertEqual(preflight.validate(self.env, self.nginx, missing_home)["status"], "FAIL")
+        nonexistent_home = self.service.replace("Environment=HOME=/var/lib/scavium-faucet", "Environment=HOME=/nonexistent")
+        self.assertEqual(preflight.validate(self.env, self.nginx, nonexistent_home)["status"], "FAIL")
+
     def test_commented_hardening_and_wide_chain_id_are_not_accepted(self):
         service = self.service.replace("NoNewPrivileges=true", "# NoNewPrivileges=true")
         self.assertEqual(preflight.validate(self.env, self.nginx, service)["status"], "FAIL")

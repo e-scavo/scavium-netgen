@@ -181,6 +181,8 @@ def validate(env, nginx, service, *, require_rollover=False, rollover_phase=None
     check(service_assignments(service, "EnvironmentFile") == ["/etc/scavium-faucet/scavium-faucet.env"], "systemd environment path differs from deployment contract")
     check(service_assignments(service, "ProtectSystem") == ["strict"] and service_assignments(service, "NoNewPrivileges") == ["true"], "systemd service hardening is incomplete")
     check(service_assignments(service, "ReadWritePaths") == ["/var/lib/scavium-faucet"], "systemd does not grant expected SQLite state write path")
+    check(service_assignments(service, "StateDirectory") == ["scavium-faucet"], "systemd must create the private faucet state directory")
+    check(service_assignments(service, "Environment") == ["HOME=/var/lib/scavium-faucet"], "live signer identity lock needs HOME=/var/lib/scavium-faucet (passwd home is /nonexistent)")
     return {"status": "PASS" if not errors else "FAIL", "errors": errors, "warnings": warnings, "checks_scope": "static preflight; does not certify external firewall, running services, TLS or RPC"}
 
 

@@ -9,6 +9,9 @@ User=scavium-faucet
 Group=scavium-faucet
 WorkingDirectory=/opt/scavium-faucet
 EnvironmentFile=/etc/scavium-faucet/scavium-faucet.env
+# The service account intentionally has /nonexistent as passwd home.
+# The live signer identity lock needs a stable writable home under StateDirectory.
+Environment=HOME=/var/lib/scavium-faucet
 ExecStart=/opt/scavium-faucet/bin/scavium-faucet
 Restart=on-failure
 RestartSec=5s
