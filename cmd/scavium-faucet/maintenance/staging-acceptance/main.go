@@ -401,13 +401,25 @@ func generateTestingWallet(path string) (string, error) {
 	return crypto.PubkeyToAddress(key.PublicKey).Hex(), nil
 }
 
+// Handle the optional wallet-generation subcommand before regular flag parsing.
+// os.Args[0] is the executable path; the subcommand is in os.Args[1].
+func walletGenerationRequest(args []string) (string, bool, error) {
+	if len(args) == 0 || args[0] != "--generate-test-wallet" {
+		return "", false, nil
+	}
+	if len(args) != 2 || strings.TrimSpace(args[1]) == "" {
+		return "", true, errors.New("usage: --generate-test-wallet /secure/new-wallet.key")
+	}
+	return args[1], true, nil
+}
+
 func main() {
-	if len(os.Args) > 0 && os.Args[0] == "--generate-test-wallet" {
-		if len(os.Args) != 2 {
-			fmt.Fprintln(os.Stderr, "FAIL: usage: --generate-test-wallet /secure/new-wallet.key")
+	if path, selected, usageErr := walletGenerationRequest(os.Args[1:]); selected {
+		if usageErr != nil {
+			fmt.Fprintln(os.Stderr, "FAIL:", usageErr)
 			os.Exit(2)
 		}
-		address, err := generateTestingWallet(os.Args[1])
+		address, err := generateTestingWallet(path)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "FAIL:", err)
 			os.Exit(1)

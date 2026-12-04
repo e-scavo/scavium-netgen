@@ -1,0 +1,10 @@
+Corte6488.10 - pruebas focalizadas en laboratorio offline, no infraestructura real
+1. go test -count=2 -timeout=90s ./cmd/scavium-faucet/maintenance/staging-acceptance: PASS
+2. go vet ./cmd/scavium-faucet/maintenance/staging-acceptance: PASS
+3. go build ./cmd/scavium-faucet/maintenance/staging-acceptance: PASS
+4. CLI --generate-test-wallet /tmp/... : PASS (direccion publica, archivo 0600)
+5. CLI generacion sobre archivo existente: PASS (rechazo)
+6. CLI sin ruta: PASS (rechazo)
+7. test de argumentos y no interferencia con subcomando de lectura: PASS
+8. SQLite integral, go test ./..., race general, E2E largos: NO ejecutados
+9. VPS testing: no modificada en este corte; la evidencia PASS/401 es proporcionada por el usuario

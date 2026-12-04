@@ -19761,3 +19761,14 @@ PX1: ensayo y baseline 068 completos **localmente**; faltan copia SQLite legacy 
 | 6488.9 | Ensayos adicionales de caída del servicio mientras se espera, documentación de aceptación y diagnóstico, auditoría y continuidad sin cambiar Go/SQL. | 9 escenarios Python de migración PASS, preflight Python 12 PASS, `bash -n` PASS, `--plan` sin cambios remotos PASS |
 
 **No se probó la VPS con este delta.** El nuevo timeout no resuelve por sí solo un posible fallo de RPC/reconciliación; si no escucha dentro del límite, debe investigarse el journal y el estado del servicio. No se modifica la emisión, signer lock, fences, ACK, go.mod/go.sum ni migraciones 001–101. Suites integrales/race/E2E prolongados diferidas. **Global histórico 82% / pendiente 18%, cero hitos generales cerrados 100%.** Próxima iteración correctiva 6488.10 sólo ante incidencia verificada; funcional 6489 tras aceptación real. **Decisión: aplicar correctivo sólo al árbol de desarrollo 6488.7 y reintentar testing bajo control; no producción.**
+
+
+## Corte6488.10 - CLI generador wallet de testing (2026-12-04)
+
+**Base repo aplicada confirmada:** 6488.9. **VPS testing:** despliegue 6488.9 exitoso, smoke y aceptacion publica read-only (2 PASS) + admin sin credenciales 401/401, conforme evidencia del usuario. Este corte es correctivo de CLI, no un redeploy de Faucet ni una transferencia.
+
+| Subiteracion | Modificacion efectiva | Validacion |
+|---|---|---|
+| 6488.10 | `maintenance/staging-acceptance/main.go`: corrige `--generate-test-wallet` detectado en `os.Args[1:]`; prueba de opciones y error de uso; ejecucion binaria con clave 0600 y rechazo de sobrescritura | Go focal -count=2 PASS; vet PASS; build PASS; CLI real PASS |
+
+**Pendientes reales:** configurar CAPTCHA (aun `disabled`) y verificar navegador/wallet y claim firmado controlado; PX5.4/PX6.1 EVM real, PX1 SQLite legacy, PX5.3 custodios, PX5.5 y transversal aceptacion pendiente. No incluir claves ni tokens de prueba en este ZIP. Sin modificaciones de binario de servicio Go, migrador, SQL 001-101, go.mod/go.sum ni reglas de pago/fences/ACK. Integrales/race/E2E prolongados diferidos. **Global historico 82% / 18%; cero hitos generales 100%. Decision: APLICAR solo en desarrollo y recompilar CLI, conservar VPS 6488.9.**

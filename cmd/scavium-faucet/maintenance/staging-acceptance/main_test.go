@@ -13,14 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/captcha"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/httpapi"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 func testHTTPAPI6479(t *testing.T) (*httptest.Server, *sqlite.Store) {
@@ -249,5 +250,22 @@ func TestAcceptance6485GenerateIsolatedWalletNoOverwrite(t *testing.T) {
 	next, err := loadTestKey(path)
 	if err != nil || crypto.PubkeyToAddress(next.PublicKey) != crypto.PubkeyToAddress(key.PublicKey) {
 		t.Fatal("existing wallet altered")
+	}
+}
+
+// Regression: the real process passes the option as argv[1], not argv[0].
+func TestAcceptance6488_10GeneratorCLIArgumentDispatch(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "recipient.key")
+	got, selected, err := walletGenerationRequest([]string{"--generate-test-wallet", path})
+	if err != nil || !selected || got != path {
+		t.Fatalf("generator option not dispatched: path=%q selected=%v err=%v", got, selected, err)
+	}
+	for _, args := range [][]string{{"--generate-test-wallet"}, {"--generate-test-wallet", ""}, {"--generate-test-wallet", path, "extra"}} {
+		if _, chosen, err := walletGenerationRequest(args); !chosen || err == nil {
+			t.Fatalf("invalid generator invocation accepted: %v", args)
+		}
+	}
+	if _, chosen, err := walletGenerationRequest([]string{"--base-url", "https://testing.example"}); chosen || err != nil {
+		t.Fatalf("normal acceptance CLI unexpectedly intercepted: %v %v", chosen, err)
 	}
 }

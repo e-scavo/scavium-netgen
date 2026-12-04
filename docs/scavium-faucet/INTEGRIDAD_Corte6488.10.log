@@ -1,0 +1,7 @@
+SCAVIUM Faucet Implementacion 26 - Corte6488.10
+Base confirmada: ZIP usuario 6488.9 (full tree)
+Delta: 6488.10, solo CLI staging-acceptance y documentos
+Pruebas Go focal -count=2: PASS; go vet: PASS; build/CLI funcional: PASS
+VPS: no modificada por este correctivo
+SQLite integral, go test ./..., race general, E2E largos: NO ejecutados
+Se verificara CRC, SHA256 interno, auditoria append-only y reconstruccion de archivo.
