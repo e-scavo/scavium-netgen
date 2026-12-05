@@ -7,6 +7,8 @@ import (
 	"math/big"
 	"strings"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -143,10 +145,19 @@ func (s *Store) AuditConfirmedCanonicalPage2939(ctx context.Context, rpc confirm
 		// cursor unchanged until the provider supplies coherent evidence.
 		if header.Number == nil || header.Number.Cmp(receipt.BlockNumber) != 0 {
 			item.Status = "rpc_unavailable"
-		} else if header.Hash() != receipt.BlockHash {
-			item.Status = "orphaned_receipt"
 		} else {
-			item.Status = "canonical"
+			match, publishedErr := chain.MatchCanonicalHeader6488_18(ctx, rpc, header, receipt.BlockNumber, receipt.BlockHash)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, ctxErr
+			}
+			switch {
+			case publishedErr != nil:
+				item.Status = "rpc_unavailable"
+			case !match:
+				item.Status = "orphaned_receipt"
+			default:
+				item.Status = "canonical"
+			}
 		}
 	}
 	return out, nil

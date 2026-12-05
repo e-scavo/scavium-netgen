@@ -120,7 +120,7 @@ func InspectSignedAttempt(ctx context.Context, client ChainClient, expectedChain
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return out, ctxErr
 		}
-		if header == nil || header.Number == nil || header.Number.Cmp(receipt.BlockNumber) != 0 || header.Hash() != receipt.BlockHash {
+		if !canonicalMatched6488_18(ctx, canonical, header, receipt.BlockNumber, receipt.BlockHash) {
 			return out, errors.New("receipt does not belong to the canonical chain")
 		}
 		// Iter697: a single receipt/header observation is insufficient to certify
@@ -160,7 +160,7 @@ func InspectSignedAttempt(ctx context.Context, client ChainClient, expectedChain
 		if headerErr != nil {
 			return out, fmt.Errorf("recheck durable canonical header: %w", headerErr)
 		}
-		if freshHeader == nil || freshHeader.Number == nil || freshHeader.Number.Cmp(initial.BlockNumber) != 0 || freshHeader.Hash() != initial.BlockHash {
+		if !canonicalMatched6488_18(ctx, canonical, freshHeader, initial.BlockNumber, initial.BlockHash) {
 			return out, errors.New("durable canonical header changed during inspection")
 		}
 		freshHead, headErr := client.BlockNumber(ctx)
@@ -190,7 +190,7 @@ func InspectSignedAttempt(ctx context.Context, client ChainClient, expectedChain
 		if lastErr != nil {
 			return out, fmt.Errorf("post-head durable canonical header: %w", lastErr)
 		}
-		if lastHeader == nil || lastHeader.Number == nil || lastHeader.Number.Cmp(initial.BlockNumber) != 0 || lastHeader.Hash() != initial.BlockHash {
+		if !canonicalMatched6488_18(ctx, canonical, lastHeader, initial.BlockNumber, initial.BlockHash) {
 			return out, errors.New("durable canonical header changed after final head and chain identity")
 		}
 		// Iter5141: the final canonical-header RPC can itself be served by a
@@ -207,7 +207,7 @@ func InspectSignedAttempt(ctx context.Context, client ChainClient, expectedChain
 		if stableErr != nil {
 			return SignedAttemptInspection{Hash: recordedHash}, fmt.Errorf("post-identity durable canonical header: %w", stableErr)
 		}
-		if stableHeader == nil || stableHeader.Number == nil || stableHeader.Number.Cmp(initial.BlockNumber) != 0 || stableHeader.Hash() != initial.BlockHash {
+		if !canonicalMatched6488_18(ctx, canonical, stableHeader, initial.BlockNumber, initial.BlockHash) {
 			return SignedAttemptInspection{Hash: recordedHash}, errors.New("durable canonical header changed after final network identity")
 		}
 		// Iter5149: the direct signed-attempt path must enforce the same final

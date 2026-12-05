@@ -1,0 +1,13 @@
+SCAVIUM Faucet Impl26 Corte6488.18 — reconstructed over operator-applied 6488.17
+BASE CRC=PASS
+BASE FILES=6534
+CHANGED WITHOUT CONTROLS=17
+NEW WITHOUT CONTROLS=7
+MODIFIED WITHOUT CONTROLS=10
+REMOVED=0
+CONTROL FILES=3
+SQL MIGRATIONS=unchanged
+GO DEPENDENCIES=unchanged
+QA: Besu-like JSON-RPC regressions x2, chain/sqlite/app historical focal, go vet, go build PASS
+OPERATIONAL: TESTNET remains STOPPED. No payouts; two quarantines preserved; third already-sent claim requires watcher confirmation.
+Global historical 82% / 18% pending. No new milestone closed before real canonical confirmation.

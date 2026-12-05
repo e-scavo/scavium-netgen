@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"math/big"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
 	"github.com/ethereum/go-ethereum/core/types"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -138,7 +140,20 @@ func (s *Store) ReleaseVerifiedBroadcastBarrier2705(ctx context.Context, rpc Bro
 		return errors.New("broadcast recovery confirmations changed before release")
 	}
 	currentHeader, err := rpc.HeaderByNumber(ctx, currentReceipt.BlockNumber)
-	if err != nil || currentHeader == nil || currentHeader.Number == nil || currentHeader.Number.Cmp(currentReceipt.BlockNumber) != 0 || currentHeader.Hash() != currentReceipt.BlockHash {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	if err != nil {
+		return fmt.Errorf("broadcast recovery header before release: %w", err)
+	}
+	currentOK, currentErr := chain.MatchCanonicalHeader6488_18(ctx, rpc, currentHeader, currentReceipt.BlockNumber, currentReceipt.BlockHash)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	if currentErr != nil {
+		return fmt.Errorf("broadcast recovery published block before release: %w", currentErr)
+	}
+	if !currentOK {
 		return errors.New("broadcast recovery canonical block changed before release")
 	}
 	// Iter3871: the release writer epoch must not trust a single head sample.
@@ -263,7 +278,14 @@ func (s *Store) ReleaseVerifiedBroadcastBarrier2705(ctx context.Context, rpc Bro
 	if headerErr != nil {
 		return fmt.Errorf("recheck RPC recovery header after marker deletion: %w", headerErr)
 	}
-	if commitHeader == nil || commitHeader.Number == nil || commitHeader.Number.Cmp(commitReceipt.BlockNumber) != 0 || commitHeader.Hash() != commitReceipt.BlockHash {
+	commitOK, commitErr := chain.MatchCanonicalHeader6488_18(ctx, rpc, commitHeader, commitReceipt.BlockNumber, commitReceipt.BlockHash)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	if commitErr != nil {
+		return fmt.Errorf("broadcast recovery published block after marker deletion: %w", commitErr)
+	}
+	if !commitOK {
 		return errors.New("broadcast recovery canonical block changed after marker deletion")
 	}
 	return tx.Commit()

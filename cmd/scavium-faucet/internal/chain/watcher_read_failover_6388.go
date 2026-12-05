@@ -84,7 +84,15 @@ func newWatcherReadFallback6388(ctx context.Context, primary ChainClient, urls [
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return &WatcherReadFallback6388{primary: primary, primaryHeaders: headers, urls: unique, expectedChainID: expectedChainID, genesis: genesis.Hash(), anchorHeight: anchorHeight, anchor: anchor.Hash(), factory: factory}, nil
+	genesisHash, err := PublishedCanonicalHeaderHash6488_18(ctx, headers, genesis)
+	if err != nil {
+		return nil, fmt.Errorf("watcher published genesis anchor: %w", err)
+	}
+	anchorHash, err := PublishedCanonicalHeaderHash6488_18(ctx, headers, anchor)
+	if err != nil {
+		return nil, fmt.Errorf("watcher published canonical anchor: %w", err)
+	}
+	return &WatcherReadFallback6388{primary: primary, primaryHeaders: headers, urls: unique, expectedChainID: expectedChainID, genesis: genesisHash, anchorHeight: anchorHeight, anchor: anchorHash, factory: factory}, nil
 }
 
 func nilWatcherHeaders6388(reader CanonicalHeaderClient) bool {
@@ -185,14 +193,22 @@ func (c *WatcherReadFallback6388) fallback(ctx context.Context, operation string
 			if err != nil {
 				return nil, fmt.Errorf("%w: fallback genesis: %v", errWatcherValidation6388, err)
 			}
-			if genesis.Hash() != c.genesis {
+			genesisHash, publishedErr := PublishedCanonicalHeaderHash6488_18(ctx, headers, genesis)
+			if publishedErr != nil {
+				return nil, fmt.Errorf("%w: fallback published genesis: %v", errWatcherValidation6388, publishedErr)
+			}
+			if genesisHash != c.genesis {
 				return nil, fmt.Errorf("%w: fallback genesis mismatch", errWatcherValidation6388)
 			}
 			anchor, err := watcherHeader6388(ctx, headers, c.anchorHeight)
 			if err != nil {
 				return nil, fmt.Errorf("%w: fallback anchor: %v", errWatcherValidation6388, err)
 			}
-			if anchor.Hash() != c.anchor {
+			anchorHash, publishedErr := PublishedCanonicalHeaderHash6488_18(ctx, headers, anchor)
+			if publishedErr != nil {
+				return nil, fmt.Errorf("%w: fallback published anchor: %v", errWatcherValidation6388, publishedErr)
+			}
+			if anchorHash != c.anchor {
 				return nil, fmt.Errorf("%w: fallback canonical anchor mismatch", errWatcherValidation6388)
 			}
 			if err := ctx.Err(); err != nil {
@@ -252,6 +268,51 @@ func (c *WatcherReadFallback6388) HeaderByNumber(ctx context.Context, number *bi
 	header, _ := result.(*types.Header)
 	return header, nil
 }
+
+// CanonicalRPCBlockByNumber6488_18 is a read-only, identity-fenced companion
+// to HeaderByNumber. The secondary uses the same validated fallback rules.
+func (c *WatcherReadFallback6388) CanonicalRPCBlockByNumber6488_18(ctx context.Context, number *big.Int) (CanonicalRPCBlock6488_18, error) {
+	var zero CanonicalRPCBlock6488_18
+	if ctx == nil || c == nil || number == nil {
+		return zero, errors.New("watcher published block requires context and height")
+	}
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
+	published, ok := c.primary.(CanonicalRPCBlockReader6488_18)
+	if !ok {
+		// Compatibility with in-memory test doubles. Production requires the
+		// raw published hash and never uses an inferred header hash.
+		header, err := c.HeaderByNumber(ctx, number)
+		if err != nil {
+			return zero, err
+		}
+		if header == nil || header.Number == nil || header.Number.Cmp(number) != 0 {
+			return zero, errors.New("watcher test header invalid")
+		}
+		return CanonicalRPCBlock6488_18{Hash: header.Hash(), Header: header}, nil
+	}
+	block, err := published.CanonicalRPCBlockByNumber6488_18(ctx, number)
+	if err == nil {
+		return block, nil
+	}
+	result, err := c.fallback(ctx, "published-block", err, func(node ChainClient) (any, error) {
+		reader, ok := node.(CanonicalRPCBlockReader6488_18)
+		if !ok {
+			return nil, fmt.Errorf("%w: secondary does not expose published block identity", errWatcherValidation6388)
+		}
+		return reader.CanonicalRPCBlockByNumber6488_18(ctx, number)
+	})
+	if err != nil {
+		return zero, err
+	}
+	value, ok := result.(CanonicalRPCBlock6488_18)
+	if !ok {
+		return zero, errors.New("watcher published block fallback returned invalid type")
+	}
+	return value, nil
+}
+
 func (c *WatcherReadFallback6388) BlockNumber(ctx context.Context) (uint64, error) {
 	if ctx == nil {
 		return 0, errors.New("nil context")

@@ -1,0 +1,16 @@
+SCAVIUM Faucet Impl26 Corte6488.18 — Go focal test record 2026-12-05
+BASE: operator-applied 6429–6488.17 complete ZIP; Go1.23.2 linux/amd64; GOPROXY offline local module archive.
+LIVE NODE: NOT contacted in this patch. Real receipt+block values provided by operator; no secrets or signed transactions included.
+
+Cycle 1: baseline inspection, continuity, six canonical verification paths, failover anchors. Go tests initial cold sqlite compile exceeded tool limit: NOT PASS; chain package compile PASS.
+Cycle 2: new in-process JSON-RPC published hash test + watcher test -run Test648818 -count=1 first failed due test stub omitting "hash" while Header.MarshalJSON auto supplied it; corrected to explicitly delete it. Second execution -count=2 PASS.
+Cycle 3: new real SQLite broadcast evidence fixture -run Test648818 first failed from test fixture Difficulty nil converted by types.CopyHeader to zero (strict header equality rightfully rejected). Fixture initialized Difficulty, -count=2 PASS. Regression includes stable published hash vs generic hash, reorg between reads, barrier unchanged.
+Cycle 3: chain selected historical suite -run 'Test648818|TestWatcher|TestSigned|TestPersisted|TestAuthority|TestWatcherRead' -count=1 -timeout=90s: PASS.
+Cycle 3: sqlite selected historical suite -run 'Test648818|TestBroadcast|TestConfirmedCanonical|TestFencedBatch|TestReconciliation' -count=1 -timeout=90s: PASS (17.980s).
+Cycle 4: audited canonical status and made published-RPC errors map to rpc_unavailable rather than orphaned; broadcast error now propagated without authorizing marker release. SQLite 'Test648818|TestBroadcast|TestConfirmedCanonical' -count=1 PASS (12.566s).
+Cycle 4: app focal -run 'Test.*(Watcher|Canonical|Reconciliation|Recovery|RPC|Startup)' -count=1 PASS (5.279s).
+Cycle 4: go vet chain/sqlite/app PASS; go build -o isolated bin ./cmd/scavium-faucet PASS (22MB).
+
+SAFETY: no RPC broadcasts, no live database modifications, no changes to signing, journal, ACK, fences, SQL migrations, go.mod/go.sum or chain ID checks. Original quarantine recipient blocks remain intact.
+NOT RUN: full go test ./..., SQLite integral, general race, production/testnet E2E and real Besu Header.Hash reproduction from live RPC; deferred to operator/redeployment.
+DECISION: APPLY in DEV over 6488.17; then controlled Phase30 deployment in TESTING with backup, NO new claim; verify third already-sent claim confirmation before declaring PX5.2/PX5.4 complete.

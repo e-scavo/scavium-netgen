@@ -67,6 +67,7 @@ type Client struct {
 var _ ChainClient = (*Client)(nil)
 var _ PendingNonceClient = (*Client)(nil)
 var _ ContractCaller = (*Client)(nil)
+var _ CanonicalRPCBlockReader6488_18 = (*Client)(nil)
 
 // NewClient dials an Ethereum JSON-RPC endpoint and returns a ready-to-use Client.
 func NewClient(ctx context.Context, rpcURL string) (*Client, error) {

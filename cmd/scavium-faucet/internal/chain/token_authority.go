@@ -347,7 +347,10 @@ func authorityBlockHash(ctx context.Context, rpc AuthorityReader, block uint64) 
 	if header == nil || header.Number == nil || !header.Number.IsUint64() || header.Number.Uint64() != block {
 		return common.Hash{}, errors.New("missing or inconsistent authority block header")
 	}
-	hash := header.Hash()
+	hash, err := PublishedCanonicalHeaderHash6488_18(ctx, rpc, header)
+	if err != nil {
+		return common.Hash{}, fmt.Errorf("published authority block identity: %w", err)
+	}
 	if hash == (common.Hash{}) {
 		return common.Hash{}, errors.New("invalid authority block hash")
 	}

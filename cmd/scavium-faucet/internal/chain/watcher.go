@@ -378,8 +378,19 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		if header == nil || header.Number == nil || header.Number.Sign() < 0 || !header.Number.IsUint64() {
 			return fmt.Errorf("watcher canonical header RPC returned malformed header for claim %q", pt.ClaimID)
 		}
-		if header.Number.Uint64() != txBlock || header.Hash() != receipt.BlockHash {
-			w.log.Error("watcher: receipt not verified on canonical chain", "claim_id", pt.ClaimID, "error", headerErr)
+		canonicalMatch, canonicalErr := MatchCanonicalHeader6488_18(ctx, headerClient, header, receipt.BlockNumber, receipt.BlockHash)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		if err := w.verifySafety612(ctx); err != nil {
+			return err
+		}
+		if canonicalErr != nil {
+			return fmt.Errorf("watcher published canonical block verification for claim %q: %w", pt.ClaimID, canonicalErr)
+		}
+		if !canonicalMatch {
+			w.log.Warn("watcher: receipt not verified on canonical chain", "claim_id", pt.ClaimID,
+				"receipt_block_hash", receipt.BlockHash.Hex(), "computed_header_hash", header.Hash().Hex())
 			continue
 		}
 		// Re-read both receipt and canonical header immediately before persisting a
@@ -445,8 +456,19 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		if freshHeader == nil || freshHeader.Number == nil || freshHeader.Number.Sign() < 0 || !freshHeader.Number.IsUint64() {
 			return fmt.Errorf("watcher canonical header recheck RPC returned malformed header for claim %q", pt.ClaimID)
 		}
-		if freshHeader.Number.Uint64() != txBlock || freshHeader.Hash() != receipt.BlockHash {
-			w.log.Warn("watcher: canonical block changed during inspection", "claim_id", pt.ClaimID, "error", freshHeaderErr)
+		freshCanonicalMatch, freshCanonicalErr := MatchCanonicalHeader6488_18(ctx, headerClient, freshHeader, receipt.BlockNumber, receipt.BlockHash)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		if err := w.verifySafety612(ctx); err != nil {
+			return err
+		}
+		if freshCanonicalErr != nil {
+			return fmt.Errorf("watcher final published block verification for claim %q: %w", pt.ClaimID, freshCanonicalErr)
+		}
+		if !freshCanonicalMatch {
+			w.log.Warn("watcher: canonical block changed during inspection", "claim_id", pt.ClaimID,
+				"receipt_block_hash", receipt.BlockHash.Hex(), "computed_header_hash", freshHeader.Hash().Hex())
 			continue
 		}
 		// Revalidate the confirmation depth immediately before a terminal

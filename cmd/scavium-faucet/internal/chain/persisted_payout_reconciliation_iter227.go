@@ -114,7 +114,7 @@ func InspectPersistedPayout(ctx context.Context, client ChainClient, journal Per
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return zero, ctxErr
 		}
-		if header == nil || header.Number == nil || !header.Number.IsUint64() || header.Number.Uint64() != result.BlockNumber || header.Hash() != result.BlockHash {
+		if !canonicalMatched6488_18(ctx, canonical, header, new(big.Int).SetUint64(result.BlockNumber), result.BlockHash) {
 			return zero, errors.New("canonical payout header changed during inspection")
 		}
 		// Iter565: a canonical header alone is insufficient if the receipt
@@ -160,7 +160,7 @@ func InspectPersistedPayout(ctx context.Context, client ChainClient, journal Per
 		if finalErr != nil {
 			return zero, fmt.Errorf("final canonical payout header: %w", finalErr)
 		}
-		if finalHeader == nil || finalHeader.Number == nil || !finalHeader.Number.IsUint64() || finalHeader.Number.Uint64() != result.BlockNumber || finalHeader.Hash() != result.BlockHash {
+		if !canonicalMatched6488_18(ctx, canonical, finalHeader, new(big.Int).SetUint64(result.BlockNumber), result.BlockHash) {
 			return zero, errors.New("canonical payout header changed after receipt recheck")
 		}
 		// Iter571: confirmation depth is time-sensitive. Re-read the tip after
@@ -199,7 +199,7 @@ func InspectPersistedPayout(ctx context.Context, client ChainClient, journal Per
 		if lastErr != nil {
 			return zero, fmt.Errorf("post-height canonical payout header: %w", lastErr)
 		}
-		if lastHeader == nil || lastHeader.Number == nil || !lastHeader.Number.IsUint64() || lastHeader.Number.Uint64() != result.BlockNumber || lastHeader.Hash() != result.BlockHash {
+		if !canonicalMatched6488_18(ctx, canonical, lastHeader, new(big.Int).SetUint64(result.BlockNumber), result.BlockHash) {
 			return zero, errors.New("canonical payout header changed after final height")
 		}
 		// Iter5136: the last header lookup is itself an RPC boundary. A
@@ -216,7 +216,7 @@ func InspectPersistedPayout(ctx context.Context, client ChainClient, journal Per
 		if stableErr != nil {
 			return zero, fmt.Errorf("post-identity canonical payout header: %w", stableErr)
 		}
-		if stableHeader == nil || stableHeader.Number == nil || !stableHeader.Number.IsUint64() || stableHeader.Number.Uint64() != result.BlockNumber || stableHeader.Hash() != result.BlockHash {
+		if !canonicalMatched6488_18(ctx, canonical, stableHeader, new(big.Int).SetUint64(result.BlockNumber), result.BlockHash) {
 			return zero, errors.New("canonical payout header changed after final network identity")
 		}
 		// Iter5145: a canonical header alone cannot guarantee that the receipt

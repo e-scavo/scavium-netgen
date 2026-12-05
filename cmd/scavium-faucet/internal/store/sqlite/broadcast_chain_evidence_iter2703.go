@@ -7,6 +7,8 @@ import (
 	"math"
 	"math/big"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 )
@@ -106,7 +108,14 @@ func (s *Store) InspectBroadcastChainEvidence2703(ctx context.Context, rpc Broad
 	if err != nil {
 		return out, fmt.Errorf("broadcast recovery canonical header unavailable: %w", err)
 	}
-	if header == nil || header.Number == nil || header.Number.Cmp(receipt.BlockNumber) != 0 || header.Hash() != receipt.BlockHash {
+	canonicalOK, canonicalErr := chain.MatchCanonicalHeader6488_18(ctx, rpc, header, receipt.BlockNumber, receipt.BlockHash)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return BroadcastChainEvidence2703{}, ctxErr
+	}
+	if canonicalErr != nil {
+		return out, fmt.Errorf("broadcast recovery published block verification: %w", canonicalErr)
+	}
+	if !canonicalOK {
 		return out, nil
 	}
 	// Iter2738: bind the observed canonical inclusion to the second read
@@ -149,7 +158,14 @@ func (s *Store) InspectBroadcastChainEvidence2703(ctx context.Context, rpc Broad
 		if headerErr != nil {
 			return BroadcastChainEvidence2703{}, fmt.Errorf("recheck broadcast recovery canonical header: %w", headerErr)
 		}
-		if finalHeader == nil || finalHeader.Number == nil || finalHeader.Number.Cmp(receipt.BlockNumber) != 0 || finalHeader.Hash() != receipt.BlockHash {
+		finalOK, finalErr := chain.MatchCanonicalHeader6488_18(ctx, rpc, finalHeader, receipt.BlockNumber, receipt.BlockHash)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return BroadcastChainEvidence2703{}, ctxErr
+		}
+		if finalErr != nil {
+			return BroadcastChainEvidence2703{}, fmt.Errorf("broadcast recovery final published block verification: %w", finalErr)
+		}
+		if !finalOK {
 			return BroadcastChainEvidence2703{}, errors.New("broadcast recovery canonical header changed during finality inspection")
 		}
 		// Iter3868: a head rollback during the inspection can invalidate
