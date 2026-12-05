@@ -1,0 +1,14 @@
+SCAVIUM Impl26 Corte6488.23.1 — validaciones focalizadas (2026-12-05)
+BASE: ZIP de usuario .23 aplicado.
+BASELINE: TestBroadcast2915SIGKILLRetainsDurableBarrierAcrossProcesses aislado -count=20 PASS.
+BASELINE: matriz completa .23 PASS una vez, no refuta la flake reportada por operador.
+IMPLEMENTACION TEST: readiness 30s, monitor de salida del hijo, stdout/stderr, recoleccion unica y cleanup SIGKILL.
+REGRESION NUEVA: child startup failure se informa sin timeout; mensajes conservados.
+GO: TestBroadcast2915SIGKILL* -count=30 PASS.
+GO: 7 pruebas SIGKILL/ACK/reorg/worker/full-cycle -count=8 PASS.
+GO: matriz focal .23 con GOMAXPROCS=2 pasada 1 completa PASS.
+GO: matriz focal .23 pasada 2 INCOMPLETA, expiró el presupuesto de herramienta al comenzar Python al final, NO PASS.
+PYTHON: tests read-only existing payment, 17 PASS por separado.
+GO VET: sqlite/app/worker/chain PASS.
+NO se ejecutaron suites generales, race general, transferencia, cambios VPS ni E2E real nuevo.
+RUNNER CORTE6488.23.1: PASS completo, EXIT=0, 17 Python, historicos y .22, archivo de evidencia /mnt/data/phase6488_23fix/final_runner_23_1.log (interno al entorno asistente).

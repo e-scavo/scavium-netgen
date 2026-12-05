@@ -1,0 +1,11 @@
+# SCAVIUM Faucet — Inicio para nuevo chat — Corte6488.23.1
+
+Continuar SCAVIUM Faucet Implementación 26 PhaseX, repo `scavium-netgen`, priorizando cierre efectivo de hitos y seguridad de no duplicar pagos. **Último ZIP completo realmente suministrado por el usuario:** `scavium-netgen-phaseX.impl26.iter6429-6488.23.implementado.zip`. Hay incremental adicional `scavium-netgen-phaseX.impl26.iter6488.23.1.zip`; verificar si el usuario lo aplicó, nunca asumirlo. Documentos actuales: PROMPT_MAESTRO, HANDOFF, PROXIMA_TAREA y AUDITORIA del corte 6488.23.1 más static audit append-only. Leerlos antes de avanzar.
+
+Operación real: faucet testnet chain 1987374788. Reclamo `claim_e982cdf56e6c1377e70b66174e33d115`, tx `0x542a38850eba2c82058cb97d0bab18f06efc3982cb52d7491a81797293121497`, bloque 8980223: 1 SCAV pagado y SQLite `confirmed` con binario VPS 6488.20. Dos reclamos previos en cuarentena administrativa: `claim_2d8e9d6bf2ab8e82844cd85625349dff` y `claim_69294b98a7c5be57ddd06eae23e2011f`; no reemitir ni liberar. No se ha comprobado el estado actual de systemd en esta intervención.
+
+Incidente .23: el operador ejecutó matriz focal .23; `TestBroadcast2915SIGKILLRetainsDurableBarrierAcrossProcesses` falló en 10.07s por no ver readiness de hijo. Otros logs de reorg/timeout proceden del test sintético 3002 y no constituyen por sí mismos un segundo FAIL. En entorno asistente test 2915 aislado x20 PASS, matriz .23 una vez PASS; se preparó .23.1 para ampliar startup test-only a 30s, diagnosticar error real del hijo, evitar doble Wait y asegurar cleanup. SIGKILL x30 y selección histórica x8 PASS; full focal una pasada PASS, segunda incompleta por límite de ejecución; Python 17 y go vet PASS. El binario de producción no cambió.
+
+Próximo paso del operador: aplicar .23.1 en DEV y correr `bash scripts/check-impl26-px54-px61-6488.23.1.sh`. Si PASS, avanzar con aceptación operativa de PX5.4 sobre reclamo existente, cierre PX5.2 Web/API, PX6.1 segundo RPC/finality. Mantener suites generales/race diferidas, ZIP acumulativo, múltiples ciclos reales, auditoría estática y progreso global histórico 82%. Nunca marcar hitos cerrados solo por mocks.
+
+Actualización de aceptación: script `.23.1` completo PASS/EXIT=0 en entorno asistente (no sustituye la ejecución en el equipo del operador).

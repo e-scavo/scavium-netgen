@@ -1,0 +1,5 @@
+Impl26 6488.23.1 base applied 6488.23 verification
+Files baseline=6600, newly added source=7, changed existing=2, deletions=0
+Delivery adds three audit controls: DIFF, INTEGRIDAD, MANIFEST (manifest excludes self hash).
+Tests: SIGKILL x30, historic x8, focal runner EXIT=0, go vet PASS.
+No production Go source, SQLite schema, RPC, signer or VPS modifications.

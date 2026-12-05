@@ -1,11 +1,15 @@
 package sqlite
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -16,6 +20,11 @@ import (
 func TestBroadcast2915SIGKILLChild(t *testing.T) {
 	if os.Getenv("SCAVIUM_2915_CHILD") != "yes" {
 		return
+	}
+	// Test-only injection to prove that the parent reports a child startup
+	// failure immediately rather than misclassifying it as a slow RPC window.
+	if os.Getenv("SCAVIUM_2915_FAIL_STARTUP_TEST") == "yes" {
+		t.Fatal("injected child startup failure 6488.23.1")
 	}
 	ctx := context.Background()
 	s, err := Open(os.Getenv("SCAVIUM_2915_DB"))
@@ -41,6 +50,38 @@ func TestBroadcast2915SIGKILLChild(t *testing.T) {
 	}
 }
 
+// waitFor2915SignedWindow separates a slow child startup from a child which
+// already exited with a useful failure. The ready file is written only AFTER
+// BeginSignedBroadcast has committed the durable marker.
+// A timeout is a test harness failure; it must not be interpreted as a lost
+// payment or as proof that the broadcast marker was absent.
+func waitFor2915SignedWindow(ready string, finished <-chan error, budget time.Duration) (bool, error) {
+	timer := time.NewTimer(budget)
+	defer timer.Stop()
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if _, err := os.Stat(ready); err == nil {
+			// Report a child that exited just as it created the ready marker.
+			select {
+			case exitErr := <-finished:
+				return true, fmt.Errorf("signed RPC child exited during startup: %v", exitErr)
+			default:
+				return false, nil
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return false, fmt.Errorf("inspect signed RPC readiness: %w", err)
+		}
+		select {
+		case exitErr := <-finished:
+			return true, fmt.Errorf("signed RPC child exited before readiness: %v", exitErr)
+		case <-timer.C:
+			return false, fmt.Errorf("signed RPC child did not reach readiness within %s", budget)
+		case <-ticker.C:
+		}
+	}
+}
+
 func TestBroadcast2915SIGKILLRetainsDurableBarrierAcrossProcesses(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux SIGKILL and flock required")
@@ -49,24 +90,33 @@ func TestBroadcast2915SIGKILLRetainsDurableBarrierAcrossProcesses(t *testing.T) 
 	ready := filepath.Join(t.TempDir(), "ready")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestBroadcast2915SIGKILLChild$")
 	cmd.Env = append(os.Environ(), "SCAVIUM_2915_CHILD=yes", "SCAVIUM_2915_DB="+path, "SCAVIUM_2915_READY="+ready)
+	var childOutput bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &childOutput, &childOutput
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	// Only this goroutine calls Wait. The parent must reap the process on
+	// every path, including a failed assertion or an exceeded startup budget.
+	finished := make(chan error, 1)
+	go func() { finished <- cmd.Wait() }()
+	childReaped := false
 	defer func() {
-		if cmd.ProcessState == nil {
+		if !childReaped {
 			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
+			<-finished
 		}
 	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		if _, err := os.Stat(ready); err == nil {
-			break
+	// Ten seconds proved insufficient on the operator's loaded development
+	// host, even though the same test passed repeatedly in isolation. Keep
+	// the bound (30s) but diagnose premature child exits and capture stderr.
+	exited, readyErr := waitFor2915SignedWindow(ready, finished, 30*time.Second)
+	if readyErr != nil {
+		if !exited {
+			_ = cmd.Process.Kill()
+			<-finished
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("child did not begin signed RPC window")
-		}
-		time.Sleep(20 * time.Millisecond)
+		childReaped = true
+		t.Fatalf("signed RPC child startup: %v\nchild output:\n%s", readyErr, childOutput.String())
 	}
 	s, err := Open(path)
 	if err != nil {
@@ -80,7 +130,9 @@ func TestBroadcast2915SIGKILLRetainsDurableBarrierAcrossProcesses(t *testing.T) 
 	if err := cmd.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
-	if err := cmd.Wait(); err == nil {
+	exitErr := <-finished
+	childReaped = true
+	if exitErr == nil {
 		t.Fatal("child did not terminate by SIGKILL")
 	}
 	if _, err := s.AcquireReconciliationFence(ctx, "after-kill-2915", time.Minute); err == nil {
@@ -97,6 +149,35 @@ func TestBroadcast2915SIGKILLRetainsDurableBarrierAcrossProcesses(t *testing.T) 
 	inspector.Env = append(os.Environ(), "SCAVIUM_2916_CHILD=yes", "SCAVIUM_2916_DB="+path)
 	if out, err := inspector.CombinedOutput(); err != nil {
 		t.Fatalf("fresh process failed to preserve orphan marker: %v %s", err, out)
+	}
+}
+
+// A child which fails before readiness must be reported with its original
+// error, not after a blind 30-second timeout. No production path is involved.
+func TestBroadcast2915SIGKILLChildStartupFailure6488_23_1(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux process test")
+	}
+	ready := filepath.Join(t.TempDir(), "ready")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestBroadcast2915SIGKILLChild$")
+	cmd.Env = append(os.Environ(), "SCAVIUM_2915_CHILD=yes", "SCAVIUM_2915_FAIL_STARTUP_TEST=yes")
+	var childOutput bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &childOutput, &childOutput
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	finished := make(chan error, 1)
+	go func() { finished <- cmd.Wait() }()
+	exited, err := waitFor2915SignedWindow(ready, finished, 5*time.Second)
+	if !exited || err == nil || !strings.Contains(err.Error(), "exited before readiness") {
+		if !exited {
+			_ = cmd.Process.Kill()
+			<-finished
+		}
+		t.Fatalf("expected immediate child-exit diagnosis; exited=%v err=%v output=%s", exited, err, childOutput.String())
+	}
+	if !strings.Contains(childOutput.String(), "injected child startup failure 6488.23.1") {
+		t.Fatalf("child error not preserved: %s", childOutput.String())
 	}
 }
 
