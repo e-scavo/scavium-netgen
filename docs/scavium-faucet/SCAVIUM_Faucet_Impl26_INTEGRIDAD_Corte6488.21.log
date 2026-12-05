@@ -1,0 +1,15 @@
+SCAVIUM Faucet Impl26 Corte6488.21 reconstructed over operator-applied 6488.20
+BASE CRC=PASS
+BASE FILES=6563
+CHANGED WITHOUT CONTROLS=9
+NEW WITHOUT CONTROLS=8
+MODIFIED WITHOUT CONTROLS=1
+REMOVED=0
+CONTROL FILES=3
+PRODUCTION GO CODE=unchanged
+SQL MIGRATIONS=unchanged
+GO DEPENDENCIES=unchanged
+QA: Python 11 focused tests x2 PASS; local RPC HTTP transport PASS; Python syntax PASS; Go cold-cache focal invocation timed out (NOT PASS); baseline zip CRC PASS.
+VPS 6488.20 OPERATOR EVIDENCE: one real 1 SCAV payout confirmed in SQLite at block 8980223, prior 2 quarantines intact, service active and NRestarts=0 at the time checked. No RPC/SQLite read by assistant.
+CONTINUITY: current PROMPT_MAESTRO/HANDOFF/PROXIMA_TAREA and static audit updated to record the real milestone and outstanding general criteria.
+DECISION: optional APPLY in DEV; no new Faucet binary or VPS restart required for this docs/read-only acceptance delta. Global 82% historical, not recalculated.

@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Read-only PX5.2/PX5.4 acceptance for an EXISTING confirmed native payment.
+
+Does not sign, submit, requeue, migrate or update SQLite. A single trusted RPC
+is not independent consensus/finality proof. Intended for repeatable staging QA.
+"""
+import argparse
+import json
+import os
+import re
+import sqlite3
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+HEX_HASH = re.compile(r"0x[0-9a-fA-F]{64}\Z")
+HEX_ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}\Z")
+CLAIM_ID = re.compile(r"claim_[a-zA-Z0-9_-]{1,100}\Z")
+
+
+class AcceptanceError(Exception):
+    pass
+
+
+def require(ok, message):
+    if not ok:
+        raise AcceptanceError(message)
+
+
+def hex_number(s, field):
+    require(isinstance(s, str) and s.startswith('0x'), field + ': missing hex quantity')
+    try:
+        n = int(s[2:], 16)
+    except ValueError:
+        raise AcceptanceError(field + ': invalid hex quantity') from None
+    require(n >= 0, field + ': negative value')
+    return n
+
+
+def same_address(a, b):
+    return isinstance(a, str) and a.lower() == b.lower()
+
+
+def same_hash(a, b):
+    return isinstance(a, str) and a.lower() == b.lower()
+
+
+def sqlite_checks(opts):
+    require(os.path.isfile(opts.database), 'database file missing')
+    # sqlite mode=ro rejects DB writes; query_only is defense in depth.
+    url = 'file:' + urllib.parse.quote(os.path.abspath(opts.database), safe='/') + '?mode=ro'
+    connection = sqlite3.connect(url, uri=True, timeout=5)
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute('PRAGMA query_only=ON')
+        connection.execute('BEGIN')
+        row = connection.execute('SELECT id,address,amount_wei,status FROM requests WHERE id=?', (opts.claim_id,)).fetchone()
+        require(row is not None, 'claim missing in SQLite')
+        require(row['status'] == 'confirmed', 'SQLite claim not confirmed')
+        require(same_address(row['address'], opts.expected_recipient), 'SQLite recipient mismatch')
+        require(row['amount_wei'] == str(opts.expected_amount_wei), 'SQLite claim amount mismatch')
+        rows = connection.execute('SELECT tx_hash,from_address,to_address,value_wei,status,block_number FROM transactions WHERE request_id=?', (opts.claim_id,)).fetchall()
+        require(len(rows) == 1, 'SQLite requires exactly one transaction for claim')
+        tx = rows[0]
+        require(tx['status'] == 'confirmed', 'SQLite transaction not confirmed')
+        require(same_hash(tx['tx_hash'], opts.expected_tx_hash), 'SQLite transaction hash mismatch')
+        require(same_address(tx['from_address'], opts.expected_sender), 'SQLite sender mismatch')
+        require(same_address(tx['to_address'], opts.expected_recipient), 'SQLite transaction recipient mismatch')
+        require(tx['value_wei'] == str(opts.expected_amount_wei), 'SQLite transaction amount mismatch')
+        require(tx['block_number'] == opts.expected_block, 'SQLite block mismatch')
+        unresolved = connection.execute('SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL', (opts.claim_id,)).fetchone()[0]
+        require(unresolved == 0, 'unresolved signed attempt remains for confirmed claim')
+        qrows = connection.execute('''SELECT q.claim_id,q.recipient,r.status FROM operator_sending_quarantine_6488_16 q
+                                       JOIN requests r ON r.id=q.claim_id''').fetchall()
+        require(len(qrows) == opts.expect_quarantines, 'quarantine count differs from operator baseline')
+        for q in qrows:
+            require(q['claim_id'] != opts.claim_id and q['status'] == 'paused', 'quarantine status/identity mismatch')
+            require(not same_address(q['recipient'], opts.expected_recipient), 'confirmed recipient is quarantined')
+        # A concurrent write cannot contaminate the read snapshot used above.
+        connection.rollback()
+    finally:
+        connection.close()
+    return {'claim_status': 'confirmed', 'transaction_status': 'confirmed',
+            'block_number': opts.expected_block, 'quarantines': len(qrows), 'unresolved_signed': 0}
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise AcceptanceError('HTTP redirect refused')
+
+
+HTTP = urllib.request.build_opener(NoRedirect())
+
+
+def get_json(url, payload=None):
+    headers = {'Accept': 'application/json'}
+    if payload is not None:
+        headers['Content-Type'] = 'application/json'
+        payload = json.dumps(payload).encode('utf-8')
+    try:
+        with HTTP.open(urllib.request.Request(url, data=payload, headers=headers,
+                                              method='POST' if payload is not None else 'GET'), timeout=12) as res:
+            require(res.status == 200, 'unexpected HTTP response')
+            raw = res.read(1024 * 1024 + 1)
+    except (urllib.error.URLError, OSError, ValueError) as err:
+        # Never echo URLs: an RPC endpoint may carry private credentials.
+        raise AcceptanceError('HTTP/RPC endpoint unavailable or refused') from err
+    require(len(raw) <= 1024 * 1024, 'HTTP response too large')
+    try:
+        return json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        raise AcceptanceError('HTTP response is not JSON') from None
+
+
+def rpc(url, method, params):
+    response = get_json(url, {'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params})
+    require(isinstance(response, dict) and response.get('jsonrpc') == '2.0' and response.get('id') == 1,
+            method + ': malformed RPC envelope')
+    require('error' not in response and response.get('result') is not None, method + ': missing/failed RPC result')
+    return response['result']
+
+
+def rpc_checks(opts):
+    url = opts.rpc_url
+    require(hex_number(rpc(url, 'eth_chainId', []), 'chain ID') == opts.expected_chain_id, 'RPC chain ID mismatch')
+    tx = rpc(url, 'eth_getTransactionByHash', [opts.expected_tx_hash])
+    receipt = rpc(url, 'eth_getTransactionReceipt', [opts.expected_tx_hash])
+    require(isinstance(tx, dict) and isinstance(receipt, dict), 'missing transaction or receipt')
+    require(same_hash(tx.get('hash'), opts.expected_tx_hash), 'RPC transaction hash mismatch')
+    require(same_hash(receipt.get('transactionHash'), opts.expected_tx_hash), 'RPC receipt hash mismatch')
+    require(same_address(tx.get('from'), opts.expected_sender), 'RPC sender mismatch')
+    require(same_address(receipt.get('from'), opts.expected_sender), 'RPC receipt sender mismatch')
+    require(same_address(tx.get('to'), opts.expected_recipient), 'RPC recipient mismatch')
+    require(same_address(receipt.get('to'), opts.expected_recipient), 'RPC receipt recipient mismatch')
+    require(hex_number(tx.get('value'), 'transfer amount') == opts.expected_amount_wei, 'RPC transfer amount mismatch')
+    require(hex_number(receipt.get('status'), 'receipt status') == 1, 'receipt is not successful')
+    block_hash = receipt.get('blockHash')
+    require(isinstance(block_hash, str) and HEX_HASH.fullmatch(block_hash), 'invalid receipt block hash')
+    require(hex_number(tx.get('blockNumber'), 'tx height') == opts.expected_block, 'tx block height mismatch')
+    require(hex_number(receipt.get('blockNumber'), 'receipt height') == opts.expected_block, 'receipt block height mismatch')
+    require(same_hash(tx.get('blockHash'), block_hash), 'tx/receipt block hash mismatch')
+    height = hex(opts.expected_block)
+    for _ in range(2):
+        block = rpc(url, 'eth_getBlockByNumber', [height, False])
+        require(isinstance(block, dict), 'missing canonical block')
+        require(hex_number(block.get('number'), 'canonical block height') == opts.expected_block, 'canonical block height mismatch')
+        require(same_hash(block.get('hash'), block_hash), 'canonical block hash differs from receipt')
+        require(any(same_hash(h, opts.expected_tx_hash) for h in block.get('transactions', [])),
+                'transaction absent from canonical block')
+    head = hex_number(rpc(url, 'eth_blockNumber', []), 'chain head')
+    require(head >= opts.expected_block, 'chain head below confirmed block')
+    confirmations = head - opts.expected_block + 1
+    require(confirmations >= opts.min_confirmations, 'insufficient confirmations')
+    return {'receipt_status': 1, 'block_hash': block_hash, 'head': head,
+            'confirmations': confirmations, 'rpc_consistency': 'single-endpoint-twice'}
+
+
+def public_checks(opts):
+    if not opts.base_url:
+        return {'public_api': 'not_requested'}
+    origin = opts.base_url.rstrip('/')
+    cfg = get_json(origin + '/api/v1/config')
+    require(isinstance(cfg, dict) and cfg.get('chain_id') == opts.expected_chain_id,
+            'public API chain ID mismatch')
+    claim = get_json(origin + '/api/v1/claim/' + opts.claim_id)
+    require(isinstance(claim, dict) and claim.get('id') == opts.claim_id, 'public claim ID mismatch')
+    require(claim.get('status') == 'confirmed', 'public claim status not confirmed')
+    require(same_address(claim.get('address'), opts.expected_recipient), 'public recipient mismatch')
+    require(same_hash(claim.get('tx_hash'), opts.expected_tx_hash), 'public tx hash mismatch')
+    require(claim.get('amount_wei') == str(opts.expected_amount_wei), 'public amount mismatch')
+    return {'public_api': 'confirmed'}
+
+
+def parse_args(args):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--database', required=True)
+    ap.add_argument('--claim-id', required=True)
+    ap.add_argument('--expected-tx-hash', required=True)
+    ap.add_argument('--expected-recipient', required=True)
+    ap.add_argument('--expected-sender', required=True)
+    ap.add_argument('--expected-block', type=int, required=True)
+    ap.add_argument('--expected-chain-id', type=int, required=True)
+    ap.add_argument('--expected-amount-wei', type=int, required=True)
+    ap.add_argument('--expect-quarantines', type=int, required=True)
+    ap.add_argument('--min-confirmations', type=int, default=12)
+    ap.add_argument('--base-url', default='')
+    ap.add_argument('--rpc-url', default='', help='prefer FAUCET_ACCEPTANCE_RPC_URL env to avoid shell history/ps')
+    ap.add_argument('--allow-loopback-http', action='store_true', help='only for tests')
+    ap.add_argument('--allow-http-rpc', action='store_true', help='explicitly permit trusted private HTTP RPC (not public API)')
+    o = ap.parse_args(args)
+    require(CLAIM_ID.fullmatch(o.claim_id), 'invalid claim ID')
+    require(HEX_HASH.fullmatch(o.expected_tx_hash), 'invalid expected transaction hash')
+    require(HEX_ADDRESS.fullmatch(o.expected_recipient) and HEX_ADDRESS.fullmatch(o.expected_sender),
+            'invalid expected EVM address')
+    require(o.expected_recipient.lower() != o.expected_sender.lower(), 'recipient and sender equal')
+    require(o.expected_block > 0 and o.expected_chain_id > 0 and o.expected_amount_wei > 0 and
+            o.expect_quarantines >= 0 and o.min_confirmations > 0, 'invalid acceptance bounds')
+    o.rpc_url = o.rpc_url or os.environ.get('FAUCET_ACCEPTANCE_RPC_URL', '')
+    require(bool(o.rpc_url), 'FAUCET_ACCEPTANCE_RPC_URL is required')
+    for url, label in [(o.rpc_url, 'RPC'), (o.base_url, 'public')]:
+        if not url:
+            continue
+        parsed = urllib.parse.urlsplit(url)
+        require(parsed.scheme == 'https' or (label == 'RPC' and o.allow_http_rpc and parsed.scheme == 'http') or
+                (o.allow_loopback_http and parsed.scheme == 'http' and
+                parsed.hostname in ('localhost', '127.0.0.1', '::1')),
+                label + ': HTTPS required (except explicit loopback test)')
+        require(bool(parsed.netloc) and parsed.username is None and parsed.password is None and
+                parsed.fragment == '' and (label != 'public' or (parsed.path in ('', '/') and not parsed.query)),
+                label + ': invalid URL')
+    return o
+
+
+def run(opts):
+    # No operation can modify the DB. Endpoints are limited to eth_get*/eth_blockNumber/eth_chainId.
+    sqlite_report = sqlite_checks(opts)
+    rpc_report = rpc_checks(opts)
+    public_report = public_checks(opts)
+    return {'status': 'PASS', 'scope': 'existing-native-payment-read-only',
+            'claim_id': opts.claim_id, 'tx_hash': opts.expected_tx_hash,
+            'sqlite': sqlite_report, 'rpc': rpc_report, 'public': public_report,
+            'limitations': ['single RPC endpoint is not independent finality evidence',
+                            'no replay/restart/failover/reorg behavior exercised',
+                            'no new claim or transfer was submitted']}
+
+
+def main(argv=None):
+    try:
+        opts = parse_args(argv)
+        print(json.dumps(run(opts), indent=2, sort_keys=True))
+        return 0
+    except (AcceptanceError, sqlite3.Error) as err:
+        print(json.dumps({'status': 'FAIL', 'reason': str(err)}, sort_keys=True), file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

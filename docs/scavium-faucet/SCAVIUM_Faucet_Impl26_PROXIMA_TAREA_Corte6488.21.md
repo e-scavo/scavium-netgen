@@ -1,0 +1,11 @@
+# PROXIMA TAREA — Impl26 PhaseX Corte6488.21
+
+**Prioridad 1: convertir el E2E nominal real confirmado en aceptación reproducible, sin enviar un solo SCAV adicional.** Operador puede ejecutar el script 6488.21 tras aplicar delta en DEV y copiarlo a la VPS; leer `docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ACCEPTANCE_E2E_Corte6488.21.md`. El script no modifica SQLite; requiere conexión a RPC. Anotar salida y no confundir un PASS con prueba independiente de finalidad.
+
+**Prioridad 2: cierre PX5.4 recovery después de reinicios.** Inventariar y ejecutar tests focales de startup con una transacción confirmada y dos claims quarantined, sin requeue/rebroadcast; detectar cualquier ruta que pudiera reactivar pagos. Si ya hay pruebas históricas suficientes, señalar líneas y evidencia de aceptación; si falta un caso, implementarlo y correrlo. No introducir cambios triviales por crear un corte. PX5.2 nominal PASS; cierre general Web requiere verificación API pública del claim confirmado y matriz web/auth/eligibility sin pagos nuevos. PX6.1 sigue pendiente de reorg/finality simulado.
+
+**Prioridad 3: restantes hitos generales**. Revisar PX1 SQLite restore/migración, PX5.1 proxy/TLS/roles, PX5.3 signer rollover/hardware, PX5.5 suites diferidas y transversales; elegir tareas realizables no bloqueadas. Registrar para cada hito qué prueba o capacidad falta y qué se cerró efectivamente.
+
+**Regla de seguridad**: los claims antiguos `claim_2d8e...` y `claim_69294...` quedan bloqueados con cuarentena inmutable; tercer claim `claim_e982...` confirmado con tx `0x542a3885...121497` bloque 8980223. No reenviar/recolocar, no alterar marcas ni DB manualmente, no ejecutar nuevas pruebas de fondos sin decisión expresa. Servicio visto `active`, NRestarts=0 en 2026-12-05 21:33 UTC (no garantía de continuidad futura).
+
+**Regla de entregas**: ZIP delta sobre último ZIP *aplicado* por el operador. Numeración `6488.N`, histórico y append-only audit, múltiples ciclos de implementación+QA+corrección, pruebas focales. Full Go/SQLite integral/race general deferidas. Histórico global 82%/18%; X.5 no recalculado. `PROMPT_MAESTRO_Corte6488.21` + `HANDOFF_Corte6488.21` deben acompañar cada transferencia a un chat nuevo.

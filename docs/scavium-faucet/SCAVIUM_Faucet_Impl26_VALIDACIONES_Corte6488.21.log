@@ -1,0 +1,10 @@
+Impl26 6488.21 — VALIDACIONES REALES
+BASE ZIP: operator-applied 6429-6488.20, extracted without write to operator production files.
+PHASE 1: baseline source reviewed; latest handoff 6488.20 still said paid claim sent; corrected based on operator's 6488.20 production confirmation evidence.
+PHASE 2: new read-only acceptance CLI, SQLite temporary fixture, mock RPC. First run 9 tests FAILED because mock fixture signature had 2 args whereas RPC wrapper has 3 (test-only defect). Corrected fixture. Second run 9 PASS x2.
+PHASE 3: explicit HTTP private RPC opt-in, public HTTPS remains mandatory; test 10 PASS.
+PHASE 4: local HTTP JSON-RPC server integration confirms exact 6 read-only methods with two canonical-block reads. Test 11 PASS x2; Python warnings promoted to errors; py_compile PASS.
+PHASE 5: required static audit append-only updated for 6488.20 E2E actual evidence and this 6488.21; new current PROMPT_MAESTRO, HANDOFF, PROXIMA_TAREA and acceptance instructions prepared.
+GO: focused pre-existing Go tests attempted with offline 232 MB module cache, cold build exceeded allowed 45-second invocation. No result established; NOT counted as PASS. No Go production files changed.
+NOT EXECUTED: real VPS RPC/SQLite acceptance with new script, Go general suite, SQLite integral, general race, live restarts, repeat payout.
+OPERATIONAL: existing 6488.20 server active at operator observation, claim confirmed on-chain and in SQLite, quarantines 2. No new deployment or payout in this iteration.
