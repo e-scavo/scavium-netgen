@@ -1,0 +1,16 @@
+SCAVIUM Faucet Impl26 Corte6488.23 incremental delta ONLY over operator-applied 6488.22
+BASE_ARCHIVE=scavium-netgen-phaseX.impl26.iter6429-6488.22.implementado.zip
+BASE_SHA256=c2911f52f2940dc0da9ca64275ba43627d7022e2b1504efa614018fb116b5fdb
+BASE_CRC=PASS
+BASE_FILES=6586
+NEW=9
+MODIFIED=4
+REMOVED=0
+CONTROLS=3 (DIFF, MANIFEST, INTEGRIDAD)
+PRODUCTION_GO_CODE=unchanged
+SQL_MIGRATIONS=unchanged
+GO_DEPS=unchanged
+QA=Go SIGKILL subprocess -count=3 PASS, legacy SIGKILL/ACK/reorg -count=2 PASS, historical flaky test3002 corrected -count=10 PASS, previous focal matrix PASS, Python17 PASS, vet targeted PASS
+SAFETY=no network sends, no VPS operations, no production Go edits
+DECISION=APPLY in DEV over 6488.22; no binary redeploy required
+PROGRESS=82pct historical global, 18pct remaining; X.5 not audited

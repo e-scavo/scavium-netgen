@@ -236,6 +236,49 @@ class ExistingPaymentAcceptance(unittest.TestCase):
                     with self.assertRaisesRegex(e2e.AcceptanceError, message):
                         e2e.run(self.opts)
 
+    def test_secondary_rpc_full_canonical_agreement_read_only(self):
+        self.opts.secondary_rpc_url = 'https://backup-rpc.invalid'
+        with patch.object(e2e, 'rpc', side_effect=rpc_fixture) as called:
+            out = e2e.run(self.opts)
+        self.assertEqual(out['status'], 'PASS')
+        self.assertNotEqual(out['secondary_rpc'], 'not_configured')
+        self.assertEqual(called.call_count, 12)
+        self.assertEqual([c.args[0] for c in called.call_args_list[:6]],
+                         [self.opts.rpc_url] * 6)
+        self.assertEqual([c.args[0] for c in called.call_args_list[6:]],
+                         [self.opts.secondary_rpc_url] * 6)
+
+    def test_secondary_rpc_mismatched_canonicality_fails_closed(self):
+        self.opts.secondary_rpc_url = 'https://backup-rpc.invalid'
+        for method, mismatch, pattern in (
+                ('eth_chainId', hex(CHAIN + 1), 'chain ID mismatch'),
+                ('eth_getBlockByNumber', {'hash': '0x'+'b'*64}, 'hash differs'),
+                ('eth_blockNumber', hex(BLOCK), 'insufficient confirmations')):
+            with self.subTest(method=method):
+                def simulate(url, m, params):
+                    value = rpc_fixture(url, m, params)
+                    if url == self.opts.secondary_rpc_url and m == method:
+                        if isinstance(mismatch, dict):
+                            return dict(value, **mismatch)
+                        return mismatch
+                    return value
+                with patch.object(e2e, 'rpc', side_effect=simulate):
+                    with self.assertRaisesRegex(e2e.AcceptanceError, pattern):
+                        e2e.run(self.opts)
+
+    def test_secondary_rpc_duplicate_endpoint_is_refused(self):
+        argv = ['--database', self.db, '--claim-id', CLAIM, '--expected-tx-hash', HASH,
+                '--expected-recipient', RECIPIENT, '--expected-sender', SENDER,
+                '--expected-block', str(BLOCK), '--expected-chain-id', str(CHAIN),
+                '--expected-amount-wei', str(AMOUNT), '--expect-quarantines', '2',
+                '--rpc-url', 'https://rpc.invalid/rpc']
+        with self.assertRaisesRegex(e2e.AcceptanceError, 'identical'):
+            e2e.parse_args(argv + ['--secondary-rpc-url', 'https://rpc.invalid/rpc'])
+        with self.assertRaisesRegex(e2e.AcceptanceError, 'HTTPS required'):
+            e2e.parse_args(argv + ['--secondary-rpc-url', 'http://other.invalid'])
+        o = e2e.parse_args(argv + ['--secondary-rpc-url', 'https://other.invalid'])
+        self.assertEqual(o.secondary_rpc_url, 'https://other.invalid')
+
     def test_parse_rejects_non_https_and_wrong_claim(self):
         self.opts.rpc_url = 'http://remote.invalid'
         with self.assertRaisesRegex(e2e.AcceptanceError, 'HTTPS required'):

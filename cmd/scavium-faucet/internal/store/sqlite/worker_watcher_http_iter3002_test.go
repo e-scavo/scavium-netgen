@@ -171,8 +171,29 @@ func TestFullCycle3002WorkerJournalAckWatcherReorgRestart(t *testing.T) {
 	svc.watcherRPC2999.mu.Lock()
 	svc.outage = false
 	svc.watcherRPC2999.mu.Unlock()
-	if e = poll(reopened); e != nil && !errors.Is(e, context.DeadlineExceeded) {
-		t.Fatal(e)
+	// Corte6488.23: one 90ms poll can expire before the next receipt/SQL
+	// transaction completes on a contended CI runner. Wait for the durable
+	// confirmed state with bounded fresh watcher cycles; never weaken the
+	// receipt/hash/journal or exact-once assertions below.
+	confirmed := false
+	for attempt := 0; attempt < 8; attempt++ {
+		if e = poll(reopened); e != nil && !errors.Is(e, context.DeadlineExceeded) {
+			t.Fatal(e)
+		}
+		claim, getErr := reopened.GetClaim(ctx, id)
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if claim.Status == domain.ClaimStatusConfirmed {
+			confirmed = true
+			break
+		}
+		if claim.Status != domain.ClaimStatusSent {
+			t.Fatalf("unexpected intermediate claim status=%s", claim.Status)
+		}
+	}
+	if !confirmed {
+		t.Fatal("watcher did not persist canonical confirmation after 8 bounded polls")
 	}
 	check(reopened, domain.ClaimStatusConfirmed)
 	// Iter3004: a subsequent independent watcher cycle must be idempotent.

@@ -1,0 +1,33 @@
+SCAVIUM Faucet Impl26 Corte6488.23 — focused offline QA
+2026-12-05T22:20:36Z
+BASE=operator-applied 6488.22; production Go unchanged
+=== FOCUSED REGRESSION ===
+==> PX5.4: real Linux SIGKILL of local worker successor processes (3 repeats)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	1.687s
+==> PX5.4: historical SIGKILL, signed ACK, startup/failover and reorg
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.957s
+==> PX5.2/PX6.1: existing payment, exact quarantines, dual RPC agreement/rejection
+----------------------------------------------------------------------
+Ran 17 tests in 0.707s
+
+OK
+==> Prior PX5.4/6.1 focused regression matrix
+==> PX5.4: confirmed payout + two quarantines across restarts
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	1.166s
+==> PX5.4: post-reservation worker guard
+ok  	scavium-netgen/cmd/scavium-faucet/internal/worker	0.003s
+==> PX5.4: operator quarantine persistence and SQL barriers
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/sending-quarantine	0.883s
+==> PX6.1: Besu canonicality, reorg and watcher busy handling
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.004s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.667s
+==> PX5.2/PX5.4: read-only payment evidence, exact quarantines
+----------------------------------------------------------------------
+Ran 17 tests in 0.665s
+
+OK
+PASS: offline focal regression matrix; no wallet, RPC broadcast, or VPS changes
+PASS: offline PX5.4/PX6.1 focused matrix; no transfer, signer, or VPS changes
+=== VET FOCAL ===
+=== PY_COMPILE ===
+QA PASS; no network broadcast, no production binary changes, no general/race suites

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Read-only PX5.2/PX5.4 acceptance for an EXISTING confirmed native payment.
 
-Does not sign, submit, requeue, migrate or update SQLite. A single trusted RPC
-is not independent consensus/finality proof. Intended for repeatable staging QA.
+Does not sign, submit, requeue, migrate or update SQLite. An optional SECOND
+RPC compares canonical identity and depth; two RPC endpoints are not themselves
+a proof of validator finality or independence. Intended for repeatable staging QA.
 """
 import argparse
 import json
@@ -137,8 +138,8 @@ def rpc(url, method, params):
     return response['result']
 
 
-def rpc_checks(opts):
-    url = opts.rpc_url
+def rpc_checks(opts, url=None):
+    url = url or opts.rpc_url
     require(hex_number(rpc(url, 'eth_chainId', []), 'chain ID') == opts.expected_chain_id, 'RPC chain ID mismatch')
     tx = rpc(url, 'eth_getTransactionByHash', [opts.expected_tx_hash])
     receipt = rpc(url, 'eth_getTransactionReceipt', [opts.expected_tx_hash])
@@ -169,7 +170,7 @@ def rpc_checks(opts):
     confirmations = head - opts.expected_block + 1
     require(confirmations >= opts.min_confirmations, 'insufficient confirmations')
     return {'receipt_status': 1, 'block_hash': block_hash, 'head': head,
-            'confirmations': confirmations, 'rpc_consistency': 'single-endpoint-twice'}
+            'confirmations': confirmations, 'rpc_consistency': 'two-canonical-block-reads'}
 
 
 def public_checks(opts):
@@ -204,6 +205,8 @@ def parse_args(args):
     ap.add_argument('--min-confirmations', type=int, default=12)
     ap.add_argument('--base-url', default='')
     ap.add_argument('--rpc-url', default='', help='prefer FAUCET_ACCEPTANCE_RPC_URL env to avoid shell history/ps')
+    ap.add_argument('--secondary-rpc-url', default='',
+                    help='prefer FAUCET_ACCEPTANCE_SECONDARY_RPC_URL env to avoid shell history/ps')
     ap.add_argument('--allow-loopback-http', action='store_true', help='only for tests')
     ap.add_argument('--allow-http-rpc', action='store_true', help='explicitly permit trusted private HTTP RPC (not public API)')
     o = ap.parse_args(args)
@@ -215,6 +218,7 @@ def parse_args(args):
     require(o.expected_block > 0 and o.expected_chain_id > 0 and o.expected_amount_wei > 0 and
             o.expect_quarantines >= 0 and o.min_confirmations > 0, 'invalid acceptance bounds')
     o.rpc_url = o.rpc_url or os.environ.get('FAUCET_ACCEPTANCE_RPC_URL', '')
+    o.secondary_rpc_url = o.secondary_rpc_url or os.environ.get('FAUCET_ACCEPTANCE_SECONDARY_RPC_URL', '')
     exact_quarantines = {}
     for value in o.expected_quarantine:
         claim_id, separator, address = value.partition(':')
@@ -228,7 +232,7 @@ def parse_args(args):
             'expected quarantine identities must match the quarantine count')
     o.expected_quarantine = exact_quarantines
     require(bool(o.rpc_url), 'FAUCET_ACCEPTANCE_RPC_URL is required')
-    for url, label in [(o.rpc_url, 'RPC'), (o.base_url, 'public')]:
+    for url, label in [(o.rpc_url, 'RPC'), (o.secondary_rpc_url, 'RPC'), (o.base_url, 'public')]:
         if not url:
             continue
         parsed = urllib.parse.urlsplit(url)
@@ -239,6 +243,12 @@ def parse_args(args):
         require(bool(parsed.netloc) and parsed.username is None and parsed.password is None and
                 parsed.fragment == '' and (label != 'public' or (parsed.path in ('', '/') and not parsed.query)),
                 label + ': invalid URL')
+    if o.secondary_rpc_url:
+        primary = urllib.parse.urlsplit(o.rpc_url)
+        secondary = urllib.parse.urlsplit(o.secondary_rpc_url)
+        require((primary.scheme, primary.netloc.lower(), primary.path.rstrip('/'), primary.query) !=
+                (secondary.scheme, secondary.netloc.lower(), secondary.path.rstrip('/'), secondary.query),
+                'secondary RPC is identical to primary endpoint')
     return o
 
 
@@ -246,11 +256,17 @@ def run(opts):
     # No operation can modify the DB. Endpoints are limited to eth_get*/eth_blockNumber/eth_chainId.
     sqlite_report = sqlite_checks(opts)
     rpc_report = rpc_checks(opts)
+    secondary_report = None
+    if opts.secondary_rpc_url:
+        secondary_report = rpc_checks(opts, opts.secondary_rpc_url)
+        require(same_hash(secondary_report['block_hash'], rpc_report['block_hash']),
+                'independent RPC canonical block hash mismatch')
     public_report = public_checks(opts)
     return {'status': 'PASS', 'scope': 'existing-native-payment-read-only',
             'claim_id': opts.claim_id, 'tx_hash': opts.expected_tx_hash,
-            'sqlite': sqlite_report, 'rpc': rpc_report, 'public': public_report,
-            'limitations': ['single RPC endpoint is not independent finality evidence',
+            'sqlite': sqlite_report, 'rpc': rpc_report,
+            'secondary_rpc': secondary_report or 'not_configured', 'public': public_report,
+            'limitations': ['RPC provider agreement is not validator finality or guaranteed independence',
                             'no replay/restart/failover/reorg behavior exercised',
                             'no new claim or transfer was submitted']}
 
