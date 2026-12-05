@@ -57,6 +57,7 @@ type Worker struct {
 	metrics                     *observability.RuntimeMetrics
 	confirmedRecovery           func(context.Context) error
 	confirmedRecoveryConfigured bool
+	postReservationGuard6488_17 func(context.Context, domain.Claim) error
 	canonicalAudit              func(context.Context) error
 	canonicalAuditConfigured    bool
 }
@@ -85,6 +86,19 @@ func (w *Worker) WithConfirmedRecovery422(reconcile func(context.Context) error)
 	}
 	w.confirmedRecovery = reconcile
 	w.confirmedRecoveryConfigured = true
+	return w
+}
+
+// WithPostReservationGuard6488_17 configures the narrow pre-broadcast guard
+// for a newly reserved claim. The general recovery preflight still runs before
+// dequeue and between claims; it must never mistake this worker's own fresh
+// unsigned reservation for an orphaned payout from a previous process.
+// Configure this only with a fenced, fail-closed store implementation.
+func (w *Worker) WithPostReservationGuard6488_17(guard func(context.Context, domain.Claim) error) *Worker {
+	if w == nil {
+		return nil
+	}
+	w.postReservationGuard6488_17 = guard
 	return w
 }
 
@@ -561,11 +575,21 @@ func (w *Worker) processBatch(ctx context.Context) error {
 		// inspection fails, retain the reserved claim for reconciliation: it
 		// is unsafe to release or requeue an ambiguous payout automatically.
 		if w.confirmedRecoveryConfigured {
-			if err := w.confirmedRecovery(ctx); err != nil {
+			// Iter6488.17: the general startup preflight rejects *all* unsigned
+			// sending rows, including the one Dequeue just created. Use the
+			// narrowly scoped, fenced post-reservation gate in production.
+			// Legacy/test callers retain their existing callback semantics.
+			var guardErr error
+			if w.postReservationGuard6488_17 != nil {
+				guardErr = w.postReservationGuard6488_17(ctx, claim)
+			} else {
+				guardErr = w.confirmedRecovery(ctx)
+			}
+			if guardErr != nil {
 				if w.metrics != nil {
 					w.metrics.IncWorkerBatchFailed()
 				}
-				return joinWorkerCancellation1934(ctx, fmt.Errorf("confirmed signed recovery after reservation for claim %s: %w", claim.ID, err))
+				return joinWorkerCancellation1934(ctx, fmt.Errorf("confirmed signed recovery after reservation for claim %s: %w", claim.ID, guardErr))
 			}
 			if err := ctx.Err(); err != nil {
 				return err

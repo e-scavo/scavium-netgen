@@ -347,6 +347,37 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 				return liveLock.VerifyLiveDatabaseIdentity608()
 			}
 			w.WithConfirmedRecovery422(preflight)
+			// Iter6488.17: distinguish this worker's just-created sending
+			// reservation from a stranded sending row found at startup.
+			// Retain every signer/database identity lock check around the
+			// separate, fenced post-reservation SQLite readback.
+			var postOwnerEntropy [16]byte
+			if _, err := rand.Read(postOwnerEntropy[:]); err != nil {
+				_ = app.Close(context.Background())
+				return nil, fmt.Errorf("post-reservation fence owner entropy: %w", err)
+			}
+			postOwner := "faucet-reserved-" + hex.EncodeToString(postOwnerEntropy[:])
+			w.WithPostReservationGuard6488_17(func(ctx context.Context, claim domain.Claim) error {
+				if err := signerIdentityLock.VerifyLiveLockPath601(); err != nil {
+					return fmt.Errorf("signer lock lost: %w", err)
+				}
+				if err := liveLock.VerifyLiveLockPath601(); err != nil {
+					return fmt.Errorf("database lock lost: %w", err)
+				}
+				if err := liveLock.VerifyLiveDatabaseIdentity608(); err != nil {
+					return fmt.Errorf("database identity lost: %w", err)
+				}
+				if err := store.ValidatePostReservationForPayout6488_17(ctx, claim, postOwner, liveRecoveryLeaseTTL6488_11); err != nil {
+					return err
+				}
+				if err := signerIdentityLock.VerifyLiveLockPath601(); err != nil {
+					return fmt.Errorf("signer lock lost after reservation gate: %w", err)
+				}
+				if err := liveLock.VerifyLiveLockPath601(); err != nil {
+					return fmt.Errorf("database lock lost after reservation gate: %w", err)
+				}
+				return liveLock.VerifyLiveDatabaseIdentity608()
+			})
 		}
 		// Iter2946: explicit opt-in. Reuse the already authenticated live RPC
 		// and durable store; never open another client or broadcast from audit.

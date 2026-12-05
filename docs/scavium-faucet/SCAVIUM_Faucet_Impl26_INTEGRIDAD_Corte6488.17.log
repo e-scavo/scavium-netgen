@@ -1,0 +1,11 @@
+SCAVIUM Faucet Corte6488.17 - reconstructed over operator-applied 6488.16
+BASE CRC=PASS
+BASE FILES=6524
+CHANGED WITHOUT CONTROLS=10
+NEW WITHOUT CONTROLS=7
+REMOVED=0
+CONTROL FILES=3
+SAFETY: development-only; never live-recover or requeue the incident
+SQL MIGRATIONS=unchanged
+GO DEPENDENCIES=unchanged
+QA: focal tests x2, app focal, go vet, go build PASS

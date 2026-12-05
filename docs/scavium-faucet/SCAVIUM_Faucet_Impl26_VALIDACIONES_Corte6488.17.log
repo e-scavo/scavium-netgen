@@ -1,0 +1,14 @@
+SCAVIUM Faucet Impl26 Corte6488.17 - FOCAL TEST RECORD - 2026-12-05
+Base: operator-applied full ZIP through 6488.16. Toolchain: Go 1.23.2 linux/amd64, offline module cache. No live RPC/wallet interaction.
+
+Cycle 1: initial focal test attempted with cold cache, exceeded execution limit, NOT PASS. Offline Go modules were loaded. Re-execution found a bad test fixture trying to create already-resolved journal (rejected by a valid SQLite trigger); fixture fixed to create a legitimate unresolved attempt.
+Cycle 2: go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run TestPostReservation6488_17 -v: PASS (3 tests); worker tests including legacy 2642-2644: PASS.
+Cycle 3: go test -count=2 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite -run 'TestPostReservation6488_17|TestAcquireBudget6488_15HeldLeaseIsTerminal|TestReleaseBudget6488_14RejectsExpiredAndStale' -v: PASS (5 tests x2).
+Cycle 3: go test -count=2 -timeout=90s ./cmd/scavium-faucet/internal/worker -run 'TestWorker6488_17|TestWorker264[234]|TestWorker.*Recovery': PASS.
+Cycle 4: go test -count=1 -timeout=90s ./cmd/scavium-faucet/internal/app -run 'TestLiveRecovery6454|TestLiveRecoveryBindingEmptyJournalAndRepeatedPoll474|TestWorkerAuditFallback6400' -v: PASS (3 tests).
+Cycle 4: go vet ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/internal/worker ./cmd/scavium-faucet/internal/app: PASS.
+Cycle 4: go build -o /mnt/data/impl26-6488_17/verify-faucet ./cmd/scavium-faucet: PASS.
+
+Verified local behavior: fresh own sending reservation passes the bounded fenced guard; existing startup recovery continues to reject missing-journal sending; old/forged/changed claim fails; signed journal and held lease prevent authorization; worker does not call sender on guard failure. Existing explicit recovery callback tests and live startup fail-closed regression unchanged.
+
+NOT RUN: full go test ./..., SQLite integral, general race, production E2E, canonical on-chain payout, recovery of live second claim. Do NOT equate the local code fix with the live incident being resolved.
