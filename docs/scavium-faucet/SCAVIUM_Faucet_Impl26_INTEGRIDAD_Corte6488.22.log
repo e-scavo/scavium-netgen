@@ -1,0 +1,18 @@
+SCAVIUM Faucet Impl26 Corte6488.22 cumulative reconstructible delta over operator-applied 6488.20
+BASE_ARCHIVE=scavium-netgen-phaseX.impl26.iter6429-6488.20.implementado.zip
+PREVIOUS_DELTA_INCLUDED=scavium-netgen-phaseX.impl26.iter6488.21.zip
+BASE_CRC=PASS
+PREVIOUS_CRC=PASS
+BASE_FILES=6563
+INCREMENTAL_FILES_WITHOUT_CONTROLS=21
+NEW=20
+MODIFIED=1
+REMOVED=0
+CONTROLS=3
+PRODUCTION_GO_CODE=unchanged
+SQL_MIGRATIONS=unchanged
+GO_DEPS=unchanged
+QA=Go five-package selective regression -count=2 PASS, Python 14 tests PASS, go vet targeted PASS, py_compile PASS
+SAFETY=no live RPC broadcasts, private keys, VPS restarts, migrations or general/race suites
+NEXT=apply cumulative delta over 6488.20 in DEV; no new VPS binary deployment needed
+PROGRESS=82pct historical global, 18pct remaining; no X.5 recalculation

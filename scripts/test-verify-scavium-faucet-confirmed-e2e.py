@@ -23,6 +23,7 @@ RECIPIENT = '0xC59cb44013B6671fe4d11A4257053d944Caa5aBB'
 AMOUNT = 10**18
 BLOCK = 8980223
 CHAIN = 1987374788
+QUARANTINE_IDS = ('claim_quarantine_0', 'claim_quarantine_1')
 
 
 def rpc_fixture(url, method, params):
@@ -47,7 +48,8 @@ class ExistingPaymentAcceptance(unittest.TestCase):
             CREATE TABLE transactions (request_id TEXT, tx_hash TEXT, from_address TEXT,
                 to_address TEXT, value_wei TEXT, status TEXT, block_number INTEGER);
             CREATE TABLE signed_transaction_attempts (claim_id TEXT, resolved_at TEXT);
-            CREATE TABLE operator_sending_quarantine_6488_16 (claim_id TEXT, recipient TEXT);
+            CREATE TABLE operator_sending_quarantine_6488_16 (claim_id TEXT, recipient TEXT,
+                decision TEXT,chain_id INTEGER,evidence_sha256 TEXT,backup_sha256 TEXT);
         ''')
         con.execute('INSERT INTO requests VALUES(?,?,?,?)', (CLAIM, RECIPIENT, str(AMOUNT), 'confirmed'))
         con.execute('INSERT INTO transactions VALUES(?,?,?,?,?,?,?)', (CLAIM, HASH, SENDER, RECIPIENT,
@@ -55,8 +57,9 @@ class ExistingPaymentAcceptance(unittest.TestCase):
         for i in range(2):
             qid = f'claim_quarantine_{i}'
             con.execute('INSERT INTO requests VALUES(?,?,?,?)', (qid, f'0x{i+1:040x}', '1', 'paused'))
-            con.execute('INSERT INTO operator_sending_quarantine_6488_16 VALUES(?,?)',
-                        (qid, f'0x{i+1:040x}'))
+            con.execute('INSERT INTO operator_sending_quarantine_6488_16 VALUES(?,?,?,?,?,?)',
+                        (qid, f'0x{i+1:040x}', 'quarantine_unknown_broadcast_no_journal',
+                         CHAIN, 'a'*64, 'b'*64))
         con.commit()
         con.close()
         args = ['--database', self.db, '--claim-id', CLAIM, '--expected-tx-hash', HASH,
@@ -146,6 +149,39 @@ class ExistingPaymentAcceptance(unittest.TestCase):
     def test_modified_sqlite_hash_fails(self):
         self.mutate('UPDATE transactions SET tx_hash=?', ('0x' + '2'*64,))
         with self.assertRaisesRegex(e2e.AcceptanceError, 'hash mismatch'):
+            e2e.sqlite_checks(self.opts)
+
+    def test_exact_operator_quarantines_persisted(self):
+        expected = [f'{qid}:0x{i+1:040x}' for i, qid in enumerate(QUARANTINE_IDS)]
+        opts = e2e.parse_args(["--database", self.db, '--claim-id', CLAIM, '--expected-tx-hash', HASH,
+                '--expected-recipient', RECIPIENT, '--expected-sender', SENDER,
+                '--expected-block', str(BLOCK), '--expected-chain-id', str(CHAIN),
+                '--expected-amount-wei', str(AMOUNT), '--expect-quarantines', '2',
+                '--rpc-url', 'https://test.invalid/rpc',
+                *sum((['--expected-quarantine', item] for item in expected), [])])
+        self.assertEqual(e2e.sqlite_checks(opts)['quarantines'], 2)
+        self.mutate('UPDATE operator_sending_quarantine_6488_16 SET recipient=? WHERE claim_id=?',
+                    ('0x' + '3'*40, QUARANTINE_IDS[0]))
+        with self.assertRaisesRegex(e2e.AcceptanceError, 'recipient mismatch'):
+            e2e.sqlite_checks(opts)
+
+    def test_replaced_quarantine_claim_rejected_even_when_count_two(self):
+        expected = [f'{qid}:0x{i+1:040x}' for i, qid in enumerate(QUARANTINE_IDS)]
+        self.opts.expected_quarantine = {x.split(':')[0]:x.split(':')[1] for x in expected}
+        self.mutate('UPDATE requests SET id=? WHERE id=?', ('claim_replacement', QUARANTINE_IDS[0]))
+        self.mutate('UPDATE operator_sending_quarantine_6488_16 SET claim_id=? WHERE claim_id=?',
+                    ('claim_replacement', QUARANTINE_IDS[0]))
+        with self.assertRaisesRegex(e2e.AcceptanceError, 'original operator quarantines changed'):
+            e2e.sqlite_checks(self.opts)
+
+    def test_quarantine_wrong_decision_or_digest_fail(self):
+        self.mutate('UPDATE operator_sending_quarantine_6488_16 SET decision=? WHERE claim_id=?',
+                    ('release_and_resend', QUARANTINE_IDS[0]))
+        with self.assertRaisesRegex(e2e.AcceptanceError, 'decision mismatch'):
+            e2e.sqlite_checks(self.opts)
+        self.mutate('UPDATE operator_sending_quarantine_6488_16 SET decision=?,evidence_sha256=? WHERE claim_id=?',
+                    ('quarantine_unknown_broadcast_no_journal', 'invalid', QUARANTINE_IDS[0]))
+        with self.assertRaisesRegex(e2e.AcceptanceError, 'evidence digest'):
             e2e.sqlite_checks(self.opts)
 
     def test_quarantine_reactivated_fails(self):

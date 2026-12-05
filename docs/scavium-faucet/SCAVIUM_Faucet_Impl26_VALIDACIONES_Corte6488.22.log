@@ -1,0 +1,15 @@
+==> PX5.4: confirmed payout + two quarantines across restarts
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	1.126s
+==> PX5.4: post-reservation worker guard
+ok  	scavium-netgen/cmd/scavium-faucet/internal/worker	0.003s
+==> PX5.4: operator quarantine persistence and SQL barriers
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/sending-quarantine	0.789s
+==> PX6.1: Besu canonicality, reorg and watcher busy handling
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.006s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.603s
+==> PX5.2/PX5.4: read-only payment evidence, exact quarantines
+----------------------------------------------------------------------
+Ran 14 tests in 0.616s
+
+OK
+PASS: offline focal regression matrix; no wallet, RPC broadcast, or VPS changes

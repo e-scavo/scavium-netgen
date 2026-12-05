@@ -71,12 +71,28 @@ def sqlite_checks(opts):
         require(tx['block_number'] == opts.expected_block, 'SQLite block mismatch')
         unresolved = connection.execute('SELECT COUNT(*) FROM signed_transaction_attempts WHERE claim_id=? AND resolved_at IS NULL', (opts.claim_id,)).fetchone()[0]
         require(unresolved == 0, 'unresolved signed attempt remains for confirmed claim')
-        qrows = connection.execute('''SELECT q.claim_id,q.recipient,r.status FROM operator_sending_quarantine_6488_16 q
+        qrows = connection.execute('''SELECT q.claim_id,q.recipient,q.decision,q.chain_id,
+                                              q.evidence_sha256,q.backup_sha256,
+                                              r.status,r.address
+                                       FROM operator_sending_quarantine_6488_16 q
                                        JOIN requests r ON r.id=q.claim_id''').fetchall()
         require(len(qrows) == opts.expect_quarantines, 'quarantine count differs from operator baseline')
+        actual_quarantines = {}
         for q in qrows:
             require(q['claim_id'] != opts.claim_id and q['status'] == 'paused', 'quarantine status/identity mismatch')
+            require(CLAIM_ID.fullmatch(q['claim_id']) is not None, 'invalid quarantine claim ID')
+            require(HEX_ADDRESS.fullmatch(q['recipient']) is not None and
+                    same_address(q['recipient'], q['address']), 'quarantine recipient mismatch')
+            require(q['decision'] == 'quarantine_unknown_broadcast_no_journal', 'quarantine decision mismatch')
+            require(q['chain_id'] == opts.expected_chain_id, 'quarantine chain mismatch')
+            require(all(isinstance(q[name], str) and re.fullmatch('[0-9a-f]{64}', q[name])
+                        for name in ('evidence_sha256', 'backup_sha256')), 'quarantine evidence digest missing')
             require(not same_address(q['recipient'], opts.expected_recipient), 'confirmed recipient is quarantined')
+            require(q['claim_id'] not in actual_quarantines, 'duplicate quarantine claim ID')
+            actual_quarantines[q['claim_id']] = q['recipient'].lower()
+        if opts.expected_quarantine:
+            require(actual_quarantines == opts.expected_quarantine,
+                    'original operator quarantines changed or were replaced')
         # A concurrent write cannot contaminate the read snapshot used above.
         connection.rollback()
     finally:
@@ -183,6 +199,8 @@ def parse_args(args):
     ap.add_argument('--expected-chain-id', type=int, required=True)
     ap.add_argument('--expected-amount-wei', type=int, required=True)
     ap.add_argument('--expect-quarantines', type=int, required=True)
+    ap.add_argument('--expected-quarantine', action='append', default=[], metavar='CLAIM_ID:ADDRESS',
+                    help='repeat to bind the exact pre-existing operator quarantine recipients')
     ap.add_argument('--min-confirmations', type=int, default=12)
     ap.add_argument('--base-url', default='')
     ap.add_argument('--rpc-url', default='', help='prefer FAUCET_ACCEPTANCE_RPC_URL env to avoid shell history/ps')
@@ -197,6 +215,18 @@ def parse_args(args):
     require(o.expected_block > 0 and o.expected_chain_id > 0 and o.expected_amount_wei > 0 and
             o.expect_quarantines >= 0 and o.min_confirmations > 0, 'invalid acceptance bounds')
     o.rpc_url = o.rpc_url or os.environ.get('FAUCET_ACCEPTANCE_RPC_URL', '')
+    exact_quarantines = {}
+    for value in o.expected_quarantine:
+        claim_id, separator, address = value.partition(':')
+        require(separator and CLAIM_ID.fullmatch(claim_id) is not None and
+                HEX_ADDRESS.fullmatch(address) is not None,
+                'invalid --expected-quarantine (requires CLAIM_ID:ADDRESS)')
+        require(claim_id not in exact_quarantines and claim_id != o.claim_id,
+                'duplicate/confirmed quarantine claim ID')
+        exact_quarantines[claim_id] = address.lower()
+    require(not exact_quarantines or len(exact_quarantines) == o.expect_quarantines,
+            'expected quarantine identities must match the quarantine count')
+    o.expected_quarantine = exact_quarantines
     require(bool(o.rpc_url), 'FAUCET_ACCEPTANCE_RPC_URL is required')
     for url, label in [(o.rpc_url, 'RPC'), (o.base_url, 'public')]:
         if not url:
