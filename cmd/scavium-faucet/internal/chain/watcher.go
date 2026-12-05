@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"math"
 	"math/big"
+	"sync/atomic"
 
 	"github.com/ethereum/go-ethereum"
 
@@ -56,6 +57,8 @@ type Watcher struct {
 	// safetyGuard checks live exclusive ownership before processing or persisting.
 	safetyGuard            func(context.Context) error
 	requireReceiptFence642 bool
+	// Iter6488.19: bound sequential transient SQLite terminal deferrals.
+	terminalBusyCount6488_19 atomic.Uint32
 }
 
 // NewWatcher creates a Watcher.  If log is nil, slog.Default() is used.
@@ -236,6 +239,9 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 	}
 	if err := w.verifySafety612(ctx); err != nil {
 		return err
+	}
+	if len(pending) == 0 {
+		w.terminalBusyCount6488_19.Store(0)
 	}
 	// A malformed or duplicated pending inventory is a durable consistency
 	// failure, not an RPC "not found". Never finalize either record until
@@ -506,9 +512,16 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		}
 		if receipt.Status == types.ReceiptStatusFailed {
 			if err := w.failObserved642(ctx, pt.ClaimID, pt.TxHash, "transaction reverted on-chain"); err != nil {
+				if deferred, safetyErr := w.deferBusyTerminal6488_19(ctx, pt.ClaimID, err); safetyErr != nil {
+					return safetyErr
+				} else if deferred {
+					// Re-fetch receipt and canonical block before retrying on next poll.
+					return nil
+				}
 				w.log.Error("watcher: fail reverted tx", "claim_id", pt.ClaimID, "tx_hash", pt.TxHash.Hex(), "error", err)
 				return fmt.Errorf("watcher reverted transaction persistence failed for %s: %w", pt.ClaimID, err)
 			} else {
+				w.terminalBusyCount6488_19.Store(0)
 				if w.metrics != nil {
 					w.metrics.IncWatcherReverted()
 				}
@@ -521,10 +534,17 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		}
 
 		if err := w.confirmObserved642(ctx, pt.ClaimID, pt.TxHash, txBlock, receipt.GasUsed); err != nil {
+			if deferred, safetyErr := w.deferBusyTerminal6488_19(ctx, pt.ClaimID, err); safetyErr != nil {
+				return safetyErr
+			} else if deferred {
+				// Never retry a stale canonical snapshot after a writer conflict.
+				return nil
+			}
 			w.log.Error("watcher: confirm transaction", "claim_id", pt.ClaimID,
 				"tx_hash", pt.TxHash.Hex(), "error", err)
 			return fmt.Errorf("watcher confirmed transaction persistence failed for %s: %w", pt.ClaimID, err)
 		} else {
+			w.terminalBusyCount6488_19.Store(0)
 			if w.metrics != nil {
 				w.metrics.IncWatcherConfirmed()
 			}
