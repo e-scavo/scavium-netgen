@@ -240,11 +240,10 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 			err = fmt.Errorf("renewing reconciliation authority lost at heartbeat shutdown: %w", completionErr)
 		}
 	}
-	releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	// Iter1858: cleanup likewise delegates its single bounded retry budget
-	// to ReleaseReconciliationFence.
-	releaseErr := s.ReleaseReconciliationFence(releaseCtx, currentToken())
-	cancel()
+	// Iter6488.14: do not cap cleanup at the same five seconds used by
+	// SQLite busy_timeout. The exact renewed token bounds the new cleanup
+	// budget; expiration or successor ownership still fails closed.
+	releaseErr := s.releaseReconciliationFenceBounded6488_14(currentToken())
 	if releaseErr != nil {
 		err = errors.Join(err, fmt.Errorf("release reconciliation fence: %w", releaseErr))
 	}

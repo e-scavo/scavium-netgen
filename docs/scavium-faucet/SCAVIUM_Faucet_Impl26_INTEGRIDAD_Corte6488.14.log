@@ -1,0 +1,11 @@
+SCAVIUM Faucet Impl26 Corte6488.14 - verificacion independiente
+Base aplicada: ZIP completo 6488.13 proporcionado por el usuario.
+Delta: archivos nuevos o modificados, sin deletions.
+Fuente: lectura binaria de ZIP base + comparacion SHA256 de cada archivo del arbol de trabajo.
+Auditoria: prefijo previo identico (append-only), sin reescritura.
+SQL 001-101 y go.mod/go.sum: NO modificados.
+Tres documentos de continuidad Corte6488.14: incluidos.
+Pruebas: focales PASS; primer ensayo de BUSY intencionalmente FAIL documentado.
+Pruebas integrales SQLite, go test ./..., race y E2E largos: DIFERIDAS.
+Reconstruccion: comparacion de SHA256 de todo archivo de base+delta con snapshot de trabajo.
+CRC ZIP y SHA256 ZIP: verificados por script de entrega; hash externo en SHA256SUMS.

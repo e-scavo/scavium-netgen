@@ -1,0 +1,10 @@
+SCAVIUM Faucet Impl26 Corte6488.14 - pruebas focales / validacion local
+Base: ZIP implementado por usuario 6488.13, extraido por separado
+Go: go1.23.2 linux/amd64, modulo offline cache
+Ciclo 1: test de escritor SQLite >5s con primer cambio de cleanup: FAIL SQLITE_BUSY luego de ~492ms; causa confirmada = techo de 25 intentos
+Ciclo 2: retry cleanup especializado 250 intentos max, 60ms backoff, timeout max 15s / expiry-100ms, stale/expired fail closed: PASS
+Ciclo 3: TestReleaseBudget6488_14 (3 pruebas; contencion 5.4s y expiracion 1.1s) PASS
+Ciclo 4: go test -count=2 -run 'TestReleaseBudget6488_14|TestRenewingShutdown38|TestFence185[456]|TestFenceRetry791Release|TestReconciliationFence797|TestRenewingBatch349|TestOneShotFencedReconciliation346' sqlite: PASS (15.142s)
+Ciclo 5: go vet sqlite/app/cmd Faucet: PASS; go build Faucet y recovery-inspect PASS; app recovery focal PASS
+NO ejecutado: SQLite integral, go test ./..., race general, E2E largos, pruebas remotas o emisiones de fondos
+No se modificaron SQL 001-101, go.mod/go.sum, claves, sender ni journal. VPS sin cambios.

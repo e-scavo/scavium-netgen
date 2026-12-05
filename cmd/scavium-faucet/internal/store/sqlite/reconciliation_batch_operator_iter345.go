@@ -37,13 +37,10 @@ func (s *Store) ReconcileConfirmedSignedTransactionsOnce345(ctx context.Context,
 		return summary, fmt.Errorf("acquire reconciliation fence: %w", acquireErr)
 	}
 	defer func() {
-		// A cancelled RPC context must not prevent lease cleanup. A bounded
-		// independent context is used only to release this exact token.
-		releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		// Iter1857: ReleaseReconciliationFence owns the bounded BUSY retry.
-		// Avoid nesting two 25-attempt retry loops during cleanup.
-		releaseErr := s.ReleaseReconciliationFence(releaseCtx, *token)
+		// Iter6488.14: an independent cleanup context must allow more than
+		// SQLite's 5s busy_timeout, but never outlive this exact lease token.
+		// ReleaseReconciliationFence still owns the single bounded BUSY retry.
+		releaseErr := s.releaseReconciliationFenceBounded6488_14(*token)
 		if releaseErr != nil {
 			err = errors.Join(err, fmt.Errorf("release reconciliation fence: %w", releaseErr))
 		}

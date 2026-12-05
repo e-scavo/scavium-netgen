@@ -19802,3 +19802,37 @@ PX1: ensayo y baseline 068 completos **localmente**; faltan copia SQLite legacy 
 **No hubo cambios de migraciones SQL 001-101, go.mod/go.sum, middleware de permisos, confianza XFF, APIs de pago, reconciliación, RPC, locks, nonces, fences o ACK.** Sin afirmaciones de aceptación EVM real ni de causalidad del timeout. Se mantuvieron diferidas por acuerdo las suites integrales SQLite, `go test ./...`, race general y E2E prolongados. Global histórico **82% / 18%**, ningún hito general cerrado 100%; PX5/X.5 sin denominador ponderado.
 
 **Decisión:** APLICAR solo en el repositorio de desarrollo y preparar actualización controlada a testing (no producción) para obtener nueva evidencia. **No generar reclamos adicionales** mientras no se estabilice el worker y se verifique que no quedó evidencia durable ambigua. El siguiente paso de corrección mantiene numeración 6488.14+; 6489 después de aceptación funcional segura.
+
+## Corte6488.14 - Cleanup de fence bajo contencion real (2026-12-05)
+
+**Base repo aplicada confirmada:** 6488.13. En VPS testing 6488.12 activo
+hasta que el operador detuvo el servicio por el error de worker `release
+reconciliation fence: context deadline exceeded` (2026-12-05T00:30:46Z).
+El codigo 6488.13 ya estaba compilado en desarrollo, no desplegado en VPS.
+
+**Iteracion 6488.14 / ciclos internos efectivos:**
+
+1. Analisis: el cleanup de `ReconcileConfirmedSignedTransactionsRenewing348`
+   y `Once345` usa `context.WithTimeout(Background(),5s)`, coincidente con
+   `busy_timeout(5000)` de SQLite. El retry estandar `retryBusyFenceOperation791`
+   termina luego de 25 BUSY incluso si el token y contexto aun estan vivos.
+2. Primer cambio con deadline de 15s ligado a expiry; test SQLite con escritor
+   durante 5.4s **FALLO** (`SQLITE_BUSY` tras ~0.5 s). No se conto como PASS.
+3. Correccion: retry especializado **solo de cleanup** hasta 250 intentos BUSY
+   con backoff 60ms, deadline max 15s/expiry-100ms. Cada intento usa la misma
+   transaccion fenceada y token exacto; sin reintento de conflictos de owner,
+   generacion, vencimiento, corrupcion o errores no BUSY. Nuevo test PASS.
+4. Tests de expiracion, takeover de generacion y token stale PASS; regresiones
+   selectas de renovacion/cleanup/operador -count=2 PASS, app recovery PASS,
+   vet y dos builds Go PASS. Suites SQLite integrales/general/race/E2E diferidas.
+5. Auditoria append-only, tres documentos de continuidad, manifiesto SHA256,
+   DIFF y reconstruccion independiente desde snapshot 6488.13.
+
+**Limites:** mitigacion focal de contencion en liberacion, no prueba de cura
+remota ni de ausencia de otras causas. El worker debe seguir fail-closed; no
+alterar emision, ACK, RPC, journal, tablas SQL 001-101, go.mod/go.sum ni
+cancelar barreras manualmente. El primer reclamo real sigue pendiente de
+correccion/diagnostico operativo. PX5.4 y transversal pendientes de aceptacion
+real; ningun hito general 100% cerrado. Global historico 82% / 18% sin recalc.
+**Decision:** APLICAR en desarrollo y preparar despliegue SOLO testing con
+backup, servicio previo detenido y sin reclamos hasta validar estabilidad.
