@@ -1,0 +1,10 @@
+SCAVIUM Faucet Impl26 Corte6488.15 - focused validations
+Base: operator-supplied full ZIP 6429-6488.14 applied in development
+Go: 1.23.2 linux/amd64, offline module cache provided by project
+Cycle 1: reviewed real log and recovery-inspect incident; discovered acquisition used generic 25 BUSY retries independent of extended cleanup.
+Cycle 2: introduced bounded acquisition retry and 4 tests: all PASS (5.69s). Earlier attempt lacked module cache and was NOT a passing test.
+Cycle 3: targeted prior fence/renewal/cleanup tests repeated twice: PASS (27.565s).
+Cycle 4: added integrated renewing preflight under BEGIN IMMEDIATE 5.4s contention and stranded sending no journal; 6 new tests: PASS (11.160s).
+Cycle 5: go vet sqlite/worker/app/cmd Faucet; go build Faucet and recovery-inspect: PASS.
+No integral SQLite, go test ./..., general race, real blockchain or remote VPS test performed. Existing reservation NOT touched.
+Cycle 6: an additional broad -count=2 regression command exceeded the execution limit with empty redirected output; NOT counted as PASS. The prior focused two-pass regression (cycle 3) and integrated six-test suite (cycle 4) remain verified PASS.

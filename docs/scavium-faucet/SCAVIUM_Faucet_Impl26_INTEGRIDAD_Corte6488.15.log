@@ -1,0 +1,10 @@
+SCAVIUM Faucet Impl26 Corte6488.15 - verificacion independiente
+Base: full operator ZIP 6429-6488.14; target delta only on that base.
+CRC and SHA256 baseline/changes checked programmatically.
+No file deletions, no changes to SQL migrations 001-101 or go.mod/go.sum.
+Append-only static audit prefix checked against previous snapshot.
+Three continuation documents, selected Go source + tests included.
+Focused tests PASS; final expanded repetition exceeded execution limit and was NOT counted as PASS.
+Full SQLite/general race/integral E2E deferred; no live claim authorization.
+Existing incident sending state UNKNOWN ON CHAIN; DO NOT DEPLOY/start testing until manual resolution.
+Delta-over-base reconstruction compared to all working tree files and verified.

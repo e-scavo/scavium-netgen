@@ -43,7 +43,10 @@ func (s *Store) reconcileConfirmedSignedTransactionsRenewingWithCheck423(ctx con
 	if canonical, ok := client.(chain.CanonicalHeaderClient); !ok || nilReconciliationClient806(canonical) {
 		return summary, errors.New("renewing reconciliation requires canonical header RPC")
 	}
-	token, e := s.AcquireReconciliationFence(ctx, owner, ttl)
+	// Iter6488.15: SQLite writers can hold BEGIN IMMEDIATE for longer than
+	// the generic 25-attempt fence budget. Only the preflight acquisition
+	// gets a bounded extended BUSY window; authority checks do not change.
+	token, e := s.acquireReconciliationFenceBounded6488_15(ctx, owner, ttl)
 	if e != nil {
 		return summary, fmt.Errorf("acquire reconciliation fence: %w", e)
 	}
