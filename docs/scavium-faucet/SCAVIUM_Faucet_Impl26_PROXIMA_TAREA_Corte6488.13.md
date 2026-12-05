@@ -1,0 +1,9 @@
+# SCAVIUM Faucet - PROXIMA TAREA Corte6488.13
+
+1. Aplicar 6488.13 sobre árbol aplicado 6488.12; `go build -o bin/scavium-faucet ./cmd/scavium-faucet`, focales y auditoría. **No volver a usar la clave de wallet ni a enviar fondos para medir el timeout por ahora.**
+2. Antes de volver a activar pruebas de emisión, revisar el incidente real de worker `release reconciliation fence: context deadline exceeded` y el comportamiento tras reinicio; distinguir error por timeout/contexto de contención SQLite u operación RPC; verificar evidencia durable sin modificarla. Mantener fences/rebroadcast y fail-closed. No tratarlo como resuelto con la ventana de lease de 30s.
+3. En testing con despliegue aprobado y backup, instrumentación 6488.13 permite correlacionar el error por `request_id`: buscar `claim rejected` y campos `diagnostic_stage`, `diagnostic_outcome`, `diagnostic_stage_ms`, `diagnostic_total_ms`, `diagnostic_aux_write_failed`. No se imprimen secrets, tokens ni raw errors. Si el primer fallo aún no tiene estos campos, es porque ocurrió en el binario anterior y **no se puede reconstruir retroactivamente**.
+4. Asegurar pruebas de administración y Turnstile bajo navegador real; primer reclamo siguiente solo tras autorización, estado sin transacciones ambiguas y worker estable. Registrar una única solicitud, idempotencia/SQLite, watcher, RPC y recibo real, sin repetir ante timeout.
+5. Retomar PX1, PX5.1, PX5.3, PX5.4, PX5.5, PX6.1 y transversal conforme política permanente. Suites SQLite integral, general Go, race y E2E largos diferidas. 82% / 18% histórico; cero hitos generales cerrados.
+
+**Entrega:** delta 6488.13 sobre última base 6488.12, auditoría append-only, tres documentos, SHA256, DIFF y reconstrucción independiente. **Decisión: aplicar primero en desarrollo, NO enviar nuevo reclamo ni asumir producción estable.**

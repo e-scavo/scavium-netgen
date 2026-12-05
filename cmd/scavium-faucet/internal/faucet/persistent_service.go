@@ -854,7 +854,9 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 	}
 	if idempotencyKey != "" {
 		if store, ok := s.claims.(idempotentClaimStore); ok {
+			stageStarted6488 := time.Now()
 			existing, err := store.GetClaimByIdempotencyKey(ctx, idempotencyKey)
+			observeClaimStage6488(ctx, "idempotency_lookup", stageStarted6488, err)
 			if err == nil {
 				// Iter1526: an adapter may return a cached row after cancellation.
 				if ctxErr := ctx.Err(); ctxErr != nil {
@@ -883,28 +885,43 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		return ClaimResponse{}, claimError(ErrFaucetUnavailable, fmt.Sprintf("faucet mode is %s", modeStatus))
 	}
 
+	stageStarted6488 := time.Now()
 	token, err := s.runtimeTokenByID(ctx, request.TokenID)
+	observeClaimStage6488(ctx, "token_catalog", stageStarted6488, err)
 	if err != nil {
 		s.recordAbuseSignal(ctx, request, domain.AbuseSignalInvalidToken, "", "invalid_token", 0)
 		return ClaimResponse{}, err
 	}
-	if err := s.enforceBlocklist(ctx, request); err != nil {
+	stageStarted6488 = time.Now()
+	blockErr6488 := s.enforceBlocklist(ctx, request)
+	observeClaimStage6488(ctx, "blocklist", stageStarted6488, blockErr6488)
+	if err := blockErr6488; err != nil {
 		return ClaimResponse{}, err
 	}
 
+	stageStarted6488 = time.Now()
 	campaign, inviteCode, err := s.enforceCampaign(ctx, request, token.ID, token.AmountWei)
+	observeClaimStage6488(ctx, "campaign", stageStarted6488, err)
 	if err != nil {
 		return ClaimResponse{}, err
 	}
 
-	if err := s.verifyCaptcha(ctx, request); err != nil {
+	stageStarted6488 = time.Now()
+	captchaErr6488 := s.verifyCaptcha(ctx, request)
+	observeClaimStage6488(ctx, "captcha_verify", stageStarted6488, captchaErr6488)
+	if err := captchaErr6488; err != nil {
 		return ClaimResponse{}, err
 	}
-	if err := s.evaluateRisk(ctx, request); err != nil {
+	stageStarted6488 = time.Now()
+	riskErr6488 := s.evaluateRisk(ctx, request)
+	observeClaimStage6488(ctx, "risk", stageStarted6488, riskErr6488)
+	if err := riskErr6488; err != nil {
 		return ClaimResponse{}, err
 	}
 
+	stageStarted6488 = time.Now()
 	remaining, _, err := s.cooldown(ctx, request.Address, token.ID)
+	observeClaimStage6488(ctx, "cooldown", stageStarted6488, err)
 	if err != nil {
 		return ClaimResponse{}, err
 	}
@@ -914,7 +931,10 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		return ClaimResponse{}, claimRetryError(ErrCooldownActive, reason, remaining)
 	}
 
-	if err := s.enforceRateLimits(ctx, request, token.ID); err != nil {
+	stageStarted6488 = time.Now()
+	rateErr6488 := s.enforceRateLimits(ctx, request, token.ID)
+	observeClaimStage6488(ctx, "rate_limits", stageStarted6488, rateErr6488)
+	if err := rateErr6488; err != nil {
 		reason := err.Error()
 		var claimErr *ClaimError
 		if errors.As(err, &claimErr) && claimErr.Reason != "" {
@@ -936,7 +956,9 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, err
 	}
+	stageStarted6488 = time.Now()
 	challengeID, err := s.verifyClaimWalletProof(ctx, request)
+	observeClaimStage6488(ctx, "wallet_proof", stageStarted6488, err)
 	if err != nil {
 		return ClaimResponse{}, err
 	}
@@ -967,7 +989,9 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, err
 	}
+	stageStarted6488 = time.Now()
 	created, err := s.createClaim(ctx, claim, idempotencyKey, campaign.BudgetWei, challengeID)
+	observeClaimStage6488(ctx, "persistence", stageStarted6488, err)
 	if err != nil {
 		if errors.Is(err, ErrDailyBudgetExceeded) {
 			var claimErr *ClaimError
@@ -995,14 +1019,19 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 
 	s.recordAbuseSignal(ctx, request, domain.AbuseSignalClaimAccepted, created.ID, "", 0)
 
-	if err := s.queue.Enqueue(ctx, created.ID); err != nil {
+	stageStarted6488 = time.Now()
+	enqueueErr6488 := s.queue.Enqueue(ctx, created.ID)
+	observeClaimStage6488(ctx, "enqueue", stageStarted6488, enqueueErr6488)
+	if err := enqueueErr6488; err != nil {
 		// The claim has already committed (including budgets and Wallet proof).
 		// Do not mark it rejected: the worker can recover a received claim
 		// once the durable queue is available again.
 		return ClaimResponse{}, fmt.Errorf("enqueue committed claim %s (recoverable): %w", created.ID, err)
 	}
 
+	stageStarted6488 = time.Now()
 	queued, err := s.claims.GetClaim(ctx, created.ID)
+	observeClaimStage6488(ctx, "readback", stageStarted6488, err)
 	if err != nil {
 		return ClaimResponse{}, err
 	}
@@ -1657,7 +1686,8 @@ func (s *PersistentReadService) recordAbuseSignal(ctx context.Context, request C
 	if s.abuseSignals == nil {
 		return
 	}
-	_ = s.abuseSignals.RecordAbuseSignal(ctx, domain.AbuseSignal{
+	stageStarted6488 := time.Now()
+	err := s.abuseSignals.RecordAbuseSignal(ctx, domain.AbuseSignal{
 		Kind:        kind,
 		Address:     request.Address,
 		RemoteIP:    strings.TrimSpace(request.RemoteIP),
@@ -1668,6 +1698,9 @@ func (s *PersistentReadService) recordAbuseSignal(ctx context.Context, request C
 		Score:       score,
 		CreatedAt:   s.now(),
 	})
+	// Auxiliary audit writes must not change authorization or make a committed
+	// claim fail. Report their failures separately, without raw DB errors.
+	observeClaimStage6488(ctx, "abuse_signal", stageStarted6488, err)
 }
 
 func (s *PersistentReadService) allowRateLimit(ctx context.Context, key string, limit int, window time.Duration, fallbackReason string) error {

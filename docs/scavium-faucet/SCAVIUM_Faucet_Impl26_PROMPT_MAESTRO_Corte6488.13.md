@@ -1,0 +1,9 @@
+# SCAVIUM Faucet - PROMPT MAESTRO Corte6488.13
+
+**Base del usuario aplicada: 6488.12** en desarrollo y testing. Nuevo correctivo generado 6488.13 NO confirmado aplicado. Mantener subiteraciones 6488.N hasta concluir aceptación testing; luego 6489. Prioridad normativa: **cerrar hitos funcionales y sus integraciones**, conservando seguridad crítica; hardening marginal después. Referencia obligatoria `SCAVIUM_Faucet_Impl26_POLITICA_CIERRE_HITOS.md` y auditoría append-only.
+
+El primer reclamo real a wallet descartable no fue aceptado: HTTP 500 `claim_unavailable` tras 10.002 s; tampoco hay filas en requests o abuse_signals para esa dirección. El token CAPTCHA estuvo presente y el widget completó, pero proveedor/DB/timeout no han sido identificados como causa. Cloudflare responde desde VPS por IPv4 y por cliente Go en 32-75 ms con datos inválidos. El trabajador volvió a fallar después por `release reconciliation fence: context deadline exceeded` y systemd lo reinició: **6488.11 no resolvió todos los casos**. Prohibido liberar barreras, rebroadcast no autorizado, limpiar SQLite o duplicar envíos.
+
+6488.13 agrega un trazador diagnóstico opcional de pasos de CreateClaim, categorías de fallo seguras y tiempos. Integrado en el log HTTP con request_id/correlation_id; sin secretos, sin raw errors, sin cambio de autorización. Focal Go x2, CAPTCHA x2, vet y build PASS. **No se probó VPS ni emisión con 6488.13.** Nunca declarar el incidente resuelto solo por pruebas locales.
+
+Repetir incrementales diferenciales sobre la última base **aplicada y confirmada**, mantener documentos de continuidad, diff, SHA256, reconstrucción independiente, SQL 001-101, controles de fences/nonce/ACK. Integrales SQLite, go test ./..., race general, E2E largos diferidos por acuerdo. Global histórico 82%, restante 18% sin recálculo; 0 hitos generales cerrados.

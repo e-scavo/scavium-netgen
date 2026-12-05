@@ -1,0 +1,11 @@
+# SCAVIUM Faucet - HANDOFF Corte6488.13
+
+**Base efectivamente aplicada por usuario en código/VPS: 6488.12.** Nuevo diferencial 6488.13 únicamente sobre 6488.12 (no acumulativo desde 6428 porque esa base ya fue sustituida). El usuario generó wallet descartable en desarrollo, verificó TLS/Turnstile en Chrome, elegibilidad, admin sin credenciales 401/401, smoke HTTPS dos veces PASS. Primer `Send Funds` produjo HTTP 500 `claim_unavailable` 10.002 s; no filas en `requests` ni `abuse_signals`, tampoco historial público. Se confirmó conectividad Cloudflare IPv4 por curl y Go con HTTP 400 esperado de credenciales falsas. **No hay prueba de que CAPTCHA haya validado el token en backend.** No enviar nuevo reclamo hasta esclarecerlo.
+
+**Nuevo incidente worker real (no resuelto aquí):** log 2026-12-05T00:30:46Z: `confirmed signed recovery preflight: confirmed recovery preflight: release reconciliation fence: context deadline exceeded`. Caída y reinicio; el lease 30 s introducido en 6488.11 fue insuficiente para certificar estabilidad completa. Mantener intactos journal, SQLite, fence y medidas anti-duplicado. Priorizar su análisis antes de reintentar pagos.
+
+**Código 6488.13:** dos paquetes modificados: `internal/faucet` emite observaciones por etapas opcionales y `internal/httpapi` compone un diagnóstico estructurado sólo en logs, con etapas fijas, tiempos, categorías y control de fallo auxiliar. No cambia respuesta pública, firma, token CAPTCHA, secretos, env, SQL, RPC ni emisión. Tests focales x2, go vet y build PASS, sin suites generales. Guía: `phasex-impl26-testing-claim-diagnostics-6488.13.md`.
+
+**Pendientes de cierre:** PX1 upgrade/restore SQLite real; PX5.1 firewall/XFF/roles; PX5.2 token CAPTCHA real y claim completo (bloqueado); PX5.3 custodios/hardware; PX5.4 reconciliación estable y recuperación autorizada en EVM (bloqueado); PX5.5 integrales diferidas; PX6.1 finality/reorg real; transversal contención sostenida y fallo fence de release. Histórico 82%/18%, cero hitos generales 100%. No iniciar 6489 mientras siga aceptación bloqueada; próximo correctivo potencial 6488.14.
+
+**Decisión:** APLICAR delta 6488.13 en desarrollo; actualización VPS solo controlada tras backup y con riesgo explícito de worker. No enviar nuevos reclamos. Política permanente de cierre funcional vigente.

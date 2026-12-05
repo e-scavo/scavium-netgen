@@ -1,0 +1,7 @@
+SCAVIUM Faucet Impl26 - Corte6488.13
+Base aplicada: ZIP completo 6488.12 del usuario.
+Delta exclusivo: 6488.13, observabilidad de CreateClaim y log HTTP.
+Pruebas Go focales -count=2, go vet y build Faucet: PASS.
+Sin cambios a migrations 001-101, go.mod/go.sum, sender/fences/nonce/ACK.
+El ZIP debe verificar CRC, manifiesto SHA256, auditoria append-only y reconstruccion independiente desde base.
+El nuevo incidente del fence en testing NO esta corregido en este corte; no reintentar Send Funds.

@@ -622,25 +622,36 @@ func handleCreateClaim(readService faucet.ReadService, trustedProxy string, wall
 			WalletSignature:   strings.TrimSpace(body.WalletSignature),
 		}
 
-		claim, err := readService.CreateClaim(r.Context(), claimRequest)
+		claimDiag6488 := newClaimDiagnosticTrace6488()
+		claimCtx6488 := faucet.WithClaimStageObserver(r.Context(), claimDiag6488.observe)
+		claim, err := readService.CreateClaim(claimCtx6488, claimRequest)
 		// 5551: a storage adapter may commit then cancel (or cancel while
 		// returning an error). Never advertise a successful live claim or
 		// count a client disconnect as an ordinary rejection. If the commit
 		// happened, the durable claim remains discoverable by its request key.
 		if r.Context().Err() != nil {
+			// A canceled request can have committed before the cancellation.
+			// Log a safe diagnostic but never claim that it was rejected.
+			if logger != nil {
+				fields := claimLogFields(r, claimRequest)
+				for k, v := range claimDiag6488.fields() {
+					fields[k] = v
+				}
+				logger.Error("claim outcome unconfirmed", fields)
+			}
 			WriteError(w, r, http.StatusServiceUnavailable, "claim_unavailable", "claim unavailable", nil)
 			return
 		}
 		if err != nil {
 			metricCode := claimMetricCode(err)
 			metrics.IncClaimRejectedForToken(observedMetricsTokenID(claimRequest.TokenID, metricCode), metricCode)
-			logClaimRejected(logger, r, claimRequest, err)
+			logClaimRejected(logger, r, claimRequest, err, claimDiag6488)
 			handleCreateClaimError(w, r, err)
 			return
 		}
 
 		metrics.IncClaimAcceptedForToken(observedRequestTokenID(claimRequest.TokenID))
-		logClaimAccepted(logger, r, claimRequest, claim)
+		logClaimAccepted(logger, r, claimRequest, claim, claimDiag6488)
 		WriteJSON(w, http.StatusAccepted, claim)
 	}
 }
@@ -701,11 +712,17 @@ func claimErrorDetails(err error) map[string]any {
 	return details
 }
 
-func logClaimAccepted(logger *observability.Logger, r *http.Request, request faucet.ClaimRequest, claim faucet.ClaimResponse) {
+func logClaimAccepted(logger *observability.Logger, r *http.Request, request faucet.ClaimRequest, claim faucet.ClaimResponse, diagnostic *claimDiagnosticTrace6488) {
 	if logger == nil {
 		return
 	}
 	fields := claimLogFields(r, request)
+	for k, v := range diagnostic.fields() {
+		fields[k] = v
+	}
+	if fields["diagnostic_outcome"] == "unknown" {
+		fields["diagnostic_outcome"] = "ok"
+	}
 	fields["claim_id"] = claim.ID
 	fields["token_id"] = claim.TokenID
 	fields["claim_status"] = string(claim.Status)
@@ -713,11 +730,14 @@ func logClaimAccepted(logger *observability.Logger, r *http.Request, request fau
 	logger.Info("claim accepted", fields)
 }
 
-func logClaimRejected(logger *observability.Logger, r *http.Request, request faucet.ClaimRequest, err error) {
+func logClaimRejected(logger *observability.Logger, r *http.Request, request faucet.ClaimRequest, err error, diagnostic *claimDiagnosticTrace6488) {
 	if logger == nil {
 		return
 	}
 	fields := claimLogFields(r, request)
+	for k, v := range diagnostic.fields() {
+		fields[k] = v
+	}
 	fields["error_code"] = claimErrorCode(err)
 	fields["token_id"] = observedRequestTokenID(request.TokenID)
 	if details := claimErrorDetails(err); details != nil {
