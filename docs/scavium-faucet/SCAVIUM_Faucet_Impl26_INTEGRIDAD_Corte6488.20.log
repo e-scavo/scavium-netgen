@@ -1,0 +1,13 @@
+SCAVIUM Faucet Impl26 Corte6488.20 - reconstructed over operator-applied 6488.19
+BASE CRC=PASS
+BASE FILES=6553
+CHANGED WITHOUT CONTROLS=8
+NEW WITHOUT CONTROLS=7
+MODIFIED WITHOUT CONTROLS=1
+REMOVED=0
+CONTROL FILES=3
+SQL MIGRATIONS=unchanged
+GO DEPENDENCIES=unchanged
+QA: TestTerminal6488_20 x2 PASS; historical chain watcher x2 and sqlite observed/terminal focal x2 PASS; expanded SQLite focal PASS; go vet, Faucet build PASS.
+OPERATIONAL: operator must STOP service. Paid claim remains sent after repeated SQLITE_BUSY; no new payouts or DB edits authorized.
+Global historical 82% / 18% pending. No new milestone closed before real SQLite confirmation.

@@ -3897,7 +3897,7 @@ func (s *Store) ReleaseUnsentClaim(ctx context.Context, claimID string) error {
 // unsignedReleaseIdentity2880 snapshots fields that ReleaseUnsentClaim is never
 // authorized to modify. quote() retains the SQLite storage representation;
 // comparing a fixed array avoids ambiguous concatenation of arbitrary strings.
-func unsignedReleaseIdentity2880(ctx context.Context, tx *sql.Tx, claimID string) ([12]string, error) {
+func unsignedReleaseIdentity2880(ctx context.Context, tx terminalSQL6488_20, claimID string) ([12]string, error) {
 	var values [12]string
 	err := tx.QueryRowContext(ctx, `SELECT quote(address), quote(amount_wei), quote(idempotency_key),
 		quote(created_at), quote(token_id), quote(token_symbol), quote(token_type),
@@ -5162,10 +5162,21 @@ func (s *Store) ListPendingTransactions(ctx context.Context, limit int) ([]domai
 	return out, nil
 }
 
+// terminalSQL6488_20 admits both database/sql transactions and a pinned
+// connection holding BEGIN IMMEDIATE. This keeps all historical terminal
+// evidence, chronology and trigger-postcondition validators unchanged while
+// making the receipt-bound path immune to deferred read->write upgrades.
+// The two implementations expose the same SQLite connection-scoped queries.
+type terminalSQL6488_20 interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
 // validateTerminalChronology1698 must run before the terminal UPDATE: that
 // UPDATE replaces updated_at and would otherwise erase evidence of a corrupt
 // sent record. The reference instant is shared with the terminal write.
-func validateTerminalChronology1698(ctx context.Context, tx *sql.Tx, claimID string, terminalNow time.Time) error {
+func validateTerminalChronology1698(ctx context.Context, tx terminalSQL6488_20, claimID string, terminalNow time.Time) error {
 	var rawCreated, rawUpdated, createdType, updatedType string
 	if err := tx.QueryRowContext(ctx, `SELECT created_at, updated_at, typeof(created_at), typeof(updated_at) FROM requests WHERE id=? AND status='sent'`, claimID).Scan(&rawCreated, &rawUpdated, &createdType, &updatedType); err != nil {
 		return fmt.Errorf("inspect sent terminal chronology %q: %w", claimID, err)
@@ -5213,7 +5224,7 @@ func validateTerminalChronology1698(ctx context.Context, tx *sql.Tx, claimID str
 // finalizes a claim. A watcher read snapshot may be stale by the time an RPC
 // receipt is accepted; recheck the authoritative signed journal at commit.
 // Legacy sent records without a journal remain supported.
-func validateTerminalEvidence637(ctx context.Context, tx *sql.Tx, claimID string, terminalNow time.Time) error {
+func validateTerminalEvidence637(ctx context.Context, tx terminalSQL6488_20, claimID string, terminalNow time.Time) error {
 	// Iter1701: terminal chronology and immutable claim validation must use the
 	// same captured instant. Re-reading the clock after the UPDATE can admit
 	// evidence that was still future at the start of this terminal operation.
@@ -5384,7 +5395,7 @@ func validateTerminalEvidence637(ctx context.Context, tx *sql.Tx, claimID string
 // being mistaken for a durable terminal transition. AFTER triggers may undo
 // either row while RowsAffected still reports one. Run in the same write tx
 // so a mismatch rolls back both sides and preserves the original sent claim.
-func verifyTerminalPostcondition2204(ctx context.Context, tx *sql.Tx, claimID string, confirmed bool) error {
+func verifyTerminalPostcondition2204(ctx context.Context, tx terminalSQL6488_20, claimID string, confirmed bool) error {
 	expected := string(domain.ClaimStatusFailed)
 	if confirmed {
 		expected = string(domain.ClaimStatusConfirmed)
@@ -5410,7 +5421,7 @@ type terminalSnapshot2894 struct {
 	hash     string
 }
 
-func captureTerminalSnapshot2894(ctx context.Context, tx *sql.Tx, claimID string) (terminalSnapshot2894, error) {
+func captureTerminalSnapshot2894(ctx context.Context, tx terminalSQL6488_20, claimID string) (terminalSnapshot2894, error) {
 	var snapshot terminalSnapshot2894
 	var err error
 	snapshot.identity, err = unsignedReleaseIdentity2880(ctx, tx, claimID)
@@ -5424,7 +5435,7 @@ func captureTerminalSnapshot2894(ctx context.Context, tx *sql.Tx, claimID string
 	return snapshot, nil
 }
 
-func verifyTerminalSnapshot2894(ctx context.Context, tx *sql.Tx, claimID string, before terminalSnapshot2894, now string, confirmed bool, reason string) error {
+func verifyTerminalSnapshot2894(ctx context.Context, tx terminalSQL6488_20, claimID string, before terminalSnapshot2894, now string, confirmed bool, reason string) error {
 	after, err := unsignedReleaseIdentity2880(ctx, tx, claimID)
 	if err != nil {
 		return fmt.Errorf("inspect terminal payout identity: %w", err)
@@ -5486,11 +5497,27 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 		return errors.New("terminal payout transition requires canonical claim ID")
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
+	// Iter6488.20: the watcher and reconciliation heartbeat can write between
+	// the first SELECT and the terminal UPDATE. A deferred BeginTx first opens
+	// a WAL read snapshot, so promoting it later to a writer can return
+	// SQLITE_BUSY(_SNAPSHOT) forever under ordinary concurrent writers. Pin one
+	// connection and reserve the single-writer slot BEFORE reading evidence.
+	// No snapshots, immutable identities, row-count gates or signed-journal
+	// checks may be moved outside this BEGIN IMMEDIATE transaction.
+	tx, err := s.db.Conn(ctx)
 	if err != nil {
-		return fmt.Errorf("begin observed terminal transition: %w", err)
+		return fmt.Errorf("obtain observed terminal sqlite connection: %w", err)
 	}
-	defer tx.Rollback() //nolint:errcheck
+	defer tx.Close() //nolint:errcheck
+	if _, err = tx.ExecContext(ctx, `BEGIN IMMEDIATE`); err != nil {
+		return fmt.Errorf("begin immediate observed terminal transition: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			rollbackImmediateConnection4951(tx)
+		}
+	}()
 	var persistedHash, persistedHashType string
 	err = tx.QueryRowContext(ctx, `SELECT tx_hash, typeof(tx_hash) FROM transactions WHERE request_id=? AND status='sent'`, claimID).Scan(&persistedHash, &persistedHashType)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -5501,6 +5528,8 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 	if err != nil {
 		return fmt.Errorf("read observed terminal transaction: %w", err)
 	}
+	// Exercise the read/write upgrade race under a second SQLite connection.
+	terminalReadCheckpoint6488_20(ctx)
 	// Iter2030: scanning a SQLite BLOB into Go string silently converts it.
 	// The receipt fence must require the canonical TEXT storage class.
 	if persistedHashType != "text" || !strings.EqualFold(persistedHash, observedHash.Hex()) || len(persistedHash) != 66 {
@@ -5540,7 +5569,7 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 		result, err = tx.ExecContext(ctx, `UPDATE requests SET status='failed', reason=?, updated_at=? WHERE id=? AND status='sent'`, reason, now, claimID)
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("update observed terminal request: %w", err)
 	}
 	n, err := result.RowsAffected()
 	if err != nil {
@@ -5555,7 +5584,7 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 		result, err = tx.ExecContext(ctx, `UPDATE transactions SET status='failed', updated_at=? WHERE request_id=? AND status='sent' AND lower(tx_hash)=lower(?)`, now, claimID, observedHash.Hex())
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("update observed terminal transaction: %w", err)
 	}
 	n, err = result.RowsAffected()
 	if err != nil {
@@ -5586,13 +5615,17 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if _, err := tx.ExecContext(ctx, `COMMIT`); err != nil {
+		return fmt.Errorf("commit observed terminal transition: %w", err)
+	}
+	committed = true
+	return nil
 }
 
 // verifyObservedReceiptPostcondition2890 ensures a terminal receipt-bound
 // transition did not commit a different canonical hash or altered gas/block
 // metadata via an AFTER trigger. RowsAffected alone is insufficient in SQLite.
-func verifyObservedReceiptPostcondition2890(ctx context.Context, tx *sql.Tx, claimID string, observedHash common.Hash, confirmed bool, blockNumber, gasUsed uint64) error {
+func verifyObservedReceiptPostcondition2890(ctx context.Context, tx terminalSQL6488_20, claimID string, observedHash common.Hash, confirmed bool, blockNumber, gasUsed uint64) error {
 	var hash, hashType string
 	var block, gas sql.NullInt64
 	var blockType, gasType string

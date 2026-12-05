@@ -1,0 +1,10 @@
+Iter6488.20 - VALIDACIONES FOCALES (Go1.23.2 linux/amd64, modulo offline)
+ITERACION 1: Refactor de conexion fija + BEGIN IMMEDIATE. First compile PASS, tests new conflict reject and rollback after test compile corrected.
+ITERACION 2: New TestTerminal6488_20*: PASS.
+ITERACION 6: Added deterministic regression for legacy BEGIN DEFERRED read->write promotion: SQLite BUSY reproduced when second WAL writer commits between read and update; corrected BEGIN IMMEDIATE path protects writer slot. New tests -count=2 PASS.
+ITERACION 3: TestTerminal6488_20, TestObservedTerminal, TestObserved2890, TestTerminal2204, TestWatcher642, TestWatcher639, TestTerminal2444, TestTerminal2894, TestTerminal2160, TestTerminal169, TestTerminal215, TestWatcher624, TestConfirmTransactionUpdatesStatusAndRecord: -count=2 PASS (SQLite focal 5.516s).
+ITERACION 4: TestWatcher6488_19, TestWatcherConfirmsReceiptAfterMinConfirmations, TestWatcher618, TestWatcher687: -count=2 PASS (chain focal).
+ITERACION 5: Expanded TestTerminal, TestObserved, TestWatcher624/639/642, TestConfirmTransactionUpdatesStatusAndRecord: -count=1 PASS (SQLite 3.808s).
+go vet ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/internal/chain ./cmd/scavium-faucet: PASS.
+go build -o scavium-faucet-6488.20 ./cmd/scavium-faucet: PASS (22MB).
+NO general `go test ./...`, race general or production rollout performed.
