@@ -19,6 +19,7 @@ MAINTENANCE_CMDS := \
 	abuse-ip-normalize \
 	approver-rollover \
 	recovery-inspect \
+	sending-quarantine \
 	rpc-rehearsal \
 	sqlite-upgrade-rehearsal \
 	staging-acceptance

@@ -1,0 +1,10 @@
+SCAVIUM Faucet Impl26 Corte6488.16 — independent reconstruction audit
+Base: operator-supplied FULL 6429-6488.15, applied and built in development.
+ZIP CRC: PASS. Historical 6488.15 baseline: 6500 files. No removed/renamed baseline files.
+Append-only 19848-line static audit prefix unchanged: PASS.
+New migrations 102-111 included. Original migrations 001-101 and go.mod/go.sum unchanged.
+Linux maintenance/sending-quarantine tool; 16-target Makefile; recovery-inspect and persistent eligibility updated.
+Focused CLI, inspector and public eligibility tests repeated twice PASS; selected go vet PASS; 16-target make build PASS.
+All changed/new files are listed in DIFF and SHA256 manifest; archive is rebuilt by overlaying delta on applied baseline, then each file is independently SHA256-compared. No binary artifacts included.
+No live VPS database changes, operator --apply, chain payout, general SQLite/full Go/race or prolonged E2E performed. Network outcome remains UNKNOWN.
+DECISION: apply developer incremental, DO NOT deploy/start testing or authorize live quarantine without a separate human review and explicit go-ahead.

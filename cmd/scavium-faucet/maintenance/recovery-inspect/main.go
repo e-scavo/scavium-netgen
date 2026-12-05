@@ -28,6 +28,7 @@ type Report6410 struct {
 	MarkerPresent         bool                        `json:"marker_present"`
 	UnresolvedSigned      int                         `json:"unresolved_signed"`
 	SendingReservations   int                         `json:"sending_reservations"`
+	OperatorQuarantines   int                         `json:"operator_quarantines"`
 	SendingClassification string                      `json:"sending_classification,omitempty"`
 	SendingClaimID        string                      `json:"sending_claim_id,omitempty"`
 	SendingUpdatedAtUTC   string                      `json:"sending_updated_at_utc,omitempty"`
@@ -87,6 +88,18 @@ func inspect6410(ctx context.Context, filename string, expectedChainID int64) (R
 			result.SendingClaimID = sending[0].ClaimID
 			result.SendingUpdatedAtUTC = sending[0].UpdatedAt.UTC().Format(time.RFC3339Nano)
 			result.Status = "stranded_sending_without_journal"
+			return result, ErrManualReview6410
+		}
+		// Iter6488.16: a manual quarantine is not a clean, empty DB.
+		// Preserve explicit operator review even after the ambiguous sending
+		// status is moved to permanently blocked/paused containment.
+		quarantined, quarantineErr := store.OperatorQuarantineCount6488_16(ctx)
+		if quarantineErr != nil {
+			return result, fmt.Errorf("inspect operator quarantines: %w", quarantineErr)
+		}
+		result.OperatorQuarantines = quarantined
+		if quarantined != 0 {
+			result.Status = "operator_quarantine_active"
 			return result, ErrManualReview6410
 		}
 		result.Status = "no_broadcast_marker"

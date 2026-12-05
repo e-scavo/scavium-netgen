@@ -1,0 +1,10 @@
+SCAVIUM Faucet Impl26 Corte6488.16 — focused validation
+Base operator confirmed: full 6429-6488.15. All commands executed in offline Go 1.23.2 linux/amd64, with supplied dependency ZIP, GOSUMDB=off GOPROXY=off.
+
+CYCLE 1: baseline inspection plus migration/CLI implementation; initial go test interrupted while module cache was cold, NOT counted as PASS. Standalone Go builds caught one unused import: corrected, build command and Faucet PASS.
+CYCLE 2: new CLI focal tests and read-only inspector integration: PASS, including a real SQLite VACUUM INTO backup and full atomic quarantine + SQL trigger attempt to retry/replay/insert/delete, read-only dry-run, acknowledgements, active lock, wrong backup, audit-rollback, tampered guard.
+CYCLE 3: inspected native signer lock code (OS flock). Added BOTH database-sender and signer-identity exclusive existing-inode lock checks, no create/delete/replace; automated test PASS. Extended coverage to live reconciliation lease, existing signed journal, and recipient eligibility. Independent recovery-inspect classification and metadata tests PASS.
+CYCLE 4: additional payout insert guards (signed journal and transactions), exact DDL checks for migrations 102–111, anti-drift schema startup, repeated CLI+recovery-inspect tests PASS. Existing recovery-inspect suite PASS; existing persistent blocked-address/cooldown/mode targeted PASS.
+CYCLE 5: go vet of maintenance/sending-quarantine, maintenance/recovery-inspect, internal/store/sqlite, internal/faucet PASS. All 16 `make build` targets PASS (new sending-quarantine included) with GOPROXY=off.
+
+IMPORTANT: No new EVM transaction, claim, RPC write, private-key operation, or VPS DB modification performed. `--apply` not invoked on live incident. Full SQLite suite, full Go suite, race, 2-RPC independent on-chain proof, prolonged E2E and real operational containment are NOT RUN (deferred). No claim that unknown network outcome has been resolved.

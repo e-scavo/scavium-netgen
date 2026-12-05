@@ -252,6 +252,11 @@ func (s *Store) Migrate(ctx context.Context) error {
 	if err := s.verifyAbuseMaintenanceConstraints6242(ctx); err != nil {
 		return fmt.Errorf("verify production abuse constraints: %w", err)
 	}
+	// Iter6488.16: never start on a database with missing operator quarantine
+	// guards; a replay could otherwise bypass permanent incident containment.
+	if err := s.VerifyOperatorQuarantineGuards6488_16(ctx); err != nil {
+		return fmt.Errorf("verify operator quarantine guards: %w", err)
+	}
 
 	return nil
 }

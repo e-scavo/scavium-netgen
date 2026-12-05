@@ -513,6 +513,17 @@ func (s *PersistentReadService) AddressStatus(ctx context.Context, address commo
 }
 
 func (s *PersistentReadService) addressBlocked(ctx context.Context, address common.Address) (bool, error) {
+	// Iter6488.16: avoid advertising a quarantined recipient as claimable.
+	// The underlying SQL trigger is authoritative even if another intake
+	// path skips this optional early eligibility check.
+	if checker, ok := s.claims.(interface {
+		RecipientQuarantined6488_16(context.Context, common.Address) (bool, error)
+	}); ok {
+		quarantined, err := checker.RecipientQuarantined6488_16(ctx, address)
+		if err != nil || quarantined {
+			return quarantined, err
+		}
+	}
 	checker, ok := s.claims.(blocklistChecker)
 	if !ok {
 		return false, nil

@@ -30,6 +30,12 @@ func classifyOperatorDecision6429(report Report6410) OperatorDecision6429 {
 		decision.RequiredChecks = []string{"Verify this is a current consistent copy of the intended network before resuming the normal deployment procedure."}
 		return decision
 	}
+	if report.Status == "operator_quarantine_active" {
+		decision.Code = "operator_quarantine_active_no_repay"
+		decision.Summary = "A prior unknown-broadcast payout is permanently quarantined; no replay or recipient payout is authorized."
+		decision.RequiredChecks = []string{"Retain the original operator evidence and database backup; do not remove quarantine guards.", "Do not retry the quarantined claim or submit another claim for its recipient; investigate any late on-chain transaction independently."}
+		return decision
+	}
 	if report.Status == "stranded_sending_without_journal" {
 		decision.Code = "sending_reservation_requires_manual_recovery"
 		decision.Summary = "A sending reservation exists without a broadcast marker or unresolved signed journal. Its network outcome cannot be inferred."
