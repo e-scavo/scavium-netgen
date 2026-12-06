@@ -1,0 +1,11 @@
+SCAVIUM Faucet Impl26 — Corte 6538 — 2026-12-06
+Input: ZIP completo DEV 6528.1 confirmado + diferencial 6529–6533 previamente generado; SIN VPS, SIN RPC externo.
+Iter6534: preflight SQLite real sintético: tests PASAN; 6 iniciales, ampliados a runner.
+Iter6535: verificador conjunto y evidencia exclusiva 0600: pruebas iniciales 4 PASS; posteriormente ampliadas.
+Iter6536: segunda lectura bloque canónico dual para reorg en ventana: 6 tests PASS local.
+Iter6537: SQLite legado exige tablas iniciales requests/transactions, 11 tests PX1 PASS al combinar con la batería anterior.
+Iter6538: primera versión de excepción fence monotónico detectó 1 ERROR en fixture por columnas fuera de orden; corregido test para replicar esquema real; 6 tests del wrapper PASS.
+RUNNER FINAL scripts/check-impl26-functional-6534-6538.sh: PASS terminal, exit 0. Dos pasadas completas de 52 Python/ciclo: PX5.4 19, PX6.1 14, PX1 19. py_compile PASS, bash -n PASS.
+Go httpapi/admin role matrix: PASS, exit 0. Go mantenimiento SQLite migraciones focales: PASS, exit 0.
+NO ejecución de suites integrales, race, pago nuevo, mutación DB productiva, servicio VPS o RPC externos.
+Hitos generales nuevos cerrados: 0; 82% histórico, 18% pendiente; X.5 sin ponderación.

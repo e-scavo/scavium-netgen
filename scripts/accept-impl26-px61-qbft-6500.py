@@ -20,11 +20,15 @@ CHAIN_ID = 1987374788
 ANCHOR_NUMBER = 8980223
 ANCHOR_HASH = '0xc55c135a81a783b481684bacbf79f7cbd8cf07258fcd6bc46706f2bf1dbcd95f'
 PAYOUT_TX = '0x542a38850eba2c82058cb97d0bab18f06efc3982cb52d7491a81797293121497'
+# Operator-accepted historical native SCAV payout identity, not a new transfer.
+PAYOUT_TO = '0xc59cb44013b6671fe4d11a4257053d944caa5abb'
+PAYOUT_VALUE_WEI = 1000000000000000000
 HEX32 = re.compile(r'0x[0-9a-fA-F]{64}\Z')
 ADDRESS = re.compile(r'0x[0-9a-fA-F]{40}\Z')
 QUANTITY = re.compile(r'0x(?:0|[1-9a-fA-F][0-9a-fA-F]*)\Z')
 METHODS = frozenset(('eth_chainId', 'eth_blockNumber', 'eth_getBlockByNumber',
-                     'qbft_getValidatorsByBlockNumber', 'eth_getTransactionReceipt'))
+                     'qbft_getValidatorsByBlockNumber', 'eth_getTransactionReceipt',
+                     'eth_getTransactionByHash'))
 
 
 class ObservationError(Exception):
@@ -117,6 +121,32 @@ def verified_payout_receipt6523(url):
     return (tx_hash.lower(), block_hash.lower(), ANCHOR_NUMBER, 1)
 
 
+def verified_payout_transaction6533(url):
+    """Pin native transfer recipient and amount on both independent observations.
+
+    This complements (does not replace) receipt confirmation and does not prove
+    QBFT finality, independent custody or absence of another transaction.
+    """
+    tx = rpc(url, 'eth_getTransactionByHash', [PAYOUT_TX])
+    require(isinstance(tx, dict), 'historical payout transaction not found')
+    tx_hash, block_hash = tx.get('hash'), tx.get('blockHash')
+    target, sender = tx.get('to'), tx.get('from')
+    require(isinstance(tx_hash, str) and HEX32.fullmatch(tx_hash) is not None and
+            tx_hash.lower() == PAYOUT_TX, 'historical transaction hash mismatch')
+    require(isinstance(block_hash, str) and HEX32.fullmatch(block_hash) is not None and
+            block_hash.lower() == ANCHOR_HASH, 'historical transaction block hash mismatch')
+    require(quantity(tx.get('blockNumber'), 'transaction block number') == ANCHOR_NUMBER,
+            'historical transaction block number mismatch')
+    require(isinstance(target, str) and ADDRESS.fullmatch(target) is not None and
+            target.lower() == PAYOUT_TO, 'historical native payout recipient mismatch')
+    require(quantity(tx.get('value'), 'transaction value') == PAYOUT_VALUE_WEI,
+            'historical native payout amount mismatch')
+    require(isinstance(sender, str) and ADDRESS.fullmatch(sender) is not None,
+            'historical transaction sender invalid')
+    return (tx_hash.lower(), block_hash.lower(), ANCHOR_NUMBER,
+            target.lower(), PAYOUT_VALUE_WEI, sender.lower())
+
+
 def validator_set(url, number):
     validators = rpc(url, 'qbft_getValidatorsByBlockNumber', [hex(number)])
     require(isinstance(validators, list) and bool(validators), 'QBFT validator set absent')
@@ -134,6 +164,7 @@ def observe(primary, secondary, min_depth=12, allow_http=False):
     require(isinstance(min_depth, int) and min_depth >= 1, 'minimum depth invalid')
     seen = []
     receipts = []
+    transactions = []
     for url in (primary, secondary):
         require(quantity(rpc(url, 'eth_chainId'), 'chain ID') == CHAIN_ID,
                 'RPC chain ID differs from pinned TESTNET')
@@ -144,26 +175,43 @@ def observe(primary, secondary, min_depth=12, allow_http=False):
         require(canonical_block(url, ANCHOR_NUMBER) == ANCHOR_HASH,
                 'historical payout anchor block hash mismatch')
         receipts.append(verified_payout_receipt6523(url))
+        transactions.append(verified_payout_transaction6533(url))
         seen.append(height)
     require(receipts[0] == receipts[1], 'two-RPC historical payout receipt mismatch')
+    require(transactions[0] == transactions[1], 'two-RPC historical payout transaction mismatch')
     shared = min(seen)
-    require(canonical_block(primary, 0) == canonical_block(secondary, 0),
+    genesis = canonical_block(primary, 0)
+    require(genesis == canonical_block(secondary, 0),
             'RPC genesis hash mismatch')
-    require(canonical_block(primary, shared) == canonical_block(secondary, shared),
+    common_hash = canonical_block(primary, shared)
+    require(common_hash == canonical_block(secondary, shared),
             'RPC common-head hash mismatch')
     result = {}
     for label, number in (('payout_anchor', ANCHOR_NUMBER), ('common_head', shared)):
         a, b = validator_set(primary, number), validator_set(secondary, number)
         require(a == b, 'QBFT validator sets diverge at ' + label)
         result[label] = {'block': number, 'validator_count': len(a), 'validator_set_agreement': True}
+    # Iter6536: close the observation window by re-reading both canonical
+    # anchors. A provider reorging mid-observation must not yield PASS solely
+    # because the first reads agreed. This remains an observation, not finality.
+    for url in (primary, secondary):
+        require(canonical_block(url, ANCHOR_NUMBER) == ANCHOR_HASH,
+                'historical payout anchor moved during observation')
+        require(canonical_block(url, shared) == common_hash,
+                'common-head block moved during observation')
     return {'status': 'PASS', 'scope': 'two-RPC read-only pinned QBFT observation',
+            'common_head_hash': common_hash, 'genesis_hash': genesis,
+            'canonical_recheck': 'PASS',
             'chain_id': CHAIN_ID, 'primary_head': seen[0], 'secondary_head': seen[1],
             'shared_block': shared, 'anchor_confirmations_min': shared - ANCHOR_NUMBER + 1,
             'observations': result,
             'historical_receipt': {'tx_hash': PAYOUT_TX, 'block': ANCHOR_NUMBER,
                                    'status': 1, 'two_rpc_agreement': True},
+            'historical_native_transfer': {'recipient': PAYOUT_TO,
+                                           'amount_wei': str(PAYOUT_VALUE_WEI),
+                                           'two_rpc_agreement': True},
             'limitations': ['distinct RPC URLs do not demonstrate independent operators',
-                            'matching receipt, validator sets and block hashes do not by themselves prove QBFT finality',
+                            'matching receipt, transaction, validator sets and blocks do not by themselves prove QBFT finality',
                             'does not exercise sender, failover, reorg or new payout']}
 
 

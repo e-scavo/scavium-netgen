@@ -7,6 +7,7 @@ Does not restart systemd, touch the live state or run a production migrator.
 """
 import argparse
 import hashlib
+import importlib.util
 import json
 import sqlite3
 from urllib.parse import quote
@@ -63,6 +64,23 @@ def call(binary, *args):
         # CLI output may contain private filesystem paths. Never forward it.
         raise Failure('maintenance CLI rejected the requested rehearsal')
     return proc.stdout
+
+
+def verify_record_identity6531(bundle, expected_prefix):
+    """Mandatory immutable row identity proof after Go bundle verification.
+
+    Loaded from the sibling checked-in script; no external package/network.
+    """
+    verifier = Path(__file__).resolve().parent / 'impl26' / 'verify_px1_row_identity_6530.py'
+    spec = importlib.util.spec_from_file_location('px1_identity6530', verifier)
+    if spec is None or spec.loader is None:
+        raise Failure('PX1 immutable identity verifier unavailable')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        module.verify_bundle(bundle, expected_prefix)
+    except (module.ProofError, OSError, ValueError):
+        raise Failure('PX1 immutable row identity verification failed') from None
 
 
 def accept(argv=None):
@@ -126,6 +144,7 @@ def accept(argv=None):
             not isinstance(report.get('backup_sha256'), str) or
             len(report['backup_sha256']) != 64):
         raise Failure('rehearsal proof failed mandatory migration/restore identity checks')
+    verify_record_identity6531(destination, opts.expect_before_migrations)
     if digest(source) != before_hash:
         raise Failure('offline source changed during rehearsal')
     validate_consistent_sqlite_copy(source)
@@ -133,6 +152,7 @@ def accept(argv=None):
             'before_migrations': opts.expect_before_migrations,
             'after_migrations': report['after_migrations'],
             'source_unchanged': True, 'backup_restored_identically': True,
+            'immutable_record_identity': 'PASS',
             'scope': 'offline legacy copy only; no production cutover or real rollback'}
 
 

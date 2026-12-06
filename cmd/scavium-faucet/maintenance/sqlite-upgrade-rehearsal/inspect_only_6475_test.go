@@ -29,7 +29,11 @@ func TestPX1ReadOnlyLegacyInventory6475(t *testing.T) {
 	if err := json.Unmarshal(result.Bytes(), &evidence); err != nil {
 		t.Fatal(err)
 	}
-	if evidence.Status != "passed" || evidence.Before != 1 || evidence.Expected != 101 || evidence.Rows == nil {
+	known, err := migrationNames6330()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if evidence.Status != "passed" || evidence.Before != 1 || evidence.Expected != len(known) || evidence.Rows == nil {
 		t.Fatalf("bad inventory: %+v", evidence)
 	}
 	if evidence.Scope == "" {

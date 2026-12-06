@@ -61,8 +61,11 @@ class PX1CopyAcceptance(unittest.TestCase):
                     'required_before_migrations':68, 'after_migrations':111,
                     'backup_sha256':'a'*64, 'restore_sha256':'a'*64}))
             return ''
-        with patch.object(px1, 'call', side_effect=cli):
+        with patch.object(px1, 'call', side_effect=cli), \
+             patch.object(px1, 'verify_record_identity6531') as identity:
             report = px1.accept(self.argv + ['--execute'])
+        identity.assert_called_once_with(self.output, 68)
+        self.assertEqual(report['immutable_record_identity'], 'PASS')
         self.assertEqual(report['mode'], 'copy-upgrade-restore')
         self.assertTrue(report['source_unchanged'])
         self.assertEqual(len(calls), 3)

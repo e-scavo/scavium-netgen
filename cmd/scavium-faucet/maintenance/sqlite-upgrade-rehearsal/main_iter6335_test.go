@@ -15,7 +15,7 @@ import (
 )
 
 // A real historical cut at migration 068, rather than only an all-new DB:
-// the rehearsal must cross the actual 069..101 upgrade boundary.
+// the rehearsal must cross the actual 069..latest embedded upgrade boundary.
 func TestUpgradeRehearsalBoundary068To1016335(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "legacy068.sqlite")
 	db, err := sql.Open("sqlite", "file:"+source)
@@ -64,7 +64,11 @@ func TestUpgradeRehearsalBoundary068To1016335(t *testing.T) {
 	if err = json.Unmarshal(data, &r); err != nil {
 		t.Fatal(err)
 	}
-	if r.BeforeMigrations != 68 || r.AfterMigrations != 101 {
-		t.Fatalf("wrong 069-101 proof: %+v", r)
+	known, err := migrationNames6330()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.BeforeMigrations != 68 || r.AfterMigrations != len(known) || r.ExpectedMigrations != len(known) {
+		t.Fatalf("wrong 069->latest migration proof: %+v", r)
 	}
 }

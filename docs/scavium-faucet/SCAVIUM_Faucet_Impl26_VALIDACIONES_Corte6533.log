@@ -1,0 +1,11 @@
+SCAVIUM Faucet Impl26 — iter6529–6533 — 2026-12-06
+Input: ZIP completo 6528.1 confirmado por operador; ninguna llamada TESTNET.
+Nueva focal Python PX1+PX5.4: 24 tests PASS por pasada, dos pasadas.
+Nueva focal Python PX6.1: 16 tests PASS por pasada, dos pasadas.
+Go httpapi/admin role matrix: PASS en pass 1 y pass 2.
+Go maintenance sqlite-upgrade-rehearsal: dos tests fallaron inicialmente por constante 101 obsoleta; repositorio tiene 111 migraciones. Corregida expectativa para derivar de migrationNames6330() manteniendo prefijo historico 68.
+Go maintenance: PASS en pass 1 y pass 2 tras corregir; repeticion aislada PASS.
+py_compile de scripts nuevos y bash -n runner: PASS individual.
+Runner 6529-6532 inicial: PASS x2 completo.
+Runner 6529-6533 nuevo: todos los bloques por pasada mostraron PASS, pero el tool timeout impidio observar el marcador terminal; NO se reclama salida final PASS del runner combinado.
+No suite integral; no race; no DB activa, RPC externo, VPS, nuevo pago ni restart.
