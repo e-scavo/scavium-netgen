@@ -1,0 +1,13 @@
+SCAVIUM Impl26 - corte6515.1 - package acceptance
+
+Base applied DEV: 6515, operator full ZIP original.
+Base archive SHA256: 34421453e73b60ce643f9a9dd16df7204a472703b18e20cda19c78510e4b1fa4
+Canonical PX1 test old SHA256: d753271a004c7a2d201efad5de82a18056b839a0f3435c37dbeb1ef3576e8413
+Canonical PX1 test new SHA256: c3fd659ede2f592bb2b78d75c81a3e546bc4c7a13320bf46bba71de8b389f4cd
+Original historical static audit prefix preserved byte-for-byte: PASS
+Only two prior files overwritten: canonical PX1 test and append-only static audit.
+All remaining members of operator full ZIP untouched by overlay: PASS (package verification).
+No .env, private keys, live SQLite, executable or binary included in patch.
+Manifest covers payload files except the manifest itself.
+PASS requires ZIP CRC, SHA256 entries, reconstruction overlay and continuity files.
+Pending external acceptance and no new general milestone closures.

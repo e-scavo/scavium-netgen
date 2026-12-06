@@ -1,0 +1,17 @@
+SCAVIUM Impl26 - 6515.1 - QA focal (2026-12-06)
+
+Entrada: ZIP operador aplicado corte6515; logs operador de compilacion y dos runners.
+Pre-fix: python3 -m unittest -q scripts.test_accept_impl26_px1_legacy_upgrade_6491
+  Ran 5 tests; FAILED (failures=2, errors=2). Fixture no es SQLite.
+Causa: fixture arbitrario antiguo en archivo canonico; copia alternativa tenia fixture valido.
+Fix: archivo canonico genera SQLite real descartable, preserves source bytes, prueba WAL/SHM, corrupcion y mutacion. Validador 6510 sin modificar.
+
+POST-FIX:
+- python3 -m unittest -q scripts.test_accept_impl26_px1_legacy_upgrade_6491: 8/8 PASS, 2 ejecuciones.
+- scripts/check-impl26-px1-6515.1.sh: (8 PX1 + 6 PX5.1) x2 PASS.
+- scripts/check-impl26-functional-6505-6509.sh: PASS x2, 23 Python cada ronda + tests Node.
+- scripts/check-impl26-functional-6513-6515.sh: PASS x2, (11 gate + 22 migration + 14 PX1/PX5.1) por ronda.
+- Ejecucion adicional 6510-6512: primera ronda PX1 8, migrador 22, PX5.1 6 PASS; segunda PX1 8 PASS, timeout tool durante grupo migrador. NO reclamar PASS agrupado de dos rondas de 6510-6512; cobertura del migrador 22 x2 en 6513-6515 completa.
+- python3 -m py_compile y bash -n: PASS.
+- No hubo build completo local ni suite integral/race; el operador ya reporto build DEV 6515 PASS (16 ejecutables).
+- No operaciones en VPS, RPC reales, pagos ni SQLite productiva.

@@ -1,0 +1,9 @@
+path	change	reason
+docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6515.1.md	new	6515.1 continuity and QA
+docs/scavium-faucet/SCAVIUM_Faucet_Impl26_MATRIZ_CIERRE_Corte6515.1.md	new	6515.1 continuity and QA
+docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6515.1.md	new	6515.1 continuity and QA
+docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6515.1.md	new	6515.1 continuity and QA
+docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6515.1.log	new	6515.1 continuity and QA
+docs/scavium-faucet/phasex-impl26-static-implementation-audit.md	modified	append-only audit
+scripts/check-impl26-px1-6515.1.sh	new	6515.1 continuity and QA
+scripts/test_accept_impl26_px1_legacy_upgrade_6491.py	modified	PX1 regression fixture repair
