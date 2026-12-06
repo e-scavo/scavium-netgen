@@ -18,6 +18,8 @@ spec.loader.exec_module(e2e)
 CLAIM = 'claim_e982cdf56e6c1377e70b66174e33d115'
 HASH = '0x542a38850eba2c82058cb97d0bab18f06efc3982cb52d7491a81797293121497'
 BLOCK_HASH = '0xc55c135a81a783b481684bacbf79f7cbd8cf07258fcd6bc46706f2bf1dbcd95f'
+GENESIS_HASH = '0x' + 'a' * 64
+ANCHOR_HASH = '0x' + 'b' * 64
 SENDER = '0x5FA808aD3C53c8b7554bcc033F0e10c2b039bBD4'
 RECIPIENT = '0xC59cb44013B6671fe4d11A4257053d944Caa5aBB'
 AMOUNT = 10**18
@@ -31,7 +33,15 @@ def rpc_fixture(url, method, params):
           'value': hex(AMOUNT), 'blockNumber': hex(BLOCK), 'blockHash': BLOCK_HASH}
     receipt = {'transactionHash': HASH, 'status': '0x1', 'from': SENDER,
                'to': RECIPIENT, 'blockNumber': hex(BLOCK), 'blockHash': BLOCK_HASH}
-    block = {'hash': BLOCK_HASH, 'number': hex(BLOCK), 'transactions': [HASH]}
+    height = int(params[0], 16) if method == 'eth_getBlockByNumber' else BLOCK
+    if height == BLOCK:
+        block = {'hash': BLOCK_HASH, 'number': hex(BLOCK), 'transactions': [HASH]}
+    elif height == 0:
+        block = {'hash': GENESIS_HASH, 'number': '0x0', 'transactions': []}
+    elif height == BLOCK - 12:
+        block = {'hash': ANCHOR_HASH, 'number': hex(height), 'transactions': []}
+    else:
+        raise AssertionError('unexpected block query height')
     return {'eth_chainId': hex(CHAIN), 'eth_getTransactionByHash': tx,
             'eth_getTransactionReceipt': receipt, 'eth_getBlockByNumber': block,
             'eth_blockNumber': hex(BLOCK + 25)}[method]
@@ -242,11 +252,16 @@ class ExistingPaymentAcceptance(unittest.TestCase):
             out = e2e.run(self.opts)
         self.assertEqual(out['status'], 'PASS')
         self.assertNotEqual(out['secondary_rpc'], 'not_configured')
-        self.assertEqual(called.call_count, 12)
+        self.assertEqual(called.call_count, 16)
         self.assertEqual([c.args[0] for c in called.call_args_list[:6]],
                          [self.opts.rpc_url] * 6)
-        self.assertEqual([c.args[0] for c in called.call_args_list[6:]],
+        self.assertEqual([c.args[0] for c in called.call_args_list[6:12]],
                          [self.opts.secondary_rpc_url] * 6)
+        self.assertEqual([c.args[0] for c in called.call_args_list[12:]],
+                         [self.opts.rpc_url, self.opts.secondary_rpc_url] * 2)
+        self.assertEqual(out['cross_rpc_anchors']['genesis_hash'], GENESIS_HASH)
+        self.assertEqual(out['cross_rpc_anchors']['anchor_height'], BLOCK-12)
+        self.assertEqual(out['cross_rpc_anchors']['anchor_hash'], ANCHOR_HASH)
 
     def test_secondary_rpc_mismatched_canonicality_fails_closed(self):
         self.opts.secondary_rpc_url = 'https://backup-rpc.invalid'
@@ -265,6 +280,193 @@ class ExistingPaymentAcceptance(unittest.TestCase):
                 with patch.object(e2e, 'rpc', side_effect=simulate):
                     with self.assertRaisesRegex(e2e.AcceptanceError, pattern):
                         e2e.run(self.opts)
+
+    def test_primary_outage_does_not_fake_two_rpc_acceptance(self):
+        self.opts.secondary_rpc_url = 'https://independent.invalid'
+        self.opts.require_secondary_rpc = True
+        def fail_primary(url, method, params):
+            if url == self.opts.rpc_url:
+                raise e2e.AcceptanceError('primary RPC not available')
+            return rpc_fixture(url, method, params)
+        with patch.object(e2e, 'rpc', side_effect=fail_primary):
+            with self.assertRaisesRegex(e2e.AcceptanceError, 'primary RPC not available'):
+                e2e.run(self.opts)
+
+    def test_strict_public_fail_closed_after_two_rpc_agreement(self):
+        self.opts.secondary_rpc_url = 'https://independent.invalid'
+        self.opts.base_url = 'https://public.invalid'
+        self.opts.require_secondary_rpc = True
+        self.opts.require_public_api = True
+        def public_stub(url, payload=None):
+            if url.endswith('/api/v1/config'):
+                return {'chain_id': CHAIN}
+            return {'id': CLAIM, 'status': 'confirmed', 'address': RECIPIENT,
+                    'tx_hash': '0x' + '1' * 64, 'amount_wei': str(AMOUNT)}
+        with patch.object(e2e, 'rpc', side_effect=rpc_fixture), \
+             patch.object(e2e, 'get_json', side_effect=public_stub):
+            with self.assertRaisesRegex(e2e.AcceptanceError, 'public tx hash mismatch'):
+                e2e.run(self.opts)
+
+    def test_public_history_6488_28_requires_url_and_exact_payment(self):
+        base = ['--database', self.db, '--claim-id', CLAIM, '--expected-tx-hash', HASH,
+                '--expected-recipient', RECIPIENT, '--expected-sender', SENDER,
+                '--expected-block', str(BLOCK), '--expected-chain-id', str(CHAIN),
+                '--expected-amount-wei', str(AMOUNT), '--expect-quarantines', '2',
+                '--rpc-url', 'https://primary.invalid']
+        with self.assertRaisesRegex(e2e.AcceptanceError, 'require-public-history requires'):
+            e2e.parse_args(base + ['--require-public-history'])
+        self.opts.base_url = 'https://public.invalid'
+        self.opts.require_public_api = True
+        self.opts.require_public_history = True
+        def public_stub(url, payload=None):
+            if url.endswith('/api/v1/config'):
+                return {'chain_id': CHAIN}
+            if '/api/v1/claim/' in url:
+                return {'id': CLAIM, 'status': 'confirmed', 'address': RECIPIENT,
+                        'tx_hash': HASH, 'amount_wei': str(AMOUNT)}
+            if '/history?' in url:
+                offset = int(url.split('offset=')[1])
+                if offset == 0:
+                    return {'address': RECIPIENT, 'claims': [{'id': CLAIM, 'status': 'confirmed',
+                            'address': RECIPIENT, 'tx_hash': HASH, 'amount_wei': str(AMOUNT)}],
+                            'pagination': {'limit': 50, 'offset': 0, 'count': 1, 'has_more': False}}
+            raise AssertionError('unexpected public path')
+        with patch.object(e2e, 'rpc', side_effect=rpc_fixture), \
+             patch.object(e2e, 'get_json', side_effect=public_stub):
+            report = e2e.run(self.opts)
+            self.assertEqual(report['public']['public_history'], 'confirmed')
+            self.assertEqual(report['public']['history_page_offset'], 0)
+        for field, corrupt, pattern in (
+                ('tx_hash', '0x' + '1' * 64, 'public history tx hash mismatch'),
+                ('status', 'sent', 'public history payment not confirmed'),
+                ('amount_wei', '5', 'public history amount mismatch'),
+                ('address', SENDER, 'public history claim address mismatch')):
+            def wrong(url, payload=None):
+                obj = public_stub(url, payload)
+                if '/history?' in url:
+                    obj['claims'][0][field] = corrupt
+                return obj
+            with self.subTest(field=field), patch.object(e2e, 'rpc', side_effect=rpc_fixture), \
+                 patch.object(e2e, 'get_json', side_effect=wrong):
+                with self.assertRaisesRegex(e2e.AcceptanceError, pattern):
+                    e2e.run(self.opts)
+        def missing(url, payload=None):
+            obj = public_stub(url, payload)
+            if '/history?' in url:
+                obj['claims'] = []
+                obj['pagination']['count'] = 0
+            return obj
+        with patch.object(e2e, 'rpc', side_effect=rpc_fixture), \
+             patch.object(e2e, 'get_json', side_effect=missing):
+            with self.assertRaisesRegex(e2e.AcceptanceError, 'not found in bounded'):
+                e2e.run(self.opts)
+
+    def test_public_history_6488_28_bound_pagination(self):
+        self.opts.base_url = 'https://public.invalid'
+        self.opts.require_public_history = True
+        visited = []
+        def public_stub(url, payload=None):
+            if url.endswith('/api/v1/config'): return {'chain_id': CHAIN}
+            if '/api/v1/claim/' in url:
+                return {'id': CLAIM, 'status': 'confirmed', 'address': RECIPIENT,
+                        'tx_hash': HASH, 'amount_wei': str(AMOUNT)}
+            offset = int(url.split('offset=')[1]); visited.append(offset)
+            claims = [{'id': 'claim_other_' + str(j)} for j in range(50)] if offset == 0 else [
+                {'id': CLAIM, 'status': 'confirmed', 'address': RECIPIENT,
+                'tx_hash': HASH, 'amount_wei': str(AMOUNT)}]
+            return {'address': RECIPIENT, 'claims': claims, 'pagination': {
+                'limit': 50, 'offset': offset, 'count': len(claims), 'has_more': offset == 0}}
+        with patch.object(e2e, 'rpc', side_effect=rpc_fixture), \
+             patch.object(e2e, 'get_json', side_effect=public_stub):
+            report = e2e.run(self.opts)
+        self.assertEqual(visited, [0, 50])
+        self.assertEqual(report['public']['history_page_offset'], 50)
+
+    def test_strict_operator_gates_refuse_missing_rpc_or_public_api(self):
+        base = ['--database', self.db, '--claim-id', CLAIM, '--expected-tx-hash', HASH,
+                '--expected-recipient', RECIPIENT, '--expected-sender', SENDER,
+                '--expected-block', str(BLOCK), '--expected-chain-id', str(CHAIN),
+                '--expected-amount-wei', str(AMOUNT), '--expect-quarantines', '2',
+                '--rpc-url', 'https://primary.invalid']
+        with patch.dict(os.environ, {'FAUCET_ACCEPTANCE_SECONDARY_RPC_URL': ''}):
+            with self.assertRaisesRegex(e2e.AcceptanceError, 'require-secondary-rpc requires'):
+                e2e.parse_args(base + ['--require-secondary-rpc'])
+        with self.assertRaisesRegex(e2e.AcceptanceError, 'require-public-api requires'):
+            e2e.parse_args(base + ['--require-public-api'])
+        validated = e2e.parse_args(base + ['--require-secondary-rpc', '--require-public-api',
+            '--secondary-rpc-url', 'https://independent.invalid',
+            '--base-url', 'https://public.invalid'])
+        self.assertTrue(validated.require_secondary_rpc and validated.require_public_api)
+
+    def test_cross_rpc_genesis_anchor_mismatch_missing_or_corruption_fail_closed(self):
+        self.opts.secondary_rpc_url = 'https://independent.invalid'
+        self.opts.require_secondary_rpc = True
+        for name, height, replacement, expected in (
+                ('genesis divergence', 0, '0x'+'c'*64, 'anchor hash mismatch'),
+                ('historical divergence', BLOCK - 12, '0x'+'c'*64, 'anchor hash mismatch'),
+                ('historical missing', BLOCK - 12, None, 'anchor block missing'),
+                ('wrong anchor height', BLOCK - 12, {'number': hex(BLOCK - 11)}, 'anchor height mismatch'),
+                ('malformed anchor hash', 0, {'hash': 'no-hash'}, 'anchor hash malformed'),
+                ('zero anchor hash', 0, {'hash': '0x'+'0'*64}, 'anchor hash is zero')):
+            with self.subTest(case=name):
+                def tamper(url, method, params):
+                    value = rpc_fixture(url, method, params)
+                    if url == self.opts.secondary_rpc_url and method == 'eth_getBlockByNumber' and int(params[0], 16) == height:
+                        if replacement is None:
+                            return None
+                        if isinstance(replacement, dict):
+                            return dict(value, **replacement)
+                        return dict(value, hash=replacement)
+                    return value
+                with patch.object(e2e, 'rpc', side_effect=tamper):
+                    with self.assertRaisesRegex(e2e.AcceptanceError, expected):
+                        e2e.run(self.opts)
+
+    def test_dual_rpc_is_read_only_over_real_http(self):
+        endpoints = []
+        method_calls = []
+        for index in range(2):
+            class Handler(BaseHTTPRequestHandler):
+                def do_POST(self):
+                    req = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                    method_calls.append(req['method'])
+                    if req['method'] not in ('eth_chainId', 'eth_getTransactionByHash',
+                        'eth_getTransactionReceipt', 'eth_getBlockByNumber', 'eth_blockNumber'):
+                        self.send_error(403)
+                        return
+                    data = json.dumps({'jsonrpc': '2.0', 'id': req['id'],
+                         'result': rpc_fixture('', req['method'], req['params'])}).encode()
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                def do_GET(self):
+                    self.send_error(405)
+                def log_message(self, fmt, *args):
+                    pass
+            server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            endpoints.append((server, worker))
+        try:
+            self.opts.rpc_url = f'http://127.0.0.1:{endpoints[0][0].server_port}'
+            self.opts.secondary_rpc_url = f'http://127.0.0.1:{endpoints[1][0].server_port}'
+            self.opts.require_secondary_rpc = True
+            with open(self.db, 'rb') as f:
+                before = f.read()
+            report = e2e.run(self.opts)
+            self.assertEqual(report['status'], 'PASS')
+            self.assertEqual(report['cross_rpc_anchors']['comparison'],
+                             'two-endpoint-genesis-and-historical-anchor')
+            self.assertEqual(len(method_calls), 16)
+            with open(self.db, 'rb') as f:
+                self.assertEqual(before, f.read())
+        finally:
+            for server, worker in endpoints:
+                server.shutdown()
+                server.server_close()
+                worker.join(timeout=3)
 
     def test_secondary_rpc_duplicate_endpoint_is_refused(self):
         argv = ['--database', self.db, '--claim-id', CLAIM, '--expected-tx-hash', HASH,

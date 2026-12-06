@@ -18,7 +18,7 @@ import (
 // after reading the claim could combine pre-confirmation and post-confirmation
 // states from different snapshots.
 type publicPaymentClaimScan6488_24 struct {
-	row        *sql.Row
+	row        claimScanner
 	hash       sql.NullString
 	hashType   string
 	status     sql.NullString
@@ -64,6 +64,13 @@ func (s *Store) GetClaimWithPublicPayment(ctx context.Context, id string) (domai
 	if err := ctx.Err(); err != nil {
 		return domain.Claim{}, err
 	}
+	return observed.verifiedClaim6488_27(claim)
+}
+
+// The identical payment gate serves public single-claim and address-history
+// readers. Never silently omit a corrupt payout from a public history page.
+func (observed *publicPaymentClaimScan6488_24) verifiedClaim6488_27(claim domain.Claim) (domain.Claim, error) {
+	id := claim.ID
 	if claim.Status != domain.ClaimStatusSent && claim.Status != domain.ClaimStatusConfirmed {
 		// Queued, sending, failed and quarantined claims must never gain an
 		// apparent payout identity from a stale or unrelated transaction.

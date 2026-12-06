@@ -1,0 +1,26 @@
+# VALIDACIONES - Corte6488.25-6488.29 (2026-12-06)
+
+Base reconstruida: full .24 + overlay cumulative delta .25. Desarrollo local .26-.29, no VPS.
+
+$ GOPROXY=off GOSUMDB=off GOMODCACHE=/mnt/data/work648825/modcache bash scripts/check-impl26-px52-px54-6488.29.sh
+- scripts/impl26/test-public-claim-polling-6488.26.cjs PASS
+- cinco pruebas históricas de UI/Wallet/Resume PASS
+- scripts/test-verify-scavium-faucet-confirmed-e2e.py -q: Ran 24 tests OK, repetición Ran 24 OK
+- wrapper public history sin RPC gate: exit 2 esperado, PASS
+- Go SQLite público/test .24+.27 -count=2 PASS
+- Go HTTPAPI público/test .24+.27 -count=2 PASS
+- Go chain watcher/read fallback -count=2 PASS
+- EXIT 0; PASS: offline focal PX5.2 / PX5.4
+
+$ go test -count=2 -timeout=90s -run 'TestPersistentReadServiceAddressHistoryReturnsBoundedPage|TestAddressHistoryReturnsPaginatedClaims|TestAddressHistoryRejectsInvalidAddressAndPagination' ./cmd/scavium-faucet/internal/faucet ./cmd/scavium-faucet/internal/httpapi
+- PASS ambos paquetes
+$ go vet ./cmd/scavium-faucet/internal/store/sqlite ./cmd/scavium-faucet/internal/faucet ./cmd/scavium-faucet/internal/httpapi ./cmd/scavium-faucet/internal/chain
+- PASS
+$ go build -o /mnt/data/work648826/qa/scavium-faucet ./cmd/scavium-faucet
+- PASS
+$ bash -n scripts/check-impl26-px52-px54-6488.29.sh scripts/accept-impl26-px52-public-history-6488.28.sh
+- PASS
+
+Fixes internos antes del PASS final: fixture SQLite duplicaba hash UNIQUE; se corrigieron hashes; fixture watcher usaba receipt sin logs; se agregó campo logs vacío. No errores ocultos del resultado final.
+
+NO ejecutado: suites generales, race, aceptación VPS nueva, failover real ni doble RPC físicamente independiente. NO se enviaron fondos.

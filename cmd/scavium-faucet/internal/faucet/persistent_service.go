@@ -42,6 +42,12 @@ type addressHistoryStore interface {
 	ListClaimsByAddressPage(ctx context.Context, address common.Address, limit, offset int) ([]domain.Claim, error)
 }
 
+// A public-only history capability avoids changing internal worker/recovery
+// reads, while exposing the same verified payout evidence as GET /claim/:id.
+type publicPaymentAddressHistoryStore6488_27 interface {
+	ListClaimsByAddressPageWithPublicPayments(context.Context, common.Address, int, int) ([]domain.Claim, error)
+}
+
 type budgetedClaimStore interface {
 	CreateClaimWithIdempotencyAndDailyBudget(ctx context.Context, claim domain.Claim, idempotencyKey string, dayStart, dayEnd time.Time, budgetWei *big.Int, statuses []domain.ClaimStatus) (domain.Claim, *big.Int, bool, error)
 }
@@ -559,7 +565,9 @@ func (s *PersistentReadService) AddressHistory(ctx context.Context, address comm
 			Pagination: Pagination{Limit: limit, Offset: offset, Count: 0, HasMore: false},
 		}, nil
 	}
-	if store, ok := s.claims.(addressHistoryStore); ok {
+	if store, ok := s.claims.(publicPaymentAddressHistoryStore6488_27); ok {
+		claims, err = store.ListClaimsByAddressPageWithPublicPayments(ctx, address, fetchLimit, offset)
+	} else if store, ok := s.claims.(addressHistoryStore); ok {
 		claims, err = store.ListClaimsByAddressPage(ctx, address, fetchLimit, offset)
 	} else {
 		claims, err = s.claims.ListClaimsByAddress(ctx, address, offset+fetchLimit)

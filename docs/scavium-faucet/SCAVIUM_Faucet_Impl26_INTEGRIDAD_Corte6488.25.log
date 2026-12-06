@@ -1,0 +1,9 @@
+Impl26 PhaseX Corte6488.25 - expected integrity summary (2026-12-06)
+Base: operator-supplied `scavium-netgen-phaseX.impl26.iter6429-6488.24.implementado.zip`.
+Static audit: original byte prefix retained verbatim (append-only).
+Change scope: only verification Python scripts, new offline tests/wrapper, docs.
+No production Go, env/nginx, migrations, go.mod/go.sum or chain changes.
+Verification: python 22 x2 PASS; Go chain 4 tests x2 PASS; Go app 1 test x2 PASS.
+Operator acceptance .24 imported as reported, not re-executed locally.
+General/race tests deferred; new dual-RPC live acceptance pending.
+Archive: delta ONLY, apply after full .24 base, not standalone repository.

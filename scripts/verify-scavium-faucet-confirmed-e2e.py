@@ -173,6 +173,40 @@ def rpc_checks(opts, url=None):
             'confirmations': confirmations, 'rpc_consistency': 'two-canonical-block-reads'}
 
 
+
+def canonical_anchor(opts, url, height):
+    """Fetch only published canonical block identity; never a guessed header hash."""
+    block = rpc(url, 'eth_getBlockByNumber', [hex(height), False])
+    require(isinstance(block, dict), 'cross-RPC canonical anchor block missing')
+    require(hex_number(block.get('number'), 'cross-RPC anchor height') == height,
+            'cross-RPC canonical anchor height mismatch')
+    block_hash = block.get('hash')
+    require(isinstance(block_hash, str) and HEX_HASH.fullmatch(block_hash),
+            'cross-RPC canonical anchor hash malformed')
+    require(block_hash.lower() != '0x' + '0' * 64, 'cross-RPC canonical anchor hash is zero')
+    return block_hash.lower()
+
+
+def compare_rpc_anchors(opts):
+    """Compare genesis and a mature historical block on both RPCs.
+
+    This is consistency evidence, NOT proof the endpoints are independent,
+    validator-finality evidence or a safe authorization to broadcast.
+    """
+    require(bool(opts.secondary_rpc_url), 'secondary RPC is required for anchors')
+    mature_height = max(0, opts.expected_block - opts.min_confirmations)
+    heights = (0,) if mature_height == 0 else (0, mature_height)
+    matched = {}
+    for height in heights:
+        primary = canonical_anchor(opts, opts.rpc_url, height)
+        secondary = canonical_anchor(opts, opts.secondary_rpc_url, height)
+        require(primary == secondary, 'cross-RPC canonical anchor hash mismatch')
+        matched[str(height)] = primary
+    return {'genesis_hash': matched['0'], 'anchor_height': mature_height,
+            'anchor_hash': matched[str(mature_height)],
+            'comparison': 'two-endpoint-genesis-and-historical-anchor'}
+
+
 def public_checks(opts):
     if not opts.base_url:
         return {'public_api': 'not_requested'}
@@ -187,6 +221,47 @@ def public_checks(opts):
     require(same_hash(claim.get('tx_hash'), opts.expected_tx_hash), 'public tx hash mismatch')
     require(claim.get('amount_wei') == str(opts.expected_amount_wei), 'public amount mismatch')
     return {'public_api': 'confirmed'}
+
+
+def public_history_checks(opts):
+    """Verify historical payment visibility on public address history pages.
+
+    This is an opt-in acceptance of the browser-facing API, not a way to
+    submit payments or infer on-chain finality. Search is bounded to 20 pages.
+    """
+    origin = opts.base_url.rstrip('/')
+    page_size = 50
+    for page_index in range(20):
+        offset = page_index * page_size
+        url = (origin + '/api/v1/address/' + opts.expected_recipient +
+               '/history?limit=' + str(page_size) + '&offset=' + str(offset))
+        data = get_json(url)
+        require(isinstance(data, dict) and same_address(data.get('address'), opts.expected_recipient),
+                'public address history recipient mismatch')
+        claims = data.get('claims')
+        pagination = data.get('pagination')
+        require(isinstance(claims, list) and isinstance(pagination, dict),
+                'public address history malformed')
+        require(pagination.get('limit') == page_size and pagination.get('offset') == offset and
+                pagination.get('count') == len(claims) and
+                isinstance(pagination.get('has_more'), bool) and len(claims) <= page_size,
+                'public address history pagination invalid')
+        for claim in claims:
+            require(isinstance(claim, dict), 'public history claim malformed')
+            if claim.get('id') != opts.claim_id:
+                continue
+            require(claim.get('status') == 'confirmed', 'public history payment not confirmed')
+            require(same_address(claim.get('address'), opts.expected_recipient),
+                    'public history claim address mismatch')
+            require(claim.get('amount_wei') == str(opts.expected_amount_wei),
+                    'public history amount mismatch')
+            require(same_hash(claim.get('tx_hash'), opts.expected_tx_hash),
+                    'public history tx hash mismatch')
+            return {'public_history': 'confirmed', 'history_page_offset': offset}
+        if not pagination['has_more']:
+            break
+        require(len(claims) == page_size, 'public history has_more with short page')
+    raise AcceptanceError('confirmed claim not found in bounded public address history')
 
 
 def parse_args(args):
@@ -204,6 +279,12 @@ def parse_args(args):
                     help='repeat to bind the exact pre-existing operator quarantine recipients')
     ap.add_argument('--min-confirmations', type=int, default=12)
     ap.add_argument('--base-url', default='')
+    ap.add_argument('--require-public-history', action='store_true',
+                    help='require confirmed transaction hash in public address history pages')
+    ap.add_argument('--require-public-api', action='store_true',
+                    help='fail closed if no public HTTPS claim API was supplied')
+    ap.add_argument('--require-secondary-rpc', action='store_true',
+                    help='fail closed unless a second, distinct RPC endpoint is supplied')
     ap.add_argument('--rpc-url', default='', help='prefer FAUCET_ACCEPTANCE_RPC_URL env to avoid shell history/ps')
     ap.add_argument('--secondary-rpc-url', default='',
                     help='prefer FAUCET_ACCEPTANCE_SECONDARY_RPC_URL env to avoid shell history/ps')
@@ -232,6 +313,12 @@ def parse_args(args):
             'expected quarantine identities must match the quarantine count')
     o.expected_quarantine = exact_quarantines
     require(bool(o.rpc_url), 'FAUCET_ACCEPTANCE_RPC_URL is required')
+    require(not o.require_public_api or bool(o.base_url),
+            '--require-public-api requires --base-url')
+    require(not o.require_public_history or bool(o.base_url),
+            '--require-public-history requires --base-url')
+    require(not o.require_secondary_rpc or bool(o.secondary_rpc_url),
+            '--require-secondary-rpc requires FAUCET_ACCEPTANCE_SECONDARY_RPC_URL')
     for url, label in [(o.rpc_url, 'RPC'), (o.secondary_rpc_url, 'RPC'), (o.base_url, 'public')]:
         if not url:
             continue
@@ -257,15 +344,20 @@ def run(opts):
     sqlite_report = sqlite_checks(opts)
     rpc_report = rpc_checks(opts)
     secondary_report = None
+    anchor_report = 'not_requested'
     if opts.secondary_rpc_url:
         secondary_report = rpc_checks(opts, opts.secondary_rpc_url)
         require(same_hash(secondary_report['block_hash'], rpc_report['block_hash']),
-                'independent RPC canonical block hash mismatch')
+                'secondary RPC canonical payment block hash mismatch')
+        anchor_report = compare_rpc_anchors(opts)
     public_report = public_checks(opts)
+    if opts.require_public_history:
+        public_report.update(public_history_checks(opts))
     return {'status': 'PASS', 'scope': 'existing-native-payment-read-only',
             'claim_id': opts.claim_id, 'tx_hash': opts.expected_tx_hash,
             'sqlite': sqlite_report, 'rpc': rpc_report,
-            'secondary_rpc': secondary_report or 'not_configured', 'public': public_report,
+            'secondary_rpc': secondary_report or 'not_configured', 'cross_rpc_anchors': anchor_report,
+            'public': public_report,
             'limitations': ['RPC provider agreement is not validator finality or guaranteed independence',
                             'no replay/restart/failover/reorg behavior exercised',
                             'no new claim or transfer was submitted']}

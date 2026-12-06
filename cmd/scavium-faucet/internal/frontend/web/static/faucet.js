@@ -3,6 +3,8 @@
     explorerTxURL: "",
     pollTimer: null,
     currentClaimID: "",
+    pollGeneration: 0,
+    pollInFlight: false,
     statusStopSet: { confirmed: true, failed: true, rejected: true },
     captchaProvider: "disabled",
     captchaSiteKey: "",
@@ -711,12 +713,31 @@
     setStatus(el("msg"), message + " (" + code + ")", "error");
   }
 
-  async function pollClaim(claimID) {
+  // Iter6488.26: only the current claim may update UI or stop polling.
+  // Assign the timer before issuing the first GET: an immediate terminal
+  // response must be able to cancel it, including in fast local deployments.
+  function stopPolling(generation) {
+    if (generation !== state.pollGeneration) return;
+    if (state.pollTimer !== null) clearInterval(state.pollTimer);
+    state.pollTimer = null;
+    state.currentClaimID = "";
+    state.pollInFlight = false;
+    state.pollGeneration++;
+  }
+
+  async function pollClaim(claimID, generation) {
+    if (!claimID || state.currentClaimID !== claimID || generation !== state.pollGeneration ||
+        state.pollInFlight) return;
+    state.pollInFlight = true;
     try {
       var response = await fetch("/api/v1/claim/" + encodeURIComponent(claimID), { headers: { Accept: "application/json" } });
       var data = await readJSON(response);
+      if (state.currentClaimID !== claimID || generation !== state.pollGeneration) return;
       if (!response.ok) {
-        if (response.status === 404) clearLastClaim6408();
+        if (response.status === 404) {
+          clearLastClaim6408();
+          stopPolling(generation);
+        }
         return;
       }
 
@@ -727,25 +748,25 @@
 
       if (state.statusStopSet[s]) {
         clearLastClaim6408();
-        if (state.pollTimer) {
-          clearInterval(state.pollTimer);
-          state.pollTimer = null;
-        }
+        stopPolling(generation);
       }
     } catch (_) {
-      // Keep polling on transient errors.
+      // Keep polling on transient errors, never on a stale claim session.
+    } finally {
+      if (generation === state.pollGeneration && state.currentClaimID === claimID) {
+        state.pollInFlight = false;
+      }
     }
   }
 
   function startPolling(claimID) {
-    if (state.pollTimer) {
-      clearInterval(state.pollTimer);
-    }
+    stopPolling(state.pollGeneration);
     state.currentClaimID = claimID;
-    pollClaim(claimID);
+    var generation = state.pollGeneration;
     state.pollTimer = setInterval(function () {
-      pollClaim(claimID);
+      pollClaim(claimID, generation);
     }, 3000);
+    pollClaim(claimID, generation);
   }
 
   function walletChanged(address) {
@@ -1159,7 +1180,7 @@
         renderTokenFallback("Token catalog refresh failed. Default faucet token will be requested.");
       });
       if (state.currentClaimID) {
-        pollClaim(state.currentClaimID);
+        pollClaim(state.currentClaimID, state.pollGeneration);
       }
     });
     el("btn-address-status").addEventListener("click", function () {

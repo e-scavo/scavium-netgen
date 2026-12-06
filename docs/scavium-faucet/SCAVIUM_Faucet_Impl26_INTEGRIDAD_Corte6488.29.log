@@ -1,0 +1,12 @@
+Corte: 6488.25-6488.29 / applied base 6488.24
+Historic .25 entries retained: 14
+Delta file entries (including manifest/integrity): 33
+Audit: append-only; .25 audit is exact prefix of new archive audit
+Previous .25 scripts/docs: exact bytes preserved except two verifier/test extended in .28 and audit append
+QA focal JS: six scripts PASS
+QA focal Python: 24 tests x2 PASS
+QA focal Go: SQLite/HTTP/chain -count=2 PASS
+QA scoped go vet + Go build Faucet: PASS
+TESTNET .25-.29 acceptance: NOT RUN; production VPS remains .24 according to last operator evidence
+Security: no payments, no VPS changes, no manual SQLite writes, suites/race deferred
+SHA256 manifest: all entries except manifest itself and integrity log

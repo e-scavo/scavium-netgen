@@ -1,0 +1,31 @@
+Impl26 PhaseX Corte6488.25 - validation evidence (2026-12-06)
+
+BASE: operator supplied full ZIP 6429-6488.24, confirmed applied in DEV/VPS.
+EXTERNAL ACCEPTANCE (OPERATOR): .24 migration Phase30 PASS with verified backup,
+smokes 6/6 PASS, PID 621258 NRestarts=0; SQLite 11 confirmed/10 failed/2 paused,
+2 quarantines; public claim confirmed with exact payment hash; verifier read-only
+SQLite+RPC+HTTPS API PASS, receipt status 1, block 8980223, head 9011168,
+30946 confirmations, zero unresolved signed. Secondary RPC not configured.
+
+LOCAL CYCLE 1:
+  python3 scripts/test-verify-scavium-faucet-confirmed-e2e.py -v
+  PASS 20 tests (first implementation of cross-RPC anchors and strict flags).
+LOCAL CYCLE 2:
+  bash scripts/check-impl26-px61-readonly-6488.25.sh
+  PASS 22 tests x2 / 44 total cases, python py_compile PASS, wrapper fail
+  for missing primary/secondary PASS, bash -n PASS.
+  Coverage: actual two localhost JSON-RPC servers; allowed methods only;
+  genesis/anchor divergence, malformed/zero hash, wrong anchor height,
+  primary offline, public API mismatch, SQLite read-only unchanged.
+LOCAL CYCLE 3:
+  GOPROXY=off go test -run TestRPCStartupHTTPFailover6383 chain
+  Initial attempt NOT RUN: dependencies missing from module cache.
+  Offline cache loaded from operator-supplied dependency ZIP, then:
+  chain: 4 focal tests -count=2 PASS (startup failover, watcher read
+  transport/no broadcast, divergence, cancel/exhaustion).
+  app: 1 focal test -count=2 PASS (worker audit failover wiring).
+  Python --mode compatibility: old single-RPC mode unchanged.
+
+NO general/race Go suite, no live independent secondary RPC test, no live
+failover/reorg/QBFT finality, no new claim, payment, DB mutation, VPS edit,
+restart, RPC broadcast, or Go production code modification in this delta.
