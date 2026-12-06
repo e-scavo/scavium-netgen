@@ -1,0 +1,10 @@
+6488.24 — QA focal local, base operador aplicada .23.1
+- ZIP base: unzip -tq PASS; 6,610 archivos en árbol recibido.
+- Ciclo 1: GetClaimWithPublicPayment + real httpapi handler, sent, confirmed, queued, malformed hash: PASS.
+- Ciclo 2: pruebas SQLite incluyendo duplicados, blob, status, missing, canceled, reopen: PASS.
+- Runner PX5.2 `bash scripts/check-impl26-px52-public-payment-6488.24.sh`: PASS, cada suite seleccionada -count=2.
+- Compatibilidad histórica GetClaim e in-memory/persistent: PASS.
+- `go vet` app/httpapi/faucet/sqlite: PASS.
+- `go build -o /mnt/data/phase6488_24/scavium-faucet-6488.24 ./cmd/scavium-faucet`: PASS.
+- No corrida integral ./..., no race general, no transmisión RPC, no escritura a VPS.
+- Próxima aceptación: usuario aplica DEV, build y Phase30; prueba E2E pública solo lectura contra pago existente.

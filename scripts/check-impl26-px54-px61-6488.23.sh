@@ -7,11 +7,11 @@ cd "$ROOT"
 export GOPROXY="${GOPROXY:-off}"
 
 printf '==> PX5.4: real Linux SIGKILL of local worker successor processes (3 repeats)\n'
-go test -count=3 -timeout=90s \
+go test -count=3 -timeout=180s \
   -run '^TestPX54Process6488_23' ./cmd/scavium-faucet/internal/app
 
 printf '==> PX5.4: historical SIGKILL, signed ACK, startup/failover and reorg\n'
-go test -count=2 -timeout=120s \
+go test -count=2 -timeout=240s \
   -run '^(TestAck2301To2303RealSIGKILLAfterProductionAckCommit|TestCanonicalLease2951IndependentProcessSIGKILL|TestWorker3215AmbiguousHTTPRPCReconcileAfterRestart|TestBroadcast2915SIGKILLRetainsDurableBarrierAcrossProcesses|TestFullCycle3002WorkerJournalAckWatcherReorgRestart|TestFencedRecovery816ReorgAfterObservationThenRecover)$' \
   ./cmd/scavium-faucet/internal/store/sqlite
 

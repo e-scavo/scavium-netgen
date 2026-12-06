@@ -1098,6 +1098,12 @@ func idempotentClaimMatchesClaim(existing, requested domain.Claim) bool {
 	return existing.AmountWei.Cmp(requested.AmountWei) == 0
 }
 
+// publicPaymentClaimReader6488_24 is an optional read-only capability. Do not
+// change the internal claim lookup contract used by worker and recovery.
+type publicPaymentClaimReader6488_24 interface {
+	GetClaimWithPublicPayment(context.Context, string) (domain.Claim, error)
+}
+
 func (s *PersistentReadService) GetClaim(ctx context.Context, id string) (ClaimResponse, bool, error) {
 	// Iter1527: avoid a canceled lookup and suppress stale success from adapters.
 	if err := ctx.Err(); err != nil {
@@ -1111,7 +1117,11 @@ func (s *PersistentReadService) GetClaim(ctx context.Context, id string) (ClaimR
 		}
 		return ClaimResponse{}, false, nil
 	}
-	claim, err := s.claims.GetClaim(ctx, id)
+	lookup := s.claims.GetClaim
+	if paymentReader, ok := s.claims.(publicPaymentClaimReader6488_24); ok {
+		lookup = paymentReader.GetClaimWithPublicPayment
+	}
+	claim, err := lookup(ctx, id)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			// Iter1530: a canceled lookup is not a successful absence.
