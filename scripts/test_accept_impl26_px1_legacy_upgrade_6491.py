@@ -1,6 +1,7 @@
 """Offline PX1 acceptance wrapper tests; fake maintenance CLI performs no SQL."""
 import importlib.util
 import json
+import sqlite3
 from pathlib import Path
 import tempfile
 import unittest
@@ -18,7 +19,14 @@ class PX1CopyAcceptance(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.db = self.root / 'offline-old.sqlite'
-        self.db.write_bytes(b'old database content')
+        con = sqlite3.connect(self.db)
+        try:
+            con.execute('CREATE TABLE legacy_marker (id INTEGER PRIMARY KEY, label TEXT)')
+            con.execute("INSERT INTO legacy_marker VALUES (1, 'old database content')")
+            con.commit()
+        finally:
+            con.close()
+        self.original = self.db.read_bytes()
         self.binary = self.root / 'rehearsal'
         self.binary.write_text('#!/bin/sh\nexit 0\n')
         self.binary.chmod(0o700)
@@ -38,7 +46,7 @@ class PX1CopyAcceptance(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertIn('--inspect-only', calls[0])
         self.assertFalse(self.output.exists())
-        self.assertEqual(self.db.read_bytes(), b'old database content')
+        self.assertEqual(self.db.read_bytes(), self.original)
 
     def test_execute_verifies_restore_and_source_unchanged(self):
         calls = []
@@ -59,7 +67,7 @@ class PX1CopyAcceptance(unittest.TestCase):
         self.assertTrue(report['source_unchanged'])
         self.assertEqual(len(calls), 3)
         self.assertIn('--verify-bundle', calls[2])
-        self.assertEqual(self.db.read_bytes(), b'old database content')
+        self.assertEqual(self.db.read_bytes(), self.original)
 
     def test_bad_prefix_and_corrupt_restore_fail(self):
         with patch.object(px1, 'call', return_value=json.dumps({'status':'passed', 'before_migrations':67})):
@@ -88,6 +96,29 @@ class PX1CopyAcceptance(unittest.TestCase):
         self.binary.unlink()
         with patch.object(px1, 'call', side_effect=AssertionError('unexpected command')):
             with self.assertRaisesRegex(px1.Failure, 'compiled'):
+                px1.accept(self.argv)
+
+    def test_rejects_wal_and_shm_sidecars_without_invoking_migrator(self):
+        for suffix in ('-wal', '-shm'):
+            sidecar = self.db.with_name(self.db.name + suffix)
+            sidecar.write_bytes(b'partial')
+            with patch.object(px1, 'call', side_effect=AssertionError('no migration allowed')):
+                with self.assertRaisesRegex(px1.Failure, 'WAL/SHM'):
+                    px1.accept(self.argv)
+            sidecar.unlink()
+
+    def test_rejects_corrupt_or_non_sqlite_copy_without_invoking_migrator(self):
+        self.db.write_bytes(b'not a SQLite database')
+        with patch.object(px1, 'call', side_effect=AssertionError('no migration allowed')):
+            with self.assertRaisesRegex(px1.Failure, 'valid consistent SQLite'):
+                px1.accept(self.argv)
+
+    def test_rejects_sidecar_created_during_rehearsal(self):
+        def cli(binary, *args):
+            self.db.with_name(self.db.name + '-wal').write_bytes(b'late WAL')
+            return json.dumps({'status': 'passed', 'before_migrations': 68})
+        with patch.object(px1, 'call', side_effect=cli):
+            with self.assertRaisesRegex(px1.Failure, 'WAL/SHM'):
                 px1.accept(self.argv)
 
     def test_source_modification_detected(self):
