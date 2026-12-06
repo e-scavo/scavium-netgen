@@ -111,6 +111,21 @@ exit 0
 ''')
             executable(bin_path / 'curl', '''
 case "$*" in
+  *"/static/faucet.js"*)
+    if [ "$SCENARIO" = public_web_unavailable ]; then exit 22; fi
+    last=""
+    output=""
+    for arg in "$@"; do
+      if [ "$last" = '-o' ]; then output="$arg"; break; fi
+      last="$arg"
+    done
+    [ -n "$output" ] || exit 77
+    if [ "$SCENARIO" = public_web_mismatch ]; then
+      printf 'STALE-PUBLIC-JS\n' > "$output"
+    else
+      printf 'FAKE-PUBLIC-WEB\n' > "$output"
+    fi
+    exit 0 ;;
   *"127.0.0.1:18080/health"*)
     if [ "$SCENARIO" = slow_start ]; then
       n=0
@@ -175,6 +190,8 @@ source.backup(dest); dest.close(); source.close()
                 'LEGACY_BINARY_PATH': str(old),
                 'REMOTE_STAGED_BINARY': str(new),
                 'EXPECTED_BINARY_SHA256': hashlib.sha256(new.read_bytes()).hexdigest() if scenario != 'staged_sha_mismatch' else '0' * 64,
+                'SMOKE_WEB_ASSET_CHECK': 'yes' if scenario.startswith('public_web_') else 'no',
+                'EXPECTED_WEB_JS_SHA256': hashlib.sha256(b'FAKE-PUBLIC-WEB\n').hexdigest() if scenario.startswith('public_web_') else '',
                 'REMOTE_DB_PATH': str(db),
                 'REMOTE_ENV_FILE': str(env_file),
                 'REMOTE_BACKUP_DIR': str(backups),
@@ -230,7 +247,7 @@ source.backup(dest); dest.close(); source.close()
             with closing(sqlite3.connect(check_dir / 'db' / 'scavium-faucet.db')) as saved, closing(sqlite3.connect(db)) as live:
                 self.assertEqual(saved.execute('SELECT label FROM evidence').fetchone()[0], 'keep')
                 self.assertEqual(live.execute('SELECT label FROM evidence').fetchall(), saved.execute('SELECT label FROM evidence').fetchall())
-            if scenario in ('success', 'slow_start', 'success_initially_inactive', 'historical_payment_success', 'authenticated_admin_success'):
+            if scenario in ('success', 'slow_start', 'success_initially_inactive', 'historical_payment_success', 'authenticated_admin_success', 'public_web_success'):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn('NEW-VERSION', old.read_text())
                 self.assertIn('[migrate] migration completed', result.stdout)
@@ -248,6 +265,15 @@ source.backup(dest); dest.close(); source.close()
                     self.assertEqual(nginx_file.read_text(), 'old-nginx-config\n')
                     self.assertEqual(env_file.read_bytes(), initial_env)
                 self.assertIn('SQLite has NOT been rolled back automatically', result.stderr)
+
+    def test_public_web_js_matches_compiled_source_6518(self):
+        self.run_case('public_web_success')
+
+    def test_stale_public_web_js_rolls_back_6518(self):
+        self.run_case('public_web_mismatch')
+
+    def test_unavailable_public_web_js_rolls_back_6518(self):
+        self.run_case('public_web_unavailable')
 
     def test_staged_binary_mismatch_refused_before_backup_or_activation_6511(self):
         self.run_case('staged_sha_mismatch')
@@ -271,6 +297,24 @@ source.backup(dest); dest.close(); source.close()
         # Fake endpoints need no authorization, but this proves the migration
         # does run the authenticated branches only with an operator token.
         self.run_case('authenticated_admin_success')
+
+    def test_plan_pins_public_web_js_sha_without_remote_writes_6518(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            binary = root / 'scavium-faucet'
+            asset = root / 'faucet.js'
+            executable(binary, 'echo SAMPLE')
+            asset.write_text('FAKE-WEB-ASSET-V6518\n')
+            expected = hashlib.sha256(asset.read_bytes()).hexdigest()
+            env = dict(os.environ, DEPLOY_HOST='example.invalid', DEPLOY_USER='tester',
+                       APP_PATH='/opt/scavium-faucet', LOCAL_BINARY=str(binary),
+                       LOCAL_WEB_JS=str(asset), CONFIG_CANDIDATES='no')
+            result = subprocess.run(['bash', str(SCRIPT), '--plan'], env=env,
+                                    text=True, capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('Public web JS gate:   yes', result.stdout)
+            self.assertIn('Public web JS SHA:    ' + expected, result.stdout)
+            self.assertIn('Plan only. No remote changes were made.', result.stdout)
 
     def test_incomplete_historical_expectations_denied_before_remote_writes_6513(self):
         with tempfile.TemporaryDirectory() as name:

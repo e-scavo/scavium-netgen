@@ -537,23 +537,28 @@
   }
 
   async function loadTokens() {
-    // Iter6509: public token reads can overlap after refresh. A slower,
-    // older catalog (or error) cannot replace a newer accepted result.
+    // Iter6516: a stale rejected FETCH or invalid JSON also belongs to its
+    // original generation. Handle failures inside this scope: a caller's
+    // unconditional catch must not erase a newer, healthy token catalog.
     var generation = ++state.tokenCatalogGeneration;
     var row = el("token-row");
     var select = el("token-id");
-    if (select) {
-      select.disabled = true;
-    }
+    if (select) select.disabled = true;
     setHidden(row, false);
     updateTokenStatus("Loading token catalog...", "info");
-    var response = await fetch("/api/v1/tokens", { headers: { Accept: "application/json" } });
-    var data = await readJSON(response);
-    if (generation !== state.tokenCatalogGeneration) return;
-    if (!response.ok || !data || !Array.isArray(data.tokens)) {
-      throw new Error("token catalog unavailable");
+    try {
+      var response = await fetch("/api/v1/tokens", { headers: { Accept: "application/json" } });
+      var data = await readJSON(response);
+      if (generation !== state.tokenCatalogGeneration) return;
+      if (!response.ok || !data || !Array.isArray(data.tokens)) {
+        throw new Error("token catalog unavailable");
+      }
+      renderTokens(data.tokens);
+    } catch (error) {
+      if (generation !== state.tokenCatalogGeneration) return;
+      renderTokenFallback("Token catalog unavailable. Default faucet token will be requested.");
+      throw error;
     }
-    renderTokens(data.tokens);
   }
 
   async function loadConfig() {
@@ -1348,7 +1353,12 @@
       // different recipient) is ambiguous: do NOT destroy the retry key.
       // A repeated POST with that same key is the only safe way to reconcile.
       var claimID = data && (data.id || data.claim_id);
+      // Iter6517: an accepted HTTP status alone does not establish a durable
+      // claim result. If the returned lifecycle status is missing or unknown,
+      // retain the original idempotency key for explicit reconciliation.
+      var acceptedStatus = data && typeof data.status === "string" ? data.status.toLowerCase() : "";
       if (!validLastClaimID6408(claimID) ||
+          ["received", "validated", "queued", "sending", "sent", "confirmed", "failed", "rejected", "paused"].indexOf(acceptedStatus) === -1 ||
           (data.address && String(data.address).toLowerCase() !== addr.toLowerCase())) {
         setStatus(el("msg"), "Claim response has no matching claim ID. The request may have been accepted. Retry unchanged details to reconcile safely.", "warn");
         return;
@@ -1364,8 +1374,7 @@
         return;
       }
       renderClaim(data);
-      var currentStatus = String(data.status || "queued").toLowerCase();
-      var stateText = formatClaimState(currentStatus);
+      var stateText = formatClaimState(acceptedStatus);
       setStatus(el("msg"), stateText[0], stateText[1]);
       startPolling(claimID);
     } catch (err) {
@@ -1518,7 +1527,7 @@
         setStatus(el("msg"), "Unable to refresh status.", "warn");
       });
       loadTokens().catch(function () {
-        renderTokenFallback("Token catalog refresh failed. Default faucet token will be requested.");
+        setStatus(el("msg"), "Token catalog refresh failed. Please retry.", "warn");
       });
       if (state.currentClaimID) {
         pollClaim(state.currentClaimID, state.pollGeneration);
@@ -1556,7 +1565,7 @@
     try {
       await loadTokens();
     } catch (_) {
-      renderTokenFallback("Token catalog unavailable. Default faucet token will be requested.");
+      setStatus(el("msg"), "Token catalog unavailable. Please retry.", "warn");
     }
     try {
       await loadPublicStatus();

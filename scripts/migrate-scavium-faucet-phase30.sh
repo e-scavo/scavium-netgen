@@ -37,6 +37,9 @@ Optional environment:
                               Set explicitly to http://127.0.0.1:18080 only when the service is known to listen there.
   SMOKE_ADMIN_CHECKS          yes/no. Default: yes; fails closed unless ADMIN token can be read from REMOTE_ENV_FILE.
   SMOKE_ANON_ADMIN_CHECK      yes/no. Default: yes. Reject anonymous admin exposure through the public origin.
+  SMOKE_WEB_ASSET_CHECK       yes/no. Default: yes. Verify the served JS matches DEV source after activation.
+  LOCAL_WEB_JS                Repo source embedded in the binary; used for public SHA256 smoke.
+                              Default: cmd/scavium-faucet/internal/frontend/web/static/faucet.js
   SMOKE_EXPECTED_CLAIM_ID     Optional paid historical claim to check after activation.
   SMOKE_EXPECTED_TX_HASH      Required with historical claim, canonical transaction hash.
   SMOKE_EXPECTED_RECIPIENT    Required with historical claim, EVM recipient address.
@@ -75,6 +78,7 @@ Safety:
   - The DB remains outside the release directory.
   - After restart, wait (bounded) for local /health before public smoke; do not infer failed startup from an immediate proxy 502.
   - Public smoke fails on anonymous GET access to admin/runtime and admin/wallet (must both be HTTP 401).
+  - By default, public /static/faucet.js must match the exact bytes embedded from DEV, or rollback.
   - With explicit historical claim expectations, public read-only claim + history evidence is mandatory and a mismatch triggers rollback.
   - If restart, readiness, is-active or post-activation smoke fails, the previous executable is restored and restart is retried.
   - No automatic SQLite rollback is attempted after activation. Investigate/recover from the verified backup manually if needed.
@@ -200,6 +204,9 @@ REMOTE_SUDO="${REMOTE_SUDO-sudo}"
 SMOKE_BASE_URL="${SMOKE_BASE_URL:-${LOCAL_BASE_URL:-https://${DEPLOY_HOST}}}"
 SMOKE_ADMIN_CHECKS="${SMOKE_ADMIN_CHECKS:-yes}"
 SMOKE_ANON_ADMIN_CHECK="${SMOKE_ANON_ADMIN_CHECK:-yes}"
+SMOKE_WEB_ASSET_CHECK="${SMOKE_WEB_ASSET_CHECK:-yes}"
+LOCAL_WEB_JS="${LOCAL_WEB_JS:-cmd/scavium-faucet/internal/frontend/web/static/faucet.js}"
+case "$SMOKE_WEB_ASSET_CHECK" in yes|no) ;; *) die "SMOKE_WEB_ASSET_CHECK must be yes or no" ;; esac
 case "$SMOKE_ANON_ADMIN_CHECK" in yes|no) ;; *) die "SMOKE_ANON_ADMIN_CHECK must be yes or no" ;; esac
 # 6513: no embedded credentials or untrusted acceptance target is chosen by
 # the migrator. All identity values must come from the operator independently.
@@ -246,6 +253,12 @@ require_cmd sha256sum
 # --plan prints this digest but does not touch the remote host.
 EXPECTED_BINARY_SHA256="$(sha256sum "$LOCAL_BINARY" | cut -d' ' -f1)"
 [[ "$EXPECTED_BINARY_SHA256" =~ ^[0-9a-f]{64}$ ]] || die "failed to compute canonical SHA256 of local binary"
+EXPECTED_WEB_JS_SHA256=""
+if [[ "$SMOKE_WEB_ASSET_CHECK" == "yes" ]]; then
+    require_file "$LOCAL_WEB_JS"
+    EXPECTED_WEB_JS_SHA256="$(sha256sum "$LOCAL_WEB_JS" | cut -d' ' -f1)"
+    [[ "$EXPECTED_WEB_JS_SHA256" =~ ^[0-9a-f]{64}$ ]] || die "failed to hash local web JS"
+fi
 if [[ "$CONFIG_CANDIDATES" == "yes" ]]; then
     require_file "$LOCAL_ENV_EXAMPLE"
     require_file "$LOCAL_NGINX_TEMPLATE"
@@ -285,6 +298,8 @@ Env file:             $REMOTE_ENV_FILE
 Backup bundle:        $REMOTE_BACKUP_BUNDLE
 Smoke base URL:       $SMOKE_BASE_URL
 Expected binary SHA:  $EXPECTED_BINARY_SHA256
+Public web JS gate:   $SMOKE_WEB_ASSET_CHECK
+Public web JS SHA:    ${EXPECTED_WEB_JS_SHA256:-<not requested>}
 Anonymous admin gate: $SMOKE_ANON_ADMIN_CHECK
 Historical payment gate: $SMOKE_HISTORICAL_PAYMENT
 Failure journal:      $FAILURE_JOURNAL_LINES lines
@@ -310,6 +325,8 @@ remote_binary="__REMOTE_BINARY__"
 legacy_binary="__LEGACY_BINARY_PATH__"
 staged_binary="__REMOTE_STAGED_BINARY__"
 expected_binary_sha256="__EXPECTED_BINARY_SHA256__"
+smoke_web_asset="__SMOKE_WEB_ASSET_CHECK__"
+expected_web_js_sha256="__EXPECTED_WEB_JS_SHA256__"
 db_path="__REMOTE_DB_PATH__"
 env_file="__REMOTE_ENV_FILE__"
 backup_dir="__REMOTE_BACKUP_DIR__"
@@ -865,6 +882,22 @@ if [[ "$smoke_anon_admin" == "yes" ]]; then
 else
     echo "[migrate] WARNING: anonymous public admin smoke explicitly disabled"
 fi
+# 6518: the public browser must actually receive the JavaScript source
+# compiled into DEV's binary. A stale proxy/cache or wrong static route
+# must not pass simply because backend /health and JSON APIs are healthy.
+if [[ "$smoke_web_asset" == "yes" ]]; then
+    public_web_tmp="$(mktemp "${remote_stage_dir}/public-web-js.XXXXXX")" || fail "cannot create web smoke temp file"
+    if ! curl -fsS --max-time "$smoke_timeout" -o "$public_web_tmp" "$base_url/static/faucet.js"; then
+        rm -f "$public_web_tmp"
+        fail "public faucet.js smoke unavailable; rollback required"
+    fi
+    public_web_sha256="$(sha256sum "$public_web_tmp" | cut -d' ' -f1)"
+    rm -f "$public_web_tmp"
+    [[ "$public_web_sha256" == "$expected_web_js_sha256" ]] || fail "public faucet.js SHA256 differs from DEV embedded asset; rollback required"
+    echo "[migrate] smoke: public faucet.js SHA256 matches DEV source"
+else
+    echo "[migrate] WARNING: public web JS smoke explicitly disabled (PX5.2 browser release remains unverified)"
+fi
 # 6513: the existing confirmed payment must be visible from BOTH public
 # read-only routes if explicit independent expectations were provided.
 # This check is not a substitute for SQLite/RPC or physical browser tests.
@@ -904,6 +937,8 @@ REMOTE
 )
 
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__EXPECTED_BINARY_SHA256__/$EXPECTED_BINARY_SHA256}
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_WEB_ASSET_CHECK__/$SMOKE_WEB_ASSET_CHECK}
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__EXPECTED_WEB_JS_SHA256__/$EXPECTED_WEB_JS_SHA256}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_ANON_ADMIN_CHECK__/$SMOKE_ANON_ADMIN_CHECK}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_HISTORICAL_PAYMENT__/$SMOKE_HISTORICAL_PAYMENT}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_EXPECTED_CLAIM_ID__/$SMOKE_EXPECTED_CLAIM_ID}

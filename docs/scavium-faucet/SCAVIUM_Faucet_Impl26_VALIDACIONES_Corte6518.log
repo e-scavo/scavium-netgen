@@ -1,0 +1,21 @@
+SCAVIUM Impl26 - corte 6516-6518 - QA focal local (2026-12-06)
+
+Base operativa DEV confirmada por el operador: 6515.1. Base TESTNET ultimo confirmado: 6488.24.
+Codigo productivo modificado: JS publico del navegador y Phase30 shell. Prueba Go de asset embebido agregada.
+
+Nueva suite `bash scripts/check-impl26-functional-6516-6518.sh`:
+  Ronda 1: ocho pruebas Node PASS; 37 pruebas Python release/migracion PASS (27.071s);
+           14 pruebas PX1/PX5.1 PASS; frontend Go asset PASS; bash -n / node --check PASS.
+  Ronda 2: ocho pruebas Node PASS; 37 pruebas Python release/migracion PASS (28.116s);
+           14 pruebas PX1/PX5.1 PASS; frontend Go asset PASS; bash -n / node --check PASS.
+  Resultado agrupado: PASS, codigo salida 0.
+
+Regresion anterior: `bash scripts/check-impl26-functional-6505-6509.sh` PASS x2;
+ incluye historicos Wallet/CAPTCHA/recaptcha/idempotencia, 23 Python cada ronda.
+Build focal Go: `GOPROXY=off GOSUMDB=off go build -o /mnt/data/impl6516_work/scavium-faucet-focal ./cmd/scavium-faucet` PASS.
+Go vet focal: `GOPROXY=off GOSUMDB=off go vet ./cmd/scavium-faucet/internal/frontend` PASS.
+Nuevos ensayos Phase30: 3 escenarios HTTP asset correcto / mismatched / unavailable PASS;
+ una prueba adicional --plan SHA JS PASS. Migrador remoto simulado ejecutado realmente con backup y rollback.
+
+NO ejecutado: suite integral go test ./..., race, navegador fisico, red externa real, VPS TESTNET, reclamacion/pago nuevo o SQLite productiva.
+Porcentajes: 82% historico / 18% pendiente; PX X.5 no recalculado.

@@ -1,0 +1,15 @@
+path	change	reason
+cmd/scavium-faucet/internal/frontend/web/static/faucet.js	modified	PX5.2 6516 catalog stale rejection; 6517 valid lifecycle on 2xx
+cmd/scavium-faucet/internal/frontend/web_asset_6518_test.go	new	PX5.2/PX5.1 Go embed asset parity test 6518
+docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ACEPTACION_OPERATIVA_Corte6518.md	new	Continuation / operator evidence and closure criteria 6518
+docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6518.md	new	Continuation / operator evidence and closure criteria 6518
+docs/scavium-faucet/SCAVIUM_Faucet_Impl26_MATRIZ_CIERRE_Corte6518.md	new	Continuation / operator evidence and closure criteria 6518
+docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6518.md	new	Continuation / operator evidence and closure criteria 6518
+docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6518.md	new	Continuation / operator evidence and closure criteria 6518
+docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6518.log	new	Continuation / operator evidence and closure criteria 6518
+docs/scavium-faucet/phasex-impl26-static-implementation-audit.md	modified	Append-only static audit 6516-6518
+scripts/check-impl26-functional-6516-6518.sh	new	New 2-pass focused runner 6516-6518
+scripts/impl26/test-claim-status-reconciliation-6517.cjs	new	Node reconciliation test for missing/unknown claim status 6517
+scripts/impl26/test-token-catalog-network-race-6516.cjs	new	Node regression for stale rejected token catalog 6516
+scripts/migrate-scavium-faucet-phase30.sh	modified	Phase30 6518 web asset SHA smoke and rollback
+scripts/test_scavium_faucet_migration_6488_4.py	modified	Phase30 generated remote script tests and plan SHA smoke 6518

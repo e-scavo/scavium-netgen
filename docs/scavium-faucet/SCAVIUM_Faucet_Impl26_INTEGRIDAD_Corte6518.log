@@ -1,0 +1,13 @@
+SCAVIUM Impl26 - corte 6516-6518 - integridad del ZIP diferencial
+Base DEV aplicada: 6515.1, ZIP operador completo.
+Base ZIP SHA256: 9d685cb1f88cbbf944c92670dd6c932478db1e0daea6a32beab11a40fd420976
+Base audit: 2683994 bytes, SHA256=7e18e38f3ba78beb55eb3b75a70e6851f32b773bbf87f4acc32980d67463cde1
+Static audit: historical prefix preserved byte-for-byte; only appended corte 6516-6518.
+Changed/new implementation files: 7.
+New continuity and operational docs: 6.
+Payload paths excluding manifest: 16.
+No executable binary, database, .env, private keys or production artifacts are included.
+No other existing paths are overwritten. Manifest covers payload except manifest itself.
+QA: new 6516-6518 runner PASS x2; 6505-6509 regression PASS x2; Go binary focal build PASS; go vet frontend PASS.
+Acceptance external: pending, no VPS/no payments/no new general milestone closures.
+Packaging criteria: ZIP CRC, SHA256 manifest, overlay file identity, unchanged old audit prefix and continuity trio PASS.
