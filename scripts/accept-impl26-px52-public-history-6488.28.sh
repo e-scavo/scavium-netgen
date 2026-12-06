@@ -18,6 +18,10 @@ args=()
 if [[ "${FAUCET_ACCEPTANCE_TRUSTED_HTTP_RPC:-}" == 'yes' ]]; then
   args+=(--allow-http-rpc)
 fi
+# Iter6499: optional validation of both public wallet eligibility routes.
+if [[ "${FAUCET_ACCEPTANCE_REQUIRE_ELIGIBILITY:-}" == 'yes' ]]; then
+  args+=(--require-public-eligibility-parity)
+fi
 exec python3 "$VERIFIER" \
   --database "$DATABASE" \
   --claim-id claim_e982cdf56e6c1377e70b66174e33d115 \

@@ -1,0 +1,67 @@
+# Implementación 26, Corte6500 - validaciones locales 2026-12-06
+Base operador aplicada: 6495, logs informados: build 16 ejecutables PASS, runner 6492-6495 PASS.
+Corte propio: 6496-6500 (offline, SIN live RPC, fondos, VPS, SQLite productiva).
+
+bash scripts/check-impl26-functional-6496-6500.sh
+- PASS dos pasadas:
+  - Node: 7 scripts por pasada (6496, 6497/98, 6492, 6493, 6494, 6488.26, 6393)
+  - Python: 5 orquestación 6499 + 4 dos RPC QBFT 6500 + 11 PX1/PX5.1 = 20 unittest por pasada
+  - Sintaxis node --check, bash -n, python3 -m py_compile: PASS
+  - Observación QBFT basada en dos ThreadingHTTPServer de pruebas, no en nodos reales
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go build -o <temporal> ./cmd/scavium-faucet
+- PASS tras extraer caché de dependencias del ZIP offline facilitado por operador.
+- Intento previo sin caché: no ejecutable, dependencias ausentes con GOPROXY=off. No contado como fallo funcional ni PASS.
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go vet ./cmd/scavium-faucet/internal/frontend/...
+- PASS
+
+No go test ./..., race, compilación de 16 ejecutables completa en este entorno,
+no navegador real ni red externa, no despliegue TESTNET ni nuevos reclamos.
+
+=== OUTPUT REAL DEL RUNNER FOCAL (SEGUNDA VALIDACION) ===
+==> focused pass 1: PX5.2 wallet proof, ambiguous claim and previous UX
+6496 wallet proof context: address/token/network edits abort before POST; stable proof submits PASS
+6497/6498 claim reconciliation: malformed 2xx, recipient mismatch, changed form, explicit resume PASS
+6492 address status/history isolation: stale, overlap, wallet/manual change, mismatch, errors PASS
+6493 secure idempotency: native UUID, CSPRNG fallback, fail-closed no POST PASS
+6494 singleflight claim: duplicate event suppressed, ambiguous retry key stable, next claim independent PASS
+6488.26 public claim polling: terminal, stale, overlap, 404, transport and tx explorer PASS
+public claim retry: ambiguous result same key, accepted new key, changed identity new key PASS
+==> focused pass 1: PX5.1/PX5.2 release gate (mocked network)
+----------------------------------------------------------------------
+Ran 5 tests in 0.043s
+
+OK
+==> focused pass 1: PX6.1 QBFT two-node synthetic RPC
+----------------------------------------------------------------------
+Ran 4 tests in 2.116s
+
+OK
+==> focused pass 1: existing PX5.1 public boundary and PX1 legacy contracts
+----------------------------------------------------------------------
+Ran 11 tests in 0.011s
+
+OK
+==> focused pass 2: PX5.2 wallet proof, ambiguous claim and previous UX
+6496 wallet proof context: address/token/network edits abort before POST; stable proof submits PASS
+6497/6498 claim reconciliation: malformed 2xx, recipient mismatch, changed form, explicit resume PASS
+6492 address status/history isolation: stale, overlap, wallet/manual change, mismatch, errors PASS
+6493 secure idempotency: native UUID, CSPRNG fallback, fail-closed no POST PASS
+6494 singleflight claim: duplicate event suppressed, ambiguous retry key stable, next claim independent PASS
+6488.26 public claim polling: terminal, stale, overlap, 404, transport and tx explorer PASS
+public claim retry: ambiguous result same key, accepted new key, changed identity new key PASS
+==> focused pass 2: PX5.1/PX5.2 release gate (mocked network)
+----------------------------------------------------------------------
+Ran 5 tests in 0.041s
+
+OK
+==> focused pass 2: PX6.1 QBFT two-node synthetic RPC
+----------------------------------------------------------------------
+Ran 4 tests in 3.098s
+
+OK
+==> focused pass 2: existing PX5.1 public boundary and PX1 legacy contracts
+----------------------------------------------------------------------
+Ran 11 tests in 0.010s
+
+OK
+PASS: offline functional checks 6496-6500; no funds, VPS or writable DB access

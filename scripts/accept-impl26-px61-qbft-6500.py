@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Read-only dual-RPC QBFT validator-set and pinned-block observation.
+
+This is NOT proof of QBFT finality, fault tolerance or operator independence.
+It neither submits transactions nor updates a service or database. Both URLs
+are obtained from operator environment variables, never echoed to output.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+CHAIN_ID = 1987374788
+ANCHOR_NUMBER = 8980223
+ANCHOR_HASH = '0xc55c135a81a783b481684bacbf79f7cbd8cf07258fcd6bc46706f2bf1dbcd95f'
+HEX32 = re.compile(r'0x[0-9a-fA-F]{64}\Z')
+ADDRESS = re.compile(r'0x[0-9a-fA-F]{40}\Z')
+QUANTITY = re.compile(r'0x(?:0|[1-9a-fA-F][0-9a-fA-F]*)\Z')
+METHODS = frozenset(('eth_chainId', 'eth_blockNumber', 'eth_getBlockByNumber',
+                     'qbft_getValidatorsByBlockNumber'))
+
+
+class ObservationError(Exception):
+    pass
+
+
+def require(condition, reason):
+    if not condition:
+        raise ObservationError(reason)
+
+
+def quantity(value, label):
+    require(isinstance(value, str) and QUANTITY.fullmatch(value) is not None,
+            label + ' invalid hex quantity')
+    return int(value, 16)
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ObservationError('RPC redirect not allowed')
+
+
+OPENER = urllib.request.build_opener(NoRedirect())
+
+
+def validate_endpoint(value, allow_http):
+    require(isinstance(value, str) and value, 'two RPC endpoints required')
+    try:
+        u = urllib.parse.urlsplit(value)
+        require(u.scheme == 'https' or (allow_http and u.scheme == 'http'),
+                'RPC endpoints require HTTPS unless explicitly trusted HTTP')
+        require(bool(u.hostname) and u.username is None and u.password is None and
+                not u.fragment, 'RPC URL malformed or embedded credentials')
+    except ValueError:
+        raise ObservationError('RPC URL malformed') from None
+    return u
+
+
+def rpc(url, method, params=None):
+    require(method in METHODS, 'method is not read-only/allowlisted')
+    payload = json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method,
+                          'params': [] if params is None else params}).encode('utf-8')
+    request = urllib.request.Request(url, data=payload, method='POST',
+                                     headers={'Content-Type': 'application/json', 'Accept': 'application/json'})
+    try:
+        with OPENER.open(request, timeout=12) as res:
+            require(res.status == 200, 'RPC HTTP status not 200')
+            body = res.read(1024 * 1024 + 1)
+    except (OSError, urllib.error.URLError, ValueError):
+        raise ObservationError('RPC unavailable or HTTPS validation failed') from None
+    require(len(body) <= 1024 * 1024, 'oversized RPC response')
+    try:
+        data = json.loads(body)
+    except (ValueError, UnicodeDecodeError):
+        raise ObservationError('malformed RPC JSON') from None
+    require(isinstance(data, dict) and data.get('jsonrpc') == '2.0' and
+            data.get('id') == 1 and data.get('error') is None and 'result' in data,
+            'RPC response ID, method or error invalid')
+    return data['result']
+
+
+def canonical_block(url, number):
+    block = rpc(url, 'eth_getBlockByNumber', [hex(number), False])
+    require(isinstance(block, dict), 'block unavailable')
+    require(quantity(block.get('number'), 'block number') == number, 'wrong block number')
+    hash_value = block.get('hash')
+    require(isinstance(hash_value, str) and HEX32.fullmatch(hash_value) is not None,
+            'missing canonical block hash')
+    return hash_value.lower()
+
+
+def validator_set(url, number):
+    validators = rpc(url, 'qbft_getValidatorsByBlockNumber', [hex(number)])
+    require(isinstance(validators, list) and bool(validators), 'QBFT validator set absent')
+    require(all(isinstance(v, str) and ADDRESS.fullmatch(v) is not None for v in validators),
+            'QBFT validator entry invalid')
+    canonical = [v.lower() for v in validators]
+    require(len(set(canonical)) == len(canonical), 'QBFT validator set contains duplicates')
+    return tuple(sorted(canonical))
+
+
+def observe(primary, secondary, min_depth=12, allow_http=False):
+    p = validate_endpoint(primary, allow_http)
+    s = validate_endpoint(secondary, allow_http)
+    require(p.geturl() != s.geturl(), 'two distinct RPC endpoints required')
+    require(isinstance(min_depth, int) and min_depth >= 1, 'minimum depth invalid')
+    seen = []
+    for url in (primary, secondary):
+        require(quantity(rpc(url, 'eth_chainId'), 'chain ID') == CHAIN_ID,
+                'RPC chain ID differs from pinned TESTNET')
+        height = quantity(rpc(url, 'eth_blockNumber'), 'head')
+        require(height >= ANCHOR_NUMBER + min_depth - 1,
+                'RPC does not have required anchor confirmations')
+        require(canonical_block(url, 0) != '0x' + '0' * 64, 'zero genesis hash')
+        require(canonical_block(url, ANCHOR_NUMBER) == ANCHOR_HASH,
+                'historical payout anchor block hash mismatch')
+        seen.append(height)
+    shared = min(seen)
+    require(canonical_block(primary, 0) == canonical_block(secondary, 0),
+            'RPC genesis hash mismatch')
+    require(canonical_block(primary, shared) == canonical_block(secondary, shared),
+            'RPC common-head hash mismatch')
+    result = {}
+    for label, number in (('payout_anchor', ANCHOR_NUMBER), ('common_head', shared)):
+        a, b = validator_set(primary, number), validator_set(secondary, number)
+        require(a == b, 'QBFT validator sets diverge at ' + label)
+        result[label] = {'block': number, 'validator_count': len(a), 'validator_set_agreement': True}
+    return {'status': 'PASS', 'scope': 'two-RPC read-only pinned QBFT observation',
+            'chain_id': CHAIN_ID, 'primary_head': seen[0], 'secondary_head': seen[1],
+            'shared_block': shared, 'anchor_confirmations_min': shared - ANCHOR_NUMBER + 1,
+            'observations': result,
+            'limitations': ['distinct RPC URLs do not demonstrate independent operators',
+                            'historical validators and matching block hashes do not by themselves prove QBFT finality',
+                            'does not exercise sender, failover, reorg or new payout']}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--min-confirmations', type=int, default=12)
+    ap.add_argument('--allow-http-rpc', action='store_true',
+                    help='opt in only for trusted private RPC transport')
+    args = ap.parse_args(argv)
+    try:
+        report = observe(os.environ.get('FAUCET_ACCEPTANCE_RPC_URL'),
+                         os.environ.get('FAUCET_ACCEPTANCE_SECONDARY_RPC_URL'),
+                         args.min_confirmations, args.allow_http_rpc)
+    except ObservationError as exc:
+        report = {'status': 'FAIL', 'reason': str(exc),
+                  'scope': 'two-RPC read-only pinned QBFT observation'}
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0 if report['status'] == 'PASS' else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -8,6 +8,7 @@
     addressStatusGeneration: 0,
     addressHistoryGeneration: 0,
     submissionInFlight: false,
+    submissionContextGeneration: 0,
     statusStopSet: { confirmed: true, failed: true, rejected: true },
     captchaProvider: "disabled",
     captchaSiteKey: "",
@@ -108,6 +109,28 @@
 
   function currentAddress() {
     return (el("address") && el("address").value ? el("address").value.trim() : "");
+  }
+
+  // Iter6496: a wallet signature must authorize the *current* form, not a
+  // former account, token or proof mode selected while awaiting wallet UI.
+  function invalidateSubmissionContext() {
+    state.submissionContextGeneration++;
+  }
+
+  function submissionContext(address, tokenID, proofEnabled) {
+    return { generation: state.submissionContextGeneration, address: address.toLowerCase(),
+      tokenID: tokenID || "", proofEnabled: proofEnabled,
+      wallet: proofEnabled ? state.wallet : null,
+      walletProviderID: proofEnabled ? state.walletProviderID : "" };
+  }
+
+  function isCurrentSubmissionContext(context) {
+    return context.generation === state.submissionContextGeneration &&
+      currentAddress().toLowerCase() === context.address &&
+      selectedTokenID() === context.tokenID &&
+      !!(el("wallet-proof-enabled") && el("wallet-proof-enabled").checked) === context.proofEnabled &&
+      (!context.proofEnabled || (state.wallet === context.wallet &&
+        state.walletProviderID === context.walletProviderID));
   }
 
   function resetCaptchaToken() {
@@ -798,9 +821,24 @@
     if (el("address-history-list")) el("address-history-list").innerHTML = "";
   }
 
+  // Iter6498: an address switch must not leave the prior recipient's claim
+  // status or explorer link visible. The accepted claim handle is retained in
+  // sessionStorage for explicit user-initiated resume (no automatic POST).
+  function hidePriorClaimView() {
+    stopPolling(state.pollGeneration);
+    setHidden(el("claim-result"), true);
+    var link = el("explorer-link");
+    if (link) {
+      link.innerHTML = "";
+      setHidden(link, true);
+    }
+  }
+
   function walletChanged(address) {
+    invalidateSubmissionContext();
     if (address && currentAddress().toLowerCase() !== address.toLowerCase()) {
       invalidateAddressLookups();
+      hidePriorClaimView();
     }
     var connect = el("btn-wallet-connect");
     var disconnect = el("btn-wallet-disconnect");
@@ -844,6 +882,7 @@
   }
 
   function resetSelectedWallet() {
+    invalidateSubmissionContext();
     if (state.wallet) state.wallet.dispose();
     state.wallet = null;
     state.walletProviderID = "";
@@ -879,7 +918,10 @@
       state.wallet = window.ScaviumWalletAdapter.create({
         provider: provider,
         onChange: walletChanged,
-        onNetworkChange: refreshWalletChainControl,
+        onNetworkChange: function () {
+          invalidateSubmissionContext();
+          refreshWalletChainControl();
+        },
       });
     }
     var btn = el("btn-wallet-connect");
@@ -917,14 +959,15 @@
   }
 
   async function signWalletClaimProof(address) {
-    if (!state.wallet || !state.wallet.account() || state.wallet.account().toLowerCase() !== address.toLowerCase()) {
+    var wallet = state.wallet;
+    if (!wallet || !wallet.account() || wallet.account().toLowerCase() !== address.toLowerCase()) {
       throw Error("Connect the wallet for this address before signing.");
     }
     if (!Number.isSafeInteger(state.chainID) || state.chainID <= 0) {
       throw Error("Faucet network chain ID unavailable. Ownership proof cannot be signed.");
     }
-    var chainID = await state.wallet.chainID();
-    if (chainID !== BigInt(state.chainID)) {
+    var chainID = await wallet.chainID();
+    if (state.wallet !== wallet || chainID !== BigInt(state.chainID)) {
       throw Error("Wallet network does not match the faucet chain. Select the correct network in your wallet.");
     }
     var response = await fetch("/api/v1/wallet/challenge", {
@@ -938,8 +981,9 @@
         String(challenge.address || "").toLowerCase() !== address.toLowerCase()) {
       throw Error("Unable to obtain a valid faucet wallet challenge.");
     }
-    var signature = await state.wallet.sign(challenge.message, address);
-    if (!state.wallet.account() || state.wallet.account().toLowerCase() !== address.toLowerCase()) {
+    if (state.wallet !== wallet) throw Error("Wallet provider changed. Please retry.");
+    var signature = await wallet.sign(challenge.message, address);
+    if (state.wallet !== wallet || !wallet.account() || wallet.account().toLowerCase() !== address.toLowerCase()) {
       throw Error("Wallet account changed. Please retry.");
     }
     return {wallet_challenge_id: challenge.id, wallet_signature: signature};
@@ -1071,6 +1115,7 @@
     // but never across a different address, token, or proof mode.
     var proofEnabled = !!(el("wallet-proof-enabled") && el("wallet-proof-enabled").checked);
     var identity = addr.toLowerCase() + "|" + (tokenID || "") + "|" + String(proofEnabled);
+    var context = submissionContext(addr, tokenID, proofEnabled);
     if (!state.pendingClaimAttempt || state.pendingClaimAttempt.identity !== identity) {
       var recoveredAttempt = recoverClaimAttempt6403(identity);
       if (recoveredAttempt) {
@@ -1100,6 +1145,11 @@
         body.wallet_challenge_id = proof.wallet_challenge_id;
         body.wallet_signature = proof.wallet_signature;
       }
+      // A pending wallet challenge or sign operation may outlive a form edit.
+      // Stop before POST; no request was sent and no key was persisted.
+      if (!isCurrentSubmissionContext(context)) {
+        throw Error("Claim details or wallet changed while signing. Please review and retry.");
+      }
       requestStarted = true;
       persistClaimAttempt6403(state.pendingClaimAttempt);
       var response = await fetch("/api/v1/claim", {
@@ -1117,30 +1167,47 @@
         // A 5xx response does not prove that the server failed to persist the
         // claim. Preserve the retry key; 4xx responses are definitive rejects.
         if (response.status < 500) clearClaimAttempt6403();
-        refreshCaptcha();
-        renderClaimError(data);
+        if (isCurrentSubmissionContext(context)) {
+          refreshCaptcha();
+          renderClaimError(data);
+        } else {
+          setStatus(el("msg"), "Previous claim finished after details changed. Review the current form before retrying.", "warn");
+        }
+        return;
+      }
+
+      // Iter6497: an HTTP 2xx with missing/malformed claim handle (or a
+      // different recipient) is ambiguous: do NOT destroy the retry key.
+      // A repeated POST with that same key is the only safe way to reconcile.
+      var claimID = data && (data.id || data.claim_id);
+      if (!validLastClaimID6408(claimID) ||
+          (data.address && String(data.address).toLowerCase() !== addr.toLowerCase())) {
+        setStatus(el("msg"), "Claim response has no matching claim ID. The request may have been accepted. Retry unchanged details to reconcile safely.", "warn");
         return;
       }
 
       clearClaimAttempt6403();
+      saveLastClaim6408(claimID);
+      // Iter6498: a valid POST can complete after the user switched to
+      // another address. Retain the accepted claim for explicit resume, but
+      // never paint the old recipient's result over the new form.
+      if (!isCurrentSubmissionContext(context)) {
+        setStatus(el("msg"), "Previous claim accepted. Use Resume Last Claim to view its status without a new payment request.", "info");
+        return;
+      }
       renderClaim(data);
       var currentStatus = String(data.status || "queued").toLowerCase();
       var stateText = formatClaimState(currentStatus);
       setStatus(el("msg"), stateText[0], stateText[1]);
-
-      var claimID = data.id || data.claim_id;
-      if (claimID) {
-        saveLastClaim6408(claimID);
-        startPolling(claimID);
-      }
+      startPolling(claimID);
       refreshCaptcha();
     } catch (err) {
       setBusy(submitBtn, false);
       if (!requestStarted) clearClaimAttempt6403();
-      if (el("wallet-proof-enabled") && el("wallet-proof-enabled").checked) {
+      if (proofEnabled) {
         var msg = requestStarted
           ? "Claim response unavailable after signing. Retry the same address and token to check safely."
-          : err && err.message && /wallet|chain|challenge|network/i.test(err.message)
+          : err && err.message && /wallet|chain|challenge|network|changed/i.test(err.message)
             ? err.message : "Unable to sign wallet proof or submit claim. Retry the one-time challenge.";
         setStatus(el("msg"), msg, "error");
       } else {
@@ -1236,7 +1303,13 @@
   }
 
   function bindEvents() {
-    el("address").addEventListener("input", invalidateAddressLookups);
+    el("address").addEventListener("input", function () {
+      invalidateAddressLookups();
+      invalidateSubmissionContext();
+      hidePriorClaimView();
+    });
+    var proofBox = el("wallet-proof-enabled");
+    if (proofBox) proofBox.addEventListener("change", invalidateSubmissionContext);
     el("claim-form").addEventListener("submit", submitClaim);
     el("btn-resume-claim").addEventListener("click", resumeLastClaim6408);
     el("btn-wallet-connect").addEventListener("click", connectWallet);
@@ -1271,6 +1344,7 @@
     if (tokenSelect) {
       tokenSelect.addEventListener("change", function () {
         state.selectedTokenID = tokenSelect.value || "";
+        invalidateSubmissionContext();
         updateTokenNote();
       });
     }

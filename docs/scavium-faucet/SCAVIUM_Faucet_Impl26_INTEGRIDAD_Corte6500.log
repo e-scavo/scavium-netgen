@@ -1,0 +1,10 @@
+# INTEGRIDAD Corte6500
+Base aplicada ZIP: scavium-netgen-phaseX.impl26.iter6429-6489-6495.implementado.zip
+Base ZIP SHA256: 5b1b6f87a00976e1ede94a82262f7f77e0370824dcae6d566e96cbf3ea83dd0b
+Aplicacion: overlay desde base 6495 confirmada; no eliminaciones.
+Archivos de codigo/docs modificados: 3
+Archivos nuevos de codigo/docs: 12
+Entradas en manifesto SHA256: 16
+Auditoria historica: prefijo identico a base, append-only PASS.
+QA: runner focal dos pasadas PASS; build Faucet Go PASS; go vet frontend PASS.
+Integrales y race diferidas; sin VPS/fondos/SQL productivo.
