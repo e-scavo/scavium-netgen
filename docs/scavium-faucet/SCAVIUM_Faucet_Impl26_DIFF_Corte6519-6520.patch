@@ -1,0 +1,457 @@
+--- a/cmd/scavium-faucet/internal/admin/role_read_resources_iter5128.go
++++ b/cmd/scavium-faucet/internal/admin/role_read_resources_iter5128.go
+@@ -9,7 +9,7 @@
+ // callers of the exported permission predicate; it has no HTTP handler.
+ func adminReadResource5128(path string) bool {
+ 	switch path {
+-	case "/api/v1/admin/dashboard", "/api/v1/admin/canonical-alerts",
++	case "/api/v1/admin/whoami", "/api/v1/admin/dashboard", "/api/v1/admin/canonical-alerts",
+ 		"/api/v1/admin/canonical-alerts/summary", "/api/v1/admin/canonical-audit/health",
+ 		"/api/v1/admin/runtime", "/api/v1/admin/wallet", "/api/v1/admin/tokens",
+ 		"/api/v1/admin/token-registrations", "/api/v1/admin/registrations",
+--- a/cmd/scavium-faucet/internal/admin/role_known_resources_iter5305.go
++++ b/cmd/scavium-faucet/internal/admin/role_known_resources_iter5305.go
+@@ -11,7 +11,7 @@
+ 	// Registered static routes plus the historical /registrations predicate
+ 	// alias, retained for compatibility (the router does not serve the alias).
+ 	switch path {
+-	case "/api/v1/admin/dashboard", "/api/v1/admin/canonical-alerts",
++	case "/api/v1/admin/whoami", "/api/v1/admin/dashboard", "/api/v1/admin/canonical-alerts",
+ 		"/api/v1/admin/canonical-alerts/summary", "/api/v1/admin/canonical-audit/health",
+ 		"/api/v1/admin/runtime", "/api/v1/admin/wallet", "/api/v1/admin/tokens",
+ 		"/api/v1/admin/token-registrations", "/api/v1/admin/registrations", "/api/v1/admin/queue",
+--- a/cmd/scavium-faucet/internal/httpapi/handler.go
++++ b/cmd/scavium-faucet/internal/httpapi/handler.go
+@@ -200,6 +200,7 @@
+ 
+ 	// Admin routes — all protected by bearer-token auth.
+ 	adminMux := http.NewServeMux()
++	adminMux.HandleFunc("/api/v1/admin/whoami", handleAdminWhoAmI6519)
+ 	adminMux.HandleFunc("/api/v1/admin/dashboard", handleAdminDashboard(deps.AdminService))
+ 	adminMux.HandleFunc("/api/v1/admin/canonical-alerts", handleAdminCanonicalAlerts2952(deps.CanonicalAlertReader))
+ 	adminMux.HandleFunc("/api/v1/admin/canonical-alerts/summary", handleAdminCanonicalAlertSummary2956(deps.CanonicalAlertReader))
+--- a/cmd/scavium-faucet/internal/httpapi/roles_registered_iter5307_test.go
++++ b/cmd/scavium-faucet/internal/httpapi/roles_registered_iter5307_test.go
+@@ -14,7 +14,7 @@
+ // static and action routes served by the real HTTP router.
+ func TestAdmin5307RegisteredHTTPRouteContract(t *testing.T) {
+ 	paths := []string{
+-		"/api/v1/admin/dashboard", "/api/v1/admin/canonical-alerts", "/api/v1/admin/canonical-alerts/summary",
++		"/api/v1/admin/whoami", "/api/v1/admin/dashboard", "/api/v1/admin/canonical-alerts", "/api/v1/admin/canonical-alerts/summary",
+ 		"/api/v1/admin/canonical-audit/health", "/api/v1/admin/runtime", "/api/v1/admin/wallet",
+ 		"/api/v1/admin/tokens", "/api/v1/admin/token-registrations", "/api/v1/admin/queue",
+ 		"/api/v1/admin/metrics", "/api/v1/admin/metrics/prometheus", "/api/v1/admin/claims",
+--- /dev/null
++++ b/cmd/scavium-faucet/internal/httpapi/admin_whoami_6519.go
+@@ -0,0 +1,29 @@
++package httpapi
++
++import (
++	"net/http"
++
++	"scavium-netgen/cmd/scavium-faucet/internal/admin"
++)
++
++// handleAdminWhoAmI6519 identifies only the role already authenticated by the
++// normal bearer middleware. It deliberately does not expose a credential,
++// token fingerprint, server environment, or inferred mutation permissions.
++// This read-only endpoint allows operator-side role acceptance without
++// executing a retry, cancellation or any other administrative write.
++func handleAdminWhoAmI6519(w http.ResponseWriter, r *http.Request) {
++	w.Header().Set("Cache-Control", "no-store")
++	if r.Method != http.MethodGet {
++		w.Header().Set("Allow", http.MethodGet)
++		WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
++		return
++	}
++	role, ok := admin.RoleFromContext(r.Context())
++	if !ok || (role != admin.RoleAdmin && role != admin.RoleOperator && role != admin.RoleViewer) {
++		WriteError(w, r, http.StatusForbidden, "forbidden", "authenticated role unavailable", nil)
++		return
++	}
++	WriteJSON(w, http.StatusOK, struct {
++		Role admin.Role `json:"role"`
++	}{Role: role})
++}
+--- /dev/null
++++ b/cmd/scavium-faucet/internal/httpapi/admin_whoami_6519_test.go
+@@ -0,0 +1,95 @@
++package httpapi
++
++import (
++	"encoding/json"
++	"net/http"
++	"net/http/httptest"
++	"strings"
++	"testing"
++
++	"scavium-netgen/cmd/scavium-faucet/internal/admin"
++)
++
++// A real local router is exercised; no database, RPC, claims or writes are used.
++func TestAdmin6519WhoAmIRolesReadOnly(t *testing.T) {
++	tokens := map[admin.Role]string{
++		admin.RoleAdmin: "secret-admin-6519", admin.RoleOperator: "secret-operator-6519", admin.RoleViewer: "secret-viewer-6519",
++	}
++	handler := NewHandler(Dependencies{AdminRoleTokens: tokens})
++	cases := []struct {
++		name, token, wantRole string
++		status                int
++	}{
++		{"anonymous", "", "", http.StatusUnauthorized},
++		{"invalid", "wrong-token-6519", "", http.StatusUnauthorized},
++		{"admin", tokens[admin.RoleAdmin], "admin", http.StatusOK},
++		{"operator", tokens[admin.RoleOperator], "operator", http.StatusOK},
++		{"viewer", tokens[admin.RoleViewer], "viewer", http.StatusOK},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/whoami", nil)
++			if tc.token != "" {
++				req.Header.Set("Authorization", "Bearer "+tc.token)
++			}
++			rec := httptest.NewRecorder()
++			handler.ServeHTTP(rec, req)
++			if rec.Code != tc.status {
++				t.Fatalf("got HTTP %d want %d", rec.Code, tc.status)
++			}
++			if got := rec.Header().Get("Cache-Control"); got != "no-store" && rec.Code == http.StatusOK {
++				t.Fatalf("role response caching not disabled: %q", got)
++			}
++			body := rec.Body.String()
++			for _, secret := range tokens {
++				if strings.Contains(body, secret) {
++					t.Fatal("credential leaked into response")
++				}
++			}
++			if rec.Code == http.StatusOK {
++				var result map[string]any
++				if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
++					t.Fatal(err)
++				}
++				if len(result) != 1 || result["role"] != tc.wantRole {
++					t.Fatalf("unexpected response %v", result)
++				}
++			}
++		})
++	}
++}
++
++func TestAdmin6519WhoAmIFailClosedAndLegacy(t *testing.T) {
++	t.Run("legacy admin only", func(t *testing.T) {
++		h := NewHandler(Dependencies{AdminToken: "legacy-admin-6519"})
++		req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/whoami", nil)
++		req.Header.Set("Authorization", "Bearer legacy-admin-6519")
++		rec := httptest.NewRecorder()
++		h.ServeHTTP(rec, req)
++		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"role":"admin"`) {
++			t.Fatalf("legacy admin: HTTP %d, body %s", rec.Code, rec.Body)
++		}
++	})
++	h := NewHandler(Dependencies{AdminRoleTokens: map[admin.Role]string{admin.RoleAdmin: "admin-6519", admin.RoleViewer: "viewer-6519"}})
++	for _, tt := range []struct {
++		method, token string
++		status        int
++	}{
++		{http.MethodPost, "viewer-6519", http.StatusForbidden},
++		{http.MethodPost, "admin-6519", http.StatusMethodNotAllowed},
++		{http.MethodGet, "operator-absent", http.StatusUnauthorized},
++		{http.MethodGet, "viewer-6519", http.StatusOK},
++	} {
++		req := httptest.NewRequest(tt.method, "/api/v1/admin/whoami", nil)
++		req.Header.Set("Authorization", "Bearer "+tt.token)
++		rec := httptest.NewRecorder()
++		h.ServeHTTP(rec, req)
++		if rec.Code != tt.status {
++			t.Errorf("%s: HTTP %d want %d", tt.method, rec.Code, tt.status)
++		}
++	}
++	if admin.RoleAllowsRequest(admin.RoleViewer, http.MethodPost, "/api/v1/admin/whoami") ||
++		admin.RoleAllowsRequest(admin.RoleOperator, http.MethodPost, "/api/v1/admin/whoami") {
++		t.Fatal("role introspection acquired mutation permissions")
++	}
++}
+--- /dev/null
++++ b/scripts/accept-impl26-px51-roles-readonly-6520.py
+@@ -0,0 +1,160 @@
++#!/usr/bin/env python3
++"""PX5.1: accept authenticated roles via loopback GET without printing tokens.
++
++Run on TESTNET only after deploying the 6519 /admin/whoami endpoint:
++  sudo python3 /tmp/accept-impl26-px51-roles-readonly-6520.py
++
++Reads the RUNNING service process environment, not the source env file. All
++HTTP requests are GET against 127.0.0.1; no write, transfer, SQLite or RPC.
++Optional operator/viewer credentials remain optional and are not provisioned.
++This verifies role identity, NOT effective denial of POST on the live service;
++the latter must be covered by isolated Go policy tests, not live mutations.
++"""
++
++import argparse
++import json
++import re
++import secrets
++import subprocess
++import sys
++import urllib.error
++import urllib.request
++
++ENV_TO_ROLE = (
++    ('SCAVIUM_FAUCET_ADMIN_TOKEN', 'admin'),
++    ('SCAVIUM_FAUCET_ADMIN_OPERATOR_TOKEN', 'operator'),
++    ('SCAVIUM_FAUCET_ADMIN_VIEWER_TOKEN', 'viewer'),
++)
++MAX_ENV = 1024 * 1024
++MAX_BODY = 4096
++
++
++class ProbeFailure(Exception):
++    pass
++
++
++class NoRedirect(urllib.request.HTTPRedirectHandler):
++    def redirect_request(self, request, fp, code, message, headers, new_url):
++        return None
++
++
++# No proxy inherited from root's shell; never leak Authorization off loopback.
++OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
++
++
++def process_env(pid):
++    if not isinstance(pid, int) or pid <= 1:
++        raise ProbeFailure('running service process not found')
++    try:
++        with open('/proc/{}/environ'.format(pid), 'rb') as stream:
++            raw = stream.read(MAX_ENV + 1)
++    except OSError:
++        raise ProbeFailure('cannot read running service process environment') from None
++    if len(raw) > MAX_ENV:
++        raise ProbeFailure('service environment exceeds safety limit')
++    found = {}
++    allowed = {name.encode('ascii') for name, _ in ENV_TO_ROLE}
++    for item in raw.split(b'\x00'):
++        key, sep, value = item.partition(b'=')
++        if sep and key in allowed:
++            if key.decode('ascii') in found:
++                raise ProbeFailure('duplicate service credential environment key')
++            try:
++                found[key.decode('ascii')] = value.decode('utf-8').strip()  # match config.FromEnv
++            except UnicodeDecodeError:
++                raise ProbeFailure('service role credential not UTF-8') from None
++    return found
++
++
++def current_service_pid():
++    try:
++        proc = subprocess.run(
++            ['systemctl', 'show', '-p', 'MainPID', '--value', 'scavium-faucet.service'],
++            capture_output=True, text=True, check=True, timeout=5,
++        )
++        pid = proc.stdout.strip()
++        if not re.fullmatch(r'[1-9][0-9]{0,9}', pid):
++            raise ProbeFailure('systemd did not return a running MainPID')
++        return int(pid)
++    except (OSError, ValueError, subprocess.SubprocessError):
++        raise ProbeFailure('cannot resolve running service MainPID') from None
++
++
++def loopback_get(port, token):
++    req = urllib.request.Request(
++        'http://127.0.0.1:{}/api/v1/admin/whoami'.format(port),
++        method='GET', headers={'Accept': 'application/json'},
++    )
++    if token is not None:
++        req.add_header('Authorization', 'Bearer ' + token)
++    try:
++        with OPENER.open(req, timeout=5) as response:
++            status = response.status
++            body = response.read(MAX_BODY + 1)
++    except urllib.error.HTTPError as error:
++        status = error.code
++        error.close()
++        body = b''
++    except (OSError, ValueError, urllib.error.URLError):
++        raise ProbeFailure('loopback role endpoint unavailable') from None
++    if len(body) > MAX_BODY:
++        raise ProbeFailure('role response exceeds safety limit')
++    if status != 200:
++        return status, None
++    try:
++        document = json.loads(body)
++    except (UnicodeDecodeError, ValueError):
++        raise ProbeFailure('role response malformed') from None
++    if not isinstance(document, dict) or set(document) != {'role'} or document['role'] not in ('admin', 'operator', 'viewer'):
++        raise ProbeFailure('role response invalid')
++    return status, document['role']
++
++
++def verify(env, get):
++    report = {'status': 'PASS', 'scope': 'loopback read-only role authentication', 'roles': {},
++              'mutation_authorization': 'NOT_TESTED_LIVE'}
++    try:
++        # Fail closed if anonymous or an invalid random bearer is accepted.
++        for label, credential in (('anonymous', None), ('invalid', secrets.token_urlsafe(32))):
++            status, role = get(credential)
++            if status != 401 or role is not None:
++                raise ProbeFailure(label + ' request did not return HTTP 401')
++        for key, role in ENV_TO_ROLE:
++            credential = env.get(key, '')
++            if not credential:
++                report['roles'][role] = 'NOT_CONFIGURED'
++                if role == 'admin':
++                    raise ProbeFailure('administrator credential missing in running process')
++                continue
++            status, identity = get(credential)
++            if status != 200 or identity != role:
++                raise ProbeFailure(role + ' credential did not authenticate with its own role')
++            report['roles'][role] = 'AUTHENTICATED'
++        if any(report['roles'][role] == 'NOT_CONFIGURED' for role in ('operator', 'viewer')):
++            report['status'] = 'PARTIAL'
++            report['separation_of_roles'] = 'NOT_EXERCISED_FOR_UNCONFIGURED_ROLES'
++        else:
++            report['separation_of_roles'] = 'IDENTITY_VERIFIED_READ_ONLY'
++    except ProbeFailure as error:
++        report['status'] = 'FAIL'
++        report['reason'] = str(error)
++    return report
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--port', type=int, default=18080, help='loopback-only service port')
++    args = parser.parse_args(argv)
++    if not 1 <= args.port <= 65535:
++        parser.error('port must be 1..65535')
++    try:
++        env = process_env(current_service_pid())
++        result = verify(env, lambda credential: loopback_get(args.port, credential))
++    except ProbeFailure as error:
++        result = {'status': 'FAIL', 'reason': str(error), 'scope': 'loopback read-only role authentication'}
++    print(json.dumps(result, indent=2, sort_keys=True))
++    return {'PASS': 0, 'PARTIAL': 2, 'FAIL': 1}[result['status']]
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+--- /dev/null
++++ b/scripts/test_accept_impl26_px51_roles_6520.py
+@@ -0,0 +1,95 @@
++"""Synthetic, fully offline probes; no deployed service or secrets involved."""
++import contextlib
++import importlib.util
++import io
++from pathlib import Path
++import unittest
++from unittest import mock
++
++p = Path(__file__).with_name('accept-impl26-px51-roles-readonly-6520.py')
++spec = importlib.util.spec_from_file_location('px51_roles6520', p)
++mod = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(mod)
++
++
++class RoleVerifier6520(unittest.TestCase):
++    ENV = {key: 'internal-{}-secret-6520'.format(role) for key, role in mod.ENV_TO_ROLE}
++
++    def get(self, token):
++        if token is None or token not in self.ENV.values():
++            return 401, None
++        return 200, next(role for key, role in mod.ENV_TO_ROLE if self.ENV[key] == token)
++
++    def test_all_three_authenticated(self):
++        result = mod.verify(self.ENV, self.get)
++        self.assertEqual(result['status'], 'PASS')
++        self.assertEqual(result['separation_of_roles'], 'IDENTITY_VERIFIED_READ_ONLY')
++        self.assertTrue(all(v == 'AUTHENTICATED' for v in result['roles'].values()))
++        self.assertNotIn('secret', str(result))
++
++    def test_optional_roles_missing_are_explicitly_partial(self):
++        env = {mod.ENV_TO_ROLE[0][0]: self.ENV[mod.ENV_TO_ROLE[0][0]]}
++        result = mod.verify(env, self.get)
++        self.assertEqual(result['status'], 'PARTIAL')
++        self.assertEqual(result['roles']['admin'], 'AUTHENTICATED')
++        self.assertEqual(result['roles']['operator'], 'NOT_CONFIGURED')
++        self.assertEqual(result['roles']['viewer'], 'NOT_CONFIGURED')
++
++    def test_whitespace_normalized_like_go_config(self):
++        import builtins
++        with mock.patch.object(builtins, 'open', return_value=io.BytesIO(
++            b'SCAVIUM_FAUCET_ADMIN_TOKEN=  admin-secret  \x00'
++            b'SCAVIUM_FAUCET_ADMIN_VIEWER_TOKEN=\tviewer-secret  \x00')):
++            env = mod.process_env(123)
++        self.assertEqual(env[mod.ENV_TO_ROLE[0][0]], 'admin-secret')
++        self.assertEqual(env[mod.ENV_TO_ROLE[2][0]], 'viewer-secret')
++
++    def test_missing_admin_is_failure(self):
++        self.assertEqual(mod.verify({}, self.get)['status'], 'FAIL')
++
++    def test_role_swap_is_failure(self):
++        env = dict(self.ENV)
++        env[mod.ENV_TO_ROLE[1][0]], env[mod.ENV_TO_ROLE[2][0]] = env[mod.ENV_TO_ROLE[2][0]], env[mod.ENV_TO_ROLE[1][0]]
++        self.assertEqual(mod.verify(env, self.get)['status'], 'FAIL')
++
++    def test_anonymous_or_invalid_accepted_is_failure(self):
++        for bad in (None, 'random'):
++            def unsafe(token):
++                return (200, 'admin') if (token is None if bad is None else token not in self.ENV.values()) else self.get(token)
++            with self.subTest(which=bad):
++                self.assertEqual(mod.verify(self.ENV, unsafe)['status'], 'FAIL')
++
++    def test_endpoint_unavailable_is_failure(self):
++        self.assertEqual(mod.verify(self.ENV, lambda token: (404, None))['status'], 'FAIL')
++
++    def test_env_read_is_limited_and_reports_no_secrets(self):
++        with mock.patch('builtins.open', side_effect=OSError('secret-6520')):
++            with self.assertRaisesRegex(mod.ProbeFailure, 'cannot read') as err:
++                mod.process_env(123)
++        self.assertNotIn('secret-6520', str(err.exception))
++
++    def test_main_prints_no_credentials_and_exit_code_partial(self):
++        with mock.patch.object(mod, 'current_service_pid', return_value=123), \
++             mock.patch.object(mod, 'process_env', return_value={mod.ENV_TO_ROLE[0][0]: self.ENV[mod.ENV_TO_ROLE[0][0]]}), \
++             mock.patch.object(mod, 'loopback_get', side_effect=lambda port, token: self.get(token)):
++            out = io.StringIO()
++            with contextlib.redirect_stdout(out):
++                code = mod.main([])
++            self.assertEqual(code, 2)
++            self.assertNotIn('secret', out.getvalue())
++            self.assertIn('PARTIAL', out.getvalue())
++
++    def test_no_remote_or_nonloopback_url(self):
++        import urllib.request
++        with mock.patch.object(mod.OPENER, 'open') as op:
++            op.return_value.__enter__.return_value.status = 200
++            op.return_value.__enter__.return_value.read.return_value = b'{"role":"viewer"}'
++            self.assertEqual(mod.loopback_get(18080, 'fake')[1], 'viewer')
++            req = op.call_args.args[0]
++            self.assertEqual(req.full_url, 'http://127.0.0.1:18080/api/v1/admin/whoami')
++            self.assertEqual(req.get_method(), 'GET')
++            self.assertIsNone(req.data)
++
++
++if __name__ == '__main__':
++    unittest.main()
+--- /dev/null
++++ b/scripts/check-impl26-functional-6519-6520.sh
+@@ -0,0 +1,20 @@
++#!/usr/bin/env bash
++# Focused iterations 6519-6520: real local Go route + safe loopback probe tests.
++# No live HTTP endpoint, wallet, SSH, RPC, SQLite writes, or funds.
++set -euo pipefail
++ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
++cd "$ROOT"
++export GOMAXPROCS="${GOMAXPROCS:-2}"
++export GOPROXY="${GOPROXY:-off}"
++export GOSUMDB="${GOSUMDB:-off}"
++for pass in 1 2; do
++  echo "==> focused pass ${pass}: PX5.1 role introspection and registered-route guards"
++  go test -count=1 -p=2 \
++    -run 'TestAdmin6519WhoAmI|TestAdmin5307RegisteredHTTPRouteContract|TestAdmin5418RouteRoleDenialMatrix|TestAdmin4693DuplicateRoleTokenDenied|TestRoles4695PermissionMatrix|TestRole5129ReadResourceMatrix|TestRole5130MiddlewareFutureReadFailClosed|TestAdmin4687RoleMatrix|TestAdmin4688RoleMiddleware' \
++    ./cmd/scavium-faucet/internal/httpapi ./cmd/scavium-faucet/internal/app ./cmd/scavium-faucet/internal/admin
++  echo "==> focused pass ${pass}: safe operational role observation"
++  python3 -m unittest -q scripts.test_accept_impl26_px51_roles_6520
++  python3 -m py_compile scripts/accept-impl26-px51-roles-readonly-6520.py scripts/test_accept_impl26_px51_roles_6520.py
++  bash -n scripts/check-impl26-functional-6519-6520.sh
++done
++printf '%s\n' 'PASS: focused implementation 6519-6520 x2; no remote side effects'

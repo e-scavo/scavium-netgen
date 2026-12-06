@@ -7,6 +7,7 @@
     pollInFlight: false,
     addressStatusGeneration: 0,
     addressHistoryGeneration: 0,
+    existingClaimGeneration: 0,
     submissionInFlight: false,
     submissionContextGeneration: 0,
     // Iter6501: public availability is unknown until both trusted reads succeed.
@@ -762,12 +763,18 @@
     list.innerHTML = claims.map(function (claim) {
       var href = txExplorerHref(claim.tx_hash);
       var tx = href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">Explorer</a>' : esc(claim.tx_hash || "No transaction yet");
+      // Iter6522: history entries can be inspected without re-submitting a
+      // claim. Only canonical opaque IDs become active buttons, never URLs.
+      var action = validLastClaimID6408(claim.id) ?
+        '<button type="button" class="secondary history-inspect" data-existing-claim="' +
+          esc(claim.id) + '">Check this claim</button>' : '';
       return '<article class="history-item">' +
         '<div class="history-item-header"><strong>' + esc(claim.id || "claim") + '</strong><span class="claim-badge">' + esc(claim.status || "unknown") + '</span></div>' +
         '<div class="history-meta">Token: ' + esc(claimTokenLabel(claim)) + '</div>' +
         '<div class="history-meta">Amount: ' + esc(claimAmountDisplay(claim) || claim.amount_wei || "configured") + '</div>' +
         '<div class="history-meta">Created: ' + esc(claim.created_at || "n/a") + '</div>' +
         '<div class="history-meta">Tx: ' + tx + '</div>' +
+        action +
       '</article>';
     }).join("");
     setHidden(card, false);
@@ -899,6 +906,9 @@
   }
 
   function startPolling(claimID) {
+    // Any newly accepted/resumed claim supersedes an in-flight manual lookup.
+    state.existingClaimGeneration++;
+    setBusy(el("btn-existing-claim"), false);
     stopPolling(state.pollGeneration);
     state.currentClaimID = claimID;
     var generation = state.pollGeneration;
@@ -925,6 +935,8 @@
   // status or explorer link visible. The accepted claim handle is retained in
   // sessionStorage for explicit user-initiated resume (no automatic POST).
   function hidePriorClaimView() {
+    state.existingClaimGeneration++;
+    setBusy(el("btn-existing-claim"), false);
     stopPolling(state.pollGeneration);
     setHidden(el("claim-result"), true);
     var link = el("explorer-link");
@@ -1409,6 +1421,58 @@
     }
   }
 
+  // Iter6521: inspect an EXISTING claim from a fresh browser session. This
+  // path is independent of payment availability, CAPTCHA and wallet proof.
+  // It performs exactly one public GET: never POST, persist, or start polling.
+  async function inspectExistingClaim6521(claimID) {
+    var input = el("existing-claim-id");
+    var id = String(claimID == null ? (input ? input.value : "") : claimID).trim();
+    if (!validLastClaimID6408(id)) {
+      setStatus(el("msg"), "Enter a valid existing claim ID (letters, digits, _ or -).", "error");
+      return;
+    }
+    if (input) input.value = id;
+    // Supersede any earlier request and the old automatic poll. A late reply
+    // must not repaint another claim or a different form state.
+    hidePriorClaimView();
+    var generation = state.existingClaimGeneration;
+    var btn = el("btn-existing-claim");
+    setBusy(btn, true, "Checking...");
+    setStatus(el("msg"), "Checking an existing claim. No new payment is requested.", "info");
+    function current() {
+      return generation === state.existingClaimGeneration &&
+        (!input || input.value.trim() === id);
+    }
+    try {
+      var response = await fetch("/api/v1/claim/" + encodeURIComponent(id), {
+        method: "GET", cache: "no-store", headers: { Accept: "application/json" },
+      });
+      var data = await readJSON(response);
+      if (!current()) return;
+      if (!response.ok) {
+        setStatus(el("msg"), response.status === 404 ?
+          "Existing claim not found. Check the ID." : "Existing claim status unavailable. Retry the lookup.", "warn");
+        return;
+      }
+      var status = data && typeof data.status === "string" ? data.status.toLowerCase() : "";
+      if (!data || data.id !== id ||
+          ["received", "validated", "queued", "sending", "sent", "confirmed", "failed", "rejected", "paused"].indexOf(status) === -1 ||
+          (data.address && !isValidAddress(data.address))) {
+        setStatus(el("msg"), "Existing claim response did not match the requested ID. Nothing was changed.", "error");
+        return;
+      }
+      renderClaim(data);
+      var stateText = formatClaimState(status);
+      setStatus(el("msg"), "Existing claim (read-only): " + stateText[0], stateText[1]);
+      var card = el("claim-result");
+      if (card && card.focus) card.focus();
+    } catch (_) {
+      if (current()) setStatus(el("msg"), "Existing claim lookup unavailable. Retry without submitting a payment.", "warn");
+    } finally {
+      if (current()) setBusy(btn, false);
+    }
+  }
+
   async function loadAddressStatus() {
     var addr = currentAddress();
     if (!addr || !isValidAddress(addr)) {
@@ -1511,6 +1575,14 @@
     });
     el("claim-form").addEventListener("submit", submitClaim);
     el("btn-resume-claim").addEventListener("click", resumeLastClaim6408);
+    el("btn-existing-claim").addEventListener("click", function () {
+      inspectExistingClaim6521();
+    });
+    el("existing-claim-id").addEventListener("input", function () {
+      state.existingClaimGeneration++;
+      setBusy(el("btn-existing-claim"), false);
+      hidePriorClaimView();
+    });
     el("btn-wallet-connect").addEventListener("click", connectWallet);
     el("btn-wallet-switch-network").addEventListener("click", switchWalletNetwork);
     var walletProvider = el("wallet-provider");
@@ -1538,6 +1610,16 @@
     });
     el("btn-address-history").addEventListener("click", function () {
       loadAddressHistory();
+    });
+    // Delegated event: history is rendered asynchronously using escaped IDs.
+    // Clicking never calls the claim submission handler or persists a key.
+    el("address-history-list").addEventListener("click", function (event) {
+      var target = event && event.target;
+      var button = target && typeof target.closest === "function" ?
+        target.closest("button[data-existing-claim]") : null;
+      if (!button || !el("address-history-list").contains(button)) return;
+      var id = button.getAttribute("data-existing-claim");
+      if (validLastClaimID6408(id)) inspectExistingClaim6521(id);
     });
     var tokenSelect = el("token-id");
     if (tokenSelect) {

@@ -34,6 +34,11 @@ class Handler(BaseHTTPRequestHandler):
                 value = {'number': hex(number), 'hash': cfg.get('anchor', qbft.ANCHOR_HASH)}
             else:
                 value = {'number': hex(number), 'hash': cfg.get('common', '0x' + 'b' * 64)}
+        elif method == 'eth_getTransactionReceipt':
+            value = {'transactionHash': cfg.get('receipt_hash', qbft.PAYOUT_TX),
+                     'blockHash': cfg.get('receipt_block_hash', qbft.ANCHOR_HASH),
+                     'blockNumber': cfg.get('receipt_block_number', hex(anchor)),
+                     'status': cfg.get('receipt_status', '0x1')}
         elif method == 'qbft_getValidatorsByBlockNumber':
             number = int(params[0], 16)
             key = 'anchor_validators' if number == anchor else 'head_validators'
@@ -75,6 +80,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(report['status'], 'PASS')
         self.assertEqual(report['observations']['payout_anchor']['validator_count'], 2)
         self.assertEqual(report['shared_block'], qbft.ANCHOR_NUMBER + 100)
+        self.assertTrue(report['historical_receipt']['two_rpc_agreement'])
         self.assertTrue(any('not by themselves prove' in text for text in report['limitations']))
 
     def test_mismatched_anchor_and_validator_sets_fail(self):

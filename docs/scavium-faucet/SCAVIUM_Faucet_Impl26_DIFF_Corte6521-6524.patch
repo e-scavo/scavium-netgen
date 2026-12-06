@@ -1,0 +1,565 @@
+--- a/cmd/scavium-faucet/internal/frontend/web/index.html
++++ b/cmd/scavium-faucet/internal/frontend/web/index.html
+@@ -401,6 +401,13 @@
+       font-size: 14px;
+     }
+ 
++    .history-inspect {
++      margin-top: 10px;
++      padding: 8px 12px;
++      font-size: 13px;
++      box-shadow: none;
++    }
++
+     .history-meta {
+       color: var(--scavo-text-secondary);
+       font-size: 12px;
+@@ -640,7 +647,17 @@
+       <div id="address-status-kv"></div>
+     </section>
+ 
+-    <section id="claim-result" class="card hidden" aria-labelledby="claim-status-title">
++    <section class="card" aria-labelledby="existing-claim-title">
++      <h2 id="existing-claim-title">Check Existing Claim</h2>
++      <p class="note">Look up a previous claim from this or another browser. This uses a read-only status check; it does not request more funds, require CAPTCHA or connect a wallet.</p>
++      <div class="field">
++        <label for="existing-claim-id">Existing claim ID</label>
++        <input id="existing-claim-id" type="text" placeholder="claim_..." autocomplete="off" spellcheck="false" maxlength="128" />
++      </div>
++      <button id="btn-existing-claim" class="secondary" type="button">Check Claim Status</button>
++    </section>
++
++    <section id="claim-result" class="card hidden" aria-labelledby="claim-status-title" tabindex="-1">
+       <h2 id="claim-status-title">Claim Status</h2>
+       <div id="claim-summary" class="claim-summary hidden" aria-live="polite"></div>
+       <div id="claim-kv"></div>
+--- a/cmd/scavium-faucet/internal/frontend/web/static/faucet.js
++++ b/cmd/scavium-faucet/internal/frontend/web/static/faucet.js
+@@ -7,6 +7,7 @@
+     pollInFlight: false,
+     addressStatusGeneration: 0,
+     addressHistoryGeneration: 0,
++    existingClaimGeneration: 0,
+     submissionInFlight: false,
+     submissionContextGeneration: 0,
+     // Iter6501: public availability is unknown until both trusted reads succeed.
+@@ -762,12 +763,18 @@
+     list.innerHTML = claims.map(function (claim) {
+       var href = txExplorerHref(claim.tx_hash);
+       var tx = href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">Explorer</a>' : esc(claim.tx_hash || "No transaction yet");
++      // Iter6522: history entries can be inspected without re-submitting a
++      // claim. Only canonical opaque IDs become active buttons, never URLs.
++      var action = validLastClaimID6408(claim.id) ?
++        '<button type="button" class="secondary history-inspect" data-existing-claim="' +
++          esc(claim.id) + '">Check this claim</button>' : '';
+       return '<article class="history-item">' +
+         '<div class="history-item-header"><strong>' + esc(claim.id || "claim") + '</strong><span class="claim-badge">' + esc(claim.status || "unknown") + '</span></div>' +
+         '<div class="history-meta">Token: ' + esc(claimTokenLabel(claim)) + '</div>' +
+         '<div class="history-meta">Amount: ' + esc(claimAmountDisplay(claim) || claim.amount_wei || "configured") + '</div>' +
+         '<div class="history-meta">Created: ' + esc(claim.created_at || "n/a") + '</div>' +
+         '<div class="history-meta">Tx: ' + tx + '</div>' +
++        action +
+       '</article>';
+     }).join("");
+     setHidden(card, false);
+@@ -899,6 +906,9 @@
+   }
+ 
+   function startPolling(claimID) {
++    // Any newly accepted/resumed claim supersedes an in-flight manual lookup.
++    state.existingClaimGeneration++;
++    setBusy(el("btn-existing-claim"), false);
+     stopPolling(state.pollGeneration);
+     state.currentClaimID = claimID;
+     var generation = state.pollGeneration;
+@@ -925,6 +935,8 @@
+   // status or explorer link visible. The accepted claim handle is retained in
+   // sessionStorage for explicit user-initiated resume (no automatic POST).
+   function hidePriorClaimView() {
++    state.existingClaimGeneration++;
++    setBusy(el("btn-existing-claim"), false);
+     stopPolling(state.pollGeneration);
+     setHidden(el("claim-result"), true);
+     var link = el("explorer-link");
+@@ -1409,6 +1421,58 @@
+     }
+   }
+ 
++  // Iter6521: inspect an EXISTING claim from a fresh browser session. This
++  // path is independent of payment availability, CAPTCHA and wallet proof.
++  // It performs exactly one public GET: never POST, persist, or start polling.
++  async function inspectExistingClaim6521(claimID) {
++    var input = el("existing-claim-id");
++    var id = String(claimID == null ? (input ? input.value : "") : claimID).trim();
++    if (!validLastClaimID6408(id)) {
++      setStatus(el("msg"), "Enter a valid existing claim ID (letters, digits, _ or -).", "error");
++      return;
++    }
++    if (input) input.value = id;
++    // Supersede any earlier request and the old automatic poll. A late reply
++    // must not repaint another claim or a different form state.
++    hidePriorClaimView();
++    var generation = state.existingClaimGeneration;
++    var btn = el("btn-existing-claim");
++    setBusy(btn, true, "Checking...");
++    setStatus(el("msg"), "Checking an existing claim. No new payment is requested.", "info");
++    function current() {
++      return generation === state.existingClaimGeneration &&
++        (!input || input.value.trim() === id);
++    }
++    try {
++      var response = await fetch("/api/v1/claim/" + encodeURIComponent(id), {
++        method: "GET", cache: "no-store", headers: { Accept: "application/json" },
++      });
++      var data = await readJSON(response);
++      if (!current()) return;
++      if (!response.ok) {
++        setStatus(el("msg"), response.status === 404 ?
++          "Existing claim not found. Check the ID." : "Existing claim status unavailable. Retry the lookup.", "warn");
++        return;
++      }
++      var status = data && typeof data.status === "string" ? data.status.toLowerCase() : "";
++      if (!data || data.id !== id ||
++          ["received", "validated", "queued", "sending", "sent", "confirmed", "failed", "rejected", "paused"].indexOf(status) === -1 ||
++          (data.address && !isValidAddress(data.address))) {
++        setStatus(el("msg"), "Existing claim response did not match the requested ID. Nothing was changed.", "error");
++        return;
++      }
++      renderClaim(data);
++      var stateText = formatClaimState(status);
++      setStatus(el("msg"), "Existing claim (read-only): " + stateText[0], stateText[1]);
++      var card = el("claim-result");
++      if (card && card.focus) card.focus();
++    } catch (_) {
++      if (current()) setStatus(el("msg"), "Existing claim lookup unavailable. Retry without submitting a payment.", "warn");
++    } finally {
++      if (current()) setBusy(btn, false);
++    }
++  }
++
+   async function loadAddressStatus() {
+     var addr = currentAddress();
+     if (!addr || !isValidAddress(addr)) {
+@@ -1511,6 +1575,14 @@
+     });
+     el("claim-form").addEventListener("submit", submitClaim);
+     el("btn-resume-claim").addEventListener("click", resumeLastClaim6408);
++    el("btn-existing-claim").addEventListener("click", function () {
++      inspectExistingClaim6521();
++    });
++    el("existing-claim-id").addEventListener("input", function () {
++      state.existingClaimGeneration++;
++      setBusy(el("btn-existing-claim"), false);
++      hidePriorClaimView();
++    });
+     el("btn-wallet-connect").addEventListener("click", connectWallet);
+     el("btn-wallet-switch-network").addEventListener("click", switchWalletNetwork);
+     var walletProvider = el("wallet-provider");
+@@ -1539,6 +1611,16 @@
+     el("btn-address-history").addEventListener("click", function () {
+       loadAddressHistory();
+     });
++    // Delegated event: history is rendered asynchronously using escaped IDs.
++    // Clicking never calls the claim submission handler or persists a key.
++    el("address-history-list").addEventListener("click", function (event) {
++      var target = event && event.target;
++      var button = target && typeof target.closest === "function" ?
++        target.closest("button[data-existing-claim]") : null;
++      if (!button || !el("address-history-list").contains(button)) return;
++      var id = button.getAttribute("data-existing-claim");
++      if (validLastClaimID6408(id)) inspectExistingClaim6521(id);
++    });
+     var tokenSelect = el("token-id");
+     if (tokenSelect) {
+       tokenSelect.addEventListener("change", function () {
+--- a/scripts/accept-impl26-px61-qbft-6500.py
++++ b/scripts/accept-impl26-px61-qbft-6500.py
+@@ -17,11 +17,12 @@
+ CHAIN_ID = 1987374788
+ ANCHOR_NUMBER = 8980223
+ ANCHOR_HASH = '0xc55c135a81a783b481684bacbf79f7cbd8cf07258fcd6bc46706f2bf1dbcd95f'
++PAYOUT_TX = '0x542a38850eba2c82058cb97d0bab18f06efc3982cb52d7491a81797293121497'
+ HEX32 = re.compile(r'0x[0-9a-fA-F]{64}\Z')
+ ADDRESS = re.compile(r'0x[0-9a-fA-F]{40}\Z')
+ QUANTITY = re.compile(r'0x(?:0|[1-9a-fA-F][0-9a-fA-F]*)\Z')
+ METHODS = frozenset(('eth_chainId', 'eth_blockNumber', 'eth_getBlockByNumber',
+-                     'qbft_getValidatorsByBlockNumber'))
++                     'qbft_getValidatorsByBlockNumber', 'eth_getTransactionReceipt'))
+ 
+ 
+ class ObservationError(Exception):
+@@ -93,6 +94,27 @@
+     return hash_value.lower()
+ 
+ 
++def verified_payout_receipt6523(url):
++    """Require both RPCs to report the SAME successful canonical payout.
++
++    This is an Ethereum read-only receipt observation, NOT a proof of amount,
++    sender custody, independent validators or economic/QBFT finality.
++    """
++    receipt = rpc(url, 'eth_getTransactionReceipt', [PAYOUT_TX])
++    require(isinstance(receipt, dict), 'historical payout receipt not found')
++    tx_hash = receipt.get('transactionHash')
++    block_hash = receipt.get('blockHash')
++    require(isinstance(tx_hash, str) and HEX32.fullmatch(tx_hash) is not None and
++            tx_hash.lower() == PAYOUT_TX, 'historical receipt tx hash mismatch')
++    require(isinstance(block_hash, str) and HEX32.fullmatch(block_hash) is not None and
++            block_hash.lower() == ANCHOR_HASH, 'historical receipt canonical block mismatch')
++    require(quantity(receipt.get('blockNumber'), 'receipt block number') == ANCHOR_NUMBER,
++            'historical receipt block number mismatch')
++    require(quantity(receipt.get('status'), 'receipt status') == 1,
++            'historical payout receipt not successful')
++    return (tx_hash.lower(), block_hash.lower(), ANCHOR_NUMBER, 1)
++
++
+ def validator_set(url, number):
+     validators = rpc(url, 'qbft_getValidatorsByBlockNumber', [hex(number)])
+     require(isinstance(validators, list) and bool(validators), 'QBFT validator set absent')
+@@ -109,6 +131,7 @@
+     require(p.geturl() != s.geturl(), 'two distinct RPC endpoints required')
+     require(isinstance(min_depth, int) and min_depth >= 1, 'minimum depth invalid')
+     seen = []
++    receipts = []
+     for url in (primary, secondary):
+         require(quantity(rpc(url, 'eth_chainId'), 'chain ID') == CHAIN_ID,
+                 'RPC chain ID differs from pinned TESTNET')
+@@ -118,7 +141,9 @@
+         require(canonical_block(url, 0) != '0x' + '0' * 64, 'zero genesis hash')
+         require(canonical_block(url, ANCHOR_NUMBER) == ANCHOR_HASH,
+                 'historical payout anchor block hash mismatch')
++        receipts.append(verified_payout_receipt6523(url))
+         seen.append(height)
++    require(receipts[0] == receipts[1], 'two-RPC historical payout receipt mismatch')
+     shared = min(seen)
+     require(canonical_block(primary, 0) == canonical_block(secondary, 0),
+             'RPC genesis hash mismatch')
+@@ -133,8 +158,10 @@
+             'chain_id': CHAIN_ID, 'primary_head': seen[0], 'secondary_head': seen[1],
+             'shared_block': shared, 'anchor_confirmations_min': shared - ANCHOR_NUMBER + 1,
+             'observations': result,
++            'historical_receipt': {'tx_hash': PAYOUT_TX, 'block': ANCHOR_NUMBER,
++                                   'status': 1, 'two_rpc_agreement': True},
+             'limitations': ['distinct RPC URLs do not demonstrate independent operators',
+-                            'historical validators and matching block hashes do not by themselves prove QBFT finality',
++                            'matching receipt, validator sets and block hashes do not by themselves prove QBFT finality',
+                             'does not exercise sender, failover, reorg or new payout']}
+ 
+ 
+--- a/scripts/impl26/test-qbft-observation-6500.py
++++ b/scripts/impl26/test-qbft-observation-6500.py
+@@ -34,6 +34,11 @@
+                 value = {'number': hex(number), 'hash': cfg.get('anchor', qbft.ANCHOR_HASH)}
+             else:
+                 value = {'number': hex(number), 'hash': cfg.get('common', '0x' + 'b' * 64)}
++        elif method == 'eth_getTransactionReceipt':
++            value = {'transactionHash': cfg.get('receipt_hash', qbft.PAYOUT_TX),
++                     'blockHash': cfg.get('receipt_block_hash', qbft.ANCHOR_HASH),
++                     'blockNumber': cfg.get('receipt_block_number', hex(anchor)),
++                     'status': cfg.get('receipt_status', '0x1')}
+         elif method == 'qbft_getValidatorsByBlockNumber':
+             number = int(params[0], 16)
+             key = 'anchor_validators' if number == anchor else 'head_validators'
+@@ -75,6 +80,7 @@
+         self.assertEqual(report['status'], 'PASS')
+         self.assertEqual(report['observations']['payout_anchor']['validator_count'], 2)
+         self.assertEqual(report['shared_block'], qbft.ANCHOR_NUMBER + 100)
++        self.assertTrue(report['historical_receipt']['two_rpc_agreement'])
+         self.assertTrue(any('not by themselves prove' in text for text in report['limitations']))
+ 
+     def test_mismatched_anchor_and_validator_sets_fail(self):
+--- /dev/null
++++ b/scripts/impl26/test-existing-claim-lookup-6521-6522.cjs
+@@ -0,0 +1,151 @@
++'use strict';
++// Impl26 PX5.2: inspect a historical claim from a fresh browser session.
++// This fixture has NO real network, wallet, CAPTCHA, SQLite or blockchain.
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const vm = require('node:vm');
++
++const html = fs.readFileSync(path.join(__dirname, '../../cmd/scavium-faucet/internal/frontend/web/index.html'), 'utf8');
++const js = fs.readFileSync(path.join(__dirname, '../../cmd/scavium-faucet/internal/frontend/web/static/faucet.js'), 'utf8');
++const ADDRESS = '0x' + '1'.repeat(40);
++const HISTORICAL = 'claim_e982cdf56e6c1377e70b66174e33d115';
++const TX = '0x542a38850eba2c82058cb97d0bab18f06efc3982cb52d7491a81797293121497';
++const response = (data, code = 200) => ({ok: code >= 200 && code < 300, status: code, json: async () => data});
++
++function browser() {
++  const nodes = new Map(), events = {}, queries = [], memory = new Map();
++  const timers = new Map(); let timerID = 0;
++  function node(id) {
++    if (!nodes.has(id)) nodes.set(id, {
++      id, value: '', checked: false, disabled: false, textContent: '', className: 'hidden', innerHTML: '',
++      dataset: {}, handlers: {}, classList: {add() {}, remove() {}},
++      addEventListener(event, callback) {this.handlers[event] = callback;},
++      appendChild(option) {if (!this.value) this.value = option.value;},
++      setAttribute() {}, removeAttribute() {}, focus() {this.focused = true;},
++      contains(candidate) {return candidate && candidate.parent === this;},
++    });
++    return nodes.get(id);
++  }
++  node('address').value = ADDRESS;
++  async function fetch(url, opts = {}) {
++    if (url === '/api/v1/config') return response({chain_id: 1987374788, captcha_provider: 'disabled', explorer_tx_url: 'https://explorer.testnet.scavium.network/tx/{txHash}'});
++    if (url === '/api/v1/tokens') return response({tokens: []});
++    if (url === '/api/v1/status') return response({status: 'active'});
++    if (url === '/api/v1/claim') throw Error('unexpected POST: the reader must never create a claim');
++    return new Promise((resolve, reject) => queries.push({
++      url, opts,
++      resolve(data, code=200) {resolve(response(data, code));},
++      reject() {reject(Error('simulated outage'));},
++    }));
++  }
++  const window = {
++    sessionStorage: {
++      getItem(key) {return memory.get(key) || null;},
++      setItem(key, value) {memory.set(key, value);},
++      removeItem(key) {memory.delete(key);},
++    },
++    crypto: {randomUUID() {throw Error('lookup must not generate an idempotency key');}},
++    addEventListener(event, callback) {events[event] = callback;},
++  };
++  vm.runInNewContext(js, {
++    window, document: {getElementById: node, createElement: () => node('dynamic')},
++    fetch, URL, BigInt, console,
++    setInterval(callback) {const id = ++timerID; timers.set(id, callback); return id;},
++    clearInterval(id) {timers.delete(id);},
++  });
++  return {
++    node, queries, memory, timers,
++    async init() {await events.DOMContentLoaded();},
++    lookup(id) {if (id !== undefined) node('existing-claim-id').value = id; return node('btn-existing-claim').handlers.click();},
++    edit(id) {node('existing-claim-id').value = id; node('existing-claim-id').handlers.input();},
++    changeAddress(addr) {node('address').value = addr; node('address').handlers.input();},
++    history() {return node('btn-address-history').handlers.click();},
++    historyClick(id) {
++      const button = {parent: node('address-history-list'), getAttribute(name) {
++        return name === 'data-existing-claim' ? id : null;
++      }};
++      return node('address-history-list').handlers.click({target: {closest() {return button;}}});
++    },
++  };
++}
++const historical = () => ({id: HISTORICAL, status: 'confirmed', address: ADDRESS, tx_hash: TX, amount_wei: '1000000000000000000'});
++async function tick() {for (let i=0; i<12; ++i) await Promise.resolve();}
++
++(async function main() {
++  assert.match(html, /id="existing-claim-id"/, 'manual ID input must be visible');
++  assert.match(html, /id="btn-existing-claim"/, 'read-only lookup must be accessible');
++  assert.match(html, /id="claim-result"[^>]+tabindex="-1"/, 'result must be keyboard-focusable');
++
++  // 6521: a new browser session can fetch the known confirmed payout by ID.
++  const b = browser(); await b.init();
++  assert.equal(b.queries.length, 0, 'page load must not automatically request a claim');
++  assert.equal(b.memory.size, 0);
++  b.lookup(HISTORICAL);
++  assert.equal(b.queries.length, 1);
++  assert.equal(b.queries[0].url, '/api/v1/claim/' + HISTORICAL);
++  assert.equal(b.queries[0].opts.method, 'GET');
++  assert.equal(b.queries[0].opts.cache, 'no-store');
++  b.queries[0].resolve(historical()); await tick();
++  assert.match(b.node('claim-kv').innerHTML, /claim_e982cdf/);
++  assert.match(b.node('claim-kv').innerHTML, /542a38850eba2c82/);
++  assert.match(b.node('msg').textContent, /read-only.*confirmed/i);
++  assert.equal(b.node('claim-result').focused, true);
++  assert.equal(b.memory.size, 0, 'manual lookup must not persist a last-claim or idempotency handle');
++  assert.equal(b.timers.size, 0, 'one GET only, no automatic poll');
++
++  // Unsafe/malformed ID is rejected locally before even attempting HTTP.
++  for (const id of ['', '../admin', 'abc/def', 'x'.repeat(129), 'a%2fb', '<script>']) {
++    const count = b.queries.length;
++    await b.lookup(id);
++    assert.equal(b.queries.length, count, `invalid ID must not touch HTTP: ${id}`);
++  }
++
++  // 6522: history opens the same read-only inspection flow, no extra POST.
++  b.changeAddress(ADDRESS);
++  b.history();
++  assert.equal(b.queries.length, 2);
++  b.queries[1].resolve({address: ADDRESS, claims: [historical()]}); await tick();
++  assert.match(b.node('address-history-list').innerHTML, /data-existing-claim="claim_e982cdf/);
++  b.historyClick(HISTORICAL);
++  assert.equal(b.queries.length, 3);
++  assert.equal(b.queries[2].url, '/api/v1/claim/' + HISTORICAL);
++  b.queries[2].resolve(historical()); await tick();
++  assert.equal(b.memory.size, 0);
++
++  // The reader rejects forged response IDs and unknown life-cycle states.
++  b.lookup(HISTORICAL); b.queries[3].resolve({...historical(), id: 'foreign-claim'}); await tick();
++  assert.match(b.node('msg').textContent, /did not match/i);
++  b.lookup(HISTORICAL); b.queries[4].resolve({...historical(), status: 'unexpected'}); await tick();
++  assert.match(b.node('msg').textContent, /did not match/i);
++
++  // HTTP 404 / temporary failure never converts into a payment request.
++  b.lookup(HISTORICAL); b.queries[5].resolve({code: 'claim_not_found'}, 404); await tick();
++  assert.match(b.node('msg').textContent, /not found/i);
++  b.lookup(HISTORICAL); b.queries[6].reject(); await tick();
++  assert.match(b.node('msg').textContent, /unavailable/i);
++
++  // Overlapping lookups: the latest request wins, regardless of completion order.
++  b.lookup('first-id'); b.lookup(HISTORICAL);
++  b.queries[8].resolve(historical()); await tick();
++  b.queries[7].resolve({id: 'first-id', status: 'failed'}); await tick();
++  assert.match(b.node('claim-kv').innerHTML, /claim_e982cdf/);
++  assert.doesNotMatch(b.node('claim-kv').innerHTML, /first-id/);
++
++  // Editing the ID, switching recipients, and starting a new lookup invalidate stale reads.
++  b.lookup(HISTORICAL); b.edit('updated'); b.queries[9].resolve(historical()); await tick();
++  assert.doesNotMatch(b.node('msg').textContent, /read-only.*confirmed/);
++  b.lookup(HISTORICAL); b.changeAddress('0x' + '2'.repeat(40));
++  b.queries[10].resolve(historical()); await tick();
++  assert.doesNotMatch(b.node('msg').textContent, /read-only.*confirmed/);
++
++  // History may contain a malformed ID; it must not render an actionable control.
++  const c = browser(); await c.init(); c.history();
++  c.queries[0].resolve({address: ADDRESS, claims:[{id:'../bad', address: ADDRESS, status:'confirmed'}]}); await tick();
++  assert.doesNotMatch(c.node('address-history-list').innerHTML, /data-existing-claim=/);
++  c.historyClick('../bad');
++  assert.equal(c.queries.length, 1);
++  assert.equal(c.memory.size, 0);
++
++  console.log('6521-6522: manual historical lookup, history inspection, malformed IDs, stale races, no POST/storage/poll PASS');
++})().catch(err => {console.error(err); process.exitCode = 1;});
+--- /dev/null
++++ b/scripts/impl26/test-qbft-payout-receipt-6524.py
+@@ -0,0 +1,78 @@
++#!/usr/bin/env python3
++"""Focal synthetic RPC tests: canonical payout receipt from both endpoints.
++
++No network beyond local 127.0.0.1 test servers, no real RPC or live service.
++"""
++import importlib.util
++from pathlib import Path
++import unittest
++
++SOURCE = Path(__file__).with_name('test-qbft-observation-6500.py')
++SPEC = importlib.util.spec_from_file_location('fixture_qbft6500_6524', SOURCE)
++fixture = importlib.util.module_from_spec(SPEC)
++SPEC.loader.exec_module(fixture)
++qbft = fixture.qbft
++
++
++class HistoricalReceipt6524(unittest.TestCase):
++    def setUp(self):
++        self.servers = []
++
++    def tearDown(self):
++        for server in self.servers:
++            server.shutdown()
++            server.server_close()
++
++    def rpc(self, config=None):
++        server = fixture.ThreadingHTTPServer(('127.0.0.1', 0), fixture.Handler)
++        server.cfg = config or {}
++        thread = fixture.threading.Thread(target=server.serve_forever, daemon=True)
++        thread.start()
++        self.servers.append(server)
++        return 'http://127.0.0.1:' + str(server.server_address[1])
++
++    def observe(self, a=None, b=None):
++        return qbft.observe(self.rpc(a), self.rpc(b), 12, True)
++
++    def test_receipt_matches_pinned_transaction_on_both_nodes(self):
++        report = self.observe()
++        receipt = report['historical_receipt']
++        self.assertEqual(receipt['status'], 1)
++        self.assertEqual(receipt['tx_hash'], qbft.PAYOUT_TX)
++        self.assertEqual(receipt['block'], qbft.ANCHOR_NUMBER)
++        self.assertTrue(receipt['two_rpc_agreement'])
++        self.assertTrue(any('not by themselves prove' in x for x in report['limitations']))
++
++    def test_second_provider_cannot_forge_different_receipt(self):
++        for field, value in (
++            ('receipt_hash', '0x' + '1' * 64),
++            ('receipt_block_hash', '0x' + '2' * 64),
++            ('receipt_block_number', hex(qbft.ANCHOR_NUMBER + 1)),
++            ('receipt_status', '0x0'),
++            ('receipt_status', 'bad'),
++            ('receipt_block_number', 'invalid'),
++            ('receipt_hash', None),
++            ('receipt_block_hash', None),
++        ):
++            with self.subTest(field=field, value=value):
++                with self.assertRaises(qbft.ObservationError):
++                    self.observe({}, {field: value})
++
++    def test_both_providers_must_pin_the_same_historical_fact(self):
++        # Even two mutually consistent but wrong observations are never PASS.
++        bogus = {'receipt_hash': '0x' + '3' * 64}
++        with self.assertRaises(qbft.ObservationError):
++            self.observe(bogus, bogus)
++        with self.assertRaises(qbft.ObservationError):
++            self.observe({'receipt_status': '0x0'}, {'receipt_status': '0x0'})
++
++    def test_receipt_rpc_is_allowlisted_but_writes_are_not(self):
++        u = self.rpc()
++        self.assertIsInstance(qbft.verified_payout_receipt6523(u), tuple)
++        for method in ('eth_sendTransaction', 'eth_sendRawTransaction', 'personal_unlockAccount'):
++            with self.subTest(method=method), self.assertRaises(qbft.ObservationError):
++                qbft.rpc(u, method, [])
++
++
++if __name__ == '__main__':
++    unittest.main()
+--- /dev/null
++++ b/cmd/scavium-faucet/internal/frontend/web_existing_claim_6524_test.go
+@@ -0,0 +1,29 @@
++package frontend
++
++import (
++	"bytes"
++	"net/http"
++	"net/http/httptest"
++	"testing"
++)
++
++// The deployed Go binary must embed the exact public historical-claim controls.
++// This is an offline file-server check; it never submits a faucet claim.
++func TestPublicExistingClaimEmbeddedHTML6524(t *testing.T) {
++	rec := httptest.NewRecorder()
++	Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
++	if rec.Code != http.StatusOK {
++		t.Fatalf("public index HTTP %d", rec.Code)
++	}
++	for _, needle := range [][]byte{
++		[]byte(`id="existing-claim-id"`),
++		[]byte(`id="btn-existing-claim"`),
++		[]byte(`id="address-history-list"`),
++		[]byte(`id="claim-result"`),
++		[]byte(`tabindex="-1"`),
++	} {
++		if !bytes.Contains(rec.Body.Bytes(), needle) {
++			t.Fatalf("public embedded page missing %s", needle)
++		}
++	}
++}
+--- /dev/null
++++ b/scripts/check-impl26-functional-6521-6524.sh
+@@ -0,0 +1,25 @@
++#!/usr/bin/env bash
++# Impl26 6521-6524 focal acceptance. No real RPC, no live browser, no
++# transfer, no production SQLite, no SSH, no suite integral and no race suite.
++set -euo pipefail
++ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
++cd "$ROOT"
++export GOMAXPROCS="${GOMAXPROCS:-2}"
++export GOPROXY="${GOPROXY:-off}"
++export GOSUMDB="${GOSUMDB:-off}"
++for pass in 1 2; do
++  echo "==> focused pass ${pass}: PX5.2 existing historical claim browser GET-only"
++  node --check cmd/scavium-faucet/internal/frontend/web/static/faucet.js
++  node scripts/impl26/test-existing-claim-lookup-6521-6522.cjs
++  node scripts/impl26/test-public-claim-identity-6502.cjs
++  node scripts/impl26/test-claim-status-reconciliation-6517.cjs
++  node scripts/impl26/test-claim-result-reconciliation-6497-6498.cjs
++  node scripts/impl26/test-address-lookup-isolation-6492.cjs
++  echo "==> focused pass ${pass}: PX6.1 historical receipt, two synthetic RPCs"
++  python3 -m unittest -q scripts/impl26/test-qbft-payout-receipt-6524.py scripts/impl26/test-qbft-observation-6500.py
++  echo "==> focused pass ${pass}: embedded public HTML and script"
++  go test -count=1 -p=2 -run 'TestPublicExistingClaimEmbeddedHTML6524|TestPhase30PublicFaucetJSMatchesSource6518|TestHandlerServesStaticJS' ./cmd/scavium-faucet/internal/frontend
++done
++python3 -m py_compile scripts/accept-impl26-px61-qbft-6500.py scripts/impl26/test-qbft-payout-receipt-6524.py
++bash -n scripts/check-impl26-functional-6521-6524.sh
++printf '%s\n' 'PASS: 6521-6524 focused checks x2; no remote side effects'

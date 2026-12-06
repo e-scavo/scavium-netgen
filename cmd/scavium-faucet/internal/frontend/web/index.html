@@ -401,6 +401,13 @@
       font-size: 14px;
     }
 
+    .history-inspect {
+      margin-top: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      box-shadow: none;
+    }
+
     .history-meta {
       color: var(--scavo-text-secondary);
       font-size: 12px;
@@ -640,7 +647,17 @@
       <div id="address-status-kv"></div>
     </section>
 
-    <section id="claim-result" class="card hidden" aria-labelledby="claim-status-title">
+    <section class="card" aria-labelledby="existing-claim-title">
+      <h2 id="existing-claim-title">Check Existing Claim</h2>
+      <p class="note">Look up a previous claim from this or another browser. This uses a read-only status check; it does not request more funds, require CAPTCHA or connect a wallet.</p>
+      <div class="field">
+        <label for="existing-claim-id">Existing claim ID</label>
+        <input id="existing-claim-id" type="text" placeholder="claim_..." autocomplete="off" spellcheck="false" maxlength="128" />
+      </div>
+      <button id="btn-existing-claim" class="secondary" type="button">Check Claim Status</button>
+    </section>
+
+    <section id="claim-result" class="card hidden" aria-labelledby="claim-status-title" tabindex="-1">
       <h2 id="claim-status-title">Claim Status</h2>
       <div id="claim-summary" class="claim-summary hidden" aria-live="polite"></div>
       <div id="claim-kv"></div>

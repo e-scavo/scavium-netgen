@@ -9,7 +9,7 @@ import "strings"
 // callers of the exported permission predicate; it has no HTTP handler.
 func adminReadResource5128(path string) bool {
 	switch path {
-	case "/api/v1/admin/dashboard", "/api/v1/admin/canonical-alerts",
+	case "/api/v1/admin/whoami", "/api/v1/admin/dashboard", "/api/v1/admin/canonical-alerts",
 		"/api/v1/admin/canonical-alerts/summary", "/api/v1/admin/canonical-audit/health",
 		"/api/v1/admin/runtime", "/api/v1/admin/wallet", "/api/v1/admin/tokens",
 		"/api/v1/admin/token-registrations", "/api/v1/admin/registrations",

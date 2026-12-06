@@ -1,0 +1,28 @@
+SCAVIUM Faucet / Impl26 / PhaseX - corte 6519-6520 (2026-12-06)
+
+Base declarada aplicada DEV/TESTNET por operador: 6518.
+Delta generado: 6519-6520 (LOCAL; NO APLICADO ni desplegado en este corte).
+
+6519 codigo Go: GET /api/v1/admin/whoami con same auth middleware, ACL explicita,
+      respuesta minima {"role":"..."} y Cache-Control no-store.
+      Pruebas HTTP: admin, operator, viewer, anonimo, invalida, admin legacy,
+      fallback de operator ausente, verbos prohibidos, sin secretos.
+6520 script Python: rol del entorno del proceso systemd en lectura,
+      loopback GET unicamente, no POST/RPC/DB, no imprimir credenciales.
+      Tests sinteticos: 10, incl. PASS/PARTIAL/FAIL, ausencia opcionales,
+      inconsistencias, fuga de secretos y formato de URL.
+
+bash scripts/check-impl26-functional-6519-6520.sh:
+  ronda 1: httpapi Go PASS, app Go PASS, admin Go PASS, Python 10 PASS, py_compile PASS, bash -n PASS.
+  ronda 2: httpapi Go PASS, app Go PASS, admin Go PASS, Python 10 PASS, py_compile PASS, bash -n PASS.
+  resultado: PASS x2.
+GOMAXPROCS=2 GOPROXY=off GOSUMDB=off go build -p=2 -o <fuera-del-repo> ./cmd/scavium-faucet: PASS.
+GOMAXPROCS=2 GOPROXY=off GOSUMDB=off go vet -p=2 ./cmd/scavium-faucet/internal/httpapi ./cmd/scavium-faucet/internal/admin: PASS.
+
+Primer intento de Go test frio se excedio tiempo durante compilacion inicial
+de dependencias en este entorno; reintentos focales posteriores PASS.
+No se ejecuto suite Go integral, -race, make build 16 ejecutables, VPS, TESTNET,
+SQLite productiva, transferencia, reconciliacion RPC ni failover real.
+
+Hitos generales nuevos cerrados: 0. Progreso historico 82% completo, 18% pendiente;
+X.5 no recalculado (sin denominador ponderado auditado).

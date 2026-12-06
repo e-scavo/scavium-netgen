@@ -17,11 +17,12 @@ import urllib.request
 CHAIN_ID = 1987374788
 ANCHOR_NUMBER = 8980223
 ANCHOR_HASH = '0xc55c135a81a783b481684bacbf79f7cbd8cf07258fcd6bc46706f2bf1dbcd95f'
+PAYOUT_TX = '0x542a38850eba2c82058cb97d0bab18f06efc3982cb52d7491a81797293121497'
 HEX32 = re.compile(r'0x[0-9a-fA-F]{64}\Z')
 ADDRESS = re.compile(r'0x[0-9a-fA-F]{40}\Z')
 QUANTITY = re.compile(r'0x(?:0|[1-9a-fA-F][0-9a-fA-F]*)\Z')
 METHODS = frozenset(('eth_chainId', 'eth_blockNumber', 'eth_getBlockByNumber',
-                     'qbft_getValidatorsByBlockNumber'))
+                     'qbft_getValidatorsByBlockNumber', 'eth_getTransactionReceipt'))
 
 
 class ObservationError(Exception):
@@ -93,6 +94,27 @@ def canonical_block(url, number):
     return hash_value.lower()
 
 
+def verified_payout_receipt6523(url):
+    """Require both RPCs to report the SAME successful canonical payout.
+
+    This is an Ethereum read-only receipt observation, NOT a proof of amount,
+    sender custody, independent validators or economic/QBFT finality.
+    """
+    receipt = rpc(url, 'eth_getTransactionReceipt', [PAYOUT_TX])
+    require(isinstance(receipt, dict), 'historical payout receipt not found')
+    tx_hash = receipt.get('transactionHash')
+    block_hash = receipt.get('blockHash')
+    require(isinstance(tx_hash, str) and HEX32.fullmatch(tx_hash) is not None and
+            tx_hash.lower() == PAYOUT_TX, 'historical receipt tx hash mismatch')
+    require(isinstance(block_hash, str) and HEX32.fullmatch(block_hash) is not None and
+            block_hash.lower() == ANCHOR_HASH, 'historical receipt canonical block mismatch')
+    require(quantity(receipt.get('blockNumber'), 'receipt block number') == ANCHOR_NUMBER,
+            'historical receipt block number mismatch')
+    require(quantity(receipt.get('status'), 'receipt status') == 1,
+            'historical payout receipt not successful')
+    return (tx_hash.lower(), block_hash.lower(), ANCHOR_NUMBER, 1)
+
+
 def validator_set(url, number):
     validators = rpc(url, 'qbft_getValidatorsByBlockNumber', [hex(number)])
     require(isinstance(validators, list) and bool(validators), 'QBFT validator set absent')
@@ -109,6 +131,7 @@ def observe(primary, secondary, min_depth=12, allow_http=False):
     require(p.geturl() != s.geturl(), 'two distinct RPC endpoints required')
     require(isinstance(min_depth, int) and min_depth >= 1, 'minimum depth invalid')
     seen = []
+    receipts = []
     for url in (primary, secondary):
         require(quantity(rpc(url, 'eth_chainId'), 'chain ID') == CHAIN_ID,
                 'RPC chain ID differs from pinned TESTNET')
@@ -118,7 +141,9 @@ def observe(primary, secondary, min_depth=12, allow_http=False):
         require(canonical_block(url, 0) != '0x' + '0' * 64, 'zero genesis hash')
         require(canonical_block(url, ANCHOR_NUMBER) == ANCHOR_HASH,
                 'historical payout anchor block hash mismatch')
+        receipts.append(verified_payout_receipt6523(url))
         seen.append(height)
+    require(receipts[0] == receipts[1], 'two-RPC historical payout receipt mismatch')
     shared = min(seen)
     require(canonical_block(primary, 0) == canonical_block(secondary, 0),
             'RPC genesis hash mismatch')
@@ -133,8 +158,10 @@ def observe(primary, secondary, min_depth=12, allow_http=False):
             'chain_id': CHAIN_ID, 'primary_head': seen[0], 'secondary_head': seen[1],
             'shared_block': shared, 'anchor_confirmations_min': shared - ANCHOR_NUMBER + 1,
             'observations': result,
+            'historical_receipt': {'tx_hash': PAYOUT_TX, 'block': ANCHOR_NUMBER,
+                                   'status': 1, 'two_rpc_agreement': True},
             'limitations': ['distinct RPC URLs do not demonstrate independent operators',
-                            'historical validators and matching block hashes do not by themselves prove QBFT finality',
+                            'matching receipt, validator sets and block hashes do not by themselves prove QBFT finality',
                             'does not exercise sender, failover, reorg or new payout']}
 
 

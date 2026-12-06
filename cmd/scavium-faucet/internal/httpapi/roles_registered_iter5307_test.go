@@ -14,7 +14,7 @@ import (
 // static and action routes served by the real HTTP router.
 func TestAdmin5307RegisteredHTTPRouteContract(t *testing.T) {
 	paths := []string{
-		"/api/v1/admin/dashboard", "/api/v1/admin/canonical-alerts", "/api/v1/admin/canonical-alerts/summary",
+		"/api/v1/admin/whoami", "/api/v1/admin/dashboard", "/api/v1/admin/canonical-alerts", "/api/v1/admin/canonical-alerts/summary",
 		"/api/v1/admin/canonical-audit/health", "/api/v1/admin/runtime", "/api/v1/admin/wallet",
 		"/api/v1/admin/tokens", "/api/v1/admin/token-registrations", "/api/v1/admin/queue",
 		"/api/v1/admin/metrics", "/api/v1/admin/metrics/prometheus", "/api/v1/admin/claims",

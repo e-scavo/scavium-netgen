@@ -1,0 +1,30 @@
+SCAVIUM Impl26 — Corte 6524 — Validaciones ejecutadas el 2026-12-06
+
+BASE: DEV/TESTNET aplicados hasta 6518 según operador; 6519–6524 acumulados solo LOCAL.
+NO se consultó TESTNET, servicio, SQLite productiva o RPC externos; no fondos.
+
+[PASS] bash scripts/check-impl26-functional-6519-6520.sh
+       Dos pasadas focales: router roles Go en httpapi/app/admin, 10 pruebas Python por ronda.
+[PASS] bash scripts/check-impl26-functional-6521-6524.sh
+       Dos pasadas focales: 5 scripts Node por ronda, 8 casos Python QBFT+recibo por ronda,
+       Go tests focales de HTML público y archivo JS embebido (frontend).
+[PASS] node --check cmd/scavium-faucet/internal/frontend/web/static/faucet.js
+[PASS] python3 -m py_compile scripts/accept-impl26-px61-qbft-6500.py
+       y test-qbft-payout-receipt-6524.py
+[PASS] bash -n scripts/check-impl26-functional-6521-6524.sh
+[PASS] GOPROXY=off GOSUMDB=off GOMAXPROCS=2 go build -p=2 -o <fuera-del-repo>/scavium-faucet-6524 ./cmd/scavium-faucet
+[PASS] GOPROXY=off GOSUMDB=off GOMAXPROCS=2 go vet -p=2 ./cmd/scavium-faucet/internal/frontend
+[PASS] node scripts/impl26/test-existing-claim-lookup-6521-6522.cjs (en runner, x2)
+[PASS] python3 -m unittest -q scripts/impl26/test-qbft-payout-receipt-6524.py (en runner, x2)
+
+[PARCIAL, NO CONTABILIZAR COMO PASS] scripts/check-impl26-functional-6516-6518.sh
+       Ejecución inicial JS PASS, etapa de tests migración Python excedió timeout local de 120s.
+       No reintentada para evitar suite integral/costosa; no hay error funcional probado.
+
+[NO EJECUTADO] go test ./...; go test -race; nuevos pagos; wallet/CAPTCHA navegador real;
+               RPC de segundo operador, finalidad QBFT real, failover real;
+               pruebas con base SQLite legada real, restart/migración/deploy TESTNET.
+
+HITOS GENERALES NUEVOS CERRADOS: 0.
+PROGRESO GLOBAL HISTÓRICO: 82% completo, 18% pendiente.
+PX X.5: sin nuevo porcentaje ponderado validable.

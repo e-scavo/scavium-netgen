@@ -200,6 +200,7 @@ func NewHandler(deps Dependencies) http.Handler {
 
 	// Admin routes — all protected by bearer-token auth.
 	adminMux := http.NewServeMux()
+	adminMux.HandleFunc("/api/v1/admin/whoami", handleAdminWhoAmI6519)
 	adminMux.HandleFunc("/api/v1/admin/dashboard", handleAdminDashboard(deps.AdminService))
 	adminMux.HandleFunc("/api/v1/admin/canonical-alerts", handleAdminCanonicalAlerts2952(deps.CanonicalAlertReader))
 	adminMux.HandleFunc("/api/v1/admin/canonical-alerts/summary", handleAdminCanonicalAlertSummary2956(deps.CanonicalAlertReader))
