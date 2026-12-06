@@ -1,0 +1,12 @@
+SCAVIUM Faucet Impl26 — 2026-12-06 — Correctivo 6538.1
+Base operador: ZIP completo 6538; primera ejecución focal reportó PX1 24 PASS y PX6.1 cuatro errores RPC.
+Reproducción prepatch 12 pruebas QBFT: FAIL errors=4, por método eth_getTransactionByHash ausente en servidor sintético canónico.
+Corrección: método de lectura eth_getTransactionByHash + reorg gradual en test-qbft-observation-6500.py, NO en verificador productivo ni sistema externo.
+Pruebas QBFT tras corrección: 12 PASS; 22 PASS con Python -W error::ResourceWarning.
+Tests nuevos 6538.1: 8 PASS focales.
+Runner correctivo check-impl26-px61-6538.1.sh: 26 tests PASS ×2, marcador terminal PASS.
+Runner histórico 6529–6533 sobre base corregida: PX1+PX5.4 24 PASS ×2, QBFT 16 PASS ×2, Go roles/Go mantenimiento PASS ×2, marcador terminal PASS en log de ejecución.
+Runner histórico 6534–6538: PX5.4 19 PASS ×2, QBFT 14 PASS ×2, PX1 19 PASS ×2, marcador terminal PASS.
+Go roles/admin PASS, mantenimiento sqlite-upgrade PASS aislados, sintaxis Python/Bash PASS.
+No suite integral/race, no TESTNET, RPC externos, pagos, SQLite viva ni reinicios.
+0 hitos generales cerrados; histórico 82%/18% y X.5 no recalculado.

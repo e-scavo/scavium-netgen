@@ -33,7 +33,18 @@ class Handler(BaseHTTPRequestHandler):
             elif number == anchor:
                 value = {'number': hex(number), 'hash': cfg.get('anchor', qbft.ANCHOR_HASH)}
             else:
-                value = {'number': hex(number), 'hash': cfg.get('common', '0x' + 'b' * 64)}
+                seen = getattr(self.server, 'common_reads', 0)
+                self.server.common_reads = seen + 1
+                value = {'number': hex(number), 'hash': (
+                    cfg['reorg_common_after_first'] if seen >= 1 and
+                    'reorg_common_after_first' in cfg else cfg.get('common', '0x' + 'b' * 64))}
+        elif method == 'eth_getTransactionByHash':
+            value = {'hash': cfg.get('tx_hash', qbft.PAYOUT_TX),
+                     'blockHash': cfg.get('tx_block_hash', qbft.ANCHOR_HASH),
+                     'blockNumber': cfg.get('tx_block_number', hex(anchor)),
+                     'from': cfg.get('tx_from', '0x' + 'a' * 40),
+                     'to': cfg.get('tx_to', qbft.PAYOUT_TO),
+                     'value': cfg.get('tx_value', hex(qbft.PAYOUT_VALUE_WEI))}
         elif method == 'eth_getTransactionReceipt':
             value = {'transactionHash': cfg.get('receipt_hash', qbft.PAYOUT_TX),
                      'blockHash': cfg.get('receipt_block_hash', qbft.ANCHOR_HASH),

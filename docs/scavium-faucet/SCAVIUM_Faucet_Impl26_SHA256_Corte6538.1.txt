@@ -1,0 +1,10 @@
+# SCAVIUM Faucet Impl26 — Correctivo 6538.1 — SHA256 de archivos modificados respecto de la base completa 6538
+# La lista no se auto-referencia; el SHA256 del ZIP se entrega aparte.
+d5f708d4200ebce73085a608d04cb8d6933201f82423cb5bcee83a3128c5ae04  scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6538.1.md
+80f3a99d2b9b313e7717e9c034b8bf09e865b06e05512dff69bdc2ef9916859c  scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6538.1.md
+d216fe8e9fd821aac7205dd131ad23d880d5d91d05698815e00b64e88f89c958  scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6538.1.md
+ea1cfada4ad0841fb2e1d43dd7538e1bafa31dfe1943b5db9b547ba68b33c31d  scavium-netgen/docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6538.1.log
+d3cf58b092c430a1adbd10198dd585974ea8931309ad3ff7d86db1122976d365  scavium-netgen/docs/scavium-faucet/phasex-impl26-static-implementation-audit.md
+b4b66bb2671c835d8f420b5ac88f486b1a2a9cfb55867e92aa3d4a3dd337b836  scavium-netgen/scripts/check-impl26-px61-6538.1.sh
+e827f0c91e9e8cb39196cf12d03b7590c38ec760087f2b7b75f019ab9a6beb88  scavium-netgen/scripts/impl26/test-qbft-observation-6500.py
+e68db6d94a2b2e08e4fbea7940978c647c40de6be3fe41d8a4ea6c68d7c8afe1  scavium-netgen/scripts/impl26/test_qbft_canonical_fixture_6538_1.py
