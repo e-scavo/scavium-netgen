@@ -284,6 +284,79 @@ def probe_live(base_url, opener=None):
     return result
 
 
+
+def probe_public_boundary_6489(base_url, expected_chain_id, opener=None):
+    """Credential-free PX5.1 HTTPS acceptance of public/admin GET boundaries.
+
+    This must not send a bearer token, submit a claim, follow redirects or
+    expose arbitrary response text. An anonymous 401 is success, never an
+    authorization test for a real custodian role.
+    """
+    report = {"status": "FAIL", "config_chain_match": False,
+              "public_security_headers": False, "admin_anonymous_denied": False,
+              "hsts_observed": False,
+              "scope": "external HTTPS GET-only boundary; no firewall, roles or browser certificate pin proof"}
+    try:
+        parsed = urlparse(base_url)
+        valid = (parsed.scheme == "https" and bool(parsed.hostname) and
+                 not parsed.username and not parsed.password and
+                 parsed.path in ("", "/") and not parsed.query and not parsed.fragment and
+                 (parsed.port is None or parsed.port == 443))
+    except ValueError:
+        valid = False
+    if not valid:
+        return report
+    if opener is None:
+        opener = build_opener(_NoRedirect()).open
+
+    def get(path):
+        request = Request(base_url.rstrip("/") + path,
+                          headers={"Accept": "application/json"}, method="GET")
+        try:
+            with opener(request, timeout=5) as response:
+                code = response.getcode()
+                headers = response.headers
+                body = response.read(65537) if path == "/api/v1/config" else b""
+                if len(body) > 65536:
+                    return None
+                return code, headers, body
+        except HTTPError as err:
+            # Authentication denials are HTTPError responses from urllib.
+            # Do not read the error body; it may include diagnostics.
+            return err.code, err.headers, b""
+        except (URLError, TimeoutError, OSError, ValueError):
+            return None
+
+    try:
+        cfg = get("/api/v1/config")
+        if cfg and cfg[0] == 200:
+            data = json.loads(cfg[2])
+            report["config_chain_match"] = (isinstance(data, dict) and
+                                            type(data.get("chain_id")) is int and
+                                            data["chain_id"] == int(expected_chain_id))
+        home = get("/")
+        if home and home[0] == 200:
+            hdr = home[1]
+            csp = hdr.get("Content-Security-Policy", "")
+            report["public_security_headers"] = (
+                hdr.get("X-Content-Type-Options", "").lower() == "nosniff" and
+                hdr.get("X-Frame-Options", "").upper() == "DENY" and
+                hdr.get("Referrer-Policy", "").lower() == "no-referrer" and
+                "frame-ancestors 'none'" in csp and "object-src 'none'" in csp and
+                hdr.get("Cross-Origin-Resource-Policy", "").lower() == "same-origin")
+            report["hsts_observed"] = bool(hdr.get("Strict-Transport-Security"))
+        denies = [get("/api/v1/admin/runtime"), get("/api/v1/admin/wallet")]
+        report["admin_anonymous_denied"] = all(
+            result is not None and result[0] == 401 for result in denies)
+    except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+        # Fail closed, without echoing URL / public body.
+        pass
+    if (report["config_chain_match"] and report["public_security_headers"] and
+            report["admin_anonymous_denied"]):
+        report["status"] = "PASS"
+    return report
+
+
 def probe_wallet_rpc(url, expected_chain_id, expected_genesis_hash="", opener=None):
     """Opt-in JSON-RPC identity proof for the public EIP-3085 wallet endpoint.
 
@@ -345,6 +418,8 @@ def main(argv=None):
     parser.add_argument("--probe-wallet-rpc", action="store_true", help="opt-in read-only public wallet RPC chain/genesis identity probe")
     parser.add_argument("--expect-wallet-genesis", default="", help="optional expected 0x-prefixed 32-byte genesis block hash")
     parser.add_argument("--probe-live", action="store_true", help="opt-in HTTPS /health and /ready through deployed nginx")
+    parser.add_argument("--probe-public-boundary", action="store_true",
+                        help="opt-in credential-free HTTPS config/security headers/anonymous admin GET checks")
     parser.add_argument("--probe-listeners", action="store_true", help="opt-in local ss -H -ltn for backend/RPC/public TLS bindings")
     args = parser.parse_args(argv)
     try:
@@ -386,6 +461,12 @@ def main(argv=None):
         if not all(item["ok"] for item in report["live_probes"]):
             report["status"] = "FAIL"
             report["errors"].append("public HTTPS health/ready probe failed")
+    if report["status"] == "PASS" and args.probe_public_boundary:
+        report["public_boundary_probe"] = probe_public_boundary_6489(
+            variables["SCAVIUM_FAUCET_PUBLIC_BASE_URL"], variables["SCAVIUM_FAUCET_CHAIN_ID"])
+        if report["public_boundary_probe"]["status"] != "PASS":
+            report["status"] = "FAIL"
+            report["errors"].append("public HTTPS identity/security/anonymous admin boundary failed")
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0 if report["status"] == "PASS" else 1
 

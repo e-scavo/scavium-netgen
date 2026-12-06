@@ -1,0 +1,15 @@
+operation	path
+MODIFIED	scripts/scavium-faucet-deployment-preflight.py
+NEW	scripts/test_px51_public_boundary_6489.py
+NEW	scripts/accept-impl26-px51-public-boundary-6489.py
+MODIFIED	scripts/verify-scavium-faucet-confirmed-e2e.py
+MODIFIED	scripts/test-verify-scavium-faucet-confirmed-e2e.py
+NEW	scripts/accept-impl26-px1-legacy-upgrade-6491.py
+NEW	scripts/test_accept_impl26_px1_legacy_upgrade_6491.py
+NEW	scripts/check-impl26-functional-6489-6491.sh
+MODIFIED	docs/scavium-faucet/phasex-impl26-static-implementation-audit.md
+NEW	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_MATRIZ_CIERRE_Corte6491.md
+NEW	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6491.log
+NEW	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6491.md
+NEW	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6491.md
+NEW	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6491.md

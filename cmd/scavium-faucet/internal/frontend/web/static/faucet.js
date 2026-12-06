@@ -5,6 +5,9 @@
     currentClaimID: "",
     pollGeneration: 0,
     pollInFlight: false,
+    addressStatusGeneration: 0,
+    addressHistoryGeneration: 0,
+    submissionInFlight: false,
     statusStopSet: { confirmed: true, failed: true, rejected: true },
     captchaProvider: "disabled",
     captchaSiteKey: "",
@@ -233,12 +236,25 @@
     return /^0x[0-9a-fA-F]{40}$/.test(v || "");
   }
 
+  // Iter6493: a payment idempotency key must be unpredictable even in older
+  // secure browsers without randomUUID(). Never fall back to Math.random():
+  // if secure randomness is unavailable, do not submit a payment request.
   function newIdempotencyKey() {
     if (window.crypto && typeof window.crypto.randomUUID === "function") {
       return window.crypto.randomUUID();
     }
-    var rand = Math.random().toString(36).slice(2);
-    return "claim-" + Date.now().toString(36) + "-" + rand;
+    if (!window.crypto || typeof window.crypto.getRandomValues !== "function") {
+      throw Error("Secure browser randomness is unavailable");
+    }
+    var bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    var h = Array.prototype.map.call(bytes, function (n) {
+      return n.toString(16).padStart(2, "0");
+    }).join("");
+    return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" +
+      h.slice(16, 20) + "-" + h.slice(20);
   }
 
   function formatClaimState(status) {
@@ -769,7 +785,23 @@
     pollClaim(claimID, generation);
   }
 
+  // Iter6492: address-dependent reads are observational only. A slower response
+  // for a previous address must never repaint eligibility or payment history
+  // after manual edits, wallet changes or a newer lookup.
+  function invalidateAddressLookups() {
+    state.addressStatusGeneration++;
+    state.addressHistoryGeneration++;
+    setBusy(el("btn-address-status"), false);
+    setBusy(el("btn-address-history"), false);
+    setHidden(el("address-status-card"), true);
+    setHidden(el("address-history-card"), true);
+    if (el("address-history-list")) el("address-history-list").innerHTML = "";
+  }
+
   function walletChanged(address) {
+    if (address && currentAddress().toLowerCase() !== address.toLowerCase()) {
+      invalidateAddressLookups();
+    }
     var connect = el("btn-wallet-connect");
     var disconnect = el("btn-wallet-disconnect");
     if (!address) setHidden(el("btn-wallet-switch-network"), true);
@@ -1005,6 +1037,10 @@
 
   async function submitClaim(ev) {
     ev.preventDefault();
+    // Iter6494: blocking the button is not a mutual-exclusion mechanism.
+    // Enter, wallet callbacks or duplicate events may still submit a second
+    // claim while a proof/signature/POST remains outstanding.
+    if (state.submissionInFlight) return;
 
     var addr = el("address").value.trim();
     if (!addr) {
@@ -1036,13 +1072,24 @@
     var proofEnabled = !!(el("wallet-proof-enabled") && el("wallet-proof-enabled").checked);
     var identity = addr.toLowerCase() + "|" + (tokenID || "") + "|" + String(proofEnabled);
     if (!state.pendingClaimAttempt || state.pendingClaimAttempt.identity !== identity) {
-      state.pendingClaimAttempt = recoverClaimAttempt6403(identity) ||
-        { identity: identity, key: newIdempotencyKey(), at: Date.now() };
+      var recoveredAttempt = recoverClaimAttempt6403(identity);
+      if (recoveredAttempt) {
+        state.pendingClaimAttempt = recoveredAttempt;
+      } else {
+        try {
+          state.pendingClaimAttempt = { identity: identity, key: newIdempotencyKey(), at: Date.now() };
+        } catch (_) {
+          // Fail locally before wallet signing, captcha consumption or HTTP POST.
+          setStatus(el("msg"), "Secure browser randomness is unavailable. Use a secure browser to request funds.", "error");
+          return;
+        }
+      }
     }
     var attemptKey = state.pendingClaimAttempt.key;
     var requestStarted = false;
 
     var submitBtn = el("btn-send");
+    state.submissionInFlight = true;
     setBusy(submitBtn, true, "Submitting...");
     setStatus(el("msg"), "Submitting claim...", "info");
 
@@ -1101,64 +1148,95 @@
           ? "Claim response unavailable. Retry the same address and token to safely check the result."
           : "Network error while submitting claim.", "error");
       }
+    } finally {
+      state.submissionInFlight = false;
+      setBusy(submitBtn, false);
     }
   }
 
   async function loadAddressStatus() {
     var addr = currentAddress();
     if (!addr || !isValidAddress(addr)) {
+      invalidateAddressLookups();
       setStatus(el("msg"), "Enter a valid address before checking eligibility.", "error");
       return;
     }
+    var generation = ++state.addressStatusGeneration;
     var btn = el("btn-address-status");
     setBusy(btn, true, "Checking...");
+    setHidden(el("address-status-card"), true);
     setStatus(el("msg"), "Checking address eligibility...", "info");
+    function current() {
+      return generation === state.addressStatusGeneration &&
+        currentAddress().toLowerCase() === addr.toLowerCase();
+    }
     try {
       var response = await fetch("/api/v1/address/" + encodeURIComponent(addr) + "/status", { headers: { Accept: "application/json" } });
       var data = await readJSON(response);
-      setBusy(btn, false);
+      if (!current()) return;
       if (!response.ok) {
         renderClaimError(data);
+        return;
+      }
+      if (data.address && String(data.address).toLowerCase() !== addr.toLowerCase()) {
+        setStatus(el("msg"), "Eligibility response address mismatch. Retry.", "error");
         return;
       }
       renderAddressStatus(data);
       setStatus(el("msg"), "Eligibility updated.", "success");
     } catch (_) {
-      setBusy(btn, false);
-      setStatus(el("msg"), "Unable to load address eligibility.", "error");
+      if (current()) setStatus(el("msg"), "Unable to load address eligibility.", "error");
+    } finally {
+      if (generation === state.addressStatusGeneration) setBusy(btn, false);
     }
   }
 
   async function loadAddressHistory() {
     var addr = currentAddress();
     if (!addr || !isValidAddress(addr)) {
+      invalidateAddressLookups();
       setStatus(el("msg"), "Enter a valid address before viewing history.", "error");
       return;
     }
+    var generation = ++state.addressHistoryGeneration;
     var btn = el("btn-address-history");
     setBusy(btn, true, "Loading...");
+    if (el("address-history-list")) el("address-history-list").innerHTML = "";
     setStatus(el("address-history-status"), "Loading address history...", "info");
     setHidden(el("address-history-card"), false);
     setStatus(el("msg"), "Loading address history...", "info");
+    function current() {
+      return generation === state.addressHistoryGeneration &&
+        currentAddress().toLowerCase() === addr.toLowerCase();
+    }
     try {
       var response = await fetch("/api/v1/address/" + encodeURIComponent(addr) + "/history?limit=10&offset=0", { headers: { Accept: "application/json" } });
       var data = await readJSON(response);
-      setBusy(btn, false);
+      if (!current()) return;
       if (!response.ok) {
         setStatus(el("address-history-status"), "Address history unavailable. Please retry shortly.", "error");
         renderClaimError(data);
         return;
       }
+      if (data.address && String(data.address).toLowerCase() !== addr.toLowerCase()) {
+        setStatus(el("address-history-status"), "Address history response mismatch. Retry.", "error");
+        setStatus(el("msg"), "Address history response mismatch.", "error");
+        return;
+      }
       renderHistory(data);
       setStatus(el("msg"), "Address history loaded.", "success");
     } catch (_) {
-      setBusy(btn, false);
-      setStatus(el("address-history-status"), "Address history unavailable. Please retry shortly.", "error");
-      setStatus(el("msg"), "Unable to load address history.", "error");
+      if (current()) {
+        setStatus(el("address-history-status"), "Address history unavailable. Please retry shortly.", "error");
+        setStatus(el("msg"), "Unable to load address history.", "error");
+      }
+    } finally {
+      if (generation === state.addressHistoryGeneration) setBusy(btn, false);
     }
   }
 
   function bindEvents() {
+    el("address").addEventListener("input", invalidateAddressLookups);
     el("claim-form").addEventListener("submit", submitClaim);
     el("btn-resume-claim").addEventListener("click", resumeLastClaim6408);
     el("btn-wallet-connect").addEventListener("click", connectWallet);

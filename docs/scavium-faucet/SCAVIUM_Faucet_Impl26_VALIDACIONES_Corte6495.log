@@ -1,0 +1,27 @@
+==> focused pass 1: web concurrency, idempotency, historical browser flows
+6492 address status/history isolation: stale, overlap, wallet/manual change, mismatch, errors PASS
+6493 secure idempotency: native UUID, CSPRNG fallback, fail-closed no POST PASS
+6494 singleflight claim: duplicate event suppressed, ambiguous retry key stable, next claim independent PASS
+6488.26 public claim polling: terminal, stale, overlap, 404, transport and tx explorer PASS
+public claim retry: ambiguous result same key, accepted new key, changed identity new key PASS
+==> focused pass 1: PX5.3 dual-custodian signature artifact and compatibility
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/approver-rollover	0.011s
+==> focused pass 2: web concurrency, idempotency, historical browser flows
+6492 address status/history isolation: stale, overlap, wallet/manual change, mismatch, errors PASS
+6493 secure idempotency: native UUID, CSPRNG fallback, fail-closed no POST PASS
+6494 singleflight claim: duplicate event suppressed, ambiguous retry key stable, next claim independent PASS
+6488.26 public claim polling: terminal, stale, overlap, 404, transport and tx explorer PASS
+public claim retry: ambiguous result same key, accepted new key, changed identity new key PASS
+==> focused pass 2: PX5.3 dual-custodian signature artifact and compatibility
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/approver-rollover	0.010s
+PASS: four implementation iterations focal; no new claim, no VPS operations
+----------------------------------------------------------------------
+Ran 11 tests in 0.014s
+
+OK
+
+Build focal (scavium-faucet, approver-rollover): PASS
+go vet focal: PASS
+bash syntax: PASS
+Go general/race: DEFERRED
+VPS: NOT TOUCHED

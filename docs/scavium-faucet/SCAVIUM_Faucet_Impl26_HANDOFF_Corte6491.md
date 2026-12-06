@@ -1,0 +1,13 @@
+# HANDOFF — Impl26 PhaseX Corte6491 (2026-12-06)
+
+**Base confirmada del operador:** 6488.29 en DEV (ZIP completo 6429–6488.29 actualizado), `make clean && make build` PASS 16 bins y runner .29 PASS. **Base TESTNET:** última comprobada 6488.24 con SQLite+RPC+API single-claim PASS, pago real de 1 SCAV, dos cuarentenas, 0 unresolved signed, reinicio systemd previo PASS. **No asumir 6488.29 ni 6491 desplegados en VPS.**
+
+**Numeración:** se abandonan subiteraciones prolongadas 6488.N para trabajo transversal; este paquete contiene tres iteraciones principales reales **6489, 6490, 6491** y es diferencial acumulativo aplicable exactamente sobre 6488.29. Próxima iteración 6492. `.N` queda para correctivos aislados de un corte principal.
+
+**Cambios:** 6489 aceptación HTTPS read-only sin secretos, config/cabeceras/401 anónimo; 6490 aceptación opt-in de paridad de status/eligibility GET públicos sobre el destinatario de la transferencia histórica; 6491 orquestador OFFLINE PX1 para copia SQLite antigua, con ensayo de migración/restauración usando CLI Go existente, verificación de bundle y SHA256 origen. Ningún cambio Go productivo, DDL, esquema HTTP, nonces, worker, watcher, journal, sender, firma, front-end, configuración instalada ni VPS. Scripts/test/Docs solamente.
+
+**QA:** runner `bash scripts/check-impl26-functional-6489-6491.sh` pasó dos veces: Python 18+25+5 casos por pasada, 96 ejecuciones PASS totales. Compilación Python PASS. Intento Go focal con caché offline excedió tiempo compilando: NO PASS, no contar como aceptación. No suite Go/race integral por acuerdo. Matriz detallada y criterios de cierre en `SCAVIUM_Faucet_Impl26_MATRIZ_CIERRE_Corte6491.md`; evidencia exacta en `SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6491.log`.
+
+**Próximos cierres**: PX1 requiere copia representativa real de legacy SQLite; PX5.1 red/firewall/HTTPS/roles reales; PX5.2 .29 en TESTNET con Phase30, historial+wallet browser/CAPTCHA; PX5.3 custodios/hardware; PX5.4 failover operativo; PX6.1 dual RPC físico/finality QBFT. Seguir avanzando con independientes, sin permitir reenvíos de cuarentenas ni nuevos fondos. Históricos 82%/18%; X.5 no ponderado. Mantener política `SCAVIUM_Faucet_Impl26_POLITICA_CIERRE_HITOS.md`, auditoría append-only y tres documentos de continuidad.
+
+**Decisión:** CONTINUAR ACUMULANDO el delta 6489–6491, porque no requiere nuevo binario ni acceso a VPS. Si se aplica voluntariamente en DEV, sobre 6488.29 y ejecutar runner focal; no requiere migrar binario de servicio. No pedir otro ZIP hasta el próximo corte que necesite una nueva base aplicada o un nuevo bloqueo. 

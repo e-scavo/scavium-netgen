@@ -382,6 +382,55 @@ class ExistingPaymentAcceptance(unittest.TestCase):
         self.assertEqual(visited, [0, 50])
         self.assertEqual(report['public']['history_page_offset'], 50)
 
+    def test_px52_public_wallet_status_parity_6490(self):
+        args = ['--database', self.db, '--claim-id', CLAIM, '--expected-tx-hash', HASH,
+                '--expected-recipient', RECIPIENT, '--expected-sender', SENDER,
+                '--expected-block', str(BLOCK), '--expected-chain-id', str(CHAIN),
+                '--expected-amount-wei', str(AMOUNT), '--expect-quarantines', '2',
+                '--rpc-url', 'https://primary.invalid']
+        with self.assertRaisesRegex(e2e.AcceptanceError, 'requires --base-url'):
+            e2e.parse_args(args + ['--require-public-eligibility-parity'])
+        opts = e2e.parse_args(args + ['--base-url', 'https://faucet.invalid',
+                                      '--require-public-eligibility-parity'])
+        status = {'address': RECIPIENT, 'eligible': False, 'reason': 'cooldown_active',
+                  'default_token_id': 'native', 'cooldown_seconds': 3600,
+                  'cooldown_remaining_seconds': 3500, 'rate_limit_ip_per_hour': 12,
+                  'rate_limit_addr_per_day': 4, 'tokens': [{
+                  'token_id': 'native', 'eligible': False, 'reason': 'cooldown_active',
+                  'amount_wei': str(AMOUNT)}]}
+        requests = []
+        def stub(url, payload=None):
+            requests.append(url)
+            if url.endswith('/api/v1/config'):
+                return {'chain_id': CHAIN}
+            if '/api/v1/claim/' in url:
+                return {'id': CLAIM, 'status': 'confirmed', 'address': RECIPIENT,
+                        'tx_hash': HASH, 'amount_wei': str(AMOUNT)}
+            if '/status' in url or '/eligibility' in url:
+                data = json.loads(json.dumps(status))
+                if '/eligibility' in url:
+                    data['cooldown_remaining_seconds'] -= 1
+                return data
+            raise AssertionError('unexpected URL')
+        with patch.object(e2e, 'rpc', side_effect=rpc_fixture), patch.object(e2e, 'get_json', side_effect=stub):
+            report = e2e.run(opts)
+        self.assertEqual(report['public']['public_eligibility'], 'matched')
+        self.assertEqual(len([u for u in requests if '/status' in u or '/eligibility' in u]), 2)
+        for changed, expected in (
+                ({'eligible': True}, 'public wallet eligibility endpoint mismatch'),
+                ({'address': SENDER}, 'public eligibility address mismatch'),
+                ({'default_token_id': ''}, 'public eligibility status malformed'),
+                ({'cooldown_seconds': -1}, 'public eligibility numeric field invalid')):
+            def wrong(url, payload=None):
+                value = stub(url, payload)
+                if '/eligibility' in url:
+                    value.update(changed)
+                return value
+            with self.subTest(changed=changed), patch.object(e2e, 'rpc', side_effect=rpc_fixture), \
+                    patch.object(e2e, 'get_json', side_effect=wrong):
+                with self.assertRaisesRegex(e2e.AcceptanceError, expected):
+                    e2e.run(opts)
+
     def test_strict_operator_gates_refuse_missing_rpc_or_public_api(self):
         base = ['--database', self.db, '--claim-id', CLAIM, '--expected-tx-hash', HASH,
                 '--expected-recipient', RECIPIENT, '--expected-sender', SENDER,

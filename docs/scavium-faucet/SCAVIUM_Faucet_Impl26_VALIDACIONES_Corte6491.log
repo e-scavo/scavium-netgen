@@ -1,0 +1,15 @@
+SCAVIUM Faucet Impl26 — Corte6491 (2026-12-06)
+BASE: operator confirmed 6488.29 applied in DEV; make clean && make build PASS, 16 executables; 6488.29 focal runner PASS (operator evidence).
+
+ITER 6489: live public boundary GET-only HTTPS, no tokens/POSTs; test_px51_public_boundary_6489.py: 6 tests PASS.
+ITER 6490: status/eligibility parity read-only opt-in in existing verifier; test-verify-scavium-faucet-confirmed-e2e.py: 25 tests PASS.
+ITER 6491: offline PX1 legacy copy acceptance wrapper, inspect + opt-in upgrade/restore + source checksum; test_accept_impl26_px1_legacy_upgrade_6491.py: 5 tests PASS.
+
+FOCAL RUNNER: bash scripts/check-impl26-functional-6489-6491.sh
+Pass 1: PX5.1/preflight 18 tests PASS; PX5.2 e2e 25 tests PASS; PX1 5 tests PASS.
+Pass 2: PX5.1/preflight 18 tests PASS; PX5.2 e2e 25 tests PASS; PX1 5 tests PASS.
+Total 96 unittest executions PASS across 2 passes. Python compile/parse PASS.
+
+ADDITIONAL GO: GOMODCACHE populated with operator-provided go123 offline dependency archive; go test -count=1 -timeout=90s -run 'Test.*(Inspect|Prefix|Bundle)' ./cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal: tool execution TIMED OUT during cold compilation; NO PASS. No retry. No Go production file changed in this cut. Go general/race/integral deliberately deferred.
+
+NOT EXECUTED: real network/VPS, wallet/CAPTCHA external, real legacy SQLite upgrade, custodians/hardware, dual RPC independent, failover on live host, funds, any DB modifications. No operational claims from prior .24 extended to .29 or this cut.

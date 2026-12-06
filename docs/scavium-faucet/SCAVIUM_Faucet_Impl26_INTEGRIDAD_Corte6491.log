@@ -1,0 +1,8 @@
+SCAVIUM Impl26 Corte6491 - verification log
+Operator confirmed base: 6488.29 applied in DEV
+Zip is a cumulative delta of 6489, 6490, 6491 over that operator base.
+Previous static audit exact prefix preserved: 2649199 bytes
+New/modified payload files before manifest: 14
+Manifest SHA256 entries: 15
+Build suite Go integral/race deferred. Go focal cold compile timeout: NOT PASS.
+No production Go files or migrations modified.

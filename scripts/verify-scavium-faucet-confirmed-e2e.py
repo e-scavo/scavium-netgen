@@ -264,6 +264,50 @@ def public_history_checks(opts):
     raise AcceptanceError('confirmed claim not found in bounded public address history')
 
 
+def public_eligibility_parity_6490(opts):
+    """Two public, read-only wallet address endpoints must agree.
+
+    Compare stable eligibility facts but not timestamps / remaining seconds:
+    a cooldown may tick over during two legitimate HTTPS reads.
+    No historical payment implies an address is permanently ineligible.
+    """
+    origin = opts.base_url.rstrip('/')
+    paths = ('/api/v1/address/' + opts.expected_recipient + '/status',
+             '/api/v1/faucet/address/' + opts.expected_recipient + '/eligibility')
+    statuses = [get_json(origin + path) for path in paths]
+    for status in statuses:
+        require(isinstance(status, dict) and same_address(status.get('address'), opts.expected_recipient),
+                'public eligibility address mismatch')
+        require(type(status.get('eligible')) is bool and
+                isinstance(status.get('reason'), str) and bool(status['reason']) and
+                isinstance(status.get('default_token_id'), str) and bool(status['default_token_id']),
+                'public eligibility status malformed')
+        for number in ('cooldown_seconds', 'cooldown_remaining_seconds',
+                       'rate_limit_ip_per_hour', 'rate_limit_addr_per_day'):
+            require(type(status.get(number)) is int and status[number] >= 0,
+                    'public eligibility numeric field invalid')
+        tokens = status.get('tokens', [])
+        require(isinstance(tokens, list) and len(tokens) <= 100,
+                'public eligibility token catalog malformed')
+        ids = set()
+        for token in tokens:
+            require(isinstance(token, dict) and isinstance(token.get('token_id'), str) and
+                    bool(token['token_id']) and type(token.get('eligible')) is bool and
+                    isinstance(token.get('reason'), str) and isinstance(token.get('amount_wei'), str) and
+                    token['amount_wei'].isdecimal() and token['token_id'] not in ids,
+                    'public eligibility token entry malformed')
+            ids.add(token['token_id'])
+    first, second = statuses
+    for field in ('eligible', 'reason', 'default_token_id', 'cooldown_seconds',
+                  'rate_limit_ip_per_hour', 'rate_limit_addr_per_day'):
+        require(first[field] == second[field], 'public wallet eligibility endpoint mismatch')
+    require([(t['token_id'], t['eligible'], t['reason'], t['amount_wei']) for t in first.get('tokens', [])] ==
+            [(t['token_id'], t['eligible'], t['reason'], t['amount_wei']) for t in second.get('tokens', [])],
+            'public wallet token eligibility mismatch')
+    return {'public_eligibility': 'matched',
+            'scope': 'two read-only public address endpoints; no new claim or future eligibility certification'}
+
+
 def parse_args(args):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--database', required=True)
@@ -281,6 +325,8 @@ def parse_args(args):
     ap.add_argument('--base-url', default='')
     ap.add_argument('--require-public-history', action='store_true',
                     help='require confirmed transaction hash in public address history pages')
+    ap.add_argument('--require-public-eligibility-parity', action='store_true',
+                    help='require both public wallet address status/eligibility GET routes to agree')
     ap.add_argument('--require-public-api', action='store_true',
                     help='fail closed if no public HTTPS claim API was supplied')
     ap.add_argument('--require-secondary-rpc', action='store_true',
@@ -317,6 +363,8 @@ def parse_args(args):
             '--require-public-api requires --base-url')
     require(not o.require_public_history or bool(o.base_url),
             '--require-public-history requires --base-url')
+    require(not o.require_public_eligibility_parity or bool(o.base_url),
+            '--require-public-eligibility-parity requires --base-url')
     require(not o.require_secondary_rpc or bool(o.secondary_rpc_url),
             '--require-secondary-rpc requires FAUCET_ACCEPTANCE_SECONDARY_RPC_URL')
     for url, label in [(o.rpc_url, 'RPC'), (o.secondary_rpc_url, 'RPC'), (o.base_url, 'public')]:
@@ -353,6 +401,8 @@ def run(opts):
     public_report = public_checks(opts)
     if opts.require_public_history:
         public_report.update(public_history_checks(opts))
+    if opts.require_public_eligibility_parity:
+        public_report.update(public_eligibility_parity_6490(opts))
     return {'status': 'PASS', 'scope': 'existing-native-payment-read-only',
             'claim_id': opts.claim_id, 'tx_hash': opts.expected_tx_hash,
             'sqlite': sqlite_report, 'rpc': rpc_report,

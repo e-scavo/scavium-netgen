@@ -38,7 +38,9 @@ func run(args []string, out io.Writer, now time.Time) error {
 	fs.SetOutput(io.Discard)
 	approvalPath := fs.String("approval", "", "standalone signed-authorization JSON")
 	signatureHex := fs.String("signature", "", "current phase Ed25519 signature as lowercase hex")
+	signatureFile := fs.String("signature-file", "", "file with the current custodian signature; avoids signature in command-line history")
 	standbySignatureHex := fs.String("standby-signature", "", "optional independent standby Ed25519 signature over the SAME authorization; enforces dual-custodian proof")
+	standbySignatureFile := fs.String("standby-signature-file", "", "file with independent standby custodian signature")
 	primaryHex := fs.String("primary-public-key", "", "currently active approver public key, lowercase hex")
 	nextHex := fs.String("next-public-key", "", "independent standby public key, lowercase hex")
 	expectChain := fs.String("expect-chain-id", "", "known EVM chain ID, canonical decimal")
@@ -50,8 +52,28 @@ func run(args []string, out io.Writer, now time.Time) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if fs.NArg() != 0 || *approvalPath == "" || *signatureHex == "" || *primaryHex == "" || *nextHex == "" || *expectChain == "" || *expectToken == "" {
-		return errors.New("required: --approval --signature --primary-public-key --next-public-key --expect-chain-id --expect-token-id")
+	if fs.NArg() != 0 || *approvalPath == "" || (*signatureHex == "" && *signatureFile == "") || *primaryHex == "" || *nextHex == "" || *expectChain == "" || *expectToken == "" {
+		return errors.New("required: --approval --signature|--signature-file --primary-public-key --next-public-key --expect-chain-id --expect-token-id")
+	}
+	// Iter6495: operators can exchange public signature artifacts via files
+	// without disclosing signatures in argv, shell history or terminal logs.
+	// A file and an inline signature must never compete for the same role.
+	if (*signatureHex != "" && *signatureFile != "") || (*standbySignatureHex != "" && *standbySignatureFile != "") {
+		return errors.New("choose exactly one signature source per custodian")
+	}
+	if *signatureFile != "" {
+		var readErr error
+		*signatureHex, readErr = readSignatureFile(*signatureFile)
+		if readErr != nil {
+			return fmt.Errorf("primary signature file: %w", readErr)
+		}
+	}
+	if *standbySignatureFile != "" {
+		var readErr error
+		*standbySignatureHex, readErr = readSignatureFile(*standbySignatureFile)
+		if readErr != nil {
+			return fmt.Errorf("standby signature file: %w", readErr)
+		}
 	}
 	if *standbySignatureHex != "" && *expectPhase != "" {
 		return errors.New("--standby-signature verifies all phases and cannot be combined with --expect-phase")
@@ -132,6 +154,35 @@ func run(args []string, out io.Writer, now time.Time) error {
 	// No approval body, signatures, credentials or private keys in output.
 	_, err = fmt.Fprintf(out, "approval_sha256=%x\nprimary_key_sha256=%x\nnext_key_sha256=%x\ncurrent=%t\noverlap=%t\npromoted=%t\n", digest, fingerprintPrimary, fingerprintNext, accepted["current"], accepted["overlap"], accepted["promoted"])
 	return err
+}
+
+// readSignatureFile accepts one canonical lowercase Ed25519 signature,
+// optionally followed by a single newline. No private key is ever required.
+// This helper never echoes the file content or includes it in errors.
+func readSignatureFile(path string) (string, error) {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 129 || info.Size() < 128 {
+		return "", errors.New("signature must be a regular, non-symlink file of canonical size")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return "", errors.New("signature file cannot be opened")
+	}
+	defer f.Close()
+	contents, err := io.ReadAll(io.LimitReader(f, 130))
+	if err != nil {
+		return "", errors.New("signature file cannot be read")
+	}
+	if len(contents) == 129 && contents[128] == '\n' {
+		contents = contents[:128]
+	}
+	if len(contents) != 128 {
+		return "", errors.New("noncanonical signature file size")
+	}
+	if _, err := parseHex(string(contents), ed25519.SignatureSize); err != nil {
+		return "", errors.New("signature file contains noncanonical Ed25519 signature")
+	}
+	return string(contents), nil
 }
 
 func parseHex(s string, n int) ([]byte, error) {

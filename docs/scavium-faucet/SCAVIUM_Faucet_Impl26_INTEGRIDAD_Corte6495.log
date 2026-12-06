@@ -1,0 +1,9 @@
+Impl26 6489-6495 cumulative delta on DEV applied 6488.29
+6491 previous delta entries preserved except append-only audit: 17
+Base audit exact prefix bytes: 2649199
+6491 audit exact prefix bytes: 2652907
+New audit bytes: 2657459
+Files before manifest: 30
+SHA256 manifest entries: 30
+Prior manifests in this cumulative ZIP are immutable historical snapshots, not current live hashes of the extended audit.
+Selected Go build/vet and Node tests x2 PASS; no full/race suite, no VPS action.

@@ -1,0 +1,11 @@
+# PRÓXIMA TAREA — Implementación 26 después de 6495
+
+Base real aplicada: **DEV 6488.29**. Delta acumulativo nuevo: **6489–6495** (aún no aplicado por operador). VPS TESTNET último despliegue confirmado **6488.24**. Próxima numeración principal **6496**.
+
+1. Aplicar 6489–6495 en DEV sobre 6488.29 y ejecutar `bash scripts/check-impl26-functional-6492-6495.sh` y `make clean && make build` (16 ejecutables). La suite 6489–6491 puede correrse aparte si se desea, pero sus QA focales previas PASS; pruebas integrales/race diferidas.
+2. Para cerrar PX5.2, desplegar la versión DEV validada por Phase30 con backup/rollback y aceptar sobre TESTNET **el pago histórico**, sin emitir otro: API individual, listado por dirección (tx hash), UI Wallet/CAPTCHA y paridad elegibilidad, ausencia de errores en servicio, 2 cuarentenas preserved.
+3. Para PX5.3, obtener autorización estructurada y firmas reales **de dos custodios independientes** para `approver-rollover` con `--signature-file` y `--standby-signature-file`, claves públicas del entorno confiable y expiración corta; no introducir privadas ni colocar firmas en argv; exigir prueba de rechazo de la llave retirada y control operacional del cambio. La herramienta por sí misma NO autoriza revocación ni promueve claves.
+4. Para PX1, copia legacy SQLite representativa offline, CLI de ensayo backup/migración/restore y reconciliación de datos. Para PX5.1, prueba HTTPS sin credenciales desde red externa, firewall/XFF/roles reales. Para PX5.4, failover supervisado sin enviar fondos ni modificar cuarentenas. Para PX6.1, segundo nodo realmente independiente y criterio explícito de finalidad QBFT/reorg.
+5. Seguir avances autónomos sin esperar por infraestructura externa; aplicar protocolo incremental y auditoría append-only. No confundir tests simulados con aceptación VPS. Hitos generales nuevos cerrados: **0**. Global **82% histórico** / **18% pendiente**, X.5 sin porcentaje calculable por falta de ponderación auditada.
+
+**Decisión al cierre actual:** aplicar el delta en DEV, sin despliegue VPS automático; luego avanzar acumulando con 6496 y próximos hitos. Al pedir una nueva implementación desde base aplicada, proporcionar ZIP completo del operador una vez aplicado si se requiere sincronizar cambios externos; para esta continuación ya existen paquetes acumulativos exactos.
