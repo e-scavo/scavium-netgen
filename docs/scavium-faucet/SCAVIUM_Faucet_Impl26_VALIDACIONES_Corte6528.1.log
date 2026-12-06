@@ -1,0 +1,13 @@
+SCAVIUM Faucet Impl26 correctivo 6528.1 — 2026-12-06
+Input: user supplied full ZIP applied through 6528.
+Reproduced original as unprivileged nobody: 6 tests, FAILED (failures=1, errors=5).
+Cause: offline fixture owned by user, production root-only (UID0, mode 0600) is correct.
+Production check retained unconditionally; test-only mock resets after every fixture.
+Corrected self-tests root: 9 PASS; nobody: 9 PASS.
+Full focused runner 6525–6528, PASS x2:
+  pass1: 19 Python roles PASS + Go httpapi/admin PASS + 12 Python QBFT PASS.
+  pass2: 19 Python roles PASS + Go httpapi/admin PASS + 12 Python QBFT PASS.
+Unprivileged Python full focus x2: roles 19 PASS and QBFT 12 PASS per pass.
+py_compile PASS; bash -n PASS.
+No integral tests; no race; no remote TESTNET/RPC, SQL production or payment effects.
+Checksum/differential reapply checks recorded after packaging separately.

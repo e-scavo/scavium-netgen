@@ -50,12 +50,21 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def is_root_owned(file_stat):
+    """Production invariant: administrative environment files belong to root.
+
+    Unit tests replace this predicate *only inside their temporary fixtures* so
+    the suite can run as an unprivileged DEV user. No CLI/env override exists.
+    """
+    return file_stat.st_uid == 0
+
+
 def read_secure(path):
     require(path.is_absolute() and path.parent.is_dir(), 'environment path invalid')
     try:
         st = path.lstat()
         require(stat.S_ISREG(st.st_mode) and not path.is_symlink(), 'environment must be a regular file, not a symlink')
-        require(st.st_uid == 0 and not (st.st_mode & 0o077), 'environment must be root-owned and mode 0600')
+        require(is_root_owned(st) and not (st.st_mode & 0o077), 'environment must be root-owned and mode 0600')
         require(st.st_size <= MAX_ENV, 'environment file exceeds safety limit')
         content = path.read_bytes()
         require(len(content) <= MAX_ENV and b'\x00' not in content, 'environment file invalid')
