@@ -1,0 +1,10 @@
+SCAVIUM Impl26 6539-6541 — QA focal offline (2026-12-06)
+Base: ZIP implementado 6538.1 aportado por operador; runner QBFT 6538.1 PASS x2 26 pruebas por pasada, exit 0.
+Pruebas iniciales 6539/6540: 13 tests, primer intento FAIL 1 por leer antes de rechazar ruta productiva; corregido.
+Segundo intento: 13 PASS, sin ResourceWarning.
+Runner scripts/check-impl26-px54-6539-6541.sh:
+  pass1: 15 tests nuevos/integrados PASS + 12 regresiones previas PASS
+  pass2: 15 tests nuevos/integrados PASS + 12 regresiones previas PASS
+  marcador terminal PASS: focused PX5.4 6539-6541 x2, no remote side effects
+Python -W error::ResourceWarning, py_compile, bash -n: PASS
+Sin suite integral, race, tests externos RPC, SQLite productiva, capturas en VPS, ni nuevos pagos.
