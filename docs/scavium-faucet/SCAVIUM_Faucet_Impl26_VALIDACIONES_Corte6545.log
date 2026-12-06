@@ -1,0 +1,22 @@
+SCAVIUM Impl26 — Corte 6542–6545 — Pruebas focales 2026-12-06
+Base: ZIP completo DEV 6541 entregado por operador; TESTNET binario 6524 intacto.
+
+Primer borrador del runner: FAIL ImportError por invocar un test histórico con nombre de archivo que contiene guiones como módulo; corregido invocándolo por ruta. Ese fallo fue del runner local, no de RPC real.
+
+6542: puente root-only de entorno del Faucet a verificador QBFT existente; no escribe secretos, no envía transacciones.
+6543: tests negativos de HTTP privado, URLs públicas HTTP, duplicados, falta de configuración, permisos, no-overwrite y chain ID divergente; servidores RPC sintéticos exclusivamente.
+6544: inspector SQLite legada sobre fichero privado OFFLINE, prefijo de migraciones, esquema mínimo, quick_check, SHA256 antes/después.
+6545: instalación dual de scripts en VPS validada en fixture, directorio privado de evidencia requerido, permisos del inspector y QA final.
+
+QA final: 2 ejecuciones independientes FOCUSED_PASSES=1 del runner (40 tests por ejecución), ambas con marcador terminal PASS, ver /mnt/data/scavium-6542-6545-pass1.log y pass2.log:
+ - PX6.1 puente: 12 tests PASS por pasada.
+ - PX6.1 regresiones RPC: 14+4 tests PASS por pasada.
+ - PX1 elegibilidad: 10 tests PASS por pasada.
+ - 80 ejecuciones Python PASS en total.
+ - Python py_compile PASS, Bash bash -n PASS.
+ - Avisos ResourceWarning tratados como errores.
+
+La variante del runner de dos pasadas en un solo proceso llegó a mostrar todos los tests PASS, pero su marcador terminal no quedó registrado al alcanzar el límite del ejecutor. No se la presenta como pasada terminal; se usan dos ejecuciones independientes completas de una pasada para QA.
+
+NO ejecutado: go test ./..., race, RPC externos, TESTNET, servicio, SQLite productiva, nuevas transferencias, failover.
+Cierre hito general: 0 nuevos. Global histórico: 82% completo, 18% pendiente; X.5 no recalculado.
