@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Focal migration test: runs the actual embedded VPS migration script with local fake service/RPC commands."""
 import os
+import hashlib
 import re
+from contextlib import closing
 import sqlite3
 import subprocess
 import tempfile
@@ -36,11 +38,23 @@ class MigrationActivationRollbackTests(unittest.TestCase):
             executable(new, 'echo NEW-VERSION')
             old_bytes = old.read_bytes()
             env_file.write_text('SCAVIUM_FAUCET_ADMIN_TOKEN=\nSCAVIUM_FAUCET_DRY_RUN=false\n')
+            if scenario == 'authenticated_admin_success':
+                env_file.write_text('SCAVIUM_FAUCET_ADMIN_TOKEN=test-token\nSCAVIUM_FAUCET_DRY_RUN=false\n')
             initial_env = env_file.read_bytes()
             nginx_file = root / 'nginx.conf'
             nginx_file.write_text('old-nginx-config\n')
             (stage / 'example.env').write_text('SCAVIUM_FAUCET_ADMIN_TOKEN=\nSCAVIUM_FAUCET_NEW_OPTION=yes\n')
             (stage / 'example.nginx').write_text('new-nginx-config\n')
+            # 6513: mimic the deployed verifier executable; its full HTTP/JSON
+            # contract is tested separately in test_phase30_public_payment_6513.
+            (stage / 'verify-phase30-public-payment-6513.py').write_text('''import os, sys
+args = sys.argv[1:]
+for key in ('--base-url', '--claim-id', '--expected-recipient', '--expected-tx-hash',
+            '--expected-amount-wei', '--expected-chain-id'):
+    if key not in args or args.index(key) + 1 >= len(args): sys.exit(8)
+if os.environ.get('SCENARIO') == 'historical_payment_mismatch': sys.exit(9)
+print('HISTORICAL-PAYMENT-PASS')
+''')
             conn = sqlite3.connect(db)
             conn.execute('CREATE TABLE evidence (id INTEGER PRIMARY KEY, label TEXT)')
             conn.execute('INSERT INTO evidence(label) VALUES ("keep")')
@@ -112,10 +126,23 @@ case "$*" in
     fi
     ;;
   *"/ready"*) if [ "$SCENARIO" = smoke_fail ] || [ "$SCENARIO" = smoke_fail_initially_inactive ]; then exit 22; fi ;;
+  *"/api/v1/admin/runtime"*)
+    if [ "$SCENARIO" = anon_admin_exposed ]; then printf '200'; else printf '401'; fi
+    exit 0 ;;
+  *"/api/v1/admin/wallet"*)
+    if [ "$SCENARIO" = anon_wallet_exposed ]; then printf '200'; else printf '401'; fi
+    exit 0 ;;
 esac
 exit 0
 ''')
             executable(bin_path / 'journalctl', 'exit 0')
+            executable(bin_path / 'sha256sum', r'''
+if [ "$SCENARIO" = installed_sha_mismatch ] && [ "$1" = "$TEST_ACTIVE_BINARY" ]; then
+  echo "$(printf '%064d' 0)  $1"
+  exit 0
+fi
+exec /usr/bin/sha256sum "$@"
+''')
             # Remote script requires root; isolate the privilege check in the sandbox.
             executable(bin_path / 'id', 'if [ "$1" = -u ]; then echo 0; else /usr/bin/id "$@"; fi')
             executable(bin_path / 'nginx', 'exit 0')
@@ -147,13 +174,22 @@ source.backup(dest); dest.close(); source.close()
                 'REMOTE_BINARY': str(app / 'releases' / 'release' / 'scavium-faucet'),
                 'LEGACY_BINARY_PATH': str(old),
                 'REMOTE_STAGED_BINARY': str(new),
+                'EXPECTED_BINARY_SHA256': hashlib.sha256(new.read_bytes()).hexdigest() if scenario != 'staged_sha_mismatch' else '0' * 64,
                 'REMOTE_DB_PATH': str(db),
                 'REMOTE_ENV_FILE': str(env_file),
                 'REMOTE_BACKUP_DIR': str(backups),
                 'REMOTE_BACKUP_ID': '6488.4-pre',
                 'REMOTE_BACKUP_BUNDLE': str(backups / 'verified-backup.tar.gz'),
                 'SMOKE_BASE_URL': 'https://test.example.invalid',
-                'SMOKE_ADMIN_CHECKS': 'no',
+                'SMOKE_ADMIN_CHECKS': 'yes' if scenario in ('missing_admin_token', 'authenticated_admin_success') else 'no',
+                'SMOKE_ANON_ADMIN_CHECK': 'yes',
+                'SMOKE_HISTORICAL_PAYMENT': 'yes' if scenario.startswith('historical_payment_') else 'no',
+                'SMOKE_EXPECTED_CLAIM_ID': 'claim_' + 'e' * 32 if scenario.startswith('historical_payment_') else '',
+                'SMOKE_EXPECTED_TX_HASH': '0x' + 'a' * 64 if scenario.startswith('historical_payment_') else '',
+                'SMOKE_EXPECTED_RECIPIENT': '0x' + 'b' * 40 if scenario.startswith('historical_payment_') else '',
+                'SMOKE_EXPECTED_AMOUNT_WEI': '1000000000000000000' if scenario.startswith('historical_payment_') else '',
+                'SMOKE_EXPECTED_CHAIN_ID': '1987374788' if scenario.startswith('historical_payment_') else '',
+                'REMOTE_STAGED_PAYMENT_GATE': str(stage / 'verify-phase30-public-payment-6513.py'),
                 'POST_ACTIVATION_SLEEP': '0',
                 'STARTUP_READY_TIMEOUT_SECONDS': '5',
                 'KEEP_FAILED_RELEASE': 'yes',
@@ -173,15 +209,17 @@ source.backup(dest); dest.close(); source.close()
             }
             for k, v in mapping.items():
                 remote = remote.replace('__' + k + '__', v)
-            self.assertNotIn('__', remote)
+            # 6515 QA: random temp directory names can legitimately contain '__'.
+            # Detect only unreplaced UPPERCASE template markers.
+            self.assertIsNone(re.search(r'__[A-Z][A-Z_0-9]*__', remote))
             script = root / 'remote-migration.sh'
             script.write_text('#!/usr/bin/env bash\n' + remote + '\n')
             env = dict(os.environ)
-            env.update(SCENARIO=scenario, TEST_STATE_DIR=str(root), TEST_SIGNER_HOME=('/nonexistent' if scenario == 'missing_signer_home' else str(root)), PATH=str(bin_path) + ':' + env.get('PATH', ''))
+            env.update(SCENARIO=scenario, TEST_STATE_DIR=str(root), TEST_ACTIVE_BINARY=str(old), TEST_SIGNER_HOME=('/nonexistent' if scenario == 'missing_signer_home' else str(root)), PATH=str(bin_path) + ':' + env.get('PATH', ''))
             result = subprocess.run(['bash', str(script)], env=env, text=True, capture_output=True, timeout=30)
-            if scenario == 'missing_signer_home':
+            if scenario in ('missing_signer_home', 'staged_sha_mismatch'):
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertIn('live signer lock HOME is missing', result.stderr)
+                self.assertIn('staged binary SHA256 differs' if scenario == 'staged_sha_mismatch' else 'live signer lock HOME is missing', result.stderr)
                 self.assertFalse((backups / 'verified-backup.tar.gz').exists())
                 self.assertEqual(old.read_bytes(), old_bytes)
                 return
@@ -189,9 +227,10 @@ source.backup(dest); dest.close(); source.close()
             check_dir = root / 'backup-check'
             check_dir.mkdir()
             subprocess.run(['tar', 'xzf', str(backups / 'verified-backup.tar.gz'), '-C', str(check_dir)], check=True)
-            self.assertEqual(sqlite3.connect(check_dir / 'db' / 'scavium-faucet.db').execute('SELECT label FROM evidence').fetchone()[0], 'keep')
-            self.assertEqual(sqlite3.connect(db).execute('SELECT label FROM evidence').fetchall(), sqlite3.connect(check_dir / 'db' / 'scavium-faucet.db').execute('SELECT label FROM evidence').fetchall())
-            if scenario in ('success', 'slow_start', 'success_initially_inactive'):
+            with closing(sqlite3.connect(check_dir / 'db' / 'scavium-faucet.db')) as saved, closing(sqlite3.connect(db)) as live:
+                self.assertEqual(saved.execute('SELECT label FROM evidence').fetchone()[0], 'keep')
+                self.assertEqual(live.execute('SELECT label FROM evidence').fetchall(), saved.execute('SELECT label FROM evidence').fetchall())
+            if scenario in ('success', 'slow_start', 'success_initially_inactive', 'historical_payment_success', 'authenticated_admin_success'):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn('NEW-VERSION', old.read_text())
                 self.assertIn('[migrate] migration completed', result.stdout)
@@ -209,6 +248,83 @@ source.backup(dest); dest.close(); source.close()
                     self.assertEqual(nginx_file.read_text(), 'old-nginx-config\n')
                     self.assertEqual(env_file.read_bytes(), initial_env)
                 self.assertIn('SQLite has NOT been rolled back automatically', result.stderr)
+
+    def test_staged_binary_mismatch_refused_before_backup_or_activation_6511(self):
+        self.run_case('staged_sha_mismatch')
+
+    def test_anonymous_admin_exposure_rolls_back_6512(self):
+        self.run_case('anon_admin_exposed')
+
+    def test_anonymous_wallet_admin_exposure_rolls_back_6515(self):
+        self.run_case('anon_wallet_exposed')
+
+    def test_historical_claim_and_history_gate_accepts_6513(self):
+        self.run_case('historical_payment_success')
+
+    def test_historical_claim_and_history_gate_failure_rolls_back_6513(self):
+        self.run_case('historical_payment_mismatch')
+
+    def test_missing_auth_token_cannot_silently_skip_admin_smoke_6514(self):
+        self.run_case('missing_admin_token')
+
+    def test_authenticated_admin_smoke_with_token_6514(self):
+        # Fake endpoints need no authorization, but this proves the migration
+        # does run the authenticated branches only with an operator token.
+        self.run_case('authenticated_admin_success')
+
+    def test_incomplete_historical_expectations_denied_before_remote_writes_6513(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            binary = root / 'scavium-faucet'
+            executable(binary, 'echo SAMPLE')
+            env = dict(os.environ, DEPLOY_HOST='example.invalid', DEPLOY_USER='tester',
+                       APP_PATH='/opt/scavium-faucet', LOCAL_BINARY=str(binary),
+                       CONFIG_CANDIDATES='no', SMOKE_EXPECTED_CLAIM_ID='claim_' + 'a'*32)
+            proc = subprocess.run(['bash', str(SCRIPT), '--plan'], env=env,
+                                  text=True, capture_output=True, timeout=10)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn('historical expected hash malformed/incomplete', proc.stderr)
+            self.assertNotIn('+ ssh', proc.stdout)
+
+    def test_installed_binary_hash_mismatch_rolls_back_6511(self):
+        self.run_case('installed_sha_mismatch')
+
+    def test_plan_pins_exact_local_binary_without_remote_writes_6511(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            binary = root / 'scavium-faucet'
+            executable(binary, 'echo SAMPLE')
+            expected = hashlib.sha256(binary.read_bytes()).hexdigest()
+            env = dict(os.environ, DEPLOY_HOST='example.invalid', DEPLOY_USER='tester',
+                       APP_PATH='/opt/scavium-faucet', LOCAL_BINARY=str(binary),
+                       CONFIG_CANDIDATES='no')
+            proc = subprocess.run(['bash', str(SCRIPT), '--plan'], env=env,
+                                  text=True, capture_output=True, timeout=10)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn('Expected binary SHA:  ' + expected, proc.stdout)
+            self.assertIn('Anonymous admin gate: yes', proc.stdout)
+            self.assertIn('Plan only. No remote changes were made.', proc.stdout)
+
+    def test_historical_gate_plan_stages_verifier_without_remote_writes_6513(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            binary = root / 'scavium-faucet'
+            executable(binary, 'echo SAMPLE')
+            env = dict(os.environ, DEPLOY_HOST='example.invalid', DEPLOY_USER='tester',
+                       APP_PATH='/opt/scavium-faucet', LOCAL_BINARY=str(binary),
+                       CONFIG_CANDIDATES='no',
+                       SMOKE_EXPECTED_CLAIM_ID='claim_' + 'e'*32,
+                       SMOKE_EXPECTED_TX_HASH='0x' + 'a'*64,
+                       SMOKE_EXPECTED_RECIPIENT='0x' + 'b'*40,
+                       SMOKE_EXPECTED_AMOUNT_WEI='1000000000000000000',
+                       SMOKE_EXPECTED_CHAIN_ID='1987374788',
+                       LOCAL_PUBLIC_PAYMENT_GATE=str(Path(__file__).parent / 'impl26' / 'verify-phase30-public-payment-6513.py'))
+            proc = subprocess.run(['bash', str(SCRIPT), '--plan'], env=env,
+                                  text=True, capture_output=True, timeout=10)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn('Historical payment gate: yes', proc.stdout)
+            self.assertIn('verify-phase30-public-payment-6513.py', proc.stdout)
+            self.assertIn('Plan only. No remote changes were made.', proc.stdout)
 
     def test_missing_live_signer_home_rejected_before_backup_or_activation_6488_7(self):
         self.run_case('missing_signer_home')

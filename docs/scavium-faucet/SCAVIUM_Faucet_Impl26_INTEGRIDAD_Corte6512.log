@@ -1,0 +1,9 @@
+SCAVIUM Faucet Impl26 Corte6512 - verificacion acumulativa
+Base aplicada operador: 6500 (ZIP fuente implementado)
+Incremental previo conservado: 6501-6509, 27 archivos; archivos anteriores no modificados salvo auditoria append-only.
+Nuevas iteraciones: 6510, 6511, 6512.
+Auditoria: prefijo historico exacto conservado (2672363 bytes), apendice nuevo 4685 bytes.
+Archivos controlados por manifiesto: 38, SHA256 canónico de archivo final.
+No se incluyen binarios, bases SQLite, secretos ni archivos .env.
+Pruebas: runner focal 6510-6512 dos pasadas PASS; 6505-6509 dos pasadas PASS; sin suites integrales/race ni VPS.
+El manifiesto de 6512 controla el nuevo estado; manifiestos de cortes anteriores son historicos.

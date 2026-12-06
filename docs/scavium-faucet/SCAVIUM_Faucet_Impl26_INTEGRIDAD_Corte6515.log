@@ -1,0 +1,11 @@
+Impl26 PhaseX corte6515 cumulative integrity (2026-12-06)
+Base: operator-applied 6500 (scavium-netgen-phaseX.impl26.iter6496-6500.implementado.zip)
+Overlay: 6501-6515, containing the complete 6501-6512 prior delta.
+Prior 6512 paths conserved: 40
+Additional 6513-6515 and cut metadata paths: 11
+Previously delivered files changed only: Phase30 migrator, its focal test, append-only audit.
+Legacy audit exact bytes of 6512 prefix: PASS.
+Base zip CRC test: PASS.
+Reconstruction on fresh base 6500 plus overlay: PASS.
+Manifest SHA256 on reconstructed files: PASS.
+This record does NOT certify deployment, browser, TESTNET or integral/race tests.

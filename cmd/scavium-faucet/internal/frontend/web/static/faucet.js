@@ -9,6 +9,11 @@
     addressHistoryGeneration: 0,
     submissionInFlight: false,
     submissionContextGeneration: 0,
+    // Iter6501: public availability is unknown until both trusted reads succeed.
+    publicConfigReady: false,
+    publicStatusReady: false,
+    publicStatusMode: "",
+    publicStatusGeneration: 0,
     statusStopSet: { confirmed: true, failed: true, rejected: true },
     captchaProvider: "disabled",
     captchaSiteKey: "",
@@ -17,6 +22,10 @@
     tokens: [],
     selectedTokenID: "",
     tokenCatalogStatus: "loading",
+    // Iter6508: a failed catalog refresh must not silently replace a user's
+    // selected asset with the backend default token.
+    tokenCatalogSelectionBlocked: false,
+    tokenCatalogGeneration: 0,
     explorerURLSafe: false,
     chainID: null,
     networkName: "",
@@ -70,8 +79,25 @@
       return;
     }
     button.textContent = button.dataset.defaultText || button.textContent;
-    button.disabled = false;
+    button.disabled = button === el("btn-send") ? !claimSubmissionAvailable() : false;
     button.removeAttribute("aria-busy");
+  }
+
+  // Iter6501: the server remains the final authority; the browser must not
+  // offer or initiate a POST when its public status/config is missing, invalid
+  // or in a non-active mode. A stale refresh cannot reopen the gate.
+  function claimPubliclyAvailable() {
+    return state.publicConfigReady && state.publicStatusReady && state.publicStatusMode === "active";
+  }
+
+  function claimSubmissionAvailable() {
+    return claimPubliclyAvailable() && !state.submissionInFlight &&
+      !state.tokenCatalogSelectionBlocked;
+  }
+
+  function syncClaimSubmissionAvailability() {
+    var button = el("btn-send");
+    if (button) button.disabled = !claimSubmissionAvailable();
   }
 
   function isAbsoluteHTTPURLTemplate(template) {
@@ -244,6 +270,12 @@
 
   function refreshCaptcha() {
     resetCaptchaToken();
+    // Iter6503: dev mode is an explicit backend test mode, not a third-party
+    // widget. Preserve its defined test token after consuming a request.
+    if (state.captchaProvider === "dev") {
+      setCaptchaToken("dev-bypass");
+      return;
+    }
     if (state.captchaProvider === "turnstile" && window.turnstile && state.captchaWidgetID != null) {
       window.turnstile.reset(state.captchaWidgetID);
     }
@@ -282,12 +314,14 @@
 
   function formatClaimState(status) {
     var s = String(status || "").toLowerCase();
+    if (s === "received" || s === "validated") return ["Claim accepted; waiting for processing.", "info"];
     if (s === "queued") return ["Queued for processing.", "info"];
     if (s === "sending") return ["Transaction is being sent.", "info"];
     if (s === "sent") return ["Transaction sent; waiting for confirmations.", "info"];
     if (s === "confirmed") return ["Claim confirmed on-chain.", "success"];
     if (s === "failed") return ["Claim failed.", "error"];
     if (s === "rejected") return ["Claim rejected.", "warn"];
+    if (s === "paused") return ["Claim paused for operator review. No automatic retry or resend is authorized.", "warn"];
     return ["Claim status: " + (status || "unknown"), "info"];
   }
 
@@ -428,10 +462,19 @@
       return;
     }
 
+    var previousTokenID = state.selectedTokenID;
     state.tokens = Array.isArray(tokens) ? tokens.filter(function (token) {
       return token && token.id;
     }) : [];
-
+    // A user-selected token disappearing from the catalog is not consent to
+    // send an entirely different asset. Require an explicit selection.
+    var vanished = !!previousTokenID && !state.tokens.some(function (token) {
+      return token.id === previousTokenID;
+    });
+    // Once a previously selected token disappears, another refresh may not
+    // silently clear the user's explicit re-selection requirement.
+    var needsSelection = vanished || (state.tokenCatalogSelectionBlocked && !previousTokenID);
+    state.tokenCatalogSelectionBlocked = needsSelection;
     select.innerHTML = "";
     if (state.tokens.length === 0) {
       state.selectedTokenID = "";
@@ -439,9 +482,16 @@
       setHidden(row, true);
       updateTokenStatus("", "info");
       updateTokenNote();
+      syncClaimSubmissionAvailability();
       return;
     }
 
+    if (needsSelection) {
+      var choose = document.createElement("option");
+      choose.value = "";
+      choose.textContent = "Select token again";
+      select.appendChild(choose);
+    }
     state.tokens.forEach(function (token) {
       var option = document.createElement("option");
       option.value = token.id;
@@ -449,34 +499,47 @@
       select.appendChild(option);
     });
 
-    if (state.selectedTokenID) {
+    if (needsSelection) {
+      select.value = "";
+    } else if (state.selectedTokenID) {
       select.value = state.selectedTokenID;
     }
-    if (!select.value && state.tokens[0]) {
+    if (!needsSelection && !select.value && state.tokens[0]) {
       select.value = state.tokens[0].id;
     }
     state.selectedTokenID = select.value || "";
     select.disabled = false;
     setHidden(row, false);
-    updateTokenStatus("Token catalog loaded. Select the asset to request.", "info");
+    updateTokenStatus(needsSelection
+      ? "Your previous token is no longer available. Select a token again before requesting funds."
+      : "Token catalog loaded. Select the asset to request.", needsSelection ? "warn" : "info");
     updateTokenNote();
+    syncClaimSubmissionAvailability();
   }
 
   function renderTokenFallback(message) {
     var row = el("token-row");
     var select = el("token-id");
+    var hadSelection = !!state.selectedTokenID;
+    state.tokenCatalogSelectionBlocked = hadSelection || state.tokenCatalogSelectionBlocked;
     state.tokens = [];
-    state.selectedTokenID = "";
+    if (!hadSelection) state.selectedTokenID = "";
     if (select) {
       select.innerHTML = "";
       select.disabled = true;
     }
     setHidden(row, false);
-    updateTokenStatus(message || "Token catalog unavailable. Default faucet token will be requested.", "warn");
+    updateTokenStatus(state.tokenCatalogSelectionBlocked
+      ? "Cannot verify your selected token. Refresh the catalog before submitting a claim."
+      : (message || "Token catalog unavailable. Default faucet token will be requested."), "warn");
     updateTokenNote();
+    syncClaimSubmissionAvailability();
   }
 
   async function loadTokens() {
+    // Iter6509: public token reads can overlap after refresh. A slower,
+    // older catalog (or error) cannot replace a newer accepted result.
+    var generation = ++state.tokenCatalogGeneration;
     var row = el("token-row");
     var select = el("token-id");
     if (select) {
@@ -486,15 +549,23 @@
     updateTokenStatus("Loading token catalog...", "info");
     var response = await fetch("/api/v1/tokens", { headers: { Accept: "application/json" } });
     var data = await readJSON(response);
-    if (!response.ok) {
+    if (generation !== state.tokenCatalogGeneration) return;
+    if (!response.ok || !data || !Array.isArray(data.tokens)) {
       throw new Error("token catalog unavailable");
     }
-    renderTokens(data.tokens || []);
+    renderTokens(data.tokens);
   }
 
   async function loadConfig() {
+    state.publicConfigReady = false;
+    syncClaimSubmissionAvailability();
     var response = await fetch("/api/v1/config", { headers: { Accept: "application/json" } });
     var data = await readJSON(response);
+    if (!response.ok || !data || typeof data !== "object" || Array.isArray(data) ||
+        !Number.isSafeInteger(data.chain_id) || data.chain_id <= 0 ||
+        ["disabled", "dev", "turnstile", "recaptcha", "hcaptcha"].indexOf(String(data.captcha_provider || "")) === -1) {
+      throw Error("faucet configuration unavailable or invalid");
+    }
 
     state.chainID = Number.isSafeInteger(data.chain_id) ? data.chain_id : null;
     state.networkName = typeof data.network_name === "string" ? data.network_name : "";
@@ -532,30 +603,38 @@
     }
 
     await setupCaptcha(data.captcha_provider || "disabled", data.captcha_site_key || "");
+    state.publicConfigReady = true;
+    syncClaimSubmissionAvailability();
   }
 
   async function loadPublicStatus() {
-    var response = await fetch("/api/v1/status", { headers: { Accept: "application/json" } });
-    var data = await readJSON(response);
-    var mode = String(data.status || data.mode || "active").toLowerCase();
-
-    var msg = "";
-    var kind = "warn";
-    var disabled = false;
-
-    if (mode === "paused") {
-      msg = "Faucet is currently paused.";
-      disabled = true;
-    } else if (mode === "maintenance") {
-      msg = "Faucet is under maintenance.";
-      disabled = true;
-    } else if (mode === "no_funds") {
-      msg = "Faucet currently has no funds.";
-      disabled = true;
+    var generation = ++state.publicStatusGeneration;
+    state.publicStatusReady = false;
+    syncClaimSubmissionAvailability();
+    try {
+      var response = await fetch("/api/v1/status", { headers: { Accept: "application/json" } });
+      var data = await readJSON(response);
+      if (generation !== state.publicStatusGeneration) return;
+      var mode = data && typeof data.status === "string" ? data.status.toLowerCase() : "";
+      if (!response.ok || ["active", "paused", "maintenance", "no_funds"].indexOf(mode) === -1) {
+        throw Error("faucet status unavailable or invalid");
+      }
+      state.publicStatusMode = mode;
+      state.publicStatusReady = true;
+      var msg = "";
+      if (mode === "paused") msg = "Faucet is currently paused.";
+      if (mode === "maintenance") msg = "Faucet is under maintenance.";
+      if (mode === "no_funds") msg = "Faucet currently has no funds.";
+      setStatus(el("pause-banner"), msg, "warn");
+      syncClaimSubmissionAvailability();
+    } catch (err) {
+      if (generation !== state.publicStatusGeneration) return;
+      state.publicStatusMode = "";
+      state.publicStatusReady = false;
+      setStatus(el("pause-banner"), "Faucet availability cannot be verified. Refresh status before requesting funds.", "warn");
+      syncClaimSubmissionAvailability();
+      throw err;
     }
-
-    setStatus(el("pause-banner"), msg, kind);
-    el("btn-send").disabled = disabled;
   }
 
 
@@ -732,6 +811,10 @@
       return;
     }
     if (code === "claim_rejected") {
+      if (details.reason === "idempotency_key_conflict") {
+        setStatus(el("msg"), "An earlier request may already use this key. Do not start a new payment request. Review the last claim or contact the operator.", "warn");
+        return;
+      }
       if (details.reason === "invalid_token") {
         setStatus(el("msg"), "Selected token is not available. Refresh the page and retry.", "warn");
         return;
@@ -780,13 +863,25 @@
         return;
       }
 
+      // Iter6502: a valid HTTP response can still be for a different claim
+      // (proxy mixup, stale cache, corrupted handler output). Never replace a
+      // known claim with a mismatched handle or an unrecognized status.
+      var s = String(data && data.status || "").toLowerCase();
+      if (!data || !validLastClaimID6408(data.id) || data.id !== claimID ||
+          ["received", "validated", "queued", "sending", "sent", "confirmed", "failed", "rejected", "paused"].indexOf(s) === -1) {
+        setStatus(el("msg"), "Claim status response did not match the requested claim. Retrying safely.", "warn");
+        return;
+      }
       renderClaim(data);
-      var s = String(data.status || "").toLowerCase();
       var stateText = formatClaimState(s);
       setStatus(el("msg"), stateText[0], stateText[1]);
 
       if (state.statusStopSet[s]) {
         clearLastClaim6408();
+        stopPolling(generation);
+      } else if (s === "paused") {
+        // Quarantined claims must not be polled indefinitely. Preserve their
+        // handle for an explicit, read-only status check after operator review.
         stopPolling(generation);
       }
     } catch (_) {
@@ -993,38 +1088,97 @@
   // this tab after an ambiguous POST. No captcha token, challenge or signature
   // is persisted. Browsers blocking sessionStorage keep the in-memory behavior.
   var claimAttemptSessionKey6403 = "scavium-faucet-claim-attempt-v1";
+  var claimAttemptLedgerKey6505 = "scavium-faucet-claim-attempts-v2";
   var claimAttemptLifetime6403 = 30 * 60 * 1000;
+  var claimAttemptLedgerMax6505 = 8;
 
   function claimAttemptStorage6403() {
     try { return window.sessionStorage || null; } catch (_) { return null; }
   }
 
-  function clearClaimAttempt6403() {
-    state.pendingClaimAttempt = null;
+  // Iter6505: A single ambiguous POST must not be forgotten when the user
+  // switches wallet/address and makes a separate request. Keep a bounded,
+  // expiring ledger of NON-SECRET identity/idempotency handles in this tab.
+  // No challenge, signature, captcha, or private RPC material is recorded.
+  function validClaimAttempt6505(item) {
+    return item && typeof item === "object" && typeof item.identity === "string" &&
+      item.identity.length <= 256 && /^0x[0-9a-f]{40}\|/.test(item.identity) &&
+      typeof item.key === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(item.key) &&
+      Number.isFinite(item.at) && item.at <= Date.now() &&
+      Date.now() - item.at <= claimAttemptLifetime6403;
+  }
+
+  function readClaimAttemptLedger6505() {
     var storage = claimAttemptStorage6403();
-    if (storage) { try { storage.removeItem(claimAttemptSessionKey6403); } catch (_) {} }
+    if (!storage) return [];
+    var items = [];
+    try {
+      var parsed = JSON.parse(storage.getItem(claimAttemptLedgerKey6505) || "[]");
+      if (Array.isArray(parsed)) items = parsed;
+    } catch (_) {}
+    // Migrate old single-attempt storage without sacrificing other identities.
+    try {
+      var legacy = JSON.parse(storage.getItem(claimAttemptSessionKey6403) || "null");
+      if (legacy) items.push(legacy);
+    } catch (_) {}
+    var seen = {};
+    return items.filter(validClaimAttempt6505).sort(function (a, b) { return b.at - a.at; })
+      .filter(function (item) {
+        if (Object.prototype.hasOwnProperty.call(seen, item.identity)) return false;
+        seen[item.identity] = true;
+        return true;
+      }).slice(0, claimAttemptLedgerMax6505);
+  }
+
+  function writeClaimAttemptLedger6505(items) {
+    var storage = claimAttemptStorage6403();
+    if (!storage) return;
+    try {
+      storage.setItem(claimAttemptLedgerKey6505, JSON.stringify(items));
+      // The upgraded ledger is now authoritative; a stale v1 entry must not
+      // resurrect an already reconciled attempt after page reload.
+      storage.removeItem(claimAttemptSessionKey6403);
+    } catch (_) {}
+  }
+
+  // Iter6506: only the completed identity + key may be retired. A delayed
+  // response can arrive after a different address has been selected.
+  function clearClaimAttempt6403(identity, key) {
+    if (!identity || !key) return;
+    if (state.pendingClaimAttempt && state.pendingClaimAttempt.identity === identity &&
+        state.pendingClaimAttempt.key === key) state.pendingClaimAttempt = null;
+    writeClaimAttemptLedger6505(readClaimAttemptLedger6505().filter(function (item) {
+      return !(item.identity === identity && item.key === key);
+    }));
   }
 
   function recoverClaimAttempt6403(identity) {
-    if (state.pendingClaimAttempt && state.pendingClaimAttempt.identity === identity) {
-      return state.pendingClaimAttempt;
-    }
-    var storage = claimAttemptStorage6403();
-    if (!storage) return null;
-    try {
-      var attempt = JSON.parse(storage.getItem(claimAttemptSessionKey6403) || "null");
-      if (attempt && attempt.identity === identity && typeof attempt.key === "string" &&
-          /^[a-zA-Z0-9_-]{1,128}$/.test(attempt.key) &&
-          Number.isFinite(attempt.at) && attempt.at <= Date.now() &&
-          Date.now() - attempt.at <= claimAttemptLifetime6403) return attempt;
-    } catch (_) {}
-    return null;
+    if (state.pendingClaimAttempt && state.pendingClaimAttempt.identity === identity &&
+        validClaimAttempt6505(state.pendingClaimAttempt)) return state.pendingClaimAttempt;
+    var matches = readClaimAttemptLedger6505().filter(function (item) {return item.identity === identity;});
+    return matches.length ? matches[0] : null;
   }
 
   function persistClaimAttempt6403(attempt) {
-    var storage = claimAttemptStorage6403();
-    if (!storage) return;
-    try { storage.setItem(claimAttemptSessionKey6403, JSON.stringify(attempt)); } catch (_) {}
+    if (!validClaimAttempt6505(attempt)) return;
+    var ledger = readClaimAttemptLedger6505().filter(function (item) {
+      return item.identity !== attempt.identity;
+    });
+    ledger.unshift({identity: attempt.identity, key: attempt.key, at: attempt.at});
+    writeClaimAttemptLedger6505(ledger.slice(0, claimAttemptLedgerMax6505));
+  }
+
+  // Iter6507: surface a safely recoverable, ambiguous previous request only
+  // when its exact address/token/proof identity is selected again. Do not
+  // display the key or automatically submit anything on form changes.
+  function remindAmbiguousAttempt6507() {
+    var address = currentAddress().toLowerCase();
+    if (!isValidAddress(address)) return;
+    var proofEnabled = !!(el("wallet-proof-enabled") && el("wallet-proof-enabled").checked);
+    var identity = address + "|" + (selectedTokenID() || "") + "|" + String(proofEnabled);
+    if (recoverClaimAttempt6403(identity)) {
+      setStatus(el("msg"), "An earlier request for these details may have been accepted. Submit again only with the same details to reconcile safely; no automatic retry was made.", "warn");
+    }
   }
 
   // Iter6408: a completed POST returns a non-secret claim handle. Keep only
@@ -1081,6 +1235,10 @@
 
   async function submitClaim(ev) {
     ev.preventDefault();
+    if (!claimSubmissionAvailable()) {
+      setStatus(el("msg"), "Faucet availability is not confirmed. Refresh status before requesting funds.", "warn");
+      return;
+    }
     // Iter6494: blocking the button is not a mutual-exclusion mechanism.
     // Enter, wallet callbacks or duplicate events may still submit a second
     // claim while a proof/signature/POST remains outstanding.
@@ -1150,6 +1308,12 @@
       if (!isCurrentSubmissionContext(context)) {
         throw Error("Claim details or wallet changed while signing. Please review and retry.");
       }
+      // Iter6504: public maintenance/pause can begin while a wallet signature
+      // dialog is open. Recheck availability after every awaited proof step,
+      // before any durable POST or idempotency-handle persistence.
+      if (!claimPubliclyAvailable()) {
+        throw Error("Faucet availability changed while signing. Refresh status and retry.");
+      }
       requestStarted = true;
       persistClaimAttempt6403(state.pendingClaimAttempt);
       var response = await fetch("/api/v1/claim", {
@@ -1166,9 +1330,13 @@
       if (!response.ok) {
         // A 5xx response does not prove that the server failed to persist the
         // claim. Preserve the retry key; 4xx responses are definitive rejects.
-        if (response.status < 500) clearClaimAttempt6403();
+        // Iter6506: idempotency_key_conflict can mean a previously accepted
+        // request exists under this key. Do not mint a different key while
+        // the prior outcome is unresolved; that could authorize a new claim.
+        var keyConflict = data && data.code === "claim_rejected" && data.details &&
+          data.details.reason === "idempotency_key_conflict";
+        if (response.status < 500 && !keyConflict) clearClaimAttempt6403(identity, attemptKey);
         if (isCurrentSubmissionContext(context)) {
-          refreshCaptcha();
           renderClaimError(data);
         } else {
           setStatus(el("msg"), "Previous claim finished after details changed. Review the current form before retrying.", "warn");
@@ -1186,7 +1354,7 @@
         return;
       }
 
-      clearClaimAttempt6403();
+      clearClaimAttempt6403(identity, attemptKey);
       saveLastClaim6408(claimID);
       // Iter6498: a valid POST can complete after the user switched to
       // another address. Retain the accepted claim for explicit resume, but
@@ -1200,10 +1368,10 @@
       var stateText = formatClaimState(currentStatus);
       setStatus(el("msg"), stateText[0], stateText[1]);
       startPolling(claimID);
-      refreshCaptcha();
     } catch (err) {
       setBusy(submitBtn, false);
-      if (!requestStarted) clearClaimAttempt6403();
+      // A pre-POST signing failure must not discard an older ambiguous
+      // attempt recovered from this tab. The key is safe to reuse unchanged.
       if (proofEnabled) {
         var msg = requestStarted
           ? "Claim response unavailable after signing. Retry the same address and token to check safely."
@@ -1216,8 +1384,19 @@
           : "Network error while submitting claim.", "error");
       }
     } finally {
-      state.submissionInFlight = false;
-      setBusy(submitBtn, false);
+      // Iter6503: a POST may consume a single-use captcha even if the HTTP
+      // answer is malformed or lost. A retry must obtain a fresh human token
+      // while keeping the original idempotency key (never blindly resubmit).
+      try {
+        if (requestStarted) refreshCaptcha();
+      } catch (_) {
+        // A broken third-party widget must not strand the singleflight guard
+        // or silently reuse a potentially consumed CAPTCHA token.
+        resetCaptchaToken();
+      } finally {
+        state.submissionInFlight = false;
+        setBusy(submitBtn, false);
+      }
     }
   }
 
@@ -1285,7 +1464,14 @@
         renderClaimError(data);
         return;
       }
-      if (data.address && String(data.address).toLowerCase() !== addr.toLowerCase()) {
+      // Iter6502: reject an entire cross-recipient history, not just its
+      // envelope. No item from another address should ever be rendered.
+      var claims = data && data.claims;
+      if ((data.address && String(data.address).toLowerCase() !== addr.toLowerCase()) ||
+          !Array.isArray(claims) || claims.some(function (claim) {
+            return !claim || typeof claim !== "object" ||
+              (claim.address && String(claim.address).toLowerCase() !== addr.toLowerCase());
+          })) {
         setStatus(el("address-history-status"), "Address history response mismatch. Retry.", "error");
         setStatus(el("msg"), "Address history response mismatch.", "error");
         return;
@@ -1307,9 +1493,13 @@
       invalidateAddressLookups();
       invalidateSubmissionContext();
       hidePriorClaimView();
+      remindAmbiguousAttempt6507();
     });
     var proofBox = el("wallet-proof-enabled");
-    if (proofBox) proofBox.addEventListener("change", invalidateSubmissionContext);
+    if (proofBox) proofBox.addEventListener("change", function () {
+      invalidateSubmissionContext();
+      remindAmbiguousAttempt6507();
+    });
     el("claim-form").addEventListener("submit", submitClaim);
     el("btn-resume-claim").addEventListener("click", resumeLastClaim6408);
     el("btn-wallet-connect").addEventListener("click", connectWallet);
@@ -1344,13 +1534,17 @@
     if (tokenSelect) {
       tokenSelect.addEventListener("change", function () {
         state.selectedTokenID = tokenSelect.value || "";
+        state.tokenCatalogSelectionBlocked = !state.selectedTokenID;
+        syncClaimSubmissionAvailability();
         invalidateSubmissionContext();
         updateTokenNote();
+        remindAmbiguousAttempt6507();
       });
     }
   }
 
   async function init() {
+    syncClaimSubmissionAvailability();
     bindEvents();
     refreshResumeClaim6408();
     setupWalletProviders();

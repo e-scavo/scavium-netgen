@@ -1,0 +1,49 @@
+state	path	details
+UNCHANGED_FROM_6512	cmd/scavium-faucet/internal/frontend/frontend_test.go	inherited from accumulated delta
+UNCHANGED_FROM_6512	cmd/scavium-faucet/internal/frontend/web/static/faucet.js	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_DIFF_Corte6504.tsv	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_DIFF_Corte6509.tsv	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_DIFF_Corte6512.tsv	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6504.md	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6509.md	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6512.md	inherited from accumulated delta
+NEW	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6515.md	6513-6515 source/test/docs
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_INTEGRIDAD_Corte6504.log	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_INTEGRIDAD_Corte6509.log	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_INTEGRIDAD_Corte6512.log	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_MANIFEST_Corte6504.sha256	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_MANIFEST_Corte6509.sha256	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_MANIFEST_Corte6512.sha256	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_MATRIZ_CIERRE_Corte6504.md	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_MATRIZ_CIERRE_Corte6509.md	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_MATRIZ_CIERRE_Corte6512.md	inherited from accumulated delta
+NEW	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_MATRIZ_CIERRE_Corte6515.md	6513-6515 source/test/docs
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6504.md	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6509.md	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6512.md	inherited from accumulated delta
+NEW	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6515.md	6513-6515 source/test/docs
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6504.md	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6509.md	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6512.md	inherited from accumulated delta
+NEW	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6515.md	6513-6515 source/test/docs
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6504.log	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6509.log	inherited from accumulated delta
+UNCHANGED_FROM_6512	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6512.log	inherited from accumulated delta
+NEW	docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6515.log	6513-6515 source/test/docs
+UPDATED	docs/scavium-faucet/phasex-impl26-static-implementation-audit.md	Phase30 contract or append-only audit
+UNCHANGED_FROM_6512	scripts/accept-impl26-px1-legacy-upgrade-6491.py	inherited from accumulated delta
+UNCHANGED_FROM_6512	scripts/check-impl26-functional-6501-6504.sh	inherited from accumulated delta
+UNCHANGED_FROM_6512	scripts/check-impl26-functional-6505-6509.sh	inherited from accumulated delta
+UNCHANGED_FROM_6512	scripts/check-impl26-functional-6510-6512.sh	inherited from accumulated delta
+NEW	scripts/check-impl26-functional-6513-6515.sh	6513-6515 source/test/docs
+UNCHANGED_FROM_6512	scripts/impl26/test-ambiguous-claim-ledger-6505-6506.cjs	inherited from accumulated delta
+UNCHANGED_FROM_6512	scripts/impl26/test-captcha-post-reconciliation-6503.cjs	inherited from accumulated delta
+UNCHANGED_FROM_6512	scripts/impl26/test-public-availability-6501.cjs	inherited from accumulated delta
+UNCHANGED_FROM_6512	scripts/impl26/test-public-claim-identity-6502.cjs	inherited from accumulated delta
+UNCHANGED_FROM_6512	scripts/impl26/test-token-catalog-selection-6508.cjs	inherited from accumulated delta
+UNCHANGED_FROM_6512	scripts/impl26/test-wallet-pause-before-post-6504.cjs	inherited from accumulated delta
+NEW	scripts/impl26/verify-phase30-public-payment-6513.py	6513-6515 source/test/docs
+UPDATED	scripts/migrate-scavium-faucet-phase30.sh	Phase30 contract or append-only audit
+UNCHANGED_FROM_6512	scripts/test_accept_impl26_px1_legacy_upgrade_6491.py	inherited from accumulated delta
+NEW	scripts/test_phase30_public_payment_6513.py	6513-6515 source/test/docs
+UPDATED	scripts/test_scavium_faucet_migration_6488_4.py	Phase30 contract or append-only audit

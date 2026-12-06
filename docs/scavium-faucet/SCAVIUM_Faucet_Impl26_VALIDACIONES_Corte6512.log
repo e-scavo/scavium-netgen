@@ -1,0 +1,11 @@
+Impl26 6510–6512 — QA focal offline, 2026-12-06
+- PX1 8 tests: PASS (copias SQLite reales con inserción de datos, rechazo de sidecars y corrupción).
+- Migrador Phase30 15 tests: PASS (SHA256 staged/installed, rollback 401 anonymous, escenarios históricos).
+- Sonda PX5.1 6 tests: PASS.
+- Runner nuevo check-impl26-functional-6510-6512.sh: primera ronda completa PASS; segunda agrupada excedió límite de herramienta durante migrador. Reejecución aislada de 15 tests migrador PASS. No contabilizar ronda agrupada incompleta como PASS.
+- Runner histórico check-impl26-functional-6505-6509.sh: 2 rondas PASS incluyendo 20 scripts Node y 23 casos Python por ronda.
+- Bash -n y Python py_compile focales PASS.
+- Suites integrales/race y aceptación física navegador, RPC real, migración de SQLite legacy real: DIFERIDAS.
+- Sin fondos, acceso a VPS, systemd ni modificación SQLite producción.
+
+QA final: runner `check-impl26-functional-6510-6512.sh` PASS x2 (PX1 8 + migrador 15 + PX5.1 6 por ronda; 58 casos). El primer intento del host mostró timeout mientras la segunda ronda seguía ejecutándose, pero su salida final es PASS; la reejecución volvió a terminar PASS x2. Registro íntegro en los logs internos de elaboración.

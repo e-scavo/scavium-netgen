@@ -35,7 +35,16 @@ Optional environment:
   SMOKE_BASE_URL              Smoke URL used from the VPS. Default: https://DEPLOY_HOST
   LOCAL_BASE_URL              Backward-compatible alias for SMOKE_BASE_URL.
                               Set explicitly to http://127.0.0.1:18080 only when the service is known to listen there.
-  SMOKE_ADMIN_CHECKS          yes/no. Default: yes when ADMIN token can be read by root from REMOTE_ENV_FILE
+  SMOKE_ADMIN_CHECKS          yes/no. Default: yes; fails closed unless ADMIN token can be read from REMOTE_ENV_FILE.
+  SMOKE_ANON_ADMIN_CHECK      yes/no. Default: yes. Reject anonymous admin exposure through the public origin.
+  SMOKE_EXPECTED_CLAIM_ID     Optional paid historical claim to check after activation.
+  SMOKE_EXPECTED_TX_HASH      Required with historical claim, canonical transaction hash.
+  SMOKE_EXPECTED_RECIPIENT    Required with historical claim, EVM recipient address.
+  SMOKE_EXPECTED_AMOUNT_WEI   Required with historical claim, decimal amount in wei.
+  SMOKE_EXPECTED_CHAIN_ID     Required with historical claim, decimal expected chain ID.
+  LOCAL_PUBLIC_PAYMENT_GATE   Read-only gate script staged for historical acceptance.
+                              If any expected field is supplied, all five are required.
+                              On disagreement with detail or history, rollback is triggered.
   POST_ACTIVATION_SLEEP       Optional delay after restart. Default: 2
   STARTUP_READY_TIMEOUT_SECONDS  Max seconds to await local HTTP readiness before public smoke. Default: 90
   FAILURE_JOURNAL_LINES       Journal lines printed before rollback on smoke failure. Default: 80
@@ -57,6 +66,7 @@ Safety:
   - --plan prints the remote plan and does not copy or modify anything.
   - --execute requires MIGRATION_CONFIRM=yes.
   - The local binary and generated migration script are first copied to REMOTE_STAGE_DIR.
+  - SHA256 of the DEV binary is pinned and checked on the VPS before install and after activation.
   - Privileged filesystem/systemd work is performed remotely through REMOTE_SUDO.
   - The current symlink target is captured before activation when the server uses a release layout.
   - Legacy/direct binary deployments using APP_PATH/bin/scavium-faucet are supported, backed up, and replaced with an atomic same-directory rename.
@@ -64,6 +74,8 @@ Safety:
   - A remote backup is created and verified before activation.
   - The DB remains outside the release directory.
   - After restart, wait (bounded) for local /health before public smoke; do not infer failed startup from an immediate proxy 502.
+  - Public smoke fails on anonymous GET access to admin/runtime and admin/wallet (must both be HTTP 401).
+  - With explicit historical claim expectations, public read-only claim + history evidence is mandatory and a mismatch triggers rollback.
   - If restart, readiness, is-active or post-activation smoke fails, the previous executable is restored and restart is retried.
   - No automatic SQLite rollback is attempted after activation. Investigate/recover from the verified backup manually if needed.
   - By default this script does not overwrite nginx, certbot, firewall, systemd templates, env files, or secrets.
@@ -187,6 +199,26 @@ REMOTE_STAGE_DIR="${REMOTE_STAGE_DIR:-/tmp/scavium-faucet-migration-${RELEASE_ID
 REMOTE_SUDO="${REMOTE_SUDO-sudo}"
 SMOKE_BASE_URL="${SMOKE_BASE_URL:-${LOCAL_BASE_URL:-https://${DEPLOY_HOST}}}"
 SMOKE_ADMIN_CHECKS="${SMOKE_ADMIN_CHECKS:-yes}"
+SMOKE_ANON_ADMIN_CHECK="${SMOKE_ANON_ADMIN_CHECK:-yes}"
+case "$SMOKE_ANON_ADMIN_CHECK" in yes|no) ;; *) die "SMOKE_ANON_ADMIN_CHECK must be yes or no" ;; esac
+# 6513: no embedded credentials or untrusted acceptance target is chosen by
+# the migrator. All identity values must come from the operator independently.
+SMOKE_EXPECTED_CLAIM_ID="${SMOKE_EXPECTED_CLAIM_ID:-}"
+SMOKE_EXPECTED_TX_HASH="${SMOKE_EXPECTED_TX_HASH:-}"
+SMOKE_EXPECTED_RECIPIENT="${SMOKE_EXPECTED_RECIPIENT:-}"
+SMOKE_EXPECTED_AMOUNT_WEI="${SMOKE_EXPECTED_AMOUNT_WEI:-}"
+SMOKE_EXPECTED_CHAIN_ID="${SMOKE_EXPECTED_CHAIN_ID:-}"
+LOCAL_PUBLIC_PAYMENT_GATE="${LOCAL_PUBLIC_PAYMENT_GATE:-scripts/impl26/verify-phase30-public-payment-6513.py}"
+SMOKE_HISTORICAL_PAYMENT=no
+if [[ -n "$SMOKE_EXPECTED_CLAIM_ID$SMOKE_EXPECTED_TX_HASH$SMOKE_EXPECTED_RECIPIENT$SMOKE_EXPECTED_AMOUNT_WEI$SMOKE_EXPECTED_CHAIN_ID" ]]; then
+    [[ "$SMOKE_EXPECTED_CLAIM_ID" =~ ^claim_[0-9a-f]{32}$ ]] || die "historical claim ID malformed/incomplete"
+    [[ "$SMOKE_EXPECTED_TX_HASH" =~ ^0x[0-9a-fA-F]{64}$ ]] || die "historical expected hash malformed/incomplete"
+    [[ "$SMOKE_EXPECTED_RECIPIENT" =~ ^0x[0-9a-fA-F]{40}$ ]] || die "historical recipient malformed/incomplete"
+    [[ "$SMOKE_EXPECTED_AMOUNT_WEI" =~ ^[1-9][0-9]{0,77}$ ]] || die "historical amount malformed/incomplete"
+    [[ "$SMOKE_EXPECTED_CHAIN_ID" =~ ^[1-9][0-9]{0,18}$ ]] || die "historical chain ID malformed/incomplete"
+    require_file "$LOCAL_PUBLIC_PAYMENT_GATE"
+    SMOKE_HISTORICAL_PAYMENT=yes
+fi
 POST_ACTIVATION_SLEEP="${POST_ACTIVATION_SLEEP:-2}"
 STARTUP_READY_TIMEOUT_SECONDS="${STARTUP_READY_TIMEOUT_SECONDS:-90}"
 [[ "$STARTUP_READY_TIMEOUT_SECONDS" =~ ^[0-9]+$ ]] && (( STARTUP_READY_TIMEOUT_SECONDS >= 5 && STARTUP_READY_TIMEOUT_SECONDS <= 600 )) || die "STARTUP_READY_TIMEOUT_SECONDS must be an integer between 5 and 600"
@@ -209,6 +241,11 @@ require_value DEPLOY_USER
 require_value APP_PATH
 require_value LOCAL_BINARY
 require_file "$LOCAL_BINARY"
+require_cmd sha256sum
+# 6511: pin the exact tested DEV artifact BEFORE it is staged over SSH.
+# --plan prints this digest but does not touch the remote host.
+EXPECTED_BINARY_SHA256="$(sha256sum "$LOCAL_BINARY" | cut -d' ' -f1)"
+[[ "$EXPECTED_BINARY_SHA256" =~ ^[0-9a-f]{64}$ ]] || die "failed to compute canonical SHA256 of local binary"
 if [[ "$CONFIG_CANDIDATES" == "yes" ]]; then
     require_file "$LOCAL_ENV_EXAMPLE"
     require_file "$LOCAL_NGINX_TEMPLATE"
@@ -225,6 +262,7 @@ REMOTE_BINARY="${RELEASE_PATH}/scavium-faucet"
 LEGACY_BINARY_PATH="${APP_PATH}/bin/scavium-faucet"
 REMOTE_STAGED_BINARY="${REMOTE_STAGE_DIR}/scavium-faucet"
 REMOTE_STAGED_SCRIPT="${REMOTE_STAGE_DIR}/phase30-migration.sh"
+REMOTE_STAGED_PAYMENT_GATE="${REMOTE_STAGE_DIR}/verify-phase30-public-payment-6513.py"
 REMOTE_STAGED_ENV_EXAMPLE="${REMOTE_STAGE_DIR}/scavium-faucet.env.example"
 REMOTE_STAGED_NGINX_TEMPLATE="${REMOTE_STAGE_DIR}/scavium-faucet.nginx.conf.template"
 REMOTE_BACKUP_ID="${RELEASE_ID}-pre"
@@ -246,6 +284,9 @@ DB path:              $REMOTE_DB_PATH
 Env file:             $REMOTE_ENV_FILE
 Backup bundle:        $REMOTE_BACKUP_BUNDLE
 Smoke base URL:       $SMOKE_BASE_URL
+Expected binary SHA:  $EXPECTED_BINARY_SHA256
+Anonymous admin gate: $SMOKE_ANON_ADMIN_CHECK
+Historical payment gate: $SMOKE_HISTORICAL_PAYMENT
 Failure journal:      $FAILURE_JOURNAL_LINES lines
 Startup readiness:    ${STARTUP_READY_TIMEOUT_SECONDS}s max (local HTTP)
 Smoke timeout:        ${SMOKE_TIMEOUT_SECONDS}s public / ${SMOKE_ADMIN_TIMEOUT_SECONDS}s admin
@@ -268,6 +309,7 @@ current_path="__CURRENT_PATH__"
 remote_binary="__REMOTE_BINARY__"
 legacy_binary="__LEGACY_BINARY_PATH__"
 staged_binary="__REMOTE_STAGED_BINARY__"
+expected_binary_sha256="__EXPECTED_BINARY_SHA256__"
 db_path="__REMOTE_DB_PATH__"
 env_file="__REMOTE_ENV_FILE__"
 backup_dir="__REMOTE_BACKUP_DIR__"
@@ -275,6 +317,14 @@ backup_id="__REMOTE_BACKUP_ID__"
 backup_bundle="__REMOTE_BACKUP_BUNDLE__"
 base_url="__SMOKE_BASE_URL__"
 smoke_admin="__SMOKE_ADMIN_CHECKS__"
+smoke_anon_admin="__SMOKE_ANON_ADMIN_CHECK__"
+smoke_historical_payment="__SMOKE_HISTORICAL_PAYMENT__"
+expected_claim_id="__SMOKE_EXPECTED_CLAIM_ID__"
+expected_tx_hash="__SMOKE_EXPECTED_TX_HASH__"
+expected_recipient="__SMOKE_EXPECTED_RECIPIENT__"
+expected_amount_wei="__SMOKE_EXPECTED_AMOUNT_WEI__"
+expected_chain_id="__SMOKE_EXPECTED_CHAIN_ID__"
+staged_payment_gate="__REMOTE_STAGED_PAYMENT_GATE__"
 post_sleep="__POST_ACTIVATION_SLEEP__"
 startup_ready_timeout="__STARTUP_READY_TIMEOUT_SECONDS__"
 keep_failed="__KEEP_FAILED_RELEASE__"
@@ -596,6 +646,11 @@ trap 'exit 143' TERM
 command -v install >/dev/null 2>&1 || fail "install not installed"
 command -v tar >/dev/null 2>&1 || fail "tar not installed"
 command -v sha256sum >/dev/null 2>&1 || fail "sha256sum not installed"
+# 6511: refuse a truncated, substituted or out-of-date SCP upload before
+# any backup, activation or service state changes. Never trust filename alone.
+staged_sha256="$(sha256sum "$staged_binary" | cut -d' ' -f1)"
+[[ "$staged_sha256" == "$expected_binary_sha256" ]] || fail "staged binary SHA256 differs from the verified DEV artifact"
+echo "[migrate] staged binary SHA256 verified: $expected_binary_sha256"
 command -v curl >/dev/null 2>&1 || fail "curl not installed"
 command -v systemctl >/dev/null 2>&1 || fail "systemctl not installed"
 # An online SQLite database may have WAL data that cannot safely be copied
@@ -744,6 +799,16 @@ else
     mv -f "$legacy_candidate" "$legacy_binary"
     [[ -x "$legacy_binary" ]] || fail "new binary is missing or not executable after direct install: $legacy_binary"
 fi
+# 6511: check the exact executable systemd is about to run, including
+# direct-binary atomic replacement and symlink-based release deployments.
+if [[ "$activation_mode" == "release_symlink" ]]; then
+    active_candidate="$remote_binary"
+else
+    active_candidate="$legacy_binary"
+fi
+active_sha256="$(sha256sum "$active_candidate" | cut -d' ' -f1)"
+[[ "$active_sha256" == "$expected_binary_sha256" ]] || fail "installed binary SHA256 differs from DEV release"
+echo "[migrate] installed binary SHA256 verified: $expected_binary_sha256"
 activation_started_utc="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 systemctl restart "${svc}.service"
 systemctl is-active --quiet "${svc}.service"
@@ -773,8 +838,13 @@ if [[ "$smoke_admin" == "yes" ]]; then
             admin_rc=$?
         fi
     else
-        echo "[migrate] admin smoke skipped: token was not readable from env file"
+        # 6514: explicit admin validation is mandatory by default; missing
+        # credentials must not silently downgrade a production acceptance.
+        admin_rc=1
+        echo "[migrate] ERROR: authenticated admin smoke enabled but admin token unavailable" >&2
     fi
+else
+    echo "[migrate] WARNING: authenticated admin smoke explicitly disabled"
 fi
 set -e
 
@@ -782,6 +852,39 @@ if [[ "$health_rc" -ne 0 || "$ready_rc" -ne 0 || "$status_rc" -ne 0 || "$tokens_
     fail "post-activation smoke failed (health=${health_rc}, ready=${ready_rc}, status=${status_rc}, tokens=${tokens_rc}, admin=${admin_rc}); rollback required"
 fi
 
+# 6512: credentials-free public admin guard is independent of the
+# authenticated admin readiness check. A leaked admin endpoint must stop
+# acceptance and trigger the existing executable rollback.
+if [[ "$smoke_anon_admin" == "yes" ]]; then
+    anon_status="$(curl -sS --connect-timeout 4 --max-time "$smoke_timeout" -o /dev/null -w '%{http_code}' "$base_url/api/v1/admin/runtime")" || fail "anonymous public admin smoke unavailable; rollback required"
+    [[ "$anon_status" == "401" ]] || fail "anonymous public admin boundary expected HTTP 401; rollback required"
+    echo "[migrate] smoke: anonymous admin/runtime denied (HTTP 401)"
+    wallet_anon_status="$(curl -sS --connect-timeout 4 --max-time "$smoke_timeout" -o /dev/null -w '%{http_code}' "$base_url/api/v1/admin/wallet")" || fail "anonymous public admin/wallet smoke unavailable; rollback required"
+    [[ "$wallet_anon_status" == "401" ]] || fail "anonymous public admin/wallet expected HTTP 401; rollback required"
+    echo "[migrate] smoke: anonymous admin/wallet denied (HTTP 401)"
+else
+    echo "[migrate] WARNING: anonymous public admin smoke explicitly disabled"
+fi
+# 6513: the existing confirmed payment must be visible from BOTH public
+# read-only routes if explicit independent expectations were provided.
+# This check is not a substitute for SQLite/RPC or physical browser tests.
+if [[ "$smoke_historical_payment" == "yes" ]]; then
+    command -v python3 >/dev/null 2>&1 || fail "python3 required for historical public payment smoke"
+    [[ -f "$staged_payment_gate" ]] || fail "historical public payment gate missing from stage"
+    python3 "$staged_payment_gate" \
+      --base-url "$base_url" \
+      --claim-id "$expected_claim_id" \
+      --expected-recipient "$expected_recipient" \
+      --expected-tx-hash "$expected_tx_hash" \
+      --expected-amount-wei "$expected_amount_wei" \
+      --expected-chain-id "$expected_chain_id" || fail "historical public payment smoke failed; rollback required"
+    echo "[migrate] smoke: historical public claim + history verified"
+else
+    echo "[migrate] historical payment smoke not requested (PX5.2 live acceptance remains separate)"
+fi
+# Check that the successfully started binary still matches the artifact.
+post_smoke_sha256="$(sha256sum "$active_candidate" | cut -d' ' -f1)"
+[[ "$post_smoke_sha256" == "$expected_binary_sha256" ]] || fail "active binary SHA256 changed during smoke; rollback required"
 # Activation is accepted only after every smoke check has succeeded.
 rollback_armed=no
 rm -rf "$remote_stage_dir" || echo "[migrate] warning: could not remove stage dir: $remote_stage_dir" >&2
@@ -800,6 +903,15 @@ echo "[migrate] backup bundle: $backup_bundle"
 REMOTE
 )
 
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__EXPECTED_BINARY_SHA256__/$EXPECTED_BINARY_SHA256}
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_ANON_ADMIN_CHECK__/$SMOKE_ANON_ADMIN_CHECK}
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_HISTORICAL_PAYMENT__/$SMOKE_HISTORICAL_PAYMENT}
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_EXPECTED_CLAIM_ID__/$SMOKE_EXPECTED_CLAIM_ID}
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_EXPECTED_TX_HASH__/$SMOKE_EXPECTED_TX_HASH}
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_EXPECTED_RECIPIENT__/$SMOKE_EXPECTED_RECIPIENT}
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_EXPECTED_AMOUNT_WEI__/$SMOKE_EXPECTED_AMOUNT_WEI}
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__SMOKE_EXPECTED_CHAIN_ID__/$SMOKE_EXPECTED_CHAIN_ID}
+REMOTE_SCRIPT=${REMOTE_SCRIPT//__REMOTE_STAGED_PAYMENT_GATE__/$REMOTE_STAGED_PAYMENT_GATE}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__SERVICE_NAME__/$SERVICE_NAME}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__APP_PATH__/$APP_PATH}
 REMOTE_SCRIPT=${REMOTE_SCRIPT//__RELEASE_PATH__/$RELEASE_PATH}
@@ -833,6 +945,10 @@ REMOTE_SCRIPT=${REMOTE_SCRIPT//__PHASE30_ENV_KEYS__/$PHASE30_ENV_KEYS}
 
 run_remote "rm -rf $(quote_sq "$REMOTE_STAGE_DIR") && mkdir -p $(quote_sq "$REMOTE_STAGE_DIR") && chmod 0700 $(quote_sq "$REMOTE_STAGE_DIR")"
 copy_remote "$LOCAL_BINARY" "$REMOTE_STAGED_BINARY"
+if [[ "$SMOKE_HISTORICAL_PAYMENT" == "yes" ]]; then
+    copy_remote "$LOCAL_PUBLIC_PAYMENT_GATE" "$REMOTE_STAGED_PAYMENT_GATE"
+    run_remote "chmod 0600 $(quote_sq "$REMOTE_STAGED_PAYMENT_GATE")"
+fi
 run_remote "chmod 0755 $(quote_sq "$REMOTE_STAGED_BINARY")"
 if [[ "$CONFIG_CANDIDATES" == "yes" ]]; then
     copy_remote "$LOCAL_ENV_EXAMPLE" "$REMOTE_STAGED_ENV_EXAMPLE"

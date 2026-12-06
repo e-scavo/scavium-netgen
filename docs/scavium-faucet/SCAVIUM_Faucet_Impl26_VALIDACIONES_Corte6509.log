@@ -1,0 +1,20 @@
+SCAVIUM Faucet Implementacion 26 - Corte6509 - 2026-12-06
+Base confirmada: DEV 6500. Delta generado acumulativo: 6501-6509.
+
+ITERACIONES REALES:
+6505 ledger v2 de intents ambiguos por identidad (max8, TTL 30m, migracion v1)
+6506 limpieza identidad+clave y conservacion ante conflicto/rechazo pre-POST
+6507 recordatorio explicito de tentativa ambigua al volver a identidad previa
+6508 token seleccionado no se sustituye si falla/desaparece del catalogo
+6509 token catalogo controla respuestas fuera de orden por generacion
+
+QA:
+- scripts/check-impl26-functional-6505-6509.sh PASS x2: por pasada 20 scripts Node (2 nuevos + 18 regresiones), 20 pruebas Python PX1/PX5.1/PX6.1
+- GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go test -count=2 -timeout=90s ./cmd/scavium-faucet/internal/frontend PASS
+- GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go vet ./cmd/scavium-faucet/internal/frontend/... PASS
+- GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go build -o /tmp/faucet-test ./cmd/scavium-faucet PASS
+- node --check faucet.js, bash -n runner PASS
+- Sintetico de Chromium local intentado, pero Chromium tampoco inicia about:blank en este entorno: TIMEOUT; no PASS, harness experimental excluido del paquete.
+- go test ./... general, race integral y navegador real diferidos; no funds / VPS / SQLite live.
+
+RESULTADO: PASS de los casos focales que si se ejecutaron. NO hay cierre de hito general ni aceptacion operativa real nueva.

@@ -1,0 +1,10 @@
+SCAVIUM Impl26 - integrity Corte6509 - 2026-12-06
+Input confirmed base applied: full operator ZIP 6500
+Contained: entire previous unapplied 6501-6504 delta plus new 6505-6509 changes
+Numbering: principal 6501,6502,6503,6504,6505,6506,6507,6508,6509
+Auditoria: previous Corte6504 byte prefix unchanged; appended Corte6505-6509
+Continuity: HANDOFF / PROMPT_MAESTRO / PROXIMA_TAREA Corte6509 present
+QA: focal JS+Python x2, frontend Go -count=2, go vet, go build PASS
+Chromium experimental runtime: TIMEOUT, not included or counted PASS
+Full/race suites deferred. TESTNET not changed. No funds or writes to live database.
+Verification: ZIP test, SHA256 manifest and re-overlay on full 6500 are verified externally by packaging command.

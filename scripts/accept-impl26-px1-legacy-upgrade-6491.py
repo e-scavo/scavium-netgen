@@ -8,6 +8,8 @@ Does not restart systemd, touch the live state or run a production migrator.
 import argparse
 import hashlib
 import json
+import sqlite3
+from urllib.parse import quote
 from pathlib import Path
 import subprocess
 import sys
@@ -23,6 +25,32 @@ def digest(path):
         for chunk in iter(lambda: stream.read(1024 * 1024), b''):
             sha.update(chunk)
     return sha.hexdigest()
+
+
+def validate_consistent_sqlite_copy(source):
+    """Reject partial WAL copies and corrupt snapshots before any rehearsal.
+
+    This is an offline *single-file* copy check, not a way to snapshot a live
+    database. Operators must use SQLite .backup to create this input.
+    """
+    # A copied main DB with a detached WAL is not a self-contained snapshot;
+    # even a zero-length sidecar means the copy provenance is ambiguous.
+    if any(source.with_name(source.name + suffix).exists() for suffix in ('-wal', '-shm')):
+        raise Failure('offline source includes WAL/SHM sidecars; create a consistent SQLite backup')
+    try:
+        # Immutable mode avoids journal recovery and any source-directory writes.
+        uri = 'file:' + quote(str(source), safe='/') + '?mode=ro&immutable=1'
+        connection = sqlite3.connect(uri, uri=True, timeout=1)
+        try:
+            row = connection.execute('PRAGMA quick_check').fetchone()
+            if row != ('ok',):
+                raise Failure('offline SQLite copy failed integrity quick_check')
+        finally:
+            connection.close()
+    except (sqlite3.DatabaseError, sqlite3.OperationalError, ValueError) as exc:
+        raise Failure('offline source is not a valid consistent SQLite database') from exc
+    if any(source.with_name(source.name + suffix).exists() for suffix in ('-wal', '-shm')):
+        raise Failure('offline source acquired WAL/SHM sidecars during validation')
 
 
 def call(binary, *args):
@@ -61,6 +89,7 @@ def accept(argv=None):
         raise Failure('output parent directory does not exist')
     if not binary.is_file() or not binary.stat().st_mode & 0o111:
         raise Failure('compiled sqlite-upgrade-rehearsal binary is required')
+    validate_consistent_sqlite_copy(source)
     before_hash = digest(source)
     inventory_text = call(binary, '--inspect-only', '--database', source,
                           '--expect-before-migrations', opts.expect_before_migrations)
@@ -73,6 +102,7 @@ def accept(argv=None):
         raise Failure('legacy source migration prefix does not match the operator assertion')
     if digest(source) != before_hash:
         raise Failure('offline source changed during inspection')
+    validate_consistent_sqlite_copy(source)
     if not opts.execute:
         return {'status': 'PASS', 'mode': 'inspect-only',
                 'before_migrations': opts.expect_before_migrations,
@@ -98,6 +128,7 @@ def accept(argv=None):
         raise Failure('rehearsal proof failed mandatory migration/restore identity checks')
     if digest(source) != before_hash:
         raise Failure('offline source changed during rehearsal')
+    validate_consistent_sqlite_copy(source)
     return {'status': 'PASS', 'mode': 'copy-upgrade-restore',
             'before_migrations': opts.expect_before_migrations,
             'after_migrations': report['after_migrations'],

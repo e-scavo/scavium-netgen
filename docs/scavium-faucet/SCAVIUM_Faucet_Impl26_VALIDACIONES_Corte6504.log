@@ -1,0 +1,16 @@
+# VALIDACIONES — Impl26 Corte6501–6504 (2026-12-06)
+
+Base: ZIP full 6500 aplicado DEV, recibido. Nuevo corte: 6501, 6502, 6503, 6504. No se accedió a TESTNET.
+
+Iteración 6501: revisión de config/status público y botón habilitable, implementación fail-closed, prueba Node para HTTP 5xx, payload ausente/inválido, pausa, refresh y respuesta tardía PASS.
+Iteración 6502: revisión del GET claim y handler historial, implementación check de ID + estado canónico, paused y entries-address, prueba Node. Primer intento de la prueba de historial FAIL debido al uso de `await` sobre handler de click sin retorno (harness), corregido y repetido PASS.
+Iteración 6503: revisión de token CAPTCHA de un solo uso, renovación en finally tras POST, idempotency key conservada, `dev-bypass` y guardia liberada aun con fallo en reset; prueba Node con HCaptcha simulado + dev mode PASS.
+Iteración 6504: revisión de wallet signature tras pausa, verificación de disponibilidad antes del POST, test Node con Wallet challenge/firma diferidos y dos cambios de estado PASS.
+
+Runner: `bash scripts/check-impl26-functional-6501-6504.sh` -> PASS dos rondas; en cada ronda 4 pruebas Node nuevas, 14 regresiones Node anteriores, 20 tests unittest Python offline independientes, total 36 unidades por ronda (72 ejecuciones a este nivel).
+`node --check frontend/web/static/faucet.js` y `bash -n runner` -> PASS por runner.
+`GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go build -o /mnt/data/work6501/scavium-faucet-qa-final ./cmd/scavium-faucet` -> PASS (offline cache del paquete de dependencias del operador).
+`GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go vet ./cmd/scavium-faucet/internal/frontend` -> PASS.
+Go frontend tests focales (embed/static/index/explorer) primer intento FAIL por prueba textual obsoleta `data.status || data.mode`; prueba actualizada a marcadores fail-closed; ejecución `-count=2` -> PASS.
+
+Diferidas: `go test ./...`, race general, pruebas E2E reales, browser físico, despliegue Phase30, migración SQLite con datos legacy y 2 RPC verdaderamente independientes. No hay transacciones, accesos al VPS o escrituras SQLite de producción en este corte.

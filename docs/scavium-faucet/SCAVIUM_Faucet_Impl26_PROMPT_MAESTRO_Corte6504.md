@@ -1,0 +1,11 @@
+# PROMPT MAESTRO — SCAVIUM Faucet — Impl26 PhaseX Corte6504
+
+Continuar desde la última base **aplicada por el operador**, actualmente DEV **6500** con delta **6501–6504** preparado (no asumido aplicado). TESTNET última versión desplegada confirmada 6488.24 con 1 SCAV pagado y aceptado SQLite/RPC/API. No crear nuevos reclamos, pagos, escrituras SQLite VPS, tocar las 2 cuarentenas ni desplegar o reiniciar sin operador. Proseguir con iteraciones **principales 6505, 6506…**, reservando `.N` para subcorrecciones.
+
+**Protocolo obligatorio:** múltiples ciclos reales de implementación, revisión, pruebas focales, correcciones y consolidación; prioridad al **cierre efectivo de los hitos generales PX1/PX5.1–PX5.5/PX6.1**, no solo endurecimiento. Si hay bloqueo externo, continuar con los demás. Evitar Go suite integral, race general o despliegue prolongado sin autorización. Entregar ZIP diferencial **acumulativo desde la última base confirmada aplicada**, auditoría histórica append-only, SHA256 y lista DIFF e INTEGRIDAD, matriz, y tres archivos `PROMPT_MAESTRO`, `HANDOFF`, `PROXIMA_TAREA`. Informar qué se ejecutó realmente, errores corregidos, pruebas focales, hitos cerrados/pendientes, % global histórico y X.5 solo si existe denominador auditado y recomendación aplicar/acumular.
+
+**Cambios 6501–6504:** frontend productivo fail-closed para config/status y envíos (6501), identidad de claim/historial y pausa sin polling perpetuo (6502), CAPTCHA fresco con clave idempotente estable en respuesta ambigua y guardia liberada si widget falla (6503), revalidación de estado tras firma Wallet para frenar POST si el operador pausa el Faucet (6504). Contrato Go frontend actualizado. QA focal JS/Go/Python x2 PASS, build Faucet Go y go vet frontend PASS; sin suites integrales/race, ni VPS/RPC real.
+
+**Hitos:** 0 cierres generales nuevos; PX5.2 requiere despliegue controlado Phase30 con backup + aceptación externa de navegador/historial/Wallet/CAPTCHA. PX1 SQLite legacy, PX5.1 firewall/XFF/roles, PX5.3 custodios reales, PX5.4 failover operativo, PX5.5 integrales/race diferidas, PX6.1 RPC independiente/finalidad QBFT. Global histórico 82% / 18%, X.5 no recalculable sin ponderación. Ver matriz y handoff del corte 6504.
+
+**Decisión:** aplicar en DEV 6501–6504 sobre base 6500, ejecutar runner + build; no desplegar en TESTNET automáticamente.

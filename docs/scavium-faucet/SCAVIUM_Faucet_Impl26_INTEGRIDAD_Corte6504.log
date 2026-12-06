@@ -1,0 +1,12 @@
+# INTEGRIDAD Corte6504
+Base aplicada ZIP: scavium-netgen-phaseX.impl26.iter6496-6500.implementado.zip
+Base ZIP SHA256: 56d243c04953945349f6d47ec29a3635f0bfce314612d42fcea42b90f7bc50d1
+Aplicacion: overlay directo 6501-6504 sobre base DEV 6500 aplicada; no eliminaciones.
+Archivos modificados: 3
+Archivos nuevos (excluyendo metadatos de diff/manifest/integridad): 10
+Entradas manifest SHA256: 14
+Auditoria: prefijo byte a byte identico al ZIP base, append-only PASS.
+QA: runner focal dos pasadas PASS; build Faucet Go PASS; go vet frontend PASS; Go tests frontend embed -count=2 PASS.
+Suite integral y race diferidas; sin VPS/fondos/SQL productivo.
+Los archivos DIFF y MANIFEST documentan hashes de todos los archivos modificados/nuevos
+excepto los artefactos de manifiesto (para evitar autorreferencia/circularidad).
