@@ -1,0 +1,11 @@
+SCAVIUM Faucet Impl26 6525-6528 — local verification, 2026-12-06
+Input: user supplied full ZIP applied through 6524, SHA/differential base retained.
+No external TESTNET access performed. No RPC, SQLite production, payment, admin POST or code deploy.
+
+bash scripts/check-impl26-functional-6525-6528.sh:
+  PASS pass1 Python PX5.1 16 tests, Go httpapi/admin focal PASS, Python PX6.1 12 tests
+  PASS pass2 Python PX5.1 16 tests, Go httpapi/admin focal PASS, Python PX6.1 12 tests
+  PASS Python py_compile, bash -n
+  Total Python: 56 passing cases across two passes.
+No general ./... suite and no race suite.
+Post-packaging SHA256/delta/reapply integrity verification recorded separately.

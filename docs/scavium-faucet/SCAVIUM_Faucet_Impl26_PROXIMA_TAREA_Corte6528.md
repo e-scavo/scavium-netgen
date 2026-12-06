@@ -1,0 +1,8 @@
+# PRÓXIMA TAREA — SCAVIUM Faucet Implementación 26 — después de 6528
+
+1. **Base**: DEV/TESTNET 6524 aplicado y aceptado para historial web; 6525–6528 local no aplicado. Próxima iteración **6529**. No recontar 6519–6524 como pendientes, ni modificar 6524 histórico.
+2. **Prioridad efectiva PX5.1**: coordinar ventana y custodia de secretos, plan de script `prepare-impl26-px51-team-roles-6525.py`, preparar candidato root-only y distribuir secretos en vault; sólo activar bajo aprobación con rollback y verificador read-only. Si operadores/seguridad no están disponibles, trabajar en otros hitos en vez de insistir.
+3. **PX6.1 paralelo**: obtener segundo RPC de operador distinto con autorización. Ejecutar observador con `--primary-operator`, `--secondary-operator` y `--evidence-file` (solo lectura JSON-RPC), documentar origen/admin y criterio de finality QBFT. No declarar prueba de independencia por etiquetas.
+4. **PX5.2**: configurar MetaMask SCAVIUM Testnet; revisar wallet/CAPTCHA/manual en navegador **sin nuevo pago**. Considerar historial ya aceptado por usuario y no reabrirlo sin regresión.
+5. **PX1/PX5.3/PX5.4**: priorizar los que dispongan de evidencia externa y plan seguro (SQLite legada offline, custodios/hardware, failover supervisado). PX5.5 integrales/race diferidas.
+6. **Protocolo**: múltiples iteraciones internas reales, pruebas focales, auditoría append-only, SHA256 y ZIP diferencial acumulativo con tres documentos de continuidad. Priorizar cierre general sin hardening marginal innecesario. Global 82%/18% y PX X.5 sin nueva cifra hasta matriz ponderada. Explicitar si aplicar o seguir acumulando.

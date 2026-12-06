@@ -8,8 +8,10 @@ are obtained from operator environment variables, never echoed to output.
 import argparse
 import json
 import os
+from pathlib import Path
 import re
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -165,19 +167,69 @@ def observe(primary, secondary, min_depth=12, allow_http=False):
                             'does not exercise sender, failover, reorg or new payout']}
 
 
+# Impl26 6527: provenance is a human assertion, not an RPC-verifiable fact.
+OPERATOR_LABEL = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{1,63}\Z')
+
+
+def operator_provenance(primary, secondary):
+    require(bool(primary) == bool(secondary), 'both operator labels required together')
+    if not primary:
+        return {'status': 'NOT_DOCUMENTED', 'independence': 'NOT_VERIFIED'}
+    require(OPERATOR_LABEL.fullmatch(primary) is not None and
+            OPERATOR_LABEL.fullmatch(secondary) is not None,
+            'operator identifiers must be short non-secret labels')
+    require(primary.lower() != secondary.lower(), 'operator labels must differ')
+    return {'status': 'OPERATOR_DECLARED', 'primary': primary, 'secondary': secondary,
+            'independence': 'DECLARED_ONLY_NOT_EXTERNALLY_VERIFIED'}
+
+
+def write_local_evidence(path, report):
+    """One confidential, no-overwrite JSON result, never storing RPC URLs."""
+    target = Path(path).absolute()
+    require(target.parent.is_dir() and not target.exists(),
+            'evidence path must be new with existing parent directory')
+    require(len(str(target)) < 4096, 'invalid evidence path')
+    fd, staging = tempfile.mkstemp(prefix='.px61-evidence-', dir=str(target.parent))
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            json.dump(report, stream, indent=2, sort_keys=True)
+            stream.write('\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Exclusive destination; never overwrite existing proof.
+        os.link(staging, target)
+    except (OSError, ValueError):
+        raise ObservationError('cannot safely create local evidence file') from None
+    finally:
+        os.unlink(staging)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--min-confirmations', type=int, default=12)
     ap.add_argument('--allow-http-rpc', action='store_true',
                     help='opt in only for trusted private RPC transport')
+    ap.add_argument('--primary-operator', help='non-secret independent operator label, not a URL')
+    ap.add_argument('--secondary-operator', help='non-secret independent operator label, not a URL')
+    ap.add_argument('--evidence-file', help='new local root/private JSON evidence file, never overwritten')
     args = ap.parse_args(argv)
     try:
+        provenance = operator_provenance(args.primary_operator, args.secondary_operator)
         report = observe(os.environ.get('FAUCET_ACCEPTANCE_RPC_URL'),
                          os.environ.get('FAUCET_ACCEPTANCE_SECONDARY_RPC_URL'),
                          args.min_confirmations, args.allow_http_rpc)
+        report['operator_provenance'] = provenance
+        report['finality_evidence'] = 'NOT_ESTABLISHED_BY_RPC_OBSERVATION'
     except ObservationError as exc:
         report = {'status': 'FAIL', 'reason': str(exc),
                   'scope': 'two-RPC read-only pinned QBFT observation'}
+    if args.evidence_file:
+        try:
+            write_local_evidence(args.evidence_file, report)
+        except ObservationError as exc:
+            report = {'status': 'FAIL', 'reason': str(exc),
+                      'scope': 'local evidence file; remote RPC settings unchanged'}
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0 if report['status'] == 'PASS' else 1
 
