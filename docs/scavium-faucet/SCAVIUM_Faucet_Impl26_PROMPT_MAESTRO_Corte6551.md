@@ -1,0 +1,11 @@
+# SCAVIUM Faucet — PROMPT MAESTRO Implementación 26 PhaseX — Corte 6551
+
+Base única: **ZIP completo DEV 6548 aplicado y validado por operador** (runner 46 PASS / integridad 14/14 PASS, salida 0). No volver al ZIP 6545 ni al estado preaplicación que consignan los documentos históricos 6548. Diferencial nuevo acumulativo **6549–6551 todavía pendiente de aplicación en DEV**. Próxima iteración **6552** (subiteraciones `.N` solo correctivos).
+
+Continuar ciclo de implementación REAL: inspección -> código -> revisión -> pruebas focales positivas/negativas -> corrección -> auditoría histórica append-only -> SHA256 -> ZIP incremental acumulativo -> HANDOFF/PROMPT/PROXIMA_TAREA; priorizar cierres funcionales reales y trabajo paralelo no bloqueado por infra. No suite general/race en fase de desarrollo salvo acuerdo; operador hace integrales localmente cuando corresponda. Nunca declarar hitos cerrados basándose solo en mocks o en número de confirmaciones.
+
+TESTNET conserva binario 6524 y 2 VPS **RPC** HTTPS/443 (r01, r02), con roles admin/operator/viewer funcionales y aceptados. PX6.1 dual RPC real PASS (block 9029356, validadores 11, recibido histórico 1 SCAV, canonical PASS), faltan firmas verificadas con test real + criterio formal de finality + custodios administrativos independientes. En 6549 se creó captura específica de dos cabeceras, 6550 implementó prueba ECDSA real OFFLINE (con tests sintéticos PASS), 6551 consolidó runner, auditoría, integridad. **No hay ejecución real 6549/6550 y no equivale a aceptación de quórum criptográfico en TESTNET**. Consultar aceptación 6551 antes de ejecutar; no compartir evidencia/URLs/tokens/SQLite.
+
+PX5.1 3 roles operativos, pendiente custodia segregada de credenciales; PX5.2 MetaMask e historial PASS, **no pagar de nuevo**; PX5.4 reinicio real PASS y cuarentenas aceptadas, falta segunda VPS **Faucet**, distinta a servidores RPC. PX1 exige SQLite legada genuina; PX5.3 custodios y hardware; PX5.5 integrales/race diferidas. No tocar servicios, env, DB, claims, cuarentenas ni fondos sin plan explícito y backup/rollback autorizados.
+
+Global ponderado histórico **82% / 18%** sin recalcular hasta auditoría ponderada. X.5 indeterminado sin denominador. Exigir reportar iteraciones, pruebas realmente ejecutadas, cierres generales (si los hay), pendientes concretos y decisión aplicar o seguir acumulando.

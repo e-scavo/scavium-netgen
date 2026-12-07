@@ -1,0 +1,30 @@
+SCAVIUM Faucet Impl26 PhaseX 6549-6551 — QA DEV offline 2026-12-07
+Base exacta: ZIP completo DEV 6548 aplicado+validado por operador.
+No REAL RPC, no TESTNET mutation, no claims, no SQLite production, no race/integral.
+
+PREVIO A AUDITORIA APPEND-ONLY
+  python3 scripts/impl26/verify_impl26_delivery_6548.py --check-cut-6548
+    PASS verified_files=14 remote_side_effects=false
+  FOCUSED_PASSES=1 bash scripts/check-impl26-functional-6546-6548.sh
+    PASS 6+10+7=23 Python cases, offline
+
+6549-6551 FOCAL
+  bash scripts/check-impl26-functional-6549-6551.sh
+    pass 1: Python capture 7 PASS + Go ECDSA verify 10 PASS + Python integrity 3 PASS
+    pass 2: Python capture 7 PASS + Go ECDSA verify 10 PASS + Python integrity 3 PASS
+    PASS 40 cases total; terminal marker PASS; exit 0
+  python3 -m py_compile (4 new Python sources/tests) PASS
+  bash -n runner PASS
+
+NON-ROOT ADDITIONAL CHECK
+  Python 7+3 = 10 PASS and Go ECDSA verify package PASS under user nobody
+
+BUILD OFFLINE
+  GOPROXY=off GOSUMDB=off go build -o /mnt/data/impl26-qbftproof-6550 ./scripts/impl26/qbftproof
+    PASS; SHA256 42f8be3d898d72af5c12ee9e67c564c2f214759bd89317c9b7ed8e536877850e
+  Binary built ONLY as auxiliary local verification program, NOT Faucet production binary.
+
+CUT MANIFEST
+  verify_impl26_delivery_6551.py --check-cut-6551 will run after manifest is written.
+  Old 6548 manifest verifies the OLD SHA of append-only audit and is not intended
+  to validate the modified audit after 6551 append. New manifest is source of truth.
