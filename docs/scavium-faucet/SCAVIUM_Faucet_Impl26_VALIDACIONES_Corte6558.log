@@ -1,0 +1,12 @@
+SCAVIUM Faucet Impl26 PhaseX — QA del diferencial acumulativo 6556–6558 (2026-12-07)
+Base: ZIP completo DEV 6555 aportado por el operador y confirmado con 66 focales PASS, SHA16/16, resultado 0.
+Corte 6556: 10 pruebas SQLite first-install restore/reversible rollback, fixtures locales, PASS.
+Corte 6557: 10 pruebas flujo de captura QBFT+ECDSA offline, procesos simulados, PASS.
+Corte 6558: 7 pruebas de integridad/manifest/permanencia 6555, fixtures aisladas, PASS.
+Runner scripts/check-impl26-functional-6556-6558.sh: 27 casos x2 = 54 PASS, code 0.
+Regresion FOCUSED_PASSES=1 scripts/check-impl26-functional-6552-6555.sh: 6 + 12 + 11 + 4 = 33 PASS, code 0.
+QA: py_compile, bash -n PASS por runner nuevo, ResourceWarnings tratados como errores en tests focales.
+Los verificadores prueban fixtures locales, NO pruebas en TESTNET ni evidencia criptografica real Besu.
+No se ejecutaron suite integral/race, actualizacion de Faucet, RPC real, SQLite real, pagos, reclamos o cambios de servicio.
+Verificacion de entrega: SHA manifest 15/15 PASS; corte 6558 aplicado limpiamente sobre extraccion nueva de ZIP DEV 6555 PASS; auditoria historica 6555 intacta PASS; runner focal 54/54 PASS sobre clean apply. Sin archivos secretos ni SQLite dentro del diferencial.
+Global historico 82% completado / 18% pendiente. PX5 porcentaje pendiente de auditoria ponderada.
