@@ -1,0 +1,15 @@
+SCAVIUM Faucet Impl26 — Corte 6546-6548, 2026-12-06
+Base: ZIP completo DEV 6545 corregido suministrado por operador, 6978 entradas
+DEV 6545: runner 6542-6545 del operador PASS x2, 40 pruebas Python por pasada, exit 0
+Iter6546: offline dual-RPC evidence attestation, tests correctos y negativos (6 tests)
+Iter6547: estructura extraData QBFT, quórum estructural y guardas, tests (10 tests)
+Iter6548: integridad local de aplicación y documentos handoff, tests (7 tests)
+FOCUSED_PASSES=2 bash scripts/check-impl26-functional-6546-6548.sh: PASS
+Primera pasada: 6+10+7 = 23 tests PASS
+Segunda pasada: 6+10+7 = 23 tests PASS
+Total: 46 ejecuciones PASS, ResourceWarning tratados como error, sintaxis Python y Bash PASS
+Regresión FOCUSED_PASSES=1 bash scripts/check-impl26-functional-6542-6545.sh: PASS; 12+14+4+10 = 40 tests PASS
+No suite Go integral, no race, no red externa real ni VPS durante elaboración, no modificaciones de DB productiva ni pagos.
+Observación PX6.1 REAL anterior (ejecutada por operador): PASÓ; no afirmar nueva consulta real por este corte.
+NOTA: el script 6547 mide solo estructura de COMMIT seals; NO verifica firmas criptográficas ni prueba formalmente QBFT finality.
+Entrega: ZIP diferencial acumulativo sobre 6545, integridad, hashes y reaplicación en copia a verificar.
