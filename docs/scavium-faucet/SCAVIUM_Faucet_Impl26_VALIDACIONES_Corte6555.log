@@ -1,0 +1,30 @@
+SCAVIUM Faucet Implementacion 26 PhaseX, QA DEV 6552-6555
+2026-12-07
+Base exacta: ZIP completo DEV 6551 aplicado+validado reportado por operador.
+No se realizo RPC externo, cambio servicio TESTNET, DB real, Flutter build,
+claim/pago, suite integral ni race.
+
+Antes de nuevo corte:
+  policy 6552 6 casos PASS
+  preflight 6553 12 casos PASS
+  offline sqlite 6554 11 casos PASS
+  baseline 6551 focal 1 pasada PASS, cache Go de dependencias local.
+  Nota: primer intento runner baseline sin GOMODCACHE local dio error de
+  disponibilidad de dependencias (GOPROXY=off); reintento con
+  GOMODCACHE=/mnt/data/impl26-gomodcache PASS. No fue error de codigo.
+
+Runner nuevos scripts/check-impl26-functional-6552-6555.sh
+  pasada 1: policy 6 + public wallet API 12 + sqlite 11 + integrity 4 => 33 PASS
+  pasada 2: policy 6 + public wallet API 12 + sqlite 11 + integrity 4 => 33 PASS
+  total 66 PASS; sintaxis python y bash PASS, exit 0.
+
+Verificador final SHA256 6555: pendiente registro de generacion manifest.
+Verificacion clean-apply sobre ZIP 6551: pendiente registro de empaquetado.
+
+MANIFEST / CLEAN-APPLY
+  El validador 6555 comprueba hashes, 16 ficheros de corte y prefijo
+  de 2.730.544 bytes de auditoria SHA256 6551 sin cambios.
+  Resultado ejecutado final: consultar ejecucion de
+  verify_impl26_delivery_6555.py --check-cut-6555 en DEV.
+  No usar el manifiesto antiguo 6551 contra auditoria ampliada (hash cambio
+  correctamente por append-only); conservarlo solo para comprobar base antigua.

@@ -1,0 +1,56 @@
+{
+  "format": "SCAVIUM_IMPL26_ACCEPTANCE_POLICY_6552_V1",
+  "date": "2026-12-07",
+  "source_cut": 6551,
+  "scope": "first TESTNET installation; MAINNET gates remain independent",
+  "policy_approved_by_operator_in_chat": true,
+  "milestones": {
+    "PX1": {
+      "testnet_legacy_migration": "NOT_APPLICABLE_FIRST_INSTALLATION_IF_NO_GENUINE_LEGACY_SOURCE",
+      "testnet_current_backup_integrity": "REQUIRED_NOT_YET_ACCEPTED",
+      "mainnet_backup_restore_readiness": "REQUIRED_BEFORE_MAINNET",
+      "general_milestone_closed": false
+    },
+    "PX5.1": {
+      "testnet_roles": "ACCEPTED_ADMIN_OPERATOR_VIEWER",
+      "credential_custody_separation": "DOCUMENTARY_EVIDENCE_PENDING",
+      "general_milestone_closed": false
+    },
+    "PX5.2": {
+      "web_metamask_and_history": "ACCEPTED",
+      "flutter_wallet_integration": "INDEPENDENT_PARALLEL_WORK_PENDING_SOURCES",
+      "general_milestone_closed": false
+    },
+    "PX5.3": {
+      "custodians_and_hardware": "REQUIRED_EVIDENCE_PENDING",
+      "general_milestone_closed": false
+    },
+    "PX5.4": {
+      "testnet_local_systemd_recovery": "ACCEPTED",
+      "testnet_distributed_failover": "DEFERRED_NOT_REQUIRED_FOR_TESTNET_FUNCTIONAL_GATE",
+      "mainnet_distributed_failover": "REQUIRED_BEFORE_MAINNET",
+      "general_milestone_closed": false
+    },
+    "PX5.5": {
+      "integral_and_race_suites": "DEFERRED_BY_OPERATOR_FOR_LATER_GATE",
+      "general_milestone_closed": false
+    },
+    "PX6.1": {
+      "testnet_dual_rpc_https_consistency": "ACCEPTED",
+      "real_qbft_ecdsa_proof": "PENDING_AUTHORIZED_REAL_READ_ONLY_CHECK",
+      "historical_validator_provenance": "PENDING",
+      "administrative_independence": "DOCUMENTARY_EVIDENCE_PENDING",
+      "general_milestone_closed": false
+    }
+  },
+  "flutter": {
+    "start_parallel_to_faucet_closure": true,
+    "source_repo_available_in_this_zip": false,
+    "initial_target": "TESTNET_MINIMAL_WALLET_USE",
+    "production_mainnet_release_approved": false
+  },
+  "historical_global_percent_complete": 82,
+  "historical_global_percent_remaining": 18,
+  "px5_percent": "NO_AUDITED_DENOMINATOR",
+  "no_automatic_general_milestone_closure": true
+}
