@@ -20323,3 +20323,14 @@ backup, servicio previo detenido y sin reclamos hasta validar estabilidad.
 **6558 — Consolidación y verificación:** suite focal con dos pasadas, pruebas negativas de entrega, verificación de integridad de archivos incluidos con SHA256 y conservación de los 15 ficheros originales sin auditoría del manifiesto 6555, más prefijo de auditoría. Guías PX1/PX6.1 y los tres documentos de continuidad actualizados. No pruebas integrales/race. No cambio de binario Faucet TESTNET 6524, env, servicio, nginx, fondos, claims ni cuarentenas. No código Flutter: aún no se recibió su repositorio. La wallet inicial continúa como desarrollo paralelo independiente.
 
 **Cierres/porcentajes:** 0 hitos generales nuevos declarados cerrados por estas pruebas sintéticas. PX5.4 recuperación local Testnet aceptada, failover distribuido diferido hasta Mainnet; PX1 legacy no aplicable si primera instalación, restauración real pendiente; PX6.1 dual RPC real aceptado, criptografía histórica y custodia faltantes. **Global histórico 82% completado / 18% pendiente**; X.5 no recalculado sin ponderación auditada. Aplicar una vez en DEV el diferencial cuando corresponda y compartir salida focal+integridad, no material privado.
+
+
+---
+
+### Auditoría incremental append-only 6559 — Wallet proof WAL snapshot (2026-12-08)
+
+Fuente efectiva: ZIP DEV completo 6558 aplicado y validado por operador: 54/54 PASS, 15/15 SHA, salida 0. Evidencia TESTNET 8-dic-2026: GET owner campaigns 200 intercalados con 503 (`wallet_proof_unavailable`), IDs de solicitud sanitizados en handoff. No implica fallo de listado SQLite; lectura local de campañas PASS, 0 filas; problema precedente a esa consulta. No se repiten operaciones SCTEST1.
+
+Cambio funcional: `ConsumeWalletChallenge` en store SQLite sustituye read-then-write bajo WAL por `UPDATE ... RETURNING` como primer statement de una transacción. Esto evita conversión de snapshot lector a escritor capaz de generar `SQLITE_BUSY_SNAPSHOT` inmediato; sigue válido el chequeo de tipos TEXT, firma verificada aguas arriba, propietario, tiempos caller y servidor, caducidad, cancelación, rollback y replay single-use. La causa productiva exacta NO se demostró y debe confirmarse mediante aceptación supervisada posterior a despliegue. Pruebas nuevas con escritor competidor, múltiples handles y regresiones legacy. Sin reintentos automáticos; respuesta 401/503 sin relajación ni disclosure de pruebas firmadas.
+
+Este corte solo afecta DEV hasta ejecución controlada en TESTNET; no modifica SQLite productiva, wallets, fondos, claims, cuarentenas ni servicio. Auditoría previa preservada byte a byte; los nuevos documentos/manifest/runner la extienden. Sin tests globales/race por acuerdo. Prioridad funcional de integración Wallet-Faucet, no hardening secundario. Global histórico 82% completado/18% pendiente; X.5 no recalculado sin ponderación auditada. Hitos generales adicionales cerrados: ninguno.

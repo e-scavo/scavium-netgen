@@ -7494,6 +7494,14 @@ func (s *Store) GetWalletChallenge(ctx context.Context, id string, address commo
 }
 
 // ConsumeWalletChallenge atomically marks an unexpired challenge as consumed.
+//
+// Impl26/6559: acquire the SQLite write reservation on the *first* statement
+// inside the transaction.  A SELECT followed by UPDATE on a WAL snapshot can
+// fail with SQLITE_BUSY_SNAPSHOT when another writer commits between them;
+// busy_timeout does not make that read-to-write upgrade safe.  UPDATE RETURNING
+// selects and claims the unconsumed row in one write statement.  All existing
+// validity checks still run in Go BEFORE commit, and every failed check rolls
+// back the tentative consumption.  No retries or proof replays are introduced.
 func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address common.Address, now time.Time) (domain.WalletChallenge, error) {
 	if s == nil || s.db == nil || ctx == nil {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
@@ -7510,13 +7518,19 @@ func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address c
 	}
 	defer tx.Rollback()
 
+	// The SQL predicate preserves the historical TEXT evidence contract.  An
+	// invalid record is never committed, even though its write is tentative.
+	consumed := time.Now().UTC()
 	var c domain.WalletChallenge
-	var addressText, expiresAt, consumedAt, createdAt string
+	var addressText, expiresAt, createdAt string
 	err = tx.QueryRowContext(ctx, `
-		SELECT id, address, nonce, message, expires_at, COALESCE(consumed_at, ''), created_at
-		FROM wallet_challenges
-		WHERE id = ? AND typeof(id) = 'text' AND typeof(address) = 'text' AND typeof(nonce) = 'text' AND typeof(message) = 'text' AND typeof(expires_at) = 'text' AND typeof(created_at) = 'text'
-	`, id).Scan(&c.ID, &addressText, &c.Nonce, &c.Message, &expiresAt, &consumedAt, &createdAt)
+		UPDATE wallet_challenges SET consumed_at = ?
+		WHERE id = ? AND consumed_at IS NULL
+		  AND typeof(id) = 'text' AND typeof(address) = 'text'
+		  AND typeof(nonce) = 'text' AND typeof(message) = 'text'
+		  AND typeof(expires_at) = 'text' AND typeof(created_at) = 'text'
+		RETURNING id, address, nonce, message, expires_at, created_at
+	`, formatTime(consumed), id).Scan(&c.ID, &addressText, &c.Nonce, &c.Message, &expiresAt, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
@@ -7535,44 +7549,14 @@ func (s *Store) ConsumeWalletChallenge(ctx context.Context, id string, address c
 	if err != nil {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
-	if consumedAt != "" {
-		t, err := parseTime(consumedAt)
-		if err != nil {
-			return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
-		}
-		c.ConsumedAt = &t
-	}
 	if !walletChallengeValidAt1025(c, address, now.UTC(), time.Now().UTC()) {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
-	// Iter1813: compare RFC3339 instants in Go rather than lexicographically
-	// comparing stored expiry text against UTC SQL parameters. A valid legacy
-	// expiry with a non-UTC offset may sort before UTC text despite representing
-	// a later instant. The read-side walletChallengeValidAt1025 check and the
-	// post-UPDATE commit-time check below enforce the actual expiry; the
-	// conditional UPDATE preserves atomic single-use consumption under races.
-	// Persist the actual consumption instant, not a caller-controlled timestamp.
-	consumed := time.Now().UTC()
-	res, err := tx.ExecContext(ctx, `
-		UPDATE wallet_challenges
-		SET consumed_at = ?
-		WHERE id = ? AND consumed_at IS NULL
-	`, formatTime(consumed), c.ID)
-	if err != nil {
-		return domain.WalletChallenge{}, err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return domain.WalletChallenge{}, err
-	}
-	if n != 1 {
-		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
-	}
-	// The caller timestamp is not proof of current validity: a delayed
-	// transaction must not consume an already-expired wallet challenge.
 	if err := ctx.Err(); err != nil {
 		return domain.WalletChallenge{}, err
 	}
+	// The caller timestamp is not proof of validity at commit time.  A delayed
+	// writer must not consume an already-expired challenge.
 	if !time.Now().UTC().Before(c.ExpiresAt) {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
