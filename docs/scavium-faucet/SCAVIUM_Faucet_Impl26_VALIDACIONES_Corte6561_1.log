@@ -1,0 +1,11 @@
+SCAVIUM Faucet Impl26 - corte 6561.1 - QA cross-filesystem repair
+Date: 2026-12-09
+Source: operator complete ZIP 6561
+Operator observed 6561 Go SQLite tests PASS 160.236s; HTTP tests PASS 51.901s; Python negative fixture failed EXDEV [Errno 18] because source and /tmp are different devices.
+Scope: scripts/impl26/verify_impl26_delivery_6561.py and test_verify_impl26_delivery_6561.py changed only; byte-exact originals archived; new SHA and append-only chain; new verification scripts and docs. No Go production changes, no remote side effects.
+Actual cross-device QA: repo st_dev=27, TMPDIR=/dev/shm st_dev=26; TMPDIR=/dev/shm bash scripts/check-impl26-functional-6561-1.sh EXIT=0.
+Pass 1: original 6561 negative fixtures + cross-device repair: 16/16 unittest PASS; 6561.1 manifest verifier 12/12 PASS; original 6561 CLI strict delegate PASS.
+Pass 2: original 6561 negative fixtures + cross-device repair: 16/16 unittest PASS; 6561.1 manifest verifier 12/12 PASS; original 6561 CLI strict delegate PASS.
+Total: 32/32 focal Python PASS, x2 manifest 12/12 PASS, real EXDEV avoided. Python py_compile and bash -n PASS.
+Historical 6561 manifest digest 3a86656a4d8bf561cfbc08638bccec89dab1a9d6912bb9181c6f5d271831f9ef preserved; 6561 audit prefix 2751082 bytes SHA 85ca1c1312dde05b2272bc5f9967a3b7466d159aa6c7a476d530e5952e5270cc preserved.
+No Go production changes, no full suite, no TESTNET or DB writes. Operator 6561 Go tests passed once before failure in Python; no claim of repeated Go tests.
