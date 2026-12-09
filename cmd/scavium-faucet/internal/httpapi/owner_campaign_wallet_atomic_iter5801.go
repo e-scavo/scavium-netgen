@@ -7,6 +7,7 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
+	"scavium-netgen/cmd/scavium-faucet/internal/observability"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -56,7 +57,7 @@ func ownerCampaignAtomicProofError5801(w http.ResponseWriter, r *http.Request, e
 // instance. A miswired deployment must fail closed instead of silently falling
 // back to the legacy proof-first write, which could burn authorization on a
 // failed or concurrent administrative transaction.
-func ownerCampaignStoreCompatible5809(w http.ResponseWriter, r *http.Request, read faucet.ReadService, ownerSvc admin.OwnerCampaignService) bool {
+func ownerCampaignStoreCompatible5809(w http.ResponseWriter, r *http.Request, read faucet.ReadService, ownerSvc admin.OwnerCampaignService, loggers ...*observability.Logger) bool {
 	// Iter5832: the proof reader may be wrapped by middleware/decorators.
 	// A type assertion on the reader is insufficient: wrappers can hide the
 	// atomic-store contract while retaining a consuming VerifyWalletProof.
@@ -72,6 +73,7 @@ func ownerCampaignStoreCompatible5809(w http.ResponseWriter, r *http.Request, re
 	}
 	if adminSQLite || proofSQLite {
 		if _, ok := ownerCampaignAtomicWriterFor5801(read, ownerSvc); !ok {
+			ownerCampaignDiagnostic6561(loggers, r, "store.compatibility", errors.New("adapter mismatch"), 0)
 			WriteError(w, r, http.StatusServiceUnavailable, "owner_campaigns_unavailable", "owner campaigns unavailable", nil)
 			return false
 		}

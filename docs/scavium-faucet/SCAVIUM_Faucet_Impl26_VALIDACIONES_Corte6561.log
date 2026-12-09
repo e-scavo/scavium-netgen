@@ -1,0 +1,21 @@
+=== PRESEAL FOCUSED PASS 1 ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.561s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.353s
+----------------------------------------------------------------------
+Ran 2 tests in 0.011s
+
+OK
+=== PRESEAL FOCUSED PASS 2 ===
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.609s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.298s
+----------------------------------------------------------------------
+Ran 2 tests in 0.008s
+
+OK
+=== FOCUSED PASSES PASS ===
+=== BUILD AND HISTORICAL CHECK ===
+Go 1.23.2 Linux amd64, offline module cache; go build -trimpath ./cmd/scavium-faucet PASS
+SHA256 test artifact (not deployed): e44f306d0c6b7c8c749806f55869cc69d4df24d8ed29b7c238031895b2b8986c
+Legacy 6560.2 sealed-history shadow check: PASS
+SQLite real legacy read-to-write 517 reproducible; new UPDATE RETURNING positive/negative, HTTP 201+200 pilot, bad-signature, duplicate and busy cases PASS.
+All tests offline, no network/TESTNET/production database writes. Actual TESTNET pilot absence remains UNVERIFIED pending operator read-only inspector.

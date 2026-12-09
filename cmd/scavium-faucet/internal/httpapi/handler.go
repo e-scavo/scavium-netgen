@@ -2691,14 +2691,15 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 			if !ownerCampaignMutationReady5784(w, r, ownerSvc, "create", body.RequestKey != "", body.ExpectedUpdatedAt != "") {
 				return
 			}
-			if !ownerCampaignStoreCompatible5809(w, r, read, ownerSvc) {
+			if !ownerCampaignStoreCompatible5809(w, r, read, ownerSvc, loggers...) {
 				return
 			}
-			if !ownerCampaignBusinessReady5791(w, r, read, ownerSvc, owner, body.WalletChallengeID, body.WalletSignature, "create", body.CampaignRequest.ID, body.CampaignRequest) {
+			if !ownerCampaignBusinessReady5791(w, r, read, ownerSvc, owner, body.WalletChallengeID, body.WalletSignature, "create", body.CampaignRequest.ID, body.CampaignRequest, loggers...) {
 				return
 			}
 			var campaign domain.Campaign
 			var err error
+			mutationStarted6561 := time.Now()
 			if atomic, ok := ownerCampaignAtomicWriterFor5801(read, ownerSvc); ok {
 				campaign, err = atomic.CreateOwnerCampaignWalletAtomic5801(r.Context(), owner, body.WalletChallengeID, body.WalletSignature, body.CampaignRequest, owner.Hex())
 			} else {
@@ -2724,6 +2725,9 @@ func handleWalletOwnerCampaigns(read faucet.ReadService, svc admin.AdminService,
 				return
 			}
 			if err != nil {
+				if !errors.Is(err, admin.ErrInvalidCampaign) && !errors.Is(err, admin.ErrNotFound) && !errors.Is(err, domain.ErrNotFound) {
+					ownerCampaignDiagnostic6561(loggers, r, "create.mutation", err, time.Since(mutationStarted6561))
+				}
 				writeOwnerCampaignServiceError5500(w, r, err, "owner_campaign_create_failed", "owner campaign create failed")
 				return
 			}
@@ -2869,10 +2873,10 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 		if !ownerCampaignMutationReady5784(w, r, ownerSvc, operation, body.RequestKey != "", body.ExpectedUpdatedAt != "") {
 			return
 		}
-		if !ownerCampaignStoreCompatible5809(w, r, read, ownerSvc) {
+		if !ownerCampaignStoreCompatible5809(w, r, read, ownerSvc, loggers...) {
 			return
 		}
-		if !ownerCampaignBusinessReady5791(w, r, read, ownerSvc, owner, body.WalletChallengeID, body.WalletSignature, operation, parts[0], body.CampaignRequest) {
+		if !ownerCampaignBusinessReady5791(w, r, read, ownerSvc, owner, body.WalletChallengeID, body.WalletSignature, operation, parts[0], body.CampaignRequest, loggers...) {
 			return
 		}
 		atomicWriter, atomicOwner := ownerCampaignAtomicWriterFor5801(read, ownerSvc)
@@ -2946,7 +2950,7 @@ func handleWalletOwnerCampaignDispatch(read faucet.ReadService, svc admin.AdminS
 // Only built-in adapters exposing a reliable read-only preflight participate.
 // This reduces deterministic proof burns, but is never a substitute for the
 // transactional ownership/uniqueness checks performed by the final writer.
-func ownerCampaignBusinessReady5791(w http.ResponseWriter, r *http.Request, read faucet.ReadService, svc admin.OwnerCampaignService, owner common.Address, challengeID, signature, action, id string, req admin.CampaignRequest) bool {
+func ownerCampaignBusinessReady5791(w http.ResponseWriter, r *http.Request, read faucet.ReadService, svc admin.OwnerCampaignService, owner common.Address, challengeID, signature, action, id string, req admin.CampaignRequest, loggers ...*observability.Logger) bool {
 	// Never reveal owner resource existence, token ownership or duplicate IDs
 	// to callers that have not yet demonstrated a valid signed challenge.
 	// External readers lacking this read-only contract retain previous behavior.
@@ -2966,6 +2970,7 @@ func ownerCampaignBusinessReady5791(w http.ResponseWriter, r *http.Request, read
 	if !ok {
 		return true
 	}
+	preflightStarted6561 := time.Now()
 	err := checker.OwnerCampaignMutationPreflight(r.Context(), owner, action, id, req)
 	if err == nil {
 		return true
@@ -2979,6 +2984,9 @@ func ownerCampaignBusinessReady5791(w http.ResponseWriter, r *http.Request, read
 	}
 	if ownerCampaignCanceled5502(w, r) {
 		return false
+	}
+	if !errors.Is(err, admin.ErrInvalidCampaign) && !errors.Is(err, admin.ErrNotFound) && !errors.Is(err, domain.ErrNotFound) {
+		ownerCampaignDiagnostic6561(loggers, r, action+".preflight", err, time.Since(preflightStarted6561))
 	}
 	switch action {
 	case "create":

@@ -1,0 +1,13 @@
+# SCAVIUM Faucet - HANDOFF Impl26 PhaseX - Corte 6561 (2026-12-09)
+
+**Source of truth:** complete ZIP `scavium-netgen-phaseX.impl26.iter6560.2.implementado.zip` applied/verified DEV. TESTNET is still on bin 6560, PID from last accepted deploy 690776 (verify runtime before interventions). The owner pilot SCTEST1 was NOT confirmed created. POST request `b4ce7ae635e4d471aa86da6aa795f3b5` HTTP503 `owner_campaigns_unavailable` in 3.71922 ms, challenge POST201, later GET200 and UI empty. No repeated POST authorized.
+
+**Implemented in 6561:** SQLite Wallet + owner campaign atomic transaction changed from SELECT then UPDATE to UPDATE RETURNING reservation, protecting against immediate WAL SQLITE_BUSY_SNAPSHOT in owner mutations and preserving exactly one audited writer/one use. Typed internal stage wraps preserve errors.Is/As. Sanitized 6561 owner POST diagnostics distinguish proof reservation vs writer vs preflight vs compatibility and report only numeric SQLite codes and safe request ID. No changes to Wallet, ERC20, funding, payout, service env, migrations, busy_timeout or HTTP business semantics. Focused Go, Python and delivery negative fixtures, two passes. Full reasoning: `SCAVIUM_Faucet_Impl26_POST_CAMPAIGN_503_Corte6561.md`.
+
+**CRITICAL acceptance gate:** first run the bundled **read-only** active database inspector on TESTNET via scp and sudo using `--db /var/lib/scavium-faucet/scavium-faucet.db --pid "$(systemctl show -p MainPID --value scavium-faucet)"`; verify campaign_count=0, campaign_create_audit_count=0, campaign_receipt_count=0, token_enabled=true, active_db_verified=true. If nonzero, INCONCLUSIVE or mismatch: do not retry create; diagnose persisted state. Do not treat Wallet empty GET alone as definitive non-persistence.
+
+After DEV apply/verify and user authorization, use existing Phase30 migration --plan/--execute on TESTNET with consistent DB backup and previous binary. No remote actions from incremental. Once 6561 is deployed, create exactly one SCTEST1 owner campaign disabled from Wallet and check HTTP 201, signed owner GET, budget 2e18 wei, owner isolation; no funding or activation. If new 503, collect only `owner campaign storage diagnostic 6561` by request_id, never private proof URLs.
+
+**Integrity:** 6561 archives the exact old 6560 handler bytes and validates unchanged 6560.2 manifests via a temporary sealed history snapshot, plus SHA256 of current changed sources and audit append-only. No edit to 6560/6560.1/6560.2 manifests or old source files other than explicitly changed handler.
+
+Historical 82% / 18%, no X.5 recalculation; close real feature once live acceptance succeeds. Keep second Faucet VPS failover PX5.4 separate from already operating dual RPC PX6.1.

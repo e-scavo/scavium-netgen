@@ -40,6 +40,24 @@ var errOwnerCampaignWalletTransactionStoreMismatch5837 = errors.New("owner campa
 var errOwnerCampaignWalletNestedTransaction5840 = errors.New("nested owner campaign wallet transaction")
 var errOwnerCampaignWalletWriterContract5845 = errors.New("wallet challenge requires exactly one completed owner campaign writer")
 
+// The stage is intentionally fixed metadata. Never include a challenge, signer,
+// request body or SQL error string in HTTP diagnostics.
+type ownerCampaignStageError6561 struct {
+	stage string
+	cause error
+}
+
+func (e *ownerCampaignStageError6561) Error() string                  { return "owner campaign transaction failed" }
+func (e *ownerCampaignStageError6561) Unwrap() error                  { return e.cause }
+func (e *ownerCampaignStageError6561) OwnerCampaignStage6561() string { return e.stage }
+
+func ownerCampaignStage6561(stage string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return &ownerCampaignStageError6561{stage: stage, cause: err}
+}
+
 func (s *Store) ownerCampaignTx5801(ctx context.Context) (*sql.Tx, bool, error) {
 	if linkedValue := ctx.Value(ownerCampaignWalletTransactionKey5801{}); linkedValue != nil {
 		linked, ok := linkedValue.(ownerCampaignWalletTransaction5837)
@@ -94,19 +112,32 @@ func (s *Store) RunOwnerCampaignWalletMutation(ctx context.Context, owner common
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return ownerCampaignStage6561("tx.begin", err)
 	}
 	defer tx.Rollback()
 	var addr, nonce, message, expiry, created string
-	var consumed sql.NullString
-	err = tx.QueryRowContext(ctx, `SELECT address,nonce,message,expires_at,created_at,consumed_at FROM wallet_challenges WHERE id=? AND typeof(id)='text' AND typeof(address)='text' AND typeof(nonce)='text' AND typeof(message)='text' AND typeof(expires_at)='text' AND typeof(created_at)='text' AND (consumed_at IS NULL OR typeof(consumed_at)='text')`, challengeID).Scan(&addr, &nonce, &message, &expiry, &created, &consumed)
+	// Iter6561: read-then-UPDATE inside a deferred WAL transaction can fail
+	// immediately with SQLITE_BUSY_SNAPSHOT if another writer commits after
+	// the SELECT. Reserve the unconsumed challenge with one UPDATE RETURNING
+	// statement, BEFORE any other read in this transaction. Invalid proofs,
+	// malformed data, callback failures and canceled requests all roll back
+	// the tentative update together with the campaign mutation.
+	now := time.Now().UTC()
+	err = tx.QueryRowContext(ctx, `
+		UPDATE wallet_challenges SET consumed_at=?
+		WHERE id=? AND consumed_at IS NULL
+		  AND typeof(id)='text' AND typeof(address)='text'
+		  AND typeof(nonce)='text' AND typeof(message)='text'
+		  AND typeof(expires_at)='text' AND typeof(created_at)='text'
+		RETURNING address,nonce,message,expires_at,created_at
+	`, formatTime(now), challengeID).Scan(&addr, &nonce, &message, &expiry, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.ErrWalletChallengeInvalid
 	}
 	if err != nil {
-		return err
+		return ownerCampaignStage6561("challenge.reserve", err)
 	}
-	if !common.IsHexAddress(addr) || common.HexToAddress(addr) != owner || nonce == "" || message == "" || consumed.Valid {
+	if !common.IsHexAddress(addr) || common.HexToAddress(addr) != owner || nonce == "" || message == "" {
 		return domain.ErrWalletChallengeInvalid
 	}
 	createdAt, err := parseTime(created)
@@ -117,7 +148,6 @@ func (s *Store) RunOwnerCampaignWalletMutation(ctx context.Context, owner common
 	if err != nil {
 		return domain.ErrWalletChallengeInvalid
 	}
-	now := time.Now().UTC()
 	if createdAt.IsZero() || !expiresAt.After(createdAt) || now.Before(createdAt) || !now.Before(expiresAt) {
 		return domain.ErrWalletChallengeInvalid
 	}
@@ -125,21 +155,10 @@ func (s *Store) RunOwnerCampaignWalletMutation(ctx context.Context, owner common
 	if err != nil || recovered != owner {
 		return domain.ErrWalletChallengeInvalid
 	}
-	updated, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at=? WHERE id=? AND consumed_at IS NULL`, formatTime(now), challengeID)
-	if err != nil {
-		return err
-	}
-	count, err := updated.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if count != 1 {
-		return domain.ErrWalletChallengeInvalid
-	}
 	writers := &ownerCampaignWalletWriterState5845{}
 	nested := context.WithValue(ctx, ownerCampaignWalletTransactionKey5801{}, ownerCampaignWalletTransaction5837{store: s, tx: tx, writers: writers})
 	if err := mutate(nested); err != nil {
-		return err
+		return ownerCampaignStage6561("campaign.write", err)
 	}
 	if writers.attempts.Load() != 1 || writers.completed.Load() != 1 {
 		return errOwnerCampaignWalletWriterContract5845
@@ -151,5 +170,5 @@ func (s *Store) RunOwnerCampaignWalletMutation(ctx context.Context, owner common
 	if final.Before(createdAt) || !final.Before(expiresAt) {
 		return domain.ErrWalletChallengeInvalid
 	}
-	return tx.Commit()
+	return ownerCampaignStage6561("tx.commit", tx.Commit())
 }
