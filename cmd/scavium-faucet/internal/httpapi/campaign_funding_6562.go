@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"net/http"
 	"strings"
+	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -30,7 +31,7 @@ type walletFundingDepositRequest6562 struct {
 
 // handleWalletFundingDispatch6562 is routed only for /funding and
 // /funding/deposits. Legacy owner CRUD endpoints remain exactly unchanged.
-func handleWalletFundingDispatch6562(read faucet.ReadService, p *funding.Processor, allowedOrigins []string, id string) http.HandlerFunc {
+func handleWalletFundingDispatch6562(read faucet.ReadService, p *funding.Processor, allowedOrigins []string, id string, loggers ...*observability.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tail := strings.TrimSuffix(r.URL.Path, "/")
 		deposit := strings.HasSuffix(tail, "/funding/deposits")
@@ -61,7 +62,7 @@ func handleWalletFundingDispatch6562(read faucet.ReadService, p *funding.Process
 				WriteError(w, r, http.StatusBadRequest, "invalid_owner_address", "invalid owner address", nil)
 				return
 			}
-			if !verifyWalletOwnerProof(w, r, read, owner, challenge, signature) {
+			if !verifyWalletOwnerProof(w, r, read, owner, challenge, signature, loggers...) {
 				return
 			}
 			snapshot, err := p.Read(r.Context(), owner, id)
@@ -95,13 +96,16 @@ func handleWalletFundingDispatch6562(read faucet.ReadService, p *funding.Process
 			CheckWalletProof(context.Context, common.Address, string, string) error
 		})
 		if !ok {
+			walletInfraDiagnostic6560(loggers, r, "proof.adapter_missing", errors.New("adapter not available"), 0)
 			WriteError(w, r, http.StatusServiceUnavailable, "wallet_proof_unavailable", "wallet proof unavailable", nil)
 			return
 		}
+		started6563 := time.Now()
 		if err := check.CheckWalletProof(r.Context(), owner, req.WalletChallengeID, req.WalletSignature); err != nil {
 			if errors.Is(err, faucet.ErrClaimRejected) || errors.Is(err, faucet.ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrWalletChallengeInvalid) {
 				WriteError(w, r, http.StatusUnauthorized, "invalid_wallet_proof", "invalid wallet proof", nil)
 			} else {
+				walletInfraDiagnostic6560(loggers, r, "proof.verify", err, time.Since(started6563))
 				WriteError(w, r, http.StatusServiceUnavailable, "wallet_proof_unavailable", "wallet proof unavailable", nil)
 			}
 			return
@@ -139,7 +143,7 @@ func routeWalletFunding6562(read faucet.ReadService, svc admin.AdminService, tru
 		parts := strings.Split(tail, "/")
 		if len(parts) >= 2 && parts[0] != "" && parts[1] == "funding" {
 			if len(parts) == 2 || len(parts) == 3 && parts[2] == "deposits" {
-				handleWalletFundingDispatch6562(read, p, origins, parts[0])(w, r)
+				handleWalletFundingDispatch6562(read, p, origins, parts[0], loggers...)(w, r)
 				return
 			}
 			handleNotFound(w, r)

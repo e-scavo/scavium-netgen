@@ -1,0 +1,6 @@
+SCAVIUM Faucet Impl26 6563 validation record (offline only)
+Source: operator complete 6562.1 ZIP, base checked before source modification.
+Observed production issue: GET owner funding request_id=412b306bfcdc398188edac8d91b5d4f5, HTTP503, 5.020370134s. No unredacted server diagnosis available; root cause NOT asserted.
+Code change: only campaign_funding_6562.go logger forwarding and POST proof-preflight diagnostics; no chain, wallet, SQLite, migration, campaign, token, deposit or payment mutation.
+Validation procedures: focused Go HTTP with SQLite real owner isolation and injected store faults x2; strict historical 6562.1 verifier shadow; SHA256 new cut; forced EXDEV and negative tamper; build Faucet. No remote side effects.
+Actual PASS/FAIL results to be captured in validation-run-6563.log outside the sealed incremental; the validator/runner results are authoritative.

@@ -16,7 +16,13 @@ class Verify65621(unittest.TestCase):
         root.mkdir()
         names = (prior.historical_filenames(repair.ROOT) | prior.REQUIRED |
                  repair.REQUIRED | {prior.MANIFEST, repair.MANIFEST})
-        prior.copy_tree(repair.ROOT, root, names)
+        overrides = {}
+        audit_prefix = None
+        if (repair.ROOT / 'docs/scavium-faucet/SCAVIUM_Faucet_Impl26_SHA256_Corte6563.txt').is_file():
+            from scripts.impl26 import verify_impl26_delivery_6563 as next_cut
+            overrides = next_cut.overrides()
+            audit_prefix = next_cut.PRIOR_AUDIT_SIZE
+        prior.copy_tree(repair.ROOT, root, names, overrides, audit_prefix)
         return root
 
     def test_exact_delivery_accepted(self):
@@ -26,7 +32,12 @@ class Verify65621(unittest.TestCase):
     def test_six_import_only_changes(self):
         for name in sorted(repair.RECONCILED):
             original = (repair.ROOT / repair.archive_name(name)).read_bytes()
-            current = (repair.ROOT / name).read_bytes()
+            current_path = repair.ROOT / name
+            if (repair.ROOT / 'docs/scavium-faucet/SCAVIUM_Faucet_Impl26_SHA256_Corte6563.txt').is_file():
+                from scripts.impl26 import verify_impl26_delivery_6563 as next_cut
+                if name in next_cut.REPLACED:
+                    current_path = repair.ROOT / next_cut.archive_name(name)
+            current = current_path.read_bytes()
             self.assertTrue(repair.verify_imports_only(original, current), name)
             self.assertNotEqual(original, current)
 

@@ -151,6 +151,12 @@ def check_history(root):
 
 def verify(repo):
     root = Path(repo).resolve()
+    # The current 6563 cut has an independently sealed current-source manifest.
+    # Historical 6562.1 verification still runs byte-exact on the archived
+    # source shadow built by the 6563 checker, where this manifest is absent.
+    if (root / 'docs/scavium-faucet/SCAVIUM_Faucet_Impl26_SHA256_Corte6563.txt').is_file():
+        from scripts.impl26 import verify_impl26_delivery_6563 as next_cut
+        return next_cut.verify(root)
     prior.require(root.is_dir())
     check_history(root)
     manifest = prior.read_manifest(root, MANIFEST)
