@@ -12,7 +12,11 @@ class Verify6562(unittest.TestCase):
         root = Path(tmp) / 'scavium-netgen'
         root.mkdir()
         names = v.historical_filenames(v.ROOT) | v.REQUIRED | {v.MANIFEST}
-        v.copy_tree(v.ROOT, root, names)
+        # Legacy negatives run against the exact original 6562 bytes. The
+        # live root carries approved 6562.1 import regrouping, so restore
+        # archived preimages and the immutable audit prefix on a byte copy.
+        from scripts.impl26 import verify_impl26_delivery_6562_1 as repair
+        v.copy_tree(v.ROOT, root, names, repair.overrides(), repair.ORIGINAL_AUDIT_BYTES)
         return root
 
     def test_exact_delivery_accepted(self):

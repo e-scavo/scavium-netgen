@@ -189,6 +189,11 @@ def verify_history(root, delta):
 
 def verify(repo):
     root = Path(repo).resolve()
+    # Active 6562.1 is an exact-byte, closed-allowlist reconciliation. Keep
+    # original 6562 verification for a historical shadow without this file.
+    if (root / 'docs/scavium-faucet/SCAVIUM_Faucet_Impl26_SHA256_Corte6562_1.txt').is_file():
+        from scripts.impl26 import verify_impl26_delivery_6562_1 as repair
+        return repair.verify(root)
     require(root.is_dir())
     manifest = read_manifest(root, MANIFEST)
     require(set(manifest) == {ROOT_PART + item for item in REQUIRED})

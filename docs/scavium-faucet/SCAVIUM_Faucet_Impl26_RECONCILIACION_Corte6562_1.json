@@ -1,0 +1,52 @@
+{
+  "changed": {
+    "cmd/scavium-faucet/internal/chain/erc20_receipt_6562.go": {
+      "new_sha256": "e4d39053e83aada4832c4a9a9c583947e9dec4b6500398fdada560e9b8c99406",
+      "old_sha256": "d848c684106b27e7d19397a8f7292b7c161ec2f8f86f9f072727ba2b12352864",
+      "original_archive": "docs/scavium-faucet/historical-cuts/6562-1/cmd/scavium-faucet/internal/chain/erc20_receipt_6562.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/chain/erc20_receipt_iter6562_test.go": {
+      "new_sha256": "2eb84d852b61c46a738529d6b39452c2df93461f9c2afbcd0a631dc5fa8f9b48",
+      "old_sha256": "44858c4cb13a93e5e990750be08c2fc6f3dd380fd8c66ba1c7e584a74d0b355f",
+      "original_archive": "docs/scavium-faucet/historical-cuts/6562-1/cmd/scavium-faucet/internal/chain/erc20_receipt_iter6562_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/httpapi/campaign_funding_6562.go": {
+      "new_sha256": "1c308bc0d00bae90c59c96aa1e267063a1df60a6b15de9546d19b231da7f5711",
+      "old_sha256": "52392836b4f957949cc32aa916753c8c7718e499dea5188bb0ec9c8e615a87f8",
+      "original_archive": "docs/scavium-faucet/historical-cuts/6562-1/cmd/scavium-faucet/internal/httpapi/campaign_funding_6562.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/httpapi/campaign_funding_iter6562_test.go": {
+      "new_sha256": "db2af260db0f6c405d14247c79909ee2036bbd4395ed01be51cc817fc2625568",
+      "old_sha256": "8d74f85691085d3674080d0969edd88cdfe9467dc78829923809e4daa206da38",
+      "original_archive": "docs/scavium-faucet/historical-cuts/6562-1/cmd/scavium-faucet/internal/httpapi/campaign_funding_iter6562_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/campaign_funding_6562.go": {
+      "new_sha256": "df619d48ac990c9953fddf670aceac4a10ad8df288dfdce974f4b738ac3d4c8c",
+      "old_sha256": "dcff6bd4a59e644ce6082378fa588c5d9b35551101d28a138b04e315715dce19",
+      "original_archive": "docs/scavium-faucet/historical-cuts/6562-1/cmd/scavium-faucet/internal/store/sqlite/campaign_funding_6562.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/campaign_funding_iter6562_test.go": {
+      "new_sha256": "5551652cbd73bfaa897176afeab4a5669498d5d7dffecf204b6518a2b0a651f7",
+      "old_sha256": "7bd000295f87d55df74ea0ddc42038c389b622dd0cc2e0dcb7954602242ce4f4",
+      "original_archive": "docs/scavium-faucet/historical-cuts/6562-1/cmd/scavium-faucet/internal/store/sqlite/campaign_funding_iter6562_test.go.original.txt"
+    },
+    "scripts/impl26/test_verify_impl26_delivery_6562.py": {
+      "new_sha256": "8428492a9dd8a52fa2a6c2383f95e4c797ca89c6fe591a8101f67db6f96950a3",
+      "old_sha256": "216b38be94d46265550a490096a77bdba0d8983a0aa0f0eded266fd9e340efb8",
+      "original_archive": "docs/scavium-faucet/historical-cuts/6562-1/scripts/impl26/test_verify_impl26_delivery_6562.py.original.txt"
+    },
+    "scripts/impl26/verify_impl26_delivery_6562.py": {
+      "new_sha256": "990c937f4656a0d21b2f606e624124f513c5b9c5c42b89f65643573d24158966",
+      "old_sha256": "e0c3dd7505ab1e09de872668b9d7afe9a0d84093955c11b13227227e9a757fea",
+      "original_archive": "docs/scavium-faucet/historical-cuts/6562-1/scripts/impl26/verify_impl26_delivery_6562.py.original.txt"
+    }
+  },
+  "cut": "6562.1",
+  "go_production_logic_modified": false,
+  "go_source_changes": "six files: import grouping/blank line only; other bytes identical",
+  "old_audit_bytes": 2757032,
+  "old_audit_sha256": "6ca146ae75803cfd841deb8849bd3598a2ac4c18160111c292b0ddc10e5ac868",
+  "old_manifest_sha256": "5bc453b795d5075d5e9719133a779e4e370a00a1428a715669b3665c6cf33c58",
+  "reason": "Only six Go import blocks were regrouped by editor after the 6562 ZIP; byte-exact history retained",
+  "remote_side_effects": false
+}
