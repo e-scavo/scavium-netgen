@@ -769,6 +769,18 @@ func (s *PersistentReadService) dailyBudgetStatusAt5647(ctx context.Context, tok
 	return &BudgetStatus{BudgetWei: budget.String(), UsedWei: used.String(), RemainingWei: remaining.String()}, nil
 }
 
+// walletStoreFailure6560 preserves the original error for errors.Is/As while
+// exposing only a fixed operation name to the HTTP diagnostics. Never include
+// challenge identifiers, wallet messages, signatures or SQL text in logs.
+type walletStoreFailure6560 struct {
+	stage string
+	cause error
+}
+
+func (e *walletStoreFailure6560) Error() string                { return "wallet challenge storage unavailable" }
+func (e *walletStoreFailure6560) Unwrap() error                { return e.cause }
+func (e *walletStoreFailure6560) WalletStoreStage6560() string { return e.stage }
+
 func (s *PersistentReadService) CreateWalletChallenge(ctx context.Context, request WalletChallengeRequest) (WalletChallengeResponse, error) {
 	// Iter1524: do not generate a challenge for a request already canceled.
 	if err := ctx.Err(); err != nil {
@@ -788,7 +800,7 @@ func (s *PersistentReadService) CreateWalletChallenge(ctx context.Context, reque
 	}
 	created, err := store.CreateWalletChallenge(ctx, challenge)
 	if err != nil {
-		return WalletChallengeResponse{}, err
+		return WalletChallengeResponse{}, &walletStoreFailure6560{stage: "challenge.create", cause: err}
 	}
 	// Iter1906: a store may commit a challenge and cancel the context before
 	// returning. Preserve the durable write, but never acknowledge a canceled
@@ -829,7 +841,7 @@ func (s *PersistentReadService) verifyClaimWalletProof(ctx context.Context, requ
 		if errors.Is(err, ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrNotFound) {
 			return "", claimError(ErrClaimRejected, "invalid_wallet_challenge")
 		}
-		return "", err
+		return "", &walletStoreFailure6560{stage: "challenge.read", cause: err}
 	}
 	if err := verifyWalletSignature(request.Address, challenge.Message, sig); err != nil {
 		return "", err
@@ -1987,7 +1999,10 @@ func (s *PersistentReadService) VerifyWalletProof(ctx context.Context, address c
 	if errors.Is(err, ErrWalletChallengeInvalid) || errors.Is(err, domain.ErrNotFound) {
 		return claimError(ErrClaimRejected, "invalid_wallet_challenge")
 	}
-	return err
+	if err != nil {
+		return &walletStoreFailure6560{stage: "challenge.consume", cause: err}
+	}
+	return nil
 }
 
 // SubmitTokenRegistration persists a pending wallet-authenticated token registration request.

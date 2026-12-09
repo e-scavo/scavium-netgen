@@ -1,0 +1,23 @@
+SCAVIUM Faucet Impl26/6560 — Validaciones locales focalizadas (2026-12-08 UTC)
+Base: ZIP completo DEV 6559 confirmado aplicado; TESTNET binario 6559 desplegado por operador (no tocado por esta intervención).
+Entorno de construcción del asistente: Linux x86_64, Go 1.23.2, GOMODCACHE offline de dependencias incluidas en sesión, GOPROXY=off.
+
+FOCUSED_PASSES=2 bash scripts/check-impl26-functional-6560.sh
+Pass 1:
+- sqlite TestIter6560RealBusyOnChallengeCreateAndConsumeThenRecovery + TestIter6559...: PASS
+- faucet TestWalletStoreStage6560PreservesCauseAndRejectsBadProof: PASS
+- httpapi TestWalletInfra6560CategorizationAndNoLeak/LiveHTTPErrorContract/ChallengeCreationDiagnostics/RejectsUntrustedRequestID + existing 401/503 tests: PASS
+- Python manifest SHA negative fixtures: 6/6 PASS
+Pass 2: mismos grupos PASS.
+Total: 10 pruebas Go de primer nivel y 6 pruebas Python por pasada = 16 por pasada, 32/32 PASS; las pruebas Go con subtests negativos amplían la cobertura.
+
+Regresión focal independiente una pasada:
+- sqlite challenge 1021/1023/1025/1026, 5751/5769/5771/1813: PASS
+- faucet cancel 1542/1543/1544 + owner check 5795: PASS
+- httpapi owner campaign 3923/3938/5801: PASS
+Go build ./cmd/scavium-faucet: PASS, SHA256 local c5990331d8fa9e81edb2a11ea8a13b2327c115d6e82656f448004277750dbe30.
+Python py_compile: PASS. bash -n: PASS.
+No suite integral/race, no RPC, no browser/Wallet en red real, no SQLite productiva, no despliegue, no fondos, no campañas nuevas.
+Resultado observado: intermitencia de SQLite WAL se reproduce localmente, diagnóstico estructurado/redactado pasa tests. NO se demuestra causa de VPS y NO se declara eliminado el 503 real.
+
+Verificador final/clean apply: se completa en el paso de empaquetado. Manifiesto SHA256 6560 protege todos los archivos nuevos/intervenidos, histórico 6559 y prefijo append-only del audit.

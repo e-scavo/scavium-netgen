@@ -1,0 +1,19 @@
+==> focused pass 1: 6559 SQLite wallet challenge WAL writer/one-use
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.575s
+==> focused pass 1: owner campaign 401/503 transport contracts
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.108s
+==> focused pass 1: 6559 manifest negative fixtures
+----------------------------------------------------------------------
+Ran 5 tests in 0.002s
+
+OK
+==> focused pass 2: 6559 SQLite wallet challenge WAL writer/one-use
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.587s
+==> focused pass 2: owner campaign 401/503 transport contracts
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.119s
+==> focused pass 2: 6559 manifest negative fixtures
+----------------------------------------------------------------------
+Ran 5 tests in 0.002s
+
+OK
+PASS: focused implementation 6559 x2; synthetic/offline only
