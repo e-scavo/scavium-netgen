@@ -1,0 +1,20 @@
+{
+  "changed": {
+    "cmd/scavium-faucet/internal/httpapi/campaign_funding_diagnostic_iter6563_test.go": {
+      "current": "ca4714f06ab150b85fa35617ceb622d44e954c58555fb007f634315aec241021",
+      "previous": "434a5f6c905c33dda54ed62c05386a0e6241c6f9ad8624735f788102d5a2887e"
+    },
+    "scripts/impl26/test_verify_impl26_delivery_6563.py": {
+      "current": "90d94f5d9ac3b7edae54b05094f55e71120ebf3713305fe0d6935707e4cd69c1",
+      "previous": "dc121bf045f39583b75132750b04eb5851368dff6c9b4d283155ede79494c625"
+    },
+    "scripts/impl26/verify_impl26_delivery_6563.py": {
+      "current": "77ff58f51f5099611066346ec2eab5efc2a239fe70a72626a3b540e177d67330",
+      "previous": "90454b719ee3c91963fc17058cb7aac483ccf790e416329707be2988fed56eed"
+    }
+  },
+  "cut": "6563.1",
+  "previous_audit_bytes": 2763470,
+  "previous_audit_sha256": "cef431fa79efb87d12f1c0846fc6173811026d27136980c1084281c0ff160318",
+  "previous_manifest_sha256": "2309276e6594235b5b975ca19a9bf904b17303cf8a2ee95e8ef28bf529a845fd"
+}

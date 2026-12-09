@@ -101,6 +101,11 @@ def check_history(root):
 
 def verify(repo):
     root = Path(repo).resolve()
+    # The current 6563.1 cut seals an import-only regrouping of one Go test.
+    # The historical 6563 shadow does not contain this newer manifest.
+    if (root / 'docs/scavium-faucet/SCAVIUM_Faucet_Impl26_SHA256_Corte6563_1.txt').is_file():
+        from scripts.impl26 import verify_impl26_delivery_6563_1 as successor
+        return successor.verify(root)
     require(root.is_dir())
     manifest = core.read_manifest(root, MANIFEST)
     require(set(manifest) == {ROOT_PART + name for name in REQUIRED})

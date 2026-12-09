@@ -20423,3 +20423,18 @@ No network/TESTNET writes, service restart, Wallet change, claims, campaign crea
 **Integridad:** copia byte-exacta del `campaign_funding_6562.go` previo y de los scripts 6562.1 intervenidos bajo `historical-cuts/6563/`, manifiesto 6562.1 inmutable, auditoría append-only, verificador 6563 con shadow histórico por `shutil.copyfile` y verificación negativa. El inspector read-only de saldo distribuidor utiliza el hash esperado del binario TESTNET y no transmite claves privadas ni envía transacciones.
 
 **Estado:** 6563 DEV preparado para aceptación del operador; TESTNET no modificado. No se afirma que la contención SQLite real se haya corregido. Bloqueo de financiación/activación/reclamos permanece por autorización operativa. Progreso histórico 82% completado / 18% pendiente, sin recalcular X.5; priorizar distribución ERC20 real después de financiar y acreditar con permisos separados.
+
+
+## Impl26 PhaseX - subiteration 6563.1 (2026-12-09) - deterministic goimport-group SHA256 reconciliation
+
+Operator source of truth: complete `scavium-netgen-phaseX.impl26.iter6563.implementado.zip` (7243 entries). On operator DEV, Go funding proof HTTP tests passed; the delivery verifier failed because exactly one newly added Go test file had its imports regrouped by editor on save. This is NOT os.link/EXDEV and is NOT a production Go or SQLite failure. All other 16 manifest entries matched byte-for-byte; the 6563 manifest itself was unchanged.
+
+Correction: retain the exact operator-formatted `campaign_funding_diagnostic_iter6563_test.go` bytes, archive the byte-exact delivered 6563 pre-format version and original 6563 verifier under `historical-cuts/6563-1/`; leave prior 6563 and 6562.1 SHA256 manifests and complete audit prefix untouched. New 6563.1 SHA256 manifest pins the operator current and archived bytes. Original 6563 verification runs using a byte-copied shadow restoring archived originals and original audit prefix. Both previous CLI checks delegate to the new verifier only for trees where the new manifest exists. The diff of the single Go file is import grouping only, validated independently by comparing all non-import bytes and exact sorted import entries. No production Go, API, Wallet, SQLite schema, TESTNET, deposits, claims, campaign permissions, funds or env files changed.
+
+Permanent delivery discipline: derive an incremental only from the latest operator ZIP; run gofmt/organize-imports BEFORE signing SHA256; generate the manifest LAST; verify ZIP extraction from that same complete operator source and execute its historical runner, tamper negatives and forced EXDEV on the extracted tree. Never declare a cut PASS if a formatted Go file no longer matches the manifest; never patch operator files merely to force a hash. Historical progress remains 82%/18%, X.5 unchanged; real owner funding acceptance remains next goal.
+
+6563.1 pre-delivery QA also found that the original 6563 negative fixtures built a shadow with the currently regrouped Go test, not its historical preimage. This fixture is now fixed to restore only the original GO test when simulating cut 6563, and its own byte-exact preimage is archived and included in 6563.1 reconciliation. All three archived files and current modifications are sealed before delivery. No Go production changes.
+
+Historical 6563 fixture shadow restores ALL three exact prior bytes (the formatted Go test plus the old verifier and its test); a partial restore is invalid because the 6563 manifest pins each file.
+
+Historical fixture reconstructs also the previous audit exact byte prefix (2763470 bytes) so previous SHA256 remains provably valid.

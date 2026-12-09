@@ -1,0 +1,6 @@
+SCAVIUM Faucet Impl26 6563.1 delivery validation (offline).
+Source: complete operator 6563 ZIP, SHA comparison of every 6563 manifest entry.
+Observed discrepancy: exactly one go test import-group change; non-import bytes identical; no production Go edits.
+Seal strategy: exact preimage archives; new SHA256 manifest; historical 6563 replay via independent byte copies; original audit prefix pinned.
+Required evidence: full runner x2, current verification, previous CLIs, cross-filesystem tests, tamper tests, clean extraction of operator zip + 6563.1 incremental.
+The real command outputs determine PASS; there is no remote TESTNET operation.

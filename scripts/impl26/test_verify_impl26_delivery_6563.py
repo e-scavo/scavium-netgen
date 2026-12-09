@@ -17,7 +17,20 @@ class Verify6563(unittest.TestCase):
         repo.mkdir()
         names = (core.historical_filenames(current.ROOT) | core.REQUIRED | previous.REQUIRED |
                  current.REQUIRED | {core.MANIFEST, previous.MANIFEST, current.MANIFEST})
-        core.copy_tree(current.ROOT, repo, names)
+        # On an updated 6563.1 tree, this fixture must reconstruct the
+        # ORIGINAL 6563 bytes for the import-regrouped Go test; otherwise the
+        # intentionally old 6563 manifest rejects its own historical shadow.
+        original_manifest = current.ROOT / 'docs/scavium-faucet/SCAVIUM_Faucet_Impl26_SHA256_Corte6563_1.txt'
+        historical_replaced = (
+            'cmd/scavium-faucet/internal/httpapi/campaign_funding_diagnostic_iter6563_test.go',
+            'scripts/impl26/verify_impl26_delivery_6563.py',
+            'scripts/impl26/test_verify_impl26_delivery_6563.py',
+        )
+        overrides = ({name: 'docs/scavium-faucet/historical-cuts/6563-1/' +
+                             name + '.original.txt' for name in historical_replaced}
+                     if original_manifest.is_file() else {})
+        core.copy_tree(current.ROOT, repo, names, overrides,
+                       2763470 if original_manifest.is_file() else None)
         return repo
 
     def test_exact_delivery_accepted(self):
