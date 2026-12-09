@@ -221,6 +221,11 @@ func CandidateRPCURLs(primaryURL string, secondaryURLs []string) []string {
 // Close releases the underlying connection.
 func (c *Client) Close() { c.ec.Close() }
 
+// TransactionByHash is available to read-only funding verification; it never broadcasts.
+func (c *Client) TransactionByHash(ctx context.Context, h common.Hash) (*types.Transaction, bool, error) {
+	return c.ec.TransactionByHash(ctx, h)
+}
+
 func (c *Client) ChainID(ctx context.Context) (*big.Int, error) {
 	return c.ec.ChainID(ctx)
 }

@@ -15,6 +15,7 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+	"scavium-netgen/cmd/scavium-faucet/internal/funding"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -120,18 +121,19 @@ func dynamicTokenToConfig(token domain.FaucetTokenCatalogEntry) config.TokenConf
 
 // PersistentReadService implements ReadService using durable stores.
 type PersistentReadService struct {
-	modeMu          sync.RWMutex
-	authorityReader chain.AuthorityReader
-	cfg             config.Config
-	claims          domain.ClaimStore
-	queue           domain.QueueStore
-	rateLimiter     domain.RateLimiter
-	captchaVerifier domain.CaptchaVerifier
-	riskEngine      domain.RiskEngine
-	abuseSignals    domain.AbuseSignalRecorder
-	campaigns       domain.CampaignStore
-	now             func() time.Time
-	generateClaimID func() (string, error)
+	modeMu                sync.RWMutex
+	authorityReader       chain.AuthorityReader
+	cfg                   config.Config
+	claims                domain.ClaimStore
+	queue                 domain.QueueStore
+	rateLimiter           domain.RateLimiter
+	captchaVerifier       domain.CaptchaVerifier
+	riskEngine            domain.RiskEngine
+	abuseSignals          domain.AbuseSignalRecorder
+	campaigns             domain.CampaignStore
+	now                   func() time.Time
+	generateClaimID       func() (string, error)
+	ownerFundingQuote6562 func(context.Context) (*big.Int, error)
 }
 
 // SetTokenAuthorityReader installs an operator-selected RPC reader. The registration
@@ -187,6 +189,12 @@ func (s *PersistentReadService) SetRiskEngine(engine domain.RiskEngine) {
 // SetAbuseSignalRecorder enables durable claim intake signal recording.
 func (s *PersistentReadService) SetAbuseSignalRecorder(recorder domain.AbuseSignalRecorder) {
 	s.abuseSignals = recorder
+}
+
+// SetOwnerFundingQuote6562 installs a server-selected chain gas estimator.
+// A missing quote fails closed for wallet-registered ERC20 token claims.
+func (s *PersistentReadService) SetOwnerFundingQuote6562(quote func(context.Context) (*big.Int, error)) {
+	s.ownerFundingQuote6562 = quote
 }
 
 // SetCampaignStore enables durable campaign, allowlist, and invitation enforcement.
@@ -930,6 +938,29 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		return ClaimResponse{}, err
 	}
 
+	// Wallet-registered ERC20 assets require a funded campaign. This guard
+	// precedes CAPTCHA, wallet-proof consumption and durable claim admission.
+	if token.Type == domain.TokenTypeERC20 {
+		if catalog, ok := s.claims.(faucetTokenCatalogStore); ok {
+			entry, lookupErr := catalog.GetFaucetToken(ctx, token.ID)
+			if lookupErr != nil && !errors.Is(lookupErr, domain.ErrNotFound) {
+				return ClaimResponse{}, lookupErr
+			}
+			if lookupErr == nil && entry.Source == "wallet_registration" {
+				if strings.TrimSpace(request.CampaignID) == "" && strings.TrimSpace(request.InvitationCode) == "" {
+					return ClaimResponse{}, claimError(ErrClaimRejected, "campaign_required_for_owner_token")
+				}
+				if s.ownerFundingQuote6562 == nil {
+					return ClaimResponse{}, claimError(ErrFaucetUnavailable, "campaign_funding_unavailable")
+				}
+				quote, quoteErr := s.ownerFundingQuote6562(ctx)
+				if quoteErr != nil || quote == nil || quote.Sign() <= 0 {
+					return ClaimResponse{}, claimError(ErrFaucetUnavailable, "campaign_funding_unavailable")
+				}
+				ctx = funding.WithGasQuote(ctx, quote)
+			}
+		}
+	}
 	stageStarted6488 = time.Now()
 	campaign, inviteCode, err := s.enforceCampaign(ctx, request, token.ID, token.AmountWei)
 	observeClaimStage6488(ctx, "campaign", stageStarted6488, err)

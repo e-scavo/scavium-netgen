@@ -1,0 +1,46 @@
+{
+  "base_audit_prefix_bytes": 2752879,
+  "base_audit_prefix_sha256": "5eaeaeb13d61435d1915795fddab10f6b8f2533a9fc4f141ece295111ccce94a",
+  "base_manifest": "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_SHA256_Corte6561_1.txt",
+  "base_manifest_sha256": "084c6473e053e33396ed7d27fdfcf5d61141f1ff697fc060540086a624f02d23",
+  "cut": "6562",
+  "modified_sources": {
+    "cmd/scavium-faucet/internal/app/app.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6562/cmd/scavium-faucet/internal/app/app.go.original.txt",
+      "new_sha256": "f8cbf26a7e6344caf33b13a9bd4d7deb42fc989acc374b37a0a7a85e6648ba22",
+      "original_sha256": "3e1d15e3c8cfbf2708240fcd84cd678d25f08e7364e377b0ce77650f1e5d8f80"
+    },
+    "cmd/scavium-faucet/internal/chain/chain.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6562/cmd/scavium-faucet/internal/chain/chain.go.original.txt",
+      "new_sha256": "1689e713702c12af7b7e6ce6eddddc2d6acc403aaace2c952263e0ef6b4b4981",
+      "original_sha256": "af56f19e7c0c02f5f81a097d9ff9f90cb3dac90eecda13920fcf165e3627ee71"
+    },
+    "cmd/scavium-faucet/internal/chain/sender.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6562/cmd/scavium-faucet/internal/chain/sender.go.original.txt",
+      "new_sha256": "61830484c25595e75a82b521dff3ab80b0957e51cfc2a37ec352dc75d16a0d2e",
+      "original_sha256": "f93249518e0712e7da812338698a9478ea8fa3aed56c0ffd75c04205254a91d8"
+    },
+    "cmd/scavium-faucet/internal/chain/watcher.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6562/cmd/scavium-faucet/internal/chain/watcher.go.original.txt",
+      "new_sha256": "2dfc54793877a797632b69e3f46460d29d873d6a402c12a04f15f8742a05523b",
+      "original_sha256": "05913e1dd5b89966f99b8ae965a4d9bd34ff1ce0284aad7f7ac4601f8afd367f"
+    },
+    "cmd/scavium-faucet/internal/faucet/persistent_service.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6562/cmd/scavium-faucet/internal/faucet/persistent_service.go.original.txt",
+      "new_sha256": "585f6d1a40954f040834e9b1599b68219d17b0056945f129631cc1ab0d7e5790",
+      "original_sha256": "4650c40492b486eeeaa25a8bb3d50b13cc89bd6340375c69ffb6701ff1426c69"
+    },
+    "cmd/scavium-faucet/internal/httpapi/handler.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6562/cmd/scavium-faucet/internal/httpapi/handler.go.original.txt",
+      "new_sha256": "3565ca7df127202256bee39d4801dabbc80c8dc721efad932632fd60bd126177",
+      "original_sha256": "9017fb100d0e3d467c4d7a6c39f050e0028d8b1e2c01251777b533b0713d77a3"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/store.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6562/cmd/scavium-faucet/internal/store/sqlite/store.go.original.txt",
+      "new_sha256": "98f9c12e4587684d092a9b0e43ff306fa683575b6483a5293288a869e353b20b",
+      "original_sha256": "750183a46cd088452cb680bbee4fb8fffca9c53331034a0572af6cafb6296b0d"
+    }
+  },
+  "source_zip_filename": "scavium-netgen-phaseX.impl26.iter6561.1.implementado(1).zip",
+  "source_zip_sha256": "31f926c87e75c1161c714e7ef037353ad93208ea1bfbfc7ff3f939b02ec6c5ef"
+}

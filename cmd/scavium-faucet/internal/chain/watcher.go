@@ -19,6 +19,7 @@ import (
 	"github.com/ethereum/go-ethereum/core/types"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+	"scavium-netgen/cmd/scavium-faucet/internal/funding"
 	"scavium-netgen/cmd/scavium-faucet/internal/observability"
 )
 
@@ -510,8 +511,12 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		// The watcher has independently rechecked the canonical receipt and
+		// confirmation depth. Pass fee evidence to the same SQLite transaction
+		// that finalizes the claim so a crash cannot lose the gas debit.
+		feeCtx6562 := funding.WithReceiptGas(ctx, receipt.EffectiveGasPrice, receipt.GasUsed)
 		if receipt.Status == types.ReceiptStatusFailed {
-			if err := w.failObserved642(ctx, pt.ClaimID, pt.TxHash, "transaction reverted on-chain"); err != nil {
+			if err := w.failObserved642(feeCtx6562, pt.ClaimID, pt.TxHash, "transaction reverted on-chain"); err != nil {
 				if deferred, safetyErr := w.deferBusyTerminal6488_19(ctx, pt.ClaimID, err); safetyErr != nil {
 					return safetyErr
 				} else if deferred {
@@ -529,11 +534,61 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 			}
 			continue
 		}
+		// 6562: wallet-financed ERC20 payouts must prove the contract emitted
+		// an exact Transfer FROM the signed Faucet sender TO the recipient.
+		// Legacy configured tokens retain their existing reconciliation contract.
+		if receipt.Status == types.ReceiptStatusSuccessful {
+			fundedStore, supported := w.client.(interface {
+				FundingClaimReserved6562(context.Context, string) (bool, error)
+			})
+			if supported {
+				funded, fundErr := fundedStore.FundingClaimReserved6562(ctx, pt.ClaimID)
+				if fundErr != nil {
+					return fmt.Errorf("read funded claim identity: %w", fundErr)
+				}
+				if funded {
+					getter, ok := w.client.(interface {
+						GetClaim(context.Context, string) (domain.Claim, error)
+					})
+					reader, okRPC := w.chain.(interface {
+						TransactionByHash(context.Context, common.Hash) (*types.Transaction, bool, error)
+					})
+					if !ok || !okRPC {
+						return fmt.Errorf("funded claim receipt requires claim and signed transaction readers")
+					}
+					claim, getErr := getter.GetClaim(ctx, pt.ClaimID)
+					if getErr != nil {
+						return fmt.Errorf("load funded claim identity: %w", getErr)
+					}
+					if claim.TokenType != domain.TokenTypeERC20 {
+						return fmt.Errorf("funded claim changed token type")
+					}
+					transaction, pending, txErr := reader.TransactionByHash(ctx, pt.TxHash)
+					if txErr != nil || pending || transaction == nil || transaction.Hash() != pt.TxHash {
+						return fmt.Errorf("funded claim transaction unavailable or inconsistent")
+					}
+					cid, cidErr := w.chain.ChainID(ctx)
+					if cidErr != nil || cid == nil || cid.Sign() <= 0 {
+						return fmt.Errorf("funded claim chain ID unavailable")
+					}
+					from, signerErr := types.Sender(types.LatestSignerForChainID(cid), transaction)
+					if signerErr != nil {
+						return fmt.Errorf("funded claim signed sender unavailable")
+					}
+					if !VerifiedERC20Transfer6562(claim, receipt, from) {
+						if err := w.failObserved642(feeCtx6562, pt.ClaimID, pt.TxHash, "missing or inconsistent funded ERC20 Transfer event"); err != nil {
+							return fmt.Errorf("record funded ERC20 transfer failure: %w", err)
+						}
+						continue
+					}
+				}
+			}
+		}
 		if receipt.Status != types.ReceiptStatusSuccessful {
 			return fmt.Errorf("watcher receipt has invalid status %d for claim %q", receipt.Status, pt.ClaimID)
 		}
 
-		if err := w.confirmObserved642(ctx, pt.ClaimID, pt.TxHash, txBlock, receipt.GasUsed); err != nil {
+		if err := w.confirmObserved642(feeCtx6562, pt.ClaimID, pt.TxHash, txBlock, receipt.GasUsed); err != nil {
 			if deferred, safetyErr := w.deferBusyTerminal6488_19(ctx, pt.ClaimID, err); safetyErr != nil {
 				return safetyErr
 			} else if deferred {

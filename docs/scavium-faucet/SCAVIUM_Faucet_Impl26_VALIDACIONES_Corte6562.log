@@ -1,0 +1,36 @@
+SCAVIUM Faucet Impl26 PhaseX / CUT 6562 — DEV verification, 2026-12-09
+Source: operator complete 6561.1 ZIP; no TESTNET mutation.
+Build: GOPROXY=file:///home/oai/go/pkg/mod/cache/download GOSUMDB=off go build ./cmd/scavium-faucet/... PASS.
+Focal package tests for each pass: funding, sqlite, chain, httpapi, plus owner 6561 regression against SQLite+httpapi.
+
+==> focused pass 1
+-- package funding
+ok  	scavium-netgen/cmd/scavium-faucet/internal/funding	0.007s
+-- package store/sqlite
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.206s
+-- package chain
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.006s
+-- package httpapi
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.209s
+-- historic store/sqlite
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.171s
+-- historic httpapi
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.397s
+==> focused pass 2
+-- package funding
+ok  	scavium-netgen/cmd/scavium-faucet/internal/funding	0.005s
+-- package store/sqlite
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.262s
+-- package chain
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.007s
+-- package httpapi
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.264s
+-- historic store/sqlite
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.222s
+-- historic httpapi
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.478s
+FOCUSED GO x2 PASS
+Notes: A concurrent multi-package run stalled once during pass two. The bounded, serialized (-p 1) test invocation was then executed twice and both completed PASS; runner uses serialized packages. No mainnet/testnet calls, transfers, enabled campaigns or balance mutations.
+Integrity: new manifest and historical verifier are appended to this delivery; negative tamper test performed after seal.
+Remaining: deploy after operator DEV acceptance, integrate Flutter panel in independent Wallet repo, onchain 2 SCTEST1 plus gas financing, live payout and isolation acceptance all require future explicit authorizations.
+Historic percent: 82% completed/18% remaining, X.5 not reweighted.

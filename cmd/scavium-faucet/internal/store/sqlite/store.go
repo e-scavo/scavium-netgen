@@ -25,6 +25,7 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+	"scavium-netgen/cmd/scavium-faucet/internal/funding"
 	"scavium-netgen/cmd/scavium-faucet/migrations"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -1682,6 +1683,16 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 		return domain.Claim{}, nil, "invalid_claim_timestamp", nil
 	}
 
+	// 6562: protect campaign token and gas allocation under the existing
+	// BEGIN IMMEDIATE. The challenge is still unconsumed at this point.
+	managedFunding6562, fundingErr6562 := s.reserveOwnerClaim6562(ctx, conn, claim)
+	if fundingErr6562 != nil {
+		if errors.Is(fundingErr6562, funding.ErrInsufficient) {
+			return domain.Claim{}, nil, "campaign_funding_required", nil
+		}
+		return domain.Claim{}, nil, "", fundingErr6562
+	}
+
 	if challengeID != "" {
 		// Iter1815: compare exact RFC3339 instants before consuming. SQLite
 		// julianday() rounds to milliseconds and cannot enforce nanosecond expiry.
@@ -1735,6 +1746,10 @@ func (s *Store) createClaimWithBudgetsAndWallet(ctx context.Context, claim domai
 	)
 	if err != nil {
 		return domain.Claim{}, nil, "", err
+	}
+
+	if err := s.insertOwnerClaimFunding6562(ctx, conn, claim, managedFunding6562); err != nil {
+		return domain.Claim{}, nil, "", fmt.Errorf("reserve owner claim funding: %w", err)
 	}
 
 	// Iter3320: the status set is part of the approval-time accounting policy.
@@ -5592,6 +5607,10 @@ func (s *Store) terminalObserved642(ctx context.Context, claimID string, observe
 	}
 	if n != 1 {
 		return fmt.Errorf("observed terminal transaction update affected %d rows", n)
+	}
+	// Settle actual receipt gas atomically with the terminal transition.
+	if err := s.settleOwnerGas6562(ctx, tx, claimID); err != nil {
+		return fmt.Errorf("settle owner campaign gas: %w", err)
 	}
 	if err := validateTerminalEvidence637(ctx, tx, claimID, terminalNow); err != nil {
 		return err

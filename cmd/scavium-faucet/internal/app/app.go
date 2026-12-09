@@ -24,6 +24,7 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
+	"scavium-netgen/cmd/scavium-faucet/internal/funding"
 	"scavium-netgen/cmd/scavium-faucet/internal/httpapi"
 	"scavium-netgen/cmd/scavium-faucet/internal/observability"
 	"scavium-netgen/cmd/scavium-faucet/internal/ready"
@@ -197,6 +198,19 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 			liveSender.RequireDurableLiveSafety()
 		}
 	}
+	// 6562: only the configured live chain reader may validate funding deposits.
+	// No owner-supplied RPC URL and no signer/private key are exposed to Wallet.
+	var ownerFunding6562 *funding.Processor
+	if !cfg.DryRun && senderBundle.chainClient != nil && senderBundle.signer != nil {
+		verifier, okVerifier := senderBundle.chainClient.(funding.ChainReader)
+		balances, okBalances := senderBundle.chainClient.(funding.BalanceReader)
+		if okVerifier && okBalances {
+			ownerFunding6562 = funding.NewProcessor(store, verifier, balances, senderBundle.signer.Address(), cfg.ChainID, cfg.MinConfirmations, nil)
+		}
+		if liveSender, ok := senderBundle.sender.(*chain.EthSender); ok {
+			liveSender.SetFundingGuard6562(store)
+		}
+	}
 	readService := faucet.NewPersistentReadService(cfg, store, store, store)
 	if cfg.TokenAutoApprove {
 		if reader, ok := senderBundle.chainClient.(chain.AuthorityReader); ok {
@@ -205,6 +219,9 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 	}
 	readService.SetAbuseSignalRecorder(store)
 	readService.SetCampaignStore(store)
+	if ownerFunding6562 != nil {
+		readService.SetOwnerFundingQuote6562(ownerFunding6562.PriceQuote)
+	}
 	readService.SetRiskEngine(abuse.NewProgressiveEnforcer(cfg, store))
 	captchaVerifier, err := newCaptchaVerifier(cfg)
 	if err != nil {
@@ -280,6 +297,7 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 			Logger:                logger,
 			Metrics:               metrics,
 			WalletRuntimeProvider: newWalletRuntimeProvider(cfg, senderBundle, store),
+			CampaignFunding6562:   ownerFunding6562,
 		}),
 		ctx:              ctx,
 		cancel:           cancel,

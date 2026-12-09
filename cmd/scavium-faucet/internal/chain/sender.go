@@ -101,14 +101,22 @@ type SignedBroadcastInFlightGuard interface {
 	EndSignedBroadcast(context.Context, string, common.Hash) error
 }
 
+// FundingSendGuard6562 preserves owner gas deposits from legacy SCV claims,
+// and blocks direct sender bypasses of campaign allocations.
+type FundingSendGuard6562 interface {
+	AuthorizePayoutFunding6562(context.Context, domain.Claim, *big.Int, *big.Int, *big.Int) error
+	FundingContractOutstanding6562(context.Context, common.Address) (*big.Int, error)
+}
+
 // EthSender implements domain.Sender by submitting real transactions to an EVM node.
 type EthSender struct {
-	client    ChainClient
-	signer    Signer
-	chainID   int64
-	nonceMgr  *NonceManager
-	gasPolicy GasPolicy
-	journal   SignedTransactionJournal
+	client           ChainClient
+	signer           Signer
+	chainID          int64
+	nonceMgr         *NonceManager
+	gasPolicy        GasPolicy
+	journal          SignedTransactionJournal
+	fundingGuard6562 FundingSendGuard6562
 	// requireJournal enforces durable pre-broadcast evidence for live payouts.
 	requireJournal bool
 	// sendMu serializes nonce reservation, signing and broadcasting for this sender.
@@ -174,6 +182,19 @@ func (s *EthSender) SetJournal(j SignedTransactionJournal) {
 		return
 	}
 	s.journal = j
+}
+
+// SetFundingGuard6562 freezes alongside journal identity before the first send.
+func (s *EthSender) SetFundingGuard6562(guard FundingSendGuard6562) {
+	if s == nil {
+		return
+	}
+	s.sendMu.Lock()
+	defer s.sendMu.Unlock()
+	if s.configurationFrozen {
+		return
+	}
+	s.fundingGuard6562 = guard
 }
 
 // RequireDurableLiveSafety enables mandatory signed journaling and pending nonce
@@ -378,6 +399,31 @@ func (s *EthSender) Send(ctx context.Context, claim domain.Claim) (domain.Transa
 			"insufficient faucet balance: have %s wei, need %s wei",
 			balance.String(), required.String(),
 		)
+	}
+
+	// 6562: shared-account solvency is checked before reserving a nonce or
+	// signing. A native payout must not spend any owner campaign's gas escrow.
+	if s.fundingGuard6562 != nil {
+		var chainTokenBalance *big.Int
+		if tokenType == domain.TokenTypeERC20 {
+			outstanding, guardErr := s.fundingGuard6562.FundingContractOutstanding6562(ctx, claim.TokenAddress)
+			if guardErr != nil {
+				return domain.Transaction{}, fmt.Errorf("funding contract guard: %w", guardErr)
+			}
+			if outstanding.Sign() > 0 {
+				caller, ok := s.client.(ContractCaller)
+				if !ok {
+					return domain.Transaction{}, fmt.Errorf("funded token requires ERC20 balance reader")
+				}
+				chainTokenBalance, guardErr = ERC20BalanceOf(ctx, caller, claim.TokenAddress, account)
+				if guardErr != nil {
+					return domain.Transaction{}, fmt.Errorf("funded token balance unavailable: %w", guardErr)
+				}
+			}
+		}
+		if err := s.fundingGuard6562.AuthorizePayoutFunding6562(ctx, claim, gasCost, balance, chainTokenBalance); err != nil {
+			return domain.Transaction{}, fmt.Errorf("owner campaign funding guard: %w", err)
+		}
 	}
 
 	nonce, err := s.nonceMgr.Next(ctx)
