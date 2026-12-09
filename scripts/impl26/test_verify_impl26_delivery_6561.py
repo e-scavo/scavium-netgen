@@ -1,5 +1,5 @@
 """Negative fixtures for the 6561 sealed history and delivery validator."""
-import os
+import shutil
 from pathlib import Path
 import tempfile
 import unittest
@@ -22,7 +22,7 @@ class Verify6561Tests(unittest.TestCase):
             src = v.ROOT / name
             dst = root / name
             dst.parent.mkdir(parents=True, exist_ok=True)
-            os.link(src,dst)
+            shutil.copyfile(src,dst)
         return root
 
     def test_current_source_tampered_fails(self):

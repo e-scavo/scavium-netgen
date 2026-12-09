@@ -8,7 +8,7 @@ sealed prior handler and audit prefix; never modify live working files.
 import argparse
 import hashlib
 import json
-import os
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -88,7 +88,7 @@ def check_prior(root):
             else:
                 source = root/name
                 base.require(source.is_file() and not source.is_symlink() and source.resolve().is_relative_to(root))
-                os.link(source, target)  # no writes, tiny historical tree
+                shutil.copyfile(source, target)  # independent across filesystems
         base.require(cut2.verify(shadow)['status']=='PASS')
     return True
 
@@ -96,6 +96,12 @@ def check_prior(root):
 def verify(repo):
     root = Path(repo).resolve()
     base.require(root.is_dir())
+    # A newer sealed maintenance cut may replace this cut's own validator and
+    # audit footer. It must validate that reconciliation instead of comparing
+    # its files against a manifest intentionally frozen at 6561.
+    if (root / 'docs/scavium-faucet/SCAVIUM_Faucet_Impl26_SHA256_Corte6561_1.txt').is_file():
+        from scripts.impl26 import verify_impl26_delivery_6561_1 as repair
+        return repair.verify(root)
     check_prior(root)
     entries = base.parse_manifest(root/MANIFEST)
     base.require(set(entries)=={base.ROOT_PART+x for x in REQUIRED})
