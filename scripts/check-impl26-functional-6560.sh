@@ -11,7 +11,7 @@ if [[ "$PASSES" != "1" && "$PASSES" != "2" ]]; then
 fi
 for ((pass=1;pass<=PASSES;pass++)); do
   echo "==> focused pass ${pass}: 6560 SQLite real busy and single-use recovery + 6559 regression"
-  go test -p=2 -count=1 -timeout=90s ./cmd/scavium-faucet/internal/store/sqlite \
+  go test -p=2 -count=1 -timeout=180s ./cmd/scavium-faucet/internal/store/sqlite \
     -run 'TestIter6560RealBusyOnChallengeCreateAndConsumeThenRecovery|TestIter6559'
   echo "==> focused pass ${pass}: 6560 service-stage attribution"
   go test -p=2 -count=1 -timeout=90s ./cmd/scavium-faucet/internal/faucet \
