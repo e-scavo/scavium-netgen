@@ -20358,3 +20358,12 @@ Este corte solo afecta DEV hasta ejecución controlada en TESTNET; no modifica S
 - **Evidencia preseal real:** 15 pruebas unitarias de manifiesto/negativos PASS y verificador original 6560 15/15 PASS antes de extender audit. La validación 6560.1 preserva el estado sellado de 6560 mediante el prefijo audit y controla todos los manifiestos con valores fijados; se prueba también extracción limpia.
 - **Alcance:** solo manifiestos, verificador de entrega, runner focal de validación documental y tres archivos de continuidad; no cambia el Faucet ejecutable, schema SQLite, Wallet, claims, fondos ni TESTNET. TESTNET permanece con binario 6559 hasta despliegue autorizado de la instrumentación 6560.
 - **Hitos:** 0 cierres generales nuevos. Histórico 82% completado/18% pendiente sin recalcular X.5. Continúa prioridad integración owner-wallet y diagnóstico 503 de infraestructura sin relajación de seguridad.
+
+
+## Impl26 PhaseX - subiteration 6560.2 (2026-12-09) - test-format re-seal, no Go production modifications
+
+Effective source: operator complete 6560.1 ZIP. The operator Go test file was reformatted again by import grouping and whitespace, SHA256 2bd94c4e627e7ef395f78db27b22fdbf9705e29662df771bbddd39ae97c23f5e, while historical manifests pinned 336d4cf2024e9c2dbfba916cd05abfd2c31968763cb4afd5813ecafead9837ff. Both versions contain the same test logic; SHA compares bytes, not semantics. The delivered 6560.1 differential did not include that Go test, so this is a sealing defect in that delivery.
+
+Remediation: include the operator exact byte-version of the Go test in 6560.2; archive exact original 6560.1 manifest and verifier, update current historical verifier and manifest with closed allowlist, and seal the entire correction under a new immutable SHA256 manifest. The original 6560 delivered manifest remains archived intact. The preceding 6560.1 audit of 2747462 bytes (SHA 6f4b0c6c648aa3df04b4418f92ef8d34988943e8d25768964d6ff76b7e77b02a) is unmodified.
+
+No production Go source, SQLite schema, wallet keys, signatures, claims, funds, or TESTNET changed. Deployed TESTNET still 6559, 6560 pending acceptance of diagnostic instrumentation, no claim of curing 503. Functional tests from 6560 already passed, correction tests use focused Python integrity checks. Global 82 percent/18 percent historical; X.5 not recalculated.

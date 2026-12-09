@@ -1,0 +1,5 @@
+# SCAVIUM Faucet - PROMPT MAESTRO Corte 6560.2
+
+Use the complete 6560.1 DEV operator ZIP plus differential 6560.2 as sole source of truth. Keep historical cut numbers and appendix audit immutable; current verified cut is 6560.2 once operator confirms. The 6560.2 work is integrity-only, not production behavior. Verify original 6560 and 6560.1 manifests and the exact allowlisted formatting change using the 6560.2 sealed verifier. Avoid editing Go files after sealing, including gofmt/goimports, until delivery validation is run.
+
+For subsequent work prioritize Wallet Flutter owner campaign GET 503 diagnosis on deployed 6559. Deploy 6560 only with supervised plan, backup, rollback and sanitized read-only inspection. No repeated claims, token approvals, registrations or new contracts. Keep Testnet readiness criteria separate from Mainnet failover, no full suite/race during development. Audit append-only, SHA256, HANDOFF/PROMPT/PROXIMA_TAREA in all deliveries. Historical global 82 percent, remaining 18 percent; X.5 unweighted not recalculated.

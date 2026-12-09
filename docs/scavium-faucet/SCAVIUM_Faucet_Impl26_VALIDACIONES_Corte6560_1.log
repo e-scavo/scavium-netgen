@@ -1,0 +1,19 @@
+SCAVIUM Faucet Impl26 6560.1 — preseal local validation (offline)
+Base: complete DEV operator ZIP 6560; no TESTNET, no Go production modifications.
+Command: python3 -m unittest -q scripts.impl26.test_verify_impl26_delivery_6560_1 scripts.impl26.test_verify_impl26_delivery_6560
+----------------------------------------------------------------------
+Ran 15 tests in 0.020s
+
+OK
+Unit tests exit: 0
+Command: python3 scripts/impl26/verify_impl26_delivery_6560.py --check-cut-6560
+{
+  "cut": 6560,
+  "historical_6559_files_unchanged": true,
+  "historical_audit_prefix": "PASS",
+  "remote_side_effects": false,
+  "status": "PASS",
+  "verified_files": 15
+}
+Previous validator exit: 0
+Final clean-apply and two-pass runner results are verified separately after sealing the 6560.1 manifest.

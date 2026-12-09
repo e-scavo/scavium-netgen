@@ -1,0 +1,7 @@
+SCAVIUM Impl26/6560.2 QA log (local)
+Source: complete operator DEV 6560.1 ZIP; SHA discrepancy identified in one test-only Go file.
+Go production files unchanged; code go test semantics unchanged.
+Runner 6560.2: two passes required, checked after sealing.
+Verifier 6560.2: strict historical 6560 + 6560.1 chain, exact format allowlist.
+Manifest: SHA256 for 13 new/updated artifacts and historical audit.
+No network calls, SQLite production, env, funds, contracts or Testnet writes.

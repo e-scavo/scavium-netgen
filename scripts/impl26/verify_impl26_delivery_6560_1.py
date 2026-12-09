@@ -19,6 +19,10 @@ ORIGINAL_SHA='d942293f0be4175e78b8aa42dc9c2e7749ad7524a869653b9612b5ff1dea8cef'
 REPAIRED_SHA='7d21af034c9580d13058cc655f2cf94997981e753fe8b3c45f187338a18c96a8'
 AUDIT_PREFIX_BYTES=2745276
 AUDIT_PREFIX_SHA='7b2964e5f3d75d23ee9483b2df728ed3f02af6ac10b192d1ddedbc4a8c39af3a'
+AUDIT_6560_1_BYTES=2747462
+AUDIT_6560_1_SHA='6f4b0c6c648aa3df04b4418f92ef8d34988943e8d25768964d6ff76b7e77b02a'
+CANONICAL_GO_TEST='scavium-netgen/cmd/scavium-faucet/internal/faucet/wallet_store_stage_iter6560_test.go'
+CANONICAL_GO_SHA='2bd94c4e627e7ef395f78db27b22fdbf9705e29662df771bbddd39ae97c23f5e'
 # Complete, fixed allowlist; no dynamic/digest auto-acceptance from working files.
 APPROVED_CHANGES={
     'scavium-netgen/cmd/scavium-faucet/internal/faucet/wallet_store_stage_iter6560_test.go': ('bac1e12eda5f45b39c0540195cb78371b7c9da5519e8eea1eecfa8b018a00722', '336d4cf2024e9c2dbfba916cd05abfd2c31968763cb4afd5813ecafead9837ff'),
@@ -55,7 +59,12 @@ def check_6560_chain(root):
     v6560.require(set(expected)=={v6560.ROOT_PART+x for x in v6560.REQUIRED})
     v6560.require(previous.get(v6560.ROOT_PART+AUDIT)==v6560.PREFIX_HASH)
     v6560.check_entries(root,previous,v6560.ROOT_PART+AUDIT)
-    v6560.check_entries(root,expected,v6560.ROOT_PART+AUDIT)
+    # Preserve the historical 6560 digest, and explicitly attest the sole
+    # formatting-only variation found in the complete operator ZIP 6560.1.
+    v6560.require(expected[CANONICAL_GO_TEST]=='336d4cf2024e9c2dbfba916cd05abfd2c31968763cb4afd5813ecafead9837ff')
+    v6560.check_entries(root,{k:d for k,d in expected.items() if k != CANONICAL_GO_TEST},v6560.ROOT_PART+AUDIT)
+    gp=root.joinpath(*Path(CANONICAL_GO_TEST).parts[1:])
+    v6560.require(gp.is_file() and not gp.is_symlink() and v6560.sha(gp)==CANONICAL_GO_SHA)
     # The 6560 manifest sealed the original audit, whose exact byte prefix is
     # now checked independently; never rewrite or suppress historical audit data.
     v6560.require(expected.get(v6560.ROOT_PART+AUDIT)==AUDIT_PREFIX_SHA)
@@ -81,7 +90,10 @@ def verify(repo):
     v6560.require(sha_bytes(prefix)==AUDIT_PREFIX_SHA and b'6560.1' in suffix)
     current=v6560.parse_manifest(root/NEW)
     v6560.require(set(current)==REQUIRED_NEW)
-    v6560.check_entries(root,current)
+    v6560.check_entries(root,current,v6560.ROOT_PART+AUDIT)
+    v6560.require(audit.stat().st_size>=AUDIT_6560_1_BYTES)
+    with audit.open('rb') as f:
+        v6560.require(sha_bytes(f.read(AUDIT_6560_1_BYTES))==AUDIT_6560_1_SHA)
     return {'cut':'6560.1','status':'PASS','verified_files':len(current),
             'reconciled_6560_files':len(APPROVED_CHANGES),
             'original_6560_manifest_archived':True,
