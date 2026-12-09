@@ -1,0 +1,8 @@
+# PROMPT MAESTRO — Impl26 PhaseX — 6560.1
+
+1. La base correcta es el ZIP completo `scavium-netgen-phaseX.impl26.iter6560.implementado.zip` aportado por operador, más el diferencial correctivo 6560.1 tras su aplicación. No volver a 6559 para este correctivo ni avanzar a 6561 sin cerrar la discrepancia SHA de 6560.
+2. DEV 6560: pruebas focales Go/Python PASS x2, pero `verify_impl26_delivery_6560.py` FAIL (tres archivos ajustados antes de reempaquetar). 6560.1 conserva estado real del operador: formato en dos pruebas Go y timeout focal 180s. No hay modificación de código productivo, solo reconciliación verificable de manifiesto, copia sellada original, auditoría append-only y documentación.
+3. Una vez aplicado 6560.1, ejecutar `scripts/check-impl26-functional-6560-1.sh` y `scripts/impl26/verify_impl26_delivery_6560_1.py --check-cut-6560-1`. El runner verifica la cadena histórica 6560 mediante el verificador nuevo compatible con auditoría append-only. No volver a ejecutar el verificador original 6560 contra una auditoría ya extendida. No suite integral/race ni cambios remotos.
+4. TESTNET corre 6559; 6560 instrumenta diagnóstico de fallos SQLite y HTTP, no una cura probada. Despliegue de binario solo con preflight/plan, respaldo consistente SQLite, smoke, SHA y rollback, sin modificar env, nginx, pagos, contratos o campañas.
+5. Prioridad funcional: identificar fase y código SQLite en el siguiente error 503; no exponer firmas, IDs de challenges, URL GET ni credenciales. Mantener sin nuevos intentos de SCTEST1 y coordinación Flutter.
+6. Historial 82%/18%; no aumentar avance ni declarar hitos cerrados por corregir un manifiesto.
