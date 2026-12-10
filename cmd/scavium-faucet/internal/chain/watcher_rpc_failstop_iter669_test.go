@@ -7,10 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 type failingWatcherRPC669 struct {
@@ -92,7 +93,8 @@ func (c *recheckFailure669) TransactionReceipt(ctx context.Context, h common.Has
 	}
 	return c.fakeChainForWatcher.TransactionReceipt(ctx, h)
 }
-func (c *recheckFailure669) HeaderByNumber(ctx context.Context, n *big.Int) (*types.Header, error) {
+func (c *recheckFailure669) HeaderByNumber(ctx context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	c.headerCalls++
 	if c.headerCalls == c.failHeaderOn {
 		return nil, c.rpcErr

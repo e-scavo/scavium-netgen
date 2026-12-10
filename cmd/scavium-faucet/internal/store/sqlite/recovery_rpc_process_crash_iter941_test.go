@@ -2,14 +2,15 @@ package sqlite
 
 import (
 	"context"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/core/types"
 	"math/big"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 // The child terminates inside a real recovery RPC call, without running
@@ -25,7 +26,8 @@ func (r *crashingRecoveryRPC941) TransactionReceipt(ctx context.Context, hash co
 	}
 	return r.reconciliationRPC86.TransactionReceipt(ctx, hash)
 }
-func (r *crashingRecoveryRPC941) HeaderByNumber(ctx context.Context, height *big.Int) (*types.Header, error) {
+func (r *crashingRecoveryRPC941) HeaderByNumber(ctx context.Context, height *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	if r.stage == "header" {
 		os.Exit(73)
 	}

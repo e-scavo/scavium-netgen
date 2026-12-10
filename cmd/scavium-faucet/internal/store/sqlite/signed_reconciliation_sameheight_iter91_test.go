@@ -33,7 +33,8 @@ func (r *sameHeightReorg91) TransactionReceipt(ctx context.Context, hash common.
 	}
 	return &copyReceipt, nil
 }
-func (r *sameHeightReorg91) HeaderByNumber(ctx context.Context, number *big.Int) (*types.Header, error) {
+func (r *sameHeightReorg91) HeaderByNumber(ctx context.Context, number *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	if r.reads >= 2 {
 		return r.newHeader, nil
 	}

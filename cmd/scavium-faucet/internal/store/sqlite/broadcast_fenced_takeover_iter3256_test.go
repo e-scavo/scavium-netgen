@@ -34,7 +34,8 @@ func (r *takeoverReceiptRPC3256) TransactionReceipt(ctx context.Context, hash co
 // Iter3257: losing the lease while fetching the canonical header is just as
 // unsafe as losing it while fetching the receipt. Both RPC boundaries must
 // reject a stale operator without writing an ACK.
-func (r *takeoverReceiptRPC3256) HeaderByNumber(ctx context.Context, number *big.Int) (*types.Header, error) {
+func (r *takeoverReceiptRPC3256) HeaderByNumber(ctx context.Context, number *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	if r.onHeader != nil && !r.headerCalled {
 		r.headerCalled = true
 		if err := r.onHeader(); err != nil {

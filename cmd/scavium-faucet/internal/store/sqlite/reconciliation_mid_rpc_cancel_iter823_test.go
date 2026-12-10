@@ -28,7 +28,8 @@ func (r *canceledCanonicalRPC823) BlockNumber(ctx context.Context) (uint64, erro
 	}
 	return r.reconciliationRPC86.BlockNumber(ctx)
 }
-func (r *canceledCanonicalRPC823) HeaderByNumber(ctx context.Context, n *big.Int) (*types.Header, error) {
+func (r *canceledCanonicalRPC823) HeaderByNumber(ctx context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	if r.stage == "header" && r.calls == 0 {
 		r.calls++
 		r.cancel()

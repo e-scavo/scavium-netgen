@@ -19,7 +19,8 @@ type finalReorg1102 struct {
 	drift bool
 }
 
-func (m *finalReorg1102) HeaderByNumber(_ context.Context, n *big.Int) (*types.Header, error) {
+func (m *finalReorg1102) HeaderByNumber(_ context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(m, &header6565, &err6565)
 	m.reads++
 	h := &types.Header{Number: new(big.Int).Set(n)}
 	if m.drift && m.reads >= 3 {
@@ -34,7 +35,8 @@ type finalRoleReorg1102 struct {
 	drift bool
 }
 
-func (m *finalRoleReorg1102) HeaderByNumber(_ context.Context, n *big.Int) (*types.Header, error) {
+func (m *finalRoleReorg1102) HeaderByNumber(_ context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(m, &header6565, &err6565)
 	m.reads++
 	h := &types.Header{Number: new(big.Int).Set(n)}
 	if m.drift && m.reads >= 3 {

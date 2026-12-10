@@ -11,6 +11,8 @@ import (
 	"reflect"
 	"syscall"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/canonicalrpc"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/rpc"
@@ -35,6 +37,7 @@ type WatcherReadFallback6388 struct {
 
 var _ ChainClient = (*WatcherReadFallback6388)(nil)
 var _ CanonicalHeaderClient = (*WatcherReadFallback6388)(nil)
+var _ CanonicalRPCBlockReader6488_18 = (*WatcherReadFallback6388)(nil)
 
 // NewWatcherReadFallback6388 constructs the watcher-only read adapter. Its
 // primary is the already selected client, which must remain owned by App.
@@ -281,16 +284,7 @@ func (c *WatcherReadFallback6388) CanonicalRPCBlockByNumber6488_18(ctx context.C
 	}
 	published, ok := c.primary.(CanonicalRPCBlockReader6488_18)
 	if !ok {
-		// Compatibility with in-memory test doubles. Production requires the
-		// raw published hash and never uses an inferred header hash.
-		header, err := c.HeaderByNumber(ctx, number)
-		if err != nil {
-			return zero, err
-		}
-		if header == nil || header.Number == nil || header.Number.Cmp(number) != 0 {
-			return zero, errors.New("watcher test header invalid")
-		}
-		return CanonicalRPCBlock6488_18{Hash: header.Hash(), Header: header}, nil
+		return zero, canonicalrpc.ErrUnavailable
 	}
 	block, err := published.CanonicalRPCBlockByNumber6488_18(ctx, number)
 	if err == nil {

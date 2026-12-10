@@ -166,27 +166,27 @@ func (p *Processor) Register(ctx context.Context, owner common.Address, id, chal
 // chain evidence is always checked against the currently active distributor.
 func (p *Processor) RegisterWithPolicy6564(ctx context.Context, owner common.Address, id, challengeID, signature string, txHash common.Hash, asset, revision, expiry string) (Snapshot, error) {
 	if err := p.require(); err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, depositFailure("deposit.input", "invalid_input", err)
 	}
 	if asset != "erc20" && asset != "scv" || txHash == (common.Hash{}) || strings.TrimSpace(challengeID) == "" || strings.TrimSpace(signature) == "" {
-		return Snapshot{}, ErrInvalidDeposit
+		return Snapshot{}, depositFailure("deposit.input", "invalid_input", ErrInvalidDeposit)
 	}
 	campaign, err := p.Repo.FundingCampaign(ctx, owner, id)
 	if err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, depositFailure("campaign.read", "campaign_unavailable", err)
 	}
 	if campaign.TokenType != "erc20" || campaign.TokenSource != "wallet_registration" || !campaign.TokenEnabled {
-		return Snapshot{}, ErrInvalidDeposit
+		return Snapshot{}, depositFailure("campaign.read", "token_not_eligible", ErrInvalidDeposit)
 	}
 	if err := p.ValidateFundingPolicy6564(ctx, campaign, revision, expiry); err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, depositFailure("policy.validate", "policy_unavailable", err)
 	}
 	evidence, err := VerifyDeposit(ctx, p.RPC, txHash, p.ChainID, p.Confirmations, owner, p.Distributor, campaign.TokenContract, id, campaign.TokenID, asset)
 	if err != nil {
 		return Snapshot{}, err
 	}
 	if err := p.Repo.CreditVerifiedFunding(ctx, owner, challengeID, signature, evidence); err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, depositFailure("credit.commit", "credit_failed", err)
 	}
 	// Credit has committed at this point. A subsequent RPC outage must not
 	// turn the response into an ambiguous 503 that prompts a second deposit.

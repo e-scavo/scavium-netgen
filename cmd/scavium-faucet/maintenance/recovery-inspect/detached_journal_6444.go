@@ -5,10 +5,12 @@ import (
 	"errors"
 	"math/big"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // inspectDetachedJournal6444 validates the SINGLE signed journal that survived
@@ -96,7 +98,11 @@ func observeDetachedJournalRPC6444(ctx context.Context, filename string, base Re
 	if err != nil || header == nil || header.Number == nil || header.Number.Cmp(receipt.BlockNumber) != 0 {
 		return result, ErrManualReview6410
 	}
-	result.RPC.Canonical = header.Hash() == receipt.BlockHash
+	canonical, canonicalErr := chain.MatchCanonicalHeader6488_18(ctx, rpc, header, receipt.BlockNumber, receipt.BlockHash)
+	if canonicalErr != nil {
+		return result, ErrManualReview6410
+	}
+	result.RPC.Canonical = canonical
 	if result.RPC.Canonical {
 		result.RPC.Confirmations = head - result.RPC.ReceiptBlock + 1
 		result.RPC.MeetsConfirmations = result.RPC.Confirmations >= min
@@ -121,8 +127,11 @@ func observeDetachedJournalRPC6444(ctx context.Context, filename string, base Re
 			return invalidateDetachedCanonical6455(result), ErrManualReview6410
 		}
 		againHeader, headerErr := rpc.HeaderByNumber(ctx, receipt.BlockNumber)
-		if headerErr != nil || againHeader == nil || againHeader.Number == nil ||
-			againHeader.Number.Cmp(receipt.BlockNumber) != 0 || againHeader.Hash() != receipt.BlockHash || ctx.Err() != nil {
+		if headerErr != nil || ctx.Err() != nil {
+			return invalidateDetachedCanonical6455(result), ErrManualReview6410
+		}
+		againCanonical, canonicalErr := chain.MatchCanonicalHeader6488_18(ctx, rpc, againHeader, receipt.BlockNumber, receipt.BlockHash)
+		if canonicalErr != nil || !againCanonical || ctx.Err() != nil {
 			return invalidateDetachedCanonical6455(result), ErrManualReview6410
 		}
 	}
@@ -150,15 +159,16 @@ func corroborateDetachedJournalRPC6445(ctx context.Context, filename string, bas
 		return result, ErrManualReview6410
 	}
 	checkGenesis := func(r recoveryRPCReader6417) (common.Hash, bool) {
-		chain, err := r.ChainID(ctx)
-		if err != nil || chain == nil || chain.Cmp(big.NewInt(base.JournalChainID)) != 0 {
+		chainID, err := r.ChainID(ctx)
+		if err != nil || chainID == nil || chainID.Cmp(big.NewInt(base.JournalChainID)) != 0 {
 			return common.Hash{}, false
 		}
 		genesis, err := r.HeaderByNumber(ctx, big.NewInt(0))
 		if err != nil || genesis == nil || genesis.Number == nil || genesis.Number.Sign() != 0 {
 			return common.Hash{}, false
 		}
-		return genesis.Hash(), true
+		hash, err := chain.PublishedCanonicalHeaderHash6488_18(ctx, r, genesis)
+		return hash, err == nil
 	}
 	a, okA := checkGenesis(first)
 	b, okB := checkGenesis(second)

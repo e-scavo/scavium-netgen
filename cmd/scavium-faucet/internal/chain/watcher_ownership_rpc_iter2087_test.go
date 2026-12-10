@@ -6,9 +6,10 @@ import (
 	"math/big"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 // Iter2085-2087: revocation during any canonical inspection RPC must
@@ -27,7 +28,8 @@ func (s *stagedOwnershipRPC2087) TransactionReceipt(ctx context.Context, hash co
 	}
 	return r, e
 }
-func (s *stagedOwnershipRPC2087) HeaderByNumber(ctx context.Context, number *big.Int) (*types.Header, error) {
+func (s *stagedOwnershipRPC2087) HeaderByNumber(ctx context.Context, number *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(s, &header6565, &err6565)
 	s.headers++
 	h, e := s.fakeChainForWatcher.HeaderByNumber(ctx, number)
 	if s.onCall != nil {

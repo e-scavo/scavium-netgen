@@ -27,7 +27,8 @@ func (c *lateSignedFence5141) ChainID(ctx context.Context) (*big.Int, error) {
 	}
 	return big.NewInt(31337), nil
 }
-func (c *lateSignedFence5141) HeaderByNumber(ctx context.Context, n *big.Int) (*types.Header, error) {
+func (c *lateSignedFence5141) HeaderByNumber(ctx context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	c.headers++
 	if c.reorgAfterIdentity && c.headers == 4 {
 		return &types.Header{Number: new(big.Int).Set(n), Extra: []byte("late reorg")}, nil

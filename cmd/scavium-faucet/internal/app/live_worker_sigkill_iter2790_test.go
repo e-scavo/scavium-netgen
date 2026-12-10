@@ -13,13 +13,14 @@ import (
 	"testing"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+	"scavium-netgen/cmd/scavium-faucet/internal/config"
+	store "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 	_ "modernc.org/sqlite"
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
-	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	store "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // This subprocess holds the real kernel broadcast lock until SIGKILL. The
@@ -133,7 +134,8 @@ func (r *recoveryRPC2790) TransactionReceipt(_ context.Context, h common.Hash) (
 	}
 	return &types.Receipt{TxHash: r.hash, BlockNumber: big.NewInt(10), BlockHash: r.header.Hash(), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}, nil
 }
-func (r *recoveryRPC2790) HeaderByNumber(_ context.Context, n *big.Int) (*types.Header, error) {
+func (r *recoveryRPC2790) HeaderByNumber(_ context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	return r.header, nil
 }
 func (r *recoveryRPC2790) BlockNumber(context.Context) (uint64, error) {

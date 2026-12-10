@@ -7,10 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 // The RPC may return an apparently successful or not-found response after the
@@ -37,7 +38,8 @@ func (c *cancelWatcherRPC672) TransactionReceipt(ctx context.Context, hash commo
 	}
 	return c.fakeChainForWatcher.TransactionReceipt(ctx, hash)
 }
-func (c *cancelWatcherRPC672) HeaderByNumber(ctx context.Context, n *big.Int) (*types.Header, error) {
+func (c *cancelWatcherRPC672) HeaderByNumber(ctx context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	c.headers++
 	if c.at == "header-1" && c.headers == 1 || c.at == "header-2" && c.headers == 2 {
 		c.cancel()

@@ -23,7 +23,8 @@ func (c *postHeight579) ChainID(ctx context.Context) (*big.Int, error) {
 	}
 	return c.finalHeight573.ChainID(ctx)
 }
-func (c *postHeight579) HeaderByNumber(ctx context.Context, n *big.Int) (*types.Header, error) {
+func (c *postHeight579) HeaderByNumber(ctx context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	if c.reorgAfterHeight && c.reads >= 3 && c.headerReads >= 3 {
 		return &types.Header{Number: new(big.Int).Set(n), Extra: []byte("post-height-reorg")}, nil
 	}

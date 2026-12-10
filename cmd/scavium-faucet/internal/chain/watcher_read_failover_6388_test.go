@@ -27,7 +27,8 @@ type readNode6388 struct {
 }
 
 func (n *readNode6388) ChainID(context.Context) (*big.Int, error) { return big.NewInt(n.id), nil }
-func (n *readNode6388) HeaderByNumber(_ context.Context, b *big.Int) (*types.Header, error) {
+func (n *readNode6388) HeaderByNumber(_ context.Context, b *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(n, &header6565, &err6565)
 	if n.readErr != nil {
 		return nil, n.readErr
 	}

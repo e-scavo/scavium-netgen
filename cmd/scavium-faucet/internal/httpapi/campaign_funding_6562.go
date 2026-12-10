@@ -112,8 +112,10 @@ func handleWalletFundingDispatch6562(read faucet.ReadService, p *funding.Process
 			}
 			return
 		}
+		started6565 := time.Now()
 		snap, err := p.RegisterWithPolicy6564(r.Context(), owner, id, req.WalletChallengeID, req.WalletSignature, common.HexToHash(req.TxHash), req.Asset, req.PolicyRevision, req.PolicyExpiresAt)
 		if err != nil {
+			fundingDepositDiagnostic6565(loggers, r, err, time.Since(started6565))
 			writeFundingError6562(w, r, err)
 			return
 		}

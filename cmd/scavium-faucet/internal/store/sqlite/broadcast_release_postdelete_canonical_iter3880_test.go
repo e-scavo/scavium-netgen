@@ -36,7 +36,8 @@ func (r *postDeleteCanonical3880) TransactionReceipt(ctx context.Context, hash c
 	}
 	return r.chainReader2703.TransactionReceipt(ctx, hash)
 }
-func (r *postDeleteCanonical3880) HeaderByNumber(ctx context.Context, number *big.Int) (*types.Header, error) {
+func (r *postDeleteCanonical3880) HeaderByNumber(ctx context.Context, number *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	r.headerReads++
 	if r.headerReads >= 4 {
 		if r.headerError {

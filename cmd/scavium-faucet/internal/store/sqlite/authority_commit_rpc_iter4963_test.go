@@ -170,7 +170,8 @@ type rpcHeaderDrift4965 struct {
 	regressAfter int
 }
 
-func (r *rpcHeaderDrift4965) HeaderByNumber(_ context.Context, n *big.Int) (*types.Header, error) {
+func (r *rpcHeaderDrift4965) HeaderByNumber(_ context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	r.headers++
 	h := &types.Header{Number: new(big.Int).Set(n)}
 	if r.regressAfter > 0 && r.headers > r.regressAfter {

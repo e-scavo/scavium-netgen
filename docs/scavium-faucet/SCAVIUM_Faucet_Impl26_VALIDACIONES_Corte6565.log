@@ -1,0 +1,226 @@
+SCAVIUM Faucet Impl26 6565 — validaciones reales previas al empaquetado final
+Fecha: 2026-12-10. Base completa aplicada 6564.1.
+Base ZIP SHA256: 65091cb367b50153fd6ac158e4045c7096bf7c44cc4f165c059fc76a71f18b67
+
+ETAPA A — preparación previa a recibir el SDK Go
+- Baseline limpia: verify_impl26_delivery_6564_1.py --check-cut-6564-1: PASS13/13.
+- Python py_compile y bash-n del runner: PASS.
+- run_focus con stub controlado: selección vacía rechazada, Test6565Example aceptado. Es prueba del runner, no de Go.
+- Python histórico6564/6564.1 + nuevo6565: dos pasadas,29 descubiertas cada una,28PASS+1skip por gofmt entonces ausente;2.237s y2.158s.
+- Las16 nuevas pruebas de integridad pasaron ambas veces, incluidas copia cross-filesystem real, os.link prohibido e independencia de inode antes de mutaciones.
+- Sello provisional:129 archivos y replay histórico6564.1/cadena/prefijo PASS.
+- Este skip temporal se conserva como historia; no sustituye a la prueba de formato que ejecuta el runner final con SDK.
+
+ETAPA B — SDK y ejecuciones Go reales
+SDK Go1.23.2 comprobado por SHA oficial; goimports v0.31.0 construido offline.
+63 archivos Go formateados/organizados; gofmt + goimports idempotentes, comprobados por el coordinador.
+Funding ciclo1:7 pruebas superiores+57 subcasos PASS.
+HTTP ciclo1:6 pruebas superiores+7 subcasos PASS.
+Shared: chain/app/SQLite/canonicalrpc PASS. Listas seleccionadas62/8/57/3 nombres incluyen helpers; no se afirman130 ejecuciones.
+Mantenimiento recovery-inspect/recover y guardia focal PASS.
+Guardia completa ciclo1: fallo de metadatosVCS en extracciónZIP; se corrigió buildvcs=false.
+Guardia completa ciclo2: PASS,272 archivos productivos/47 paquetes/44 selectoresTX/1 excepciónQBFT/0 violaciones.
+Build real: go build -buildvcs=false -trimpath -o <salida temporal local> ./cmd/scavium-faucet
+Resultado: PASS, exit0, informado y verificado por el coordinador.
+
+CIERRE DE ENTREGA
+El runner final incluye pruebas explícitas de owner ajeno y excepciónQBFT, valida selecciones no vacías, dos pasadas y build.
+La aplicación del ZIP final sobre base limpia y sus resultados se guardan en un log externo posterior al empaquetado, sin alterar este archivo sellado.
+No suites integrales/race generales, red operativa, despliegues, depósitos, activación ni reclamos.
+
+===== funding-cycle1.log =====
+=== RUN   TestIter6565DepositDiagnosticPreservesCausesAndRejectsUnsafeLabels
+--- PASS: TestIter6565DepositDiagnosticPreservesCausesAndRejectsUnsafeLabels (0.00s)
+=== RUN   TestIter6562VerifiedDepositsRejectForgedChainOrAmount
+--- PASS: TestIter6562VerifiedDepositsRejectForgedChainOrAmount (0.00s)
+=== RUN   TestIter6565FundingPublishedCanonicalERC20AndSCV
+=== RUN   TestIter6565FundingPublishedCanonicalERC20AndSCV/erc20
+=== RUN   TestIter6565FundingPublishedCanonicalERC20AndSCV/scv
+--- PASS: TestIter6565FundingPublishedCanonicalERC20AndSCV (0.00s)
+    --- PASS: TestIter6565FundingPublishedCanonicalERC20AndSCV/erc20 (0.00s)
+    --- PASS: TestIter6565FundingPublishedCanonicalERC20AndSCV/scv (0.00s)
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/wrong-published-hash
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/missing-published-hash
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/generic-hash-is-not-fallback
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/different-published-fields
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/different-published-height
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/receipt-reorg
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/receipt-moved-height
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/stale-receipt-canonical-reorg
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/head-regressed-after-read
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/inclusion-is-not-one-extra-block
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/head-before-receipt
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/wrong-chain
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/wrong-owner
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/erc20/failed-receipt
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/wrong-published-hash
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/missing-published-hash
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/generic-hash-is-not-fallback
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/different-published-fields
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/different-published-height
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/receipt-reorg
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/receipt-moved-height
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/stale-receipt-canonical-reorg
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/head-regressed-after-read
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/inclusion-is-not-one-extra-block
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/head-before-receipt
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/wrong-chain
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/wrong-owner
+=== RUN   TestIter6565FundingCanonicalNegativeAndReorgs/scv/failed-receipt
+--- PASS: TestIter6565FundingCanonicalNegativeAndReorgs (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/wrong-published-hash (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/missing-published-hash (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/generic-hash-is-not-fallback (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/different-published-fields (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/different-published-height (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/receipt-reorg (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/receipt-moved-height (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/stale-receipt-canonical-reorg (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/head-regressed-after-read (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/inclusion-is-not-one-extra-block (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/head-before-receipt (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/wrong-chain (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/wrong-owner (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/erc20/failed-receipt (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/wrong-published-hash (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/missing-published-hash (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/generic-hash-is-not-fallback (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/different-published-fields (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/different-published-height (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/receipt-reorg (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/receipt-moved-height (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/stale-receipt-canonical-reorg (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/head-regressed-after-read (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/inclusion-is-not-one-extra-block (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/head-before-receipt (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/wrong-chain (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/wrong-owner (0.00s)
+    --- PASS: TestIter6565FundingCanonicalNegativeAndReorgs/scv/failed-receipt (0.00s)
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/erc20/chain.id
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/erc20/transaction.read
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/erc20/receipt.read
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/erc20/confirmations.read
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/erc20/header.read
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/erc20/canonical.read
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/erc20/receipt.recheck
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/erc20/header.recheck
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/erc20/canonical.recheck
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/erc20/confirmations.recheck
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/scv/chain.id
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/scv/transaction.read
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/scv/receipt.read
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/scv/confirmations.read
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/scv/header.read
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/scv/canonical.read
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/scv/receipt.recheck
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/scv/header.recheck
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/scv/canonical.recheck
+=== RUN   TestIter6565FundingRPCFailuresAndCancellation/scv/confirmations.recheck
+--- PASS: TestIter6565FundingRPCFailuresAndCancellation (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/erc20/chain.id (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/erc20/transaction.read (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/erc20/receipt.read (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/erc20/confirmations.read (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/erc20/header.read (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/erc20/canonical.read (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/erc20/receipt.recheck (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/erc20/header.recheck (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/erc20/canonical.recheck (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/erc20/confirmations.recheck (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/scv/chain.id (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/scv/transaction.read (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/scv/receipt.read (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/scv/confirmations.read (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/scv/header.read (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/scv/canonical.read (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/scv/receipt.recheck (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/scv/header.recheck (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/scv/canonical.recheck (0.00s)
+    --- PASS: TestIter6565FundingRPCFailuresAndCancellation/scv/confirmations.recheck (0.00s)
+=== RUN   TestIter6565FundingTransferEvidenceStillRequired
+=== RUN   TestIter6565FundingTransferEvidenceStillRequired/wrong-contract
+=== RUN   TestIter6565FundingTransferEvidenceStillRequired/wrong-recipient
+=== RUN   TestIter6565FundingTransferEvidenceStillRequired/wrong-log-amount
+=== RUN   TestIter6565FundingTransferEvidenceStillRequired/missing-transfer
+=== RUN   TestIter6565FundingTransferEvidenceStillRequired/multiple-transfers
+=== RUN   TestIter6565FundingTransferEvidenceStillRequired/removed-transfer
+=== RUN   TestIter6565FundingTransferEvidenceStillRequired/erc20-is-not-scv
+--- PASS: TestIter6565FundingTransferEvidenceStillRequired (0.00s)
+    --- PASS: TestIter6565FundingTransferEvidenceStillRequired/wrong-contract (0.00s)
+    --- PASS: TestIter6565FundingTransferEvidenceStillRequired/wrong-recipient (0.00s)
+    --- PASS: TestIter6565FundingTransferEvidenceStillRequired/wrong-log-amount (0.00s)
+    --- PASS: TestIter6565FundingTransferEvidenceStillRequired/missing-transfer (0.00s)
+    --- PASS: TestIter6565FundingTransferEvidenceStillRequired/multiple-transfers (0.00s)
+    --- PASS: TestIter6565FundingTransferEvidenceStillRequired/removed-transfer (0.00s)
+    --- PASS: TestIter6565FundingTransferEvidenceStillRequired/erc20-is-not-scv (0.00s)
+=== RUN   TestIter6565ObservedSCTEST1EvidenceBoundary
+--- PASS: TestIter6565ObservedSCTEST1EvidenceBoundary (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/funding	0.011s
+
+===== http-cycle1.log =====
+=== RUN   TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction
+=== RUN   TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction/get-busy-snapshot
+=== RUN   TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction/get-locked
+=== RUN   TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction/post-preflight-busy
+=== RUN   TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction/get-invalid-proof
+=== RUN   TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction/post-invalid-proof
+--- PASS: TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction (0.00s)
+    --- PASS: TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction/get-busy-snapshot (0.00s)
+    --- PASS: TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction/get-locked (0.00s)
+    --- PASS: TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction/post-preflight-busy (0.00s)
+    --- PASS: TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction/get-invalid-proof (0.00s)
+    --- PASS: TestIter6563FundingProofInfraDiagnosticsRouteAndRedaction/post-invalid-proof (0.00s)
+=== RUN   TestIter6563FundingProofUnexpectedErrorLoggedWithoutChangingHTTP
+--- PASS: TestIter6563FundingProofUnexpectedErrorLoggedWithoutChangingHTTP (0.00s)
+=== RUN   TestIter6562OwnerSignedFundingHTTPAndNoDisclosure
+--- PASS: TestIter6562OwnerSignedFundingHTTPAndNoDisclosure (0.03s)
+=== RUN   TestIter6564OwnerPolicyProofAndRotation
+--- PASS: TestIter6564OwnerPolicyProofAndRotation (0.03s)
+=== RUN   TestIter6564PublicCampaignCompatibility
+--- PASS: TestIter6564PublicCampaignCompatibility (0.03s)
+=== RUN   TestIter6565SignedFundingCanonicalCreditAndDuplicate
+=== RUN   TestIter6565SignedFundingCanonicalCreditAndDuplicate/erc20
+=== RUN   TestIter6565SignedFundingCanonicalCreditAndDuplicate/scv
+--- PASS: TestIter6565SignedFundingCanonicalCreditAndDuplicate (0.06s)
+    --- PASS: TestIter6565SignedFundingCanonicalCreditAndDuplicate/erc20 (0.03s)
+    --- PASS: TestIter6565SignedFundingCanonicalCreditAndDuplicate/scv (0.03s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.169s
+
+===== shared-cycle1.log =====
+==> ./cmd/scavium-faucet/internal/chain 62 targeted tests
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.018s
+exit_code=0
+==> ./cmd/scavium-faucet/internal/app 8 targeted tests
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	0.199s
+exit_code=0
+==> ./cmd/scavium-faucet/internal/store/sqlite 57 targeted tests
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.127s
+exit_code=0
+==> ./cmd/scavium-faucet/internal/canonicalrpc 3 targeted tests
+ok  	scavium-netgen/cmd/scavium-faucet/internal/canonicalrpc	0.005s
+exit_code=0
+
+===== audit-cycle1.log: focos previos al fallo VCS =====
+ok  	scavium-netgen/scripts/impl26/canonicalguard	0.003s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect	0.580s
+ok  	scavium-netgen/cmd/scavium-faucet/recover	0.983s
+
+El intento posterior de guardia completa falló por VCS; causa/corrección registrada arriba. La salida completa original se conserva en el registro de trabajo.
+
+===== audit-cycle2.log =====
+==> Checking published canonical block identity
+go test -count=1 -timeout 180s ./scripts/impl26/canonicalguard
+ok  	scavium-netgen/scripts/impl26/canonicalguard	0.003s
+go run ./scripts/impl26/canonicalguard --root . --go "go" --timeout 180s
+{
+  "status": "PASS",
+  "production_files": 272,
+  "checked_packages": 47,
+  "transaction_hash_selectors": 44,
+  "reviewed_qbft_hash_exceptions": 1,
+  "violations": []
+}

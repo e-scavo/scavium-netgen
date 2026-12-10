@@ -41,7 +41,8 @@ func (c *recoveryRecheckClient699) TransactionReceipt(ctx context.Context, h com
 	}
 	return c.inspectionClient.TransactionReceipt(ctx, h)
 }
-func (c *recoveryRecheckClient699) HeaderByNumber(_ context.Context, _ *big.Int) (*types.Header, error) {
+func (c *recoveryRecheckClient699) HeaderByNumber(_ context.Context, _ *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	c.headerCalls++
 	if c.headerCalls == 2 {
 		if c.secondHeaderErr != nil {

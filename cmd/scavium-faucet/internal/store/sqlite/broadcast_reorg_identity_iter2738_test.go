@@ -17,7 +17,8 @@ type movingCanonical2739 struct {
 	first, secondHeader *types.Header
 }
 
-func (r *movingCanonical2739) HeaderByNumber(_ context.Context, number *big.Int) (*types.Header, error) {
+func (r *movingCanonical2739) HeaderByNumber(_ context.Context, number *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	if number.Cmp(r.first.Number) == 0 {
 		return r.first, nil
 	}

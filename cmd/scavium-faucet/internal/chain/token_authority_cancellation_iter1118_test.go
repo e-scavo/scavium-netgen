@@ -16,7 +16,8 @@ type cancelFinalRoleHeader1118 struct {
 	reads  int
 }
 
-func (m *cancelFinalRoleHeader1118) HeaderByNumber(ctx context.Context, n *big.Int) (*types.Header, error) {
+func (m *cancelFinalRoleHeader1118) HeaderByNumber(ctx context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(m, &header6565, &err6565)
 	m.reads++
 	if m.reads == 3 {
 		m.cancel()

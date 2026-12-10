@@ -16,7 +16,8 @@ type changingPostHeadHeader1456 struct {
 	failLast        bool
 }
 
-func (c *changingPostHeadHeader1456) HeaderByNumber(_ context.Context, _ *big.Int) (*types.Header, error) {
+func (c *changingPostHeadHeader1456) HeaderByNumber(_ context.Context, _ *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	c.reads++
 	if c.reads == 3 {
 		if c.failLast {

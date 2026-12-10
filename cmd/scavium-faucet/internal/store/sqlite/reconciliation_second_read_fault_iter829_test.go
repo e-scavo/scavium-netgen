@@ -33,7 +33,8 @@ func (r *secondReadFaultRPC829) TransactionReceipt(ctx context.Context, hash com
 	return r.reconciliationRPC86.TransactionReceipt(ctx, hash)
 }
 
-func (r *secondReadFaultRPC829) HeaderByNumber(ctx context.Context, number *big.Int) (*types.Header, error) {
+func (r *secondReadFaultRPC829) HeaderByNumber(ctx context.Context, number *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	if r.observed() {
 		r.injected = true
 		switch r.mode {

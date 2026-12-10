@@ -5,7 +5,9 @@ import (
 	"errors"
 	"math/big"
 
-	"github.com/ethereum/go-ethereum/core/types"
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // corroborateRecoveryRPC6419 inspects the same signed hash against two distinct
@@ -18,16 +20,17 @@ func corroborateRecoveryRPC6419(ctx context.Context, filename string, base Repor
 	if ctx == nil || primary == nil || secondary == nil || min == 0 || base.Status != "verified_pending_barrier" {
 		return report, ErrManualReview6410
 	}
-	matchGenesis := func(r recoveryRPCReader6417) (*types.Header, bool) {
+	matchGenesis := func(r recoveryRPCReader6417) (common.Hash, bool) {
 		id, err := r.ChainID(ctx)
 		if err != nil || id == nil || id.Cmp(big.NewInt(base.JournalChainID)) != 0 {
-			return nil, false
+			return common.Hash{}, false
 		}
 		g, err := r.HeaderByNumber(ctx, big.NewInt(0))
 		if err != nil || g == nil || g.Number == nil || g.Number.Sign() != 0 {
-			return nil, false
+			return common.Hash{}, false
 		}
-		return g, true
+		hash, err := chain.PublishedCanonicalHeaderHash6488_18(ctx, r, g)
+		return hash, err == nil
 	}
 	one, okOne := matchGenesis(primary)
 	two, okTwo := matchGenesis(secondary)
@@ -35,7 +38,7 @@ func corroborateRecoveryRPC6419(ctx context.Context, filename string, base Repor
 		report.RPC.Status = "rpc_unverified"
 		return report, ErrManualReview6410
 	}
-	if one.Hash() != two.Hash() {
+	if one != two {
 		report.RPC.Status = "rpc_disagreement"
 		return report, ErrManualReview6410
 	}

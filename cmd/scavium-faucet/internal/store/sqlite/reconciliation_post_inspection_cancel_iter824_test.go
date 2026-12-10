@@ -19,7 +19,8 @@ type canceledPostInspectionHeader824 struct {
 	headerCalls int
 }
 
-func (r *canceledPostInspectionHeader824) HeaderByNumber(ctx context.Context, n *big.Int) (*types.Header, error) {
+func (r *canceledPostInspectionHeader824) HeaderByNumber(ctx context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	r.headerCalls++
 	if r.headerCalls == 3 {
 		r.cancel()

@@ -156,3 +156,28 @@ git checkout main
 git merge phase-XX.Y-short-name
 git branch -d phase-XX.Y-short-name
 ```
+
+## Published canonical block identity — mandatory from Impl26 6565
+
+- The operational SCAVIUM network uses Besu/QBFT. A generic Ethereum
+  `types.Header.Hash()` or `types.Block.Hash()` is not a canonical block identity.
+- Financial verification, watchers, authority checks, recovery, reconciliation,
+  finality observations and CLI genesis/anchor pins must use the published RPC
+  hash and a header from the same response through `internal/canonicalrpc` or the
+  historical chain API that delegates to it. A missing capability, RPC error or
+  contradictory response must fail closed; never compute a fallback hash.
+- Concrete wrappers must forward the published-block capability explicitly.
+  Narrow interface embeddings can hide methods of the underlying real client.
+- `types.Transaction.Hash()` remains valid for transaction identity. The sole
+  product header-hash exception is the reviewed, filtered QBFT proof algorithm
+  in `scripts/impl26/qbftproof:hashFiltered`, pinned by the architectural guard.
+  Generic Ethereum hash publication in historical mocks belongs in `_test.go`.
+- Run `make check-canonicality GO_TEST_TIMEOUT=180s` for every incremental touching
+  chain identity, funding, recovery, watchers or adapters. It performs type-aware
+  static analysis and focused guard tests; it does not run the integral suite.
+  `make test` and releases also require this guard. Do not silence violations
+  with new broad allowlists, receiver-name matching or a production mock fallback.
+- Format Go and organize imports before sealing an incremental. Validate the
+  exact ZIP applied on a fresh operator base. Historical temporary trees use
+  file copies, never hardlinks. Configure timeouts through environment variables
+  rather than modifying sealed scripts or recomputing accepted hashes at runtime.

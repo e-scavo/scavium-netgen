@@ -66,6 +66,11 @@ def archive(name):
 
 def verify(root):
     root = Path(root).resolve()
+    # A sealed successor verifies current bytes and replays this exact cut
+    # using independent byte copies. Historical shadows omit its manifest.
+    if (root / "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_SHA256_Corte6565.txt").is_file():
+        from scripts.impl26 import verify_impl26_delivery_6565 as next_cut
+        return next_cut.verify(root)
     require(root.is_dir())
     values = core.read_manifest(root, MANIFEST)
     require(set(values) == {core.ROOT_PART + n for n in REQUIRED})

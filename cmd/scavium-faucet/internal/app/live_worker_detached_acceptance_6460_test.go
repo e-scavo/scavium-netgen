@@ -32,7 +32,8 @@ func (r *detachedWorkerRPC6460) ChainID(context.Context) (*big.Int, error) {
 	return big.NewInt(r.chainID), nil
 }
 func (r *detachedWorkerRPC6460) BlockNumber(context.Context) (uint64, error) { return r.head, nil }
-func (r *detachedWorkerRPC6460) HeaderByNumber(context.Context, *big.Int) (*types.Header, error) {
+func (r *detachedWorkerRPC6460) HeaderByNumber(context.Context, *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	return r.header, nil
 }
 func (r *detachedWorkerRPC6460) TransactionReceipt(context.Context, common.Hash) (*types.Receipt, error) {

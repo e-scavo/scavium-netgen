@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 // The client may return an apparently successful RPC call with malformed data.
@@ -28,7 +29,8 @@ func (c *malformedRPC675) TransactionReceipt(ctx context.Context, hash common.Ha
 	}
 	return c.fakeChainForWatcher.TransactionReceipt(ctx, hash)
 }
-func (c *malformedRPC675) HeaderByNumber(ctx context.Context, n *big.Int) (*types.Header, error) {
+func (c *malformedRPC675) HeaderByNumber(ctx context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	c.headerCalls++
 	if c.headerCalls == 1 && c.firstHeader != nil {
 		return c.firstHeader, nil

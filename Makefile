@@ -30,8 +30,9 @@ GOFMT := gofmt
 TARGET_OS ?= linux
 TARGET_ARCH ?= amd64
 TEST_TIMEOUT ?= 300s
+GO_TEST_TIMEOUT ?= 180s
 
-.PHONY: all build clean fmt tidy test release release-linux-amd64 help
+.PHONY: all build clean fmt tidy test check-canonicality release release-linux-amd64 help
 
 all: build
 
@@ -42,6 +43,7 @@ help:
 	@echo "  make fmt                Run gofmt on all Go files"
 	@echo "  make tidy               Run go mod tidy"
 	@echo "  make test               Run go test ./... with TEST_TIMEOUT (default 300s)"
+	@echo "  make check-canonicality Check published block identity architecture (GO_TEST_TIMEOUT=180s)"
 	@echo "  make release            Build release binaries into ./dist/<os>-<arch>"
 	@echo "  make release-linux-amd64"
 	@echo ""
@@ -71,7 +73,12 @@ tidy:
 	@echo "==> Running go mod tidy"
 	$(GO) mod tidy
 
-test:
+check-canonicality:
+	@echo "==> Checking published canonical block identity"
+	$(GO) test -count=1 -timeout $(GO_TEST_TIMEOUT) ./scripts/impl26/canonicalguard
+	$(GO) run ./scripts/impl26/canonicalguard --root . --go "$(GO)" --timeout $(GO_TEST_TIMEOUT)
+
+test: check-canonicality
 	@echo "==> Running tests"
 	$(GO) test ./... -timeout $(TEST_TIMEOUT)
 

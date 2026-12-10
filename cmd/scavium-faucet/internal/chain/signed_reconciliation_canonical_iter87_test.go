@@ -16,7 +16,8 @@ type canonicalInspectionClient87 struct {
 	headerErr error
 }
 
-func (c *canonicalInspectionClient87) HeaderByNumber(_ context.Context, _ *big.Int) (*types.Header, error) {
+func (c *canonicalInspectionClient87) HeaderByNumber(_ context.Context, _ *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	return c.header, c.headerErr
 }
 func TestSignedAttemptRejectsOrphanReceipt87(t *testing.T) {

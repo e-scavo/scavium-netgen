@@ -128,7 +128,8 @@ func (f *fakeChainForWatcher) TransactionReceipt(_ context.Context, txHash commo
 }
 
 // The fake exposes deterministic canonical headers for watcher finality tests.
-func (f *fakeChainForWatcher) HeaderByNumber(_ context.Context, number *big.Int) (*types.Header, error) {
+func (f *fakeChainForWatcher) HeaderByNumber(_ context.Context, number *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(f, &header6565, &err6565)
 	return &types.Header{Number: new(big.Int).Set(number)}, nil
 }
 

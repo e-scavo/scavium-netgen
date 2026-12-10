@@ -18,7 +18,8 @@ type finalEvidence570 struct {
 	switchNetwork bool
 }
 
-func (c *finalEvidence570) HeaderByNumber(ctx context.Context, n *big.Int) (*types.Header, error) {
+func (c *finalEvidence570) HeaderByNumber(ctx context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	c.headerReads++
 	if c.reorgOnFinal && c.headerReads == 3 {
 		return &types.Header{Number: big.NewInt(50), Extra: []byte("reorg")}, nil

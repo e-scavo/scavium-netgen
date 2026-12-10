@@ -84,7 +84,8 @@ type changingCanonical246 struct {
 	change bool
 }
 
-func (c *changingCanonical246) HeaderByNumber(_ context.Context, _ *big.Int) (*types.Header, error) {
+func (c *changingCanonical246) HeaderByNumber(_ context.Context, _ *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	c.reads++
 	if c.change && c.reads > 1 {
 		return &types.Header{Number: big.NewInt(50), Extra: []byte("reorg")}, nil

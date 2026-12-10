@@ -397,7 +397,7 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		}
 		if !canonicalMatch {
 			w.log.Warn("watcher: receipt not verified on canonical chain", "claim_id", pt.ClaimID,
-				"receipt_block_hash", receipt.BlockHash.Hex(), "computed_header_hash", header.Hash().Hex())
+				"receipt_block_hash", receipt.BlockHash.Hex(), "canonical_match", false)
 			continue
 		}
 		// Re-read both receipt and canonical header immediately before persisting a
@@ -475,7 +475,7 @@ func (w *Watcher) watchReceipts(ctx context.Context) error {
 		}
 		if !freshCanonicalMatch {
 			w.log.Warn("watcher: canonical block changed during inspection", "claim_id", pt.ClaimID,
-				"receipt_block_hash", receipt.BlockHash.Hex(), "computed_header_hash", freshHeader.Hash().Hex())
+				"receipt_block_hash", receipt.BlockHash.Hex(), "canonical_match", false)
 			continue
 		}
 		// Revalidate the confirmation depth immediately before a terminal

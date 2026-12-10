@@ -27,7 +27,8 @@ func (r *driftingBroadcast3865) TransactionReceipt(ctx context.Context, hash com
 	}
 	return r.receipt, nil
 }
-func (r *driftingBroadcast3865) HeaderByNumber(ctx context.Context, n *big.Int) (*types.Header, error) {
+func (r *driftingBroadcast3865) HeaderByNumber(ctx context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(r, &header6565, &err6565)
 	if r.driftHeader && r.reads == 2 {
 		return &types.Header{Number: new(big.Int).Set(n), Extra: []byte("reorg")}, nil
 	}

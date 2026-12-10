@@ -20,7 +20,8 @@ type changingReceipt567 struct {
 	cancel    context.CancelFunc
 }
 
-func (c *changingReceipt567) HeaderByNumber(context.Context, *big.Int) (*types.Header, error) {
+func (c *changingReceipt567) HeaderByNumber(context.Context, *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	return c.header, nil
 }
 func (c *changingReceipt567) TransactionReceipt(ctx context.Context, h common.Hash) (*types.Receipt, error) {

@@ -16,13 +16,13 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
-	"github.com/ethereum/go-ethereum/common"
 	"syscall"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 type recoveryOptions5268 struct {
@@ -196,7 +196,11 @@ func runRecovery5268(ctx context.Context, args []string, out io.Writer) error {
 	if headerErr != nil {
 		return fmt.Errorf("recovery genesis RPC: %w", headerErr)
 	}
-	if genesis == nil || genesis.Hash() != common.HexToHash(options.genesisHash) {
+	matched, publishedErr := chain.MatchCanonicalHeader6488_18(runCtx, canonical, genesis, big.NewInt(0), common.HexToHash(options.genesisHash))
+	if publishedErr != nil {
+		return fmt.Errorf("recovery published genesis RPC: %w", publishedErr)
+	}
+	if !matched {
 		return errors.New("recovery genesis hash mismatch")
 	}
 	if err := runCtx.Err(); err != nil {

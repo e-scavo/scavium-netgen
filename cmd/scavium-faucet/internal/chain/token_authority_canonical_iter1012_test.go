@@ -17,7 +17,8 @@ type canonicalDrift1012 struct {
 	malformed bool
 }
 
-func (m *canonicalDrift1012) HeaderByNumber(_ context.Context, n *big.Int) (*types.Header, error) {
+func (m *canonicalDrift1012) HeaderByNumber(_ context.Context, n *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(m, &header6565, &err6565)
 	m.reads++
 	if m.malformed && m.reads == 2 {
 		return &types.Header{Number: big.NewInt(1)}, nil

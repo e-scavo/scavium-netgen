@@ -19,7 +19,8 @@ type persistedDrift735 struct {
 	reuse  bool
 }
 
-func (c *persistedDrift735) HeaderByNumber(context.Context, *big.Int) (*types.Header, error) {
+func (c *persistedDrift735) HeaderByNumber(context.Context, *big.Int) (header6565 *types.Header, err6565 error) {
+	defer rememberCanonicalFixture6565(c, &header6565, &err6565)
 	return c.header, nil
 }
 func (c *persistedDrift735) TransactionReceipt(ctx context.Context, h common.Hash) (*types.Receipt, error) {
