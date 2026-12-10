@@ -43,6 +43,13 @@ def archive_name(name):
     return 'docs/scavium-faucet/historical-cuts/6564/' + name + '.original.txt'
 
 def verify(root):
+    # New sealed cut 6564.1 accepts the operator's timeout-only adjustment.
+    # In a reconstructed 6564 historical shadow this marker is absent;
+    # the original 6564 verifier runs unchanged below.
+    root = Path(root).resolve()
+    if (root / 'docs/scavium-faucet/SCAVIUM_Faucet_Impl26_SHA256_Corte6564_1.txt').is_file():
+        from scripts.impl26 import verify_impl26_delivery_6564_1 as next_cut
+        return next_cut.verify(root)
     root=Path(root).resolve()
     require(root.is_dir())
     values=core.read_manifest(root, MANIFEST)

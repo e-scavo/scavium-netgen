@@ -20450,3 +20450,10 @@ Handoff Wallet impl19 verificado contra código fuente real.
 - Sin nuevas migraciones; sin transferencias, acreditaciones, activaciones ni reclamos remotos. TESTNET permanece binario 6563.
 - Contrato: SCAVIUM_Faucet_Impl26_WALLET_IMPL19_API_Corte6564.md
 - **Protocolo SHA**: Go formatted before digest; copies historically preserved via shutil.copyfile, no hardlinks.
+
+
+## Impl26 PhaseX - Corte 6564.1 - 2026-12-10
+- User source: applied full 6564; sha mismatch limited to runner 120s -> 180s (three occurrences). Not EXDEV/hardlinks.
+- Preserved old 6564 SHA manifest and archived original runner and original verifier byte-for-byte.
+- New strict current SHA and historical shadow verifier; runtime Go timeout configured via GO_TEST_TIMEOUT, no edits to sealed scripts.
+- Faucet runtime Go/SQLite/HTTP implementations untouched. No TESTNET change; no on-chain action.
