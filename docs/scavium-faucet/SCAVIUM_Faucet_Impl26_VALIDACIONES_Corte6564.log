@@ -1,0 +1,37 @@
+SCAVIUM Faucet Impl26 cut 6564: PRE-SEAL FOCAL VALIDATION
+Base: operator full 6563.1 ZIP, no DEV/TESTNET money operations.
+Offline GOPROXY=off, GOSUMDB=off, go1.23.2, preloaded dependency cache.
+Operator environment builds with Go1.24.13; operator must re-run.
+Previous Go build -trimpath ./cmd/scavium-faucet: PASS
+Go fmt -l on changed+new Go files: empty (PASS)
+$ go test -count=1 -timeout=120s -run TestIter6564|TestIter6563FundingProof|TestIter6562OwnerSignedFundingHTTPAndNoDisclosure ./cmd/scavium-faucet/internal/httpapi
+PASS 1/2? True, seconds=1.2
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.304s
+
+
+$ go test -count=1 -timeout=120s -run TestIter6564|TestIter6563FundingProof|TestIter6562OwnerSignedFundingHTTPAndNoDisclosure ./cmd/scavium-faucet/internal/httpapi
+PASS 2/2? True, seconds=1.17
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.331s
+
+
+$ go test -count=1 -timeout=120s -run TestIter6562VerifiedDepositsRejectForgedChainOrAmount ./cmd/scavium-faucet/internal/funding
+PASS 1/2? True, seconds=0.43
+ok  	scavium-netgen/cmd/scavium-faucet/internal/funding	0.005s
+
+
+$ go test -count=1 -timeout=120s -run TestIter6562VerifiedDepositsRejectForgedChainOrAmount ./cmd/scavium-faucet/internal/funding
+PASS 2/2? True, seconds=0.37
+ok  	scavium-netgen/cmd/scavium-faucet/internal/funding	0.004s
+
+
+$ go test -count=1 -timeout=120s -run TestIter6562 ./cmd/scavium-faucet/internal/store/sqlite
+PASS 1/2? True, seconds=14.34
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.118s
+
+
+$ go test -count=1 -timeout=120s -run TestIter6562 ./cmd/scavium-faucet/internal/store/sqlite
+PASS 2/2? True, seconds=2.24
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.108s
+
+
+Notes: Runner itself and strict SHA256/historical test are executed after final manifest seal.

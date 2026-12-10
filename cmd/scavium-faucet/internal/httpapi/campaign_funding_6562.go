@@ -27,6 +27,8 @@ type walletFundingDepositRequest6562 struct {
 	WalletSignature   string `json:"wallet_signature"`
 	TxHash            string `json:"tx_hash"`
 	Asset             string `json:"asset"`
+	PolicyRevision    string `json:"policy_revision,omitempty"`
+	PolicyExpiresAt   string `json:"policy_expires_at,omitempty"`
 }
 
 // handleWalletFundingDispatch6562 is routed only for /funding and
@@ -110,7 +112,7 @@ func handleWalletFundingDispatch6562(read faucet.ReadService, p *funding.Process
 			}
 			return
 		}
-		snap, err := p.Register(r.Context(), owner, id, req.WalletChallengeID, req.WalletSignature, common.HexToHash(req.TxHash), req.Asset)
+		snap, err := p.RegisterWithPolicy6564(r.Context(), owner, id, req.WalletChallengeID, req.WalletSignature, common.HexToHash(req.TxHash), req.Asset, req.PolicyRevision, req.PolicyExpiresAt)
 		if err != nil {
 			writeFundingError6562(w, r, err)
 			return
@@ -121,6 +123,8 @@ func handleWalletFundingDispatch6562(read faucet.ReadService, p *funding.Process
 
 func writeFundingError6562(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
+	case errors.Is(err, funding.ErrPolicyStale):
+		WriteError(w, r, http.StatusConflict, "funding_policy_stale", "funding policy stale; refresh signed funding view", nil)
 	case errors.Is(err, funding.ErrAlreadyCredited):
 		WriteError(w, r, http.StatusConflict, "funding_deposit_already_credited", "funding deposit already credited", nil)
 	case errors.Is(err, funding.ErrNotOwner), errors.Is(err, domain.ErrNotFound):

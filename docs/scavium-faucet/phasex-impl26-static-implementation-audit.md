@@ -20438,3 +20438,15 @@ Permanent delivery discipline: derive an incremental only from the latest operat
 Historical 6563 fixture shadow restores ALL three exact prior bytes (the formatted Go test plus the old verifier and its test); a partial restore is invalid because the 6563 manifest pins each file.
 
 Historical fixture reconstructs also the previous audit exact byte prefix (2763470 bytes) so previous SHA256 remains provably valid.
+
+
+## Impl26 PhaseX — Corte 6564 — 2026-12-10
+
+Base de verdad: ZIP completo operador 6563.1; continuidad con manifest histórico SHA256 inalterado.
+Handoff Wallet impl19 verificado contra código fuente real.
+- Owner policy firma única: snapshot financiero ahora anuncia cadena, contrato, destinatario SCV/ERC20, profundidad de bloque, TTL 2 minutos, revision hash, habilitación del token. Cadena RPC discrepante rechaza; token deshabilitado no acreditable. POST compat acepta revisión opcional y devuelve 409 stale antes de verificar/registrar un hash. Legacy sin revisión sigue verificación actual de receptor activa.
+- Pública compatibility exact pair: /api/v1/campaigns/compatibility; 404 indistinguible para campañas privadas/incompatibles/desconocidas, 200 no-eligible para campañas públicas deshabilitadas o vencidas; sin owner, invitaciones, budget o balance. POST /claim mantiene autoridad.
+- Tests: owner proof/replay/wrong owner, cadena errónea, rotación, stale/HTTP409 sin ledger, disabled token, público compatible/incompatible/privado/unknown/disabled y default token rotation. Regresiones ERC20/SCV 6562 y logger 6563. Build Faucet GOOS native PASS.
+- Sin nuevas migraciones; sin transferencias, acreditaciones, activaciones ni reclamos remotos. TESTNET permanece binario 6563.
+- Contrato: SCAVIUM_Faucet_Impl26_WALLET_IMPL19_API_Corte6564.md
+- **Protocolo SHA**: Go formatted before digest; copies historically preserved via shutil.copyfile, no hardlinks.

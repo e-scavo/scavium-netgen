@@ -16,22 +16,23 @@ var ErrInsufficient = errors.New("campaign funding insufficient")
 // Snapshot contains only owner-scoped values. No shared balances are ever
 // described as owner credit. All amounts are base-10 integer strings (wei).
 type Snapshot struct {
-	CampaignID          string     `json:"campaign_id"`
-	TokenID             string     `json:"token_id"`
-	Enabled             bool       `json:"enabled"`
-	BudgetWei           string     `json:"budget_wei"`
-	PerClaimWei         string     `json:"per_claim_wei"`
-	TokenCreditedWei    string     `json:"token_credited_wei"`
-	TokenSpentWei       string     `json:"token_spent_wei"`
-	TokenPendingWei     string     `json:"token_pending_wei"`
-	TokenAvailableWei   string     `json:"token_available_wei"`
-	GasCreditedWei      string     `json:"gas_credited_wei"`
-	GasSpentWei         string     `json:"gas_spent_wei"`
-	GasPendingWei       string     `json:"gas_pending_wei"`
-	GasAvailableWei     string     `json:"gas_available_wei"`
-	ClaimCountConfirmed int64      `json:"claims_confirmed"`
-	ClaimCountPending   int64      `json:"claims_pending"`
-	LatestDepositAt     *time.Time `json:"latest_deposit_at,omitempty"`
+	DepositPolicy       *DepositPolicy6564 `json:"deposit_policy,omitempty"`
+	CampaignID          string             `json:"campaign_id"`
+	TokenID             string             `json:"token_id"`
+	Enabled             bool               `json:"enabled"`
+	BudgetWei           string             `json:"budget_wei"`
+	PerClaimWei         string             `json:"per_claim_wei"`
+	TokenCreditedWei    string             `json:"token_credited_wei"`
+	TokenSpentWei       string             `json:"token_spent_wei"`
+	TokenPendingWei     string             `json:"token_pending_wei"`
+	TokenAvailableWei   string             `json:"token_available_wei"`
+	GasCreditedWei      string             `json:"gas_credited_wei"`
+	GasSpentWei         string             `json:"gas_spent_wei"`
+	GasPendingWei       string             `json:"gas_pending_wei"`
+	GasAvailableWei     string             `json:"gas_available_wei"`
+	ClaimCountConfirmed int64              `json:"claims_confirmed"`
+	ClaimCountPending   int64              `json:"claims_pending"`
+	LatestDepositAt     *time.Time         `json:"latest_deposit_at,omitempty"`
 	// Live solvency is checked separately. Credited funds do not imply that
 	// their shared on-chain account still holds those funds.
 	Solvent                     bool   `json:"solvent"`
@@ -54,6 +55,7 @@ type Repository interface {
 }
 
 type CampaignIdentity struct {
+	TokenEnabled  bool
 	CampaignID    string
 	TokenID       string
 	Owner         common.Address

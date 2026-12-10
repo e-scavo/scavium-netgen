@@ -72,8 +72,8 @@ func (s *Store) FundingCampaign(ctx context.Context, owner common.Address, id st
 	}
 	var c funding.CampaignIdentity
 	var ownerAddr, contract, kind, source, per, budget string
-	var enabled int
-	err := s.db.QueryRowContext(ctx, `SELECT c.id,c.token_id,c.owner_address,t.token_address,t.token_type,t.source,t.amount_wei,c.budget_wei,c.enabled FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=?`, id).Scan(&c.CampaignID, &c.TokenID, &ownerAddr, &contract, &kind, &source, &per, &budget, &enabled)
+	var enabled, tokenEnabled int
+	err := s.db.QueryRowContext(ctx, `SELECT c.id,c.token_id,c.owner_address,t.token_address,t.token_type,t.source,t.amount_wei,c.budget_wei,c.enabled,t.enabled FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=?`, id).Scan(&c.CampaignID, &c.TokenID, &ownerAddr, &contract, &kind, &source, &per, &budget, &enabled, &tokenEnabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, domain.ErrNotFound
 	}
@@ -91,6 +91,7 @@ func (s *Store) FundingCampaign(ctx context.Context, owner common.Address, id st
 	c.TokenType = kind
 	c.TokenSource = source
 	c.Enabled = enabled == 1
+	c.TokenEnabled = tokenEnabled == 1
 	c.PerClaimWei, err = positiveDecimal6562(per)
 	if err != nil || c.PerClaimWei.Sign() <= 0 {
 		return c, fmt.Errorf("invalid funded token per-claim amount: %w", err)

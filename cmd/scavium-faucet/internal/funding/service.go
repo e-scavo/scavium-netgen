@@ -74,6 +74,10 @@ func (p *Processor) Read(ctx context.Context, owner common.Address, id string) (
 	if identity.TokenType != "erc20" || identity.TokenSource != "wallet_registration" {
 		return Snapshot{}, ErrInvalidDeposit
 	}
+	policy, err := p.policyFor6564(ctx, identity)
+	if err != nil {
+		return Snapshot{}, err
+	}
 	snap, err := p.Repo.FundingSnapshot(ctx, owner, id)
 	if err != nil {
 		return snap, err
@@ -101,6 +105,7 @@ func (p *Processor) Read(ctx context.Context, owner common.Address, id string) (
 	if err != nil {
 		return snap, err
 	}
+	snap.DepositPolicy = policy
 	snap.DistributorTokenBalanceWei = token.String()
 	snap.DistributorNativeBalanceWei = native.String()
 	snap.NextClaimGasCeilingWei = quote.String()
@@ -153,6 +158,13 @@ func positiveInteger(text string) (*big.Int, error) {
 }
 
 func (p *Processor) Register(ctx context.Context, owner common.Address, id, challengeID, signature string, txHash common.Hash, asset string) (Snapshot, error) {
+	return p.RegisterWithPolicy6564(ctx, owner, id, challengeID, signature, txHash, asset, "", "")
+}
+
+// RegisterWithPolicy6564 optionally rejects stale, rotated transfer instructions.
+// A missing revision is accepted for legacy Wallet compatibility, while actual
+// chain evidence is always checked against the currently active distributor.
+func (p *Processor) RegisterWithPolicy6564(ctx context.Context, owner common.Address, id, challengeID, signature string, txHash common.Hash, asset, revision, expiry string) (Snapshot, error) {
 	if err := p.require(); err != nil {
 		return Snapshot{}, err
 	}
@@ -163,8 +175,11 @@ func (p *Processor) Register(ctx context.Context, owner common.Address, id, chal
 	if err != nil {
 		return Snapshot{}, err
 	}
-	if campaign.TokenType != "erc20" || campaign.TokenSource != "wallet_registration" {
+	if campaign.TokenType != "erc20" || campaign.TokenSource != "wallet_registration" || !campaign.TokenEnabled {
 		return Snapshot{}, ErrInvalidDeposit
+	}
+	if err := p.ValidateFundingPolicy6564(ctx, campaign, revision, expiry); err != nil {
+		return Snapshot{}, err
 	}
 	evidence, err := VerifyDeposit(ctx, p.RPC, txHash, p.ChainID, p.Confirmations, owner, p.Distributor, campaign.TokenContract, id, campaign.TokenID, asset)
 	if err != nil {

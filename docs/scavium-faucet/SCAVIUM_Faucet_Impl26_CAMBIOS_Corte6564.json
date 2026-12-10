@@ -1,0 +1,44 @@
+{
+  "base": "6563.1",
+  "base_audit_bytes": 2766205,
+  "base_audit_sha256": "bd31d521681f6b4ac21f78240dd79de2343497a1c63b6be6f5fe3f8c621cd48f",
+  "base_manifest_sha256": "ccf46b665d9f3a76d24b899db89eb5b2a745ba74cf16a49ea74ddd6f6b7b0d33",
+  "changed": {
+    "cmd/scavium-faucet/internal/funding/models.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6564/cmd/scavium-faucet/internal/funding/models.go.original.txt",
+      "current": "342ccc783a03d2c069031cf616ddf3c7529e5302504e5504c4ddab8b67600a98",
+      "previous": "7619f33f192791f2f809279a20fe5315fc5229f9b2063910d04f8fdf9e920a07"
+    },
+    "cmd/scavium-faucet/internal/funding/service.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6564/cmd/scavium-faucet/internal/funding/service.go.original.txt",
+      "current": "a0bcae8f9aac3f54a34f9218010bbe96437d5e9f343a197ba1d40bd8d4428f5a",
+      "previous": "b679991f062f53b7e627cba63964ed1f27c7b7de05605fd4aecc47da095f897c"
+    },
+    "cmd/scavium-faucet/internal/httpapi/campaign_funding_6562.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6564/cmd/scavium-faucet/internal/httpapi/campaign_funding_6562.go.original.txt",
+      "current": "acf9f09f375eb99d9d6a16dbef28e35234a4bb55d6b60d1868488765f59d5548",
+      "previous": "f3276a78017a8f759524dc54717a4071344198b124a9723a554b105a55726781"
+    },
+    "cmd/scavium-faucet/internal/httpapi/handler.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6564/cmd/scavium-faucet/internal/httpapi/handler.go.original.txt",
+      "current": "969d833ca0f80964b57e7348e8981e3edf41a81eba2b6d1385c6436001bc5c71",
+      "previous": "3565ca7df127202256bee39d4801dabbc80c8dc721efad932632fd60bd126177"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/campaign_funding_6562.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6564/cmd/scavium-faucet/internal/store/sqlite/campaign_funding_6562.go.original.txt",
+      "current": "24b3861e8b9c4c50d091896e6da4a5a6bc7bca204be3ac6be1988d60dd71557d",
+      "previous": "df619d48ac990c9953fddf670aceac4a10ad8df288dfdce974f4b738ac3d4c8c"
+    }
+  },
+  "cut": "6564",
+  "new_sources": [
+    "cmd/scavium-faucet/internal/faucet/campaign_compatibility_iter6564.go",
+    "cmd/scavium-faucet/internal/funding/deposit_policy_iter6564.go",
+    "cmd/scavium-faucet/internal/httpapi/campaign_compatibility_iter6564.go",
+    "cmd/scavium-faucet/internal/httpapi/campaign_guidance_iter6564_test.go"
+  ],
+  "policy": "All Go code formatted before SHA seal. Never recompute hashes after user formatting.",
+  "remote_side_effects": false,
+  "sqlite_migrations": [],
+  "wallet_source_modified": false
+}
