@@ -24,7 +24,7 @@
 
 | Feature | Descripción |
 |---|---|
-| **Captcha obligatorio** | Turnstile, hCaptcha o reCAPTCHA. |
+| **Captcha público y Web** | Turnstile, hCaptcha o reCAPTCHA. Impl26 6567 conserva este flujo y añade una modalidad API explícita con Wallet Proof, habilitada por el operador; no es atestación de aplicación. Ver `scavium-faucet/SCAVIUM_Faucet_Impl26_WALLET_CLAIM_ADMISSION_Corte6567.md`. |
 | **Rate limit por IP** | Primera barrera contra bots. |
 | **Rate limit por address** | Evita drenar usando la misma wallet. |
 | **Rate limit por fingerprint** | Reduce abuso por rotación de IP. |

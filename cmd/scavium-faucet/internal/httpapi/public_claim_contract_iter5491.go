@@ -12,7 +12,9 @@ func publicClaimReason5491(reason string) string {
 		"IP rate limit exceeded", "address rate limit exceeded", "fingerprint rate limit exceeded",
 		"blocked by abuse policy", "claim rejected by risk engine",
 		"faucet mode is paused", "faucet mode is disabled", "faucet mode is maintenance",
-		"captcha failed", "daily budget exceeded":
+		"captcha failed", "daily budget exceeded",
+		"invalid_claim_admission_mode", "wallet_proof_admission_disabled",
+		"wallet_proof_admission_unavailable", "captcha_required_for_browser", "invalid_claim_admission_policy":
 		return reason
 	default:
 		return ""

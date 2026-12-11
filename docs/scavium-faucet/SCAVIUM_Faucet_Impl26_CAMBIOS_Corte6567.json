@@ -1,0 +1,64 @@
+{
+  "base": "6566",
+  "base_audit_bytes": 2775378,
+  "base_audit_sha256": "b9ebd9e8bcff429511759345dfa199f4baa8bfb1c1fc81e6b78498e1420c3977",
+  "base_manifest_sha256": "4689f18b10c11b71a4438c519246cedfd3d1fd9ad8d44da1c12b2da61b002dea",
+  "changed": {
+    "cmd/scavium-faucet/internal/config/config.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6567/cmd/scavium-faucet/internal/config/config.go.original.txt",
+      "current": "02baf0a590d70616e0d97bd406832ecc708c27cd5148679bc430f6bfee784074",
+      "previous": "44e9b85fc93542ace0ce16ba49152baf91ea6f61bf0467da6ac9551d949dd766"
+    },
+    "cmd/scavium-faucet/internal/faucet/persistent_service.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6567/cmd/scavium-faucet/internal/faucet/persistent_service.go.original.txt",
+      "current": "e366fd9390860dae62de513b8bcf8fad2c0c81f0cc09686d0d455601dd7417cd",
+      "previous": "585f6d1a40954f040834e9b1599b68219d17b0056945f129631cc1ab0d7e5790"
+    },
+    "cmd/scavium-faucet/internal/faucet/service.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6567/cmd/scavium-faucet/internal/faucet/service.go.original.txt",
+      "current": "155a75f5bdaa999fc589751f2e6b4633800f1549ec6a91837b25107b6556a2f3",
+      "previous": "780efa13f021c7d301366f926a01b4b05b336335385619e3d3436ce7241bed25"
+    },
+    "cmd/scavium-faucet/internal/httpapi/handler.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6567/cmd/scavium-faucet/internal/httpapi/handler.go.original.txt",
+      "current": "88f2e50be0a451c3c3a064b130d1640d49a4fe825416e0579d79e62732f2e437",
+      "previous": "969d833ca0f80964b57e7348e8981e3edf41a81eba2b6d1385c6436001bc5c71"
+    },
+    "cmd/scavium-faucet/internal/httpapi/public_claim_contract_iter5491.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6567/cmd/scavium-faucet/internal/httpapi/public_claim_contract_iter5491.go.original.txt",
+      "current": "a41255952c3a49f77cdcc879f6105feae51aee5418f67e6e701745603fe5d963",
+      "previous": "a2eb5aca23a7befb1b7ae131f9497769d41a3da4c14999f2fcfce0a2f2718a05"
+    },
+    "docs/scavium-faucet/deployment/scavium-faucet.env.example": {
+      "archive": "docs/scavium-faucet/historical-cuts/6567/docs/scavium-faucet/deployment/scavium-faucet.env.example.original.txt",
+      "current": "4ccd57fe50afb5486faf323f750bebf78769de93e13c6c42b4e464a64a1c8d90",
+      "previous": "821c135941fd60ee6203361a850dc2314f05f633068a9ed65d61218f0df070fc"
+    },
+    "docs/scavium_faucet_public_features.md": {
+      "archive": "docs/scavium-faucet/historical-cuts/6567/docs/scavium_faucet_public_features.md.original.txt",
+      "current": "9fc67b15f86a230f76312e751b3ff6018eb1ce97d8831c73e4a6f216799f1c74",
+      "previous": "81e3e173570015ea3e13ff51921f130d19143015a131561ac2d19caec0d81e00"
+    }
+  },
+  "cut": "6567",
+  "new_files": [
+    "cmd/scavium-faucet/internal/config/claim_admission_iter6567.go",
+    "cmd/scavium-faucet/internal/config/claim_admission_iter6567_test.go",
+    "cmd/scavium-faucet/internal/faucet/claim_admission_iter6567.go",
+    "cmd/scavium-faucet/internal/faucet/claim_admission_iter6567_test.go",
+    "cmd/scavium-faucet/internal/httpapi/claim_admission_iter6567_test.go",
+    "cmd/scavium-faucet/internal/httpapi/claim_admission_transport_iter6567.go",
+    "cmd/scavium-faucet/internal/httpapi/wallet_challenge_limit_iter6567.go",
+    "cmd/scavium-faucet/internal/httpapi/wallet_challenge_limit_iter6567_test.go",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_AUDITORIA_ADMISION_Corte6567.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_CAMBIOS_Corte6567.json",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ENTREGA_Corte6567.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6567.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6567.log",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_WALLET_CLAIM_ADMISSION_Corte6567.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_X5_Corte6567.md",
+    "scripts/check-impl26-functional-6567.sh",
+    "scripts/impl26/test_verify_impl26_delivery_6567.py",
+    "scripts/impl26/verify_impl26_delivery_6567.py"
+  ]
+}

@@ -62,6 +62,7 @@ type claimRequest struct {
 	WalletChallengeID string `json:"wallet_challenge_id,omitempty"`
 	WalletSignature   string `json:"wallet_signature,omitempty"`
 	CaptchaToken      string `json:"captcha_token"`
+	AdmissionMode     string `json:"admission_mode,omitempty"`
 	Fingerprint       string `json:"fingerprint"`
 	Honeypot          string `json:"website,omitempty"`
 }
@@ -173,6 +174,8 @@ func NewHandler(deps Dependencies) http.Handler {
 		}
 	}
 
+	// Both aliases share one bounded issuance budget.
+	challengeHandler6567 := limitWalletChallenges6567(handleWalletChallenge(deps.ReadService, deps.WalletAllowedOrigins, deps.Logger), newWalletChallengeLimiter6567(), deps.TrustedProxy)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", handleHealth(deps.Metrics))
 	mux.HandleFunc("/ready", handleReady(deps.ReadinessChecks))
@@ -180,7 +183,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/config", handleFaucetConfig(deps.ReadService))
 	mux.HandleFunc("/api/v1/tokens", handleFaucetTokens(deps.ReadService))
 	mux.HandleFunc("/api/v1/campaigns/compatibility", handlePublicCampaignCompatibility6564(deps.ReadService))
-	mux.HandleFunc("/api/v1/wallet/challenge", handleWalletChallenge(deps.ReadService, deps.WalletAllowedOrigins, deps.Logger))
+	mux.HandleFunc("/api/v1/wallet/challenge", challengeHandler6567)
 	mux.HandleFunc("/api/v1/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins))
 	mux.HandleFunc("/api/v1/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
 	mux.HandleFunc("/api/v1/wallet/campaigns/", routeWalletFunding6562(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/wallet/campaigns/", deps.CampaignFunding6562, deps.Logger))
@@ -191,7 +194,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/faucet/config", handleFaucetConfig(deps.ReadService))
 	mux.HandleFunc("/api/v1/faucet/tokens", handleFaucetTokens(deps.ReadService))
 	mux.HandleFunc("/api/v1/faucet/campaigns/compatibility", handlePublicCampaignCompatibility6564(deps.ReadService))
-	mux.HandleFunc("/api/v1/faucet/wallet/challenge", handleWalletChallenge(deps.ReadService, deps.WalletAllowedOrigins, deps.Logger))
+	mux.HandleFunc("/api/v1/faucet/wallet/challenge", challengeHandler6567)
 	mux.HandleFunc("/api/v1/faucet/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins))
 	mux.HandleFunc("/api/v1/faucet/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
 	mux.HandleFunc("/api/v1/faucet/wallet/campaigns/", routeWalletFunding6562(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/campaigns/", deps.CampaignFunding6562, deps.Logger))
@@ -578,6 +581,10 @@ func handleCreateClaim(readService faucet.ReadService, trustedProxy string, wall
 			return
 		}
 
+		if !faucet.ValidClaimAdmissionMode6567(body.AdmissionMode) {
+			WriteError(w, r, http.StatusBadRequest, "invalid_claim_admission_mode", "invalid claim admission mode", nil)
+			return
+		}
 		if walletProofRequested(body) && !allowWalletOrigin(w, r, walletAllowedOrigins) {
 			return
 		}
@@ -622,6 +629,8 @@ func handleCreateClaim(readService faucet.ReadService, trustedProxy string, wall
 			RemoteIP:          iputil.RealIP(r, trustedProxy),
 			UserAgent:         r.UserAgent(),
 			CaptchaToken:      strings.TrimSpace(body.CaptchaToken),
+			AdmissionMode:     body.AdmissionMode,
+			BrowserRequest:    browserClaimRequest6567(r),
 			Fingerprint:       strings.TrimSpace(body.Fingerprint),
 			Honeypot:          strings.TrimSpace(body.Honeypot),
 			CampaignID:        strings.TrimSpace(body.CampaignID),
@@ -770,6 +779,7 @@ func claimLogFields(r *http.Request, request faucet.ClaimRequest) map[string]any
 		"has_idempotency_key":   request.IdempotencyKey != "",
 		"has_fingerprint":       request.Fingerprint != "",
 		"captcha_token_present": request.CaptchaToken != "",
+		"admission_mode":        claimAdmissionLogMode6567(request.AdmissionMode),
 	}
 }
 

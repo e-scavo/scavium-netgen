@@ -1,0 +1,77 @@
+SCAVIUM Faucet Impl26 6567 — local focal validation before SHA seal
+Date: 2026-12-11; baseline full 6566 SHA270cba01c40a83d2f2aaf54a4f74ea670580500da91d027d779320509767068d
+SDK Go1.23.2 linux/amd64 SHA542d3c1705f1c6a1c5a80d5dc62e2e45171af291e755d591c5e6531ef63b454e
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local. Synthetic signatures, isolated SQLite; no live RPC or sender.
+Initial audits: atomic read-only proof check available; missing dedicated challenge issuance limit.
+Focal pre-seal runner: same 70 top-level tests per pass as delivered runner, 2 passes. Final ZIP validation adds SHA/history/tamper/full cross-device tests and runs exactly packaged bytes. No integral suite.
+
+COMMAND: FOCUSED_PASSES=2 bash 6567-preseal.sh
+==> pass 1: config/default policy (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/config	0.003s
+==> pass 1: service capability and prior CAPTCHA (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.186s
+==> pass 1: signed admission, non-owner ERC20, quotas and atomic recovery (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.446s
+==> pass 1: challenge abuse limits and alias compatibility (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.121s
+==> pass 1: legacy CAPTCHA, Web, proxy and idempotent retry (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.337s
+==> pass 1: financial contracts 6564/6565/6566 (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.360s
+==> pass 1: SQLite atomic proof and expiry (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.242s
+==> pass 1: canonical financial regressions (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/funding	0.008s
+==> pass 1: canonical RPC (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/canonicalrpc	0.003s
+==> pass 1: canonical architecture guard (timeout=180s)
+ok  	scavium-netgen/scripts/impl26/canonicalguard	0.003s
+{
+  "status": "PASS",
+  "production_files": 280,
+  "checked_packages": 47,
+  "transaction_hash_selectors": 44,
+  "reviewed_qbft_hash_exceptions": 1,
+  "violations": []
+}
+==> pass 2: config/default policy (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/config	0.003s
+==> pass 2: service capability and prior CAPTCHA (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.255s
+==> pass 2: signed admission, non-owner ERC20, quotas and atomic recovery (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.443s
+==> pass 2: challenge abuse limits and alias compatibility (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.103s
+==> pass 2: legacy CAPTCHA, Web, proxy and idempotent retry (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.310s
+==> pass 2: financial contracts 6564/6565/6566 (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.368s
+==> pass 2: SQLite atomic proof and expiry (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.219s
+==> pass 2: canonical financial regressions (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/funding	0.008s
+==> pass 2: canonical RPC (timeout=180s)
+ok  	scavium-netgen/cmd/scavium-faucet/internal/canonicalrpc	0.003s
+==> pass 2: canonical architecture guard (timeout=180s)
+ok  	scavium-netgen/scripts/impl26/canonicalguard	0.002s
+{
+  "status": "PASS",
+  "production_files": 280,
+  "checked_packages": 47,
+  "transaction_hash_selectors": 44,
+  "reviewed_qbft_hash_exceptions": 1,
+  "violations": []
+}
+==> final: compile Faucet without deployment
+PASS: Impl26 cut 6567 x2; signed admission, CAPTCHA default, atomic proof; no remote side effects
+
+RACE: the first command selected TestIter6567AdmissionConcurrentProofIsSingleUse (the extra pattern ChallengeLimitConcurrentIPAndGlobal had no test, so challenge concurrency is executed explicitly next).
+COMMAND: go test -race -count=1 -timeout=180s -run ^TestIter6567AdmissionConcurrentProofIsSingleUse$|^TestIter6567ChallengeLimitConcurrentIPAndGlobal$ ./cmd/scavium-faucet/internal/httpapi
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	2.044s
+
+COMMAND: go test -race -count=1 -timeout=180s -run ^TestIter6567ChallengeLimitConcurrent$ ./cmd/scavium-faucet/internal/httpapi
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	1.013s
+
+Final gofmt + goimports PASS on 13 intervened/new Go files.
+No Solidity/Flutter/dependency/financial contract modifications.
+Final exact ZIP/hash/history evidence is in external clean-validation log to avoid a self-hashing log cycle.

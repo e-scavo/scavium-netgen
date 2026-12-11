@@ -175,6 +175,8 @@ type Config struct {
 	// Never log this value.
 	CaptchaSecret    string
 	CaptchaVerifyURL string
+	// ClaimAdmissionPolicy preserves CAPTCHA by default; opt-in is server-side.
+	ClaimAdmissionPolicy string
 
 	// FaucetMode is the operational mode of the faucet ("active", "paused", or
 	// "maintenance").  Defaults to "active".
@@ -456,6 +458,7 @@ func FromEnv(lookup func(string) string) (Config, error) {
 		cfg.MinConfirmations = v
 	}
 
+	cfg.ClaimAdmissionPolicy = strings.TrimSpace(envOrDefault(lookup, EnvClaimAdmissionPolicy6567, cfg.ClaimAdmissionPolicy))
 	cfg.CaptchaProvider = strings.ToLower(envOrDefault(lookup, EnvCaptchaProvider, cfg.CaptchaProvider))
 	cfg.CaptchaSiteKey = strings.TrimSpace(lookup(EnvCaptchaSiteKey))
 	cfg.CaptchaSecret = strings.TrimSpace(lookup(EnvCaptchaSecret))
@@ -510,6 +513,7 @@ func Defaults() Config {
 		WatcherEnabled:                       false,
 		WatcherPollSeconds:                   15,
 		MinConfirmations:                     1,
+		ClaimAdmissionPolicy:                 ClaimAdmissionCaptcha6567,
 		CaptchaProvider:                      "disabled",
 		CaptchaVerifyURL:                     "",
 		FaucetMode:                           "active",
@@ -665,6 +669,9 @@ func (c Config) Validate() error {
 		if strings.TrimSpace(origin) == "*" {
 			errs = append(errs, errors.New("wallet allowed origins must not contain wildcard"))
 		}
+	}
+	if !ValidClaimAdmissionPolicy6567(c.ClaimAdmissionPolicy) {
+		errs = append(errs, errors.New("unsupported claim admission policy"))
 	}
 	provider := strings.TrimSpace(strings.ToLower(c.CaptchaProvider))
 	switch provider {

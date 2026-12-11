@@ -407,6 +407,7 @@ func (s *PersistentReadService) Config(ctx context.Context) (ConfigResponse, err
 		RateLimitAddrPerDay: s.runtimeRateLimitAddrPerDay(policy),
 		CaptchaProvider:     s.cfg.CaptchaProvider,
 		CaptchaSiteKey:      s.cfg.CaptchaSiteKey,
+		ClaimAdmission:      claimAdmissionConfig6567(s.cfg, s.signedClaimCapability6567()),
 	}, nil
 }
 
@@ -919,6 +920,9 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 			}
 		}
 	}
+	if err := validateClaimAdmission6567(s.cfg, request, s.signedClaimCapability6567()); err != nil {
+		return ClaimResponse{}, err
+	}
 	modeStatus := configuredStatus(s.faucetMode())
 	if modeStatus != domain.FaucetStatusActive {
 		return ClaimResponse{}, claimError(ErrFaucetUnavailable, fmt.Sprintf("faucet mode is %s", modeStatus))
@@ -969,8 +973,12 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 	}
 
 	stageStarted6488 = time.Now()
-	captchaErr6488 := s.verifyCaptcha(ctx, request)
-	observeClaimStage6488(ctx, "captcha_verify", stageStarted6488, captchaErr6488)
+	captchaErr6488 := s.verifyClaimAdmission6567(ctx, request)
+	admissionStage6567 := "captcha_verify"
+	if request.AdmissionMode == ClaimAdmissionWalletProof6567 {
+		admissionStage6567 = "signed_admission"
+	}
+	observeClaimStage6488(ctx, admissionStage6567, stageStarted6488, captchaErr6488)
 	if err := captchaErr6488; err != nil {
 		return ClaimResponse{}, err
 	}

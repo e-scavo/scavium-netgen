@@ -20486,3 +20486,24 @@ Handoff Wallet impl19 verificado contra código fuente real.
 **Pruebas focales:** dos pasadas Go con SQLite real y HTTP firmados (ERC-20, SCV, no acreditado, credited, conflicto de owner/campaña/token/asset/chain, doble hash, bad schema, fail-closed de IO, challenge reuse, post-commit snapshot unavailable), canonicalidad 6565, guardia tipo y compilación Faucet. Verificadores de integridad, preimagen del router, prefijo histórico intacto, reconstrucción 6565, tests Python de alteración y EXDEV con copias no vinculadas. Resultados concretos: `SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6566.log` y log de validación limpia de entrega.
 
 **Estado:** implementar/validar DEV 6566 no autoriza despliegue TESTNET ni acreditación del hash original. TESTNET sigue 6565 hasta orden separada. El estado X.5 sigue la referencia histórica 82/18 sin recálculo arbitrario. El primer resultado operacional esperado es GET firmado del hash original como `not_credited` si la observación SQLite de 0 créditos sigue vigente. Ninguna transferencia repetida.
+
+
+## Implementación 26 / PhaseX — Corte 6567 — Admisión API firmada con CAPTCHA predeterminado
+
+Fecha: 2026-12-11. Base completa aplicada 6566, SHA256 270cba01c40a83d2f2aaf54a4f74ea670580500da91d027d779320509767068d.
+
+Estado comunicado por operador: Wallet Phase10 impl21.3.1 y Faucet 6566 completaron financiación ERC-20/SCV, conciliación y activación de sctest1-pilot-1; primer reclamo bloqueado por CAPTCHA. No se repiten ni se ejecutan esas operaciones en este corte.
+
+Auditoría: CAPTCHA precedía a la proof en PersistentReadService; verifyClaimWalletProof permite comprobar firma sin consumir. Se reutiliza como prevalidación para el modo explícito wallet_proof, sólo bajo SCAVIUM_FAUCET_CLAIM_ADMISSION_POLICY=captcha_or_wallet_proof; default captcha conserva comportamiento anterior. Se mantiene la comprobación tardía y el escritor atómico SQLite que consume challenge con claim y reservas. Se preservan token/campaña, IP/address/fingerprint, cooldown, riesgo/honeypot, presupuestos, gas y unicidad. No se modifican contratos financieros 6564/6565/6566, frontend, sender, migraciones o dependencias.
+
+Config pública aditiva claim_admission versión 6567, capacidad efectiva; memoria no anuncia un camino sin pipeline productivo. Wallet Desktop/Android puede usar modo firmado tras habilitación; Wallet Web conserva CAPTCHA. Origin/Sec-Fetch son veto adicional y nunca identidad positiva. No se declara atestación de app/plataforma ni exclusión universal de proxies.
+
+Hallazgo: endpoint de challenges no tenía cuota propia Go. Nueva guardia compartida entre aliases: 60/IP/min, 600 globales/min por instancia, 4096 entradas máximo, concurrente, fail closed, Retry-After 429. TrustedProxy y canonicalización IP existentes. No quota de address no autenticada, ni purga SQLite. Límites por proceso/restart explícitos.
+
+Ciclos reales: auditoría inicial; implementación y tests negativos; revisión independiente; ampliación a gas/campaña, privacidad e idempotencia postcommit; dos pasadas de 70 funciones focales por pasada, guardia Besu/QBFT de 280 fuentes / 47 paquetes / 0 violaciones y compilación Faucet PASS. Pruebas race focales separadas sobre concurrencia de admisión/emisión. SQLITE_BUSY de enqueue postcommit anterior se conserva y se prueba recuperación de exactamente un claim con la misma clave; no se maquilla como éxito ni se modifica cola.
+
+Entrega: 33 archivos cubiertos por manifiesto y manifiesto propio, 7 preimágenes byte-exact, auditoría anterior preservada (2775378 bytes, SHA b9ebd9e8bcff429511759345dfa199f4baa8bfb1c1fc81e6b78498e1420c3977), reproducción histórica 6566/cadena. Verificador nuevo con 13 pruebas de integridad, copias completas entre filesystems y sin hardlinks. Formato/imports antes de sellado, validación final de ZIP aplicado limpio; logs efectivos incluidos/adjuntos.
+
+X.5: referencia global 82%/18% sin nuevo denominador; no aumentar porcentaje arbitrario. Primer reclamo ERC20 real pendiente de integración Wallet, validación DEV, despliegue/config bajo autorización y aceptación operativa posterior. No ejecución financiera/remota ni Mainnet.
+
+Detalle: SCAVIUM_Faucet_Impl26_WALLET_CLAIM_ADMISSION_Corte6567.md, SCAVIUM_Faucet_Impl26_AUDITORIA_ADMISION_Corte6567.md y SCAVIUM_Faucet_Impl26_X5_Corte6567.md.

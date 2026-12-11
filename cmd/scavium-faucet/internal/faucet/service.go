@@ -30,19 +30,20 @@ type StatusResponse struct {
 
 // ConfigResponse is returned by public faucet config endpoints.
 type ConfigResponse struct {
-	NetworkName         string          `json:"network_name"`
-	ChainID             int64           `json:"chain_id"`
-	Symbol              string          `json:"symbol"`
-	AmountWei           string          `json:"amount_wei"`
-	Tokens              []TokenResponse `json:"tokens,omitempty"`
-	CooldownSeconds     int             `json:"cooldown_seconds"`
-	ExplorerTxURL       string          `json:"explorer_tx_url"`
-	WalletPublicRPCURL  string          `json:"wallet_public_rpc_url,omitempty"`
-	DryRun              bool            `json:"dry_run"`
-	RateLimitIPPerHour  int             `json:"rate_limit_ip_per_hour"`
-	RateLimitAddrPerDay int             `json:"rate_limit_addr_per_day"`
-	CaptchaProvider     string          `json:"captcha_provider"`
-	CaptchaSiteKey      string          `json:"captcha_site_key,omitempty"`
+	NetworkName         string                   `json:"network_name"`
+	ChainID             int64                    `json:"chain_id"`
+	Symbol              string                   `json:"symbol"`
+	AmountWei           string                   `json:"amount_wei"`
+	Tokens              []TokenResponse          `json:"tokens,omitempty"`
+	CooldownSeconds     int                      `json:"cooldown_seconds"`
+	ExplorerTxURL       string                   `json:"explorer_tx_url"`
+	WalletPublicRPCURL  string                   `json:"wallet_public_rpc_url,omitempty"`
+	DryRun              bool                     `json:"dry_run"`
+	RateLimitIPPerHour  int                      `json:"rate_limit_ip_per_hour"`
+	RateLimitAddrPerDay int                      `json:"rate_limit_addr_per_day"`
+	CaptchaProvider     string                   `json:"captcha_provider"`
+	CaptchaSiteKey      string                   `json:"captcha_site_key,omitempty"`
+	ClaimAdmission      ClaimAdmissionConfig6567 `json:"claim_admission"`
 }
 
 // AddressStatusResponse describes whether an address can request funds now.
@@ -109,6 +110,9 @@ type ClaimRequest struct {
 	InvitationCode    string
 	WalletChallengeID string
 	WalletSignature   string
+	AdmissionMode     string
+	// BrowserRequest is a transport veto, never an identity or grant.
+	BrowserRequest bool
 }
 
 // TokenResponse is returned by public config and claim endpoints for token-aware clients.
@@ -256,6 +260,7 @@ func (s *InMemoryReadService) Config(ctx context.Context) (ConfigResponse, error
 		RateLimitAddrPerDay: s.cfg.RateLimitAddrPerDay,
 		CaptchaProvider:     s.cfg.CaptchaProvider,
 		CaptchaSiteKey:      s.cfg.CaptchaSiteKey,
+		ClaimAdmission:      claimAdmissionConfig6567(s.cfg, false),
 	}, nil
 }
 
@@ -516,6 +521,11 @@ func (s *InMemoryReadService) CreateClaim(ctx context.Context, request ClaimRequ
 			}
 			return response, nil
 		}
+	}
+	// The development memory adapter has no CAPTCHA/risk pipeline. It cannot
+	// opt into the production signed admission capability.
+	if err := validateClaimAdmission6567(s.cfg, request, false); err != nil {
+		return ClaimResponse{}, err
 	}
 	// Constructors accepting Config directly may bypass config.Validate.
 	// Keep idempotent recovery above, but never approve NEW claims with
