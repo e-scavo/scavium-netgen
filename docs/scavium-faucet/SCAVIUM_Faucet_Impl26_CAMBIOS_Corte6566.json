@@ -1,0 +1,32 @@
+{
+  "base": "6565",
+  "base_audit_bytes": 2773001,
+  "base_audit_sha256": "f4112a3aed3b09b8a79a913ca9a7c5e226357ef1dba7fb5dae8f202dd1d631e1",
+  "base_manifest_sha256": "087b10db5f4cefacc525e3f1cd61d8d33495cac8114221ddc006a5bc7a4765ec",
+  "changed": {
+    "cmd/scavium-faucet/internal/httpapi/campaign_funding_6562.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6566/cmd/scavium-faucet/internal/httpapi/campaign_funding_6562.go.original.txt",
+      "current": "764d539342d09a910d4fc3caadae3424dc9e065dadad0ea8b384b29cc9bd92e5",
+      "previous": "d273164de920abb2e69b2f1a9071aa6a0b5be0016842927f02adc3170fdff465"
+    }
+  },
+  "cut": "6566",
+  "new_files": [
+    "cmd/scavium-faucet/internal/funding/reconciliation_iter6566.go",
+    "cmd/scavium-faucet/internal/httpapi/funding_reconciliation_diagnostic_iter6566.go",
+    "cmd/scavium-faucet/internal/httpapi/funding_reconciliation_iter6566.go",
+    "cmd/scavium-faucet/internal/httpapi/funding_reconciliation_iter6566_test.go",
+    "cmd/scavium-faucet/internal/store/sqlite/funding_reconciliation_iter6566.go",
+    "cmd/scavium-faucet/internal/store/sqlite/funding_reconciliation_iter6566_test.go",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_AUDITORIA_RECONCILIACION_Corte6566.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_CAMBIOS_Corte6566.json",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ENTREGA_Corte6566.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6566.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6566.log",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_WALLET_RECONCILIATION_Corte6566.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_X5_Corte6566.md",
+    "scripts/check-impl26-functional-6566.sh",
+    "scripts/impl26/test_verify_impl26_delivery_6566.py",
+    "scripts/impl26/verify_impl26_delivery_6566.py"
+  ]
+}

@@ -148,6 +148,10 @@ func routeWalletFunding6562(read faucet.ReadService, svc admin.AdminService, tru
 		tail := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, prefix), "/")
 		parts := strings.Split(tail, "/")
 		if len(parts) >= 2 && parts[0] != "" && parts[1] == "funding" {
+			if len(parts) == 4 && parts[2] == "deposits" {
+				handleWalletFundingReconciliation6566(read, p, origins, parts[0], parts[3], loggers...)(w, r)
+				return
+			}
 			if len(parts) == 2 || len(parts) == 3 && parts[2] == "deposits" {
 				handleWalletFundingDispatch6562(read, p, origins, parts[0], loggers...)(w, r)
 				return

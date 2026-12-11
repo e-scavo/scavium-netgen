@@ -1,0 +1,43 @@
+SCAVIUM Faucet Impl26 6566 | PRE-SEAL focused DEV test log
+Offline: GOPROXY=off; GOSUMDB=off; no real transfers, deposits or deployment
+go version go1.23.2 linux/amd64
+==> pass 1 HTTP signed reconciliation + 6562/6564/6565
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	3.030s
+==> pass 1 SQLite reconciliation, global uniqueness and 6562 ledger
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.417s
+==> pass 1 canonical ERC20 SCV funding 6565 / 6562
+ok  	scavium-netgen/cmd/scavium-faucet/internal/funding	0.017s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/canonicalrpc	0.006s
+==> pass 1 architecture guard 6565
+ok  	scavium-netgen/scripts/impl26/canonicalguard	0.024s
+{
+  "status": "PASS",
+  "production_files": 276,
+  "checked_packages": 47,
+  "transaction_hash_selectors": 44,
+  "reviewed_qbft_hash_exceptions": 1,
+  "violations": []
+}
+==> pass 2 HTTP signed reconciliation + 6562/6564/6565
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	2.974s
+==> pass 2 SQLite reconciliation, global uniqueness and 6562 ledger
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.300s
+==> pass 2 canonical ERC20 SCV funding 6565 / 6562
+ok  	scavium-netgen/cmd/scavium-faucet/internal/funding	0.015s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/canonicalrpc	0.007s
+==> pass 2 architecture guard 6565
+ok  	scavium-netgen/scripts/impl26/canonicalguard	0.008s
+{
+  "status": "PASS",
+  "production_files": 276,
+  "checked_packages": 47,
+  "transaction_hash_selectors": 44,
+  "reviewed_qbft_hash_exceptions": 1,
+  "violations": []
+}
+==> final: build binary locally, without deploying
+==> final: executable build rerun separately with -p 1 (previous inline -trimpath build exceeded container execution window)
+$ go build -p 1 -buildvcs=false -o /mnt/data/impl26-6566-bincheck/scavium-faucet ./cmd/scavium-faucet
+BUILD_RC:0
+/mnt/data/impl26-6566-bincheck/scavium-faucet: ELF 64-bit LSB executable, x86-64, GNU/Linux, with debug_info, not stripped
+PASS: two focused Go passes + architecture guard + standalone Faucet binary build; manifest/historical delivery verification follows post-seal.
