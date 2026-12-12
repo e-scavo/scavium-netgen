@@ -41,8 +41,8 @@ func (s *Store) ReconcileFundingDeposit6566(ctx context.Context, owner common.Ad
 	if err := globalFundingKeyIntact6566(ctx, tx); err != nil {
 		return result, err
 	}
-	var ownerRaw, tokenID, source, kind string
-	err = tx.QueryRowContext(ctx, `SELECT c.owner_address,c.token_id,t.source,t.token_type FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=?`, campaignID).Scan(&ownerRaw, &tokenID, &source, &kind)
+	var ownerRaw, tokenOwner, tokenID, source, kind string
+	err = tx.QueryRowContext(ctx, `SELECT c.owner_address,t.owner_address,c.token_id,t.source,t.token_type FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=?`, campaignID).Scan(&ownerRaw, &tokenOwner, &tokenID, &source, &kind)
 	if errors.Is(err, sql.ErrNoRows) {
 		return result, domain.ErrNotFound
 	}
@@ -52,7 +52,7 @@ func (s *Store) ReconcileFundingDeposit6566(ctx context.Context, owner common.Ad
 	if !common.IsHexAddress(ownerRaw) || common.HexToAddress(ownerRaw) == (common.Address{}) {
 		return result, funding.ErrDepositLedgerInconsistent6566
 	}
-	if common.HexToAddress(ownerRaw) != owner {
+	if common.HexToAddress(ownerRaw) != owner || source == "wallet_registration" && (!common.IsHexAddress(tokenOwner) || common.HexToAddress(tokenOwner) != owner) {
 		return result, funding.ErrNotOwner
 	}
 	// The API is owner-scoped for wallet-registered ERC20 campaign funding.

@@ -221,6 +221,9 @@ func (s *Store) Migrate(ctx context.Context) error {
 	}
 	// Iter6154: earlier versioned-payout, receipt and audit fences must
 	// also match their historical DDL, not just migration marker names.
+	if err := s.verifyOwnerCatalogGuards6569(ctx); err != nil {
+		return err
+	}
 	if err := s.verifyLegacySecurityGuards6154(ctx); err != nil {
 		return err
 	}
@@ -8466,6 +8469,16 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 	_, err = tx.ExecContext(ctx, `INSERT INTO faucet_tokens (id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'wallet_registration', '', ?, ?)`, reg.TokenID, reg.Symbol, reg.Name, string(reg.Type), tokenAddressHex(reg.Address), reg.Decimals, bigString(reg.AmountWei), bigString(reg.DailyBudgetWei), reg.OwnerAddress.Hex(), formatTime(reg.UpdatedAt), formatTime(reg.UpdatedAt))
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
+	}
+	// 6569: verified Wallet registration publishes a provisional listing
+	// without enabling distribution. Both rows and proof commit together.
+	if challengeNow != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO wallet_token_publication_6569
+			(token_id,owner_address,token_address,listed,curation_status,updated_at)
+			VALUES (?,?,?,1,'provisional',?)`, reg.TokenID, reg.OwnerAddress.Hex(),
+			reg.Address.Hex(), formatTime(reg.UpdatedAt)); err != nil {
+			return domain.FaucetTokenRegistration{}, err
+		}
 	}
 	// Preserve the canonical block identity in the durable audit record. A block
 	// number alone cannot distinguish competing forks at the same height.

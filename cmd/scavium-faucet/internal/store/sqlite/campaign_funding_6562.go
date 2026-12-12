@@ -70,17 +70,22 @@ func (s *Store) FundingCampaign(ctx context.Context, owner common.Address, id st
 	if s == nil || s.db == nil || ctx == nil || owner == (common.Address{}) || id == "" || id != strings.TrimSpace(id) {
 		return funding.CampaignIdentity{}, funding.ErrNotOwner
 	}
+	return fundingCampaignIdentity6569(ctx, s.db, owner, id)
+}
+func fundingCampaignIdentity6569(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, owner common.Address, id string) (funding.CampaignIdentity, error) {
 	var c funding.CampaignIdentity
-	var ownerAddr, contract, kind, source, per, budget string
+	var ownerAddr, tokenOwner, contract, kind, source, per, budget string
 	var enabled, tokenEnabled int
-	err := s.db.QueryRowContext(ctx, `SELECT c.id,c.token_id,c.owner_address,t.token_address,t.token_type,t.source,t.amount_wei,c.budget_wei,c.enabled,t.enabled FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=?`, id).Scan(&c.CampaignID, &c.TokenID, &ownerAddr, &contract, &kind, &source, &per, &budget, &enabled, &tokenEnabled)
+	err := q.QueryRowContext(ctx, `SELECT c.id,c.token_id,c.owner_address,t.owner_address,t.token_address,t.token_type,t.source,t.amount_wei,c.budget_wei,c.enabled,t.enabled FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=?`, id).Scan(&c.CampaignID, &c.TokenID, &ownerAddr, &tokenOwner, &contract, &kind, &source, &per, &budget, &enabled, &tokenEnabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, domain.ErrNotFound
 	}
 	if err != nil {
 		return c, err
 	}
-	if !common.IsHexAddress(ownerAddr) || common.HexToAddress(ownerAddr) != owner {
+	if !common.IsHexAddress(ownerAddr) || common.HexToAddress(ownerAddr) != owner || source == "wallet_registration" && (!common.IsHexAddress(tokenOwner) || common.HexToAddress(tokenOwner) != owner) {
 		return funding.CampaignIdentity{}, funding.ErrNotOwner
 	}
 	if !common.IsHexAddress(contract) {
@@ -108,17 +113,20 @@ func (s *Store) FundingCampaign(ctx context.Context, owner common.Address, id st
 }
 
 func (s *Store) FundingSnapshot(ctx context.Context, owner common.Address, id string) (funding.Snapshot, error) {
-	ident, err := s.FundingCampaign(ctx, owner, id)
+	if s == nil || s.db == nil || ctx == nil || owner == (common.Address{}) || id == "" || id != strings.TrimSpace(id) {
+		return funding.Snapshot{}, funding.ErrNotOwner
+	}
+	// Authorization and balances must belong to the same snapshot.
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return funding.Snapshot{}, err
+	}
+	defer tx.Rollback()
+	ident, err := fundingCampaignIdentity6569(ctx, tx, owner, id)
 	if err != nil {
 		return funding.Snapshot{}, err
 	}
 	snap := funding.Snapshot{CampaignID: id, TokenID: ident.TokenID, Enabled: ident.Enabled, BudgetWei: ident.BudgetWei.String(), PerClaimWei: ident.PerClaimWei.String(), Status: "unfunded", AffordableClaims: "0", Solvent: false}
-	// One SQLite read snapshot for credits, pending claims and confirmed gas.
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		return snap, err
-	}
-	defer tx.Rollback()
 	credits, err := fundAssetSum6562(ctx, tx, id, "erc20")
 	if err != nil {
 		return snap, err
@@ -220,15 +228,15 @@ func (s *Store) CreditVerifiedFunding(ctx context.Context, owner common.Address,
 			return err
 		}
 		defer ownerCampaignRollback5801(tx, own)
-		var persistedOwner, token, source, kind string
-		err = tx.QueryRowContext(inner, `SELECT c.owner_address,c.token_id,t.source,t.token_type FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=?`, e.CampaignID).Scan(&persistedOwner, &token, &source, &kind)
+		var persistedOwner, tokenOwner, token, source, kind string
+		err = tx.QueryRowContext(inner, `SELECT c.owner_address,t.owner_address,c.token_id,t.source,t.token_type FROM campaigns c JOIN faucet_tokens t ON t.id=c.token_id WHERE c.id=?`, e.CampaignID).Scan(&persistedOwner, &tokenOwner, &token, &source, &kind)
 		if errors.Is(err, sql.ErrNoRows) {
 			return domain.ErrNotFound
 		}
 		if err != nil {
 			return err
 		}
-		if !common.IsHexAddress(persistedOwner) || common.HexToAddress(persistedOwner) != owner {
+		if !common.IsHexAddress(persistedOwner) || common.HexToAddress(persistedOwner) != owner || source == "wallet_registration" && (!common.IsHexAddress(tokenOwner) || common.HexToAddress(tokenOwner) != owner) {
 			return funding.ErrNotOwner
 		}
 		if token != e.TokenID || source != "wallet_registration" || kind != "erc20" {

@@ -15,7 +15,7 @@ func adminKnownResource5305(path string) bool {
 		"/api/v1/admin/canonical-alerts/summary", "/api/v1/admin/canonical-audit/health",
 		"/api/v1/admin/runtime", "/api/v1/admin/wallet", "/api/v1/admin/tokens",
 		"/api/v1/admin/token-registrations", "/api/v1/admin/registrations", "/api/v1/admin/queue",
-		"/api/v1/admin/verified-revocation",
+		"/api/v1/admin/verified-revocation", "/api/v1/admin/publication",
 		"/api/v1/admin/metrics", "/api/v1/admin/metrics/prometheus",
 		"/api/v1/admin/claims", "/api/v1/admin/faucet/mode",
 		"/api/v1/admin/policy", "/api/v1/admin/blocklist",

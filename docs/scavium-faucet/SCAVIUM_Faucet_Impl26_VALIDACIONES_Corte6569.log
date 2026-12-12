@@ -1,0 +1,667 @@
+=== Primer ciclo SQLite ===
+=== RUN   TestIter6569PublicationIndependentFromDistribution
+--- PASS: TestIter6569PublicationIndependentFromDistribution (0.08s)
+=== RUN   TestIter6569OwnerResourcesAtomicAndPrivate
+--- PASS: TestIter6569OwnerResourcesAtomicAndPrivate (0.03s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.115s
+
+=== Ciclo intermedio (fixture HTTP incompleto detectado) ===
+=== RUN   TestIter6568AckERC20EconomicPayoutAndReadback
+--- PASS: TestIter6568AckERC20EconomicPayoutAndReadback (0.09s)
+=== RUN   TestIter6562OwnerFundingAtomicDepositAndIsolation
+--- PASS: TestIter6562OwnerFundingAtomicDepositAndIsolation (0.04s)
+=== RUN   TestIter6569PublicationIndependentFromDistribution
+--- PASS: TestIter6569PublicationIndependentFromDistribution (0.05s)
+=== RUN   TestIter6569OwnerResourcesAtomicAndPrivate
+--- PASS: TestIter6569OwnerResourcesAtomicAndPrivate (0.07s)
+=== RUN   TestVerifiedRegistrationChallengeRollbackAndReplayIter47
+--- PASS: TestVerifiedRegistrationChallengeRollbackAndReplayIter47 (0.01s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.515s
+=== RUN   TestIter6564PublicCampaignCompatibility
+--- PASS: TestIter6564PublicCampaignCompatibility (0.23s)
+=== RUN   TestIter6569HTTPDiscoveryAndSignedOwnerRoutes
+    owner_catalog_iter6569_test.go:100: GET /api/v1/catalog/campaigns => 503 want 200 {"code":"owner_catalog_unavailable","message":"resource temporarily unavailable","details":{},"request_id":"94f70e898807ecff802cc8c3ab101938"}
+--- FAIL: TestIter6569HTTPDiscoveryAndSignedOwnerRoutes (0.21s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.544s
+FAIL
+
+=== Validación final de código ===
+=== focal 6569 pass 1 ===
+=== RUN   TestIter6568AckERC20EconomicPayoutAndReadback
+--- PASS: TestIter6568AckERC20EconomicPayoutAndReadback (0.09s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout (0.10s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination (0.02s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero (0.02s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver (0.02s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount (0.01s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender (0.01s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type (0.01s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract (0.01s)
+=== RUN   TestIter6568AckNativeEconomicPayoutUnchanged
+--- PASS: TestIter6568AckNativeEconomicPayoutUnchanged (0.01s)
+=== RUN   TestIter6568AckERC20ReservationDriftFailsClosed
+--- PASS: TestIter6568AckERC20ReservationDriftFailsClosed (0.01s)
+=== RUN   TestIter6562OwnerFundingAtomicDepositAndIsolation
+--- PASS: TestIter6562OwnerFundingAtomicDepositAndIsolation (0.02s)
+=== RUN   TestIter6562InvalidMoneyAndSharedLedger
+--- PASS: TestIter6562InvalidMoneyAndSharedLedger (0.00s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-confirm
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-fail
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-fail
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths (0.08s)
+    --- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-confirm (0.02s)
+    --- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm (0.02s)
+    --- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-fail (0.02s)
+    --- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-fail (0.02s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/restart
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/fenced
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/batch
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/direct
+--- PASS: TestIter6568FundedRestartAndFencedRecovery (0.10s)
+    --- PASS: TestIter6568FundedRestartAndFencedRecovery/restart (0.03s)
+    --- PASS: TestIter6568FundedRestartAndFencedRecovery/fenced (0.02s)
+    --- PASS: TestIter6568FundedRestartAndFencedRecovery/batch (0.03s)
+    --- PASS: TestIter6568FundedRestartAndFencedRecovery/direct (0.02s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee (0.11s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer (0.02s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount (0.02s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price (0.02s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap (0.02s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed (0.02s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt (0.02s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/trigger
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger (0.11s)
+    --- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price (0.03s)
+    --- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas (0.02s)
+    --- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/trigger (0.02s)
+    --- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token (0.02s)
+    --- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation (0.02s)
+=== RUN   TestIter6568FundedProofRejectsAssetDrift
+--- PASS: TestIter6568FundedProofRejectsAssetDrift (0.03s)
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/erc20
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/scv
+--- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts (0.23s)
+    --- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/erc20 (0.12s)
+    --- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/scv (0.11s)
+=== RUN   TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed
+--- PASS: TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed (0.10s)
+=== RUN   TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness
+--- PASS: TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness (0.09s)
+=== RUN   TestIter6566SQLiteReconcileConcurrentCreditSnapshot
+--- PASS: TestIter6566SQLiteReconcileConcurrentCreditSnapshot (0.11s)
+=== RUN   TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence
+--- PASS: TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence (0.25s)
+=== RUN   TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult
+--- PASS: TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult (0.03s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/orphan
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/node-failure
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/insufficient-depth
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-event
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/removed-event
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/missing-fee
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-fixed-fee
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-log-identity
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/other-legacy-shape
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/partial-gas
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-token
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-reservation
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-broadcast-marker
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-reconciliation-lease
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence (0.25s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/orphan (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/node-failure (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/insufficient-depth (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-event (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/removed-event (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/missing-fee (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-fixed-fee (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-log-identity (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/other-legacy-shape (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/partial-gas (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-token (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-reservation (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-broadcast-marker (0.01s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-reconciliation-lease (0.01s)
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/stale-reservation
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-insert-fails
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/gas-trigger-undo
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-trigger-key
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/reorg-before-commit
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback (0.11s)
+    --- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/stale-reservation (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-insert-fails (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/gas-trigger-undo (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-trigger-key (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/reorg-before-commit (0.02s)
+=== RUN   TestIter6568HistoricalAccountingConcurrentSameDigest
+--- PASS: TestIter6568HistoricalAccountingConcurrentSameDigest (0.03s)
+=== RUN   TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest
+--- PASS: TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest (0.02s)
+=== RUN   TestIter6568HistoricalAccountingFinalHeaderReceiptDrift
+--- PASS: TestIter6568HistoricalAccountingFinalHeaderReceiptDrift (0.02s)
+=== RUN   TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases
+--- PASS: TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases (0.02s)
+=== RUN   TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan
+--- PASS: TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan (0.02s)
+=== RUN   TestIter6561PilotCreateDisabledAndAtomicAudit
+--- PASS: TestIter6561PilotCreateDisabledAndAtomicAudit (0.11s)
+=== RUN   TestIter6569PublicationIndependentFromDistribution
+--- PASS: TestIter6569PublicationIndependentFromDistribution (0.01s)
+=== RUN   TestIter6569OwnerResourcesAtomicAndPrivate
+--- PASS: TestIter6569OwnerResourcesAtomicAndPrivate (0.02s)
+=== RUN   TestIter6569FundingOwnershipAndSchemaGuard
+--- PASS: TestIter6569FundingOwnershipAndSchemaGuard (0.01s)
+=== RUN   TestIter6568PublicKeyResultConfirmedERC20NoMutation
+--- PASS: TestIter6568PublicKeyResultConfirmedERC20NoMutation (0.01s)
+=== RUN   TestIter6568PublicKeyResultMissingAndCorruptFailClosed
+--- PASS: TestIter6568PublicKeyResultMissingAndCorruptFailClosed (0.01s)
+=== RUN   TestVerifiedRegistrationChallengeRollbackAndReplayIter47
+--- PASS: TestVerifiedRegistrationChallengeRollbackAndReplayIter47 (0.01s)
+=== RUN   TestIter6568WorkerACKRestartWatcherFundedERC20Once
+2026/12/12 14:51:31 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x56ca90e572711354964d7e6916ba99845e5ff409d38215e8daca8b39f9337e50 error="context canceled"
+--- PASS: TestIter6568WorkerACKRestartWatcherFundedERC20Once (0.05s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.195s
+=== RUN   TestIter6564OwnerPolicyProofAndRotation
+--- PASS: TestIter6564OwnerPolicyProofAndRotation (0.12s)
+=== RUN   TestIter6564PublicCampaignCompatibility
+--- PASS: TestIter6564PublicCampaignCompatibility (0.11s)
+=== RUN   TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha
+--- PASS: TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha (0.10s)
+=== RUN   TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature
+--- PASS: TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature (0.11s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/absent
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/id_only
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/signature_only
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/malformed_signature
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_signer
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_recipient
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/missing_challenge
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha (0.13s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/absent (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/id_only (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/signature_only (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/malformed_signature (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_signer (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_recipient (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/missing_challenge (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/origin
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/opaque_origin
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/empty_origin
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_site
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_mode
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_dest
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_user
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha (0.15s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/origin (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/opaque_origin (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/empty_origin (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_site (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_mode (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_dest (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_user (0.00s)
+=== RUN   TestIter6567AdmissionExpiredProofAndExpiryDuringRisk
+--- PASS: TestIter6567AdmissionExpiredProofAndExpiryDuringRisk (0.15s)
+=== RUN   TestIter6567AdmissionInfrastructureFailsClosed
+--- PASS: TestIter6567AdmissionInfrastructureFailsClosed (0.12s)
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/ip
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/address
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/fingerprint
+--- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective (0.12s)
+    --- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/ip (0.00s)
+    --- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/address (0.00s)
+    --- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/fingerprint (0.00s)
+=== RUN   TestIter6567AdmissionConcurrentProofIsSingleUse
+--- PASS: TestIter6567AdmissionConcurrentProofIsSingleUse (0.26s)
+=== RUN   TestIter6567AdmissionPublicConfigurationMatchesPolicy
+--- PASS: TestIter6567AdmissionPublicConfigurationMatchesPolicy (0.13s)
+=== RUN   TestIter6567AdmissionFundedERC20ReservesTokenAndGas
+--- PASS: TestIter6567AdmissionFundedERC20ReservesTokenAndGas (0.13s)
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/ip
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/address
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/fingerprint
+--- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits (0.32s)
+    --- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/ip (0.11s)
+    --- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/address (0.10s)
+    --- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/fingerprint (0.11s)
+=== RUN   TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets
+--- PASS: TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets (0.10s)
+=== RUN   TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim
+--- PASS: TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim (0.10s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials (0.11s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden (0.00s)
+=== RUN   TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess
+--- PASS: TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak (0.00s)
+    --- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy (0.00s)
+    --- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked (0.00s)
+    --- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline (0.00s)
+    --- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing (0.00s)
+    --- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other (0.00s)
+=== RUN   TestIter6568HTTPRecoveryCORSRemainsExactOrigin
+--- PASS: TestIter6568HTTPRecoveryCORSRemainsExactOrigin (0.00s)
+=== RUN   TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity
+--- PASS: TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity (0.00s)
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent/erc20
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent/scv
+--- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent (0.20s)
+    --- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent/erc20 (0.10s)
+    --- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent/scv (0.11s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/cross_asset
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_campaign
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_owner_same_campaign
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/unknown_campaign
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_asset
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_hash
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods (0.11s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/cross_asset (0.00s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_campaign (0.00s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_owner_same_campaign (0.00s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/unknown_campaign (0.00s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_asset (0.00s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_hash (0.00s)
+=== RUN   TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence
+--- PASS: TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence (0.10s)
+=== RUN   TestIter6566SignedReconciliationDurableCreditWithoutRPC
+--- PASS: TestIter6566SignedReconciliationDurableCreditWithoutRPC (0.11s)
+=== RUN   TestIter6566SignedReconcileAfter201PendingSnapshot
+--- PASS: TestIter6566SignedReconcileAfter201PendingSnapshot (0.11s)
+=== RUN   TestIter6566SignedReconciliationBadOrRepeatedProof
+--- PASS: TestIter6566SignedReconciliationBadOrRepeatedProof (0.11s)
+=== RUN   TestIter6569HTTPDiscoveryAndSignedOwnerRoutes
+--- PASS: TestIter6569HTTPDiscoveryAndSignedOwnerRoutes (0.10s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	3.115s
+=== RUN   TestAdmin5305RegisteredResourcesOnly
+--- PASS: TestAdmin5305RegisteredResourcesOnly (0.00s)
+=== RUN   TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles
+--- PASS: TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles (0.00s)
+=== RUN   TestRole5129ReadResourceMatrix
+--- PASS: TestRole5129ReadResourceMatrix (0.00s)
+=== RUN   TestRole5300AdminMethodAllowlist
+--- PASS: TestRole5300AdminMethodAllowlist (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	0.006s
+=== focal 6569 pass 2 ===
+=== RUN   TestIter6568AckERC20EconomicPayoutAndReadback
+--- PASS: TestIter6568AckERC20EconomicPayoutAndReadback (0.07s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout (0.13s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination (0.01s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero (0.05s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver (0.01s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount (0.02s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender (0.01s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type (0.01s)
+    --- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract (0.01s)
+=== RUN   TestIter6568AckNativeEconomicPayoutUnchanged
+--- PASS: TestIter6568AckNativeEconomicPayoutUnchanged (0.01s)
+=== RUN   TestIter6568AckERC20ReservationDriftFailsClosed
+--- PASS: TestIter6568AckERC20ReservationDriftFailsClosed (0.01s)
+=== RUN   TestIter6562OwnerFundingAtomicDepositAndIsolation
+--- PASS: TestIter6562OwnerFundingAtomicDepositAndIsolation (0.02s)
+=== RUN   TestIter6562InvalidMoneyAndSharedLedger
+--- PASS: TestIter6562InvalidMoneyAndSharedLedger (0.00s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-confirm
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-fail
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-fail
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths (0.08s)
+    --- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-confirm (0.02s)
+    --- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm (0.02s)
+    --- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-fail (0.02s)
+    --- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-fail (0.02s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/restart
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/fenced
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/batch
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/direct
+--- PASS: TestIter6568FundedRestartAndFencedRecovery (0.10s)
+    --- PASS: TestIter6568FundedRestartAndFencedRecovery/restart (0.03s)
+    --- PASS: TestIter6568FundedRestartAndFencedRecovery/fenced (0.02s)
+    --- PASS: TestIter6568FundedRestartAndFencedRecovery/batch (0.03s)
+    --- PASS: TestIter6568FundedRestartAndFencedRecovery/direct (0.02s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee (0.09s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer (0.01s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount (0.01s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price (0.01s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap (0.02s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed (0.02s)
+    --- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt (0.01s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/trigger
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger (0.10s)
+    --- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price (0.02s)
+    --- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas (0.02s)
+    --- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/trigger (0.02s)
+    --- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token (0.02s)
+    --- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation (0.02s)
+=== RUN   TestIter6568FundedProofRejectsAssetDrift
+--- PASS: TestIter6568FundedProofRejectsAssetDrift (0.03s)
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/erc20
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/scv
+--- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts (0.22s)
+    --- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/erc20 (0.10s)
+    --- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/scv (0.11s)
+=== RUN   TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed
+--- PASS: TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed (0.11s)
+=== RUN   TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness
+--- PASS: TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness (0.10s)
+=== RUN   TestIter6566SQLiteReconcileConcurrentCreditSnapshot
+--- PASS: TestIter6566SQLiteReconcileConcurrentCreditSnapshot (0.10s)
+=== RUN   TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence
+--- PASS: TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence (0.10s)
+=== RUN   TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult
+--- PASS: TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult (0.02s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/orphan
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/node-failure
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/insufficient-depth
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-event
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/removed-event
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/missing-fee
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-fixed-fee
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-log-identity
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/other-legacy-shape
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/partial-gas
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-token
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-reservation
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-broadcast-marker
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-reconciliation-lease
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence (0.37s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/orphan (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/node-failure (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/insufficient-depth (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-event (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/removed-event (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/missing-fee (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-fixed-fee (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-log-identity (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/other-legacy-shape (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/partial-gas (0.04s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-token (0.12s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-reservation (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-broadcast-marker (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-reconciliation-lease (0.02s)
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/stale-reservation
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-insert-fails
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/gas-trigger-undo
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-trigger-key
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/reorg-before-commit
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback (0.10s)
+    --- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/stale-reservation (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-insert-fails (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/gas-trigger-undo (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-trigger-key (0.02s)
+    --- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/reorg-before-commit (0.02s)
+=== RUN   TestIter6568HistoricalAccountingConcurrentSameDigest
+--- PASS: TestIter6568HistoricalAccountingConcurrentSameDigest (0.03s)
+=== RUN   TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest
+--- PASS: TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest (0.03s)
+=== RUN   TestIter6568HistoricalAccountingFinalHeaderReceiptDrift
+--- PASS: TestIter6568HistoricalAccountingFinalHeaderReceiptDrift (0.02s)
+=== RUN   TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases
+--- PASS: TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases (0.02s)
+=== RUN   TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan
+--- PASS: TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan (0.02s)
+=== RUN   TestIter6561PilotCreateDisabledAndAtomicAudit
+--- PASS: TestIter6561PilotCreateDisabledAndAtomicAudit (0.10s)
+=== RUN   TestIter6569PublicationIndependentFromDistribution
+--- PASS: TestIter6569PublicationIndependentFromDistribution (0.01s)
+=== RUN   TestIter6569OwnerResourcesAtomicAndPrivate
+--- PASS: TestIter6569OwnerResourcesAtomicAndPrivate (0.02s)
+=== RUN   TestIter6569FundingOwnershipAndSchemaGuard
+--- PASS: TestIter6569FundingOwnershipAndSchemaGuard (0.01s)
+=== RUN   TestIter6568PublicKeyResultConfirmedERC20NoMutation
+--- PASS: TestIter6568PublicKeyResultConfirmedERC20NoMutation (0.01s)
+=== RUN   TestIter6568PublicKeyResultMissingAndCorruptFailClosed
+--- PASS: TestIter6568PublicKeyResultMissingAndCorruptFailClosed (0.01s)
+=== RUN   TestVerifiedRegistrationChallengeRollbackAndReplayIter47
+--- PASS: TestVerifiedRegistrationChallengeRollbackAndReplayIter47 (0.01s)
+=== RUN   TestIter6568WorkerACKRestartWatcherFundedERC20Once
+2026/12/12 14:51:48 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x3576e91aaf3833f7dfe48407dec691705ebba8348e831b4aee15c54492b53b29 error="context canceled"
+--- PASS: TestIter6568WorkerACKRestartWatcherFundedERC20Once (0.04s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.087s
+=== RUN   TestIter6564OwnerPolicyProofAndRotation
+--- PASS: TestIter6564OwnerPolicyProofAndRotation (0.11s)
+=== RUN   TestIter6564PublicCampaignCompatibility
+--- PASS: TestIter6564PublicCampaignCompatibility (0.11s)
+=== RUN   TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha
+--- PASS: TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha (0.13s)
+=== RUN   TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature
+--- PASS: TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature (0.11s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/absent
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/id_only
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/signature_only
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/malformed_signature
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_signer
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_recipient
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/missing_challenge
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha (0.12s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/absent (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/id_only (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/signature_only (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/malformed_signature (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_signer (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_recipient (0.00s)
+    --- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/missing_challenge (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/origin
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/opaque_origin
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/empty_origin
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_site
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_mode
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_dest
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_user
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha (0.20s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/origin (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/opaque_origin (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/empty_origin (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_site (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_mode (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_dest (0.00s)
+    --- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_user (0.00s)
+=== RUN   TestIter6567AdmissionExpiredProofAndExpiryDuringRisk
+--- PASS: TestIter6567AdmissionExpiredProofAndExpiryDuringRisk (0.13s)
+=== RUN   TestIter6567AdmissionInfrastructureFailsClosed
+--- PASS: TestIter6567AdmissionInfrastructureFailsClosed (0.10s)
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/ip
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/address
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/fingerprint
+--- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective (0.12s)
+    --- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/ip (0.00s)
+    --- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/address (0.00s)
+    --- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/fingerprint (0.00s)
+=== RUN   TestIter6567AdmissionConcurrentProofIsSingleUse
+--- PASS: TestIter6567AdmissionConcurrentProofIsSingleUse (0.11s)
+=== RUN   TestIter6567AdmissionPublicConfigurationMatchesPolicy
+--- PASS: TestIter6567AdmissionPublicConfigurationMatchesPolicy (0.10s)
+=== RUN   TestIter6567AdmissionFundedERC20ReservesTokenAndGas
+--- PASS: TestIter6567AdmissionFundedERC20ReservesTokenAndGas (0.12s)
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/ip
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/address
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/fingerprint
+--- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits (0.30s)
+    --- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/ip (0.10s)
+    --- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/address (0.11s)
+    --- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/fingerprint (0.10s)
+=== RUN   TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets
+--- PASS: TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets (0.10s)
+=== RUN   TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim
+--- PASS: TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim (0.11s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials (0.10s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation (0.00s)
+    --- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden (0.00s)
+=== RUN   TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess
+--- PASS: TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak (0.00s)
+    --- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy (0.00s)
+    --- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked (0.00s)
+    --- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline (0.00s)
+    --- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing (0.00s)
+    --- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other (0.00s)
+=== RUN   TestIter6568HTTPRecoveryCORSRemainsExactOrigin
+--- PASS: TestIter6568HTTPRecoveryCORSRemainsExactOrigin (0.00s)
+=== RUN   TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity
+--- PASS: TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity (0.00s)
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent/erc20
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent/scv
+--- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent (0.20s)
+    --- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent/erc20 (0.10s)
+    --- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent/scv (0.10s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/cross_asset
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_campaign
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_owner_same_campaign
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/unknown_campaign
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_asset
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_hash
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods (0.12s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/cross_asset (0.00s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_campaign (0.00s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_owner_same_campaign (0.00s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/unknown_campaign (0.00s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_asset (0.00s)
+    --- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_hash (0.00s)
+=== RUN   TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence
+--- PASS: TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence (0.11s)
+=== RUN   TestIter6566SignedReconciliationDurableCreditWithoutRPC
+--- PASS: TestIter6566SignedReconciliationDurableCreditWithoutRPC (0.12s)
+=== RUN   TestIter6566SignedReconcileAfter201PendingSnapshot
+--- PASS: TestIter6566SignedReconcileAfter201PendingSnapshot (0.11s)
+=== RUN   TestIter6566SignedReconciliationBadOrRepeatedProof
+--- PASS: TestIter6566SignedReconciliationBadOrRepeatedProof (0.20s)
+=== RUN   TestIter6569HTTPDiscoveryAndSignedOwnerRoutes
+--- PASS: TestIter6569HTTPDiscoveryAndSignedOwnerRoutes (0.11s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	3.038s
+=== RUN   TestAdmin5305RegisteredResourcesOnly
+--- PASS: TestAdmin5305RegisteredResourcesOnly (0.00s)
+=== RUN   TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles
+--- PASS: TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles (0.00s)
+=== RUN   TestRole5129ReadResourceMatrix
+--- PASS: TestRole5129ReadResourceMatrix (0.00s)
+=== RUN   TestRole5300AdminMethodAllowlist
+--- PASS: TestRole5300AdminMethodAllowlist (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	0.004s
+==> Checking published canonical block identity
+go test -count=1 -timeout 180s ./scripts/impl26/canonicalguard
+ok  	scavium-netgen/scripts/impl26/canonicalguard	0.003s
+go run ./scripts/impl26/canonicalguard --root . --go "go" --timeout 180s
+{
+  "status": "PASS",
+  "production_files": 295,
+  "checked_packages": 48,
+  "transaction_hash_selectors": 47,
+  "reviewed_qbft_hash_exceptions": 1,
+  "violations": []
+}

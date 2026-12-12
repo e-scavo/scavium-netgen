@@ -20543,3 +20543,9 @@ Validación interna: baseline local del caso 6261 con ocho subcasos PASS; ciclo 
 Documentación ENTREGA y HANDOFF 6568.1 y comandos/reglas de agentes actualizados. Se conserva el runner original 6568, su manifiesto y los anteriores. El nuevo manifiesto y las preimágenes reconstruyen la historia mediante copias independientes; no hardlinks. El prefijo de esta auditoría hasta 2784300 bytes conserva SHA256 0ab785db4d58bb5118e993ee6ebabfaebac275f6d225985ddf2729dcc1302d7d.
 
 Alcance operativo: primer claim ERC20 on-chain PASS informado; reparación contable y recuperación HTTP reales continúan pendientes del plan/apply oficial 6568 y consultas de aceptación. No hay claims nuevos, retransmisión, consumo del segundo SCTEST1 ni SQL manual. Wallet impl22 no requiere otro cambio contractual por 6568.1. Referencia global/X.5 histórica 82%/18% conservada, sin avance funcional artificial.
+
+## Corte 6569 — catálogo provisional, autoservicio y descubrimiento
+
+Base: ZIP implementado 6568.1. Wallet impl23: recuperación Windows Desktop PASS comunicada por operador. Conciliación histórica en TESTNET pendiente de plan y autorización; no ejecutada remotamente.
+
+Inventario funcional y contrato: SCAVIUM_Faucet_Impl26_WALLET_OWNER_CATALOG_Corte6569.md. 115: publicación separada de distribución, recibos owner, guards DDL. Las rutas anteriores se conservan; nuevo catálogo público no expone scopes privados. Pruebas focales 2 pasadas: 126 principales, 178 subpruebas PASS; compilación Faucet/maintenance y guardia canónica PASS. No suite integral; no deployment. Los pagos siguen sujetos a política de activación y financiación existente.
