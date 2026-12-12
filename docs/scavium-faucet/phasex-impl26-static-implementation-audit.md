@@ -20549,3 +20549,7 @@ Alcance operativo: primer claim ERC20 on-chain PASS informado; reparación conta
 Base: ZIP implementado 6568.1. Wallet impl23: recuperación Windows Desktop PASS comunicada por operador. Conciliación histórica en TESTNET pendiente de plan y autorización; no ejecutada remotamente.
 
 Inventario funcional y contrato: SCAVIUM_Faucet_Impl26_WALLET_OWNER_CATALOG_Corte6569.md. 115: publicación separada de distribución, recibos owner, guards DDL. Las rutas anteriores se conservan; nuevo catálogo público no expone scopes privados. Pruebas focales 2 pasadas: 126 principales, 178 subpruebas PASS; compilación Faucet/maintenance y guardia canónica PASS. No suite integral; no deployment. Los pagos siguen sujetos a política de activación y financiación existente.
+
+## Corte 6569.1 - test budgets and rate limiter writer chronology
+
+Independent test budgets reuse the sealed 6568.1 event engine; 6569 selection remains exact. Funding reconciliation fixture uses durable schema and separate bounded contexts for concurrent operations and final read. Clean application exposed a real concurrent rate limiter rejection: caller clock sampled before SQLite write ownership. Reproduced deterministically; Allow now samples UTC after BEGIN IMMEDIATE. All original quota and corruption checks remain; only that method changes in production. No SQL migrations, dependencies, APIs or remote operations changed. Operational acceptance and X.5 remain unchanged.

@@ -4664,6 +4664,23 @@ func (s *Store) Allow(ctx context.Context, key string, limit int, window time.Du
 	if strings.TrimSpace(key) == "" || key != strings.TrimSpace(key) || limit <= 0 || window < time.Second || window%time.Second != 0 {
 		return domain.RateLimitDecision{}, errors.New("invalid rate limit key, limit or window")
 	}
+	// Sample the writer clock only after owning SQLite's write reservation.
+	// An earlier request can wait behind a later request; sampling before the
+	// lock would falsely classify that later committed timestamp as future.
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return domain.RateLimitDecision{}, err
+	}
+	defer conn.Close() //nolint:errcheck
+	if _, err := conn.ExecContext(ctx, `BEGIN IMMEDIATE`); err != nil {
+		return domain.RateLimitDecision{}, fmt.Errorf("begin rate limit tx: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			rollbackImmediateConnection4951(conn)
+		}
+	}()
 	now := time.Now().UTC()
 	// Iter1782: integer duration arithmetic preserves exact epoch bucket sizes.
 	windowSecs := int64(window / time.Second)
@@ -4674,14 +4691,8 @@ func (s *Store) Allow(ctx context.Context, key string, limit int, window time.Du
 	windowStartStr := formatTime(windowStart)
 	nowStr := formatTime(now)
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return domain.RateLimitDecision{}, fmt.Errorf("begin tx: %w", err)
-	}
-	defer tx.Rollback() //nolint:errcheck
-
 	// Ensure the row exists with count=0.
-	_, err = tx.ExecContext(ctx, `
+	_, err = conn.ExecContext(ctx, `
 		INSERT OR IGNORE INTO rate_limits
 			(limit_key, window_start, window_seconds, count, created_at, updated_at)
 		VALUES (?, ?, ?, 0, ?, ?)
@@ -4694,7 +4705,7 @@ func (s *Store) Allow(ctx context.Context, key string, limit int, window time.Du
 	// accepted merely because the counter is numeric. Validate the bucket
 	// identity and chronology before committing the increment.
 	var persistedStart, createdRaw, updatedRaw string
-	if err := tx.QueryRowContext(ctx, `SELECT window_start, created_at, updated_at
+	if err := conn.QueryRowContext(ctx, `SELECT window_start, created_at, updated_at
 		FROM rate_limits WHERE limit_key=? AND window_start=? AND window_seconds=?`,
 		key, windowStartStr, windowSecs).Scan(&persistedStart, &createdRaw, &updatedRaw); err != nil {
 		return domain.RateLimitDecision{}, fmt.Errorf("read rate limit chronology: %w", err)
@@ -4710,7 +4721,7 @@ func (s *Store) Allow(ctx context.Context, key string, limit int, window time.Du
 	// Iter1779: do not increment malformed SQLite counters. SQLite can
 	// coerce a BLOB/REAL/TEXT value during arithmetic, and an int64 at its
 	// maximum would overflow into a REAL, allowing an unsafe decision.
-	result, err := tx.ExecContext(ctx, `
+	result, err := conn.ExecContext(ctx, `
 		UPDATE rate_limits
 		SET count = count + 1, updated_at = ?
 		WHERE limit_key = ? AND window_start = ? AND window_seconds = ?
@@ -4732,7 +4743,7 @@ func (s *Store) Allow(ctx context.Context, key string, limit int, window time.Du
 
 	// Read current count.
 	var count int
-	err = tx.QueryRowContext(ctx, `
+	err = conn.QueryRowContext(ctx, `
 		SELECT count FROM rate_limits
 		WHERE limit_key = ? AND window_start = ? AND window_seconds = ?
 	`, key, windowStartStr, windowSecs).Scan(&count)
@@ -4740,9 +4751,14 @@ func (s *Store) Allow(ctx context.Context, key string, limit int, window time.Du
 		return domain.RateLimitDecision{}, fmt.Errorf("read rate limit count: %w", err)
 	}
 
-	if err := tx.Commit(); err != nil {
+	if err := ctx.Err(); err != nil {
+		return domain.RateLimitDecision{}, err
+	}
+	if _, err := conn.ExecContext(ctx, `COMMIT`); err != nil {
 		return domain.RateLimitDecision{}, fmt.Errorf("commit rate limit tx: %w", err)
 	}
+
+	committed = true
 
 	remaining := limit - count
 	if remaining < 0 {

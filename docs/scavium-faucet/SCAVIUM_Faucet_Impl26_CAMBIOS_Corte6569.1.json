@@ -1,0 +1,31 @@
+{
+  "cut": "6569.1",
+  "base": "6569",
+  "base_manifest_sha256": "825c8ec2f7deb76c9f90885ee2651ab0686d6c4935be0a34b1b03a3c75b5a419",
+  "base_audit_bytes": 2788991,
+  "base_audit_sha256": "636cece18cd7f44a3f32cb128cda66d549d1ae4dd0590073f7de8c8545966cc8",
+  "changed": {
+    "cmd/scavium-faucet/internal/store/sqlite/funding_reconciliation_iter6566_test.go": {
+      "previous": "9089f62ba28296a97ed71771584bc354de38fdae0db6c0dbb932f0a51f003b7f",
+      "current": "1263c5bb6e3aa9fae0184ddac0e6a02429b6ecbb470b266a9eb9935d55b957cc",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.1/cmd/scavium-faucet/internal/store/sqlite/funding_reconciliation_iter6566_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/store.go": {
+      "previous": "088b412a18bbcf3619f4d8675f3e3aea1c5362dccf229a35f3f7b84317aa7c8e",
+      "current": "be749c7c6e5fd1514a31077a556249772554c0c1d4ccd0c30bb538ca34e2b222",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.1/cmd/scavium-faucet/internal/store/sqlite/store.go.original.txt"
+    }
+  },
+  "new_files": [
+    "cmd/scavium-faucet/internal/store/sqlite/rate_limit_clock_iter6569_1_test.go",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_CAMBIOS_Corte6569.1.json",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ENTREGA_Corte6569.1.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6569.1.log",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_X5_Corte6569.1.md",
+    "scripts/check-impl26-functional-6569.1.sh",
+    "scripts/impl26/focused_go_runner_6569_1.py",
+    "scripts/impl26/focused_go_selection_6569_1.json",
+    "scripts/impl26/test_focused_go_runner_6569_1.py",
+    "scripts/impl26/verify_impl26_delivery_6569_1.py"
+  ]
+}

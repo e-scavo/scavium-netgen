@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"math/big"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -20,11 +19,10 @@ const observedHash6566 = "0x98280213961bda90705b8d9083940413265bb46e639770b6fd8f
 
 func reconciliationStore6566(t *testing.T) (*Store, common.Address, func(string) (string, string), domain.Campaign) {
 	t.Helper()
-	s, err := Open(filepath.Join(t.TempDir(), "reconcile6566.sqlite"))
+	s, _, err := openDurableTestFixture6568_1(t, "reconcile6566.sqlite")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = s.Close() })
 	owner, challenge, campaign := ownerPilotFixture6561(t, s)
 	campaign.ID = "sctest1-pilot-1"
 	id, sig := challenge("reconcile-campaign-6566")
@@ -157,11 +155,12 @@ func TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness(t *testing.T) {
 }
 
 func TestIter6566SQLiteReconcileConcurrentCreditSnapshot(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
 	s, owner, challenge, campaign := reconciliationStore6566(t)
 	hash := common.HexToHash(observedHash6566)
 	id, sig := challenge("concurrent-credit-6566")
+	// The concurrency budget starts only after durable fixture and proof preparation.
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
 	var wg sync.WaitGroup
 	start := make(chan struct{})
 	errCh := make(chan error, 4)
@@ -198,8 +197,11 @@ func TestIter6566SQLiteReconcileConcurrentCreditSnapshot(t *testing.T) {
 	for err := range errCh {
 		t.Errorf("concurrent read/write: %v", err)
 	}
-	got, err := s.ReconcileFundingDeposit6566(ctx, owner, campaign.ID, "erc20", hash, 1987374788)
-	if err != nil || got.Status != "credited" {
+	// Final verification has its own bounded read budget, independent of the race.
+	finalCtx, finalCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer finalCancel()
+	got, err := s.ReconcileFundingDeposit6566(finalCtx, owner, campaign.ID, "erc20", hash, 1987374788)
+	if err != nil || got.Status != "credited" || got.CreditedAmountWei != "2000000000000000000" {
 		t.Fatalf("final credit: %+v %v", got, err)
 	}
 }

@@ -1,0 +1,113 @@
+{
+  "cut": "6569.1",
+  "baseline": "6569",
+  "packages": [
+    {
+      "package": "./cmd/scavium-faucet/internal/store/sqlite",
+      "pattern": "^(TestIter6569|TestIter6562|TestIter6566SQLite|TestIter6568|TestVerifiedRegistrationChallengeRollbackAndReplayIter47|TestIter6561PilotCreateDisabledAndAtomicAudit)",
+      "expected": [
+        "TestIter6561PilotCreateDisabledAndAtomicAudit",
+        "TestIter6562InvalidMoneyAndSharedLedger",
+        "TestIter6562OwnerFundingAtomicDepositAndIsolation",
+        "TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed",
+        "TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness",
+        "TestIter6566SQLiteReconcileConcurrentCreditSnapshot",
+        "TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts",
+        "TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence",
+        "TestIter6568AckERC20EconomicPayoutAndReadback",
+        "TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout",
+        "TestIter6568AckERC20ReservationDriftFailsClosed",
+        "TestIter6568AckNativeEconomicPayoutUnchanged",
+        "TestIter6568FundedConfirmationAndFailurePaths",
+        "TestIter6568FundedProofRejectsAssetDrift",
+        "TestIter6568FundedRestartAndFencedRecovery",
+        "TestIter6568HistoricalAccountingConcurrentSameDigest",
+        "TestIter6568HistoricalAccountingFinalHeaderReceiptDrift",
+        "TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult",
+        "TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan",
+        "TestIter6568HistoricalAccountingRefusesUnsafeEvidence",
+        "TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases",
+        "TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest",
+        "TestIter6568HistoricalAccountingStalePlanAndAtomicRollback",
+        "TestIter6568PublicKeyResultConfirmedERC20NoMutation",
+        "TestIter6568PublicKeyResultMissingAndCorruptFailClosed",
+        "TestIter6568RecoveryRejectsMissingTransferAndFee",
+        "TestIter6568SettlementRollbackMissingGasAndTrigger",
+        "TestIter6568WorkerACKRestartWatcherFundedERC20Once",
+        "TestIter6569FundingOwnershipAndSchemaGuard",
+        "TestIter6569OwnerResourcesAtomicAndPrivate",
+        "TestIter6569PublicationIndependentFromDistribution",
+        "TestVerifiedRegistrationChallengeRollbackAndReplayIter47"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/httpapi",
+      "pattern": "^(TestIter6569|TestIter6564|TestIter6566|TestIter6567Admission|TestIter6568)",
+      "expected": [
+        "TestIter6564OwnerPolicyProofAndRotation",
+        "TestIter6564PublicCampaignCompatibility",
+        "TestIter6566SignedReconcileAfter201PendingSnapshot",
+        "TestIter6566SignedReconciliationBadOrRepeatedProof",
+        "TestIter6566SignedReconciliationDurableCreditWithoutRPC",
+        "TestIter6566SignedReconciliationExactCreditAndAbsent",
+        "TestIter6566SignedReconciliationIsolationErrorsAndMethods",
+        "TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence",
+        "TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha",
+        "TestIter6567AdmissionConcurrentProofIsSingleUse",
+        "TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha",
+        "TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets",
+        "TestIter6567AdmissionExpiredProofAndExpiryDuringRisk",
+        "TestIter6567AdmissionFundedERC20ReservesTokenAndGas",
+        "TestIter6567AdmissionIPRecipientAndFingerprintRateLimits",
+        "TestIter6567AdmissionInfrastructureFailsClosed",
+        "TestIter6567AdmissionInvalidProofNeverBypassesCaptcha",
+        "TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature",
+        "TestIter6567AdmissionPublicConfigurationMatchesPolicy",
+        "TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective",
+        "TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity",
+        "TestIter6568HTTPCommittedFailureClassAndNoSecretLeak",
+        "TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim",
+        "TestIter6568HTTPRecoveryCORSRemainsExactOrigin",
+        "TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess",
+        "TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials",
+        "TestIter6569HTTPDiscoveryAndSignedOwnerRoutes"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/admin",
+      "pattern": "^(TestAdmin5305|TestRole5300|TestRole5129|TestAdmin5314)",
+      "expected": [
+        "TestAdmin5305RegisteredResourcesOnly",
+        "TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles",
+        "TestRole5129ReadResourceMatrix",
+        "TestRole5300AdminMethodAllowlist"
+      ]
+    }
+  ],
+  "additional": [
+    {
+      "package": "./cmd/scavium-faucet/internal/store/sqlite",
+      "pattern": "^TestDurableFixture6568_1",
+      "expected": [
+        "TestDurableFixture6568_1CompleteEmptySchema",
+        "TestDurableFixture6568_1ExclusiveAndInvalidPaths",
+        "TestDurableFixture6568_1GuardsOnReopen",
+        "TestDurableFixture6568_1IsolationAndReopen"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/store/sqlite",
+      "pattern": "^(TestRateLimiter(1778|1779|1780|1782|1783|6569_1)|TestIter5741RateLimitWriter)",
+      "expected": [
+        "TestIter5741RateLimitWriterRejectsOutOfBucketEvidence",
+        "TestRateLimiter1778InvalidInputsFailClosed",
+        "TestRateLimiter1779CorruptCountersFailClosed",
+        "TestRateLimiter1780CrossConnectionCounterIntegrity",
+        "TestRateLimiter1782ExactIntegerWindows",
+        "TestRateLimiter1783CorruptBucketChronologyRollsBack",
+        "TestRateLimiter6569_1ConcurrentStoresKeepQuota",
+        "TestRateLimiter6569_1WriterClockAfterPoolWait"
+      ]
+    }
+  ]
+}
