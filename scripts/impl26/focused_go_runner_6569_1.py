@@ -11,8 +11,10 @@ from collections import Counter
 
 if __package__:
     from . import focused_go_runner_6568_1 as engine
+    from . import go_build_6569_2 as go_build
 else:
     import focused_go_runner_6568_1 as engine
+    import go_build_6569_2 as go_build
 
 ROOT = Path(__file__).resolve().parents[2]
 SELECTION = Path(__file__).with_name("focused_go_selection_6569_1.json")
@@ -63,8 +65,9 @@ def prepare(go, work, groups, extra, build_timeout, timeout):
     for i, pkg in enumerate(PATTERNS, 1):
         binary = work / f"focal-{i}.test"
         print(f"==> compile {i}/3: {pkg}", flush=True)
-        subprocess.run([go, "test", "-c", "-p", "2", "-buildvcs=false", "-o", str(binary), pkg],
-                       cwd=ROOT, timeout=engine.duration_seconds(build_timeout), check=True)
+        go_build.run_compilation(
+            [go, "test", "-c", "-p", "2", "-buildvcs=false", "-o", str(binary), pkg],
+            cwd=ROOT, timeout=build_timeout, label="focal test binary: " + pkg)
         engine.require(binary.is_file(), "missing compiled test binary")
         binaries[pkg] = binary
     for i, group in enumerate(groups + extra):

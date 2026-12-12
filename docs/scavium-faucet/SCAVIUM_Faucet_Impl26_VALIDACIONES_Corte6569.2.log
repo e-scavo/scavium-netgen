@@ -1,0 +1,1488 @@
+SCAVIUM Faucet Impl26 cut 6569.2 — internal evidence
+Offline synthetic work only; no remote side effects.
+User DEV compiler: Go1.24.13; validation compiler: Go1.23.2.
+The operator failure is the fixed60s compilation deadline; the baseline does not reproduce this host latency.
+
+
+### BASELINE ORIGINAL / COLD CACHE
+COMMAND: ['go', 'version']
+go version go1.23.2 linux/amd64
+EXIT=0; elapsed=0.003s
+COMMAND: ['go', 'env', 'GOROOT', 'GOMODCACHE', 'GOCACHE', 'GOTOOLCHAIN', 'GOPROXY', 'GOSUMDB']
+/workspace/scratch/97a148f2f754/toolchain6569_2/go
+/workspace/scratch/97a148f2f754/dependencies6569_2
+/workspace/scratch/97a148f2f754/cache6569_2
+local
+off
+off
+EXIT=0; elapsed=0.003s
+COMMAND: ['python3', 'scripts/impl26/verify_impl26_delivery_6569_1.py', '--check-cut-6569.1']
+{
+  "cross_filesystem_safe": true,
+  "cut": "6569.1",
+  "go_timeout_scope": "one_top_level_and_all_subtests",
+  "hardlinks_used": false,
+  "historical_6569_shadow": "PASS",
+  "historical_audit_prefix": "PASS",
+  "historical_chain": "PASS",
+  "operator_go_timeout_default": "180s",
+  "payload_scope": "test_infrastructure_and_rate_limit_writer_clock",
+  "remote_side_effects": false,
+  "status": "PASS",
+  "verified_files": 15
+}
+EXIT=0; elapsed=0.836s
+COMMAND: ['python3', '-m', 'unittest', '-v', 'scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests']
+test_cumulative_timeout_reproduced_and_independent_budgets_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_cumulative_timeout_reproduced_and_independent_budgets_pass) ... ok
+test_missing_selected_test_is_not_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_missing_selected_test_is_not_pass) ... ok
+test_real_cwd_subtests_and_second_execution (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_real_cwd_subtests_and_second_execution) ... ok
+test_real_failure_panic_skip_subtest_skip_and_timeout_are_not_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_real_failure_panic_skip_subtest_skip_and_timeout_are_not_pass) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 6.646s
+
+OK
+EXIT=0; elapsed=6.741s
+
+
+### REGRESSION: SUPERVISOR, PROBE AND INVENTORY
+==> compile runner probe; executable=/workspace/scratch/97a148f2f754/toolchain6569_2/go/bin/go; budget=600s
+==> compiled runner probe; elapsed=0.214s; budget=600s
+test_cumulative_timeout_reproduced_and_independent_budgets_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_cumulative_timeout_reproduced_and_independent_budgets_pass) ... ok
+test_missing_selected_test_is_not_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_missing_selected_test_is_not_pass) ... ok
+test_real_cwd_subtests_and_second_execution (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_real_cwd_subtests_and_second_execution) ... ok
+test_real_failure_panic_skip_subtest_skip_and_timeout_are_not_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_real_failure_panic_skip_subtest_skip_and_timeout_are_not_pass) ... ok
+test_missing_terminal_duplicate_unexpected_and_nonzero_rejected (scripts.impl26.test_focused_go_runner_6568_1.EventTests.test_missing_terminal_duplicate_unexpected_and_nonzero_rejected) ... ok
+test_exact_original_patterns_and_125_plus_4_inventory (scripts.impl26.test_focused_go_runner_6568_1.SelectionTests.test_exact_original_patterns_and_125_plus_4_inventory) ... ok
+test_invalid_duplicate_and_overlapping_inventory_fail (scripts.impl26.test_focused_go_runner_6568_1.SelectionTests.test_invalid_duplicate_and_overlapping_inventory_fail) ... ok
+test_invalid_durations_and_failed_compilation_fail (scripts.impl26.test_focused_go_runner_6568_1.SelectionTests.test_invalid_durations_and_failed_compilation_fail) ... ==> compile 1/9: ./cmd/scavium-faucet/internal/store/sqlite
+ok
+test_missing_duplicate_unexpected_and_empty_discovery_fail (scripts.impl26.test_focused_go_runner_6568_1.SelectionTests.test_missing_duplicate_unexpected_and_empty_discovery_fail) ... ok
+test_two_passes_prepare_once_and_execute_every_test_again (scripts.impl26.test_focused_go_runner_6568_1.SelectionTests.test_two_passes_prepare_once_and_execute_every_test_again) ... ok
+test_actual_compiled_inventory_mismatch_rejected (scripts.impl26.test_focused_go_runner_6569_1.Selection65691.test_actual_compiled_inventory_mismatch_rejected) ... ok
+test_additional_cannot_overlap_original (scripts.impl26.test_focused_go_runner_6569_1.Selection65691.test_additional_cannot_overlap_original) ... ok
+test_exact_original_patterns_and_counts (scripts.impl26.test_focused_go_runner_6569_1.Selection65691.test_exact_original_patterns_and_counts) ... ok
+test_missing_and_duplicate_names_rejected (scripts.impl26.test_focused_go_runner_6569_1.Selection65691.test_missing_and_duplicate_names_rejected) ... ok
+test_pattern_and_package_drift_rejected (scripts.impl26.test_focused_go_runner_6569_1.Selection65691.test_pattern_and_package_drift_rejected) ... ok
+test_build_default_override_and_test_budget_are_separate (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_build_default_override_and_test_budget_are_separate) ... ok
+test_cli_builds_each_target_with_an_independent_budget (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_cli_builds_each_target_with_an_independent_budget) ... ok
+test_cli_invalid_timeout_and_compiler_failure_are_not_success (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_cli_invalid_timeout_and_compiler_failure_are_not_success) ... ok
+test_compiler_child_is_stopped_when_parent_has_already_exited (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_compiler_child_is_stopped_when_parent_has_already_exited) ... ok
+test_failed_focal_compilation_prevents_discovery (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_failed_focal_compilation_prevents_discovery) ... ok
+test_focal_prepare_uses_build_budget_for_all_three_binaries (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_focal_prepare_uses_build_budget_for_all_three_binaries) ... ok
+test_interruption_stops_and_reaps_process (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_interruption_stops_and_reaps_process) ... ok
+test_invalid_build_budgets_are_rejected (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_invalid_build_budgets_are_rejected) ... ok
+test_nonzero_compilation_is_failure (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_nonzero_compilation_is_failure) ... ok
+test_probe_direct_setup_inherits_build_setting_and_isolated_environment (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_probe_direct_setup_inherits_build_setting_and_isolated_environment) ... ok
+test_progress_uses_separate_build_budget (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_progress_uses_separate_build_budget) ... ok
+test_successful_compilation_checks_output_and_reports_budget (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_successful_compilation_checks_output_and_reports_budget) ... ok
+test_timeout_stops_parent_and_compiler_child_without_late_artifact (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_timeout_stops_parent_and_compiler_child_without_late_artifact) ... ok
+test_zero_exit_without_expected_executable_is_failure (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_zero_exit_without_expected_executable_is_failure) ... ok
+
+----------------------------------------------------------------------
+Ran 29 tests in 7.963s
+
+OK
+
+
+### CONTROLLED COMPILATION > 60s / NEW COLD CACHE
+{"command": ["/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3", "-m", "unittest", "-v", "scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests"], "delay": "induced", "delay_seconds": 62, "go_build_timeout": "180s", "go_test_timeout_unchanged": null, "gocache": "/workspace/scratch/97a148f2f754/evidence6569_2/scavium-6569.2-slow-probe-40pgd3l9/cold-cache", "gocache_initial_entries": 0, "real_go": "/workspace/scratch/97a148f2f754/toolchain6569_2/go/bin/go", "remote_side_effects": false, "test": "slow_compile_probe_6569.2"}
+==> compile runner probe; executable=/workspace/scratch/97a148f2f754/evidence6569_2/scavium-6569.2-slow-probe-40pgd3l9/bin/go; budget=180s
+==> still compiling runner probe; elapsed=15.0s; budget=180s
+==> still compiling runner probe; elapsed=30.0s; budget=180s
+==> still compiling runner probe; elapsed=45.0s; budget=180s
+==> still compiling runner probe; elapsed=60.0s; budget=180s
+==> compiled runner probe; elapsed=67.673s; budget=180s
+test_cumulative_timeout_reproduced_and_independent_budgets_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_cumulative_timeout_reproduced_and_independent_budgets_pass) ... ok
+test_missing_selected_test_is_not_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_missing_selected_test_is_not_pass) ... ok
+test_real_cwd_subtests_and_second_execution (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_real_cwd_subtests_and_second_execution) ... ok
+test_real_failure_panic_skip_subtest_skip_and_timeout_are_not_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_real_failure_panic_skip_subtest_skip_and_timeout_are_not_pass) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 70.225s
+
+OK
+{"compiled_probe_seconds": 67.673, "exit": 0, "induced_delay_seconds": 62.001, "ordinary_go_test_budgets_unchanged": true, "probe_tests": 4, "scope": "real Go, synthetic compiler delay, initially empty GOCACHE", "status": "PASS", "total_seconds": 70.346}
+
+
+### DELIVERY INTEGRITY NEGATIVES
+test_archived_preimage_remains_pinned_after_reseal (scripts.impl26.test_verify_impl26_delivery_6569_2.Verify65692.test_archived_preimage_remains_pinned_after_reseal) ... ok
+test_audit_prefix_remains_pinned_after_reseal (scripts.impl26.test_verify_impl26_delivery_6569_2.Verify65692.test_audit_prefix_remains_pinned_after_reseal) ... ok
+test_current_source_tamper_reports_path_and_hashes (scripts.impl26.test_verify_impl26_delivery_6569_2.Verify65692.test_current_source_tamper_reports_path_and_hashes) ... ok
+test_delta_duplicate_and_wrong_base_rejected_after_reseal (scripts.impl26.test_verify_impl26_delivery_6569_2.Verify65692.test_delta_duplicate_and_wrong_base_rejected_after_reseal) ... ok
+test_exact_delivery_history_and_independent_copy_without_hardlinks (scripts.impl26.test_verify_impl26_delivery_6569_2.Verify65692.test_exact_delivery_history_and_independent_copy_without_hardlinks) ... ok
+test_manifest_duplicate_missing_and_extra_rows_rejected (scripts.impl26.test_verify_impl26_delivery_6569_2.Verify65692.test_manifest_duplicate_missing_and_extra_rows_rejected) ... ok
+test_previous_manifest_and_selection_cannot_change (scripts.impl26.test_verify_impl26_delivery_6569_2.Verify65692.test_previous_manifest_and_selection_cannot_change) ... ok
+test_runtime_migrations_and_dependencies_cannot_enter_payload (scripts.impl26.test_verify_impl26_delivery_6569_2.Verify65692.test_runtime_migrations_and_dependencies_cannot_enter_payload) ... ok
+test_symlinked_source_rejected (scripts.impl26.test_verify_impl26_delivery_6569_2.Verify65692.test_symlinked_source_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 2.026s
+
+OK
+
+
+### REAL CROSS-FILESYSTEM REPLAY
+Source filesystem device: 65040
+Historical temporary filesystem device: 38
+{
+  "cross_filesystem_safe": true,
+  "cut": "6569.2",
+  "focused_selection_6569_1": "UNCHANGED",
+  "go_timeout_scope": "one_top_level_and_all_subtests",
+  "hardlinks_used": false,
+  "historical_6569_1_shadow": "PASS",
+  "historical_audit_prefix": "PASS",
+  "historical_chain": "PASS",
+  "operator_go_build_timeout_default": "600s",
+  "operator_go_timeout_default": "180s",
+  "payload_scope": "test_infrastructure_and_build_budget",
+  "remote_side_effects": false,
+  "status": "PASS",
+  "verified_files": 14
+}
+
+
+### FIRST FULL FOCAL ACCEPTANCE / TWO PASSES / GUARD / BUILDS
+go version go1.23.2 linux/amd64
+==> compilation budget per command: 600s (probe, focal binaries and final builds)
+==> execution budget per top-level test and all subtests: 180s
+{
+  "cross_filesystem_safe": true,
+  "cut": "6569.2",
+  "focused_selection_6569_1": "UNCHANGED",
+  "go_timeout_scope": "one_top_level_and_all_subtests",
+  "hardlinks_used": false,
+  "historical_6569_1_shadow": "PASS",
+  "historical_audit_prefix": "PASS",
+  "historical_chain": "PASS",
+  "operator_go_build_timeout_default": "600s",
+  "operator_go_timeout_default": "180s",
+  "payload_scope": "test_infrastructure_and_build_budget",
+  "remote_side_effects": false,
+  "status": "PASS",
+  "verified_files": 14
+}
+==> compile runner probe; executable=/workspace/scratch/97a148f2f754/toolchain6569_2/go/bin/go; budget=600s
+==> compiled runner probe; elapsed=0.215s; budget=600s
+test_cumulative_timeout_reproduced_and_independent_budgets_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_cumulative_timeout_reproduced_and_independent_budgets_pass) ... ok
+test_missing_selected_test_is_not_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_missing_selected_test_is_not_pass) ... ok
+test_real_cwd_subtests_and_second_execution (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_real_cwd_subtests_and_second_execution) ... ok
+test_real_failure_panic_skip_subtest_skip_and_timeout_are_not_pass (scripts.impl26.test_focused_go_runner_6568_1.CompiledGoProbeTests.test_real_failure_panic_skip_subtest_skip_and_timeout_are_not_pass) ... ok
+test_missing_terminal_duplicate_unexpected_and_nonzero_rejected (scripts.impl26.test_focused_go_runner_6568_1.EventTests.test_missing_terminal_duplicate_unexpected_and_nonzero_rejected) ... ok
+test_exact_original_patterns_and_125_plus_4_inventory (scripts.impl26.test_focused_go_runner_6568_1.SelectionTests.test_exact_original_patterns_and_125_plus_4_inventory) ... ok
+test_invalid_duplicate_and_overlapping_inventory_fail (scripts.impl26.test_focused_go_runner_6568_1.SelectionTests.test_invalid_duplicate_and_overlapping_inventory_fail) ... ok
+test_invalid_durations_and_failed_compilation_fail (scripts.impl26.test_focused_go_runner_6568_1.SelectionTests.test_invalid_durations_and_failed_compilation_fail) ... ==> compile 1/9: ./cmd/scavium-faucet/internal/store/sqlite
+ok
+test_missing_duplicate_unexpected_and_empty_discovery_fail (scripts.impl26.test_focused_go_runner_6568_1.SelectionTests.test_missing_duplicate_unexpected_and_empty_discovery_fail) ... ok
+test_two_passes_prepare_once_and_execute_every_test_again (scripts.impl26.test_focused_go_runner_6568_1.SelectionTests.test_two_passes_prepare_once_and_execute_every_test_again) ... ok
+test_actual_compiled_inventory_mismatch_rejected (scripts.impl26.test_focused_go_runner_6569_1.Selection65691.test_actual_compiled_inventory_mismatch_rejected) ... ok
+test_additional_cannot_overlap_original (scripts.impl26.test_focused_go_runner_6569_1.Selection65691.test_additional_cannot_overlap_original) ... ok
+test_exact_original_patterns_and_counts (scripts.impl26.test_focused_go_runner_6569_1.Selection65691.test_exact_original_patterns_and_counts) ... ok
+test_missing_and_duplicate_names_rejected (scripts.impl26.test_focused_go_runner_6569_1.Selection65691.test_missing_and_duplicate_names_rejected) ... ok
+test_pattern_and_package_drift_rejected (scripts.impl26.test_focused_go_runner_6569_1.Selection65691.test_pattern_and_package_drift_rejected) ... ok
+test_build_default_override_and_test_budget_are_separate (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_build_default_override_and_test_budget_are_separate) ... ok
+test_cli_builds_each_target_with_an_independent_budget (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_cli_builds_each_target_with_an_independent_budget) ... ok
+test_cli_invalid_timeout_and_compiler_failure_are_not_success (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_cli_invalid_timeout_and_compiler_failure_are_not_success) ... ok
+test_compiler_child_is_stopped_when_parent_has_already_exited (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_compiler_child_is_stopped_when_parent_has_already_exited) ... ok
+test_failed_focal_compilation_prevents_discovery (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_failed_focal_compilation_prevents_discovery) ... ok
+test_focal_prepare_uses_build_budget_for_all_three_binaries (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_focal_prepare_uses_build_budget_for_all_three_binaries) ... ok
+test_interruption_stops_and_reaps_process (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_interruption_stops_and_reaps_process) ... ok
+test_invalid_build_budgets_are_rejected (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_invalid_build_budgets_are_rejected) ... ok
+test_nonzero_compilation_is_failure (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_nonzero_compilation_is_failure) ... ok
+test_probe_direct_setup_inherits_build_setting_and_isolated_environment (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_probe_direct_setup_inherits_build_setting_and_isolated_environment) ... ok
+test_progress_uses_separate_build_budget (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_progress_uses_separate_build_budget) ... ok
+test_successful_compilation_checks_output_and_reports_budget (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_successful_compilation_checks_output_and_reports_budget) ... ok
+test_timeout_stops_parent_and_compiler_child_without_late_artifact (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_timeout_stops_parent_and_compiler_child_without_late_artifact) ... ok
+test_zero_exit_without_expected_executable_is_failure (scripts.impl26.test_go_build_6569_2.GoBuild65692.test_zero_exit_without_expected_executable_is_failure) ... ok
+
+----------------------------------------------------------------------
+Ran 29 tests in 7.949s
+
+OK
+==> compile 1/3: ./cmd/scavium-faucet/internal/store/sqlite
+==> compile focal test binary: ./cmd/scavium-faucet/internal/store/sqlite; executable=/workspace/scratch/97a148f2f754/toolchain6569_2/go/bin/go; budget=600s
+==> still compiling focal test binary: ./cmd/scavium-faucet/internal/store/sqlite; elapsed=15.0s; budget=600s
+==> still compiling focal test binary: ./cmd/scavium-faucet/internal/store/sqlite; elapsed=30.0s; budget=600s
+==> compiled focal test binary: ./cmd/scavium-faucet/internal/store/sqlite; elapsed=36.361s; budget=600s
+==> compile 2/3: ./cmd/scavium-faucet/internal/httpapi
+==> compile focal test binary: ./cmd/scavium-faucet/internal/httpapi; executable=/workspace/scratch/97a148f2f754/toolchain6569_2/go/bin/go; budget=600s
+==> compiled focal test binary: ./cmd/scavium-faucet/internal/httpapi; elapsed=7.370s; budget=600s
+==> compile 3/3: ./cmd/scavium-faucet/internal/admin
+==> compile focal test binary: ./cmd/scavium-faucet/internal/admin; executable=/workspace/scratch/97a148f2f754/toolchain6569_2/go/bin/go; budget=600s
+==> compiled focal test binary: ./cmd/scavium-faucet/internal/admin; elapsed=3.389s; budget=600s
+==> inventory baseline: ./cmd/scavium-faucet/internal/store/sqlite: 32 exact tests
+==> inventory baseline: ./cmd/scavium-faucet/internal/httpapi: 27 exact tests
+==> inventory baseline: ./cmd/scavium-faucet/internal/admin: 4 exact tests
+==> inventory additional: ./cmd/scavium-faucet/internal/store/sqlite: 4 exact tests
+==> inventory additional: ./cmd/scavium-faucet/internal/store/sqlite: 8 exact tests
+==> pass 1/2 test 1/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6561PilotCreateDisabledAndAtomicAudit; budget=180s
+=== RUN   TestIter6561PilotCreateDisabledAndAtomicAudit
+--- PASS: TestIter6561PilotCreateDisabledAndAtomicAudit (0.06s)
+PASS
+==> completed TestIter6561PilotCreateDisabledAndAtomicAudit: 0.071s; subtests=0
+==> pass 1/2 test 2/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6562InvalidMoneyAndSharedLedger; budget=180s
+=== RUN   TestIter6562InvalidMoneyAndSharedLedger
+--- PASS: TestIter6562InvalidMoneyAndSharedLedger (0.00s)
+PASS
+==> completed TestIter6562InvalidMoneyAndSharedLedger: 0.009s; subtests=0
+==> pass 1/2 test 3/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6562OwnerFundingAtomicDepositAndIsolation; budget=180s
+=== RUN   TestIter6562OwnerFundingAtomicDepositAndIsolation
+--- PASS: TestIter6562OwnerFundingAtomicDepositAndIsolation (0.06s)
+PASS
+==> completed TestIter6562OwnerFundingAtomicDepositAndIsolation: 0.074s; subtests=0
+==> pass 1/2 test 4/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed; budget=180s
+=== RUN   TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed
+--- PASS: TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed (0.07s)
+PASS
+==> completed TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed: 0.087s; subtests=0
+==> pass 1/2 test 5/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness; budget=180s
+=== RUN   TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness
+--- PASS: TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness (0.10s)
+PASS
+==> completed TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness: 0.108s; subtests=0
+==> pass 1/2 test 6/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6566SQLiteReconcileConcurrentCreditSnapshot; budget=180s
+=== RUN   TestIter6566SQLiteReconcileConcurrentCreditSnapshot
+--- PASS: TestIter6566SQLiteReconcileConcurrentCreditSnapshot (0.07s)
+PASS
+==> completed TestIter6566SQLiteReconcileConcurrentCreditSnapshot: 0.089s; subtests=0
+==> pass 1/2 test 7/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts; budget=180s
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/erc20
+--- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/erc20 (0.07s)
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/scv
+--- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/scv (0.01s)
+--- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts (0.08s)
+PASS
+==> completed TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts: 0.087s; subtests=2
+==> pass 1/2 test 8/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence; budget=180s
+=== RUN   TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence
+--- PASS: TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence (0.06s)
+PASS
+==> completed TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence: 0.073s; subtests=0
+==> pass 1/2 test 9/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20EconomicPayoutAndReadback; budget=180s
+=== RUN   TestIter6568AckERC20EconomicPayoutAndReadback
+--- PASS: TestIter6568AckERC20EconomicPayoutAndReadback (0.07s)
+PASS
+==> completed TestIter6568AckERC20EconomicPayoutAndReadback: 0.100s; subtests=0
+==> pass 1/2 test 10/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout; budget=180s
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination (0.08s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero (0.01s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver (0.01s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount (0.02s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender (0.01s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type (0.01s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract (0.01s)
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout (0.16s)
+PASS
+==> completed TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout: 0.168s; subtests=7
+==> pass 1/2 test 11/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20ReservationDriftFailsClosed; budget=180s
+=== RUN   TestIter6568AckERC20ReservationDriftFailsClosed
+--- PASS: TestIter6568AckERC20ReservationDriftFailsClosed (0.07s)
+PASS
+==> completed TestIter6568AckERC20ReservationDriftFailsClosed: 0.086s; subtests=0
+==> pass 1/2 test 12/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckNativeEconomicPayoutUnchanged; budget=180s
+=== RUN   TestIter6568AckNativeEconomicPayoutUnchanged
+--- PASS: TestIter6568AckNativeEconomicPayoutUnchanged (0.06s)
+PASS
+==> completed TestIter6568AckNativeEconomicPayoutUnchanged: 0.075s; subtests=0
+==> pass 1/2 test 13/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568FundedConfirmationAndFailurePaths; budget=180s
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-confirm
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-confirm (0.06s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm (0.01s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-fail
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-fail (0.01s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-fail
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-fail (0.01s)
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths (0.11s)
+PASS
+==> completed TestIter6568FundedConfirmationAndFailurePaths: 0.115s; subtests=4
+==> pass 1/2 test 14/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568FundedProofRejectsAssetDrift; budget=180s
+=== RUN   TestIter6568FundedProofRejectsAssetDrift
+--- PASS: TestIter6568FundedProofRejectsAssetDrift (0.08s)
+PASS
+==> completed TestIter6568FundedProofRejectsAssetDrift: 0.088s; subtests=0
+==> pass 1/2 test 15/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568FundedRestartAndFencedRecovery; budget=180s
+=== RUN   TestIter6568FundedRestartAndFencedRecovery
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/restart
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/restart (0.07s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/fenced
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/fenced (0.02s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/batch
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/batch (0.03s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/direct
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/direct (0.01s)
+--- PASS: TestIter6568FundedRestartAndFencedRecovery (0.13s)
+PASS
+==> completed TestIter6568FundedRestartAndFencedRecovery: 0.140s; subtests=4
+==> pass 1/2 test 16/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingConcurrentSameDigest; budget=180s
+=== RUN   TestIter6568HistoricalAccountingConcurrentSameDigest
+--- PASS: TestIter6568HistoricalAccountingConcurrentSameDigest (0.07s)
+PASS
+==> completed TestIter6568HistoricalAccountingConcurrentSameDigest: 0.084s; subtests=0
+==> pass 1/2 test 17/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingFinalHeaderReceiptDrift; budget=180s
+=== RUN   TestIter6568HistoricalAccountingFinalHeaderReceiptDrift
+--- PASS: TestIter6568HistoricalAccountingFinalHeaderReceiptDrift (0.06s)
+PASS
+==> completed TestIter6568HistoricalAccountingFinalHeaderReceiptDrift: 0.074s; subtests=0
+==> pass 1/2 test 18/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult; budget=180s
+=== RUN   TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult
+--- PASS: TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult (0.08s)
+PASS
+==> completed TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult: 0.088s; subtests=0
+==> pass 1/2 test 19/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan; budget=180s
+=== RUN   TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan
+--- PASS: TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan (0.07s)
+PASS
+==> completed TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan: 0.077s; subtests=0
+==> pass 1/2 test 20/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingRefusesUnsafeEvidence; budget=180s
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/orphan
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/orphan (0.06s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/node-failure
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/node-failure (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/insufficient-depth
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/insufficient-depth (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-event
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-event (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/removed-event
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/removed-event (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/missing-fee
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/missing-fee (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-fixed-fee
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-fixed-fee (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-log-identity
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-log-identity (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/other-legacy-shape
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/other-legacy-shape (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/partial-gas
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/partial-gas (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-token
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-token (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-reservation
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-reservation (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-broadcast-marker
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-broadcast-marker (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-reconciliation-lease
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-reconciliation-lease (0.01s)
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence (0.19s)
+PASS
+==> completed TestIter6568HistoricalAccountingRefusesUnsafeEvidence: 0.204s; subtests=14
+==> pass 1/2 test 21/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases; budget=180s
+=== RUN   TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases
+--- PASS: TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases (0.06s)
+PASS
+==> completed TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases: 0.075s; subtests=0
+==> pass 1/2 test 22/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest; budget=180s
+=== RUN   TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest
+--- PASS: TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest (0.08s)
+PASS
+==> completed TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest: 0.088s; subtests=0
+==> pass 1/2 test 23/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingStalePlanAndAtomicRollback; budget=180s
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/stale-reservation
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/stale-reservation (0.07s)
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-insert-fails
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-insert-fails (0.01s)
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/gas-trigger-undo
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/gas-trigger-undo (0.01s)
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-trigger-key
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-trigger-key (0.02s)
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/reorg-before-commit
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/reorg-before-commit (0.02s)
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback (0.12s)
+PASS
+==> completed TestIter6568HistoricalAccountingStalePlanAndAtomicRollback: 0.136s; subtests=5
+==> pass 1/2 test 24/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568PublicKeyResultConfirmedERC20NoMutation; budget=180s
+=== RUN   TestIter6568PublicKeyResultConfirmedERC20NoMutation
+--- PASS: TestIter6568PublicKeyResultConfirmedERC20NoMutation (0.06s)
+PASS
+==> completed TestIter6568PublicKeyResultConfirmedERC20NoMutation: 0.074s; subtests=0
+==> pass 1/2 test 25/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568PublicKeyResultMissingAndCorruptFailClosed; budget=180s
+=== RUN   TestIter6568PublicKeyResultMissingAndCorruptFailClosed
+--- PASS: TestIter6568PublicKeyResultMissingAndCorruptFailClosed (0.06s)
+PASS
+==> completed TestIter6568PublicKeyResultMissingAndCorruptFailClosed: 0.071s; subtests=0
+==> pass 1/2 test 26/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568RecoveryRejectsMissingTransferAndFee; budget=180s
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer (0.11s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount (0.01s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price (0.01s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap (0.01s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed (0.01s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt (0.01s)
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee (0.16s)
+PASS
+==> completed TestIter6568RecoveryRejectsMissingTransferAndFee: 0.175s; subtests=6
+==> pass 1/2 test 27/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568SettlementRollbackMissingGasAndTrigger; budget=180s
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price (0.06s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas (0.01s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/trigger
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/trigger (0.01s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token (0.01s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation (0.01s)
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger (0.12s)
+PASS
+==> completed TestIter6568SettlementRollbackMissingGasAndTrigger: 0.128s; subtests=5
+==> pass 1/2 test 28/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568WorkerACKRestartWatcherFundedERC20Once; budget=180s
+=== RUN   TestIter6568WorkerACKRestartWatcherFundedERC20Once
+2026/12/12 16:40:37 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x8dcb6f7f4dac2c83e2ff983062ef00a03b4685ed8523f3fff22ee6d4210b0dd4 error="context canceled"
+--- PASS: TestIter6568WorkerACKRestartWatcherFundedERC20Once (0.09s)
+PASS
+==> completed TestIter6568WorkerACKRestartWatcherFundedERC20Once: 0.099s; subtests=0
+==> pass 1/2 test 29/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6569FundingOwnershipAndSchemaGuard; budget=180s
+=== RUN   TestIter6569FundingOwnershipAndSchemaGuard
+--- PASS: TestIter6569FundingOwnershipAndSchemaGuard (0.06s)
+PASS
+==> completed TestIter6569FundingOwnershipAndSchemaGuard: 0.076s; subtests=0
+==> pass 1/2 test 30/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6569OwnerResourcesAtomicAndPrivate; budget=180s
+=== RUN   TestIter6569OwnerResourcesAtomicAndPrivate
+--- PASS: TestIter6569OwnerResourcesAtomicAndPrivate (0.07s)
+PASS
+==> completed TestIter6569OwnerResourcesAtomicAndPrivate: 0.078s; subtests=0
+==> pass 1/2 test 31/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6569PublicationIndependentFromDistribution; budget=180s
+=== RUN   TestIter6569PublicationIndependentFromDistribution
+--- PASS: TestIter6569PublicationIndependentFromDistribution (0.06s)
+PASS
+==> completed TestIter6569PublicationIndependentFromDistribution: 0.075s; subtests=0
+==> pass 1/2 test 32/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestVerifiedRegistrationChallengeRollbackAndReplayIter47; budget=180s
+=== RUN   TestVerifiedRegistrationChallengeRollbackAndReplayIter47
+--- PASS: TestVerifiedRegistrationChallengeRollbackAndReplayIter47 (0.07s)
+PASS
+==> completed TestVerifiedRegistrationChallengeRollbackAndReplayIter47: 0.076s; subtests=0
+==> pass 1/2 test 33/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6564OwnerPolicyProofAndRotation; budget=180s
+=== RUN   TestIter6564OwnerPolicyProofAndRotation
+--- PASS: TestIter6564OwnerPolicyProofAndRotation (0.07s)
+PASS
+==> completed TestIter6564OwnerPolicyProofAndRotation: 0.076s; subtests=0
+==> pass 1/2 test 34/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6564PublicCampaignCompatibility; budget=180s
+=== RUN   TestIter6564PublicCampaignCompatibility
+--- PASS: TestIter6564PublicCampaignCompatibility (0.06s)
+PASS
+==> completed TestIter6564PublicCampaignCompatibility: 0.070s; subtests=0
+==> pass 1/2 test 35/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconcileAfter201PendingSnapshot; budget=180s
+=== RUN   TestIter6566SignedReconcileAfter201PendingSnapshot
+--- PASS: TestIter6566SignedReconcileAfter201PendingSnapshot (0.06s)
+PASS
+==> completed TestIter6566SignedReconcileAfter201PendingSnapshot: 0.070s; subtests=0
+==> pass 1/2 test 36/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconciliationBadOrRepeatedProof; budget=180s
+=== RUN   TestIter6566SignedReconciliationBadOrRepeatedProof
+--- PASS: TestIter6566SignedReconciliationBadOrRepeatedProof (0.05s)
+PASS
+==> completed TestIter6566SignedReconciliationBadOrRepeatedProof: 0.062s; subtests=0
+==> pass 1/2 test 37/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconciliationDurableCreditWithoutRPC; budget=180s
+=== RUN   TestIter6566SignedReconciliationDurableCreditWithoutRPC
+--- PASS: TestIter6566SignedReconciliationDurableCreditWithoutRPC (0.06s)
+PASS
+==> completed TestIter6566SignedReconciliationDurableCreditWithoutRPC: 0.068s; subtests=0
+==> pass 1/2 test 38/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconciliationExactCreditAndAbsent; budget=180s
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent/erc20
+--- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent/erc20 (0.06s)
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent/scv
+--- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent/scv (0.06s)
+--- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent (0.12s)
+PASS
+==> completed TestIter6566SignedReconciliationExactCreditAndAbsent: 0.131s; subtests=2
+==> pass 1/2 test 39/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconciliationIsolationErrorsAndMethods; budget=180s
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/cross_asset
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/cross_asset (0.00s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_campaign
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_campaign (0.00s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_owner_same_campaign
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_owner_same_campaign (0.00s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/unknown_campaign
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/unknown_campaign (0.00s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_asset
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_asset (0.00s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_hash
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_hash (0.00s)
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods (0.06s)
+PASS
+==> completed TestIter6566SignedReconciliationIsolationErrorsAndMethods: 0.075s; subtests=6
+==> pass 1/2 test 40/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence; budget=180s
+=== RUN   TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence
+--- PASS: TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence (0.05s)
+PASS
+==> completed TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence: 0.064s; subtests=0
+==> pass 1/2 test 41/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha; budget=180s
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/origin
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/origin (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/opaque_origin
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/opaque_origin (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/empty_origin
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/empty_origin (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_site
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_site (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_mode
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_mode (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_dest
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_dest (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_user
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_user (0.00s)
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha (0.06s)
+PASS
+==> completed TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha: 0.072s; subtests=7
+==> pass 1/2 test 42/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionConcurrentProofIsSingleUse; budget=180s
+=== RUN   TestIter6567AdmissionConcurrentProofIsSingleUse
+--- PASS: TestIter6567AdmissionConcurrentProofIsSingleUse (0.06s)
+PASS
+==> completed TestIter6567AdmissionConcurrentProofIsSingleUse: 0.068s; subtests=0
+==> pass 1/2 test 43/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha; budget=180s
+=== RUN   TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha
+--- PASS: TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha (0.06s)
+PASS
+==> completed TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha: 0.066s; subtests=0
+==> pass 1/2 test 44/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets; budget=180s
+=== RUN   TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets
+--- PASS: TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets (0.06s)
+PASS
+==> completed TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets: 0.066s; subtests=0
+==> pass 1/2 test 45/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionExpiredProofAndExpiryDuringRisk; budget=180s
+=== RUN   TestIter6567AdmissionExpiredProofAndExpiryDuringRisk
+--- PASS: TestIter6567AdmissionExpiredProofAndExpiryDuringRisk (0.06s)
+PASS
+==> completed TestIter6567AdmissionExpiredProofAndExpiryDuringRisk: 0.066s; subtests=0
+==> pass 1/2 test 46/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionFundedERC20ReservesTokenAndGas; budget=180s
+=== RUN   TestIter6567AdmissionFundedERC20ReservesTokenAndGas
+--- PASS: TestIter6567AdmissionFundedERC20ReservesTokenAndGas (0.06s)
+PASS
+==> completed TestIter6567AdmissionFundedERC20ReservesTokenAndGas: 0.068s; subtests=0
+==> pass 1/2 test 47/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionIPRecipientAndFingerprintRateLimits; budget=180s
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/ip
+--- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/ip (0.06s)
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/address
+--- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/address (0.06s)
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/fingerprint
+--- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/fingerprint (0.06s)
+--- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits (0.18s)
+PASS
+==> completed TestIter6567AdmissionIPRecipientAndFingerprintRateLimits: 0.192s; subtests=3
+==> pass 1/2 test 48/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionInfrastructureFailsClosed; budget=180s
+=== RUN   TestIter6567AdmissionInfrastructureFailsClosed
+--- PASS: TestIter6567AdmissionInfrastructureFailsClosed (0.06s)
+PASS
+==> completed TestIter6567AdmissionInfrastructureFailsClosed: 0.070s; subtests=0
+==> pass 1/2 test 49/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionInvalidProofNeverBypassesCaptcha; budget=180s
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/absent
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/absent (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/id_only
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/id_only (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/signature_only
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/signature_only (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/malformed_signature
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/malformed_signature (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_signer
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_signer (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_recipient
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_recipient (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/missing_challenge
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/missing_challenge (0.00s)
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha (0.06s)
+PASS
+==> completed TestIter6567AdmissionInvalidProofNeverBypassesCaptcha: 0.073s; subtests=7
+==> pass 1/2 test 50/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature; budget=180s
+=== RUN   TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature
+--- PASS: TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature (0.15s)
+PASS
+==> completed TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature: 0.170s; subtests=0
+==> pass 1/2 test 51/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionPublicConfigurationMatchesPolicy; budget=180s
+=== RUN   TestIter6567AdmissionPublicConfigurationMatchesPolicy
+--- PASS: TestIter6567AdmissionPublicConfigurationMatchesPolicy (0.07s)
+PASS
+==> completed TestIter6567AdmissionPublicConfigurationMatchesPolicy: 0.092s; subtests=0
+==> pass 1/2 test 52/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective; budget=180s
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/ip
+--- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/ip (0.00s)
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/address
+--- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/address (0.00s)
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/fingerprint
+--- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/fingerprint (0.00s)
+--- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective (0.07s)
+PASS
+==> completed TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective: 0.084s; subtests=3
+==> pass 1/2 test 53/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity; budget=180s
+=== RUN   TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity
+--- PASS: TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity (0.00s)
+PASS
+==> completed TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity: 0.011s; subtests=0
+==> pass 1/2 test 54/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPCommittedFailureClassAndNoSecretLeak; budget=180s
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other (0.00s)
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak (0.00s)
+PASS
+==> completed TestIter6568HTTPCommittedFailureClassAndNoSecretLeak: 0.013s; subtests=5
+==> pass 1/2 test 55/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim; budget=180s
+=== RUN   TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim
+--- PASS: TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim (0.08s)
+PASS
+==> completed TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim: 0.094s; subtests=0
+==> pass 1/2 test 56/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPRecoveryCORSRemainsExactOrigin; budget=180s
+=== RUN   TestIter6568HTTPRecoveryCORSRemainsExactOrigin
+--- PASS: TestIter6568HTTPRecoveryCORSRemainsExactOrigin (0.00s)
+PASS
+==> completed TestIter6568HTTPRecoveryCORSRemainsExactOrigin: 0.009s; subtests=0
+==> pass 1/2 test 57/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess; budget=180s
+=== RUN   TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess
+--- PASS: TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess (0.00s)
+PASS
+==> completed TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess: 0.011s; subtests=0
+==> pass 1/2 test 58/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials; budget=180s
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden (0.00s)
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials (0.06s)
+PASS
+==> completed TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials: 0.096s; subtests=9
+==> pass 1/2 test 59/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6569HTTPDiscoveryAndSignedOwnerRoutes; budget=180s
+=== RUN   TestIter6569HTTPDiscoveryAndSignedOwnerRoutes
+--- PASS: TestIter6569HTTPDiscoveryAndSignedOwnerRoutes (0.07s)
+PASS
+==> completed TestIter6569HTTPDiscoveryAndSignedOwnerRoutes: 0.081s; subtests=0
+==> pass 1/2 test 60/75 [baseline] ./cmd/scavium-faucet/internal/admin::TestAdmin5305RegisteredResourcesOnly; budget=180s
+=== RUN   TestAdmin5305RegisteredResourcesOnly
+--- PASS: TestAdmin5305RegisteredResourcesOnly (0.00s)
+PASS
+==> completed TestAdmin5305RegisteredResourcesOnly: 0.011s; subtests=0
+==> pass 1/2 test 61/75 [baseline] ./cmd/scavium-faucet/internal/admin::TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles; budget=180s
+=== RUN   TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles
+--- PASS: TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles (0.00s)
+PASS
+==> completed TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles: 0.009s; subtests=0
+==> pass 1/2 test 62/75 [baseline] ./cmd/scavium-faucet/internal/admin::TestRole5129ReadResourceMatrix; budget=180s
+=== RUN   TestRole5129ReadResourceMatrix
+--- PASS: TestRole5129ReadResourceMatrix (0.00s)
+PASS
+==> completed TestRole5129ReadResourceMatrix: 0.009s; subtests=0
+==> pass 1/2 test 63/75 [baseline] ./cmd/scavium-faucet/internal/admin::TestRole5300AdminMethodAllowlist; budget=180s
+=== RUN   TestRole5300AdminMethodAllowlist
+--- PASS: TestRole5300AdminMethodAllowlist (0.00s)
+PASS
+==> completed TestRole5300AdminMethodAllowlist: 0.013s; subtests=0
+==> pass 1/2 test 64/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestDurableFixture6568_1CompleteEmptySchema; budget=180s
+=== RUN   TestDurableFixture6568_1CompleteEmptySchema
+--- PASS: TestDurableFixture6568_1CompleteEmptySchema (0.07s)
+PASS
+==> completed TestDurableFixture6568_1CompleteEmptySchema: 0.079s; subtests=0
+==> pass 1/2 test 65/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestDurableFixture6568_1ExclusiveAndInvalidPaths; budget=180s
+=== RUN   TestDurableFixture6568_1ExclusiveAndInvalidPaths
+--- PASS: TestDurableFixture6568_1ExclusiveAndInvalidPaths (0.06s)
+PASS
+==> completed TestDurableFixture6568_1ExclusiveAndInvalidPaths: 0.071s; subtests=0
+==> pass 1/2 test 66/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestDurableFixture6568_1GuardsOnReopen; budget=180s
+=== RUN   TestDurableFixture6568_1GuardsOnReopen
+--- PASS: TestDurableFixture6568_1GuardsOnReopen (0.07s)
+PASS
+==> completed TestDurableFixture6568_1GuardsOnReopen: 0.083s; subtests=0
+==> pass 1/2 test 67/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestDurableFixture6568_1IsolationAndReopen; budget=180s
+=== RUN   TestDurableFixture6568_1IsolationAndReopen
+--- PASS: TestDurableFixture6568_1IsolationAndReopen (0.08s)
+PASS
+==> completed TestDurableFixture6568_1IsolationAndReopen: 0.089s; subtests=0
+==> pass 1/2 test 68/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestIter5741RateLimitWriterRejectsOutOfBucketEvidence; budget=180s
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/both-before-bucket
+--- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/both-before-bucket (0.06s)
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/created-before-bucket
+--- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/created-before-bucket (0.01s)
+--- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence (0.07s)
+PASS
+==> completed TestIter5741RateLimitWriterRejectsOutOfBucketEvidence: 0.081s; subtests=2
+==> pass 1/2 test 69/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter1778InvalidInputsFailClosed; budget=180s
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/zero_window
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/zero_window (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/negative_window
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/negative_window (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/subsecond_window
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/subsecond_window (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/fractional_window
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/fractional_window (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/zero_limit
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/zero_limit (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/negative_limit
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/negative_limit (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/empty_key
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/empty_key (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/blank_key
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/blank_key (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/ambiguous_key
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/ambiguous_key (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/nil_context
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/nil_context (0.00s)
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed (0.06s)
+PASS
+==> completed TestRateLimiter1778InvalidInputsFailClosed: 0.071s; subtests=10
+==> pass 1/2 test 70/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter1779CorruptCountersFailClosed; budget=180s
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/overflow
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed/overflow (0.08s)
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/negative
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed/negative (0.03s)
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/blob
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed/blob (0.01s)
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/real
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed/real (0.01s)
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/text
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed/text (0.01s)
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed (0.13s)
+PASS
+==> completed TestRateLimiter1779CorruptCountersFailClosed: 0.150s; subtests=5
+==> pass 1/2 test 71/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter1780CrossConnectionCounterIntegrity; budget=180s
+=== RUN   TestRateLimiter1780CrossConnectionCounterIntegrity
+--- PASS: TestRateLimiter1780CrossConnectionCounterIntegrity (0.08s)
+PASS
+==> completed TestRateLimiter1780CrossConnectionCounterIntegrity: 0.090s; subtests=0
+==> pass 1/2 test 72/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter1782ExactIntegerWindows; budget=180s
+=== RUN   TestRateLimiter1782ExactIntegerWindows
+--- PASS: TestRateLimiter1782ExactIntegerWindows (0.06s)
+PASS
+==> completed TestRateLimiter1782ExactIntegerWindows: 0.140s; subtests=0
+==> pass 1/2 test 73/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter1783CorruptBucketChronologyRollsBack; budget=180s
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/invalid-created
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/invalid-created (0.08s)
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/future-created
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/future-created (0.01s)
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/updated-before-created
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/updated-before-created (0.01s)
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/blob-created
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/blob-created (0.01s)
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/real-updated
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/real-updated (0.01s)
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack (0.10s)
+PASS
+==> completed TestRateLimiter1783CorruptBucketChronologyRollsBack: 0.113s; subtests=5
+==> pass 1/2 test 74/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter6569_1ConcurrentStoresKeepQuota; budget=180s
+=== RUN   TestRateLimiter6569_1ConcurrentStoresKeepQuota
+--- PASS: TestRateLimiter6569_1ConcurrentStoresKeepQuota (0.08s)
+PASS
+==> completed TestRateLimiter6569_1ConcurrentStoresKeepQuota: 0.086s; subtests=0
+==> pass 1/2 test 75/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter6569_1WriterClockAfterPoolWait; budget=180s
+=== RUN   TestRateLimiter6569_1WriterClockAfterPoolWait
+--- PASS: TestRateLimiter6569_1WriterClockAfterPoolWait (0.07s)
+PASS
+==> completed TestRateLimiter6569_1WriterClockAfterPoolWait: 0.077s; subtests=0
+PASS focal {"additional": 12, "baseline": 63, "failed": 0, "pass_number": 1, "skipped": 0, "subtests": 111, "timeout_scope": "one_top_level_and_all_subtests"}
+==> pass 2/2 test 1/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6561PilotCreateDisabledAndAtomicAudit; budget=180s
+=== RUN   TestIter6561PilotCreateDisabledAndAtomicAudit
+--- PASS: TestIter6561PilotCreateDisabledAndAtomicAudit (0.06s)
+PASS
+==> completed TestIter6561PilotCreateDisabledAndAtomicAudit: 0.069s; subtests=0
+==> pass 2/2 test 2/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6562InvalidMoneyAndSharedLedger; budget=180s
+=== RUN   TestIter6562InvalidMoneyAndSharedLedger
+--- PASS: TestIter6562InvalidMoneyAndSharedLedger (0.00s)
+PASS
+==> completed TestIter6562InvalidMoneyAndSharedLedger: 0.011s; subtests=0
+==> pass 2/2 test 3/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6562OwnerFundingAtomicDepositAndIsolation; budget=180s
+=== RUN   TestIter6562OwnerFundingAtomicDepositAndIsolation
+--- PASS: TestIter6562OwnerFundingAtomicDepositAndIsolation (0.06s)
+PASS
+==> completed TestIter6562OwnerFundingAtomicDepositAndIsolation: 0.073s; subtests=0
+==> pass 2/2 test 4/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed; budget=180s
+=== RUN   TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed
+--- PASS: TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed (0.06s)
+PASS
+==> completed TestIter6566SQLiteReconcileBadLedgerAndUnavailableFailClosed: 0.072s; subtests=0
+==> pass 2/2 test 5/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness; budget=180s
+=== RUN   TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness
+--- PASS: TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness (0.07s)
+PASS
+==> completed TestIter6566SQLiteReconcileCaseVariantGlobalUniqueness: 0.079s; subtests=0
+==> pass 2/2 test 6/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6566SQLiteReconcileConcurrentCreditSnapshot; budget=180s
+=== RUN   TestIter6566SQLiteReconcileConcurrentCreditSnapshot
+--- PASS: TestIter6566SQLiteReconcileConcurrentCreditSnapshot (0.14s)
+PASS
+==> completed TestIter6566SQLiteReconcileConcurrentCreditSnapshot: 0.157s; subtests=0
+==> pass 2/2 test 7/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts; budget=180s
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/erc20
+--- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/erc20 (0.07s)
+=== RUN   TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/scv
+--- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts/scv (0.01s)
+--- PASS: TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts (0.08s)
+PASS
+==> completed TestIter6566SQLiteReconcileERC20SCVAndGlobalConflicts: 0.102s; subtests=2
+==> pass 2/2 test 8/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence; budget=180s
+=== RUN   TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence
+--- PASS: TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence (0.06s)
+PASS
+==> completed TestIter6566SQLiteReconcileMissingGlobalPrimaryKeyCannotClaimAbsence: 0.074s; subtests=0
+==> pass 2/2 test 9/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20EconomicPayoutAndReadback; budget=180s
+=== RUN   TestIter6568AckERC20EconomicPayoutAndReadback
+--- PASS: TestIter6568AckERC20EconomicPayoutAndReadback (0.06s)
+PASS
+==> completed TestIter6568AckERC20EconomicPayoutAndReadback: 0.076s; subtests=0
+==> pass 2/2 test 10/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout; budget=180s
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination (0.08s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero (0.01s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver (0.01s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount (0.01s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender (0.01s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type (0.01s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract (0.01s)
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout (0.15s)
+PASS
+==> completed TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout: 0.159s; subtests=7
+==> pass 2/2 test 11/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20ReservationDriftFailsClosed; budget=180s
+=== RUN   TestIter6568AckERC20ReservationDriftFailsClosed
+--- PASS: TestIter6568AckERC20ReservationDriftFailsClosed (0.08s)
+PASS
+==> completed TestIter6568AckERC20ReservationDriftFailsClosed: 0.092s; subtests=0
+==> pass 2/2 test 12/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckNativeEconomicPayoutUnchanged; budget=180s
+=== RUN   TestIter6568AckNativeEconomicPayoutUnchanged
+--- PASS: TestIter6568AckNativeEconomicPayoutUnchanged (0.06s)
+PASS
+==> completed TestIter6568AckNativeEconomicPayoutUnchanged: 0.073s; subtests=0
+==> pass 2/2 test 13/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568FundedConfirmationAndFailurePaths; budget=180s
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-confirm
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-confirm (0.07s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm (0.01s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-fail
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-fail (0.01s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-fail
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-fail (0.01s)
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths (0.11s)
+PASS
+==> completed TestIter6568FundedConfirmationAndFailurePaths: 0.121s; subtests=4
+==> pass 2/2 test 14/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568FundedProofRejectsAssetDrift; budget=180s
+=== RUN   TestIter6568FundedProofRejectsAssetDrift
+--- PASS: TestIter6568FundedProofRejectsAssetDrift (0.07s)
+PASS
+==> completed TestIter6568FundedProofRejectsAssetDrift: 0.081s; subtests=0
+==> pass 2/2 test 15/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568FundedRestartAndFencedRecovery; budget=180s
+=== RUN   TestIter6568FundedRestartAndFencedRecovery
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/restart
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/restart (0.08s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/fenced
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/fenced (0.02s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/batch
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/batch (0.02s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/direct
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/direct (0.01s)
+--- PASS: TestIter6568FundedRestartAndFencedRecovery (0.13s)
+PASS
+==> completed TestIter6568FundedRestartAndFencedRecovery: 0.144s; subtests=4
+==> pass 2/2 test 16/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingConcurrentSameDigest; budget=180s
+=== RUN   TestIter6568HistoricalAccountingConcurrentSameDigest
+--- PASS: TestIter6568HistoricalAccountingConcurrentSameDigest (0.08s)
+PASS
+==> completed TestIter6568HistoricalAccountingConcurrentSameDigest: 0.095s; subtests=0
+==> pass 2/2 test 17/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingFinalHeaderReceiptDrift; budget=180s
+=== RUN   TestIter6568HistoricalAccountingFinalHeaderReceiptDrift
+--- PASS: TestIter6568HistoricalAccountingFinalHeaderReceiptDrift (0.06s)
+PASS
+==> completed TestIter6568HistoricalAccountingFinalHeaderReceiptDrift: 0.070s; subtests=0
+==> pass 2/2 test 18/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult; budget=180s
+=== RUN   TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult
+--- PASS: TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult (0.08s)
+PASS
+==> completed TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult: 0.089s; subtests=0
+==> pass 2/2 test 19/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan; budget=180s
+=== RUN   TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan
+--- PASS: TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan (0.08s)
+PASS
+==> completed TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan: 0.092s; subtests=0
+==> pass 2/2 test 20/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingRefusesUnsafeEvidence; budget=180s
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/orphan
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/orphan (0.07s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/node-failure
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/node-failure (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/insufficient-depth
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/insufficient-depth (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-event
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-event (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/removed-event
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/removed-event (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/missing-fee
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/missing-fee (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-fixed-fee
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-fixed-fee (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-log-identity
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/wrong-log-identity (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/other-legacy-shape
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/other-legacy-shape (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/partial-gas
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/partial-gas (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-token
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-token (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-reservation
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/blob-reservation (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-broadcast-marker
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-broadcast-marker (0.01s)
+=== RUN   TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-reconciliation-lease
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence/live-reconciliation-lease (0.01s)
+--- PASS: TestIter6568HistoricalAccountingRefusesUnsafeEvidence (0.20s)
+PASS
+==> completed TestIter6568HistoricalAccountingRefusesUnsafeEvidence: 0.210s; subtests=14
+==> pass 2/2 test 21/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases; budget=180s
+=== RUN   TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases
+--- PASS: TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases (0.07s)
+PASS
+==> completed TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases: 0.080s; subtests=0
+==> pass 2/2 test 22/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest; budget=180s
+=== RUN   TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest
+--- PASS: TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest (0.08s)
+PASS
+==> completed TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest: 0.094s; subtests=0
+==> pass 2/2 test 23/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568HistoricalAccountingStalePlanAndAtomicRollback; budget=180s
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/stale-reservation
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/stale-reservation (0.06s)
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-insert-fails
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-insert-fails (0.01s)
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/gas-trigger-undo
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/gas-trigger-undo (0.01s)
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-trigger-key
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/audit-trigger-key (0.01s)
+=== RUN   TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/reorg-before-commit
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback/reorg-before-commit (0.02s)
+--- PASS: TestIter6568HistoricalAccountingStalePlanAndAtomicRollback (0.11s)
+PASS
+==> completed TestIter6568HistoricalAccountingStalePlanAndAtomicRollback: 0.126s; subtests=5
+==> pass 2/2 test 24/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568PublicKeyResultConfirmedERC20NoMutation; budget=180s
+=== RUN   TestIter6568PublicKeyResultConfirmedERC20NoMutation
+--- PASS: TestIter6568PublicKeyResultConfirmedERC20NoMutation (0.07s)
+PASS
+==> completed TestIter6568PublicKeyResultConfirmedERC20NoMutation: 0.078s; subtests=0
+==> pass 2/2 test 25/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568PublicKeyResultMissingAndCorruptFailClosed; budget=180s
+=== RUN   TestIter6568PublicKeyResultMissingAndCorruptFailClosed
+--- PASS: TestIter6568PublicKeyResultMissingAndCorruptFailClosed (0.09s)
+PASS
+==> completed TestIter6568PublicKeyResultMissingAndCorruptFailClosed: 0.113s; subtests=0
+==> pass 2/2 test 26/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568RecoveryRejectsMissingTransferAndFee; budget=180s
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer (0.09s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount (0.01s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price (0.01s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap (0.01s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed (0.01s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt (0.01s)
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee (0.15s)
+PASS
+==> completed TestIter6568RecoveryRejectsMissingTransferAndFee: 0.215s; subtests=6
+==> pass 2/2 test 27/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568SettlementRollbackMissingGasAndTrigger; budget=180s
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price (0.08s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas (0.01s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/trigger
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/trigger (0.02s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token (0.01s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation (0.01s)
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger (0.14s)
+PASS
+==> completed TestIter6568SettlementRollbackMissingGasAndTrigger: 0.161s; subtests=5
+==> pass 2/2 test 28/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568WorkerACKRestartWatcherFundedERC20Once; budget=180s
+=== RUN   TestIter6568WorkerACKRestartWatcherFundedERC20Once
+2026/12/12 16:40:43 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x9c47b89ee651ebf4ee1f76ef6e54aabab794e82afe7987391ee037101868e056 error="context canceled"
+--- PASS: TestIter6568WorkerACKRestartWatcherFundedERC20Once (0.10s)
+PASS
+==> completed TestIter6568WorkerACKRestartWatcherFundedERC20Once: 0.108s; subtests=0
+==> pass 2/2 test 29/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6569FundingOwnershipAndSchemaGuard; budget=180s
+=== RUN   TestIter6569FundingOwnershipAndSchemaGuard
+--- PASS: TestIter6569FundingOwnershipAndSchemaGuard (0.07s)
+PASS
+==> completed TestIter6569FundingOwnershipAndSchemaGuard: 0.082s; subtests=0
+==> pass 2/2 test 30/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6569OwnerResourcesAtomicAndPrivate; budget=180s
+=== RUN   TestIter6569OwnerResourcesAtomicAndPrivate
+--- PASS: TestIter6569OwnerResourcesAtomicAndPrivate (0.07s)
+PASS
+==> completed TestIter6569OwnerResourcesAtomicAndPrivate: 0.085s; subtests=0
+==> pass 2/2 test 31/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestIter6569PublicationIndependentFromDistribution; budget=180s
+=== RUN   TestIter6569PublicationIndependentFromDistribution
+--- PASS: TestIter6569PublicationIndependentFromDistribution (0.07s)
+PASS
+==> completed TestIter6569PublicationIndependentFromDistribution: 0.081s; subtests=0
+==> pass 2/2 test 32/75 [baseline] ./cmd/scavium-faucet/internal/store/sqlite::TestVerifiedRegistrationChallengeRollbackAndReplayIter47; budget=180s
+=== RUN   TestVerifiedRegistrationChallengeRollbackAndReplayIter47
+--- PASS: TestVerifiedRegistrationChallengeRollbackAndReplayIter47 (0.07s)
+PASS
+==> completed TestVerifiedRegistrationChallengeRollbackAndReplayIter47: 0.077s; subtests=0
+==> pass 2/2 test 33/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6564OwnerPolicyProofAndRotation; budget=180s
+=== RUN   TestIter6564OwnerPolicyProofAndRotation
+--- PASS: TestIter6564OwnerPolicyProofAndRotation (0.06s)
+PASS
+==> completed TestIter6564OwnerPolicyProofAndRotation: 0.066s; subtests=0
+==> pass 2/2 test 34/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6564PublicCampaignCompatibility; budget=180s
+=== RUN   TestIter6564PublicCampaignCompatibility
+--- PASS: TestIter6564PublicCampaignCompatibility (0.07s)
+PASS
+==> completed TestIter6564PublicCampaignCompatibility: 0.081s; subtests=0
+==> pass 2/2 test 35/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconcileAfter201PendingSnapshot; budget=180s
+=== RUN   TestIter6566SignedReconcileAfter201PendingSnapshot
+--- PASS: TestIter6566SignedReconcileAfter201PendingSnapshot (0.05s)
+PASS
+==> completed TestIter6566SignedReconcileAfter201PendingSnapshot: 0.064s; subtests=0
+==> pass 2/2 test 36/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconciliationBadOrRepeatedProof; budget=180s
+=== RUN   TestIter6566SignedReconciliationBadOrRepeatedProof
+--- PASS: TestIter6566SignedReconciliationBadOrRepeatedProof (0.06s)
+PASS
+==> completed TestIter6566SignedReconciliationBadOrRepeatedProof: 0.073s; subtests=0
+==> pass 2/2 test 37/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconciliationDurableCreditWithoutRPC; budget=180s
+=== RUN   TestIter6566SignedReconciliationDurableCreditWithoutRPC
+--- PASS: TestIter6566SignedReconciliationDurableCreditWithoutRPC (0.05s)
+PASS
+==> completed TestIter6566SignedReconciliationDurableCreditWithoutRPC: 0.066s; subtests=0
+==> pass 2/2 test 38/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconciliationExactCreditAndAbsent; budget=180s
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent/erc20
+--- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent/erc20 (0.06s)
+=== RUN   TestIter6566SignedReconciliationExactCreditAndAbsent/scv
+--- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent/scv (0.06s)
+--- PASS: TestIter6566SignedReconciliationExactCreditAndAbsent (0.13s)
+PASS
+==> completed TestIter6566SignedReconciliationExactCreditAndAbsent: 0.139s; subtests=2
+==> pass 2/2 test 39/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconciliationIsolationErrorsAndMethods; budget=180s
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/cross_asset
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/cross_asset (0.00s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_campaign
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_campaign (0.00s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_owner_same_campaign
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/foreign_owner_same_campaign (0.00s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/unknown_campaign
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/unknown_campaign (0.00s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_asset
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_asset (0.00s)
+=== RUN   TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_hash
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods/bad_hash (0.00s)
+--- PASS: TestIter6566SignedReconciliationIsolationErrorsAndMethods (0.07s)
+PASS
+==> completed TestIter6566SignedReconciliationIsolationErrorsAndMethods: 0.083s; subtests=6
+==> pass 2/2 test 40/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence; budget=180s
+=== RUN   TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence
+--- PASS: TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence (0.07s)
+PASS
+==> completed TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence: 0.075s; subtests=0
+==> pass 2/2 test 41/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha; budget=180s
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/origin
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/origin (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/opaque_origin
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/opaque_origin (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/empty_origin
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/empty_origin (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_site
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_site (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_mode
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_mode (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_dest
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_dest (0.00s)
+=== RUN   TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_user
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha/fetch_user (0.00s)
+--- PASS: TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha (0.07s)
+PASS
+==> completed TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha: 0.081s; subtests=7
+==> pass 2/2 test 42/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionConcurrentProofIsSingleUse; budget=180s
+=== RUN   TestIter6567AdmissionConcurrentProofIsSingleUse
+--- PASS: TestIter6567AdmissionConcurrentProofIsSingleUse (0.08s)
+PASS
+==> completed TestIter6567AdmissionConcurrentProofIsSingleUse: 0.087s; subtests=0
+==> pass 2/2 test 43/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha; budget=180s
+=== RUN   TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha
+--- PASS: TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha (0.06s)
+PASS
+==> completed TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha: 0.071s; subtests=0
+==> pass 2/2 test 44/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets; budget=180s
+=== RUN   TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets
+--- PASS: TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets (0.06s)
+PASS
+==> completed TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets: 0.069s; subtests=0
+==> pass 2/2 test 45/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionExpiredProofAndExpiryDuringRisk; budget=180s
+=== RUN   TestIter6567AdmissionExpiredProofAndExpiryDuringRisk
+--- PASS: TestIter6567AdmissionExpiredProofAndExpiryDuringRisk (0.06s)
+PASS
+==> completed TestIter6567AdmissionExpiredProofAndExpiryDuringRisk: 0.068s; subtests=0
+==> pass 2/2 test 46/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionFundedERC20ReservesTokenAndGas; budget=180s
+=== RUN   TestIter6567AdmissionFundedERC20ReservesTokenAndGas
+--- PASS: TestIter6567AdmissionFundedERC20ReservesTokenAndGas (0.08s)
+PASS
+==> completed TestIter6567AdmissionFundedERC20ReservesTokenAndGas: 0.088s; subtests=0
+==> pass 2/2 test 47/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionIPRecipientAndFingerprintRateLimits; budget=180s
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/ip
+--- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/ip (0.07s)
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/address
+--- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/address (0.09s)
+=== RUN   TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/fingerprint
+--- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits/fingerprint (0.20s)
+--- PASS: TestIter6567AdmissionIPRecipientAndFingerprintRateLimits (0.35s)
+PASS
+==> completed TestIter6567AdmissionIPRecipientAndFingerprintRateLimits: 0.371s; subtests=3
+==> pass 2/2 test 48/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionInfrastructureFailsClosed; budget=180s
+=== RUN   TestIter6567AdmissionInfrastructureFailsClosed
+--- PASS: TestIter6567AdmissionInfrastructureFailsClosed (0.07s)
+PASS
+==> completed TestIter6567AdmissionInfrastructureFailsClosed: 0.092s; subtests=0
+==> pass 2/2 test 49/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionInvalidProofNeverBypassesCaptcha; budget=180s
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/absent
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/absent (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/id_only
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/id_only (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/signature_only
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/signature_only (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/malformed_signature
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/malformed_signature (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_signer
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_signer (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_recipient
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/different_recipient (0.00s)
+=== RUN   TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/missing_challenge
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha/missing_challenge (0.00s)
+--- PASS: TestIter6567AdmissionInvalidProofNeverBypassesCaptcha (0.07s)
+PASS
+==> completed TestIter6567AdmissionInvalidProofNeverBypassesCaptcha: 0.083s; subtests=7
+==> pass 2/2 test 50/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature; budget=180s
+=== RUN   TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature
+--- PASS: TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature (0.07s)
+PASS
+==> completed TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature: 0.080s; subtests=0
+==> pass 2/2 test 51/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionPublicConfigurationMatchesPolicy; budget=180s
+=== RUN   TestIter6567AdmissionPublicConfigurationMatchesPolicy
+--- PASS: TestIter6567AdmissionPublicConfigurationMatchesPolicy (0.06s)
+PASS
+==> completed TestIter6567AdmissionPublicConfigurationMatchesPolicy: 0.075s; subtests=0
+==> pass 2/2 test 52/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective; budget=180s
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/ip
+--- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/ip (0.00s)
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/address
+--- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/address (0.00s)
+=== RUN   TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/fingerprint
+--- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective/fingerprint (0.00s)
+--- PASS: TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective (0.08s)
+PASS
+==> completed TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective: 0.095s; subtests=3
+==> pass 2/2 test 53/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity; budget=180s
+=== RUN   TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity
+--- PASS: TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity (0.00s)
+PASS
+==> completed TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity: 0.011s; subtests=0
+==> pass 2/2 test 54/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPCommittedFailureClassAndNoSecretLeak; budget=180s
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other (0.00s)
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak (0.00s)
+PASS
+==> completed TestIter6568HTTPCommittedFailureClassAndNoSecretLeak: 0.016s; subtests=5
+==> pass 2/2 test 55/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim; budget=180s
+=== RUN   TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim
+--- PASS: TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim (0.07s)
+PASS
+==> completed TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim: 0.086s; subtests=0
+==> pass 2/2 test 56/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPRecoveryCORSRemainsExactOrigin; budget=180s
+=== RUN   TestIter6568HTTPRecoveryCORSRemainsExactOrigin
+--- PASS: TestIter6568HTTPRecoveryCORSRemainsExactOrigin (0.00s)
+PASS
+==> completed TestIter6568HTTPRecoveryCORSRemainsExactOrigin: 0.009s; subtests=0
+==> pass 2/2 test 57/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess; budget=180s
+=== RUN   TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess
+--- PASS: TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess (0.00s)
+PASS
+==> completed TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess: 0.011s; subtests=0
+==> pass 2/2 test 58/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials; budget=180s
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden (0.00s)
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials (0.07s)
+PASS
+==> completed TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials: 0.075s; subtests=9
+==> pass 2/2 test 59/75 [baseline] ./cmd/scavium-faucet/internal/httpapi::TestIter6569HTTPDiscoveryAndSignedOwnerRoutes; budget=180s
+=== RUN   TestIter6569HTTPDiscoveryAndSignedOwnerRoutes
+--- PASS: TestIter6569HTTPDiscoveryAndSignedOwnerRoutes (0.06s)
+PASS
+==> completed TestIter6569HTTPDiscoveryAndSignedOwnerRoutes: 0.072s; subtests=0
+==> pass 2/2 test 60/75 [baseline] ./cmd/scavium-faucet/internal/admin::TestAdmin5305RegisteredResourcesOnly; budget=180s
+=== RUN   TestAdmin5305RegisteredResourcesOnly
+--- PASS: TestAdmin5305RegisteredResourcesOnly (0.00s)
+PASS
+==> completed TestAdmin5305RegisteredResourcesOnly: 0.014s; subtests=0
+==> pass 2/2 test 61/75 [baseline] ./cmd/scavium-faucet/internal/admin::TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles; budget=180s
+=== RUN   TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles
+--- PASS: TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles (0.00s)
+PASS
+==> completed TestAdmin5314MutationOnlyDetailsCannotBeReadByLowerRoles: 0.013s; subtests=0
+==> pass 2/2 test 62/75 [baseline] ./cmd/scavium-faucet/internal/admin::TestRole5129ReadResourceMatrix; budget=180s
+=== RUN   TestRole5129ReadResourceMatrix
+--- PASS: TestRole5129ReadResourceMatrix (0.00s)
+PASS
+==> completed TestRole5129ReadResourceMatrix: 0.009s; subtests=0
+==> pass 2/2 test 63/75 [baseline] ./cmd/scavium-faucet/internal/admin::TestRole5300AdminMethodAllowlist; budget=180s
+=== RUN   TestRole5300AdminMethodAllowlist
+--- PASS: TestRole5300AdminMethodAllowlist (0.00s)
+PASS
+==> completed TestRole5300AdminMethodAllowlist: 0.010s; subtests=0
+==> pass 2/2 test 64/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestDurableFixture6568_1CompleteEmptySchema; budget=180s
+=== RUN   TestDurableFixture6568_1CompleteEmptySchema
+--- PASS: TestDurableFixture6568_1CompleteEmptySchema (0.09s)
+PASS
+==> completed TestDurableFixture6568_1CompleteEmptySchema: 0.107s; subtests=0
+==> pass 2/2 test 65/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestDurableFixture6568_1ExclusiveAndInvalidPaths; budget=180s
+=== RUN   TestDurableFixture6568_1ExclusiveAndInvalidPaths
+--- PASS: TestDurableFixture6568_1ExclusiveAndInvalidPaths (0.07s)
+PASS
+==> completed TestDurableFixture6568_1ExclusiveAndInvalidPaths: 0.083s; subtests=0
+==> pass 2/2 test 66/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestDurableFixture6568_1GuardsOnReopen; budget=180s
+=== RUN   TestDurableFixture6568_1GuardsOnReopen
+--- PASS: TestDurableFixture6568_1GuardsOnReopen (0.08s)
+PASS
+==> completed TestDurableFixture6568_1GuardsOnReopen: 0.094s; subtests=0
+==> pass 2/2 test 67/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestDurableFixture6568_1IsolationAndReopen; budget=180s
+=== RUN   TestDurableFixture6568_1IsolationAndReopen
+--- PASS: TestDurableFixture6568_1IsolationAndReopen (0.09s)
+PASS
+==> completed TestDurableFixture6568_1IsolationAndReopen: 0.105s; subtests=0
+==> pass 2/2 test 68/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestIter5741RateLimitWriterRejectsOutOfBucketEvidence; budget=180s
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/both-before-bucket
+--- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/both-before-bucket (0.12s)
+=== RUN   TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/created-before-bucket
+--- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence/created-before-bucket (0.01s)
+--- PASS: TestIter5741RateLimitWriterRejectsOutOfBucketEvidence (0.13s)
+PASS
+==> completed TestIter5741RateLimitWriterRejectsOutOfBucketEvidence: 0.140s; subtests=2
+==> pass 2/2 test 69/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter1778InvalidInputsFailClosed; budget=180s
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/zero_window
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/zero_window (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/negative_window
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/negative_window (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/subsecond_window
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/subsecond_window (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/fractional_window
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/fractional_window (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/zero_limit
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/zero_limit (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/negative_limit
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/negative_limit (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/empty_key
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/empty_key (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/blank_key
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/blank_key (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/ambiguous_key
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/ambiguous_key (0.00s)
+=== RUN   TestRateLimiter1778InvalidInputsFailClosed/nil_context
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed/nil_context (0.00s)
+--- PASS: TestRateLimiter1778InvalidInputsFailClosed (0.07s)
+PASS
+==> completed TestRateLimiter1778InvalidInputsFailClosed: 0.094s; subtests=10
+==> pass 2/2 test 70/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter1779CorruptCountersFailClosed; budget=180s
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/overflow
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed/overflow (0.07s)
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/negative
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed/negative (0.01s)
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/blob
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed/blob (0.01s)
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/real
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed/real (0.01s)
+=== RUN   TestRateLimiter1779CorruptCountersFailClosed/text
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed/text (0.01s)
+--- PASS: TestRateLimiter1779CorruptCountersFailClosed (0.10s)
+PASS
+==> completed TestRateLimiter1779CorruptCountersFailClosed: 0.113s; subtests=5
+==> pass 2/2 test 71/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter1780CrossConnectionCounterIntegrity; budget=180s
+=== RUN   TestRateLimiter1780CrossConnectionCounterIntegrity
+--- PASS: TestRateLimiter1780CrossConnectionCounterIntegrity (0.07s)
+PASS
+==> completed TestRateLimiter1780CrossConnectionCounterIntegrity: 0.084s; subtests=0
+==> pass 2/2 test 72/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter1782ExactIntegerWindows; budget=180s
+=== RUN   TestRateLimiter1782ExactIntegerWindows
+--- PASS: TestRateLimiter1782ExactIntegerWindows (0.09s)
+PASS
+==> completed TestRateLimiter1782ExactIntegerWindows: 0.097s; subtests=0
+==> pass 2/2 test 73/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter1783CorruptBucketChronologyRollsBack; budget=180s
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/invalid-created
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/invalid-created (0.07s)
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/future-created
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/future-created (0.02s)
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/updated-before-created
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/updated-before-created (0.01s)
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/blob-created
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/blob-created (0.01s)
+=== RUN   TestRateLimiter1783CorruptBucketChronologyRollsBack/real-updated
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack/real-updated (0.01s)
+--- PASS: TestRateLimiter1783CorruptBucketChronologyRollsBack (0.11s)
+PASS
+==> completed TestRateLimiter1783CorruptBucketChronologyRollsBack: 0.130s; subtests=5
+==> pass 2/2 test 74/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter6569_1ConcurrentStoresKeepQuota; budget=180s
+=== RUN   TestRateLimiter6569_1ConcurrentStoresKeepQuota
+--- PASS: TestRateLimiter6569_1ConcurrentStoresKeepQuota (0.10s)
+PASS
+==> completed TestRateLimiter6569_1ConcurrentStoresKeepQuota: 0.115s; subtests=0
+==> pass 2/2 test 75/75 [additional] ./cmd/scavium-faucet/internal/store/sqlite::TestRateLimiter6569_1WriterClockAfterPoolWait; budget=180s
+=== RUN   TestRateLimiter6569_1WriterClockAfterPoolWait
+--- PASS: TestRateLimiter6569_1WriterClockAfterPoolWait (0.16s)
+PASS
+==> completed TestRateLimiter6569_1WriterClockAfterPoolWait: 0.178s; subtests=0
+PASS focal {"additional": 12, "baseline": 63, "failed": 0, "pass_number": 2, "skipped": 0, "subtests": 111, "timeout_scope": "one_top_level_and_all_subtests"}
+PASS focal total {"additional": 24, "baseline": 126, "subtests": 222}
+==> Checking published canonical block identity
+go test -count=1 -timeout 180s ./scripts/impl26/canonicalguard
+ok  	scavium-netgen/scripts/impl26/canonicalguard	0.003s
+go run ./scripts/impl26/canonicalguard --root . --go "go" --timeout 180s
+{
+  "status": "PASS",
+  "production_files": 295,
+  "checked_packages": 48,
+  "transaction_hash_selectors": 47,
+  "reviewed_qbft_hash_exceptions": 1,
+  "violations": []
+}
+==> compile ./cmd/scavium-faucet; executable=/workspace/scratch/97a148f2f754/toolchain6569_2/go/bin/go; budget=600s
+==> compiled ./cmd/scavium-faucet; elapsed=1.771s; budget=600s
+==> compile ./cmd/scavium-faucet/maintenance/accounting-reconcile; executable=/workspace/scratch/97a148f2f754/toolchain6569_2/go/bin/go; budget=600s
+==> compiled ./cmd/scavium-faucet/maintenance/accounting-reconcile; elapsed=1.270s; budget=600s
+{
+  "cross_filesystem_safe": true,
+  "cut": "6569.2",
+  "focused_selection_6569_1": "UNCHANGED",
+  "go_timeout_scope": "one_top_level_and_all_subtests",
+  "hardlinks_used": false,
+  "historical_6569_1_shadow": "PASS",
+  "historical_audit_prefix": "PASS",
+  "historical_chain": "PASS",
+  "operator_go_build_timeout_default": "600s",
+  "operator_go_timeout_default": "180s",
+  "payload_scope": "test_infrastructure_and_build_budget",
+  "remote_side_effects": false,
+  "status": "PASS",
+  "verified_files": 14
+}
+PASS: Impl26 cut 6569.2 x2; 75 tests per pass; build budget=600s; test budget=180s; no remote side effects
+
+
+### SOURCE COMPARISON AGAINST OPERATOR ZIP
+{
+  "base_source_sha256": "9897c85fa04d4a320d27faf73bf1c4df6be58ec1209f07a05a94a4035aacd715",
+  "unchanged_base_files": 7403,
+  "unchanged_go_files": 2709,
+  "authorized_existing_changes": [
+    "docs/scavium-faucet/phasex-impl26-static-implementation-audit.md",
+    "scripts/impl26/focused_go_runner_6569_1.py",
+    "scripts/impl26/test_focused_go_runner_6568_1.py"
+  ],
+  "generated_cache_differences": [
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6562.cpython-312.pyc",
+    "scripts/impl26/__pycache__/focused_go_runner_6569_1.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6563.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6561.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6567.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6562_1.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6569.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6563_1.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6560.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6560_1.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6568_1.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6565.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6561_1.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6568.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6564_1.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6564.cpython-312.pyc",
+    "scripts/impl26/__pycache__/focused_go_runner_6568_1.cpython-312.pyc",
+    "scripts/impl26/__pycache__/test_focused_go_runner_6568_1.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6560_2.cpython-312.pyc",
+    "scripts/impl26/__pycache__/verify_impl26_delivery_6566.cpython-312.pyc"
+  ],
+  "unexpected_changes": [],
+  "production_source_changes": 0
+}
+

@@ -1,0 +1,30 @@
+{
+  "cut": "6569.2",
+  "base": "6569.1",
+  "base_manifest_sha256": "4a88dc682f772bf17642112917f7f16fd8c850b07a32b7e18ab3844d67322eeb",
+  "base_audit_bytes": 2789676,
+  "base_audit_sha256": "f91a8731ca981fb00ba967a105bc6e609514526736bd1f5972c22c13c15537d6",
+  "changed": {
+    "scripts/impl26/focused_go_runner_6569_1.py": {
+      "previous": "d6b51c4ba8ae08c33bac8cc0358e1c19cbc1580314109ce937b284c86e750d51",
+      "current": "01c7394955344c57893f9f0670bec622b1304487cb47df4054595dd36ebcc6ed",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.2/scripts/impl26/focused_go_runner_6569_1.py.original.txt"
+    },
+    "scripts/impl26/test_focused_go_runner_6568_1.py": {
+      "previous": "134d546f8173c1b623e1ae5715b6a557ea5317237fddc7d60f778afbfbe4d8eb",
+      "current": "04c7a104894ecf7e02e39531b085b83a56ed1749d751ddedef64a08627a1329e",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.2/scripts/impl26/test_focused_go_runner_6568_1.py.original.txt"
+    }
+  },
+  "new_files": [
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_CAMBIOS_Corte6569.2.json",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ENTREGA_Corte6569.2.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6569.2.log",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_X5_Corte6569.2.md",
+    "scripts/check-impl26-functional-6569.2.sh",
+    "scripts/impl26/go_build_6569_2.py",
+    "scripts/impl26/test_go_build_6569_2.py",
+    "scripts/impl26/test_verify_impl26_delivery_6569_2.py",
+    "scripts/impl26/verify_impl26_delivery_6569_2.py"
+  ]
+}

@@ -20553,3 +20553,12 @@ Inventario funcional y contrato: SCAVIUM_Faucet_Impl26_WALLET_OWNER_CATALOG_Cort
 ## Corte 6569.1 - test budgets and rate limiter writer chronology
 
 Independent test budgets reuse the sealed 6568.1 event engine; 6569 selection remains exact. Funding reconciliation fixture uses durable schema and separate bounded contexts for concurrent operations and final read. Clean application exposed a real concurrent rate limiter rejection: caller clock sampled before SQLite write ownership. Reproduced deterministically; Allow now samples UTC after BEGIN IMMEDIATE. All original quota and corruption checks remain; only that method changes in production. No SQL migrations, dependencies, APIs or remote operations changed. Operational acceptance and X.5 remain unchanged.
+
+
+## Corte 6569.2 — Presupuesto de compilación del probe y runner
+
+El log DEV posterior a 6569.1 expuso un límite fijo de 60 segundos en CompiledGoProbeTests.setUpClass. Se unifica GO_BUILD_TIMEOUT (600s por defecto) para el probe, la compilación focal y los dos builds finales, con progreso y terminación del grupo de procesos ante error o timeout. GO_TEST_TIMEOUT sigue acotando una prueba principal y todos sus subtests. Se conservan los límites Go sintéticos de 1s/100ms, la selección de 75 casos por pasada y el rechazo de FAIL/SKIP/evidencia incompleta.
+
+Payload exclusivamente de scripts y documentación. Dos preimágenes exactas, prefijo previo íntegro y cadena histórica reproducida mediante copias independientes. Sin cambios Go, migraciones, dependencias, contratos API ni operaciones remotas. La prueba de compilación lenta es inducida, no una reproducción del hardware DEV. Go local 1.23.2; aceptación del operador en Go 1.24.13 pendiente. Estado contable histórico: PLAN PASS informado, APPLY y aceptación financiera pendientes. X.5 no recalculado.
+
+Validacion interna: 29 pruebas Python, 9 de integridad, compilacion del probe inducida de 67.673s (4 PASS), dos pasadas de 75 principales/111 subtests, guard canonicalidad 295 archivos/48 paquetes/0 violaciones y builds Faucet/accounting-reconcile PASS. Los 2709 archivos Go coinciden byte a byte con la base. Validacion del ZIP final sobre base limpia en log externo.

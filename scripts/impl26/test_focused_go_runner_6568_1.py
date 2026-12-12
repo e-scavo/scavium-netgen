@@ -13,6 +13,7 @@ import unittest
 from unittest import mock
 
 from scripts.impl26 import focused_go_runner_6568_1 as runner
+from scripts.impl26 import go_build_6569_2 as go_build
 
 
 class SelectionTests(unittest.TestCase):
@@ -136,8 +137,9 @@ func TestProbeWorkingDirectory(t *testing.T) { if b,e:=os.ReadFile("fixture.txt"
 func TestProbeChildren(t *testing.T) { for _,name:=range []string{"first","second"} {t.Run(name,func(t *testing.T){})} }
 ''', encoding="utf-8")
         env = dict(os.environ, GO111MODULE="off", GOWORK="off", GOPROXY="off", GOSUMDB="off")
-        subprocess.run([cls.go, "test", "-c", "-buildvcs=false", "-o", str(cls.binary)],
-                       cwd=cls.root, env=env, check=True, timeout=60)
+        go_build.run_compilation([cls.go, "test", "-c", "-p", "2", "-buildvcs=false", "-o", str(cls.binary)],
+                             cwd=cls.root, env=env, label="runner probe",
+                             expected_output=cls.binary)
 
     def run_probe(self, name, timeout="1s"):
         output = io.StringIO()
@@ -146,7 +148,8 @@ func TestProbeChildren(t *testing.T) { for _,name:=range []string{"first","secon
 
     def test_cumulative_timeout_reproduced_and_independent_budgets_pass(self):
         grouped = subprocess.run([str(self.binary), "-test.run=^TestProbeFast", "-test.timeout=1s", "-test.v"],
-                                 cwd=self.root, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=4)
+                                 cwd=self.root, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 timeout=runner.duration_seconds("1s") + 15)
         self.assertNotEqual(grouped.returncode, 0)
         self.assertIn("test timed out after 1s", grouped.stdout)
         for name in ("TestProbeFastA", "TestProbeFastB"):
