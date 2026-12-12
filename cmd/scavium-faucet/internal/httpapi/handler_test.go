@@ -364,7 +364,7 @@ func TestCORSAllowsExactOrigin(t *testing.T) {
 	if got := rec.Header().Get("Access-Control-Allow-Methods"); got != "GET, POST, OPTIONS" {
 		t.Fatalf("access-control-allow-methods = %q", got)
 	}
-	if got := rec.Header().Get("Access-Control-Allow-Headers"); got != "Content-Type, Idempotency-Key, Authorization, X-Request-ID, X-Correlation-ID" {
+	if got := rec.Header().Get("Access-Control-Allow-Headers"); got != "Content-Type, Idempotency-Key, Authorization, X-Request-ID, X-Correlation-ID, X-Claim-Invitation-Code" {
 		t.Fatalf("access-control-allow-headers = %q", got)
 	}
 	if got := rec.Header().Get("Vary"); got != "Origin" {

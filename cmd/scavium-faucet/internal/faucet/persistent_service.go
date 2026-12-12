@@ -1096,23 +1096,26 @@ func (s *PersistentReadService) CreateClaim(ctx context.Context, request ClaimRe
 		// The claim has already committed (including budgets and Wallet proof).
 		// Do not mark it rejected: the worker can recover a received claim
 		// once the durable queue is available again.
-		return ClaimResponse{}, fmt.Errorf("enqueue committed claim %s (recoverable): %w", created.ID, err)
+		if response, recovered := s.recoveredEnqueueResult6568(ctx, created, idempotencyKey); recovered {
+			return response, nil
+		}
+		return ClaimResponse{}, &ClaimCommittedError6568{ClaimID: created.ID, Stage: "enqueue", Cause: fmt.Errorf("enqueue committed claim %s (recoverable): %w", created.ID, err)}
 	}
 
 	stageStarted6488 = time.Now()
 	queued, err := s.claims.GetClaim(ctx, created.ID)
 	observeClaimStage6488(ctx, "readback", stageStarted6488, err)
 	if err != nil {
-		return ClaimResponse{}, err
+		return ClaimResponse{}, &ClaimCommittedError6568{ClaimID: created.ID, Stage: "readback", Cause: err}
 	}
 	// Iter1899: an adapter can return a committed row after cancellation.
 	// The durable claim remains recoverable; only the HTTP success is suppressed.
 	if err := ctx.Err(); err != nil {
-		return ClaimResponse{}, err
+		return ClaimResponse{}, &ClaimCommittedError6568{ClaimID: created.ID, Stage: "readback", Cause: err}
 	}
 	response := claimResponse(queued, idempotencyKey)
 	if err := ctx.Err(); err != nil {
-		return ClaimResponse{}, err
+		return ClaimResponse{}, &ClaimCommittedError6568{ClaimID: created.ID, Stage: "readback", Cause: err}
 	}
 	return response, nil
 }

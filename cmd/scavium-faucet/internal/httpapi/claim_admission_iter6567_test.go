@@ -383,7 +383,7 @@ func TestIter6567AdmissionConcurrentProofIsSingleUse(t *testing.T) {
 		rec := <-responses
 		if rec.Code == 202 {
 			accepted++
-		} else if rec.Code != 403 && rec.Code != 500 {
+		} else if rec.Code != 403 && rec.Code != 500 && rec.Code != 503 {
 			t.Fatalf("unexpected concurrent loser %d %s", rec.Code, rec.Body.String())
 		}
 	}
@@ -391,7 +391,7 @@ func TestIter6567AdmissionConcurrentProofIsSingleUse(t *testing.T) {
 		if err := <-errorsSeen; err != nil && !errors.Is(err, faucet.ErrClaimRejected) {
 			var code interface{ Code() int }
 			// Legacy enqueue is after the durable claim commit. SQLite may
-			// report BUSY here; that is an ambiguous HTTP result, not a
+			// report BUSY here (6568: explicit committed-outcome HTTP 503); that is an ambiguous result, not a
 			// rollback. Only this known, typed condition is accepted below.
 			if !strings.HasPrefix(err.Error(), "enqueue committed claim ") || !errors.As(err, &code) || (code.Code()&255 != 5 && code.Code()&255 != 6) {
 				t.Fatalf("unexpected concurrent infrastructure failure: %v", err)

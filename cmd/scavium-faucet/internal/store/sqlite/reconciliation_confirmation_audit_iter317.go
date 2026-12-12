@@ -9,9 +9,10 @@ import (
 	"math/big"
 	"time"
 
+	"github.com/ethereum/go-ethereum/common"
 	evmtypes "github.com/ethereum/go-ethereum/core/types"
 
-	"github.com/ethereum/go-ethereum/common"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 // FencedConfirmationProof is a durable record of a fenced confirmed recovery.
@@ -199,15 +200,41 @@ func (s *Store) LoadFencedConfirmationProofAtDepth1385(ctx context.Context, clai
 		&terminalKinds[0], &terminalKinds[1], &terminalKinds[2]); err != nil {
 		return nil, err
 	}
-	// Iter1395: require a canonical decimal amount and actual destination,
-	// not SQLite coercion or a forged text representation of the same value.
+	// Iter6568: economic ERC20 metadata must be checked against the reserved
+	// asset and canonical transfer calldata, not envelope To/value. Native
+	// historical proof readers retain their original raw-transfer contract.
 	to := signedTx.To()
+	value, valueOK := new(big.Int).SetString(terminalValue, 10)
 	if terminalKinds != [3]string{"text", "text", "text"} || to == nil ||
 		!common.IsHexAddress(terminalFrom) || !common.IsHexAddress(terminalTo) ||
-		common.HexToAddress(terminalFrom) != sender || common.HexToAddress(terminalTo) != *to ||
-		terminalValue != signedTx.Value().String() {
+		common.HexToAddress(terminalFrom) != sender || !valueOK || value.Sign() < 0 ||
+		value.BitLen() > 256 || value.String() != terminalValue {
 		return nil, errors.New("fenced confirmation terminal transfer differs from signed EVM transaction")
 	}
+	var tokenType, tokenStorage string
+	if err := tx.QueryRowContext(ctx, `SELECT token_type,typeof(token_type) FROM requests WHERE id=?`, claimID).Scan(&tokenType, &tokenStorage); err != nil {
+		return nil, err
+	}
+	if tokenStorage != "text" {
+		return nil, errors.New("fenced confirmation reservation asset has invalid storage")
+	}
+	if tokenType == string(domain.TokenTypeERC20) {
+		payment := domain.Transaction{From: sender, To: common.HexToAddress(terminalTo), ValueWei: value}
+		if err := validateERC20AckPayout6568(ctx, tx, claimID, &signedTx, payment); err != nil {
+			return nil, fmt.Errorf("fenced confirmation ERC20 payout: %w", err)
+		}
+		var matching int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions t JOIN requests r ON r.id=t.request_id WHERE r.id=?
+          AND t.token_id=r.token_id AND t.token_symbol=r.token_symbol AND t.token_type=r.token_type
+          AND lower(t.token_address)=lower(r.token_address) AND t.token_decimals=r.token_decimals
+          AND typeof(t.token_id)='text' AND typeof(t.token_symbol)='text' AND typeof(t.token_type)='text'
+          AND typeof(t.token_address)='text' AND typeof(t.token_decimals)='integer'`, claimID).Scan(&matching); err != nil || matching != 1 {
+			return nil, errors.New("fenced confirmation terminal asset differs from reserved ERC20")
+		}
+	} else if common.HexToAddress(terminalTo) != *to || terminalValue != signedTx.Value().String() {
+		return nil, errors.New("fenced confirmation terminal transfer differs from signed EVM transaction")
+	}
+
 	proof.ResolvedAt = at
 	if err := tx.Commit(); err != nil {
 		return nil, err

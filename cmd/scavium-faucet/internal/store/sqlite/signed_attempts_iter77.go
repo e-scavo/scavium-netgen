@@ -622,6 +622,22 @@ func validateAckSignedPayload2009(ctx context.Context, tx *sql.Tx, claimID, expe
 	if evidence.From != (common.Address{}) && evidence.From != recovered {
 		return fmt.Errorf("%w: acknowledgement sender differs from signed payload", ErrUnresolvedSignedTransaction)
 	}
+	// Iter6568: Transaction.To and ValueWei describe the economic payout.
+	// For ERC20, the signed envelope instead targets the token contract with
+	// native value zero. Comparing those representations rejected a valid
+	// broadcast at ACK and fail-stopped the worker. Select the interpretation
+	// from the durable reservation (never from caller-controlled ACK metadata)
+	// and bind the exact canonical transfer calldata in this same snapshot.
+	var assetType, assetTypeStorage string
+	if err := tx.QueryRowContext(ctx, `SELECT token_type,typeof(token_type) FROM requests WHERE id=?`, claimID).Scan(&assetType, &assetTypeStorage); err != nil {
+		return fmt.Errorf("%w: read acknowledgement asset: %v", ErrUnresolvedSignedTransaction, err)
+	}
+	if assetTypeStorage != "text" {
+		return fmt.Errorf("%w: acknowledgement asset has invalid storage", ErrUnresolvedSignedTransaction)
+	}
+	if domain.TokenType(assetType) == domain.TokenTypeERC20 {
+		return validateERC20AckPayout6568(ctx, tx, claimID, &signedTx, evidence)
+	}
 	if evidence.To != (common.Address{}) {
 		to := signedTx.To()
 		if to == nil || *to != evidence.To {

@@ -579,3 +579,20 @@ The current production faucet has already implemented the first operational obse
 ### PhaseX.7 (planned; not a current public feature)
 
 Automatic ERC20 registration based on trusted on-chain authority verification is planned, not currently available. Wallet-submitted registrations continue to require admin review until explicitly enabled after validation.
+
+## Impl26 6568 — Existing claim recovery and funded ERC20 accounting
+
+- The first Wallet Desktop impl22 ERC20 claim is accepted on-chain according
+  to the operator's R01/R02 evidence. Accounting repair and HTTP result recovery
+  remain separate operational acceptance items.
+- ERC20 ACK, durable inspection and reconciliation distinguish EVM contract/zero
+  from economic beneficiary/token amount. Funded terminal writes settle actual
+  canonical receipt gas in the same SQLite transaction and preserve token metadata.
+- `GET /api/v1/claim-result` and its `/api/v1/faucet/claim-result` alias recover an
+  existing claim by the original `Idempotency-Key` header and matching intention.
+  Missing results do not create claims or consume wallet proof. GET by ID remains.
+- Known postcommit uncertainty returns recoverable `claim_unavailable` details
+  with the durable claim ID. Wallet must retain its original journal and key.
+- Explicit historical plan/apply accounting maintenance is receipt-bound,
+  audited and idempotent. It never signs, broadcasts or creates a new claim.
+- Detailed contract: `docs/scavium-faucet/SCAVIUM_Faucet_Impl26_WALLET_CLAIM_RECOVERY_Corte6568.md`.

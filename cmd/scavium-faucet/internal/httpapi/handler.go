@@ -187,6 +187,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins))
 	mux.HandleFunc("/api/v1/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
 	mux.HandleFunc("/api/v1/wallet/campaigns/", routeWalletFunding6562(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/wallet/campaigns/", deps.CampaignFunding6562, deps.Logger))
+	mux.HandleFunc("/api/v1/claim-result", handleClaimResult6568(deps.ReadService))
 	mux.HandleFunc("/api/v1/claim", handleCreateClaim(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger, deps.Metrics))
 	mux.HandleFunc("/api/v1/claim/", handleGetClaim(deps.ReadService, "/api/v1/claim/"))
 	mux.HandleFunc("/api/v1/address/", handleAddressDispatch(deps.ReadService, "/api/v1/address/", "/status"))
@@ -198,6 +199,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/faucet/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins))
 	mux.HandleFunc("/api/v1/faucet/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
 	mux.HandleFunc("/api/v1/faucet/wallet/campaigns/", routeWalletFunding6562(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/campaigns/", deps.CampaignFunding6562, deps.Logger))
+	mux.HandleFunc("/api/v1/faucet/claim-result", handleClaimResult6568(deps.ReadService))
 	mux.HandleFunc("/api/v1/faucet/claim", handleCreateClaim(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger, deps.Metrics))
 	mux.HandleFunc("/api/v1/faucet/claim/", handleGetClaim(deps.ReadService, "/api/v1/faucet/claim/"))
 	mux.HandleFunc("/api/v1/faucet/address/", handleAddressDispatch(deps.ReadService, "/api/v1/faucet/address/", "/eligibility"))
@@ -647,6 +649,11 @@ func handleCreateClaim(readService faucet.ReadService, trustedProxy string, wall
 		// count a client disconnect as an ordinary rejection. If the commit
 		// happened, the durable claim remains discoverable by its request key.
 		if r.Context().Err() != nil {
+			// 6568: retain known committed identity even when cancellation
+			// suppresses success; the response remains 503 and never retries.
+			if writeClaimCommittedError6568(w, r, err, logger, claimDiag6488) {
+				return
+			}
 			// A canceled request can have committed before the cancellation.
 			// Log a safe diagnostic but never claim that it was rejected.
 			if logger != nil {
@@ -660,6 +667,12 @@ func handleCreateClaim(readService faucet.ReadService, trustedProxy string, wall
 			return
 		}
 		if err != nil {
+			// Iter6568: postcommit infrastructure failures are not claim
+			// rejections. Preserve the committed identity for read-only recovery
+			// and do not increment the rejected counter for an accepted intent.
+			if writeClaimCommittedError6568(w, r, err, logger, claimDiag6488) {
+				return
+			}
 			metricCode := claimMetricCode(err)
 			metrics.IncClaimRejectedForToken(observedMetricsTokenID(claimRequest.TokenID, metricCode), metricCode)
 			logClaimRejected(logger, r, claimRequest, err, claimDiag6488)

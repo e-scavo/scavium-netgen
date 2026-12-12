@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"scavium-netgen/cmd/scavium-faucet/internal/chain"
-
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 )
 
 // ResolveConfirmedSignedAttempt atomically records a confirmed successful payout.
@@ -283,6 +283,14 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	if existing != 0 {
 		return fmt.Errorf("claim %q already has %d transaction rows", claimID, existing)
 	}
+	payout, settlementCtx, err := reconciledPayout6568(ctx, dbTx, claimID, &signedTx, evidence)
+	if err != nil {
+		return err
+	}
+	reservationBefore, err := unsignedReleaseIdentity2880(ctx, dbTx, claimID)
+	if err != nil {
+		return fmt.Errorf("snapshot recovered reservation: %w", err)
+	}
 	now := formatTime(time.Now().UTC())
 	result, err := dbTx.ExecContext(ctx, `UPDATE requests SET status = 'confirmed', updated_at = ? WHERE id = ? AND status = 'sending'`, now, claimID)
 	if err != nil {
@@ -295,11 +303,11 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	if affected != 1 {
 		return fmt.Errorf("claim %s not in sending state", claimID)
 	}
-	to := ""
-	if signedTx.To() != nil {
-		to = signedTx.To().Hex()
-	}
-	_, err = dbTx.ExecContext(ctx, `INSERT INTO transactions (request_id,tx_hash,from_address,to_address,value_wei,status,block_number,gas_used,created_at,updated_at) VALUES (?,?,?,?,?,'confirmed',?,?,?,?)`, claimID, evidence.Hash.Hex(), recovered.Hex(), to, signedTx.Value().String(), int64(evidence.BlockNumber), int64(evidence.GasUsed), now, now)
+	_, err = dbTx.ExecContext(ctx, `INSERT INTO transactions
+    (request_id,tx_hash,from_address,to_address,token_id,token_symbol,token_type,token_address,token_decimals,value_wei,status,block_number,gas_used,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,'confirmed',?,?,?,?)`, claimID, payout.Hash.Hex(), payout.From.Hex(), payout.To.Hex(),
+		payout.TokenID, payout.TokenSymbol, string(payout.TokenType), tokenAddressHex(payout.TokenAddress), payout.TokenDecimals,
+		payout.ValueWei.String(), int64(evidence.BlockNumber), int64(evidence.GasUsed), now, now)
 	if err != nil {
 		return fmt.Errorf("persist reconciled transaction: %w", err)
 	}
@@ -313,6 +321,16 @@ func resolveConfirmedSignedAttemptTx(ctx context.Context, dbTx *sql.Tx, claimID 
 	}
 	if affected != 1 {
 		return fmt.Errorf("journal resolution lost")
+	}
+	if err := settleOwnerGas6568(settlementCtx, dbTx, claimID); err != nil {
+		return fmt.Errorf("settle recovered campaign gas: %w", err)
+	}
+	reservationAfter, err := unsignedReleaseIdentity2880(ctx, dbTx, claimID)
+	if err != nil || reservationAfter != reservationBefore {
+		return fmt.Errorf("recovered reservation identity changed during resolution")
+	}
+	if err := verifyReconciledPayout6568(ctx, dbTx, claimID, payout, &signedTx, evidence, now); err != nil {
+		return err
 	}
 	return nil
 }

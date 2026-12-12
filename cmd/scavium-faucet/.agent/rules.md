@@ -181,3 +181,23 @@ git branch -d phase-XX.Y-short-name
   exact ZIP applied on a fresh operator base. Historical temporary trees use
   file copies, never hardlinks. Configure timeouts through environment variables
   rather than modifying sealed scripts or recomputing accepted hashes at runtime.
+
+## Asset-aware ACK and terminal funding — mandatory from Impl26 6568
+
+- An ERC20 transaction has two different identities: its EVM destination/value
+  are contract/zero, while the economic payout is beneficiary/token amount.
+  ACK, durable ACK inspection, restart recovery and public reporting must bind
+  both to the same reserved claim and canonical signed transfer calldata.
+- Every funded terminal writer must settle actual receipt gas inside the SAME
+  SQLite transaction as the terminal claim/transaction. Recovery must persist
+  full token metadata. Missing receipt/fee/event evidence is not free gas and
+  must not be replaced by a reservation quote or transaction fee cap.
+- A postcommit HTTP failure does not prove a rejected claim. Preserve its key
+  and durable identity; recover using GET by claim ID or the read-only original
+  key lookup. Never create a replacement claim to discover an existing result.
+- Historic confirmed accounting may be corrected only through the explicit
+  receipt-bound maintenance plan/apply operation with audit and idempotency.
+  No manual SQLite edits, startup sweeps, journal deletion or retransmission.
+- Validate cut 6568 with its focused runner and canonicality guard; preserve
+  historical manifests and audit prefixes. A local PASS does not certify
+  operational historical repair or authorize a new claim.

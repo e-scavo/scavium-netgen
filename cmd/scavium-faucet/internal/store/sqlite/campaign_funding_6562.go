@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/funding"
-
-	"github.com/ethereum/go-ethereum/common"
 )
 
 var _ funding.Repository = (*Store)(nil)
@@ -583,40 +583,5 @@ func (s *Store) FundingContractOutstanding6562(ctx context.Context, contract com
 // settleOwnerGas6562 is called inside the receipt-bound terminal transaction.
 // A crash can never mark a claim confirmed without also recording paid gas.
 func (s *Store) settleOwnerGas6562(ctx context.Context, tx terminalSQL6488_20, claimID string) error {
-	var reservation string
-	var settled int
-	err := tx.QueryRowContext(ctx, `SELECT reserved_gas_wei,gas_settled FROM owner_campaign_funding_claims_6562 WHERE claim_id=?`, claimID).Scan(&reservation, &settled)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if settled != 0 {
-		return fmt.Errorf("duplicate owner gas settlement")
-	}
-	quote, err := positiveDecimal6562(reservation)
-	if err != nil {
-		return err
-	}
-	price, gasUsed := funding.ReceiptGas(ctx)
-	if price == nil || price.Sign() <= 0 || price.BitLen() > 256 {
-		return fmt.Errorf("funded claim requires effective receipt gas price")
-	}
-	actual := new(big.Int).Mul(price, new(big.Int).SetUint64(gasUsed))
-	if actual.Cmp(quote) > 0 {
-		return fmt.Errorf("funded receipt exceeded reserved gas ceiling")
-	}
-	result, err := tx.ExecContext(ctx, `UPDATE owner_campaign_funding_claims_6562 SET gas_spent_wei=?,gas_settled=1 WHERE claim_id=? AND gas_settled=0`, actual.String(), claimID)
-	if err != nil {
-		return err
-	}
-	n, e := result.RowsAffected()
-	if e != nil {
-		return e
-	}
-	if n != 1 {
-		return fmt.Errorf("funded gas settlement raced")
-	}
-	return nil
+	return settleOwnerGas6568(ctx, tx, claimID)
 }

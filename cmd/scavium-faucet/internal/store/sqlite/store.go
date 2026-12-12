@@ -22,14 +22,14 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/ethereum/go-ethereum/common"
+	_ "modernc.org/sqlite"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/funding"
 	"scavium-netgen/cmd/scavium-faucet/migrations"
-
-	"github.com/ethereum/go-ethereum/common"
-	_ "modernc.org/sqlite"
 )
 
 var _ domain.ClaimStore = (*Store)(nil)
@@ -5750,6 +5750,9 @@ func (s *Store) ConfirmTransaction(ctx context.Context, claimID string, blockNum
 		return fmt.Errorf("terminal transition requires exactly one total transaction for claim %q: %d", claimID, totalTransactions)
 	}
 
+	if err := settleOwnerGas6568(ctx, dbTx, claimID); err != nil {
+		return fmt.Errorf("settle owner campaign gas: %w", err)
+	}
 	if err := validateTerminalEvidence637(ctx, dbTx, claimID, terminalNow); err != nil {
 		return err
 	}
@@ -5860,6 +5863,9 @@ func (s *Store) FailTransaction(ctx context.Context, claimID string, reason stri
 	}
 	if totalTransactions != 1 {
 		return fmt.Errorf("terminal transition requires exactly one total transaction for claim %q: %d", claimID, totalTransactions)
+	}
+	if err := settleOwnerGas6568(ctx, dbTx, claimID); err != nil {
+		return fmt.Errorf("settle owner campaign gas: %w", err)
 	}
 	if err := validateTerminalEvidence637(ctx, dbTx, claimID, terminalNow); err != nil {
 		return err

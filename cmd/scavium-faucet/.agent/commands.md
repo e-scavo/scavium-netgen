@@ -129,3 +129,15 @@ PhaseX.1 is documentation/roadmap only. PhaseX.2 through PhaseX.5 are implementa
 ## PhaseX.7 — on-chain ERC20 authority extension (not yet implemented)
 
 Run steps sequentially: `stepX.7.0.md`, `stepX.7.1.md`, `stepX.7.2.md`, `stepX.7.3.md`, `stepX.7.4.md`, `stepX.7.5.md` in `cmd/scavium-faucet/.agent/`. Auto-approval stays disabled until implementation and verification.
+
+## Impl26 6568 — focused ACK, accounting and result recovery validation
+
+```bash
+GO_TEST_TIMEOUT=180s bash scripts/check-impl26-functional-6568.sh
+python3 scripts/impl26/verify_impl26_delivery_6568.py --check-cut-6568
+```
+
+The runner executes local synthetic fixtures and builds the Faucet and the
+accounting maintenance CLI. It does not contact production RPC, submit claims,
+deploy, migrate a live database or apply a historical accounting repair. Use
+the cut 6568 handoff for the separate read-only plan and explicit audited apply.

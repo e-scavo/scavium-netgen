@@ -16,6 +16,7 @@ CMDS := \
 # Operational tooling is built alongside the main services but retains
 # distinct binary names; source paths are under cmd/scavium-faucet/maintenance.
 MAINTENANCE_CMDS := \
+	accounting-reconcile \
 	abuse-ip-normalize \
 	approver-rollover \
 	recovery-inspect \

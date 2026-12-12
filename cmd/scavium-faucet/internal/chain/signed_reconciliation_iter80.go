@@ -15,14 +15,18 @@ import (
 // SignedAttemptInspection describes read-only chain evidence. It never grants
 // permission to retry a transfer: absence of a receipt is not proof of absence.
 type SignedAttemptInspection struct {
-	Hash          common.Hash
-	BlockHash     common.Hash
-	ReceiptFound  bool
-	Confirmed     bool
-	Reverted      bool
-	BlockNumber   uint64
-	GasUsed       uint64
-	ReceiptStatus uint64
+	Hash         common.Hash
+	BlockHash    common.Hash
+	ReceiptFound bool
+	Confirmed    bool
+	Reverted     bool
+	BlockNumber  uint64
+	GasUsed      uint64
+	// EffectiveGasPrice and the private receipt snapshot travel with the exact
+	// canonical observation; funded recovery must never infer fees from a quote.
+	EffectiveGasPrice *big.Int
+	receipt6568       *types.Receipt
+	ReceiptStatus     uint64
 	// ReceiptEvidenceHash commits to all RPC receipt metadata, including logs,
 	// across independent inspection passes. It is not a transaction hash.
 	ReceiptEvidenceHash common.Hash
@@ -265,6 +269,10 @@ func InspectSignedAttempt(ctx context.Context, client ChainClient, expectedChain
 	out.BlockNumber = minedAt
 	out.BlockHash = receipt.BlockHash
 	out.GasUsed = receipt.GasUsed
+	if receipt.EffectiveGasPrice != nil {
+		out.EffectiveGasPrice = new(big.Int).Set(receipt.EffectiveGasPrice)
+	}
+	out.receipt6568 = snapshotReceipt685(receipt)
 	out.ReceiptStatus = receipt.Status
 	// Iter574: the inclusive confirmation count must never wrap at uint64 maximum.
 	if minedAt == 0 && currentBlock == math.MaxUint64 {
