@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"math/big"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -36,9 +35,9 @@ func fundedClaimFixture6568(t *testing.T, sent bool) fundedFixture6568 {
 func fundedClaimFixturePrepared6568(t *testing.T, sent, prepared bool) fundedFixture6568 {
 	t.Helper()
 	ctx := context.Background()
-	f := fundedFixture6568{path: filepath.Join(t.TempDir(), "accounting-6568.sqlite")}
+	f := fundedFixture6568{}
 	var err error
-	f.s, err = Open(f.path)
+	f.s, f.path, err = openDurableTestFixture6568_1(t, "accounting-6568.sqlite")
 	if err != nil {
 		t.Fatal(err)
 	}

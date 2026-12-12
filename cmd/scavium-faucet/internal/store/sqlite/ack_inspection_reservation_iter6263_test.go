@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -18,7 +17,7 @@ func TestAck6263InspectionRejectsVersionedReservationDrift(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "ack-reservation.db"))
+			s, _, err := openDurableTestFixture6568_1(t, "ack-reservation.db")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -75,7 +74,7 @@ func TestAck6263InspectionRejectsVersionedReservationDrift(t *testing.T) {
 // A readback cannot honestly infer the newer reservation contract.
 func TestAck6263InspectionRetainsVersionZeroReservation(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ack-v0.db"))
+	s, _, err := openDurableTestFixture6568_1(t, "ack-v0.db")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -201,3 +201,20 @@ git branch -d phase-XX.Y-short-name
 - Validate cut 6568 with its focused runner and canonicality guard; preserve
   historical manifests and audit prefixes. A local PASS does not certify
   operational historical repair or authorize a new claim.
+
+## Focused test timing — Impl26 6568.1
+
+- The timeout of one `go test` process is shared by all selected tests. Do not
+  treat an aggregate package timeout as proof that the final subtest deadlocked.
+  Inspect its stack and the preceding successful tests first.
+- Preserve the exact focal inventory. The 6568.1 runner compiles once per
+  package and executes every original top-level test with all its subtests in
+  a separate process, with a fresh bounded timeout and uncached results.
+- Schema-only test images may be copied into independent temporary files to
+  avoid replaying the complete migration history for every corruption case.
+  ACK/restart/accounting fixtures must then use the production `Open(path)`
+  configuration, with WAL, FULL synchronization and the existing busy timeout.
+  Retain real close/reopen calls and tests whose purpose is running migrations.
+- Never fix a test timeout by weakening runtime SQLite durability, deleting
+  security assertions, silently skipping cases, changing production migrations
+  or rewriting a historical manifest. Deliver and verify the new subcut.

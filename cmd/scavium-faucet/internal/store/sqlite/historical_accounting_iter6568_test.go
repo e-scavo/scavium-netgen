@@ -61,9 +61,9 @@ type accountingFixture6568 struct {
 func newAccountingFixture6568(t *testing.T) accountingFixture6568 {
 	t.Helper()
 	ctx := context.Background()
-	f := accountingFixture6568{path: filepath.Join(t.TempDir(), "accounting.sqlite")}
+	f := accountingFixture6568{}
 	var err error
-	f.s, err = Open(f.path)
+	f.s, f.path, err = openDurableTestFixture6568_1(t, "accounting.sqlite")
 	if err != nil {
 		t.Fatal(err)
 	}

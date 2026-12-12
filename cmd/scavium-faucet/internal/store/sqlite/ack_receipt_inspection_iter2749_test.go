@@ -2,15 +2,14 @@ package sqlite
 
 import (
 	"context"
-	"path/filepath"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"testing"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 func TestAck2749InspectCommittedAndInterrupted(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "ack.db")
-	s, err := Open(path)
+	s, path, err := openDurableTestFixture6568_1(t, "ack.db")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +56,7 @@ func TestAck2749InspectCommittedAndInterrupted(t *testing.T) {
 // ownership as a valid response-lost ACK.
 func TestAck2751ReadbackRejectsContradictoryJournal(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ack-2751.db"))
+	s, _, err := openDurableTestFixture6568_1(t, "ack-2751.db")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,198 @@
+{
+  "version": "6568.1",
+  "baseline_cut": "6568",
+  "baseline_total": 125,
+  "packages": [
+    {
+      "package": "./cmd/scavium-faucet/internal/store/sqlite",
+      "pattern": "^TestIter6568|^TestAck(2024|256[7-9]|2749|2751|625[029]|626[135])|^TestResolveConfirmedSignedAttemptAtomicAndFailClosed$|^TestReconcile(DurableJournalRecovery86|RevertedNeverRequeues86)$|^TestFencedRPCRecoveryConfirmsCanonicalReceipt313$|^TestFencedConfirmedResolutionAtomic312$|^TestFencedBatch321ConfirmedAndIdempotent$|^TestFencedConfirmationProof|^TestProofReader1384|^TestTerminal2155|^TestLegacy2893|^TestRecovery699|^TestIter6562|^TestMigration601[23]",
+      "expected": [
+        "TestAck2024RejectsContradictorySignedTransferEvidence",
+        "TestAck2567RejectsContradictoryReservationMetadata",
+        "TestAck2568RejectsContradictoryAssetIdentity",
+        "TestAck2569AcceptsMatchingAssetIdentity",
+        "TestAck2749InspectCommittedAndInterrupted",
+        "TestAck2751ReadbackRejectsContradictoryJournal",
+        "TestAck6250InspectionRejectsCorruptSignedLineage",
+        "TestAck6250PendingInspectionRejectsCorruptSignedLineage",
+        "TestAck6252InspectionRejectsSignedJournalStorageDrift",
+        "TestAck6259SignedLineageInspectionAfterReopen",
+        "TestAck6261InspectionRejectsTransactionMetadataDrift",
+        "TestAck6261InspectionRetainsLegacyOptionalMetadata",
+        "TestAck6263InspectionRejectsVersionedReservationDrift",
+        "TestAck6263InspectionRetainsVersionZeroReservation",
+        "TestAck6265InspectionRejectsTransactionChronologyDrift",
+        "TestFencedBatch321ConfirmedAndIdempotent",
+        "TestFencedConfirmationProofRead317",
+        "TestFencedConfirmationProofRejectsAmbiguousTransaction317",
+        "TestFencedConfirmationProofRejectsChronology318",
+        "TestFencedConfirmationProofRejectsNonTextLinkedIdentity319",
+        "TestFencedConfirmationProofRejectsTampering317",
+        "TestFencedConfirmationProofRejectsTerminalTransferDrift1395",
+        "TestFencedConfirmationProofRollback314",
+        "TestFencedConfirmedResolutionAtomic312",
+        "TestFencedRPCRecoveryConfirmsCanonicalReceipt313",
+        "TestIter6562InvalidMoneyAndSharedLedger",
+        "TestIter6562OwnerFundingAtomicDepositAndIsolation",
+        "TestIter6568AckERC20EconomicPayoutAndReadback",
+        "TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout",
+        "TestIter6568AckERC20ReservationDriftFailsClosed",
+        "TestIter6568AckNativeEconomicPayoutUnchanged",
+        "TestIter6568FundedConfirmationAndFailurePaths",
+        "TestIter6568FundedProofRejectsAssetDrift",
+        "TestIter6568FundedRestartAndFencedRecovery",
+        "TestIter6568HistoricalAccountingConcurrentSameDigest",
+        "TestIter6568HistoricalAccountingFinalHeaderReceiptDrift",
+        "TestIter6568HistoricalAccountingPlanApplyReplayExactFinancialResult",
+        "TestIter6568HistoricalAccountingReadOnlyOpenAndCanceledPlan",
+        "TestIter6568HistoricalAccountingRefusesUnsafeEvidence",
+        "TestIter6568HistoricalAccountingRejectsPhysicalClaimAliases",
+        "TestIter6568HistoricalAccountingReplayBindsOriginalDepthAndImmutableRequest",
+        "TestIter6568HistoricalAccountingStalePlanAndAtomicRollback",
+        "TestIter6568PublicKeyResultConfirmedERC20NoMutation",
+        "TestIter6568PublicKeyResultMissingAndCorruptFailClosed",
+        "TestIter6568RecoveryRejectsMissingTransferAndFee",
+        "TestIter6568SettlementRollbackMissingGasAndTrigger",
+        "TestIter6568WorkerACKRestartWatcherFundedERC20Once",
+        "TestLegacy2893ConfirmedReceiptCountersCannotBeRewritten",
+        "TestMigration6012ApplyIsAtomicAndIdempotent",
+        "TestMigration6013ConcurrentEntrantsAndFailedDDL",
+        "TestProofReader1384RejectsTerminalAuditAndReceiptCorruption",
+        "TestReconcileDurableJournalRecovery86",
+        "TestReconcileRevertedNeverRequeues86",
+        "TestResolveConfirmedSignedAttemptAtomicAndFailClosed",
+        "TestTerminal2155RejectsCrossClaimReceiptReuse"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/faucet",
+      "pattern": "^TestIter6568|^TestIter6567|^TestIter155[1-4]|^Test.*1899|^TestPersistentReadServicePreservesCommitted",
+      "expected": [
+        "TestIter1551PostCommitQueueFailureRecoveredAfterReopen",
+        "TestIter1552PostCommitIdempotentRetryBeforeRecovery",
+        "TestIter1553PostCommitIdempotencyConflictCannotHijackClaim",
+        "TestIter1554CanceledEnqueueAfterCommitStillRecoverable",
+        "TestIter6567AdmissionCancellationAndTransportAreNeverGrants",
+        "TestIter6567AdmissionRequiresAtomicCapabilityAndKnownPolicy",
+        "TestIter6568ClaimResultRequiresOriginalScopeAndHonorsCancellation",
+        "TestIter6568CommittedEnqueueRaceReturnsExistingSendingClaim",
+        "TestIter6568ReadbackErrorPreservesCommittedIdentity",
+        "TestIter6568UnrecoveredCommitExposesTypedIdentity",
+        "TestPersistentReadServicePreservesCommittedClaimWhenEnqueueFails"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/httpapi",
+      "pattern": "^TestIter6568|^TestIter6567Admission|^TestIter6566|^TestClaim5551|^TestCORS|^TestIter6565SignedFundingCanonicalCreditAndDuplicate$|^TestIter6564OwnerPolicyProofAndRotation$|^TestIter6564PublicCampaignCompatibility$",
+      "expected": [
+        "TestCORSAllowsExactOrigin",
+        "TestCORSDisabledByDefault",
+        "TestCORSPreflightForAllowedOrigin",
+        "TestCORSPreflightPreservesIncomingRequestID",
+        "TestCORSRejectsNonExactOrigin",
+        "TestCORSSkipsAdminPaths",
+        "TestClaim5551CancellationBoundaryAndSignedRetry",
+        "TestIter6564OwnerPolicyProofAndRotation",
+        "TestIter6564PublicCampaignCompatibility",
+        "TestIter6565SignedFundingCanonicalCreditAndDuplicate",
+        "TestIter6566SignedReconcileAfter201PendingSnapshot",
+        "TestIter6566SignedReconciliationBadOrRepeatedProof",
+        "TestIter6566SignedReconciliationDurableCreditWithoutRPC",
+        "TestIter6566SignedReconciliationExactCreditAndAbsent",
+        "TestIter6566SignedReconciliationIsolationErrorsAndMethods",
+        "TestIter6566SignedReconciliationOutagePrivacyAndNoFalseAbsence",
+        "TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha",
+        "TestIter6567AdmissionConcurrentProofIsSingleUse",
+        "TestIter6567AdmissionDefaultAndUnknownPreserveCaptcha",
+        "TestIter6567AdmissionDiagnosticsExcludeProofAndCaptchaSecrets",
+        "TestIter6567AdmissionExpiredProofAndExpiryDuringRisk",
+        "TestIter6567AdmissionFundedERC20ReservesTokenAndGas",
+        "TestIter6567AdmissionIPRecipientAndFingerprintRateLimits",
+        "TestIter6567AdmissionInfrastructureFailsClosed",
+        "TestIter6567AdmissionInvalidProofNeverBypassesCaptcha",
+        "TestIter6567AdmissionOptInRequiresExplicitModeAndRealSignature",
+        "TestIter6567AdmissionPublicConfigurationMatchesPolicy",
+        "TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective",
+        "TestIter6568HTTPCommittedDiagnosticRejectsNilAndUntrustedIdentity",
+        "TestIter6568HTTPCommittedFailureClassAndNoSecretLeak",
+        "TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim",
+        "TestIter6568HTTPRecoveryCORSRemainsExactOrigin",
+        "TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess",
+        "TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/chain",
+      "pattern": "^TestIter6568|6565",
+      "expected": [
+        "Test6565CanonicalCapabilityMissingFailsClosed",
+        "TestIter6568SignedInspectionOwnsReceiptFees",
+        "TestIter6568SignedInspectionRejectsFeeDrift"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/funding",
+      "pattern": "^TestIter6565|^TestIter6562",
+      "expected": [
+        "TestIter6562VerifiedDepositsRejectForgedChainOrAmount",
+        "TestIter6565DepositDiagnosticPreservesCausesAndRejectsUnsafeLabels",
+        "TestIter6565FundingCanonicalNegativeAndReorgs",
+        "TestIter6565FundingPublishedCanonicalERC20AndSCV",
+        "TestIter6565FundingRPCFailuresAndCancellation",
+        "TestIter6565FundingTransferEvidenceStillRequired",
+        "TestIter6565ObservedSCTEST1EvidenceBoundary"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/canonicalrpc",
+      "pattern": "6565",
+      "expected": [
+        "Test6565PublishedCanonicalBlockReadAndRejectMalformed",
+        "Test6565PublishedCanonicalRPCFailuresAndCancellation",
+        "Test6565PublishedHeaderMatchReorgAndStrictCapability"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/maintenance/accounting-reconcile",
+      "pattern": "^TestIter6568AccountingCLI",
+      "expected": [
+        "TestIter6568AccountingCLIDefaultPlanNeverMigratesOrOverwritesReport",
+        "TestIter6568AccountingCLIHelpIsReadOnly",
+        "TestIter6568AccountingCLIRequiresExplicitSafeInputs"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/worker",
+      "pattern": "^TestWorkerReportsAckPersistenceFailure$|^TestWorkerStopsBatchOnAckPersistenceError$|^TestRunStopsAfterAckPersistenceFailure$|^TestWorker3841AckSuccessRequiresDurableReadback$",
+      "expected": [
+        "TestRunStopsAfterAckPersistenceFailure",
+        "TestWorker3841AckSuccessRequiresDurableReadback",
+        "TestWorkerReportsAckPersistenceFailure",
+        "TestWorkerStopsBatchOnAckPersistenceError"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/app",
+      "pattern": "^TestBackground(FailureStopsApplication471|NormalCancellationDoesNotReportFailure471)$|^TestLiveStartupRecovery477|^Test6565Startup",
+      "expected": [
+        "Test6565StartupBroadcastForwardsPublishedIdentity",
+        "TestBackgroundFailureStopsApplication471",
+        "TestBackgroundNormalCancellationDoesNotReportFailure471",
+        "TestLiveStartupRecovery477EnabledAndDisabled",
+        "TestLiveStartupRecovery477InvalidInputs"
+      ]
+    }
+  ],
+  "additional": [
+    {
+      "package": "./cmd/scavium-faucet/internal/store/sqlite",
+      "pattern": "^TestDurableFixture6568_1",
+      "expected": [
+        "TestDurableFixture6568_1CompleteEmptySchema",
+        "TestDurableFixture6568_1ExclusiveAndInvalidPaths",
+        "TestDurableFixture6568_1GuardsOnReopen",
+        "TestDurableFixture6568_1IsolationAndReopen"
+      ]
+    }
+  ]
+}

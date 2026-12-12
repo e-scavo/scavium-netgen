@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -25,7 +24,7 @@ func TestAck6252InspectionRejectsSignedJournalStorageDrift(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "drift.db"))
+			s, _, err := openDurableTestFixture6568_1(t, "drift.db")
 			if err != nil {
 				t.Fatal(err)
 			}

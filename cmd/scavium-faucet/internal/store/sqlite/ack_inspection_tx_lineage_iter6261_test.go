@@ -2,10 +2,10 @@ package sqlite
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
@@ -24,7 +24,7 @@ func TestAck6261InspectionRejectsTransactionMetadataDrift(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "ack6261.db"))
+			s, _, err := openDurableTestFixture6568_1(t, "ack6261.db")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -55,7 +55,7 @@ func TestAck6261InspectionRejectsTransactionMetadataDrift(t *testing.T) {
 
 func TestAck6261InspectionRetainsLegacyOptionalMetadata(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "legacy6261.db"))
+	s, _, err := openDurableTestFixture6568_1(t, "legacy6261.db")
 	if err != nil {
 		t.Fatal(err)
 	}

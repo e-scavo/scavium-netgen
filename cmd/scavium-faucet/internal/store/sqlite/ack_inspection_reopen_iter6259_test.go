@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -13,8 +12,7 @@ import (
 // without changing durable ACK state.
 func TestAck6259SignedLineageInspectionAfterReopen(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "reopen.db")
-	s, err := Open(path)
+	s, path, err := openDurableTestFixture6568_1(t, "reopen.db")
 	if err != nil {
 		t.Fatal(err)
 	}

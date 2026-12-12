@@ -141,3 +141,22 @@ The runner executes local synthetic fixtures and builds the Faucet and the
 accounting maintenance CLI. It does not contact production RPC, submit claims,
 deploy, migrate a live database or apply a historical accounting repair. Use
 the cut 6568 handoff for the separate read-only plan and explicit audited apply.
+
+## Impl26 6568.1 — durable test fixtures and independent test timeouts
+
+```bash
+GO_TEST_TIMEOUT=180s bash scripts/check-impl26-functional-6568.1.sh
+python3 scripts/impl26/verify_impl26_delivery_6568_1.py --check-cut-6568.1
+```
+
+Use this runner after applying 6568.1. It retains all 125 original focal tests
+and their subtests, adds four fixture checks, compiles each selected package
+once and gives every top-level test its own timeout. Two complete passes are
+the default. A timeout, failure, skip, changed selection or missing completion
+record fails validation. The elapsed time for a complete pass may exceed 180s.
+The immutable 6568 runner and manifests remain historical evidence; current
+validation uses the 6568.1 verifier, which reconstructs the earlier cuts.
+
+This adjustment changes testing infrastructure only. It does not repair the
+live claim, deploy the service, transmit transactions or change the Wallet API.
+The original accounting/HTTP operational acceptance remains in the 6568 handoff.

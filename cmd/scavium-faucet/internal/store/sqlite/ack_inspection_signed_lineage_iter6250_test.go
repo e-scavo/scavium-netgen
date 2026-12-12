@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -22,7 +21,7 @@ func TestAck6250InspectionRejectsCorruptSignedLineage(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "lineage.db"))
+			s, _, err := openDurableTestFixture6568_1(t, "lineage.db")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -53,7 +52,7 @@ func TestAck6250InspectionRejectsCorruptSignedLineage(t *testing.T) {
 
 func TestAck6250PendingInspectionRejectsCorruptSignedLineage(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "pending-lineage.db"))
+	s, _, err := openDurableTestFixture6568_1(t, "pending-lineage.db")
 	if err != nil {
 		t.Fatal(err)
 	}

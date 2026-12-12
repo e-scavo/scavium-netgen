@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"math/big"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -16,7 +15,7 @@ import (
 
 func TestIter6562OwnerFundingAtomicDepositAndIsolation(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "owner-funding.sqlite"))
+	s, _, err := openDurableTestFixture6568_1(t, "owner-funding.sqlite")
 	if err != nil {
 		t.Fatal(err)
 	}
