@@ -53,7 +53,7 @@ func (nm *NonceManager) Next(ctx context.Context) (uint64, error) {
 	nm.mu.Lock()
 	defer nm.mu.Unlock()
 
-	if nm == nil || nilSenderDependency499(nm.client) {
+	if nilSenderDependency499(nm.client) {
 		return 0, fmt.Errorf("nonce manager requires client")
 	}
 	if ctx == nil {

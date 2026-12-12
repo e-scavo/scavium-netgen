@@ -22,7 +22,7 @@ func TestIter5573AdminClaimInputAndReadSnapshotsAreIndependent(t *testing.T) {
 	}
 	s.AddClaim(original)
 	original.AmountWei.SetInt64(999)
-	original.NextAttemptAt.Add(24 * time.Hour)
+	*original.NextAttemptAt = original.NextAttemptAt.Add(24 * time.Hour)
 	original.Transaction.ValueWei.SetInt64(999)
 
 	got, ok, err := s.GetClaim(ctx, "claim-5573")
@@ -32,7 +32,7 @@ func TestIter5573AdminClaimInputAndReadSnapshotsAreIndependent(t *testing.T) {
 	assertClaim5573(t, got)
 	got.AmountWei.SetInt64(88)
 	got.Transaction.ValueWei.SetInt64(88)
-	got.NextAttemptAt.Add(5 * time.Hour)
+	*got.NextAttemptAt = got.NextAttemptAt.Add(5 * time.Hour)
 	reread, ok, err := s.GetClaim(ctx, "claim-5573")
 	if err != nil || !ok {
 		t.Fatalf("claim absent after mutation: %v", err)

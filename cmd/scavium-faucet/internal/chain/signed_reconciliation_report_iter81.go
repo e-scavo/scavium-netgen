@@ -80,7 +80,7 @@ func InspectDurableAttempts(ctx context.Context, client ChainClient, attempts []
 	for i, a := range frozen {
 		// Cancellation is authoritative even during CPU-only preflight. Avoid
 		// parsing later envelopes after the caller has abandoned recovery.
-		if ctx == nil || ctx.Err() != nil {
+		if ctx.Err() != nil {
 			break
 		}
 		if !validJournalClaimID801(a.ClaimID) || counts[a.ClaimID] > 1 || a.Hash == (common.Hash{}) || a.ChainID <= 0 || confirmations == 0 || len(a.Signed) == 0 || oversized[i] {
@@ -101,9 +101,7 @@ func InspectDurableAttempts(ctx context.Context, client ChainClient, attempts []
 		// A canceled batch must never start another RPC inspection. Preserve
 		// one report per input so operators cannot mistake omitted attempts
 		// for resolved or absent durable journal entries.
-		if ctx == nil {
-			report.Err = errors.New("durable inspection requires context")
-		} else if err := ctx.Err(); err != nil {
+		if err := ctx.Err(); err != nil {
 			report.Err = err
 		} else if !validJournalClaimID801(a.ClaimID) {
 			report.Err = fmt.Errorf("invalid claim ID in durable signed attempt")

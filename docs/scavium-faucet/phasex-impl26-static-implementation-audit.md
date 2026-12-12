@@ -20562,3 +20562,12 @@ El log DEV posterior a 6569.1 expuso un límite fijo de 60 segundos en CompiledG
 Payload exclusivamente de scripts y documentación. Dos preimágenes exactas, prefijo previo íntegro y cadena histórica reproducida mediante copias independientes. Sin cambios Go, migraciones, dependencias, contratos API ni operaciones remotas. La prueba de compilación lenta es inducida, no una reproducción del hardware DEV. Go local 1.23.2; aceptación del operador en Go 1.24.13 pendiente. Estado contable histórico: PLAN PASS informado, APPLY y aceptación financiera pendientes. X.5 no recalculado.
 
 Validacion interna: 29 pruebas Python, 9 de integridad, compilacion del probe inducida de 67.673s (4 PASS), dos pasadas de 75 principales/111 subtests, guard canonicalidad 295 archivos/48 paquetes/0 violaciones y builds Faucet/accounting-reconcile PASS. Los 2709 archivos Go coinciden byte a byte con la base. Validacion del ZIP final sobre base limpia en log externo.
+
+
+## Corte 6569.3 — Auditoría estática selectiva sobre 6569.2
+
+Fuente exclusiva: `scavium-netgen-phaseX.impl26.iter6569.2.implementado.zip` (ZIP completo, validado). Se comprobó igualdad SHA256 exacta de las siete preimágenes de código que motivaron el anterior correctivo 6568.2, por lo que éste NO se aplica sobre un árbol antiguo: se reconstruyen los mismos cambios mínimos a partir de los bytes actuales y se sellan como corte nuevo 6569.3.
+
+Sin modificar contratos, dependencias, migraciones, frontend, procesos externos ni políticas de financiación. Se corrigen redundancias concretas de nonce/inspección de conciliación, asignación muerta y pruebas de instantáneas de tiempo que no mutaban el dato. Las comprobaciones de nil Context intencionales permanecen en pruebas negativas históricas. Los símbolos U1000 no se borran a ciegas. El informe estático original fue producido contra 6568.1 con Go 1.24.13/Staticcheck v0.6.1/gopls v0.19.0; la medida exacta de advertencias de todo el árbol 6569.2 requiere nueva ejecución del operador, no se declara cero advertencias.
+
+El prefijo de auditoría 6569.2 es inmutable; el replay de toda la cadena debe usar preimágenes exactas y copias independientes. Este correctivo solo modifica siete archivos Go (3 de prueba, 4 de producción), más documentación/runner/verificador. La aceptación financiera y el estado operacional de 6569.2 siguen independientes de esta auditoría estática.

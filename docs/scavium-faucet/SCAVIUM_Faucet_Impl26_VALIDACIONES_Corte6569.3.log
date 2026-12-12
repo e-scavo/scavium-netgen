@@ -1,0 +1,24 @@
+SCAVIUM Faucet Implementacion 26 corte 6569.3
+FUENTE: scavium-netgen-phaseX.impl26.iter6569.2.implementado.zip
+BASE_SHA256: f186294a2804a270bfa96ed70699e2bd84e7f9fd915171177ef1e5d74376b82d
+BASE_ARCHIVE_CRC: PASS (7.638 entradas, testzip None)
+BASE_VERIFIER: PASS (historical 6569.1 replay PASS)
+SHA256_PREIMAGES: 7/7 coincidieron exactamente con fuentes 6569.2
+MODIFIED_GO_FILES: 7 (4 produccion, 3 pruebas)
+GO_VERSION_INTERNO: go1.23.2 linux/amd64
+GOPROXY=off; GOSUMDB=off; GOMODCACHE=offline supplied from user dependency archive
+RUN1 admin: PASS (3 test names selected)
+RUN1 chain: PASS (TestLive|TestNonce|TestBatch9|TestInspect|TestSignedAttempt|TestJournal)
+RUN1 sqlite: PASS (TestReconciliationObservationAudit|TestReconciliationObservationSnapshot|TestAudit999RejectsNilAndCancelledContext|TestRecoveryReaderBoundaries1047)
+RUN2 admin: PASS
+RUN2 chain: PASS
+RUN2 sqlite: PASS
+GO_VET affected packages: PASS
+GO_BUILD supervisor_6569_2 Faucet: PASS
+MAKE_CHECK_CANONICALITY: PASS (295 production_files, 48 packages, 47 tx selectors, 1 QBFT exception, 0 violations)
+GOFMT changed seven files: PASS (no files listed)
+BASH_N new runner: PASS
+PYTHON_PYCOMPILE verifier and negative tests: PASS
+NOTE: This is a focused audit, not a Go-wide suite and not a DEV Go1.24.13 staticcheck/gopls report.
+NOTE: Historical replay, manifest-negative scenarios and clean-application evidence are separately executed after final sealing; no result is claimed here prior to execution.
+REMOTE_SIDE_EFFECTS: none

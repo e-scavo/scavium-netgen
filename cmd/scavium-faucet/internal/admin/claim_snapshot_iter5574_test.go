@@ -22,7 +22,7 @@ func TestIter5574ClaimListSnapshotCannotBypassTransitions(t *testing.T) {
 	}
 	list[0].AmountWei.SetInt64(0)
 	list[0].Transaction.ValueWei.SetInt64(0)
-	list[0].NextAttemptAt.Add(72 * time.Hour)
+	*list[0].NextAttemptAt = list[0].NextAttemptAt.Add(72 * time.Hour)
 	list[0].Status = domain.ClaimStatusConfirmed
 	if err := s.RetryClaim(ctx, "admin-5574", "operator"); err != nil {
 		t.Fatalf("unaudited list mutation blocked legitimate retry: %v", err)

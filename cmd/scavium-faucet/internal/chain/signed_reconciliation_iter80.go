@@ -154,9 +154,9 @@ func InspectSignedAttempt(ctx context.Context, client ChainClient, expectedChain
 		if err := validateReceiptEvidence676(fresh, "durable-recovery"); err != nil {
 			return out, fmt.Errorf("invalid rechecked durable receipt: %w", err)
 		}
-		// Iter743: retain a private second observation before the remaining
-		// header/head calls; an RPC adapter may reuse its receipt buffer.
-		fresh = snapshotReceipt685(fresh)
+		// The independently validated second observation has been compared with
+		// the frozen first receipt. Retain the frozen first receipt for final
+		// canonical/header/receipt comparisons, not an unused second snapshot.
 		freshHeader, headerErr := canonical.HeaderByNumber(ctx, new(big.Int).Set(initial.BlockNumber))
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return out, ctxErr

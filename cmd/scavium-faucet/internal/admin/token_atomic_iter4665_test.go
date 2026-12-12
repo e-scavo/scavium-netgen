@@ -24,9 +24,8 @@ func TestAdmin4665PersistentTokenMutationsRequireAtomicAudit(t *testing.T) {
 	}
 	defer db.Close()
 	ctx := context.Background()
-	initial := domain.FaucetTokenCatalogEntry{}
 	req := TokenRequest{ID: "token4665", Symbol: "T65", Name: "Before", Type: "erc20", Address: "0x3333333333333333333333333333333333333333", Decimals: 18, AmountWei: "100", Enabled: true}
-	initial, err = tokenFromRequest(req, time.Now().UTC(), "admin")
+	initial, err := tokenFromRequest(req, time.Now().UTC(), "admin")
 	if err != nil {
 		t.Fatal(err)
 	}

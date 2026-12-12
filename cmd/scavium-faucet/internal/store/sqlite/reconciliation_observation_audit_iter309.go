@@ -39,12 +39,6 @@ func (s *Store) AuditReconciliationObservations(ctx context.Context, claimID str
 		return nil, err
 	}
 
-	if ctx == nil {
-		return nil, errors.New("nil reconciliation audit context")
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
 	if claimID == "" || maxRecords < 1 || maxRecords > 10000 {
 		return nil, errors.New("invalid reconciliation audit bound")
 	}
