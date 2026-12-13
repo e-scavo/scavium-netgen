@@ -43,7 +43,7 @@ func TestReservationVersion2582ImmutableBothDirections(t *testing.T) {
 // invariant established by the first process.
 func TestReservationVersion2583TriggerSurvivesReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "reservation-version.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

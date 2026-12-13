@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"sync"
 	"testing"
@@ -18,7 +19,7 @@ import (
 // converge on a single durable keyed campaign update, not one audit per worker.
 func TestCampaign4889IndependentHandlesConcurrentKeyedUpdate(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "shared4889.db")
-	first, err := sqlite.Open(path)
+	first, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,7 @@ func TestCampaign4889IndependentHandlesConcurrentKeyedUpdate(t *testing.T) {
 // remain durable across a third independent SQLite connection.
 func TestCampaign4890CrossHandleStaleUpdateAfterDisable(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "shared4890.db")
-	a, err := sqlite.Open(path)
+	a, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

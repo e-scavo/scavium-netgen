@@ -26,7 +26,7 @@ func (r *switchingBroadcastChain2742) ChainID(context.Context) (*big.Int, error)
 
 func TestBroadcast2742ChainSwitchCannotReleaseOrphanBarrier(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "switch.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "switch.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestBroadcast2742ChainSwitchCannotReleaseOrphanBarrier(t *testing.T) {
 
 func TestBroadcast2743ChainSwitchDuringFinalInspectionRetainsBarrier(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "switch-final.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "switch-final.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

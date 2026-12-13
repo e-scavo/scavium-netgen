@@ -16,7 +16,7 @@ func TestLegacy2860QueuedRecipientStorageFailClosed(t *testing.T) {
 		{"invalid_address", "not-an-evm-address", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, err := Open(t.TempDir() + "/queue.db")
+			s, err := openFreshDurableTestStore6569_6(t, t.TempDir()+"/queue.db")
 			if err != nil {
 				t.Fatal(err)
 			}

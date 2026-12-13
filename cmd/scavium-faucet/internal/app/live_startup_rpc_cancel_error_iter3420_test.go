@@ -4,14 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/crypto"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type startupCancelledError3420 struct {
@@ -28,7 +29,7 @@ func (r *startupCancelledError3420) ChainID(context.Context) (*big.Int, error) {
 func TestStartup3421CancelledFinalRPCErrorPreservesCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func TestStartup3420CancelledPendingJournalRPCErrorPreservesCancellation(t *test
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	path := filepath.Join(t.TempDir(), "db.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

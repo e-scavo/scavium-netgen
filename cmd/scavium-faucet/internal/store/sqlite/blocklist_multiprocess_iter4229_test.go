@@ -37,7 +37,7 @@ func TestBlocklist4229ConcurrentFirstWritesAcrossProcesses(t *testing.T) {
 		t.Fatal("sqlite busy retry exhausted")
 	}
 	path := filepath.Join(t.TempDir(), "blocklist.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

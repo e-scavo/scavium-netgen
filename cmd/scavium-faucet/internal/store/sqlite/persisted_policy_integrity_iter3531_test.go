@@ -12,7 +12,7 @@ import (
 
 func TestPersistedClaim3531RejectsCorruptAmountAndStatus(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "claim.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "claim.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestPersistedClaim3531RejectsCorruptAmountAndStatus(t *testing.T) {
 
 func TestPersistedCampaign3532RejectsCorruptBudget(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "campaign.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "campaign.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

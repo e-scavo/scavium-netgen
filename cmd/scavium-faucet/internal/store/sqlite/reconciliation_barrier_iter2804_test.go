@@ -14,7 +14,7 @@ import (
 func TestRecovery2804DirectOperatorCannotReconcileDuringBroadcast(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "recovery.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestRecovery2804DirectOperatorCannotReconcileDuringBroadcast(t *testing.T) 
 // Iter2805: a corrupt durable marker must not be treated as an absent barrier.
 func TestRecovery2805CorruptBarrierBlocksDirectInventory(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "corrupt.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "corrupt.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestRecovery2805CorruptBarrierBlocksDirectInventory(t *testing.T) {
 // Iter2806: a clean inventory must remain eligible for normal recovery.
 func TestRecovery2806EmptyInventoryStillAllowed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "clean.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "clean.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

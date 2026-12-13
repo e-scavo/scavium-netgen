@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"net/http"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
@@ -67,7 +68,7 @@ func TestIter5791OwnerBusinessPreflightDoesNotBurnWalletProof(t *testing.T) {
 }
 
 func TestIter5792SQLiteOwnerBusinessPreflightRejectsMissingTokenAndDuplicateBeforeProof(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "owner-preflight.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "owner-preflight.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

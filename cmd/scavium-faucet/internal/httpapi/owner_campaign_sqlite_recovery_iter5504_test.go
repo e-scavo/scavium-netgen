@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +16,6 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 
 	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/common"
@@ -36,7 +36,7 @@ func TestOwnerCampaign5504SignedSQLiteAuditFailureRecoverWithNewProof(t *testing
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
 			path := filepath.Join(t.TempDir(), "owner5504.db")
-			db, err := sqlite.Open(path)
+			db, err := testfixture.Open(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}

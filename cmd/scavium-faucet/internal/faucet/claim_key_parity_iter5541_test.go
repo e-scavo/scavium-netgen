@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
@@ -25,7 +27,7 @@ func TestClaim5541ServiceIdempotencyKeyParity(t *testing.T) {
 						service = NewInMemoryReadService(testConfig())
 					} else {
 						var err error
-						store, err = sqlite.Open(filepath.Join(t.TempDir(), "claim-key.db"))
+						store, err = testfixture.Open(t, filepath.Join(t.TempDir(), "claim-key.db"))
 						if err != nil {
 							t.Fatal(err)
 						}

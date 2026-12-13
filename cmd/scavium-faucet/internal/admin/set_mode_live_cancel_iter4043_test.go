@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
-
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestAdmin4043CancelledLiveSyncPreservesMode(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "cancel-sync.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "cancel-sync.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

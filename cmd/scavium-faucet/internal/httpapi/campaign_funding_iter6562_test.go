@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,6 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/funding"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/accounts"
@@ -64,7 +64,7 @@ func (f *fundingRPCFake6562) CallContract(context.Context, ethereum.CallMsg, *bi
 
 func TestIter6562OwnerSignedFundingHTTPAndNoDisclosure(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "owner-funding-http.sqlite"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "owner-funding-http.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

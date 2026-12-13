@@ -8,16 +8,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/config"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 
 	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
-	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type cancelAfterDurableClaim5552 struct {
@@ -42,7 +43,7 @@ func (s *cancelAfterDurableClaim5552) CreateClaim(ctx context.Context, req fauce
 // and an unrelated key cannot reuse the consumed wallet challenge.
 func TestClaim5552SignedSQLiteCommitThenHTTPCancellationRecovery(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "claim5552.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "claim5552.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

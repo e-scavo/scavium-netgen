@@ -21,7 +21,7 @@ func TestBroadcast2931RecoveryRejectsRecreatedMarker(t *testing.T) {
 	}
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "recover-trigger.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

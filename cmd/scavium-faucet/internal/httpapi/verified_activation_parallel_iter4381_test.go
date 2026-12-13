@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"sync"
 	"testing"
 	"time"
@@ -15,7 +16,6 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Concurrent independent HTTP handlers must not create duplicate receipts or
@@ -23,7 +23,7 @@ import (
 func TestAdmin4381ParallelHTTPActivationSingleReceipt(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "parallel.db")
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

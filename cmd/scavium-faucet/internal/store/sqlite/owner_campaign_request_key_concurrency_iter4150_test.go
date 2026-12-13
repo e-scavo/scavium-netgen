@@ -12,7 +12,7 @@ import (
 
 func TestOwnerCampaign4150ConcurrentHandlesSingleCommitAndReplay(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "owner.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

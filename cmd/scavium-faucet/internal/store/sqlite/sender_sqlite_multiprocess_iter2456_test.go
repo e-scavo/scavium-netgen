@@ -55,7 +55,7 @@ func TestSender2456IndependentProcessCannotRebroadcast(t *testing.T) {
 		t.Skip("process isolation exercised on Linux")
 	}
 	path := filepath.Join(t.TempDir(), "sender2456.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

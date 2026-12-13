@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
@@ -20,12 +21,11 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/funding"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestIter6563ForeignOwnerCannotReadFundingNoMutation(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "owner-isolation.sqlite"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "owner-isolation.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

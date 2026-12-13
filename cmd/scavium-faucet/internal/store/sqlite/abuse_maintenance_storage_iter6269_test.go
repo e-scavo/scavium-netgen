@@ -12,7 +12,7 @@ import (
 // not rewrite its physical storage class under cover of IP normalization.
 func TestAbuse6269MaintenanceRejectsNonTextIPStorage(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "abuse-storage.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "abuse-storage.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

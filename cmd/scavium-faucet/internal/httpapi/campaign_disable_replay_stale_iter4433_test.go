@@ -5,18 +5,18 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestAdmin4433StaleDisableReceiptReturnsConflict(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "disable-stale.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "disable-stale.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

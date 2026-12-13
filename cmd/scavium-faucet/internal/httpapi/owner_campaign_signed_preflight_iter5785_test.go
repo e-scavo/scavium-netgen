@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"net/http"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
@@ -18,14 +19,13 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A real signature must survive a deterministic capability rejection and
 // authorize a subsequent supported atomic operation exactly once.
 func TestIter5785SignedOwnerChallengeSurvivesUnsupportedAdapterAndIsSingleUse(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "owner-capability-5785.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "owner-capability-5785.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

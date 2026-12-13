@@ -15,14 +15,15 @@ import (
 	"testing"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/revocationauthority"
-	faucetdb "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestReceipt5382EndToEndReadOnlyEvidence(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "receipts.db")
-	store, err := faucetdb.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

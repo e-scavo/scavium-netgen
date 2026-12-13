@@ -12,7 +12,7 @@ import (
 
 func TestCampaign3541UnknownPersistedStatusFailsClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "campaign-status.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "campaign-status.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestCampaign3541UnknownPersistedStatusFailsClosed(t *testing.T) {
 // not be excluded silently even when another counted row exists.
 func TestCampaign3542ExcludedAndCorruptStatuses(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "campaign-excluded.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "campaign-excluded.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

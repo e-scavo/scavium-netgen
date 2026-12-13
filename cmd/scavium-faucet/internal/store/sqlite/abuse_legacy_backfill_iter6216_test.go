@@ -8,7 +8,7 @@ import (
 
 func TestLegacy6216ApplyHonorsPreviewHighWaterAndResumes(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "bounded-apply.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "bounded-apply.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

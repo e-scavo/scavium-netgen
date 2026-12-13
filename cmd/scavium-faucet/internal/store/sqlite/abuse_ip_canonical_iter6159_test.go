@@ -11,7 +11,7 @@ import (
 
 func TestAbuse6159IPv6AndMappedIPSignalsHaveSameCounterIdentity(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "abuse-ip.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "abuse-ip.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

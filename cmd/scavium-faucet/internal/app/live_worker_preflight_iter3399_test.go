@@ -5,10 +5,10 @@ import (
 	"errors"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type cancellingRPC3400 struct {
@@ -26,7 +26,7 @@ func (r *cancellingRPC3400) ChainID(ctx context.Context) (*big.Int, error) {
 }
 
 func TestWorker3399CancelledCallbackCannotAuthorizeNextReservation(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestWorker3399CancelledCallbackCannotAuthorizeNextReservation(t *testing.T)
 	}
 }
 func TestWorker3400CancelledDuringRPCRecheckCannotAuthorizeNextReservation(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

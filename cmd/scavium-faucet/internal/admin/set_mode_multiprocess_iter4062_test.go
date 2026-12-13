@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -33,7 +34,7 @@ func TestAdmin4062ModeProcessHelper(t *testing.T) {
 
 func TestAdmin4062ModeIndependentProcessesRecoverLatest(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "multiprocess-mode.db")
-	db, err := storesqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

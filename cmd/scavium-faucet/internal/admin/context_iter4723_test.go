@@ -4,15 +4,14 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
-
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Both the persisted adapter and fallback must reject nil/canceled contexts
 // before any read, mutation, or audit publication.
 func TestAdmin4723MutationsRejectInvalidContexts(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "context.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "context.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

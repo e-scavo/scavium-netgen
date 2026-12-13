@@ -17,7 +17,7 @@ import (
 func TestIter5861WalletDisableStaleReceiptPreservesChallengeAcrossReopen(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "wallet-disable5861.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestIter5861WalletDisableStaleReceiptPreservesChallengeAcrossReopen(t *test
 func TestIter5862DisableReceiptLegacyCompatibility(t *testing.T) {
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "legacy5862.db")
-	s, err := Open(dbPath)
+	s, err := openFreshDurableTestStore6569_6(t, dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}

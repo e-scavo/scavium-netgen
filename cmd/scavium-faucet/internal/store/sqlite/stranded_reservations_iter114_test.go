@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -594,23 +595,77 @@ func TestSendingRecoveryEvidenceRejectsNoncanonicalJournalClaimID134(t *testing.
 	s := openTempStore(t)
 	defer s.Close()
 	ctx := context.Background()
-	c := testClaim("history-id-134 ")
+	malformed := testClaim("history-id-134 ")
+	if _, err := s.CreateClaim(ctx, malformed); err == nil || !strings.Contains(err.Error(), "claim id must be canonical") {
+		t.Fatalf("current writer accepted noncanonical claim ID: %v", err)
+	}
+	c := testClaim("history-id-134")
+	c.Status = domain.ClaimStatusConfirmed
+	c.CreatedAt = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	c.UpdatedAt = c.CreatedAt.Add(24 * time.Hour)
 	if _, err := s.CreateClaim(ctx, c); err != nil {
-		t.Skipf("schema rejects noncanonical claim: %v", err)
+		t.Fatal(err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at,resolved_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`, c.ID, "0x134")
-	if err != nil {
-		// Iter3795: modern schemas reject the malformed resolved journal at
-		// insertion time. This is a successful fail-closed boundary, not a
-		// skipped assertion. Older schemas still exercise read-time preflight.
-		if !strings.Contains(err.Error(), "constraint failed") {
-			t.Fatalf("unexpected journal insertion error: %v", err)
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO signed_transaction_attempts(claim_id,tx_hash,signed_tx,nonce,sender_address,chain_id,prepared_at) VALUES (?,?,x'01',1,'0x0000000000000000000000000000000000001234',1,'2026-01-01T00:00:00Z')`, c.ID, "0x134"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at='2026-01-02T00:00:00Z' WHERE claim_id=?`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if evidence, err := s.InspectSendingRecoveryEvidence(ctx); err != nil || len(evidence) != 0 {
+		t.Fatalf("valid resolved history rejected: evidence=%+v err=%v", evidence, err)
+	}
+	rewriteIdentity := func(from, to string) {
+		t.Helper()
+		updates := []struct{ query, rejection string }{
+			{`UPDATE requests SET id=? WHERE id=?`, "journaled claim identity is immutable"},
+			{`UPDATE signed_transaction_attempts SET claim_id=? WHERE claim_id=?`, "signed journal identity is immutable"},
 		}
-		return
+		for _, update := range updates {
+			if _, err := s.db.ExecContext(ctx, update.query, to, from); err == nil || !strings.Contains(err.Error(), update.rejection) {
+				t.Fatalf("current identity guard did not reject mutation: %v", err)
+			}
+		}
+		seedHistoricalGuardedRows6569_6(t, s, []string{
+			"trg_journaled_claim_identity_immutable_101", "signed_attempt_identity_immutable_2586",
+		}, func(tx *sql.Tx) {
+			// Both linked identities change atomically. If foreign keys are
+			// enabled, keep them enforced at commit without a temporary orphan.
+			if _, err := tx.ExecContext(ctx, `PRAGMA defer_foreign_keys=ON`); err != nil {
+				t.Fatal(err)
+			}
+			for _, update := range updates {
+				result, err := tx.ExecContext(ctx, update.query, to, from)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if rows, err := result.RowsAffected(); err != nil || rows != 1 {
+					t.Fatalf("identity seed changed %d rows, want one: %v", rows, err)
+				}
+			}
+		})
 	}
+	rewriteIdentity(c.ID, malformed.ID)
+	assertPersistedIdentity := func(id string) {
+		t.Helper()
+		var parent, journal, status, resolved string
+		if err := s.db.QueryRowContext(ctx, `SELECT r.id,a.claim_id,r.status,a.resolved_at FROM requests r JOIN signed_transaction_attempts a ON a.claim_id=r.id`).Scan(&parent, &journal, &status, &resolved); err != nil {
+			t.Fatal(err)
+		}
+		if parent != id || journal != id || status != string(domain.ClaimStatusConfirmed) || resolved != "2026-01-02T00:00:00Z" {
+			t.Fatalf("historical identity or evidence changed: parent=%q journal=%q status=%q resolved=%q", parent, journal, status, resolved)
+		}
+	}
+	assertPersistedIdentity(malformed.ID)
 	evidence, err := s.InspectSendingRecoveryEvidence(ctx)
-	if err == nil || evidence != nil {
+	if err == nil || evidence != nil || !strings.Contains(err.Error(), "malformed historical identity") {
 		t.Fatalf("accepted noncanonical journal ID: %+v %v", evidence, err)
+	}
+	assertPersistedIdentity(malformed.ID)
+	rewriteIdentity(malformed.ID, c.ID)
+	assertPersistedIdentity(c.ID)
+	if evidence, err := s.InspectSendingRecoveryEvidence(ctx); err != nil || len(evidence) != 0 {
+		t.Fatalf("restored history rejected: evidence=%+v err=%v", evidence, err)
 	}
 }
 

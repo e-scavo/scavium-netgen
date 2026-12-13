@@ -11,7 +11,7 @@ import (
 
 func TestClaim3568LegacyApprovalTimeAndBudget(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "legacy-approval.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "legacy-approval.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestClaim3568LegacyApprovalTimeAndBudget(t *testing.T) {
 
 func TestClaim3569LegacySnapshotFailureRollsBack(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "legacy-rollback.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "legacy-rollback.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestClaim3569LegacySnapshotFailureRollsBack(t *testing.T) {
 
 func TestClaim3570LegacyHistoricalFallbackAndReplay(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "legacy-fallback.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "legacy-fallback.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

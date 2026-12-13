@@ -14,7 +14,7 @@ import (
 // its immutable approval-time policy snapshot; a retry must remain possible.
 func TestApproval3364AllowlistSnapshotFailureRollsBack(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "allow-rollback.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "allow-rollback.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestApproval3364AllowlistSnapshotFailureRollsBack(t *testing.T) {
 func TestApproval3365AllowlistDenialDoesNotPoisonIdempotency(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "allow-denial.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,11 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 
 	_ "modernc.org/sqlite"
 )
@@ -17,7 +17,7 @@ import (
 // full signed-history safety gate required by an enabled startup.
 func TestDisabledStartupRejectsDetachedSignedJournal600(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "disabled.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

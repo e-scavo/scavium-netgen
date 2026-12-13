@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -49,7 +50,7 @@ func (r *detachedWorkerRPC6460) TransactionReceipt(context.Context, common.Hash)
 func TestLiveStartup6460DetachedJournalCanonicalRecovery(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "detached-worker.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

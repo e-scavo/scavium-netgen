@@ -11,7 +11,7 @@ import (
 // connections and restarts. Only the resolution marker is mutable by ACK.
 func TestSignedJournal2586IdentityAnd2587DeleteFence(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "journal.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

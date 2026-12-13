@@ -18,7 +18,7 @@ import (
 // per negative case or modifying production timeout/locking behavior.
 func TestIter6560RealBusyOnChallengeCreateAndConsumeThenRecovery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "challenge6560.sqlite")
-	writer, err := Open(path)
+	writer, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

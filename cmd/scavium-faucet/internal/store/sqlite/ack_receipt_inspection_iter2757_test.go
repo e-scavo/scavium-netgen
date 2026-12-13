@@ -9,7 +9,7 @@ import (
 // Iter2757: a competing signed attempt must fail closed before either ACK.
 func TestAck2757ForeignSignedJournalIsContradictory(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "foreign-signed.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "foreign-signed.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

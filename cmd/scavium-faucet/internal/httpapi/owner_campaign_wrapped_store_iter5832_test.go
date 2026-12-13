@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"net/http"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
@@ -13,7 +14,6 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 
 	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/common"
@@ -41,7 +41,7 @@ type wrappedOwnerAdmin5833 struct {
 
 func TestIter5832SQLiteOwnerWrappedProofFailsClosed(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "wrapped-owner5832.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "wrapped-owner5832.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

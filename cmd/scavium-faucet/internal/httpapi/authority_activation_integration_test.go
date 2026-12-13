@@ -8,13 +8,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
@@ -75,7 +75,7 @@ func (r httpAuthorityRPC) CallContract(_ context.Context, msg ethereum.CallMsg, 
 
 func TestVerifiedActivationHTTPWithSQLiteAndRPC(t *testing.T) {
 	ctx := context.Background()
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "activation.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "activation.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

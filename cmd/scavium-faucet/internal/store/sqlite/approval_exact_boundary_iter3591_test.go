@@ -16,7 +16,7 @@ import (
 func TestClaim3591ApprovalExactNanosecondBoundaryAfterRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "exact-boundary.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestClaim3591ApprovalExactNanosecondBoundaryAfterRestart(t *testing.T) {
 // the immutable approval date determines consumption, even for narrow windows.
 func TestClaim3592HistoricalCreatedAtDoesNotLeakIntoAccounting(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "separate.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "separate.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

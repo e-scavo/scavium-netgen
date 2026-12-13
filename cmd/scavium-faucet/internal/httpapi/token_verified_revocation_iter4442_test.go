@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +25,7 @@ import (
 func TestAdmin4442TokenDisableVerifiedReactivationStaleReplay(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "lifecycle.db")
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

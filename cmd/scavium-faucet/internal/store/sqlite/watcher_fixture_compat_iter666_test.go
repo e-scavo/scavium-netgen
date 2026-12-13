@@ -13,7 +13,7 @@ import (
 // x'01' fixtures are not legitimate positive examples.
 func TestWatcher666AuthenticSignedJournalSurvivesRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "authentic.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -68,7 +68,7 @@ func TestCampaign4408MutationReceiptsAcrossProcesses(t *testing.T) {
 		return
 	}
 	path := filepath.Join(t.TempDir(), "multiprocess.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

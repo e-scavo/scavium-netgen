@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Deliberately exposes persistent catalog CRUD without transactional audit writers.
@@ -18,7 +18,7 @@ type tokenLegacy4665 struct {
 }
 
 func TestAdmin4665PersistentTokenMutationsRequireAtomicAudit(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "legacy-token.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "legacy-token.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
@@ -28,7 +29,7 @@ func (s *modeConflict4057) AppendFaucetModeIfVersion(ctx context.Context, versio
 	return s.Store.AppendFaucetModeIfVersion(ctx, version, entry)
 }
 func TestAdmin4057CASConflictReconcilesWinnerWithoutDuplicate(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

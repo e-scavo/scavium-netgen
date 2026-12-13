@@ -15,7 +15,7 @@ func TestLegacyUnsigned2884ReservationVersionImmutableAcrossExitAndRestart(t *te
 			t.Run(action+"/version"+string(rune('0'+version)), func(t *testing.T) {
 				ctx := context.Background()
 				path := filepath.Join(t.TempDir(), "reservation.db")
-				s, err := Open(path)
+				s, err := openFreshDurableTestStore6569_6(t, path)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -109,7 +109,7 @@ func TestLegacyUnsigned2886RestartRequeueAndTerminalLifecycle(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			ctx := context.Background()
 			path := filepath.Join(t.TempDir(), "lifecycle.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}

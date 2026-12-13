@@ -30,7 +30,7 @@ type fullRPC3002 struct {
 func TestFullCycle3002WorkerJournalAckWatcherReorgRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "full-cycle.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

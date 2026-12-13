@@ -7,18 +7,18 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestWallet5535ZeroAddressCannotCreateSQLiteChallenge(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wallet-5535.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

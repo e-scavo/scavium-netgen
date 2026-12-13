@@ -10,6 +10,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"sync"
 	"testing"
@@ -19,7 +20,6 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // This is an HTTP/TLS reverse-proxy integration rehearsal, not a real nginx,
@@ -45,7 +45,7 @@ func TestPublicHTTPSProxyCaptchaClaimAndResume6443(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true}`)
 	}))
 	defer verifier.Close()
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "proxy-rehearsal.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "proxy-rehearsal.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,15 +8,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/accounts"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // A temporary SQLite outage when creating a wallet challenge must be
@@ -25,7 +26,7 @@ import (
 // endpoint and its replay must fail, keeping the complete wallet API usable.
 func TestWalletChallenge5493SQLiteOutageRecoveryAndSignedRegistration(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wallet5493.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

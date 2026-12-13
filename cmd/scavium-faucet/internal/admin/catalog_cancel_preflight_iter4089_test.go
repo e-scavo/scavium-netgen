@@ -5,10 +5,10 @@ import (
 	"errors"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type cancelCatalogRead4089 struct {
@@ -48,7 +48,7 @@ func (s *cancelCatalogRead4089) DisableTokenWithAudit(context.Context, string, s
 }
 
 func TestAdmin4089CatalogCancelAfterReadBeforeMutation(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "catalog.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "catalog.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,7 +8,7 @@ import (
 
 func TestBroadcast2923TriggerMutatedJournalCannotAuthorizeRPC(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "begin-journal.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "begin-journal.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

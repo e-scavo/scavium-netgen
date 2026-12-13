@@ -12,7 +12,7 @@ import (
 
 func TestOwnerCampaign4148RequestKeySurvivesReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "owner.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

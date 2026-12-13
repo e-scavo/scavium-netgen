@@ -11,7 +11,7 @@ import (
 // a different hash is only a global fence and cannot be called ownership.
 func TestAck6296PendingRejectsForeignRPCHashOwnership(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "foreign-rpc-ack.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "foreign-rpc-ack.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

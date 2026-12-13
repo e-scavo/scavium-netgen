@@ -27,7 +27,7 @@ func (r chainReader2703) HeaderByNumber(context.Context, *big.Int) (*types.Heade
 func (r chainReader2703) BlockNumber(context.Context) (uint64, error) { return r.head, r.err }
 func TestBroadcast2703ChainInspectionNeverReleasesBarrier(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "chain.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "chain.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestBroadcast2703ChainInspectionNeverReleasesBarrier(t *testing.T) {
 
 func TestBroadcast2704ChainInspectionRejectsCorruptJournal(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "corrupt.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "corrupt.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/core/types"
@@ -13,7 +14,6 @@ import (
 	_ "modernc.org/sqlite"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A valid durable barrier must remain untouched when ChainID returns a
@@ -22,7 +22,7 @@ func TestStartup3422CancelledBarrierRPCErrorPreservesMarker(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	path := filepath.Join(t.TempDir(), "barrier.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

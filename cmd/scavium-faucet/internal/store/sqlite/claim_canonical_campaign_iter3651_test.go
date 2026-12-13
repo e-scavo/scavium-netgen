@@ -14,7 +14,7 @@ import (
 // A campaign writer must never account for a trimmed campaign while persisting
 // a padded campaign identity, even when both caller fields match each other.
 func TestClaim3651RejectsNoncanonicalCampaignIdentity(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "canonical-campaign.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "canonical-campaign.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,7 +18,7 @@ func TestLegacy2861QueuedTokenStorageFailClosed(t *testing.T) {
 		{"unknown_type", "unknown", "", false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, err := Open(t.TempDir() + "/queue.db")
+			s, err := openFreshDurableTestStore6569_6(t, t.TempDir()+"/queue.db")
 			if err != nil {
 				t.Fatal(err)
 			}

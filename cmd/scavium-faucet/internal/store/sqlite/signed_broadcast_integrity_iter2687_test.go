@@ -10,7 +10,7 @@ import (
 // authorize that hash, nor that the reservation is still eligible for send.
 func TestSignedBroadcast2687PayloadAnd2688Lifecycle(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "broadcast.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "broadcast.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

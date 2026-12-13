@@ -3,16 +3,16 @@ package admin
 import (
 	"context"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestAdmin4677PersistentOwnerCannotAuthorizeTransientToken(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "owner.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "owner.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

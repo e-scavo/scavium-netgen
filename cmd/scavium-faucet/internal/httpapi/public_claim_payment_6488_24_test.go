@@ -8,13 +8,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 
 	"github.com/ethereum/go-ethereum/common"
 	_ "modernc.org/sqlite"
@@ -22,7 +22,7 @@ import (
 
 func TestHTTPPublicConfirmedPayment6488_24(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "public-claim.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

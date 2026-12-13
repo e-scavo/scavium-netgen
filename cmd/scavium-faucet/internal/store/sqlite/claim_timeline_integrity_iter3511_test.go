@@ -14,7 +14,7 @@ func TestClaim3511ApprovalRejectsInvertedTimeline(t *testing.T) {
 	for _, route := range []string{"modern", "legacy"} {
 		t.Run(route, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "timeline.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "timeline.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

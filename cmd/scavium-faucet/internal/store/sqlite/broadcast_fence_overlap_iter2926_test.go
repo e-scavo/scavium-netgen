@@ -9,7 +9,7 @@ import (
 
 func TestBroadcast2925ActiveFenceBlocksSubmission(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "rpc-fence.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "rpc-fence.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestBroadcast2925ActiveFenceBlocksSubmission(t *testing.T) {
 }
 func TestBroadcast2926TriggerCannotCreateOverlappingFence(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "rpc-trigger-fence.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "rpc-trigger-fence.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

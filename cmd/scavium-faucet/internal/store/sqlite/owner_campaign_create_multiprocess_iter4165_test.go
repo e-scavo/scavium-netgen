@@ -39,7 +39,7 @@ func TestOwnerCampaign4165KeyedCreateFirstWritersProcesses(t *testing.T) {
 		return
 	}
 	path := filepath.Join(t.TempDir(), "multiprocess.db")
-	store, err := Open(path)
+	store, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

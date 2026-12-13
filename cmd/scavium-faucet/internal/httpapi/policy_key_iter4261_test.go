@@ -5,15 +5,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestPolicy4261HTTPDurableReplayAndConflict(t *testing.T) {
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "policy.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "policy.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

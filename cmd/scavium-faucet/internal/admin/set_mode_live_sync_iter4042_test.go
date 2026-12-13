@@ -3,16 +3,15 @@ package admin
 import (
 	"context"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
-
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A live instance can explicitly reconcile an externally committed mode.
 // This does not claim automatic multiprocess coherence.
 func TestAdmin4042LiveModeReconciliation(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "live-mode.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "live-mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

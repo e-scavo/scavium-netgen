@@ -4,18 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A durable marker discovered at the beginning of the next cycle must never
 // be silently ignored, and an orphan marker must remain available for review.
 func TestWorker3413DurableBarrierBetweenCyclesBlocksCallback(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "db.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

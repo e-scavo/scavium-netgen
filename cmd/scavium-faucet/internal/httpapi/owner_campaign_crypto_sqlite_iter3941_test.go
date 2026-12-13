@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -19,14 +20,13 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Real ECDSA personal_sign proof, persistent one-use challenge, HTTP mutation,
 // admin service and SQLite campaign transaction in one end-to-end local test.
 func TestOwnerCampaign3941SignedChallengeHTTPToSQLite(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "signed-campaign.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "signed-campaign.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestOwnerCampaign3941SignedChallengeHTTPToSQLite(t *testing.T) {
 // signature can subsequently perform the mutation, but cannot be replayed.
 func TestOwnerCampaign3942InvalidSignatureThenValid(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "signed-retry.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "signed-retry.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

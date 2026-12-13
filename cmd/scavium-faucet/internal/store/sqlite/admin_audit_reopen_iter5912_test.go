@@ -14,7 +14,7 @@ import (
 func TestAdminReplay5912AuditedReceiptsSurviveReopenAndRejectAuditDrift(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "admin5912.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

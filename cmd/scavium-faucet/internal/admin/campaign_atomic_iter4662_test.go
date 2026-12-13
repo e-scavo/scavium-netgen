@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A legacy adapter exposes persistent CRUD but deliberately hides the
@@ -19,7 +19,7 @@ type campaignLegacy4662 struct {
 }
 
 func TestAdmin4662PersistentCampaignMutationsRequireAtomicAudit(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "legacy.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "legacy.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

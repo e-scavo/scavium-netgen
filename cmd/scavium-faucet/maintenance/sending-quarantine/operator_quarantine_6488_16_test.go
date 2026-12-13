@@ -15,10 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
-	_ "modernc.org/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
+	_ "modernc.org/sqlite"
 )
 
 const (
@@ -38,7 +41,7 @@ func setupOperator6488_16(t *testing.T) operatorFixture6488_16 {
 	ctx := context.Background()
 	dir := t.TempDir()
 	db := filepath.Join(dir, "faucet.db")
-	s, err := sqlite.Open(db)
+	s, err := testfixture.Open(t, db)
 	if err != nil {
 		t.Fatal(err)
 	}

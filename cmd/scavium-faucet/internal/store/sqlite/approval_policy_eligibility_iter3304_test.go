@@ -13,7 +13,7 @@ import (
 func TestApproval3304CapturesEligibilityAndWindowAcrossRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "eligibility.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestApproval3304CapturesEligibilityAndWindowAcrossRestart(t *testing.T) {
 
 func TestApproval3307NoCampaignAndLegacyEvidenceNotInvented(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "legacy.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "legacy.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,13 +6,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestIter5602HTTPTimestampWriterRejectionIsNotRateOrQuota(t *testing.T) {
@@ -20,7 +20,7 @@ func TestIter5602HTTPTimestampWriterRejectionIsNotRateOrQuota(t *testing.T) {
 	cfg.FaucetMode = "active"
 	cfg.CooldownSeconds = 0
 	cfg.DailyBudgetWei = big.NewInt(100)
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "writer5602.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "writer5602.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

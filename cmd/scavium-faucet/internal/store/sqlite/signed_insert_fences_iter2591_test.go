@@ -12,7 +12,7 @@ import (
 func TestSignedInsert2591And2592AcrossReopen(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "journal.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestSignedInsert2591And2592AcrossReopen(t *testing.T) {
 
 func TestSignedResolution2593RejectsMalformedNonemptyTimestamp(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "resolution.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "resolution.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
@@ -14,7 +15,6 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // PX5.2 local integration: browser captcha token -> public HTTPAPI -> trusted
@@ -46,7 +46,7 @@ func TestClaimCaptchaTrustedProxyPipeline6431(t *testing.T) {
 				_, _ = w.Write([]byte(`{"success":true}`))
 			}))
 			defer verify.Close()
-			store, err := sqlite.Open(filepath.Join(t.TempDir(), "claim.db"))
+			store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "claim.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -52,7 +52,7 @@ func TestCampaign1186ChildRecoverSignedJournal(t *testing.T) {
 		}
 	}
 	header := &types.Header{Number: big.NewInt(100)}
-	rpc := &reconciliationRPC86{chainID: 31337, height: 101, header: header, receipt: &types.Receipt{TxHash: tx.Hash(), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 65000}}
+	rpc := &reconciliationRPC86{chainID: 31337, height: 101, header: header, receipt: fundedCampaignReceipt6569_6(t, &tx, header, 65000)}
 	if os.Getenv("SCAVIUM_1186_MODE") == "pending" {
 		rpc.height = 100
 		rpc.receiptErr = ethereum.NotFound
@@ -130,12 +130,13 @@ func TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess(t *testing.T) {
 	}
 	defer second.Close()
 	ctx := context.Background()
-	tokenID, tokenContract, owner := setupActivationToken(t, first)
+	tokenID, tokenContract, owner, fundingKey := setupActivationTokenWithFundingSigner6569_6(t, first)
 	now := time.Now().UTC()
-	campaign := domain.Campaign{ID: "campaign1186", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, CreatedAt: now, UpdatedAt: now}
+	campaign := domain.Campaign{ID: "campaign1186", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, OwnerAddress: owner, CreatedAt: now, UpdatedAt: now}
 	if _, err := first.CreateCampaign(ctx, campaign); err != nil {
 		t.Fatal(err)
 	}
+	ctx = fundActivationCampaign6569_6(t, first, ctx, campaign, fundingKey)
 	makeClaim := func(id string) domain.Claim {
 		c := testClaim(id)
 		c.TokenID = tokenID
@@ -224,12 +225,13 @@ func TestCampaign1187PendingProcessThenConfirmedProcess(t *testing.T) {
 	}
 	defer second.Close()
 	ctx := context.Background()
-	tokenID, tokenContract, owner := setupActivationToken(t, first)
+	tokenID, tokenContract, owner, fundingKey := setupActivationTokenWithFundingSigner6569_6(t, first)
 	now := time.Now().UTC()
-	campaign := domain.Campaign{ID: "campaign1187", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, CreatedAt: now, UpdatedAt: now}
+	campaign := domain.Campaign{ID: "campaign1187", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, OwnerAddress: owner, CreatedAt: now, UpdatedAt: now}
 	if _, err := first.CreateCampaign(ctx, campaign); err != nil {
 		t.Fatal(err)
 	}
+	ctx = fundActivationCampaign6569_6(t, first, ctx, campaign, fundingKey)
 	makeClaim := func(id string) domain.Claim {
 		c := testClaim(id)
 		c.TokenID = tokenID

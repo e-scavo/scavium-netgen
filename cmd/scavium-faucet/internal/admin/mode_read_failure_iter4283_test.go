@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -24,7 +25,7 @@ func (s *modeReadFailure4283) LatestAuditedFaucetMode(ctx context.Context) (stri
 }
 
 func TestAdmin4283CommittedModeReplaysAfterPostcommitReadFailure(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestAdmin4283CommittedModeReplaysAfterPostcommitReadFailure(t *testing.T) {
 }
 
 func TestAdmin4284ConflictReconcilesAfterTransientReadFailure(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

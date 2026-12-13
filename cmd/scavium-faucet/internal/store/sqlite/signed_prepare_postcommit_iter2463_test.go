@@ -24,7 +24,7 @@ func TestSignedPrepare2463SIGKILLAfterCommit(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "postcommit.db")
 	ready := filepath.Join(t.TempDir(), "postcommit.ready")
-	seed, err := Open(path)
+	seed, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

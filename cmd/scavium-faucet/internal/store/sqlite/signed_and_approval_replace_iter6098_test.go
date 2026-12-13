@@ -14,7 +14,7 @@ import (
 // implicit deletion performed by SQLite REPLACE (recursive_triggers=OFF).
 func TestSignedJournal6098ReplaceCannotRewriteCommittedIdentity(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "signed.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "signed.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestSignedJournal6098ReplaceCannotRewriteCommittedIdentity(t *testing.T) {
 // Approval-time evidence must survive REPLACE as well as direct UPDATE/DELETE.
 func TestApproval6099ReplaceCannotRewritePolicySnapshot(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "approval.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "approval.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestApproval6099ReplaceCannotRewritePolicySnapshot(t *testing.T) {
 // the FK sees the same id again at statement end, but reserved economics change.
 func TestSignedRequest6100ReplaceCannotRewriteJournaledEconomics(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "claim.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "claim.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

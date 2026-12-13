@@ -13,7 +13,7 @@ import (
 // SQLite state even if a different process/handle changed the storage class.
 func TestObservedTerminalCrossHandleBlobFenceIter2031(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "observed-2031.db")
-	writer, err := Open(path)
+	writer, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

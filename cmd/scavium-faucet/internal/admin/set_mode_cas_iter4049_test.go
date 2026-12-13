@@ -4,14 +4,14 @@ import (
 	"context"
 	"path/filepath"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 )
 
 func TestAdmin4049DurableModeCASRejectsStaleVersion(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode-cas.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode-cas.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -33,7 +33,7 @@ func TestOwnerCampaign4152RequestKeyAcrossProcesses(t *testing.T) {
 		return
 	}
 	path := filepath.Join(t.TempDir(), "campaign.db")
-	store, err := Open(path)
+	store, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

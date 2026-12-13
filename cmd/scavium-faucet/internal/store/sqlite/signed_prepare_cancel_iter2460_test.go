@@ -13,7 +13,7 @@ import (
 // the same signed identity exactly once; a duplicate must be refused.
 func TestSignedPrepare2460CanceledBeforeCommitRecovery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "signed.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

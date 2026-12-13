@@ -40,7 +40,7 @@ func TestAuthority4346CampaignAcrossProcesses(t *testing.T) {
 		t.Fatal("sqlite busy retry exhausted")
 	}
 	path := filepath.Join(t.TempDir(), "campaign.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestAuthority4346CampaignAcrossProcesses(t *testing.T) {
 // TestAuthority4347 verifies cross-process conflicting actor cannot claim the receipt.
 func TestAuthority4347CampaignActorConflictAcrossProcesses(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campaign-conflict.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

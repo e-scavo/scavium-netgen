@@ -10,19 +10,19 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/revocationauthority"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // 5402: the HTTP entrypoint must keep the entire approval durable and
 // unconsumed if the previously verified ERC20 identity no longer matches.
 func TestExtraordinary5402HTTPVerifiedRegistrationIdentity(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "verified-asset.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

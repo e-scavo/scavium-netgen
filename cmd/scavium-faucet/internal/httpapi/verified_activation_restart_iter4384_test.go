@@ -6,14 +6,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A fresh SQLite connection and fresh admin service must honor the original
@@ -24,7 +26,7 @@ func TestAdmin4384VerifiedActivationSurvivesSQLiteReopen(t *testing.T) {
 	owner := common.HexToAddress("0x1111111111111111111111111111111111111111")
 	contract := common.HexToAddress("0x2222222222222222222222222222222222222222")
 	now := time.Now().UTC()
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type cancellingClaimReadIter4080 struct {
@@ -23,7 +23,7 @@ func (s cancellingClaimReadIter4080) GetClaim(ctx context.Context, id string) (d
 	return claim, err
 }
 func TestAdmin4080CancelledPreflightNeverTransitions(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "claims.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "claims.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

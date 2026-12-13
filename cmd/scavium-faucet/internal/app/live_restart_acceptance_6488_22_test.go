@@ -5,15 +5,17 @@ import (
 	"database/sql"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 	"scavium-netgen/cmd/scavium-faucet/internal/worker"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // panicSender6488_22 makes any unintended post-restart payout a test failure.
@@ -32,7 +34,7 @@ func (panicSender6488_22) Send(context.Context, domain.Claim) (domain.Transactio
 func TestLiveRestart6488_22ConfirmedPayoutWithTwoQuarantines(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "restart-6488-22.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

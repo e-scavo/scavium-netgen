@@ -4,15 +4,15 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestApp4045ModeSyncAcrossActiveInstances(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode-sync.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode-sync.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

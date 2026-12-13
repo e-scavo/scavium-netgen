@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 )
 
 type appendAfterFirstPreview6206 struct {
@@ -33,7 +33,7 @@ func (w *appendAfterFirstPreview6206) Write(p []byte) (int, error) {
 func TestMaintenance6206PreviewUsesFixedHighWaterUnderConcurrentAppends(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "highwater.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

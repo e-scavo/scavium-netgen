@@ -12,7 +12,7 @@ import (
 
 func TestApproval3344RejectsMalformedMonetaryEvidence(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "monetary-3344.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "monetary-3344.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

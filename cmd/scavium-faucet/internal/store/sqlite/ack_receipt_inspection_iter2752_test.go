@@ -11,7 +11,7 @@ import (
 // is malformed or belongs to a lifecycle outside the ACK protocol.
 func TestAck2752UnknownStatusFailsClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ack-2752.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ack-2752.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestAck2752UnknownStatusFailsClosed(t *testing.T) {
 // that the requested hash can safely be retried or considered absent.
 func TestAck2753SendingJournalHashMismatchFailsClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ack-2753.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ack-2753.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

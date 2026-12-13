@@ -4,9 +4,8 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
-
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A real SQLite adapter deliberately hides the CAS methods while retaining
@@ -21,7 +20,7 @@ type interfaceModeReader4060 interface {
 }
 
 func TestAdmin4060RealSQLiteLegacyModeAdapterFailsClosed(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,7 @@ import (
 // matching evidence version. Production triggers remain immutable.
 func TestApproval3340RejectsVersionPayloadMismatch(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "version.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "version.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

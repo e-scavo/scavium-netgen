@@ -1,0 +1,276 @@
+{
+  "status": "PASS",
+  "go_exit_code": 0,
+  "wall_seconds": 48.10534581799993,
+  "package_total": 48,
+  "package_counts": {
+    "skip": 16,
+    "pass": 32
+  },
+  "tests_and_subtests_counts": {
+    "pass": 4002,
+    "skip": 1
+  },
+  "top_level_test_counts": {
+    "pass": 1973,
+    "skip": 1
+  },
+  "skipped_tests": [
+    {
+      "package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+      "test": "TestPX51Nginx5533RealSingleHopAndAdminRoles",
+      "output": "=== RUN   TestPX51Nginx5533RealSingleHopAndAdminRoles\n    proxy_nginx_acceptance_iter5533_test.go:27: nginx unavailable; deployed topology remains unverified\n--- SKIP: TestPX51Nginx5533RealSingleHopAndAdminRoles (0.00s)\n"
+    }
+  ],
+  "excluded_package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+  "source_changes_during_this_run": [],
+  "package_results": [
+    {
+      "Package": "scavium-netgen/cmd/faucet-send",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/approve",
+      "Action": "pass",
+      "Elapsed": 0.011
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/abuse",
+      "Action": "pass",
+      "Elapsed": 0.009
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/admin",
+      "Action": "pass",
+      "Elapsed": 1.376
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/app",
+      "Action": "pass",
+      "Elapsed": 3.152
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/canonicalrpc",
+      "Action": "pass",
+      "Elapsed": 0.006
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/captcha",
+      "Action": "pass",
+      "Elapsed": 0.009
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/chain",
+      "Action": "pass",
+      "Elapsed": 0.319
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/config",
+      "Action": "pass",
+      "Elapsed": 0.015
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/domain",
+      "Action": "pass",
+      "Elapsed": 0.004
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+      "Action": "pass",
+      "Elapsed": 2.651
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/frontend",
+      "Action": "pass",
+      "Elapsed": 0.012
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/funding",
+      "Action": "pass",
+      "Elapsed": 0.02
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+      "Action": "pass",
+      "Elapsed": 4.13
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/iputil",
+      "Action": "pass",
+      "Elapsed": 0.014
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/observability",
+      "Action": "pass",
+      "Elapsed": 0.003
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/ready",
+      "Action": "pass",
+      "Elapsed": 0.004
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/revocationauthority",
+      "Action": "pass",
+      "Elapsed": 0.006
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/testfixture",
+      "Action": "pass",
+      "Elapsed": 0.179
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/version",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/walletproof",
+      "Action": "pass",
+      "Elapsed": 0.005
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/worker",
+      "Action": "pass",
+      "Elapsed": 0.034
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize",
+      "Action": "pass",
+      "Elapsed": 0.675
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/maintenance/accounting-reconcile",
+      "Action": "pass",
+      "Elapsed": 0.129
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/maintenance/approver-rollover",
+      "Action": "pass",
+      "Elapsed": 0.012
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/maintenance/check-various",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect",
+      "Action": "pass",
+      "Elapsed": 1.112
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/maintenance/rpc-rehearsal",
+      "Action": "pass",
+      "Elapsed": 0.102
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/maintenance/sending-quarantine",
+      "Action": "pass",
+      "Elapsed": 0.522
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal",
+      "Action": "pass",
+      "Elapsed": 0.719
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/maintenance/staging-acceptance",
+      "Action": "pass",
+      "Elapsed": 0.202
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/migrations",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/receipt",
+      "Action": "pass",
+      "Elapsed": 0.176
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet/recover",
+      "Action": "pass",
+      "Elapsed": 1.145
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-faucet-v0",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-net-inspect",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-netgen",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/scavium-stress-test",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/tx-receipt",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/tx-send",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/wallet-balance",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/cmd/wallet-new",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/internal/cli",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/internal/ethutil",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/internal/output",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "scavium-netgen/scripts/impl26/canonicalguard",
+      "Action": "pass",
+      "Elapsed": 0.008
+    },
+    {
+      "Package": "scavium-netgen/scripts/impl26/qbftproof",
+      "Action": "pass",
+      "Elapsed": 0.035
+    }
+  ],
+  "stderr_bytes": 0,
+  "evidence_files": [
+    "non_sqlite_integral_first.command.json",
+    "non_sqlite_integral_first.result.json",
+    "non_sqlite_integral_first.jsonl",
+    "non_sqlite_integral_first.stderr.log"
+  ]
+}

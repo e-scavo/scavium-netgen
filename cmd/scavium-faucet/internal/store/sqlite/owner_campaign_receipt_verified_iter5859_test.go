@@ -19,7 +19,7 @@ func TestIter5859OwnerKeyedReplayRejectsLaterVerifiedAuthority(t *testing.T) {
 	owner := common.HexToAddress("0x0000000000000000000000000000000000005859")
 	for _, op := range []string{"create", "update"} {
 		t.Run(op, func(t *testing.T) {
-			s, err := Open(filepath.Join(t.TempDir(), "verified5859.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "verified5859.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

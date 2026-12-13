@@ -17,7 +17,7 @@ import (
 // sharing a *Store. A failed contender must not replace the live owner.
 func TestFence2913MultiProcessSingleWinner(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "fence.db")
-	seed, err := Open(path)
+	seed, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestFence2913Child(t *testing.T) {
 // authorize another lease generation after a different process takes over.
 func TestFence2914CrossProcessReleaseAndSuccessor(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "successor.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ import (
 func TestLegacy3293HistoricalSnapshotAcrossRestartAndRequeue(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "historical.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestLegacy3294HistoricalSnapshotTriggerRollback(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			ctx := context.Background()
 			path := filepath.Join(t.TempDir(), "trigger.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -114,7 +114,7 @@ func TestLegacy3294HistoricalSnapshotTriggerRollback(t *testing.T) {
 func TestLegacy3295HistoricalSnapshotRetryRequeue(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "retry.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,7 +14,7 @@ import (
 // without resolving the journal or acknowledging a payout.
 func TestBroadcast2767StrictRecoveryChainIdentityAndNoImplicitAck(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "strict.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "strict.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

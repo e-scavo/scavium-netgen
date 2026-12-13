@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -49,7 +50,7 @@ type reconcileHTTPFixture6566 struct {
 func newReconcileHTTPFixture6566(t *testing.T) *reconcileHTTPFixture6566 {
 	t.Helper()
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "reconcile-http-6566.sqlite"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "reconcile-http-6566.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

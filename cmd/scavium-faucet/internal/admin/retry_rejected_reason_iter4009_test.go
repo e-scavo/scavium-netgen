@@ -4,17 +4,17 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter4009: a durable administrative cancellation must be rejected as
 // not retryable (not misreported as missing), without changing audit history.
 func TestIter4009CancelledRetryReasonParity(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "rejected-retry.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "rejected-retry.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

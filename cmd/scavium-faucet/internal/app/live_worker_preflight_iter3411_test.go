@@ -4,10 +4,10 @@ import (
 	"context"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type recoveredRPC3411 struct {
@@ -26,7 +26,7 @@ func (r *recoveredRPC3411) ChainID(context.Context) (*big.Int, error) {
 // After a rejected cycle, a subsequently restored RPC must pass a new complete
 // identity check. The failed cycle must not have invoked the reconciler.
 func TestWorker3411RestoredRPCRequiresFreshPreflight(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

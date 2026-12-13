@@ -13,7 +13,7 @@ import (
 // Verify accounting across mixed RFC3339Nano precisions and exact end boundaries.
 func TestClaim3519BudgetTimestampPrecision(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "precision.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "precision.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

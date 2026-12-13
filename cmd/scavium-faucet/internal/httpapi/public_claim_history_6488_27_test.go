@@ -8,21 +8,22 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
-	_ "modernc.org/sqlite"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
+	_ "modernc.org/sqlite"
 )
 
 // Real HTTP handler + SQLite payout history, no wallet or sender RPC required.
 func TestPublicHistoryHTTP6488_27ConfirmedExplorerLinkAndBadEvidence(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "public-history.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

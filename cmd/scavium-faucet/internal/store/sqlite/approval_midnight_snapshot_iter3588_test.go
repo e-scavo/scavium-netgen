@@ -15,7 +15,7 @@ import (
 // A historical CreatedAt must not override a durable approval snapshot.
 func TestClaim3588ApprovalSnapshotImmutability(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "midnight.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "midnight.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestClaim3588ApprovalSnapshotImmutability(t *testing.T) {
 // snapshot, including after a failed attempt to change the approval evidence.
 func TestClaim3589ApprovalSnapshotTokenIsolation(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "approval-scope.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "approval-scope.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

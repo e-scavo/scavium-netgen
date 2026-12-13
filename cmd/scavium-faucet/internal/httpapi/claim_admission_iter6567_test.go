@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -58,7 +59,7 @@ type admissionFixture6567 struct {
 
 func newAdmissionFixture6567(t *testing.T, policy string) *admissionFixture6567 {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "admission-6567.sqlite"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "admission-6567.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

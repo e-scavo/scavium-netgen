@@ -3,15 +3,15 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestLive558DisabledAndEnabledRejectInvalidRecoveryConfiguration(t *testing.T) {
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "config.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "config.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,175 @@
+{
+  "review": "Independent review of SQLite historical fixture repairs and production scope",
+  "status": "NO_BLOCKERS_FOR_INTEGRAL",
+  "reviewed_at_utc": "2026-12-13T21:19:41.267226+00:00",
+  "base": "accepted_input6569.5/scavium-netgen",
+  "candidate": "iter6569.6/scavium-netgen",
+  "source_edits_by_reviewer": [],
+  "scope": "The historical fixture repairs in sqlite_historical_fixtures.diff, the three later legacy-reader repairs (1388, 1393, 134), AST preservation of the 302 changed existing SQLite test files, and production source/dependency reachability. This is not an audit of every historical test intention, nor final delivery acceptance.",
+  "blocking_findings": [],
+  "findings": [
+    {
+      "id": "FUNDING_FIXTURES",
+      "verdict": "PASS",
+      "details": "Five lifecycle setups now create a wallet-registration owner with a real ECDSA key, assign campaign ownership, sign the existing wallet challenge, and call CreditVerifiedFunding for token and gas credits. FundingSnapshot asserts 1000 token units and 1000000 gas units. The 100-unit claim and 100000-unit gas quote leave capacity for another claim; the preserved revocation checks are not made vacuous by exhausted funding. Production funding checks remain unchanged. Evidence is controlled store-layer input, not a live-chain deposit certification.",
+      "sources": [
+        "cmd/scavium-faucet/internal/store/sqlite/campaign_lifecycle_funding_iter6569_6_test.go",
+        "cmd/scavium-faucet/internal/store/sqlite/campaign_funding_6562.go",
+        "cmd/scavium-faucet/internal/store/sqlite/store.go"
+      ]
+    },
+    {
+      "id": "FUNDED_RECEIPTS",
+      "verdict": "PASS",
+      "details": "The new receipt helper checks ERC20 transfer calldata shape, signed sender recovery and gasUsed <= signed gas. Recipient and amount come from the same signed transfer. TxHash, contract, Transfer topics/data, block identity and number match that transaction/header; effective gas price is populated from the legacy transaction used by these tests. Original assertions for pending/final confirmations, separate-process recovery, journal resolution and zero sends remain. The helper is specialized fixture data, not a generic EIP-1559 receipt implementation.",
+      "sources": [
+        "cmd/scavium-faucet/internal/store/sqlite/campaign_lifecycle_funding_iter6569_6_test.go",
+        "cmd/scavium-faucet/internal/store/sqlite/campaign_journal_e2e_iter1183_test.go",
+        "cmd/scavium-faucet/internal/store/sqlite/campaign_journal_e2e_iter1184_test.go",
+        "cmd/scavium-faucet/internal/store/sqlite/campaign_journal_process_iter1186_test.go"
+      ]
+    },
+    {
+      "id": "RPC_CAPABILITY",
+      "verdict": "PASS",
+      "details": "Three real HTTP JSON-RPC tests now instantiate the existing production chain.NewClient adapter. This adapter implements the published-block capability through the same response reader; it does not invent a successful capability in a fake. The underlying httptest JSON-RPC server and all status/cursor/alert/recovery assertions remain. Runtime fail-closed behavior for missing published identity is untouched. These tests are controlled wire-path checks, not a live-node or deployed-topology certification.",
+      "sources": [
+        "cmd/scavium-faucet/internal/store/sqlite/confirmed_canonical_rpc_iter2977_test.go",
+        "cmd/scavium-faucet/internal/chain/chain.go",
+        "cmd/scavium-faucet/internal/chain/canonical_rpc_hash_6488_18.go"
+      ]
+    },
+    {
+      "id": "RESTART_GUARDS",
+      "verdict": "PASS",
+      "details": "3352 captures each relevant trigger name and SQL before dropping guards for a private historical-row mutation, then executes those exact definitions before closing. 5935 likewise captures admin_policy_receipt_no_update and restores the original SQL before reopening. Both reopen with production Open, whose security-schema checks remain intact. The fabricated campaign window still errors before and after restart; the legacy policy replay still succeeds, rejects tampered audit data and succeeds after repair. No no-op trigger or current-runtime guard bypass was introduced.",
+      "sources": [
+        "cmd/scavium-faucet/internal/store/sqlite/approval_campaign_window_integrity_iter3351_test.go",
+        "cmd/scavium-faucet/internal/store/sqlite/policy_receipt_integrity_iter5931_test.go"
+      ]
+    },
+    {
+      "id": "LEGACY_PROOF_READERS",
+      "verdict": "PASS",
+      "details": "1388 and 1393 replace stale schema-rejection skips with distinct assertions for current-writer immutability and historical-reader rejection. The fixture captures named guard SQL, drops it only inside a private transaction, changes exactly one row, restores and compares exact SQL, and commits before reader inspection. 1393 now creates an independent baseline per subtest, verifies valid proof before corruption and after repair, and retains zero-broadcast checks. The removed generic t.Fatal and err!=nil branches were replaced by stricter helpers; the semantic rejection/restoration assertions remain.",
+      "sources": [
+        "cmd/scavium-faucet/internal/store/sqlite/reconciliation_proof_signed_identity_iter1388_test.go",
+        "cmd/scavium-faucet/internal/store/sqlite/reconciliation_batch_future_audit_iter1393_test.go"
+      ]
+    },
+    {
+      "id": "LEGACY_NONCANONICAL_IDENTITY",
+      "verdict": "PASS",
+      "details": "134 replaces the old skip/constraint-error early return with a current-writer rejection, valid resolved-history baseline, then an atomic rewrite of request and journal IDs under named test-only guard removal. Foreign-key deferral is transaction-scoped and both linked rows change before commit. The test verifies one row per update, exact linked identities/status/resolved_at, the specific malformed historical identity reader error, no reader mutation, then restored history accepted. The original negative assertion is strengthened, not relaxed.",
+      "sources": [
+        "cmd/scavium-faucet/internal/store/sqlite/stranded_reservations_iter114_test.go",
+        "cmd/scavium-faucet/internal/store/sqlite/reconciliation_proof_signed_identity_iter1388_test.go"
+      ]
+    },
+    {
+      "id": "ASSERTION_AND_CONTROL_FLOW_SCOPE",
+      "verdict": "PASS_WITH_STATED_SCOPE",
+      "details": "302 existing changed SQLite test files were parsed independently. 292 are declaration-for-declaration equivalent after reversing only the 404 new fresh-fixture opener calls and ignoring import/comment/format differences. The other ten existing files received manual diff review. The seven original repair files preserve every original assertion call and if condition; the three later repairs strengthen reader coverage as documented above. No existing test function was removed and no Skip call was added. This comparison does not certify every historical test intention."
+    },
+    {
+      "id": "PRODUCTION_SCOPE",
+      "verdict": "PASS",
+      "details": "All 295 existing non-test Go files, all 115 migration SQL files, go.mod and go.sum match base bytes. The only new non-test Go file is the schema fixture helper. Across all Go source files, there is no non-test import of that helper. go list shows it absent from the combined dependency closure of all 24 main packages (319 dependencies), and imported only by test files in 11 packages. Runtime durability, SQL guard logic, funding enforcement and RPC capability contracts were not modified."
+    },
+    {
+      "id": "TOOLING_SCOPE",
+      "verdict": "INVENTORIED",
+      "details": "Other differences at this snapshot are the Makefile, instruction/documentation metadata and test/verification tooling. Makefile changes complete-suite test execution to uncached, p=1 by default and a configurable 1800s per-package timeout. This review inventories those files but does not independently certify the delivery verifier, warning verifier, or final seal. Earlier sqlite_changes.json and sqlite_historical_fixtures.diff intentionally describe the prior 299-file snapshot; a final consolidated inventory must add the three later legacy-reader repairs without rewriting that history."
+    }
+  ],
+  "ast_summary": {
+    "equivalent_after_fixture_call_reversal": 292,
+    "existing_changed_sqlite_test_files": 302,
+    "fixture_calls_reversed": 404
+  },
+  "manual_existing_file_count": 10,
+  "manual_reviewed_source_hashes": {
+    "cmd/scavium-faucet/internal/store/sqlite/approval_campaign_window_integrity_iter3351_test.go": "40bd85f73f694ee825125c1b1fccf6f720e9a541d2170a8beb66d19b7b40ae5a",
+    "cmd/scavium-faucet/internal/store/sqlite/campaign_claim_lifecycle_iter1178_test.go": "d3c513d454904167b1c58d44d93f48d7042d96e3bb19e74d166793909ee1f0b2",
+    "cmd/scavium-faucet/internal/store/sqlite/campaign_journal_e2e_iter1183_test.go": "5bacf6ddd5ac044f05c95cff6de6b03004de1ac46a981339b68895ca7d7fe655",
+    "cmd/scavium-faucet/internal/store/sqlite/campaign_journal_e2e_iter1184_test.go": "97a31afb328e447617f26cb1ced392cf4a7ec646e9297a7bf3e8bb4f20a91a9b",
+    "cmd/scavium-faucet/internal/store/sqlite/campaign_journal_process_iter1186_test.go": "f73717d5f14284e1244cddd315dca47a2ac1267a510e4d6866a5cdb6a3597ede",
+    "cmd/scavium-faucet/internal/store/sqlite/confirmed_canonical_rpc_iter2977_test.go": "a0f3016674c20533bf92a2529f04d707484a98b7a51886425c247e9b7e3f92fc",
+    "cmd/scavium-faucet/internal/store/sqlite/policy_receipt_integrity_iter5931_test.go": "c8cc29ce88afeba85766798a4b8b915fa4d4bbcc19d0a8054006f1ddb0c80c5e",
+    "cmd/scavium-faucet/internal/store/sqlite/reconciliation_batch_future_audit_iter1393_test.go": "832d083d00b7a9bb6f7fb0acf0de03e4c6445a09c780f59483163f5db56bcfac",
+    "cmd/scavium-faucet/internal/store/sqlite/reconciliation_proof_signed_identity_iter1388_test.go": "4ad7c20a3be3d4e27503c78e1e53b9480917232ff6e469bcf136ec4c89bc2dac",
+    "cmd/scavium-faucet/internal/store/sqlite/stranded_reservations_iter114_test.go": "aaf412eb2a2376b916443becb6fb717e815937fd3bc7b72058131bdaee34c999",
+    "cmd/scavium-faucet/internal/store/sqlite/campaign_lifecycle_funding_iter6569_6_test.go": "de7dc723a3be1defd2c017661a4ccb3adef27010caaef11899580571b4ae87a5"
+  },
+  "production_scope": {
+    "existing_non_test_go_count": 295,
+    "changed_existing_non_test_go": [],
+    "new_non_test_go": [
+      {
+        "path": "cmd/scavium-faucet/internal/testfixture/schema_6569_6.go",
+        "status": "added",
+        "before_sha256": null,
+        "after_sha256": "a7e9df9aa7653c796d1f2708e1be474b6bee1db9f4987d1e81e1d6c5971a0ad6"
+      }
+    ],
+    "migration_sql_count": 115,
+    "changed_migration_sql": [],
+    "dependency_files": {
+      "go.mod": {
+        "unchanged": true,
+        "sha256": "eaf8c0e85e7035b51dff52af93cd6164341e673aa6145511f388d6eaed664fc3"
+      },
+      "go.sum": {
+        "unchanged": true,
+        "sha256": "4b6687b7b83106b9ca24fdb64ce0a34bba9d8d3ca609da0612b9a4a2cd80723d"
+      }
+    },
+    "all_platform_non_test_go_text_import_matches": [],
+    "all_changes_count": 531,
+    "source_only_counts": {
+      "other": 12,
+      "existing_test_go": 515,
+      "new_test_go": 3,
+      "non_test_go": 1
+    }
+  },
+  "graph_summary": {
+    "main_package_count": 24,
+    "dependency_package_count": 319,
+    "helper_in_any_main_dependency_graph": false,
+    "production_direct_importers": [],
+    "test_direct_importers": [
+      "scavium-netgen/cmd/scavium-faucet/internal/admin",
+      "scavium-netgen/cmd/scavium-faucet/internal/app",
+      "scavium-netgen/cmd/scavium-faucet/internal/faucet",
+      "scavium-netgen/cmd/scavium-faucet/internal/httpapi",
+      "scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize",
+      "scavium-netgen/cmd/scavium-faucet/maintenance/accounting-reconcile",
+      "scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect",
+      "scavium-netgen/cmd/scavium-faucet/maintenance/sending-quarantine",
+      "scavium-netgen/cmd/scavium-faucet/maintenance/staging-acceptance",
+      "scavium-netgen/cmd/scavium-faucet/receipt",
+      "scavium-netgen/cmd/scavium-faucet/recover"
+    ],
+    "toolchain": "go version go1.23.2 linux/amd64"
+  },
+  "execution_evidence_reviewed": {
+    "baseline_representatives": "sqlite_baseline_failures.jsonl: four representative tests fail in immutable base: funding_required, unavailable canonical capability, and two missing-trigger errors.",
+    "historical_repairs": "sqlite_historical_focal.jsonl: 23 run events, 23 passes, no failures or skips; summary exit 0.",
+    "legacy_1388_1393": "sqlite_legacy_skips_results.json: two top-level tests and all 13 subtests pass, no skipped or failed tests.",
+    "third_legacy_case": "Source reviewed after legacy agent completion; no separate execution result is claimed by this report.",
+    "complete_suite": "Final combined quiet execution and clean-applied-ZIP JSON inventory execution remain root acceptance tasks. This review did not rerun tests or claim final acceptance."
+  },
+  "evidence_files": [
+    "independent_sqlite_ast_review.json",
+    "independent_shared_production_graph.json",
+    "independent_shared_production_scope.json",
+    "independent_shared_scope_inventory.json"
+  ],
+  "evidence_sha256": {
+    "independent_sqlite_ast_review.json": "1ff6f38281e994caf0850858324c0983ae5dc740488996a937578ea7dcf0121a",
+    "independent_shared_production_graph.json": "3ec3375d3c44b5acbdd997da5702b70d7b483a247d734089ec75e77b82b6bb3a",
+    "independent_shared_production_scope.json": "a83375e966a2626e6f9e2b38fb78651b9005114195e2a884375f4f202ba16bc4",
+    "independent_shared_scope_inventory.json": "f9ff77330050077d7a275d82b5a6a344e200ff4b6dc8439129cf877a76ca126d"
+  }
+}

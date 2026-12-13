@@ -12,7 +12,7 @@ import (
 
 func TestApproval3346OriginalTimestampIntegrity(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "approval-time.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "approval-time.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestApproval3346OriginalTimestampIntegrity(t *testing.T) {
 func TestApproval3347TimestampSurvivesRestartAndLegacyRemainsUnknown(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "approval-restart.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,7 +16,7 @@ import (
 func TestClaim3575CrossWriterApprovalBudgetSurvivesRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "cross-writer.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestClaim3575CrossWriterApprovalBudgetSurvivesRestart(t *testing.T) {
 // Iter3576: reverse the writer order, check replay and independent token scope.
 func TestClaim3576ReverseCrossWriterIdempotencyAndTokenIsolation(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "reverse.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "reverse.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

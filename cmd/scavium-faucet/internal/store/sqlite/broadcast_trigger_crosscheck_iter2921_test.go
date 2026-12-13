@@ -9,7 +9,7 @@ import (
 
 func TestBroadcast2921ExtraMarkerTriggerRollsBack(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "extra.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "extra.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestBroadcast2921ExtraMarkerTriggerRollsBack(t *testing.T) {
 
 func TestBroadcast2922JournalChangedByDeleteTriggerRollsBack(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "journal.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "journal.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

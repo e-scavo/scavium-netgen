@@ -6,16 +6,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestIter5715WalletHTTPReadOnlyDurableAddressRateLimit(t *testing.T) {
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "wallet-rate-5715.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "wallet-rate-5715.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

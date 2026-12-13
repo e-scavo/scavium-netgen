@@ -9,14 +9,15 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	_ "modernc.org/sqlite"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestMaintenance6183VerifyOnlyOnHealthyAndDamagedDatabase(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "verify.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

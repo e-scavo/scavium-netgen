@@ -12,7 +12,7 @@ import (
 // A corrupted historical negative amount must never create budget headroom.
 func TestClaim3483NegativeStoredAmountsCannotReduceBudgetUsage(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "negative-historical.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "negative-historical.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

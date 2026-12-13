@@ -16,7 +16,7 @@ import (
 func TestExclusivePayoutIndependentConnectionsIter96(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "shared.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

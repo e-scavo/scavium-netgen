@@ -11,7 +11,7 @@ import (
 func TestBroadcast2705FinalizedRecoveryReleasePreservesJournal(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "release.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

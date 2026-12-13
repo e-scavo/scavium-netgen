@@ -17,7 +17,7 @@ func TestMaintenance6321PageRejectsCorruptSiblingEvidence(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "rows.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "rows.db"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -48,7 +48,7 @@ func TestMaintenance6321PageRejectsCorruptSiblingEvidence(t *testing.T) {
 
 func TestMaintenance6321PageAcceptsOrdinarySiblingEvidence(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ok.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ok.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

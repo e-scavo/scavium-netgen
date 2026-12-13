@@ -17,7 +17,7 @@ func TestWatcher645RejectsExtraTransactionOnTerminalTransition(t *testing.T) {
 	for _, action := range []string{"observed-confirm", "observed-revert", "legacy-confirm", "legacy-revert"} {
 		t.Run(action, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "two-transactions.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}

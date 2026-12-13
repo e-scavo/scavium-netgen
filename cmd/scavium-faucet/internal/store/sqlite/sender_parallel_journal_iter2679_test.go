@@ -19,7 +19,7 @@ import (
 func TestSender2679ParallelIndependentConnections(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "parallel.db")
-	admin, err := Open(path)
+	admin, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

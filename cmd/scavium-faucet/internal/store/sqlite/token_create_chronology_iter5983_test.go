@@ -15,7 +15,7 @@ import (
 // A forged response JSON plus forged token row must not rewrite creation
 // chronology while the original audit and receipt retain their old date.
 func TestToken5983CreateReplayRejectsForgedChronology(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "replay.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "replay.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestToken5983CreateReplayRejectsForgedChronology(t *testing.T) {
 // Even with unchanged timestamps and an intact audit, a modified token row
 // and matching forged result JSON must not redefine the original request.
 func TestToken5987CreateReplayRejectsForgedPolicyResult(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "policy5987.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "policy5987.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

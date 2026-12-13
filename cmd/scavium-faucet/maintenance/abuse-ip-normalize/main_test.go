@@ -4,19 +4,20 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	_ "modernc.org/sqlite"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
+	_ "modernc.org/sqlite"
 )
 
 func TestMaintenance6170BackfillRequiresOptInAndExistingDatabase(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "abuse.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,7 @@ func TestMaintenance6170BackfillRequiresOptInAndExistingDatabase(t *testing.T) {
 func TestMaintenance6170BackfillExplicitOperationAndResume(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "legacy.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

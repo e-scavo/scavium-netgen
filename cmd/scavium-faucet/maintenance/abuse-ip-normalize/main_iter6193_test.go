@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 )
 
 func TestMaintenance6193VerifyOnlyHonorsAlreadyCanceledContext(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cancel-verify.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

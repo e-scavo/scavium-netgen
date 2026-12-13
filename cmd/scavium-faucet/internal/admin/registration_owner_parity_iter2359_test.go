@@ -7,12 +7,13 @@ import (
 	"math/big"
 	"path/filepath"
 	"reflect"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Iter2359-2362: compare real persistent registration pagination with the
@@ -20,7 +21,7 @@ import (
 func TestRegistration2359SQLiteMemoryOrderingAndCancellation(t *testing.T) {
 	ctx := context.Background()
 	mem := NewInMemoryAdminService()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "registrations.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "registrations.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

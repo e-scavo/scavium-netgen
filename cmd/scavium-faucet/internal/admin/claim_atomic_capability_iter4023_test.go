@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // The legacy adapter exposes claim writes and durable audit separately, but
@@ -20,7 +20,7 @@ type legacyClaimIter4023 struct {
 
 func TestAdmin4023ClaimTransitionsRequireAtomicAudit(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "claims.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "claims.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ type readOnlyClaimIter4024 struct{ ReadStore }
 
 func TestAdmin4024PersistedClaimWithoutControlDoesNotFallback(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "readonly.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "readonly.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

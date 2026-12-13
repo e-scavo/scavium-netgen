@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ import (
 func TestAdmin4405CampaignMutationHTTPRestartSQLite(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "campaign-mutations.db")
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestAdmin4405CampaignMutationHTTPRestartSQLite(t *testing.T) {
 // but the persisted policy must still be checked before update replay.
 func TestAdmin4406UpdateReceiptCannotUndoDisable(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "ordered.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "ordered.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

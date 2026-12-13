@@ -1,0 +1,146 @@
+{
+  "cut": "6569.6",
+  "base": "6569.5",
+  "packages": [
+    {
+      "package": "./cmd/scavium-faucet/internal/admin",
+      "expected": [
+        "TestAdmin2373PersistedAuditCancellation",
+        "TestAdmin4005RuntimePolicyReadContext",
+        "TestAdmin4074AuditReadCancellation",
+        "TestAdmin4680OwnerReadWriteRejectNilContext",
+        "TestAdmin4682RegistrationReviewRejectsInvalidContext",
+        "TestCatalog2353BackendParityPagesAndCancellation",
+        "TestOwner3981CanceledFallbackMutationsAreAtomic",
+        "TestVerifiedActivation4325NilContextFailsClosed",
+        "TestVerifiedActivation4481KeyedNilContextFailsClosed"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/app",
+      "expected": [
+        "TestLiveRecoveryInventory594EmptyAndInvalid",
+        "TestLiveStartupRecovery477InvalidInputs"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/chain",
+      "expected": [
+        "TestAuthority972NilContextFailsClosed",
+        "TestBatch957NilContextRetainsAllAttempts",
+        "TestBatch970NilContextPreservesAllDiagnostics",
+        "TestDryRun540RejectsCancelledAndInvalidInputs",
+        "TestERC20Balance2406RejectsNilAndCancelledWithoutCallingProvider",
+        "TestEthSender501InvalidContextBeforeRPC",
+        "TestNonce504InvalidContextAndNilReceiver",
+        "TestRPC2407DialRejectsInvalidBoundaryWithoutDial",
+        "TestRecovery702JournalRejectsNilContext",
+        "TestValidateJournalEnvelopes729",
+        "TestValidateJournalIdentities726",
+        "TestWatcher2118NilContextFailsClosed",
+        "TestWatcher2131InventoryValidationChecksOwnershipPerRow",
+        "TestWatcherConfirmsReceiptAfterMinConfirmations",
+        "TestWatcherDoesNotAutoRequeueStuckClaims",
+        "TestWatcherEmptyPendingDoesNothing",
+        "TestWatcherFailsRevertedTransaction",
+        "TestWatcherMetrics",
+        "TestWatcherReadCycle6488_29HTTPFailoverAndDivergence",
+        "TestWatcherRunStopsOnContextCancel",
+        "TestWatcherSkipsTxBelowMinConfirmations",
+        "TestWatcherSkipsTxNotYetMined"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/faucet",
+      "expected": [
+        "TestIter5795OwnerReadOnlyProofCheckPreservesOneUse"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/httpapi",
+      "expected": [
+        "TestCampaign4892IndependentProcessesKeyedUpdate",
+        "TestCampaign4895IndependentProcessesKeyedDisable"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/revocationauthority",
+      "expected": [
+        "TestSignedApproval5468RejectsUnicodeNoncharacters"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/store/sqlite",
+      "expected": [
+        "TestAck483InvalidInputsFailClosed",
+        "TestActivationEvidence983NilContextFailsClosed",
+        "TestAudit999RejectsNilAndCancelledContext",
+        "TestAuthority4909VerifiedCampaignAtomicFailureRecovery",
+        "TestCampaign4564AccountingAndAllowlistRequireLiveContext",
+        "TestCampaign4594InternalUsageRejectsScopeAliases",
+        "TestCatalog4559ReadsRejectNonCanonicalAndUnavailable",
+        "TestClaim4566LastClaimIdentityAndContext",
+        "TestClaim4587DirectPreflightAndIdempotentIdentity",
+        "TestClaim4593InternalAccountingRejectsScopeAliases",
+        "TestClaim4597IdempotencyLookupRequiresCanonicalKey",
+        "TestClaim4598AddressListingRequiresLiveContext",
+        "TestClaimStatus1049GuardsAndSending",
+        "TestDirectActivation1041RejectsInvalidContext",
+        "TestEnqueueFence462InvalidInputs",
+        "TestExclusiveReservation997NilContextDoesNotMutateQueue",
+        "TestExclusiveSnapshot1000RejectsNilAndCancelledContext",
+        "TestFence2415ReadCompletionRejectsExpiryAndCancellation",
+        "TestFencedResolution771RejectsInvalidOperatorInputs",
+        "TestGetWalletChallenge1022FreshAndInvalidInputs",
+        "TestInventoryAndCampaignReaders1046RejectInvalidContext",
+        "TestInvitationLifecycle1045RejectsInvalidContextAndStore",
+        "TestMaintenance6254InvalidContextsAndStoresFailClosed",
+        "TestOwnerCampaign4143CASPreflightInvalidStoreContext",
+        "TestPrepareSigned870RejectsInvalidCaller",
+        "TestProof2411CompletionRejectsCancelledOrExpiredAuthority",
+        "TestQueueChronology859StuckSendingAndBoundaries",
+        "TestQueueEntryPointsInvalidCallsPreserveClaims465",
+        "TestReconciliation723RejectsNilContext",
+        "TestReconciliationFence795CrashExpiryTakeover",
+        "TestReconciliationFenceMissingDependencies787",
+        "TestReconciliationFenceReadGuards788",
+        "TestRecordedRecovery811RejectsNilAndCanceledContexts",
+        "TestRecovery5158FencedResolutionAcrossThreeProcesses",
+        "TestRecovery5173WriterCrashRollbackThenDurableResolution",
+        "TestRecovery807DirectOperatorRejectsNilStoreAndContext",
+        "TestRecoveryNilContext453FailsClosed",
+        "TestRecoveryOperatorBoundaries753",
+        "TestRegistration1037RejectsDirectTerminalCreationAndInvalidInputs",
+        "TestRegistration1037ReviewRejectsFutureTimestampAndNilInputs",
+        "TestRegistration4554AuditedCreationRequiresLiveStoreContextAndPending",
+        "TestReservation917CorruptFenceBlocksBothReservationPaths",
+        "TestResolution756RejectsInvalidOperatorBoundaries",
+        "TestReview2210RejectsMissingStoreAndContext",
+        "TestReviewAction2213RejectsAbsentInputs",
+        "TestReviewAction2215RejectsMissingReadInputs",
+        "TestRuntimePolicy4570RequiresLiveStoreAndContext",
+        "TestSendingRPCInspection808RejectsInvalidBoundary",
+        "TestSignedAttemptLookup654RejectsMissingArguments",
+        "TestToken4529DirectCatalogRequiresLiveContextAndStore",
+        "TestVerifiedRegistration1018NilContextOnOpenStore",
+        "TestWatcher657JournalMetadataFailClosedAcrossRestart"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/worker",
+      "expected": [
+        "TestRun390ReportsAckFailureAfterShutdown",
+        "TestRun391ReportsFailFailureAfterShutdown",
+        "TestWorker454NilContextFailsClosed"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/maintenance/recovery-inspect",
+      "expected": [
+        "TestDetachedJournalCLI6448ActualHTTPDualInspection",
+        "TestRecoveryCLI6423RealHTTPReceiptCrossObservation",
+        "TestRecoveryCLI6424HTTPForkIsNotCorroboration"
+      ]
+    }
+  ]
+}

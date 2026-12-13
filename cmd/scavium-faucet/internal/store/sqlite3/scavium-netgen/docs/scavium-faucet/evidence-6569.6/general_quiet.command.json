@@ -1,0 +1,21 @@
+{
+  "cut": "6569.6",
+  "scope": "all packages, ordinary no-verbose/no-JSON invocation",
+  "command": [
+    "/workspace/scratch/64270bdf634d/runtime6569_5/go/bin/go",
+    "test",
+    "./...",
+    "-count=1",
+    "-p=1",
+    "-timeout=600s"
+  ],
+  "GOMAXPROCS": "2",
+  "GOFLAGS": "-buildvcs=false",
+  "go_version": "go version go1.23.2 linux/amd64",
+  "nginx_version": "nginx version: nginx/1.30.9",
+  "reason_for_buildvcs_false": "Supplied ZIP has no usable VCS metadata; no test selection effect.",
+  "test_result_cache": false,
+  "test_filters": false,
+  "process_per_package": true,
+  "elapsed_time_machine_scope": "local environment only; not a prediction for the operator"
+}

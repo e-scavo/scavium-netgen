@@ -8,18 +8,20 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/accounts"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // A valid owner proof must not be burned when a database audit constraint
@@ -28,7 +30,7 @@ import (
 func TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "owner-atomic-5801.db")
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +92,7 @@ func TestIter5801OwnerCampaignAuditFailureRollsBackWalletProof(t *testing.T) {
 func TestIter5803OwnerUpdateAndDisableAuditRollbackProof(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "owner-atomic-5803.db")
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +189,7 @@ func TestIter5803OwnerUpdateAndDisableAuditRollbackProof(t *testing.T) {
 func TestIter5804TransactionalSourceIdentityRequiresSameStore(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "two-sources-5804.db")
-	first, err := sqlite.Open(path)
+	first, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +212,7 @@ func TestIter5804TransactionalSourceIdentityRequiresSameStore(t *testing.T) {
 func TestIter5807ConcurrentSignedOwnerClaimsAcrossSQLiteStores(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "owner-race-5807.db")
-	first, err := sqlite.Open(path)
+	first, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +298,7 @@ func TestIter5807ConcurrentSignedOwnerClaimsAcrossSQLiteStores(t *testing.T) {
 func TestIter5809OwnerSQLiteStoreMismatchFailsClosedWithoutBurningProof(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "owner-mismatch-5809.db")
-	first, err := sqlite.Open(path)
+	first, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

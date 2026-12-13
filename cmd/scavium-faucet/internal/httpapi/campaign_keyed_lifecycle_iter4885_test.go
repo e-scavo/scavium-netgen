@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -16,7 +17,7 @@ import (
 // admin and SQLite layers, including retry after process-like reopen.
 func TestCampaign4885HTTPKeyedLifecycleDurableRetry(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campaign4885.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +78,7 @@ func TestCampaign4885HTTPKeyedLifecycleDurableRetry(t *testing.T) {
 // later successful mutation, even when the stale receipt is replayed after reopen.
 func TestCampaign4886HTTPKeyedUpdateSupersededAfterReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campaign4886.db")
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +136,7 @@ func TestCampaign4886HTTPKeyedUpdateSupersededAfterReopen(t *testing.T) {
 // Iter4887: authorization is enforced at the real router boundary, before
 // keyed mutations can create a campaign, receipt, or durable audit event.
 func TestCampaign4887RoleDeniedMutationsHaveNoSQLiteEffects(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "roles4887.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "roles4887.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

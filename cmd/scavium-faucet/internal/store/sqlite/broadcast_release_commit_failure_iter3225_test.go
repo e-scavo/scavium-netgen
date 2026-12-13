@@ -14,7 +14,7 @@ import (
 // A later operator retry can complete the handoff after the fault is removed.
 func TestBroadcast3225ReleaseDeleteFailureRetainsBarrier(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "commit-failure.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "commit-failure.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 )
 
 func TestRecovery5329RejectsHardlinkedSQLiteBeforeRPC(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "faucet.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

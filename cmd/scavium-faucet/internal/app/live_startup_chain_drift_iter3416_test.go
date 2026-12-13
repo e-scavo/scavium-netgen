@@ -4,11 +4,11 @@ import (
 	"context"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type startupDriftRPC3416 struct {
@@ -29,7 +29,7 @@ func (r *startupDriftRPC3416) ChainID(context.Context) (*big.Int, error) {
 // A clean journal cannot authorize startup against an endpoint on another
 // network. The RPC identity is required even if no receipt lookup is needed.
 func TestStartup3416EmptyJournalWrongNetworkRejected(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestStartup3416EmptyJournalWrongNetworkRejected(t *testing.T) {
 // A wrong network must not poison later startup: the next attempt checks
 // the current RPC identity independently, then permits a clean startup.
 func TestStartup3417WrongNetworkThenRecovered(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

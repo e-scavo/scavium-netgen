@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -22,7 +23,6 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/observability"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type codedOwnerErr6561 struct {
@@ -84,7 +84,7 @@ func TestIter6561OwnerStorageDiagnosticRedactionAndCodes(t *testing.T) {
 // disabled pilot, while GET with a fresh proof confirms owner-scoped persistence.
 func TestIter6561RealOwnerHTTPPilotDisabledAndGET(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "owner-http6561.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "owner-http6561.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

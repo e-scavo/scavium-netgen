@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type legacyTokenIter4017 struct {
@@ -17,7 +17,7 @@ type legacyTokenIter4017 struct {
 }
 
 func TestAdmin4017TokenLegacyAuditCannotSplitMutation(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "tokens.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "tokens.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,7 @@ import (
 func TestLegacy2862QueuedMetadataStorageFailClosed(t *testing.T) {
 	for _, column := range []string{"reason", "token_id", "token_symbol", "campaign_id", "invitation_code"} {
 		t.Run(column, func(t *testing.T) {
-			s, err := Open(t.TempDir() + "/queue.db")
+			s, err := openFreshDurableTestStore6569_6(t, t.TempDir()+"/queue.db")
 			if err != nil {
 				t.Fatal(err)
 			}

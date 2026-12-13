@@ -9,7 +9,7 @@ import (
 
 func TestClaim3572DirectWriterRejectsUnknownStatusWithoutPersistence(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "direct-3572.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "direct-3572.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

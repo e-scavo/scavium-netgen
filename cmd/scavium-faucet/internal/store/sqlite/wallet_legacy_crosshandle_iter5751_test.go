@@ -18,7 +18,7 @@ import (
 // idempotency lookup across handles.
 func TestIter5751CrossHandleLowercaseWalletProofSingleUse(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy-wallet-5751.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

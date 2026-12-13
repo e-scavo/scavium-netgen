@@ -9,7 +9,7 @@ import (
 func TestRecoveryReadOnly6412PreservesPendingSignedEvidence(t *testing.T) {
 	ctx := context.Background()
 	file := filepath.Join(t.TempDir(), "signed-db")
-	writer, err := Open(file)
+	writer, err := openFreshDurableTestStore6569_6(t, file)
 	if err != nil {
 		t.Fatal(err)
 	}

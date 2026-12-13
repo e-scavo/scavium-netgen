@@ -12,7 +12,7 @@ import (
 func TestHistorical5523SnapshotIntegrityAcrossHandlesAndRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "historic-crosshandle.db")
-	writer, err := Open(path)
+	writer, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

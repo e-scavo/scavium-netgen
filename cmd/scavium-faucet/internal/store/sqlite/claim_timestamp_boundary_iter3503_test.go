@@ -15,7 +15,7 @@ import (
 // SQLite. It also checks that the same record is counted by the next approval.
 func TestClaim3503AccountingTimestampBoundToApproval(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "approval-time.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "approval-time.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestClaim3504ModernAndLegacyAccountingTimestampParity(t *testing.T) {
 	for _, route := range []string{"modern", "legacy"} {
 		t.Run(route, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "parity.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "parity.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -53,7 +53,7 @@ func ownerPilotFixture6561(t *testing.T, s *Store) (common.Address, func(string)
 
 func TestIter6561PilotCreateDisabledAndAtomicAudit(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "pilot.sqlite"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "pilot.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestIter6561PilotCreateDisabledAndAtomicAudit(t *testing.T) {
 func TestIter6561OwnerAtomicBusyStageAndRecovery(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "writer.sqlite")
-	holder, err := Open(path)
+	holder, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestIter6561OwnerAtomicBusyStageAndRecovery(t *testing.T) {
 func TestIter6561PriorWalletTransactionCanProduceBusySnapshot(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "snapshot.sqlite")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

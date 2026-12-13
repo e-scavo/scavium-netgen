@@ -3,11 +3,11 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // The production recovery lease must tolerate SQLite's configured 5-second
@@ -21,7 +21,7 @@ func TestLiveRecoveryLeaseWindow6488_11(t *testing.T) {
 	if liveRecoveryLeaseTTL6488_11 < 4*sqliteBusyTimeout || liveRecoveryLeaseTTL6488_11 > time.Minute {
 		t.Fatalf("production recovery lease outside operational bounds: %s", liveRecoveryLeaseTTL6488_11)
 	}
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "recovery.db"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "recovery.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

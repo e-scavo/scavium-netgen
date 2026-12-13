@@ -50,7 +50,7 @@ func TestBroadcast3256FencedOperatorTakeoverDuringReceipt(t *testing.T) {
 		t.Run(boundary, func(t *testing.T) {
 			ctx := context.Background()
 			path := filepath.Join(t.TempDir(), "operator-takeover.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}

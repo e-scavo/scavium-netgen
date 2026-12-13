@@ -15,7 +15,7 @@ import (
 // Iter3644: concurrent approvals must serialize invitation redemption with
 // the durable claim insert. A single-use invitation cannot approve twice.
 func TestClaim3644ConcurrentSingleUseInvitation(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "invite-concurrency.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "invite-concurrency.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestClaim3644ConcurrentSingleUseInvitation(t *testing.T) {
 // Iter3645: a disabled campaign must not redeem an otherwise valid invitation
 // or leave a claim behind, even if a preflight previously saw it enabled.
 func TestClaim3645DisabledCampaignPreservesInvitationAndBudget(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "invite-disabled.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "invite-disabled.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestClaim3645DisabledCampaignPreservesInvitationAndBudget(t *testing.T) {
 // Iter3646: an idempotent retry must return the original approval without
 // consuming a second invitation use, including after the invitation is full.
 func TestClaim3646InvitationIdempotentReplayDoesNotRedeemAgain(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "invite-replay.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "invite-replay.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 type legacyCampaignNoAudit4663 struct {
@@ -17,7 +18,7 @@ type legacyCampaignNoAudit4663 struct {
 }
 
 func TestAdmin4663InvitationAndAllowlistRequireAtomicAudit(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "legacy.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "legacy.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

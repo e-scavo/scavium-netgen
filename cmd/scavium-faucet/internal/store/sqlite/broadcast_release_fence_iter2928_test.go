@@ -9,7 +9,7 @@ import (
 
 func TestBroadcast2927RejectsExistingLeaseDuringRelease(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "close-fence.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "close-fence.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestBroadcast2927RejectsExistingLeaseDuringRelease(t *testing.T) {
 }
 func TestBroadcast2928TriggerCannotCreateLeaseDuringRelease(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "close-trigger.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "close-trigger.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

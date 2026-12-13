@@ -20595,3 +20595,20 @@ Dos pasadas focales efectivas: 95 principales/50 subpruebas por pasada, cero fal
 Manifiesto y delta nuevos, preimágenes exactas de cada ruta intervenida, prefijo anterior íntegro y replay obligatorio de 6569.4 y toda su cadena mediante copias independientes. Pruebas focales del clasificador y del verificador incluidas; el ZIP exacto se valida aplicado sobre una base limpia y registra evidencia externa sin reescribir el log sellado.
 
 Continuidad actualizada en ENTREGA/AUDITORIA_WARNINGS/HANDOFF/PROMPT_MAESTRO/PROXIMA_TAREA/X5 y reglas/comandos. TESTNET 6569.2 es el último despliegue confirmado; APPLY histórico, replay idempotente y POST-APPLY ya PASS según confirmación posterior del usuario. No repetirlos por documentación antigua. No hay migraciones, cambios de dependencias/API, nuevos claims, operaciones financieras ni despliegue. Referencia global histórica X.5: 82%/18% conservada.
+
+
+## Corte 6569.6 — preparación durable, tests históricos e integral completa
+
+Base exacta: 6569.5 implementado, SHA256 7cc28e424b77a6fda405aa4e4656c341145c83a00b1145bf3a21fefeb8db8f60. Se conserva el prefijo completo anterior; ningún corte sellado se reescribe.
+
+El usuario pidió resolver los timeouts históricos y corregir las pruebas antiguas para hacer practicable la integral. Este corte adopta 678 sitios de preparación con copias independientes del esquema vacío, preserva las 115 migraciones y el Open productivo, y corrige 22 fallos observados y 10 omisiones SQLite. Las reparaciones financieras usan fixtures financiadas y receipts completos; las RPC usan la identidad publicada del bloque; las guardas de DDL se restauran antes de leer o reabrir.
+
+Revisión: 515 archivos de test existentes y 4 archivos Go nuevos de soporte/test. Los 295 archivos Go productivos existentes, las 115 migraciones y las dependencias permanecen intactos. No se eliminan tests principales originales; se agregan 8 principales de fixtures. El helper queda fuera del grafo de los 24 binarios. Se preservan los 108 casos nil negativos y se fijan 168 fuentes, con una ubicación actualizada y sin supresiones.
+
+Evidencia anterior al sellado: integral real SIN -v / SIN -json, con 49 paquetes (33 PASS + 16 sin tests), exit 0 y 285.386 s, usando 600s por paquete y p=1. Focal histórico: 23 PASS. Recuperación de omisiones: 3 tests principales + 13 subcasos PASS. Nginx real: 1 principal + 5 subcasos PASS. Pruebas Python: 45 PASS. Benchmark controlado: medias de 5.061s / 0.948s para 16 tests x 3 repeticiones, sin extrapolar a la máquina del operador. Gofmt: 2714 archivos Go sin pendientes.
+
+La aceptación del ZIP exacto sobre una base limpia debe constar en el registro externo final y acreditar un inventario JSON completo, con cero FAIL/SKIP. Ese registro debe incluir también el guard, los builds y los 6 tests de integridad; este anexo no anticipa sus resultados. El runner actual es 6569.6, con un presupuesto finito por paquete de 1800s por defecto, p=1, validación de los GOFLAGS efectivos y limpieza del grupo de procesos al vencer el plazo. La selección histórica de 95 tests conserva la trazabilidad de avisos y no sustituye la integral.
+
+Pendiente del operador: aceptación DEV con Go 1.24.13 y su almacenamiento real. No hubo una ejecución global con race ni una medición nueva de Staticcheck/gopls. La revisión se limita a los fallos y omisiones observados y a las fixtures intervenidas; ejecutar toda la suite no equivale a auditar cada intención histórica. X.5 conserva 82%/18%. TESTNET 6569.2 y APPLY/replay/POST-APPLY mantienen su aceptación previa, sin operaciones nuevas.
+
+Documentación actual: ENTREGA, AUDITORIA_SUITE_GENERAL, X5, HANDOFF, PROMPT_MAESTRO, PROXIMA_TAREA, REVISION_FIXTURES, VALIDACIONES y CAMBIOS/SHA256 del corte 6569.6. El verificador actual usa preimágenes y copias independientes, y exige recorrer la cadena histórica completa.

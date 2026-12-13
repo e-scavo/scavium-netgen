@@ -5,11 +5,11 @@ import (
 	"errors"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type startupFinalRPC3418 struct {
@@ -32,7 +32,7 @@ func (r *startupFinalRPC3418) ChainID(context.Context) (*big.Int, error) {
 func TestStartup3418CancelledFinalRPCWithEmptyJournalFailsClosed(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestStartup3418CancelledFinalRPCWithEmptyJournalFailsClosed(t *testing.T) {
 	}
 }
 func TestStartup3419WrongFinalRPCDoesNotAuthorizeLaterStartup(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

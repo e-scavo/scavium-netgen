@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"sync"
 	"testing"
@@ -47,7 +48,7 @@ func TestCampaign4895ProcessDisableWorker(t *testing.T) {
 
 func TestCampaign4895IndependentProcessesKeyedDisable(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "process4895.db")
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +149,7 @@ func TestCampaign4896ProcessSequenceWorker(t *testing.T) {
 
 func TestCampaign4896IndependentProcessesStaleReplay(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "process4896.db")
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

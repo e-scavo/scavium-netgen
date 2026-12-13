@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"sync"
 	"testing"
@@ -58,7 +59,7 @@ func TestCampaign4892ProcessWorker(t *testing.T) {
 // one audit record, including after both processes exit.
 func TestCampaign4892IndependentProcessesKeyedUpdate(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "process4892.db")
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

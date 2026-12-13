@@ -19,7 +19,7 @@ import (
 // one-audit/one-receipt invariant for create, CAS update and disable.
 func TestIter5842WalletAtomicKeyedRecoveryAfterLostResponse(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "keyed5842.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "keyed5842.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

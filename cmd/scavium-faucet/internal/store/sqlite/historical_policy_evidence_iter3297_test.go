@@ -8,7 +8,7 @@ import (
 
 func TestHistorical3297EvidenceNeverUsesMutatedCampaign(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "evidence.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "evidence.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestHistorical3297EvidenceNeverUsesMutatedCampaign(t *testing.T) {
 func TestHistorical3298EvidenceSurvivesRestartWithoutCampaign(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "restart.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

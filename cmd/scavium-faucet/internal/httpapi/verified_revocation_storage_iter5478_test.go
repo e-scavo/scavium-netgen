@@ -10,12 +10,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/revocationauthority"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A storage failure must be distinguishable from a durable nonce/state
@@ -23,7 +23,7 @@ import (
 // the real HTTP router. It must not consume the approval or create an audit.
 func TestVerifiedRevocation5478StorageReadFailureReturnsUnavailable(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "failed-read5478.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

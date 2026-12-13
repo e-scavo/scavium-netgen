@@ -10,7 +10,7 @@ import (
 // nonce, sender or chain metadata in the persistent journal.
 func TestSignedBroadcast2690MetadataIdentity(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "identity.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "identity.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

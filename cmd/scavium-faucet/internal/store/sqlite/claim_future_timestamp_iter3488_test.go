@@ -11,7 +11,7 @@ import (
 
 func TestClaim3488FutureTimestampCannotEscapeBudget(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "future3488.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "future3488.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

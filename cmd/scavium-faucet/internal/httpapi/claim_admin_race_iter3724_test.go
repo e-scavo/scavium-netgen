@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"sync"
 	"testing"
@@ -14,7 +15,6 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter3724: concurrent HTTP approval and administrative budget reduction
@@ -23,7 +23,7 @@ func TestClaim3724HTTPApprovalRacesAdministrativeBudgetReduction(t *testing.T) {
 	for _, audited := range []bool{false, true} {
 		for attempt := 0; attempt < 6; attempt++ {
 			ctx := context.Background()
-			db, err := sqlite.Open(filepath.Join(t.TempDir(), "race.db"))
+			db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "race.db"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -86,7 +86,7 @@ func TestClaim3724HTTPApprovalRacesAdministrativeBudgetReduction(t *testing.T) {
 func TestClaim3725HTTPObservesCompletedAdministrativeReduction(t *testing.T) {
 	for _, audited := range []bool{false, true} {
 		ctx := context.Background()
-		db, err := sqlite.Open(filepath.Join(t.TempDir(), "ordered.db"))
+		db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "ordered.db"))
 		if err != nil {
 			t.Fatal(err)
 		}

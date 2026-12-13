@@ -40,7 +40,7 @@ func TestAuthority4343KeyedTokenAcrossProcesses(t *testing.T) {
 		t.Fatal("sqlite busy retry exhausted")
 	}
 	path := filepath.Join(t.TempDir(), "activation.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestAuthority4343KeyedTokenAcrossProcesses(t *testing.T) {
 // with a different actor, while preserving the original receipt and audit.
 func TestAuthority4344CrossProcessActorConflict(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "activation-conflict.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

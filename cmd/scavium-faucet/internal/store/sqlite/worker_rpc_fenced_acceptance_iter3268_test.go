@@ -51,7 +51,7 @@ func TestWorker3268AmbiguousHTTPFencedRecoveryAcrossRestarts(t *testing.T) {
 func runWorker3268AmbiguousHTTPFencedRecoveryAcrossRestarts(t *testing.T, mode string) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "ambiguous-fenced.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 func TestClaim3641BudgetWriterRejectsNoncanonicalTokenBeforeInsert(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "canonical-token.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "canonical-token.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

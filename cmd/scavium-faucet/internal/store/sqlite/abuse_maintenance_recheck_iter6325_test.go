@@ -13,7 +13,7 @@ import (
 func TestMaintenance6325RechecksSequenceAfterSeparateHandleChanges(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "two-handles.db")
-	owner, err := Open(path)
+	owner, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -49,7 +50,7 @@ func TestLiveRecoveryBindingRejectsUnsafeClients474(t *testing.T) {
 }
 
 func TestLiveRecoveryBindingEmptyJournalAndRepeatedPoll474(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "recovery.db"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "recovery.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,25 +8,26 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/accounts"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // A real signed GET must return only the owner's persisted campaigns, obey
 // pagination and consume its challenge exactly once, including read requests.
 func TestOwnerCampaign3956SignedListPaginationAndReplay(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "signed-list.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "signed-list.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,7 +16,7 @@ import (
 // previous window, and a rejected approval must leave no durable request.
 func TestClaim3585CrossWriterUTCAccountingBoundary(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "boundary.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "boundary.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

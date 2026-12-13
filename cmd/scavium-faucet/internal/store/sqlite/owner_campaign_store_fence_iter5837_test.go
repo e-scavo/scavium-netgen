@@ -19,12 +19,12 @@ import (
 // on the first Store's sql.Tx, even when it points at a different database.
 func TestIter5837WalletMutationRejectsCrossStoreTransaction(t *testing.T) {
 	ctx := context.Background()
-	proof, err := Open(filepath.Join(t.TempDir(), "proof.db"))
+	proof, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "proof.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer proof.Close()
-	other, err := Open(filepath.Join(t.TempDir(), "other.db"))
+	other, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "other.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestIter5840NestedWalletTransactionsFailClosed(t *testing.T) {
 func TestIter5841WalletCrossHandleSameFileRequiresStoreIdentity(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "shared5841.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

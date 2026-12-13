@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestIter5598WalletRoutesDefaultSummaryAndIndependentToken(t *testing.T) {
@@ -24,7 +24,7 @@ func TestIter5598WalletRoutesDefaultSummaryAndIndependentToken(t *testing.T) {
 		{ID: "other", Symbol: "OTHER", Type: domain.TokenTypeNative, Decimals: 18, AmountWei: big.NewInt(5), DailyBudgetWei: big.NewInt(4)},
 		{ID: "native", Symbol: "SCAV", Type: domain.TokenTypeNative, Decimals: 18, AmountWei: big.NewInt(42), DailyBudgetWei: big.NewInt(100)},
 	}
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "wallet-5598.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "wallet-5598.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

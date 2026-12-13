@@ -15,7 +15,7 @@ import (
 // A NULL unixepoch() previously omitted these rows before Go could validate them.
 func TestClaim3522MalformedTimestampFailsClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "bad-time.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "bad-time.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestClaim3522MalformedTimestampFailsClosed(t *testing.T) {
 // prevent the selected token/status budget from being evaluated.
 func TestClaim3523MalformedTimestampRespectsScope(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "scoped-time.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "scoped-time.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestClaim3523MalformedTimestampRespectsScope(t *testing.T) {
 // timestamp candidates must be restricted by token and accounting status.
 func TestClaim3525ValidTimestampRespectsScope(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "valid-scope.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "valid-scope.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestClaim3525ValidTimestampRespectsScope(t *testing.T) {
 // Iter3526: an invalid accounting interval cannot be represented as zero usage.
 func TestClaim3526InvalidAccountingWindowFailsClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "invalid-window.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "invalid-window.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

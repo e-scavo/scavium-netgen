@@ -12,7 +12,7 @@ import (
 func TestBroadcast2917EndTriggerReinsertionRollsBack(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "rpc-end-trigger.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

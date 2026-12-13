@@ -53,7 +53,7 @@ func TestBroadcast3880PostDeleteCanonicalReorgRollback(t *testing.T) {
 	for _, scenario := range []string{"receipt-reorg", "header-reorg", "receipt-outage", "header-outage", "stable"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "chain.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "chain.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

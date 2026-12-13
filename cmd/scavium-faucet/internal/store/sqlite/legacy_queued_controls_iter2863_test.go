@@ -9,7 +9,7 @@ import (
 func TestLegacy2863QueuedClaimControlCharactersFailClosed(t *testing.T) {
 	for _, bad := range []string{"embedded\nnewline", "embedded\ttab", "embedded\x00nul", "embedded\x7fdel"} {
 		t.Run(strings.ReplaceAll(bad, "\n", "newline"), func(t *testing.T) {
-			s, err := Open(t.TempDir() + "/queue.db")
+			s, err := openFreshDurableTestStore6569_6(t, t.TempDir()+"/queue.db")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -37,7 +37,7 @@ func TestLegacy2863QueuedClaimControlCharactersFailClosed(t *testing.T) {
 }
 
 func TestLegacy2864QueuedInvalidUTF8IdentityFailClosed(t *testing.T) {
-	s, err := Open(t.TempDir() + "/queue.db")
+	s, err := openFreshDurableTestStore6569_6(t, t.TempDir()+"/queue.db")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,7 +11,7 @@ import (
 // recovery marker. Restoring the original journal permits clean completion.
 func TestBroadcast2730EndRejectsResolvedJournalDuringRPC(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "end-journal.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "end-journal.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

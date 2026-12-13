@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // SQLite audit persistence without the optional mutation interfaces must not
@@ -19,7 +19,7 @@ type auditOnlyReadIter4078 struct {
 }
 
 func TestAdmin4078NoPersistentMutationFallback(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "guard.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "guard.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

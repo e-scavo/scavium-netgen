@@ -8,15 +8,16 @@ import (
 	"path/filepath"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	_ "modernc.org/sqlite"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A maintenance command must not upgrade databases as a side effect of
 // inspecting them: upgrades need a separate, deliberate operational plan.
 func TestMaintenance6177RefusesIncompleteMigrationWithoutRepair(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "incomplete.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

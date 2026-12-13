@@ -4,15 +4,17 @@ import (
 	"context"
 	"database/sql"
 	"math/big"
-	_ "modernc.org/sqlite"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
+	_ "modernc.org/sqlite"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/config"
+
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
-	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter2777: a verified signed journal for network A must be rejected before
@@ -20,7 +22,7 @@ import (
 func TestStartup2777VerifiedJournalWrongConfiguredNetworkBeforeRPC(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "wrong-chain.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +75,7 @@ func TestStartup2777VerifiedJournalWrongConfiguredNetworkBeforeRPC(t *testing.T)
 func TestStartup2778CorruptSignedJournalBlocksBeforeRPC(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "wrong-chain.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

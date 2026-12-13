@@ -12,7 +12,7 @@ import (
 // the receipt writer must recheck committed evidence in its own transaction.
 func TestObservedTerminalCrossHandleBlobChronologyIter2036(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chronology-2036.db")
-	writer, err := Open(path)
+	writer, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

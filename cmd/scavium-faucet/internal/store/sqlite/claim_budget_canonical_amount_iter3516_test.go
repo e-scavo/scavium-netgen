@@ -14,7 +14,7 @@ import (
 // a public usage report. TEXT coercion from BLOB is not valid evidence.
 func TestClaim3516BudgetRejectsNoncanonicalHistoricalAmounts(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "canonical.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "canonical.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,16 +11,17 @@ import (
 	"strconv"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestRecoveryInspection6414ValidSignedBarrierIsStillManualOnly(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "signed.db")
-	writer, err := sqlite.Open(path)
+	writer, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -52,7 +53,7 @@ func TestCampaign4902LostResponseWorker(t *testing.T) {
 
 func TestCampaign4902LostPostcommitResponsesRecoverAcrossProcesses(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "lost-response.db")
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +144,7 @@ func TestCampaign4903CommitThenExitWorker(t *testing.T) {
 
 func TestCampaign4903ProcessExitAfterCommitAndReplay(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "process-crash.db")
-	db, err := sqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

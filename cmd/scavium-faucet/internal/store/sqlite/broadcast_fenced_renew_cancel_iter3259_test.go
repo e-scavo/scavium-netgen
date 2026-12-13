@@ -23,7 +23,7 @@ func TestBroadcast3259RenewalAndCancellationDuringRPC(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			path := filepath.Join(t.TempDir(), "operator.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -12,7 +12,7 @@ import (
 )
 
 func TestInvitation5984CreateReplayRejectsForgedChronology(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "replay.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "replay.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestInvitation5984CreateReplayRejectsForgedChronology(t *testing.T) {
 }
 
 func TestInvitation5988CreateReplayRejectsForgedUsageResult(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "usage5988.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "usage5988.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

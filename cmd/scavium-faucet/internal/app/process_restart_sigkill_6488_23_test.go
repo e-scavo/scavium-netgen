@@ -9,16 +9,18 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 	"scavium-netgen/cmd/scavium-faucet/internal/worker"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 const px54Paid6488_23 = "process-restart-paid-6488-23"
@@ -94,7 +96,7 @@ func TestPX54Process6488_23ActualSIGKILLSuccessorsNoReplay(t *testing.T) {
 	}
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "process-restart.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

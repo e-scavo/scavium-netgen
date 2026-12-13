@@ -1,0 +1,106 @@
+{
+  "existing_non_test_go_count": 295,
+  "changed_existing_non_test_go": [],
+  "new_non_test_go": [
+    {
+      "path": "cmd/scavium-faucet/internal/testfixture/schema_6569_6.go",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "a7e9df9aa7653c796d1f2708e1be474b6bee1db9f4987d1e81e1d6c5971a0ad6"
+    }
+  ],
+  "migration_sql_count": 115,
+  "changed_migration_sql": [],
+  "dependency_files": {
+    "go.mod": {
+      "unchanged": true,
+      "sha256": "eaf8c0e85e7035b51dff52af93cd6164341e673aa6145511f388d6eaed664fc3"
+    },
+    "go.sum": {
+      "unchanged": true,
+      "sha256": "4b6687b7b83106b9ca24fdb64ce0a34bba9d8d3ca609da0612b9a4a2cd80723d"
+    }
+  },
+  "all_platform_non_test_go_text_import_matches": [],
+  "all_changed_non_go_files": [
+    {
+      "path": "Makefile",
+      "status": "modified",
+      "before_sha256": "2d7bd98ed68635823ca5c7116adbba8ffac1c70444dbac4f8793d625b82fd30a",
+      "after_sha256": "95921d19e8b57c27cc27930e2e2751d4ddff705398ed58de39148810d2301e65"
+    },
+    {
+      "path": "cmd/scavium-faucet/.agent/commands.md",
+      "status": "modified",
+      "before_sha256": "d825f4a3b18e3e9e91b50256e534a44c4f27780978b65d384ef19cb55733801e",
+      "after_sha256": "40bec90a6e00e1da54304f1490b58d26f314c869ffe6d9da8563b1063a8b3efc"
+    },
+    {
+      "path": "cmd/scavium-faucet/.agent/rules.md",
+      "status": "modified",
+      "before_sha256": "fa450bd2e95cbcdb8989cc14e92d174cdd0ddd1b5feaa8e0055813dc1bf43bed",
+      "after_sha256": "85215bd4a4d3b9771259080878d065ce61d2f24e3972ea6b01922ebfbffaad09"
+    },
+    {
+      "path": "scripts/check-impl26-functional-6569.6.sh",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "849a9228cf17602bead6bbc30e8a07001721144b9f7dc5da04bfffbb4a1f0c09"
+    },
+    {
+      "path": "scripts/impl26/focused_go_selection_6569_6.json",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "4f2bd579f57097e8d76bc6db07a146fc4cf6be0c9a6fd427f1f5e0b956cd2a94"
+    },
+    {
+      "path": "scripts/impl26/run_go_integral_6569_6.py",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "6455b570614a3725297345d79f09ca1e7026556141132f9a3a85b57f26703fb4"
+    },
+    {
+      "path": "scripts/impl26/test_run_go_integral_6569_6.py",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "8cc613349eb28aace75ce8fdb4ec2b2c739108970e2a97614baec97c9ebfcc42"
+    },
+    {
+      "path": "scripts/impl26/test_verify_impl26_delivery_6569_6.py",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "aa00861405f2e02c380085cacea5a1a136cddba565e2cbd9b2f29e638a2d2965"
+    },
+    {
+      "path": "scripts/impl26/test_verify_warnings_6569_6.py",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "4dca9971e7eee0ded7d530cba5a3a86eff86767af203e01289784a16e3480a6f"
+    },
+    {
+      "path": "scripts/impl26/verify_impl26_delivery_6569_6.py",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "a8feec2248a4eb1704030767ac8912b6ab5eb7e5f69aa3f76d283e3b17837e7c"
+    },
+    {
+      "path": "scripts/impl26/verify_warnings_6569_6.py",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "e3a84ac5521e24e9f3fe378fa14e5a732b6db4409ab72fb920afc27e49a31ebc"
+    },
+    {
+      "path": "scripts/impl26/warnings_inventory_6569_6.json",
+      "status": "added",
+      "before_sha256": null,
+      "after_sha256": "cd552d5579d848683d1a786ed6379f7f77c5a5b1c232d5c16cd8d67cdfa19824"
+    }
+  ],
+  "all_changes_count": 531,
+  "source_only_counts": {
+    "other": 12,
+    "existing_test_go": 515,
+    "new_test_go": 3,
+    "non_test_go": 1
+  }
+}

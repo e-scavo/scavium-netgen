@@ -5,14 +5,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestClaimControl4248HTTPPersistentReplay(t *testing.T) {
@@ -21,7 +22,7 @@ func TestClaimControl4248HTTPPersistentReplay(t *testing.T) {
 		status domain.ClaimStatus
 	}{{"retry", domain.ClaimStatusFailed}, {"cancel", domain.ClaimStatusQueued}} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, err := sqlite.Open(filepath.Join(t.TempDir(), "claim.db"))
+			s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "claim.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

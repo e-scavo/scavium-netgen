@@ -10,7 +10,7 @@ import (
 
 func TestCampaign3552CorruptScopeAndWindow(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "campaign.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "campaign.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

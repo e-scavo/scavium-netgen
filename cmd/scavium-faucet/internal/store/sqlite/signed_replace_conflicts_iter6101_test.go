@@ -8,7 +8,7 @@ import (
 
 func TestSigned6101ConflictingTxHashCannotDisplaceAnotherClaim(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "hash.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "hash.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestSigned6101ConflictingTxHashCannotDisplaceAnotherClaim(t *testing.T) {
 
 func TestSigned6102IdempotencyCollisionCannotDisplaceVersionedClaim(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "idempotency.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "idempotency.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestSigned6102IdempotencyCollisionCannotDisplaceVersionedClaim(t *testing.T
 // A legacy journal's mutable tx_hash must not delete a versioned signed record.
 func TestSigned6103UpdateOrReplaceCannotDisplaceVersionedTxHash(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "update-replace.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "update-replace.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestSigned6103UpdateOrReplaceCannotDisplaceVersionedTxHash(t *testing.T) {
 
 func TestSigned6104UpdateOrReplaceCannotStealJournaledClaimKey(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "req-update-replace.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "req-update-replace.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestSigned6104UpdateOrReplaceCannotStealJournaledClaimKey(t *testing.T) {
 
 func TestSigned6105JournaledClaimIdentityCannotMove(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "req-move.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "req-move.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

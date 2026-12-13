@@ -15,7 +15,7 @@ func TestAck6323RejectsUnreachableReceiptRowIDs(t *testing.T) {
 	for _, badID := range []int64{0, -17} {
 		t.Run(map[bool]string{true: "zero", false: "negative"}[badID == 0], func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "ack-rowid.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ack-rowid.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

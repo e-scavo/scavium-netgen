@@ -13,7 +13,7 @@ import (
 // effective limits without persisting a claim; positive limits still work.
 func TestClaim3477LegacyNegativeBudgetCannotBecomeUnlimited(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "legacy.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "legacy.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestClaim3477LegacyNegativeBudgetCannotBecomeUnlimited(t *testing.T) {
 // calculate the budget than the token written to the requests table.
 func TestClaim3478TokenScopedBudgetRejectsMismatchedToken(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "token.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "token.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

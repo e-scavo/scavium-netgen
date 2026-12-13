@@ -44,7 +44,7 @@ func TestMode4277ConcurrentReplayAcrossProcesses(t *testing.T) {
 		t.Fatal("sqlite busy retry exhausted")
 	}
 	path := filepath.Join(t.TempDir(), "mode.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestMode4278ConflictingModesAcrossProcesses(t *testing.T) {
 		t.Fatal("sqlite busy retry exhausted")
 	}
 	path := filepath.Join(t.TempDir(), "mode.db")
-	s, e := Open(path)
+	s, e := openFreshDurableTestStore6569_6(t, path)
 	if e != nil {
 		t.Fatal(e)
 	}

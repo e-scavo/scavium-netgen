@@ -6,13 +6,14 @@ import (
 	"errors"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/config"
 
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 	_ "modernc.org/sqlite"
-	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A valid durable barrier must remain untouched when ChainID returns a
@@ -21,7 +22,7 @@ func TestStartup3408CancelledBarrierIdentityPreservesMarker(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	path := filepath.Join(t.TempDir(), "barrier.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestStartup3408CancelledBarrierIdentityPreservesMarker(t *testing.T) {
 // even when the database contains a stranded RPC marker.
 func TestStartup3409PrecancelledContextPreservesBarrier(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "precancelled.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

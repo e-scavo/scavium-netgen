@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
@@ -58,7 +60,7 @@ func TestIter6568AccountingCLIRequiresExplicitSafeInputs(t *testing.T) {
 func TestIter6568AccountingCLIDefaultPlanNeverMigratesOrOverwritesReport(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "current.sqlite")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ import (
 )
 
 func TestAdmin4474ModeAndReviewRejectAmbiguousKeys(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "admin4474.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "admin4474.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

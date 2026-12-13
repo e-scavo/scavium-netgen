@@ -14,7 +14,7 @@ import (
 // RPC marker is being deleted must not commit the authority transfer.
 func TestBroadcast3226DeleteTriggerCannotInstallLiveFence(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "handoff-fence.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "handoff-fence.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

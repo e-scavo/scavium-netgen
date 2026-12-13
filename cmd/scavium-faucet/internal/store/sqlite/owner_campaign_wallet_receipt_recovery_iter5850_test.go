@@ -20,7 +20,7 @@ import (
 func TestIter5850WalletReceiptDriftPreservesProofAndRecoversAfterRepair(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "recover5850.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

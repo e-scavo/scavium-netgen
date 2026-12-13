@@ -39,7 +39,7 @@ func TestPolicy4264ConcurrentKeyedWritesAcrossProcesses(t *testing.T) {
 		t.Fatal("sqlite busy retry exhausted")
 	}
 	path := filepath.Join(t.TempDir(), "policy.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestPolicy4265ConflictingPayloadsAcrossProcesses(t *testing.T) {
 		t.Fatal("sqlite busy retry exhausted")
 	}
 	path := filepath.Join(t.TempDir(), "policy.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestPolicy4265ConflictingPayloadsAcrossProcesses(t *testing.T) {
 func TestPolicy4266ConcurrentDistinctKeysInvalidateOlderReplay(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "policy.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -28,7 +28,7 @@ func (r *lateHead3871) BlockNumber(ctx context.Context) (uint64, error) {
 }
 func TestBroadcast3871LateHeadRollbackRetainsMarker(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "latehead.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "latehead.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func (r *postDeleteHead3874) BlockNumber(ctx context.Context) (uint64, error) {
 }
 func TestBroadcast3874PostDeleteHeadRollbackRestoresBarrier(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "postdelete.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "postdelete.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestBroadcast3874PostDeleteHeadRollbackRestoresBarrier(t *testing.T) {
 
 func TestBroadcast3875PostDeleteRPCFailureRestoresBarrier(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "postdelete-error.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "postdelete-error.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

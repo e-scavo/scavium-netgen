@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ func TestCampaign4905AuditFailureRollsBackKeyedMutationAndReceipt(t *testing.T) 
 			t.Run(mode+"/"+fault, func(t *testing.T) {
 				ctx := context.Background()
 				path := filepath.Join(t.TempDir(), "audit-failure.db")
-				db, err := sqlite.Open(path)
+				db, err := testfixture.Open(t, path)
 				if err != nil {
 					t.Fatal(err)
 				}

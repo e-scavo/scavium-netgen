@@ -15,7 +15,7 @@ import (
 func TestBroadcast3883ReleaseRestartFencedReconcile(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "handoff.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestBroadcast3883ReleaseRestartFencedReconcile(t *testing.T) {
 func TestBroadcast3884FailedHandoffThenRestartReconcile(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "failed-handoff.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

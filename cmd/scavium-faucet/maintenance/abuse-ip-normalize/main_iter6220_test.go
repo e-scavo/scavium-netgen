@@ -9,13 +9,19 @@ import (
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	_ "modernc.org/sqlite"
 )
 
 func TestMaintenance6220ApplyReportsBoundedPartialAndCompleteResume(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "report.db")
+	if err := testfixture.Seed(t, path); err != nil {
+		t.Fatal(err)
+	}
 	db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: path}).EscapedPath())
 	if err != nil {
 		t.Fatal(err)

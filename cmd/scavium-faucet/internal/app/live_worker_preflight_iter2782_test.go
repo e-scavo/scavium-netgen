@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -13,7 +14,6 @@ import (
 	"github.com/ethereum/go-ethereum/crypto"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 
 	_ "modernc.org/sqlite"
 )
@@ -32,7 +32,7 @@ func (c workerChain2782) ChainID(context.Context) (*big.Int, error) {
 func TestWorker2782BarrierPreventsReconciliation(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "db.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestWorker2782BarrierPreventsReconciliation(t *testing.T) {
 func TestWorker2783RechecksInventoryAfterCallback(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "db.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestWorker2783RechecksInventoryAfterCallback(t *testing.T) {
 }
 
 func TestWorker2784CleanInventoryAndCallbackFailure(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestWorker2784CleanInventoryAndCallbackFailure(t *testing.T) {
 func TestWorker2785WrongRPCNetworkPreservesPendingJournal(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "db.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestWorker2785WrongRPCNetworkPreservesPendingJournal(t *testing.T) {
 func TestWorker2786JournalNetworkMismatchAvoidsRPC(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "db.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestWorker2786JournalNetworkMismatchAvoidsRPC(t *testing.T) {
 func TestWorker2787StrandedSignedJournalUsesStrictRecovery(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "db.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +273,7 @@ func TestWorker2787StrandedSignedJournalUsesStrictRecovery(t *testing.T) {
 // Iter2788: a cancelled cycle must never attempt RPC recovery or invoke the
 // canonical callback. The durable barrier remains available to a later process.
 func TestWorker2788CancelledPreflightDoesNotRecover(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestWorker2788CancelledPreflightDoesNotRecover(t *testing.T) {
 // Iter2789: on a clean journal the canonical reconciliation callback runs
 // exactly once per worker cycle; the new recovery branch cannot double-run it.
 func TestWorker2789CleanPreflightRunsCanonicalOnce(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

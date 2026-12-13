@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"github.com/ethereum/go-ethereum/common"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A zero recipient would make a payout unclaimable and may burn real funds.
@@ -30,7 +31,7 @@ func TestClaim5536ZeroPayoutRecipientRejectedInBothServices(t *testing.T) {
 		}
 	})
 	t.Run("sqlite", func(t *testing.T) {
-		db, err := sqlite.Open(filepath.Join(t.TempDir(), "claim-5536.db"))
+		db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "claim-5536.db"))
 		if err != nil {
 			t.Fatal(err)
 		}

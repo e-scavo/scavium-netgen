@@ -4,15 +4,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestAllowlist4232RejectsUnsupportedIdempotencyWithoutWrites(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "allowlist4232.db"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "allowlist4232.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

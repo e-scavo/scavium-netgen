@@ -9,7 +9,7 @@ import (
 func TestLegacy2865InvalidUTF8MetadataBlocksEntireQueue(t *testing.T) {
 	for _, column := range []string{"reason", "token_id", "token_symbol", "campaign_id", "invitation_code", "token_type", "token_address"} {
 		t.Run(column, func(t *testing.T) {
-			s, err := Open(t.TempDir() + "/queue.db")
+			s, err := openFreshDurableTestStore6569_6(t, t.TempDir()+"/queue.db")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -40,7 +40,7 @@ func TestLegacy2865InvalidUTF8MetadataBlocksEntireQueue(t *testing.T) {
 }
 
 func TestLegacy2866ValidUTF8MetadataDoesNotBlockReservation(t *testing.T) {
-	s, err := Open(t.TempDir() + "/queue.db")
+	s, err := openFreshDurableTestStore6569_6(t, t.TempDir()+"/queue.db")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@ func TestIter5848OwnerCampaignReceiptsRejectUnversionedStateDrift(t *testing.T) 
 	for _, op := range []string{"create", "update"} {
 		for _, drift := range []string{"name", "enabled", "token", "budget", "scope"} {
 			t.Run(op+"/"+drift, func(t *testing.T) {
-				s, err := Open(filepath.Join(t.TempDir(), "state5848.db"))
+				s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "state5848.db"))
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -9,7 +9,7 @@ import (
 func TestBroadcast2698RecoveryInspectionIsReadOnly(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "recovery.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestBroadcast2698RecoveryInspectionIsReadOnly(t *testing.T) {
 // as chain-verifiable evidence. Keep the marker intact for forensic review.
 func TestBroadcast2699RejectsCorruptRecoveryHash(t *testing.T) {
 	ctx := context.Background()
-	store, err := Open(filepath.Join(t.TempDir(), "corrupt.db"))
+	store, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "corrupt.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

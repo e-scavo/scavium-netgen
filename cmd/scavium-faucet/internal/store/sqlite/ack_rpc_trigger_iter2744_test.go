@@ -13,7 +13,7 @@ import (
 // The entire ACK, including that trigger, must roll back atomically.
 func TestAck2744TriggerCreatedRPCMarkerRollsBack(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ack-trigger.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ack-trigger.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestAck2744TriggerCreatedRPCMarkerRollsBack(t *testing.T) {
 // roll back the request, transaction and journal as a single unit.
 func TestAck2745JournalTriggerCreatedRPCMarkerRollsBack(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ack-journal-trigger.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ack-journal-trigger.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

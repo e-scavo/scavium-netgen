@@ -19,7 +19,7 @@ func TestAck6274VersionOneLegacyEmptyTokenRequiresTextStorage(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "ack-v1-empty.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ack-v1-empty.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -13,7 +13,7 @@ import (
 
 // Both public daily-budget writers must share one serialized accounting limit.
 func TestClaim3635ConcurrentGlobalAndTokenBudgetWriters(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "cross-writer.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "cross-writer.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestClaim3635ConcurrentGlobalAndTokenBudgetWriters(t *testing.T) {
 }
 
 func TestClaim3636CatalogBudgetRejectsBlankToken(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "catalog3636.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "catalog3636.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

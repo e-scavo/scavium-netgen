@@ -10,7 +10,7 @@ import (
 // "still pending" result if a versioned signed reservation was tampered with.
 func TestAck6272PendingVersionedReservationFailClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ack-pending-v1.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ack-pending-v1.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

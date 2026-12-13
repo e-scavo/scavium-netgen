@@ -5,10 +5,10 @@ import (
 	"errors"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type cancellingFirstRPC3401 struct {
@@ -23,7 +23,7 @@ func (r *cancellingFirstRPC3401) ChainID(context.Context) (*big.Int, error) {
 	return big.NewInt(31337), nil
 }
 func TestWorker3401CancelledDuringFirstRPCNeverCallsReconciler(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

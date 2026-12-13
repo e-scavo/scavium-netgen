@@ -6,18 +6,18 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestToken4455DisableMissingOrAlreadyDisabledDoesNotConsumeKey(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "token4455.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestToken4455DisableMissingOrAlreadyDisabledDoesNotConsumeKey(t *testing.T)
 func TestToken4457DisableKeyCannotMoveToAnotherToken(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "token4457.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

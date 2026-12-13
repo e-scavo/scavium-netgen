@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/captcha"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -26,7 +28,7 @@ import (
 
 func testHTTPAPI6479(t *testing.T) (*httptest.Server, *sqlite.Store) {
 	t.Helper()
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "testing-acceptance.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "testing-acceptance.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +155,7 @@ func TestAcceptance6482CaptchaHTTPAndInvalidToken(t *testing.T) {
 		}
 	}))
 	defer verify.Close()
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "captcha.sqlite"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "captcha.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

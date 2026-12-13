@@ -6,13 +6,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func TestIter5701WalletInvalidERC20MetadataNotAdvertised(t *testing.T) {
@@ -31,7 +32,7 @@ func TestIter5701WalletInvalidERC20MetadataNotAdvertised(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var svc faucet.ReadService
 			if persistent {
-				db, err := sqlite.Open(filepath.Join(t.TempDir(), "bad-token-5701.db"))
+				db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "bad-token-5701.db"))
 				if err != nil {
 					t.Fatal(err)
 				}

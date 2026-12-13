@@ -10,8 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	_ "modernc.org/sqlite"
 )
 
 // A maintenance --database argument is an OS filename, not a SQLite URI.
@@ -21,6 +24,9 @@ func TestMaintenance6179LiteralDatabaseFilenameWithQueryDelimiter(t *testing.T) 
 	ctx := context.Background()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "abuse?data.db")
+	if err := testfixture.Seed(t, path); err != nil {
+		t.Fatal(err)
+	}
 	dsn := "file:" + (&url.URL{Path: path}).EscapedPath()
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {

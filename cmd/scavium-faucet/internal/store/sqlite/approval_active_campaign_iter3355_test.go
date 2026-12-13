@@ -15,7 +15,7 @@ import (
 func TestApproval3355ActiveCampaignApprovalSurvivesRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "campaign.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestApproval3355ActiveCampaignApprovalSurvivesRestart(t *testing.T) {
 // no effective daily budget exists: the approval snapshot still records them.
 func TestApproval3356RejectsInvalidAccountingWindowAtomically(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "windows.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "windows.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestApproval3356RejectsInvalidAccountingWindowAtomically(t *testing.T) {
 // approval snapshot. The campaign budget is resolved under the write lock.
 func TestApproval3357ActiveCampaignBudgetRejectionLeavesNoEvidence(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "reject.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "reject.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

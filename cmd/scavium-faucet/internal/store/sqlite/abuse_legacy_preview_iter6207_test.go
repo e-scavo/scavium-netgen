@@ -9,7 +9,7 @@ import (
 
 func TestLegacy6207BoundedPreviewStopsAtSnapshotAndHandlesEmpty(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "bounded.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "bounded.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

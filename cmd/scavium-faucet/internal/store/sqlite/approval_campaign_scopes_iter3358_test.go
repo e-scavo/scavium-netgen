@@ -12,7 +12,7 @@ import (
 
 func TestApproval3358InviteCampaignAtomicRedemption(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "invite.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "invite.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestApproval3358InviteCampaignAtomicRedemption(t *testing.T) {
 
 func TestApproval3359AllowlistCampaignRejectsUnknownAddress(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "allow.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "allow.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

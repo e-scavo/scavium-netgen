@@ -15,7 +15,7 @@ import (
 // A campaign-aware approval and the legacy token writer must serialize
 // against the same daily token budget, even with different API entry points.
 func TestClaim3638CampaignAndLegacyTokenWriterShareDailyLimit(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "cross-campaign.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "cross-campaign.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestClaim3638CampaignAndLegacyTokenWriterShareDailyLimit(t *testing.T) {
 // The catalog writer and campaign-aware writer cannot independently spend
 // the same token cap. Both paths must observe the same committed approvals.
 func TestClaim3639CatalogAndCampaignWriterShareDailyLimit(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "cross-catalog.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "cross-catalog.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

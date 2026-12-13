@@ -10,7 +10,7 @@ import (
 // operator preflight and invokes preview/backfill directly on a Store.
 func TestMaintenance6312DirectPagingRejectsUnreachableRows(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "page.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "page.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

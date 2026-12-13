@@ -3,17 +3,17 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter3397: a changed RPC endpoint must not authorize new reservations merely
 // because the signed journal is empty. The callback must not execute.
 func TestWorker3397EmptyJournalRejectsWrongRPCNetwork(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

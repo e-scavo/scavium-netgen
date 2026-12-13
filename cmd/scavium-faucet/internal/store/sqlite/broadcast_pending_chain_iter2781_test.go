@@ -13,7 +13,7 @@ import (
 func TestBroadcast2781PendingJournalNetworkRejectsWrongSQLiteType(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "chain.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

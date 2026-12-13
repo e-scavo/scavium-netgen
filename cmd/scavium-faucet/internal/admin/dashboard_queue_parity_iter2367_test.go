@@ -6,18 +6,18 @@ import (
 	"math"
 	"path/filepath"
 	"reflect"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter2367-2370: compare real SQLite persisted queue/dashboard snapshots to
 // the in-memory operator backend, including retry timing and page boundaries.
 func TestAdmin2367PersistedQueueDashboardParity(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "queue-parity.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "queue-parity.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

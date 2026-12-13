@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Deliberately exposes only legacy write interfaces, hiding SQLite's atomic methods.
@@ -20,7 +20,7 @@ type legacyCampaignPolicyIter4021 struct {
 }
 
 func TestAdmin4021CampaignPolicyRejectsSplitAudit(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "legacy.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "legacy.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,7 +12,7 @@ import (
 // historical repair remain possible.
 func TestSignedEconomic2584ImmutableAfterJournalAndReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "economic.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestSignedEconomic2584ImmutableAfterJournalAndReopen(t *testing.T) {
 // A no-op update must remain legal for idempotent state-machine operations.
 func TestSignedEconomic2585CrossConnectionNoOp(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cross.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

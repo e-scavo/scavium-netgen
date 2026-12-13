@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -16,7 +17,7 @@ import (
 // left 'sending' through an inconsistent or legacy transition.
 func TestLiveRecoveryOrphanSignedAttempt597(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "orphan.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

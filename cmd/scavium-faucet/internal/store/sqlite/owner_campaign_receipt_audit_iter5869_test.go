@@ -20,7 +20,7 @@ func TestIter5869OwnerCampaignReceiptsRequireOriginalAudit(t *testing.T) {
 	for _, op := range []string{"create", "update", "disable"} {
 		for _, corruption := range []string{"missing", "detail", "duplicate"} {
 			t.Run(op+"/"+corruption, func(t *testing.T) {
-				s, err := Open(filepath.Join(t.TempDir(), "audit5869.db"))
+				s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "audit5869.db"))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -150,7 +150,7 @@ func TestIter5870UnchangedOwnerUpdateReceiptNeedsNoPhantomAudit(t *testing.T) {
 func TestIter5873MutatedUpdateReceiptDateCannotBypassAudit(t *testing.T) {
 	ctx := context.Background()
 	owner := common.HexToAddress("0x0000000000000000000000000000000000005873")
-	s, err := Open(filepath.Join(t.TempDir(), "audit5873.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "audit5873.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

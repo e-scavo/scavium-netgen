@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A reconciliation callback can return nil while another writer reserves a
@@ -15,7 +15,7 @@ import (
 // to reserve a second nonce or silently clear the durable evidence.
 func TestWorker3414SendingReservationCreatedDuringCallback(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "db.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestWorker3414SendingReservationCreatedDuringCallback(t *testing.T) {
 // its callback executes, and remain available for operator reconciliation.
 func TestWorker3415SendingReservationBetweenCycles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "db.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

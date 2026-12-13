@@ -20,7 +20,7 @@ func TestWatcher636RestartInventoryFailClosed(t *testing.T) {
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "recovery.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -68,7 +68,7 @@ func TestWatcher636RestartInventoryFailClosed(t *testing.T) {
 
 func TestWatcher636RestartValidInventory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "valid.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

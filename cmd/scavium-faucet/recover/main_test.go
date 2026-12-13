@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/ethereum/go-ethereum/core/types"
 	"math/big"
 	"net/http/httptest"
 	"os"
@@ -12,8 +11,11 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
+	"github.com/ethereum/go-ethereum/core/types"
+
 	"github.com/ethereum/go-ethereum/rpc"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 var genesis5272 = &types.Header{Number: big.NewInt(0), Difficulty: big.NewInt(0), GasLimit: 30000000}
@@ -62,7 +64,7 @@ func TestRecovery5269OperatorFailClosed(t *testing.T) {
 
 func TestRecovery5270OperatorHTTPAndSQLite(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "faucet.sqlite")
-	store, err := sqlite.Open(db)
+	store, err := testfixture.Open(t, db)
 	if err != nil {
 		t.Fatal(err)
 	}

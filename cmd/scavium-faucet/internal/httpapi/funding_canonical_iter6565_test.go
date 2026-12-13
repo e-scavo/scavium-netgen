@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +21,6 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/funding"
 	"scavium-netgen/cmd/scavium-faucet/internal/observability"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 
 	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/common"
@@ -45,7 +45,7 @@ func TestIter6565SignedFundingCanonicalCreditAndDuplicate(t *testing.T) {
 	for _, asset := range []string{"erc20", "scv"} {
 		t.Run(asset, func(t *testing.T) {
 			ctx := context.Background()
-			db, err := sqlite.Open(filepath.Join(t.TempDir(), "funding6565.sqlite"))
+			db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "funding6565.sqlite"))
 			if err != nil {
 				t.Fatal(err)
 			}

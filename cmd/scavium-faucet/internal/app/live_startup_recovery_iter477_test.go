@@ -3,17 +3,17 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter475-477: disabled startup must be observational, while enabled startup
 // must require the canonical fenced callback and reject invalid configuration.
 func TestLiveStartupRecovery477EnabledAndDisabled(t *testing.T) {
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "startup.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "startup.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,7 +14,7 @@ import (
 // recovery evidence. The same marker is validated again before deletion.
 func TestBroadcast2734InspectRejectsCoercedMarker(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "strict.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "strict.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestBroadcast2734InspectRejectsCoercedMarker(t *testing.T) {
 // a mocked RPC returns matching canonical headers and a huge chain height.
 func TestBroadcast2735RejectsGenesisReceipt(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "genesis.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "genesis.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

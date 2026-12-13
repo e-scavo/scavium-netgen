@@ -9,7 +9,7 @@ import (
 )
 
 func TestMode4272ReceiptAtomicReplayAndStale(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestMode4272ReceiptAtomicReplayAndStale(t *testing.T) {
 }
 
 func TestMode4274ReceiptCannotBeRewrittenOrDeleted(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

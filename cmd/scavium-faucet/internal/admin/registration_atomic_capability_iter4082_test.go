@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Expose the legacy registration interface, but deliberately hide the atomic review.
@@ -18,7 +18,7 @@ type registrationWithoutAtomicIter4082 struct {
 }
 
 func TestAdmin4082RegistrationReviewRequiresAtomicPersistence(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "registration.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "registration.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

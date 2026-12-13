@@ -6,13 +6,14 @@ import (
 	"errors"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/config"
 
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 	_ "modernc.org/sqlite"
-	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type cancellingStartupRPC3406 struct {
@@ -33,7 +34,7 @@ func TestStartup3406CancelledChainIdentityPreservesSignedJournal(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	path := filepath.Join(t.TempDir(), "recovery.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +87,7 @@ func TestStartup3406CancelledChainIdentityPreservesSignedJournal(t *testing.T) {
 // A startup with no signed work must still verify the RPC network once,
 // without requiring the pending-journal identity branch.
 func TestStartup3407EmptyJournalSucceedsWithoutRPC(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "empty.db"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "empty.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

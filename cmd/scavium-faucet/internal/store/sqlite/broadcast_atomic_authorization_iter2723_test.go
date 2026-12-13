@@ -11,7 +11,7 @@ import (
 // in the same writer transaction that inserts the marker.
 func TestBroadcast2723BeginRejectsCorruptSignedJournalWithoutMarker(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "atomic-begin.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "atomic-begin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

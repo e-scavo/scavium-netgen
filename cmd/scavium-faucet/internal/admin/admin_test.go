@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
@@ -1202,7 +1203,7 @@ func TestInMemoryAdminServiceRegistrationApprovalRejectsDuplicateDynamicToken(t 
 
 func TestSQLiteReadAdminServiceRegistrationApprovalRejectsDuplicateDynamicToken(t *testing.T) {
 	dir := t.TempDir()
-	store, err := storesqlite.Open(filepath.Join(dir, "faucet.db"))
+	store, err := testfixture.Open(t, filepath.Join(dir, "faucet.db"))
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}

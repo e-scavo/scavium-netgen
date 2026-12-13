@@ -9,7 +9,7 @@ import (
 
 // Iter2756: a wrong database/claim must not look like a pending ACK.
 func TestAck2756MissingClaimIsInconclusiveError(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "missing.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "missing.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

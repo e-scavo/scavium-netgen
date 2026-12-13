@@ -38,7 +38,7 @@ func Test648818BroadcastEvidenceRequiresStablePublishedBesuBlock(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			store, err := Open(filepath.Join(t.TempDir(), "published-6488-18.db"))
+			store, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "published-6488-18.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

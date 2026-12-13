@@ -43,7 +43,7 @@ func TestIter1859SIGKILLTakeoverRejectsOldGeneration(t *testing.T) {
 		t.Skip("requires SIGKILL")
 	}
 	path := filepath.Join(t.TempDir(), "lease.db")
-	initial, err := Open(path)
+	initial, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

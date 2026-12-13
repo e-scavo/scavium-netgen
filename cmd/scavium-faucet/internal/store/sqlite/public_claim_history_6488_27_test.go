@@ -14,7 +14,7 @@ import (
 // the worker's existing address-list read contract must not gain transactions.
 func TestPublicHistory6488_27PaymentParityAndPagination(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

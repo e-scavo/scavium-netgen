@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +24,7 @@ import (
 // transaction, and persisted idempotency receipts across a service restart.
 func TestAdmin4369VerifiedActivationKeyEndToEndSQLiteRPC(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "activation.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "activation.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +94,7 @@ func TestAdmin4369VerifiedActivationKeyEndToEndSQLiteRPC(t *testing.T) {
 // original activation key, even across a newly constructed HTTP handler.
 func TestAdmin4372VerifiedActivationReplayAfterAdministrativeDisable(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "disable.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "disable.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

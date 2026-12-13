@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -61,7 +62,7 @@ func TestToken4851HTTPUpdateTypedErrorContract(t *testing.T) {
 // a failed keyed attempt must not poison a later retry after creation.
 func TestToken4852HTTPMissingUpdateBothRoutes(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "http4852.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

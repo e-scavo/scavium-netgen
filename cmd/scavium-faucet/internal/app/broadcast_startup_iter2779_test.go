@@ -5,14 +5,15 @@ import (
 	"database/sql"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/config"
 
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 	_ "modernc.org/sqlite"
-	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter2779: a crash after barrier release leaves a signed journal but no
@@ -20,7 +21,7 @@ import (
 func TestStartup2779WrongNetworkWithoutBarrierPreservesJournal(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "recovery.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,7 @@ func (correctChainStartup2780) ChainID(context.Context) (*big.Int, error) {
 func TestStartup2780RejectsJournalNetworkBeforeRPC(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "recovery.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

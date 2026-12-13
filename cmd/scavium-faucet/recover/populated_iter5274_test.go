@@ -12,12 +12,14 @@ import (
 	"testing"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/rpc"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Exercises the actual operator entrypoint with an unresolved, signed and
@@ -56,7 +58,7 @@ func populatedFixture5274(t *testing.T) (string, string, *populatedRPC5274, stri
 	t.Helper()
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "populated.sqlite")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

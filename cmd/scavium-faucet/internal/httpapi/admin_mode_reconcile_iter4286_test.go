@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -27,7 +28,7 @@ func (s *failedModeRead4286) LatestAuditedFaucetMode(ctx context.Context) (strin
 }
 
 func TestAdmin4286PostcommitReconciliationReturnsRetryable503(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func TestAdmin4286PostcommitReconciliationReturnsRetryable503(t *testing.T) {
 }
 
 func TestAdmin4287ConflictWithPersistentReadFailureReturns503(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

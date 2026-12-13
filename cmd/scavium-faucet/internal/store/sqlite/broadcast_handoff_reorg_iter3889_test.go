@@ -16,7 +16,7 @@ import (
 func TestBroadcast3889PostHandoffReorgBeforeReconcile(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "handoff-reorg.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

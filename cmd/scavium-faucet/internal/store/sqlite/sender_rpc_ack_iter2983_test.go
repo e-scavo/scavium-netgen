@@ -85,7 +85,7 @@ func TestSender2983SQLiteJournalHTTPRPCAndDurableAck(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := context.Background()
 			path := filepath.Join(t.TempDir(), "sender.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}

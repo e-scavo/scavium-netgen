@@ -15,7 +15,7 @@ import (
 // immutable accounting evidence: SQLite affinity alone does not guarantee TEXT.
 func TestClaim3535TimestampStorageClassFailsClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "timestamp-class.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "timestamp-class.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

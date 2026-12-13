@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +20,6 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 	"scavium-netgen/cmd/scavium-faucet/internal/funding"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 
 	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/common"
@@ -28,7 +28,7 @@ import (
 
 func TestIter6564OwnerPolicyProofAndRotation(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "policy.sqlite"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "policy.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestIter6564OwnerPolicyProofAndRotation(t *testing.T) {
 func TestIter6564PublicCampaignCompatibility(t *testing.T) {
 	ctx := context.Background()
 	dbFile := filepath.Join(t.TempDir(), "public.sqlite")
-	db, err := sqlite.Open(dbFile)
+	db, err := testfixture.Open(t, dbFile)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 func TestClaim3631ScopedLegacyBudgetRejectsBlankToken(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "scope3631.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "scope3631.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestClaim3631ScopedLegacyBudgetRejectsBlankToken(t *testing.T) {
 }
 
 func TestClaim3632ScopedLegacyBudgetRejectsTokenAlias(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "scope3632.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "scope3632.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestClaim3632ScopedLegacyBudgetRejectsTokenAlias(t *testing.T) {
 }
 
 func TestClaim3633ScopedLegacyBudgetRejectsNoncanonicalClaimToken(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "scope3633.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "scope3633.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

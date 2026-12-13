@@ -4,15 +4,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestAdmin4273ModeHTTPDurableReplay(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

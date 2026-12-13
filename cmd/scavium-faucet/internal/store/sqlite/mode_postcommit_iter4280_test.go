@@ -12,7 +12,7 @@ import (
 // A new Store simulates a restarted worker with no in-memory request state.
 func TestMode4280LostResponseAfterCommitAndRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "mode.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

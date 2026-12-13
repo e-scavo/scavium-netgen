@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -65,7 +66,7 @@ func TestCampaign4881HTTPMutationErrorParity(t *testing.T) {
 // The same HTTP handler must cross the actual admin and SQLite layers for
 // missing resources, without turning a failed mutation into a new row.
 func TestCampaign4882HTTPMissingSQLiteNoSideEffects(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "campaign4882.db"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "campaign4882.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +100,7 @@ func TestCampaign4882HTTPMissingSQLiteNoSideEffects(t *testing.T) {
 // a durable audit record for each successful mutation and survives reopen.
 func TestCampaign4883HTTPLifecycleSQLiteAudit(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "lifecycle4883.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

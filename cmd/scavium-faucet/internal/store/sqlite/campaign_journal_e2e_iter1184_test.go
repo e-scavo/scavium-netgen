@@ -32,12 +32,13 @@ func TestCampaign1184AuthorizedClaimRequiresConfirmationDepth(t *testing.T) {
 	}
 	defer second.Close()
 	ctx := context.Background()
-	tokenID, contract, owner := setupActivationToken(t, first)
+	tokenID, contract, owner, fundingKey := setupActivationTokenWithFundingSigner6569_6(t, first)
 	now := time.Now().UTC()
-	campaign := domain.Campaign{ID: "campaign1184", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, CreatedAt: now, UpdatedAt: now}
+	campaign := domain.Campaign{ID: "campaign1184", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, OwnerAddress: owner, CreatedAt: now, UpdatedAt: now}
 	if _, err := first.CreateCampaign(ctx, campaign); err != nil {
 		t.Fatal(err)
 	}
+	ctx = fundActivationCampaign6569_6(t, first, ctx, campaign, fundingKey)
 	makeClaim := func(id string) domain.Claim {
 		c := testClaim(id)
 		c.TokenID = tokenID
@@ -128,7 +129,7 @@ func TestCampaign1184AuthorizedClaimRequiresConfirmationDepth(t *testing.T) {
 	}
 	rpcJournal.receiptErr = nil
 	rpcJournal.header = header
-	rpcJournal.receipt = &types.Receipt{TxHash: signed.Hash(), BlockHash: header.Hash(), BlockNumber: big.NewInt(100), Status: types.ReceiptStatusSuccessful, GasUsed: 50000}
+	rpcJournal.receipt = fundedCampaignReceipt6569_6(t, signed, header, 50000)
 	rpcJournal.height = 100
 	early, err := first.ReconcileConfirmedSignedTransactions(ctx, rpcJournal, 2)
 	if err != nil || early.Resolved != 0 || early.Unresolved != 1 {

@@ -14,7 +14,7 @@ import (
 // This also verifies that the unmodified transaction retains its real snapshot.
 func TestApproval3343CampaignIdentityMismatchFailsClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "approval-identity.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "approval-identity.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

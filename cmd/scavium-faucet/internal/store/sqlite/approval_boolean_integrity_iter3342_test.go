@@ -15,7 +15,7 @@ import (
 // writes; this verifies the reader also fails closed on damaged evidence.
 func TestApproval3342RejectsInvalidBooleanEvidence(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "approval-boolean.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "approval-boolean.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

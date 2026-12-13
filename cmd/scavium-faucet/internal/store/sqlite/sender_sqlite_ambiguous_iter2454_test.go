@@ -28,7 +28,7 @@ func (r *ambiguousSQLiteRPC2454) SendTransaction(_ context.Context, tx *types.Tr
 }
 func TestSender2454SQLiteAmbiguousRPCRecovery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ambiguous.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

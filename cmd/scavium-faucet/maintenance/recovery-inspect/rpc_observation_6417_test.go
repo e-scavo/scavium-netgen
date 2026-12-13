@@ -8,11 +8,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type recoveryRPC6417 struct {
@@ -41,7 +42,7 @@ func (r recoveryRPC6417) BlockNumber(context.Context) (uint64, error) { return r
 func signedRecoveryFixture6417(t *testing.T) (string, common.Hash) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "signed-recovery.db")
-	writer, err := sqlite.Open(path)
+	writer, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

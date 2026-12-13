@@ -5,19 +5,20 @@ import (
 	"database/sql"
 	"fmt"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	_ "modernc.org/sqlite"
 )
 
 // Iter2776: a syntactically valid orphan marker must not trigger external RPC.
 // Unlike the malformed marker from 2775, this one passes the marker gate.
 func TestStartup2776ValidOrphanFailsBeforeRPC(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "orphan.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

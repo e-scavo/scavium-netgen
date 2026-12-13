@@ -7,14 +7,14 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 )
 
 func TestToken4211CreateHTTPDurableReplayAndConflict(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tokens.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

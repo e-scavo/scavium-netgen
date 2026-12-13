@@ -4,15 +4,14 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
-
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type auditReaderPartial4674 struct{ ReadStore }
 
 func TestAdmin4674PersistentAuditReadFailsClosed(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "audit.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "audit.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +32,7 @@ func TestAdmin4674PersistentAuditReadFailsClosed(t *testing.T) {
 }
 
 func TestAdmin4675PersistentAuditWriteFailsClosed(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "audit-write.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "audit-write.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

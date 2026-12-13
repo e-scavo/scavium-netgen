@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -14,12 +15,11 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter3714: exercise the real HTTP -> persistent service -> SQLite path.
 func TestClaim3714HTTPPersistentSQLiteIdempotencyAndAccounting(t *testing.T) {
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "claim-integration.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "claim-integration.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

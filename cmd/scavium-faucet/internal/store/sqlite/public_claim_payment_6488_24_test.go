@@ -130,7 +130,7 @@ func TestPublicPayment6488_24NotFoundAndCanceled(t *testing.T) {
 // reconstructed from durable evidence, not from an in-memory cache.
 func TestPublicPayment6488_24AfterStoreReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "restart-public-6488-24.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

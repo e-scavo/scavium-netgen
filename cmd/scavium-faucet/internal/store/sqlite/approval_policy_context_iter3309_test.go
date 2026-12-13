@@ -13,7 +13,7 @@ import (
 func TestApproval3309PreservesAccountingWindowAndLegacyUnknown(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "policy.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestApproval3309PreservesAccountingWindowAndLegacyUnknown(t *testing.T) {
 
 func TestApproval3310SnapshotFailureRollsBackClaim(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "rollback.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "rollback.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

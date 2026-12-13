@@ -17,7 +17,7 @@ import (
 // Iter2764: a resolved journal timestamp must be meaningful, not merely TEXT.
 func TestAck2764EmptyResolutionCannotProveLostReply(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ack.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ack.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ import (
 // nor produce a historical approval snapshot that the reader cannot verify.
 func TestApproval3469RejectsNegativeEffectiveDailyBudget(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "approval.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "approval.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,13 +5,13 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 )
 
 func TestTokenCreate4294RejectsAmbiguousIdempotencyKeys(t *testing.T) {
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "tokens.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "tokens.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestTokenCreate4294RejectsAmbiguousIdempotencyKeys(t *testing.T) {
 }
 
 func TestTokenCreate4295RejectsDuplicateKeys(t *testing.T) {
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "tokens.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "tokens.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

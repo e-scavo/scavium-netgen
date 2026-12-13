@@ -22,7 +22,7 @@ func (r mutatingRecoveryReader2706) BlockNumber(ctx context.Context) (uint64, er
 }
 func TestBroadcast2706RecoveryRejectsJournalMutationDuringChainLookup(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "mutated.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "mutated.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

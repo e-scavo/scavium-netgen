@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/rpc"
@@ -64,7 +64,7 @@ func TestRecoveryPublishedGenesis6565(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "recovery.db")
-			store, err := sqlite.Open(path)
+			store, err := testfixture.Open(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}

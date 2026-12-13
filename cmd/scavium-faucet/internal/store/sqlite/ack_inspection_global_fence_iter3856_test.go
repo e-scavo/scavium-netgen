@@ -13,7 +13,7 @@ import (
 // broadcast is unresolved, even if this claim was acknowledged previously.
 func TestAck3856ReadbackRespectsGlobalRPCFence(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "readback-global-fence.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "readback-global-fence.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,15 +4,14 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
-
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter4973: a missing persistent capability must not mask cancellation, and
 // nil contexts must never panic in either the persistent or fallback path.
 func TestAdmin4973ListContextParity(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "parity.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "parity.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

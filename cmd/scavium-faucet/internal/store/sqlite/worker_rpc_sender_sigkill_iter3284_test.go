@@ -72,7 +72,7 @@ func TestWorker3284SIGKILLHTTPSenderAndMultiprocessRecovery(t *testing.T) {
 	}
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "sender-http-crash.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

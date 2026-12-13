@@ -7,9 +7,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/chain"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/ethereum/go-ethereum/rpc"
 )
 
@@ -50,7 +51,7 @@ func TestCanonicalRPC2977HTTPReceiptAndHeader(t *testing.T) {
 	}
 	httpServer := httptest.NewServer(server)
 	defer httpServer.Close()
-	client, err := ethclient.Dial(httpServer.URL)
+	client, err := chain.NewClient(context.Background(), httpServer.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestCanonicalRPC2978HTTPReorgAndRecoveryCycle(t *testing.T) {
 	}
 	httpServer := httptest.NewServer(rpcServer)
 	defer httpServer.Close()
-	client, err := ethclient.Dial(httpServer.URL)
+	client, err := chain.NewClient(context.Background(), httpServer.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +140,7 @@ func TestCanonicalRPC2979OutageKeepsCursorAndRetries(t *testing.T) {
 	}
 	httpServer := httptest.NewServer(rpcServer)
 	defer httpServer.Close()
-	client, err := ethclient.Dial(httpServer.URL)
+	client, err := chain.NewClient(context.Background(), httpServer.URL)
 	if err != nil {
 		t.Fatal(err)
 	}

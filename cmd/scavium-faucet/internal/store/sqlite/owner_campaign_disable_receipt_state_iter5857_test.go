@@ -26,7 +26,7 @@ func TestIter5857OwnerDisableReceiptRejectsUnversionedDrift(t *testing.T) {
 	}
 	for field, query := range cases {
 		t.Run(field, func(t *testing.T) {
-			s, err := Open(filepath.Join(t.TempDir(), "disable5857.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "disable5857.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

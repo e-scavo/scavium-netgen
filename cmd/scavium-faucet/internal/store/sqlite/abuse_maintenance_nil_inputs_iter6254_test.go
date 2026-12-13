@@ -20,7 +20,7 @@ func expectMaintenanceInputError6254(t *testing.T, fn func() error) {
 
 func TestMaintenance6254InvalidContextsAndStoresFailClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "safe.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "safe.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

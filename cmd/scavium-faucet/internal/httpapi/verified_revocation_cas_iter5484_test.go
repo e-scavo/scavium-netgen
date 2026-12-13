@@ -10,12 +10,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/revocationauthority"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A transaction that loses the token's enabled-state CAS is a 409 and must
@@ -23,7 +23,7 @@ import (
 // disappears. The test crosses the actual role-authenticated HTTP router.
 func TestVerifiedRevocation5484LostCASHTTPConflictAndRetry(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cas5484.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

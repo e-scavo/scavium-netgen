@@ -11,7 +11,7 @@ import (
 // conversions, even if its printed value appears to match the owner.
 func TestBroadcast2728EndRejectsAlteredMarkerStorageClass(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "end-marker.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "end-marker.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

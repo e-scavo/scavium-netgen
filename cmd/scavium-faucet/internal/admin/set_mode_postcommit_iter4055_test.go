@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -25,7 +26,7 @@ func (s *modePostcommit4055) LatestAuditedFaucetMode(ctx context.Context) (strin
 	return s.Store.LatestAuditedFaucetMode(ctx)
 }
 func TestAdmin4055TransientPostcommitReadDoesNotDuplicateAudit(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestAdmin4055TransientPostcommitReadDoesNotDuplicateAudit(t *testing.T) {
 	}
 }
 func TestAdmin4056PersistentPostcommitReadRecoversWithoutSecondWrite(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

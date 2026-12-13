@@ -12,7 +12,7 @@ import (
 func TestAck2732RejectsLiveAndOrphanRPCMarker(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "ack-rpc.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

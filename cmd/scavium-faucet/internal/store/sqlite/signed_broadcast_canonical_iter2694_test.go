@@ -11,7 +11,7 @@ import (
 // broadcast an attempt whose durable journal hash is not canonical.
 func TestSignedBroadcast2694RejectsCaseFoldedJournalHash(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "canonical.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "canonical.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

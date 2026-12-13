@@ -4,9 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/ethereum/go-ethereum/accounts"
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -16,15 +13,19 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum/accounts"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 func TestIter6569HTTPDiscoveryAndSignedOwnerRoutes(t *testing.T) {
 	ctx := context.Background()
-	db, e := sqlite.Open(filepath.Join(t.TempDir(), "catalog.sqlite"))
+	db, e := testfixture.Open(t, filepath.Join(t.TempDir(), "catalog.sqlite"))
 	if e != nil {
 		t.Fatal(e)
 	}

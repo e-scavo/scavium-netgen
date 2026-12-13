@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // The adapter exposes persistence and audit but deliberately hides the catalog interfaces.
@@ -17,7 +17,7 @@ type incompleteReads4668 struct {
 }
 
 func TestAdmin4668PersistentMissingReadCapabilitiesFailClosed(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "read-parity.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "read-parity.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

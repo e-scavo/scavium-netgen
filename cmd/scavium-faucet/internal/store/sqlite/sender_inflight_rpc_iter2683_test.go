@@ -37,7 +37,7 @@ func (r *inflightRPC2683) SendTransaction(ctx context.Context, _ *types.Transact
 func TestSender2683UnresolvedJournalBlocksDuringInflightRPC(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "inflight.db")
-	admin, err := Open(path)
+	admin, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

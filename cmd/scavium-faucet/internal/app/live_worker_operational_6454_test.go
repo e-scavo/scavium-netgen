@@ -4,11 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // 6454: reuse the same real SQLite stranded sending state in BOTH the worker
@@ -17,7 +17,7 @@ import (
 func TestLiveRecovery6454StrandedSendingCannotStartOrPoll(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "sending.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

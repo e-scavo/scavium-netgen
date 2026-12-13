@@ -4,11 +4,11 @@ import (
 	"context"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 type changingChain3398 struct {
@@ -27,7 +27,7 @@ func (c *changingChain3398) ChainID(context.Context) (*big.Int, error) {
 }
 func TestWorker3398RPCChangesDuringReconciliation(t *testing.T) {
 	for _, ids := range [][]int64{{31337, 1}, {31337, 31337}} {
-		s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+		s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -7,14 +7,15 @@ import (
 	"path/filepath"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	_ "modernc.org/sqlite"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestMaintenance6188ReadOnlyPreflightVerifiesTargetTable(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "damaged-abuse.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

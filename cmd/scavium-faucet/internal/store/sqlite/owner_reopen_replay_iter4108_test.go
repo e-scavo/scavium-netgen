@@ -14,7 +14,7 @@ import (
 // produce another campaign_update audit when persisted state is unchanged.
 func TestOwnerCampaign4108ReplayAfterReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "replay.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

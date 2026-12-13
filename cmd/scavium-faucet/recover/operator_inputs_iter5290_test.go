@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"errors"
-	"github.com/ethereum/go-ethereum/rpc"
 	"net/http/httptest"
 	"path/filepath"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 	"strings"
 	"testing"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
+	"github.com/ethereum/go-ethereum/rpc"
 )
 
 func TestRecoveryOwnerCanonical5290(t *testing.T) {
@@ -66,7 +68,7 @@ func TestRecoveryNilOutput5293(t *testing.T) {
 
 func TestRecoverySuccessfulCommitButOutputFailure5294(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "existing.sqlite")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

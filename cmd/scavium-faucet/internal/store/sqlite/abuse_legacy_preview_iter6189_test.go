@@ -9,7 +9,7 @@ import (
 
 func TestLegacy6189PreviewAccountsWithoutChangingEvidence(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "legacy-preview.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "legacy-preview.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,7 @@ import (
 func TestAck3853RestartCannotBypassOrphanRPCFence(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "restart-rpc-fence.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestAck3853RestartCannotBypassOrphanRPCFence(t *testing.T) {
 func TestAck3854UnrelatedOrphanRPCFenceBlocksAck(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "global-rpc-fence.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

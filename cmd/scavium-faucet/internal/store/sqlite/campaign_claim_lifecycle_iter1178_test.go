@@ -28,12 +28,13 @@ func TestCampaign1178VerifiedActivationClaimAndRevocation(t *testing.T) {
 	}
 	defer second.Close()
 	ctx := context.Background()
-	tokenID, contract, owner := setupActivationToken(t, first)
+	tokenID, contract, owner, fundingKey := setupActivationTokenWithFundingSigner6569_6(t, first)
 	now := time.Now().UTC()
-	campaign := domain.Campaign{ID: "campaign1178", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, CreatedAt: now, UpdatedAt: now}
+	campaign := domain.Campaign{ID: "campaign1178", Name: "Claims lifecycle", TokenID: tokenID, Scope: domain.CampaignScopePublic, OwnerAddress: owner, CreatedAt: now, UpdatedAt: now}
 	if _, err := first.CreateCampaign(ctx, campaign); err != nil {
 		t.Fatal(err)
 	}
+	ctx = fundActivationCampaign6569_6(t, first, ctx, campaign, fundingKey)
 	makeClaim := func(id string) domain.Claim {
 		c := testClaim(id)
 		c.TokenID = tokenID

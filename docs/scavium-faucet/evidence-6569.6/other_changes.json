@@ -1,0 +1,573 @@
+{
+  "owner": "legacy_tests_and_maintenance",
+  "cut": "6569.6",
+  "base": "6569.5",
+  "files": [
+    {
+      "path": "cmd/scavium-faucet/internal/faucet/claim_key_parity_iter5541_test.go",
+      "previous_sha256": "e682b2d798146206c49193a3ce1788f1abfb10b4658425480dd6ebf1bfa0419b",
+      "current_sha256": "b6753f9c683ae7ba109549bea625d196259b203a5a1b3cb3695602c6858a8268",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/internal/faucet/claim_key_parity_iter5541_test.go",
+          "old": "sqlite.Open(filepath.Join(t.TempDir(),",
+          "new": "testfixture.Open(t, filepath.Join(t.TempDir(),",
+          "count": 1,
+          "reason": "Fresh per-case claim-policy DB; no migration behavior is asserted and all rejection/identity checks remain."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/faucet/claim_zero_address_iter5536_test.go",
+      "previous_sha256": "b148c7fe27ef6c53da1cb69974eff7d63f19aae7c068ae703adaadf1cf6b018c",
+      "current_sha256": "aa46b089bc568e7e589b6752a2771fea355484a2464f5e75c8da9b6e65978b6c",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/internal/faucet/claim_zero_address_iter5536_test.go",
+          "old": "sqlite.Open(filepath.Join(t.TempDir(),",
+          "new": "testfixture.Open(t, filepath.Join(t.TempDir(),",
+          "count": 1,
+          "reason": "Fresh per-case claim-policy DB; no migration behavior is asserted and all rejection/identity checks remain."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/faucet/persistent_context_iter1524_1527_test.go",
+      "previous_sha256": "3a9c89341541addb2be1fe31295c0405eabf882abd94ad7fffbd8c6afc348104",
+      "current_sha256": "86cc593ae5c0028ae03686ba00c7cff55779e65ad16a09a23b7afa95120402b5",
+      "changes": [
+        {
+          "reason": "Align fake optional public-payment reader; preserve cancellation assertion, test legacy/public capabilities explicitly, verify exact one callback and actual context cancellation."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/faucet/persistent_service_test.go",
+      "previous_sha256": "710ca9ed08e892e7cae60a05a21410939a03fae6b43bffd86f0e3903302c0f27",
+      "current_sha256": "20b9a5f53abb4ac090512ecbaf69bbda46ce2886ba3b8ed0b0cf9e9fd5c26fca",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/internal/faucet/persistent_service_test.go",
+          "old": "\tif path == \"\" {\n\t\tpath = filepath.Join(t.TempDir(), \"faucet.db\") + \"?_pragma=synchronous(OFF)\"\n\t}\n\tstore, err := sqlite.Open(path)",
+          "new": "\tif path == \"\" {\n\t\tstore, err := testfixture.Open(t, filepath.Join(t.TempDir(), \"faucet.db\"))\n\t\tif err != nil {\n\t\t\tt.Fatalf(\"open fixture: %v\", err)\n\t\t}\n\t\treturn store\n\t}\n\tstore, err := sqlite.Open(path)",
+          "count": 1,
+          "reason": "Default fixture becomes a fresh independently copied schema opened with production FULL/WAL settings; explicit path calls retain the original Open and all reopening/concurrency semantics."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_batch_future_audit_iter1393_test.go",
+      "previous_sha256": "d5d21e942d78585eb3aef839cc6f41c5f36c5bf5d66e5920263381262bcb6819",
+      "current_sha256": "832d083d00b7a9bb6f7fb0acf0de03e4c6445a09c780f59483163f5db56bcfac",
+      "changes": [
+        {
+          "reason": "Six isolated fixtures now validate healthy baseline, inject chronology corruption, assert reader rejection, restore data and assert valid proof again; two formerly skipped prepared_at cases are seeded transactionally with the exact identity trigger restored before reading. Every mutation checks exactly one affected row."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_proof_signed_identity_iter1388_test.go",
+      "previous_sha256": "6788394d02a4a51604f4fee30c6e1df52f06d466816316bedfe0be539bd4bd00",
+      "current_sha256": "4ad7c20a3be3d4e27503c78e1e53b9480917232ff6e469bcf136ec4c89bc2dac",
+      "changes": [
+        {
+          "reason": "Seven former SKIP cases now assert live writer rejection and separately exercise the proof reader on genuinely corrupted historical journal data. New test-only helper captures exact DDL of explicitly selected guards, removes them only within the private fixture transaction, seeds rows, restores/verifies DDL byte-for-byte, then commits before any production reader."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/stranded_reservations_iter114_test.go",
+      "previous_sha256": "21649d1c03f5248009a8b2f911699d49a92b25d3022ddc087f2cb684335b272e",
+      "current_sha256": "aaf412eb2a2376b916443becb6fb717e815937fd3bc7b72058131bdaee34c999",
+      "changes": [
+        {
+          "reason": "Only TestSendingRecoveryEvidenceRejectsNoncanonicalJournalClaimID134 is functionally changed: replace CreateClaim SKIP and insertion-rejection early return with a valid resolved history, atomically corrupt linked request/journal IDs under captured/restored 101 and 023 guards, assert the specific historical-identity reader rejection and nonmutation, then restore IDs and revalidate healthy history."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6177_test.go",
+      "previous_sha256": "55af3e705e2f41dc8590b81ad25ecea022242b23e793599930fb86b6ab90939f",
+      "current_sha256": "6829aa04e27c7283d7f5ed91b05a2e2494b9b0f75b79582459dae9412a3c34f3",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6177_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "Fresh complete schema before explicit maintenance input, alias, high-water, or damage checks; subsequent mutations/readonly inspections retained."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6179_test.go",
+      "previous_sha256": "fa5fdeb73876d4e728c5cab525686bb6fd5db4f3514de66f6f0aa24ecbcc128c",
+      "current_sha256": "1d800655471854e8708ce468b2ce76df8b3b0786f92ec10d87e8a0229cfc9f41",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6179_test.go",
+          "old": "\tpath := filepath.Join(dir, \"abuse?data.db\")",
+          "new": "\tpath := filepath.Join(dir, \"abuse?data.db\")\n\tif err := testfixture.Seed(t, path); err != nil {\n\t\tt.Fatal(err)\n\t}",
+          "count": 1,
+          "reason": "Seed only new raw filesystem path with standalone DELETE-journal schema; preserve original sql.Open DSN, New.Migrate validation, special literal filename handling and all mutation assertions."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6183_test.go",
+      "previous_sha256": "5483354763be352053a8715825896828ee352ffabffbe7f97f2e2a0d6bfaef1c",
+      "current_sha256": "7575ef71c3d4328282923abfb21c97a6e4e720a043487e70b0cd13acbce8e850",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6183_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "Fresh complete schema before explicit maintenance input, alias, high-water, or damage checks; subsequent mutations/readonly inspections retained."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6188_test.go",
+      "previous_sha256": "a9b34e26e0d23596342a087d3681acdc17df3cc4772e97f5405712ecaa3076ca",
+      "current_sha256": "73fdd54e405dba1772a72721daaaf5294ab1172df14021647e93fc9c4ed90136",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6188_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "Fresh complete schema before explicit maintenance input, alias, high-water, or damage checks; subsequent mutations/readonly inspections retained."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6189_test.go",
+      "previous_sha256": "f43e82b809dfbe98dafbab20c5464654f99fbf4c5e8c3992ad0da7ca7e8072c9",
+      "current_sha256": "771f51a3a6021327b05153dbe347e962435b9ea3e64f770783d2bae83b7b9198",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6189_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "Fresh complete schema before explicit maintenance input, alias, high-water, or damage checks; subsequent mutations/readonly inspections retained."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6193_test.go",
+      "previous_sha256": "1e4109187b934fe226160613ee755439a98f638a8218e8f66310c0ea98c8ad09",
+      "current_sha256": "8c0492d35ff1b29f006e975053b331daa4ef127e782e7bfd3feb340dce1a05e2",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6193_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "Fresh complete schema before explicit maintenance input, alias, high-water, or damage checks; subsequent mutations/readonly inspections retained."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6195_test.go",
+      "previous_sha256": "54fca136214f34b2cafe7bc83ff04c4d86c0b6f91b099126b72db7fe4193feb2",
+      "current_sha256": "77f0b67da9e2fef7a82322bb21b81e222dd0e45d06781aaf143774bb0af9afd6",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6195_test.go",
+          "old": "\tpath := filepath.Join(dir, \"preview?literal.db\")",
+          "new": "\tpath := filepath.Join(dir, \"preview?literal.db\")\n\tif err := testfixture.Seed(t, path); err != nil {\n\t\tt.Fatal(err)\n\t}",
+          "count": 1,
+          "reason": "Seed only new raw filesystem path with standalone DELETE-journal schema; preserve original sql.Open DSN, New.Migrate validation, special literal filename handling and all mutation assertions."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6206_test.go",
+      "previous_sha256": "68c5d6b569e222df8203734cd9d9dc1519568bdb825cf9a57ea5afe8be23e933",
+      "current_sha256": "352b5f027dd71c808ef9010cbb6d31e70071c9df5e42d82f404ceab06620916a",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6206_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "Fresh complete schema before explicit maintenance input, alias, high-water, or damage checks; subsequent mutations/readonly inspections retained."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6209_test.go",
+      "previous_sha256": "26ec4113da342c5ec1b2ade1d5ccf3bfd8850a367ca9bf8309b7c77afca3fda1",
+      "current_sha256": "30835cfa8302bbb52cc1dd5f79a11cc892d4aabd00ef61d60b8b5928c3715a74",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6209_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "Fresh complete schema before explicit maintenance input, alias, high-water, or damage checks; subsequent mutations/readonly inspections retained."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6217_test.go",
+      "previous_sha256": "fd111048531751ab3c058d9f70aa4812ed913311f4e1ed2bf0f152c4b96be07c",
+      "current_sha256": "00dcb9fb496936c60d2787000a0db26b56b99de7ca6dcff69dc46b0ea45c85a8",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6217_test.go",
+          "old": "\tpath := filepath.Join(t.TempDir(), \"apply-highwater?literal.db\")",
+          "new": "\tpath := filepath.Join(t.TempDir(), \"apply-highwater?literal.db\")\n\tif err := testfixture.Seed(t, path); err != nil {\n\t\tt.Fatal(err)\n\t}",
+          "count": 1,
+          "reason": "Seed only new raw filesystem path with standalone DELETE-journal schema; preserve original sql.Open DSN, New.Migrate validation, special literal filename handling and all mutation assertions."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6220_test.go",
+      "previous_sha256": "f3bcd1319cfc73702cbf21565de653f0cbb65f932f5c78808ad42eac4fde62af",
+      "current_sha256": "42bd70af1dc821dfb41db7f64939b61bcb280d110b9b60194bbf34091a4d7e06",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6220_test.go",
+          "old": "\tpath := filepath.Join(t.TempDir(), \"report.db\")",
+          "new": "\tpath := filepath.Join(t.TempDir(), \"report.db\")\n\tif err := testfixture.Seed(t, path); err != nil {\n\t\tt.Fatal(err)\n\t}",
+          "count": 1,
+          "reason": "Seed only new raw filesystem path with standalone DELETE-journal schema; preserve original sql.Open DSN, New.Migrate validation, special literal filename handling and all mutation assertions."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6232_test.go",
+      "previous_sha256": "c0ba9c78b5ed8ae5a190829043ddced0436acf1c7fe0221810d63a724253ecf5",
+      "current_sha256": "737f57daa8f7dcae5ef2a25df83991cdec31ff7f00a0d603df37ba0491c65969",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6232_test.go",
+          "old": "\tpath := filepath.Join(t.TempDir(), \"postcheck.db\")",
+          "new": "\tpath := filepath.Join(t.TempDir(), \"postcheck.db\")\n\tif err := testfixture.Seed(t, path); err != nil {\n\t\tt.Fatal(err)\n\t}",
+          "count": 1,
+          "reason": "Seed only new raw filesystem path with standalone DELETE-journal schema; preserve original sql.Open DSN, New.Migrate validation, special literal filename handling and all mutation assertions."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6303_test.go",
+      "previous_sha256": "e630b7ecac4015394ed5d53c00700949eeff4d60a0e7f57d296f06dc934fccd3",
+      "current_sha256": "8ab88f841177389b17410045cc02631f520a063f399065d176aea88a9fd07567",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6303_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "Fresh complete schema before explicit maintenance input, alias, high-water, or damage checks; subsequent mutations/readonly inspections retained."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6316_test.go",
+      "previous_sha256": "1839054978ce1d7bce14d2799b7f889f61f78dcec1fd37aa8567f8e2b6630058",
+      "current_sha256": "2f639174112e74a85b51034f566509fcfbbf047331162fafe9c8842c7a93873f",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_iter6316_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "Fresh complete schema before explicit maintenance input, alias, high-water, or damage checks; subsequent mutations/readonly inspections retained."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_test.go",
+      "previous_sha256": "5075e3bcbf1e1eec81cffa82728ee179d50d4e7e91191a7f5ac1a96ba1ff0e02",
+      "current_sha256": "5d1ba09dcd168e4cb303a1dacfb3f13b6e3fe37ddb96a058f63f96450a7ea00f",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/abuse-ip-normalize/main_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 2,
+          "reason": "Fresh complete schema before explicit maintenance input, alias, high-water, or damage checks; subsequent mutations/readonly inspections retained."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/accounting-reconcile/main_test.go",
+      "previous_sha256": "a196f2892e8fc2169676e6f89ff72c3c8e7e8ef8ab00051b862880da53975115",
+      "current_sha256": "e5b9665791b42c52dc08c30136d8339975809ae037ce16e26eee203c3a2634e0",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/accounting-reconcile/main_test.go",
+          "old": "sqlite.Open(path)",
+          "new": "testfixture.Open(t, path)",
+          "count": 1,
+          "reason": "Only fresh initialization with full schema is copied; production Open, mutations, live locks, second handles, crash/reopen and damaged-schema checks remain intact."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/recovery-inspect/main_6411_test.go",
+      "previous_sha256": "c047ae0f252184c8f7f0cdb8084857a28ff9c3e54f0d26b1b6caa6970c4a825d",
+      "current_sha256": "3bc1d52fab12863e09619d4acd948d43b00cd0ebb2cc4f69d5c38049a30090f5",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/recovery-inspect/main_6411_test.go",
+          "old": "sqlite.Open(file)",
+          "new": "testfixture.Open(t, file)",
+          "count": 1,
+          "reason": "Only fresh initialization with full schema is copied; production Open, mutations, live locks, second handles, crash/reopen and damaged-schema checks remain intact."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/recovery-inspect/main_6414_test.go",
+      "previous_sha256": "96fc6fa4646fed2822d1c0da1a2914a266d348d762f95d4e5d93b0d1fb5376ea",
+      "current_sha256": "b7a003d2c4d2854b2cc27e60a7542f1b0b038a10ac3a12a85c13db3c97f65744",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/recovery-inspect/main_6414_test.go",
+          "old": "sqlite.Open(path)",
+          "new": "testfixture.Open(t, path)",
+          "count": 1,
+          "reason": "Only fresh initialization with full schema is copied; production Open, mutations, live locks, second handles, crash/reopen and damaged-schema checks remain intact."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/recovery-inspect/rpc_observation_6417_test.go",
+      "previous_sha256": "8886f30c22149695f08282f1c40ca4a944f02fc13612c8068f84fe2f74afc734",
+      "current_sha256": "e83ac955a5ed518e5b1d1d9c6c24bd85d0b38a8d6aa4fca85a6128c00c143281",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/recovery-inspect/rpc_observation_6417_test.go",
+          "old": "sqlite.Open(path)",
+          "new": "testfixture.Open(t, path)",
+          "count": 1,
+          "reason": "Only fresh initialization with full schema is copied; production Open, mutations, live locks, second handles, crash/reopen and damaged-schema checks remain intact."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/sending-quarantine/operator_quarantine_6488_16_test.go",
+      "previous_sha256": "c6ae976e3d99b14c699fa69c31b509bac10acbb6a7c0c972bccb3573d9d5d1dd",
+      "current_sha256": "6a0f85f4a0edb5b7e314bd494fc73e8922304c099e8c334aae449a499bdd4268",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/sending-quarantine/operator_quarantine_6488_16_test.go",
+          "old": "s, err := sqlite.Open(db)",
+          "new": "s, err := testfixture.Open(t, db)",
+          "count": 1,
+          "reason": "Only fresh initialization with full schema is copied; production Open, mutations, live locks, second handles, crash/reopen and damaged-schema checks remain intact."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/staging-acceptance/main_test.go",
+      "previous_sha256": "d67655335fbc0add0f23f4de2355d7339779ded572702abf20fd30247aca667e",
+      "current_sha256": "f7fac8330e896ae52253d00d533b958b713b3d89656200838cb1bf0d995f7445",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/maintenance/staging-acceptance/main_test.go",
+          "old": "sqlite.Open(filepath.Join(t.TempDir(),",
+          "new": "testfixture.Open(t, filepath.Join(t.TempDir(),",
+          "count": 2,
+          "reason": "Only fresh initialization with full schema is copied; production Open, mutations, live locks, second handles, crash/reopen and damaged-schema checks remain intact."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/receipt/receipt_iter5382_test.go",
+      "previous_sha256": "5ca5076c7c1dc5425869d250fc5eb3a7aca9282ad31226cf59f9a3e12a25a160",
+      "current_sha256": "d518f0830e6fe8bcb3bd0c0852b1a468d56d45c9b534a34dae2ad85d8ade257f",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/receipt/receipt_iter5382_test.go",
+          "old": "faucetdb.Open(path)",
+          "new": "testfixture.Open(t, path)",
+          "count": 1,
+          "reason": "Initialize new valid approval-receipt DB; preserve signed approval, audit mutations, sidecar/hardlink checks and read-only inspection."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/recover/hardlink_iter5329_linux_test.go",
+      "previous_sha256": "4e515a2e004a896812433240f3332009c2e9dabbf603eabc1c276e9d74c90be9",
+      "current_sha256": "f0b447c67ff4ddd05137002494a711db73b74569a7db4a38269fdfdc810fc935",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/recover/hardlink_iter5329_linux_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "New healthy DB fixture for recovery identity/RPC/symlink/claim scenarios; malformed databases and operational reopens are unchanged."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/recover/identity_iter5282_test.go",
+      "previous_sha256": "caea1832c9f729997716e561bc02e50d4e2d964b2dc3b13cb7d545def2b21808",
+      "current_sha256": "e30abbe29307136b5e24feb2bb7dcf611ce829281f1f41f6c4cee9102471002d",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/recover/identity_iter5282_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 2,
+          "reason": "New healthy DB fixture for recovery identity/RPC/symlink/claim scenarios; malformed databases and operational reopens are unchanged."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/recover/main_test.go",
+      "previous_sha256": "25b69c7d39b887a497a0f5f83b7c5cbcaf1a43bc87fbb70820eb4c57ab2a04c9",
+      "current_sha256": "5fcb298f8a252eee0adf84301c62c3480988582ac2df5fbddcece258e7aadbe2",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/recover/main_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "New healthy DB fixture for recovery identity/RPC/symlink/claim scenarios; malformed databases and operational reopens are unchanged."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/recover/operator_inputs_iter5290_test.go",
+      "previous_sha256": "2163a810418f59c11602b01e0ec0b0cbc639fa61528f736a7b921626f6b1c136",
+      "current_sha256": "fb561d3cc6a589348266593bf63b9496a86ff179fbb4ad9dbcdd042ffee94ea0",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/recover/operator_inputs_iter5290_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "New healthy DB fixture for recovery identity/RPC/symlink/claim scenarios; malformed databases and operational reopens are unchanged."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/recover/populated_iter5274_test.go",
+      "previous_sha256": "36ad855424d61af26d262cd728db61fcbf28ba29fc06fa9bd7e0307cb3a9e1a1",
+      "current_sha256": "3c608e7fe4f37622c7c81e037bba4e525b8de97d928fdc6ab1044f5680dda59e",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/recover/populated_iter5274_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "New healthy DB fixture for recovery identity/RPC/symlink/claim scenarios; malformed databases and operational reopens are unchanged."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/recover/preflight_iter5279_test.go",
+      "previous_sha256": "ebde856d97cb4f49581762f8f3cd35bb1c3eb300d5099b1fca5c5cb31ccb1e8b",
+      "current_sha256": "c2c1e2fdb12a453b4e1871ef1be8f6425d180d08f93ceb84b10420b5f71d1b71",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/recover/preflight_iter5279_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "New healthy DB fixture for recovery identity/RPC/symlink/claim scenarios; malformed databases and operational reopens are unchanged."
+        }
+      ],
+      "test_only": true
+    },
+    {
+      "path": "cmd/scavium-faucet/recover/published_genesis_6565_test.go",
+      "previous_sha256": "b088edc7d74bd61e6c93a43b9141ec0cb28703d6fd29c0e139c4a65379aaced5",
+      "current_sha256": "99f760d5212cfec7356014db9a1abe6ad0976996eba07d08621bd0ff664114f4",
+      "changes": [
+        {
+          "path": "cmd/scavium-faucet/recover/published_genesis_6565_test.go",
+          "old": "sqlite.Open(",
+          "new": "testfixture.Open(t, ",
+          "count": 1,
+          "reason": "New healthy DB fixture for recovery identity/RPC/symlink/claim scenarios; malformed databases and operational reopens are unchanged."
+        }
+      ],
+      "test_only": true
+    }
+  ],
+  "changed_file_count": 36,
+  "fixture_site_count": 35,
+  "raw_seed_site_count": 5,
+  "fixture_profile": {
+    "fresh_open": "Pristine independent image + unchanged production Open (WAL/FULL/busy5000)",
+    "raw_database_sql": "Seed standalone DELETE image; original escaped DSN, sql.Open/New.Migrate and runtime tests unchanged",
+    "faucet_default": "Empty-path default upgraded from existing synchronous(OFF) fixture to production FULL/WAL; explicit-path calls keep prior Open behavior"
+  },
+  "preserved": {
+    "production_files": true,
+    "migration_sql": true,
+    "sqlite_upgrade_rehearsal_package": true,
+    "existing_path_reopens_and_second_handles": true,
+    "malformed_or_empty_input_construction": true,
+    "all_existing_test_functions": true,
+    "no_new_skip": true
+  },
+  "explicitly_retained_open": "maintenance/recovery-inspect/detached_reconciliation_end_to_end_6458_test.go opens already populated detachedFixture6445 and remains byte-identical to base.",
+  "historical_sqlite_skip_cases_replaced": 10,
+  "historical_sqlite_validation": {
+    "primary_tests_pass": 3,
+    "subtests_pass": 13,
+    "fail": 0,
+    "skip": 0,
+    "wall_seconds": 4.984349319,
+    "log": "sqlite_legacy_skips_final_focal.jsonl",
+    "results": "sqlite_legacy_skips_final_results.json"
+  },
+  "runner_review": {
+    "files": [
+      "scripts/impl26/run_go_integral_6569_6.py",
+      "scripts/impl26/test_run_go_integral_6569_6.py"
+    ],
+    "tests_passed": 11,
+    "findings_fixed": [
+      "Effective GOFLAGS from Go/GOENV is validated and pinned for both commands, including an empty validated list.",
+      "POSIX deadline terminates resistant descendants even after the process group leader exits, tolerating the already-disappeared group race."
+    ],
+    "evidence": "runner_review_results.json",
+    "ownership_returned_to_root": true
+  },
+  "scope_limit": "The integral runner verifies compiled inventory, observed test/subtest actions, no skips, process completion and exit status; it is not an exhaustive audit of the semantic intent of every historical passing test. Existing PASS-on-rejected-SQL fallbacks outside the 22 observed assertion failures and 10 observed SQLite skips remain out of scope (example: TestSendingInspectorAllowsHistoricalParentChronology222)."
+}

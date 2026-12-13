@@ -8,21 +8,22 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A client can lose the HTTP response after the claim was committed. Repeating
 // the exact request with its original browser key must return the same durable
 // claim, never a second reservation. The JavaScript 6393 test covers key reuse.
 func TestPublicClaimRetry6395HTTPPersistedResponseLost(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "claim-retry.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "claim-retry.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

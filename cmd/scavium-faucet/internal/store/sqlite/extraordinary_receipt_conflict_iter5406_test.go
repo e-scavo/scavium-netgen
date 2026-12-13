@@ -12,7 +12,7 @@ import (
 // flags and the SQL conflict-resolution form used by a second process.
 func TestExtraordinary5406IndependentConnectionsAndUpsert(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "receipt.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

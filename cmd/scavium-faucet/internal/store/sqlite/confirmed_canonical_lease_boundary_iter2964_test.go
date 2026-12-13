@@ -11,7 +11,7 @@ import (
 // cannot commit after that boundary, even if another worker has not taken over.
 func TestCanonicalLease2964ExactExpiryAndStaleRelease(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(t.TempDir() + "/lease.sqlite")
+	s, err := openFreshDurableTestStore6569_6(t, t.TempDir()+"/lease.sqlite")
 	if err != nil {
 		t.Fatal(err)
 	}

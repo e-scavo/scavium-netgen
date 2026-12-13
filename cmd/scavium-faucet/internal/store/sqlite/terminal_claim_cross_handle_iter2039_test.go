@@ -13,7 +13,7 @@ import (
 // a different SQLite connection has committed corrupt immutable evidence.
 func TestObservedTerminalCrossHandleClaimAmountIter2039(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "claim-2039.db")
-	writer, err := Open(path)
+	writer, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

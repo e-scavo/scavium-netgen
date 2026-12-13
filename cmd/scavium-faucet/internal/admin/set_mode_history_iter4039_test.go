@@ -3,17 +3,17 @@ package admin
 import (
 	"context"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A restart must use commit order, not timestamps, and must ignore unrelated
 // admin audit traffic even when that traffic is newer than the mode transition.
 func TestAdmin4039RestoreLastCommittedModeAcrossInstances(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode-order.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode-order.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

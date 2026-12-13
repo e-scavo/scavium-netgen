@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
@@ -27,7 +28,7 @@ func TestLive550TypedNilCanonicalClientFailsClosed(t *testing.T) {
 // Iter551: both enabled and disabled startup must reject a typed-nil RPC
 // rather than panicking or reporting a clean reconciliation.
 func TestLive551StartupRejectsTypedNilClientBothModes(t *testing.T) {
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "startup-typednil.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "startup-typednil.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestLive551StartupRejectsTypedNilClientBothModes(t *testing.T) {
 // Iter552: a real, non-nil canonical wrapper remains accepted, preserving
 // the existing no-RPC empty-journal startup path.
 func TestLive552EmptyJournalStartupStillWorks(t *testing.T) {
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "startup-valid.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "startup-valid.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

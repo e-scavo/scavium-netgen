@@ -9,13 +9,19 @@ import (
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	_ "modernc.org/sqlite"
 )
 
 func TestMaintenance6217ApplyBoundedByPreviewHighWater(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "apply-highwater?literal.db")
+	if err := testfixture.Seed(t, path); err != nil {
+		t.Fatal(err)
+	}
 	dsn := "file:" + (&url.URL{Path: path}).EscapedPath()
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {

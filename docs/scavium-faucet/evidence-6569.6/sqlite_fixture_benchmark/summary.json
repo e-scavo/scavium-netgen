@@ -1,0 +1,256 @@
+{
+  "scope": "16 initial abuse/maintenance tests on identical host and Go toolchain; 3 repetitions per process; ABBA ordering; compilation excluded from execution timings",
+  "tests": [
+    "TestAbuse6159IPv6AndMappedIPSignalsHaveSameCounterIdentity",
+    "TestAbuse6161LegacyExactIPSpellingsRemainQueryable",
+    "TestAbuse6164LegacyIPBackfillBoundedAndResumable",
+    "TestAbuse6164LegacyIPBackfillRollsBackOnTriggerError",
+    "TestAbuse6164LegacyIPBackfillRejectsUnsafeBoundsAndCancellation",
+    "TestLegacy6216ApplyHonorsPreviewHighWaterAndResumes",
+    "TestAbuse6230BackfillRejectsTriggerSideEffects",
+    "TestLegacy6189PreviewAccountsWithoutChangingEvidence",
+    "TestLegacy6195PreviewMatchesExactlyWhatBackfillWillUpdate",
+    "TestLegacy6207BoundedPreviewStopsAtSnapshotAndHandlesEmpty",
+    "TestMaintenance6219RejectsTableRebuiltWithoutAutoincrement",
+    "TestMaintenance6314DirectPagingRejectsInvertedHighWater",
+    "TestMaintenance6221AutoincrementLexerIgnoresSpoofedCommentAndAcceptsQuotedID",
+    "TestMaintenance6312DirectPagingRejectsUnreachableRows",
+    "TestMaintenance6191WriterDSNRequiresExistingFile",
+    "TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance"
+  ],
+  "go_version": "go version go1.23.2 linux/amd64",
+  "GOMAXPROCS": "2",
+  "durability": "Original Open defaults and new fixture both WAL / FULL / busy_timeout=5000. Only fixture creation is different; tests and assertions are otherwise identical for this group. One unchanged DSN test serves as a path-semantic control.",
+  "builds": [
+    {
+      "label": "baseline",
+      "command": [
+        "/workspace/scratch/64270bdf634d/runtime6569_5/go/bin/go",
+        "test",
+        "-c",
+        "-o",
+        "/workspace/scratch/64270bdf634d/work/impl6569_6/sqlite_fixture_benchmark/sqlite_baseline.test",
+        "./cmd/scavium-faucet/internal/store/sqlite"
+      ],
+      "exit_code": 0,
+      "seconds": 4.933888
+    },
+    {
+      "label": "candidate",
+      "command": [
+        "/workspace/scratch/64270bdf634d/runtime6569_5/go/bin/go",
+        "test",
+        "-c",
+        "-o",
+        "/workspace/scratch/64270bdf634d/work/impl6569_6/sqlite_fixture_benchmark/sqlite_candidate.test",
+        "./cmd/scavium-faucet/internal/store/sqlite"
+      ],
+      "exit_code": 0,
+      "seconds": 25.701945
+    }
+  ],
+  "runs": [
+    {
+      "order": 1,
+      "label": "baseline",
+      "command": [
+        "/workspace/scratch/64270bdf634d/work/impl6569_6/sqlite_fixture_benchmark/sqlite_baseline.test",
+        "-test.run=^(TestAbuse6159IPv6AndMappedIPSignalsHaveSameCounterIdentity|TestAbuse6161LegacyExactIPSpellingsRemainQueryable|TestAbuse6164LegacyIPBackfillBoundedAndResumable|TestAbuse6164LegacyIPBackfillRollsBackOnTriggerError|TestAbuse6164LegacyIPBackfillRejectsUnsafeBoundsAndCancellation|TestLegacy6216ApplyHonorsPreviewHighWaterAndResumes|TestAbuse6230BackfillRejectsTriggerSideEffects|TestLegacy6189PreviewAccountsWithoutChangingEvidence|TestLegacy6195PreviewMatchesExactlyWhatBackfillWillUpdate|TestLegacy6207BoundedPreviewStopsAtSnapshotAndHandlesEmpty|TestMaintenance6219RejectsTableRebuiltWithoutAutoincrement|TestMaintenance6314DirectPagingRejectsInvertedHighWater|TestMaintenance6221AutoincrementLexerIgnoresSpoofedCommentAndAcceptsQuotedID|TestMaintenance6312DirectPagingRejectsUnreachableRows|TestMaintenance6191WriterDSNRequiresExistingFile|TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance)$",
+        "-test.count=3",
+        "-test.timeout=120s",
+        "-test.v"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 5.06525,
+      "top_level_passes": 48,
+      "subtest_passes": 18,
+      "failures": [],
+      "skips": [],
+      "log": "/workspace/scratch/64270bdf634d/work/impl6569_6/sqlite_fixture_benchmark/1_baseline.log",
+      "log_sha256": "f800b7b17f78cbb042c4226f35c45fd664ad0e04488867c9dcbad5550b4f797d"
+    },
+    {
+      "order": 2,
+      "label": "candidate",
+      "command": [
+        "/workspace/scratch/64270bdf634d/work/impl6569_6/sqlite_fixture_benchmark/sqlite_candidate.test",
+        "-test.run=^(TestAbuse6159IPv6AndMappedIPSignalsHaveSameCounterIdentity|TestAbuse6161LegacyExactIPSpellingsRemainQueryable|TestAbuse6164LegacyIPBackfillBoundedAndResumable|TestAbuse6164LegacyIPBackfillRollsBackOnTriggerError|TestAbuse6164LegacyIPBackfillRejectsUnsafeBoundsAndCancellation|TestLegacy6216ApplyHonorsPreviewHighWaterAndResumes|TestAbuse6230BackfillRejectsTriggerSideEffects|TestLegacy6189PreviewAccountsWithoutChangingEvidence|TestLegacy6195PreviewMatchesExactlyWhatBackfillWillUpdate|TestLegacy6207BoundedPreviewStopsAtSnapshotAndHandlesEmpty|TestMaintenance6219RejectsTableRebuiltWithoutAutoincrement|TestMaintenance6314DirectPagingRejectsInvertedHighWater|TestMaintenance6221AutoincrementLexerIgnoresSpoofedCommentAndAcceptsQuotedID|TestMaintenance6312DirectPagingRejectsUnreachableRows|TestMaintenance6191WriterDSNRequiresExistingFile|TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance)$",
+        "-test.count=3",
+        "-test.timeout=120s",
+        "-test.v"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 1.029947,
+      "top_level_passes": 48,
+      "subtest_passes": 18,
+      "failures": [],
+      "skips": [],
+      "log": "/workspace/scratch/64270bdf634d/work/impl6569_6/sqlite_fixture_benchmark/2_candidate.log",
+      "log_sha256": "f06d2a18cd27e206bfff170ac9a936ea7977e25f39877168f4568d7ccc7b52d6"
+    },
+    {
+      "order": 3,
+      "label": "candidate",
+      "command": [
+        "/workspace/scratch/64270bdf634d/work/impl6569_6/sqlite_fixture_benchmark/sqlite_candidate.test",
+        "-test.run=^(TestAbuse6159IPv6AndMappedIPSignalsHaveSameCounterIdentity|TestAbuse6161LegacyExactIPSpellingsRemainQueryable|TestAbuse6164LegacyIPBackfillBoundedAndResumable|TestAbuse6164LegacyIPBackfillRollsBackOnTriggerError|TestAbuse6164LegacyIPBackfillRejectsUnsafeBoundsAndCancellation|TestLegacy6216ApplyHonorsPreviewHighWaterAndResumes|TestAbuse6230BackfillRejectsTriggerSideEffects|TestLegacy6189PreviewAccountsWithoutChangingEvidence|TestLegacy6195PreviewMatchesExactlyWhatBackfillWillUpdate|TestLegacy6207BoundedPreviewStopsAtSnapshotAndHandlesEmpty|TestMaintenance6219RejectsTableRebuiltWithoutAutoincrement|TestMaintenance6314DirectPagingRejectsInvertedHighWater|TestMaintenance6221AutoincrementLexerIgnoresSpoofedCommentAndAcceptsQuotedID|TestMaintenance6312DirectPagingRejectsUnreachableRows|TestMaintenance6191WriterDSNRequiresExistingFile|TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance)$",
+        "-test.count=3",
+        "-test.timeout=120s",
+        "-test.v"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.866769,
+      "top_level_passes": 48,
+      "subtest_passes": 18,
+      "failures": [],
+      "skips": [],
+      "log": "/workspace/scratch/64270bdf634d/work/impl6569_6/sqlite_fixture_benchmark/3_candidate.log",
+      "log_sha256": "f11f06e071a401c6450427f835ead2789e358553881c26afdac3d219228ba13b"
+    },
+    {
+      "order": 4,
+      "label": "baseline",
+      "command": [
+        "/workspace/scratch/64270bdf634d/work/impl6569_6/sqlite_fixture_benchmark/sqlite_baseline.test",
+        "-test.run=^(TestAbuse6159IPv6AndMappedIPSignalsHaveSameCounterIdentity|TestAbuse6161LegacyExactIPSpellingsRemainQueryable|TestAbuse6164LegacyIPBackfillBoundedAndResumable|TestAbuse6164LegacyIPBackfillRollsBackOnTriggerError|TestAbuse6164LegacyIPBackfillRejectsUnsafeBoundsAndCancellation|TestLegacy6216ApplyHonorsPreviewHighWaterAndResumes|TestAbuse6230BackfillRejectsTriggerSideEffects|TestLegacy6189PreviewAccountsWithoutChangingEvidence|TestLegacy6195PreviewMatchesExactlyWhatBackfillWillUpdate|TestLegacy6207BoundedPreviewStopsAtSnapshotAndHandlesEmpty|TestMaintenance6219RejectsTableRebuiltWithoutAutoincrement|TestMaintenance6314DirectPagingRejectsInvertedHighWater|TestMaintenance6221AutoincrementLexerIgnoresSpoofedCommentAndAcceptsQuotedID|TestMaintenance6312DirectPagingRejectsUnreachableRows|TestMaintenance6191WriterDSNRequiresExistingFile|TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance)$",
+        "-test.count=3",
+        "-test.timeout=120s",
+        "-test.v"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 5.056639,
+      "top_level_passes": 48,
+      "subtest_passes": 18,
+      "failures": [],
+      "skips": [],
+      "log": "/workspace/scratch/64270bdf634d/work/impl6569_6/sqlite_fixture_benchmark/4_baseline.log",
+      "log_sha256": "486a2a665d916237a3bae4f18444ff9f77c7f699801c19be5e9140f519cb3376"
+    }
+  ],
+  "binary_sha256": {
+    "baseline": "93e9f7d0d2e2f4da19dee59f8afcf9e7f3268d6c555ed7251a05e52cbef69783",
+    "candidate": "bd0333cd93b813135836b6982c7cdf6bdd62eca2c35b98dc3e8d1d3709b1e268"
+  },
+  "comparison": {
+    "baseline_mean_seconds": 5.0609445,
+    "candidate_mean_seconds": 0.948358,
+    "baseline_over_candidate_ratio": 5.336533777328814,
+    "time_reduction_percent": 81.26124481309763,
+    "observations_per_version": 2,
+    "interpretation": "Controlled local evidence for this representative group only. Compilation excluded. Same assertions, test counts and WAL/FULL runtime durability; does not predict full-suite duration on another machine."
+  },
+  "source_equivalence": [
+    {
+      "test": "TestAbuse6159IPv6AndMappedIPSignalsHaveSameCounterIdentity",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_ip_canonical_iter6159_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "ffcb7dba44d526c5892d3ed9f2a727be354cdf76be43d69190627a2c3542b4ee",
+      "candidate_file_sha256": "4a66d3f259622bc13cbf81a6fa43a4f609c75c0284eaa9101e4829413a8b30ae"
+    },
+    {
+      "test": "TestAbuse6161LegacyExactIPSpellingsRemainQueryable",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_ip_legacy_iter6161_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "9e6b7db06262b6973656c53b4123f365fbdda097c3a70a8101bf9cd13764244a",
+      "candidate_file_sha256": "4d25cde03b081ac108cdf1ce6b007e07c4965d0a5734fc143d774030c2b692c0"
+    },
+    {
+      "test": "TestAbuse6164LegacyIPBackfillBoundedAndResumable",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_backfill_iter6164_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "bc317fc275ce49a21312085fd3fc120c5850bc307e6ceb45a40e6de348e2f22a",
+      "candidate_file_sha256": "0dc1ff54740e20e0f35fd8ccf6d40b036eb72b21da9573d957849c9855637d26"
+    },
+    {
+      "test": "TestAbuse6164LegacyIPBackfillRollsBackOnTriggerError",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_backfill_iter6164_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "bc317fc275ce49a21312085fd3fc120c5850bc307e6ceb45a40e6de348e2f22a",
+      "candidate_file_sha256": "0dc1ff54740e20e0f35fd8ccf6d40b036eb72b21da9573d957849c9855637d26"
+    },
+    {
+      "test": "TestAbuse6164LegacyIPBackfillRejectsUnsafeBoundsAndCancellation",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_backfill_iter6164_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "bc317fc275ce49a21312085fd3fc120c5850bc307e6ceb45a40e6de348e2f22a",
+      "candidate_file_sha256": "0dc1ff54740e20e0f35fd8ccf6d40b036eb72b21da9573d957849c9855637d26"
+    },
+    {
+      "test": "TestLegacy6216ApplyHonorsPreviewHighWaterAndResumes",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_backfill_iter6216_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "911d2bbcd86fd506a8574aba6ef36aa0501d141696408d4c9314b1a5b8282139",
+      "candidate_file_sha256": "9f7bb40fa34b036d5ee7f181c386e0fd265350b44381153a574161393f460868"
+    },
+    {
+      "test": "TestAbuse6230BackfillRejectsTriggerSideEffects",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_backfill_iter6230_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "2a0bc48e140a861235074f3d3bedba45f7dcc509eb1a62f64094d03de236913c",
+      "candidate_file_sha256": "dbeb22d1574d9abd5040bd78a2d3bcdf82d12df8354c993905c139bdacc71c6b"
+    },
+    {
+      "test": "TestLegacy6189PreviewAccountsWithoutChangingEvidence",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_preview_iter6189_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "ddc14dafe0166ea2bad42812b67f51de52cda2b463c00ac9b472535f728a9c5b",
+      "candidate_file_sha256": "4bbb351a3392cd79eec1661256308b49200a66ca7675b4966c45214f77c6e7ae"
+    },
+    {
+      "test": "TestLegacy6195PreviewMatchesExactlyWhatBackfillWillUpdate",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_preview_iter6195_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "5fbfbc69cb6de839da65cc1f37ca9aabaf22fc8bb6ee51429e459abf4431a3b0",
+      "candidate_file_sha256": "600532ac04d400f180c432f2d2a00567514b7fe6764f92056bd06a2345b8fd12"
+    },
+    {
+      "test": "TestLegacy6207BoundedPreviewStopsAtSnapshotAndHandlesEmpty",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_legacy_preview_iter6207_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "f0e54e7185b09812d6075cb0dc1483b6f34cb071f42c8700300fe6efe00f1eb8",
+      "candidate_file_sha256": "e037bdf61ad42defcc002f3b8ccc54946dc440422b2f28b44d8746a25e2a0ade"
+    },
+    {
+      "test": "TestMaintenance6219RejectsTableRebuiltWithoutAutoincrement",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_maintenance_autoincrement_iter6219_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "6b46281955ada6e1bd1266cdf04ecb1d817f0737a3cd3dcbd294cbe5d4c5a9c5",
+      "candidate_file_sha256": "7ad95da51175f126f8589be7acd76a2cc4b06e0594bd96b8ecfbffd3f01b3fb8"
+    },
+    {
+      "test": "TestMaintenance6314DirectPagingRejectsInvertedHighWater",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_maintenance_cursor_bounds_iter6314_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "22a8bce270b9933aad295b69eb86c9ada84a9faa8d6a944c53cc0fc908d7aa5e",
+      "candidate_file_sha256": "05b4d3dca7a1f6642a65791a75e110e3fa04216d3fa731225d61e711cd61efac"
+    },
+    {
+      "test": "TestMaintenance6221AutoincrementLexerIgnoresSpoofedCommentAndAcceptsQuotedID",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_maintenance_ddl_iter6221_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "d71bdf293c9892341896e8720f948deba175d2261e184bc377c92d7508546f1c",
+      "candidate_file_sha256": "84d94507fc08e8ffd8a0dd09f5b5ddc678276200d29a8d7edd1093796edf639a"
+    },
+    {
+      "test": "TestMaintenance6312DirectPagingRejectsUnreachableRows",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_maintenance_direct_page_iter6312_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "2a8a396eb7c65d80cee9588ba87a82cfa27154b2089d7967813f4f00425f0da3",
+      "candidate_file_sha256": "4a85fe45f9bedcf1d0c2182d6cc7b7c5ef9ff85e991beea65f17bbcd9f854705"
+    },
+    {
+      "test": "TestMaintenance6191WriterDSNRequiresExistingFile",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_maintenance_existing_iter6191_test.go",
+      "unchanged_control": true,
+      "baseline_file_sha256": "6dba69f5e500334ec042895d5f146cdb5989210122a7731652bbb4867e3d36c3",
+      "candidate_file_sha256": "6dba69f5e500334ec042895d5f146cdb5989210122a7731652bbb4867e3d36c3"
+    },
+    {
+      "test": "TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance",
+      "file": "cmd/scavium-faucet/internal/store/sqlite/abuse_maintenance_future_marker_iter6276_test.go",
+      "only_initial_fixture_call_diff": true,
+      "baseline_file_sha256": "08df05bedce56c0eea55f9f60440bb9fa7ef2e3f3c31ac53701c2c8e20b3889f",
+      "candidate_file_sha256": "3c7219ff6ae308fe13a30e402bc0c22b2fc2f7eef00b1c4ea7a27918fc8f94df"
+    }
+  ]
+}

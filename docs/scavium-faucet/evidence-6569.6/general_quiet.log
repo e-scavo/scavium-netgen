@@ -1,0 +1,49 @@
+?   	scavium-netgen/cmd/faucet-send	[no test files]
+?   	scavium-netgen/cmd/scavium-faucet	[no test files]
+ok  	scavium-netgen/cmd/scavium-faucet/approve	0.021s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.004s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	1.358s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	3.136s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/canonicalrpc	0.007s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/captcha	0.009s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.245s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/config	0.007s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/domain	0.002s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	2.490s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	0.010s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/funding	0.019s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	3.813s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.007s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/observability	0.003s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/ready	0.002s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/revocationauthority	0.005s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	226.946s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/testfixture	0.162s
+?   	scavium-netgen/cmd/scavium-faucet/internal/version	[no test files]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/walletproof	0.005s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/worker	0.035s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/abuse-ip-normalize	0.604s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/accounting-reconcile	0.137s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/approver-rollover	0.009s
+?   	scavium-netgen/cmd/scavium-faucet/maintenance/check-various	[no test files]
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/recovery-inspect	1.111s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/rpc-rehearsal	0.059s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/sending-quarantine	0.462s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal	0.650s
+ok  	scavium-netgen/cmd/scavium-faucet/maintenance/staging-acceptance	0.172s
+?   	scavium-netgen/cmd/scavium-faucet/migrations	[no test files]
+ok  	scavium-netgen/cmd/scavium-faucet/receipt	0.139s
+ok  	scavium-netgen/cmd/scavium-faucet/recover	0.913s
+?   	scavium-netgen/cmd/scavium-faucet-v0	[no test files]
+?   	scavium-netgen/cmd/scavium-net-inspect	[no test files]
+?   	scavium-netgen/cmd/scavium-netgen	[no test files]
+?   	scavium-netgen/cmd/scavium-stress-test	[no test files]
+?   	scavium-netgen/cmd/tx-receipt	[no test files]
+?   	scavium-netgen/cmd/tx-send	[no test files]
+?   	scavium-netgen/cmd/wallet-balance	[no test files]
+?   	scavium-netgen/cmd/wallet-new	[no test files]
+?   	scavium-netgen/internal/cli	[no test files]
+?   	scavium-netgen/internal/ethutil	[no test files]
+?   	scavium-netgen/internal/output	[no test files]
+ok  	scavium-netgen/scripts/impl26/canonicalguard	0.005s
+ok  	scavium-netgen/scripts/impl26/qbftproof	0.018s

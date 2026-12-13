@@ -30,7 +30,8 @@ GO := go
 GOFMT := gofmt
 TARGET_OS ?= linux
 TARGET_ARCH ?= amd64
-TEST_TIMEOUT ?= 300s
+TEST_TIMEOUT ?= 1800s
+TEST_PACKAGE_PARALLELISM ?= 1
 GO_TEST_TIMEOUT ?= 180s
 
 .PHONY: all build clean fmt tidy test check-canonicality release release-linux-amd64 help
@@ -43,7 +44,7 @@ help:
 	@echo "  make clean              Remove ./bin and ./dist"
 	@echo "  make fmt                Run gofmt on all Go files"
 	@echo "  make tidy               Run go mod tidy"
-	@echo "  make test               Run go test ./... with TEST_TIMEOUT (default 300s)"
+	@echo "  make test               Run the complete uncached suite (TEST_TIMEOUT=1800s per package, TEST_PACKAGE_PARALLELISM=1)"
 	@echo "  make check-canonicality Check published block identity architecture (GO_TEST_TIMEOUT=180s)"
 	@echo "  make release            Build release binaries into ./dist/<os>-<arch>"
 	@echo "  make release-linux-amd64"
@@ -81,7 +82,7 @@ check-canonicality:
 
 test: check-canonicality
 	@echo "==> Running tests"
-	$(GO) test ./... -timeout $(TEST_TIMEOUT)
+	$(GO) test ./... -count=1 -p=$(TEST_PACKAGE_PARALLELISM) -timeout=$(TEST_TIMEOUT)
 
 clean:
 	@echo "==> Cleaning build artifacts"

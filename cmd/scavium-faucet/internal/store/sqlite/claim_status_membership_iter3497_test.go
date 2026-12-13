@@ -11,7 +11,7 @@ import (
 
 func TestClaim3497PositiveBudgetMustCountInsertedStatus(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "membership.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "membership.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,11 +7,11 @@ import (
 	"math"
 	"path/filepath"
 	"reflect"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter2371-2374: exercise the durable admin audit reader with real SQLite
@@ -20,7 +20,7 @@ import (
 // different: SQLite defaults to 100 while the in-memory ring returns empty.
 func TestAdmin2371PersistedAuditChronologicalPages(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "audit-parity.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "audit-parity.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestAdmin2371PersistedAuditChronologicalPages(t *testing.T) {
 // AuditLog.Recent retains its historical non-positive behavior.
 func TestAdmin2372AuditNonPositiveLimitContracts(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "audit-default.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "audit-default.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestAdmin2372AuditNonPositiveLimitContracts(t *testing.T) {
 
 // Iter2373: a canceled context cannot be used to retrieve durable evidence.
 func TestAdmin2373PersistedAuditCancellation(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "audit-cancel.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "audit-cancel.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestAdmin2373PersistedAuditCancellation(t *testing.T) {
 // Iter2374: repeated paginated audit reads do not mutate persisted evidence.
 func TestAdmin2374AuditReadOnlyRepeated(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "audit-repeat.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "audit-repeat.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestAdmin2374AuditReadOnlyRepeated(t *testing.T) {
 // including when the durable reader has more history than its in-memory ring.
 func TestAdmin2376AuditDefaultPageBoundary(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "audit-page.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "audit-page.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,7 +17,7 @@ func TestAbuse6230BackfillRejectsTriggerSideEffects(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "side-effect.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "side-effect.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

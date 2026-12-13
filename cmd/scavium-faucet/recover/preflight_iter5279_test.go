@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 )
 
 func TestRecovery5279RejectsUnrelatedSQLiteBeforeRPC(t *testing.T) {
@@ -48,7 +48,7 @@ func TestRecovery5280RejectsParentSymlinkAndNonSQLite(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(real, "faucet.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

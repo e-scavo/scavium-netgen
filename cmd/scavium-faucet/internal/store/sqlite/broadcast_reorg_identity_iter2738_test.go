@@ -35,7 +35,7 @@ var _ BroadcastRecoveryChainReader = (*movingCanonical2739)(nil)
 // The orphan barrier must remain until the evidence is stable across reads.
 func TestBroadcast2738ChangedCanonicalInclusionRetainsBarrier(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "receipt-moved.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "receipt-moved.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,7 @@ import (
 // budget-transaction snapshot merely because the request exists.
 func TestApproval3323DirectWriterDoesNotForgeProvenance(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "alternative.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "alternative.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestApproval3323DirectWriterDoesNotForgeProvenance(t *testing.T) {
 
 func TestApproval3324CorruptStatusEvidenceFailsClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "corrupt.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "corrupt.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestApproval3324CorruptStatusEvidenceFailsClosed(t *testing.T) {
 func TestApproval3326NilStatusesRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "empty-statuses.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestApproval3326NilStatusesRoundTrip(t *testing.T) {
 // whitespace must not be mistaken for missing provenance.
 func TestApproval3329WhitespaceEmptyArrayAccepted(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "whitespace.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "whitespace.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,18 +3,18 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter3395: even an empty journal must never turn an invalid network or
 // finality configuration into permission for the next payout reservation.
 // This exercises the actual production polling wrapper and durable SQLite.
 func TestWorker3395RejectsInvalidConfigurationBeforeCallback(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "recovery.db"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "recovery.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestWorker3395RejectsInvalidConfigurationBeforeCallback(t *testing.T) {
 }
 
 func TestWorker3396ValidConfigurationPreservesEmptyJournalRecovery(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "recovery.db"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "recovery.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

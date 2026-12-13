@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 )
 
 func TestMaintenance6209ResumePreviewPreservesPreviousHighWater(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "resumed.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

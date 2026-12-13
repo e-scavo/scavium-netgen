@@ -6,12 +6,13 @@ import (
 	"fmt"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	_ "modernc.org/sqlite"
 )
 
 type wrongChainStartup2771 struct{ emptyCanonicalRPC474 }
@@ -20,7 +21,7 @@ func (wrongChainStartup2771) ChainID(context.Context) (*big.Int, error) { return
 
 func TestStartup2771WrongNetworkDoesNotReleaseBarrier(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "recovery.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +50,7 @@ func TestStartup2771WrongNetworkDoesNotReleaseBarrier(t *testing.T) {
 
 func TestStartup2772InventoryRejectsOrphanBarrierWithoutJournal(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "recovery.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

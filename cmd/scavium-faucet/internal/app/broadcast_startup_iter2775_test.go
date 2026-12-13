@@ -4,19 +4,20 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	_ "modernc.org/sqlite"
 )
 
 // Iter2775: a malformed orphan barrier must be rejected before consulting
 // an external RPC node, including when the worker is enabled at startup.
 func TestStartup2775CorruptBarrierFailsBeforeRPC(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "startup.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

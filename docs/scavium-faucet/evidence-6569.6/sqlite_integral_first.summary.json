@@ -1,0 +1,250 @@
+{
+  "command": [
+    "/workspace/scratch/64270bdf634d/runtime6569_5/go/bin/go",
+    "test",
+    "./cmd/scavium-faucet/internal/store/sqlite",
+    "-json",
+    "-count=1",
+    "-p=1",
+    "-timeout=600s"
+  ],
+  "exit_code": 1,
+  "wall_seconds": 222.42619386900014,
+  "top_level_passes": 2567,
+  "subtest_passes": 2668,
+  "failures": [
+    {
+      "Time": "2026-12-13T21:11:20.10645411Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestApproval3352CampaignWindowPersistsAcrossRestart",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:28.958382004Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1178VerifiedActivationClaimAndRevocation",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:29.029572103Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1196AuthorizedClaimCrashDuringSQLiteWriteThenRecover",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:29.053390279Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1197PendingThenCrashDuringSQLiteWriteThenRecover",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:29.077706438Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1207StaleKilledWriterCannotResolveAfterSuccessorRelease",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:29.103007861Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1208PendingThenStaleWriterCannotResolveAfterRelease",
+      "Elapsed": 0.03
+    },
+    {
+      "Time": "2026-12-13T21:11:29.128494365Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1205StaleKilledWriterCannotResolveAuthorizedClaim",
+      "Elapsed": 0.03
+    },
+    {
+      "Time": "2026-12-13T21:11:29.149682183Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1206PendingThenStaleKilledWriterCannotResolve",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:29.175981706Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1202AuthorizedClaimSIGKILLDuringSQLiteWriteThenRecover",
+      "Elapsed": 0.03
+    },
+    {
+      "Time": "2026-12-13T21:11:29.200567039Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1203PendingThenSIGKILLDuringSQLiteWriteThenRecover",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:29.581122731Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1193AuthorizedJournalKilledLeaseOwnerThenSuccessor",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:29.601832474Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1194PendingThenKilledLeaseOwnerThenConfirmed",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:30.029276326Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1183AuthorizedClaimSignedJournalReconciliation",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:30.050816062Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1184AuthorizedClaimRequiresConfirmationDepth",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:30.078780968Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1186AuthorizedClaimRecoveredBySeparateProcess",
+      "Elapsed": 0.03
+    },
+    {
+      "Time": "2026-12-13T21:11:30.101283787Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1187PendingProcessThenConfirmedProcess",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:30.125217764Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1189KilledRecoveryWorkerThenSuccessor",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:30.173168866Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCampaign1190PendingThenKilledThenConfirmed",
+      "Elapsed": 0.05
+    },
+    {
+      "Time": "2026-12-13T21:11:35.443968222Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCanonicalRPC2977HTTPReceiptAndHeader",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:11:35.45959137Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestCanonicalRPC2978HTTPReorgAndRecoveryCycle",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:12:01.602563274Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestPolicy5935LegacyReceiptReopenAndAuditRepair",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:14:39.679621484Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Elapsed": 216.788
+    }
+  ],
+  "skips": [
+    {
+      "Time": "2026-12-13T21:12:20.050402303Z",
+      "Action": "skip",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestBatchProof1393RejectsFutureAndLatePreparation/signed_transaction_attempts/prepared_at/2999-01-01T00:00:00Z",
+      "Elapsed": 0
+    },
+    {
+      "Time": "2026-12-13T21:12:20.050483777Z",
+      "Action": "skip",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestBatchProof1393RejectsFutureAndLatePreparation/signed_transaction_attempts/prepared_at/invalid",
+      "Elapsed": 0
+    },
+    {
+      "Time": "2026-12-13T21:13:28.704907738Z",
+      "Action": "skip",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestProofReader1388RejectsSignedJournalCorruption/payload",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:13:28.719071784Z",
+      "Action": "skip",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestProofReader1388RejectsSignedJournalCorruption/nonce",
+      "Elapsed": 0.01
+    },
+    {
+      "Time": "2026-12-13T21:13:28.733811328Z",
+      "Action": "skip",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestProofReader1388RejectsSignedJournalCorruption/chain",
+      "Elapsed": 0.01
+    },
+    {
+      "Time": "2026-12-13T21:13:28.75162494Z",
+      "Action": "skip",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestProofReader1388RejectsSignedJournalCorruption/sender",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:13:28.765541616Z",
+      "Action": "skip",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestProofReader1388RejectsSignedJournalCorruption/prepared_invalid",
+      "Elapsed": 0.01
+    },
+    {
+      "Time": "2026-12-13T21:13:28.778559092Z",
+      "Action": "skip",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestProofReader1388RejectsSignedJournalCorruption/prepared_future",
+      "Elapsed": 0.01
+    },
+    {
+      "Time": "2026-12-13T21:13:28.797161647Z",
+      "Action": "skip",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestProofReader1388RejectsSignedJournalCorruption/payload_type",
+      "Elapsed": 0.02
+    },
+    {
+      "Time": "2026-12-13T21:14:16.936736239Z",
+      "Action": "skip",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Test": "TestSendingRecoveryEvidenceRejectsNoncanonicalJournalClaimID134",
+      "Elapsed": 0.01
+    }
+  ],
+  "package_events": [
+    {
+      "Time": "2026-12-13T21:14:39.679621484Z",
+      "Action": "fail",
+      "Package": "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite",
+      "Elapsed": 216.788
+    }
+  ]
+}

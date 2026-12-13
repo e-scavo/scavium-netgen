@@ -57,7 +57,7 @@ func TestCampaign4874DirectDisableMonotonicAndInvalidVersion(t *testing.T) {
 func TestCampaign4875DirectDisableVersionSurvivesReopen(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "campaign-4875.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

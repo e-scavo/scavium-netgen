@@ -11,7 +11,7 @@ import (
 // confirm a restored record remains readable (no sticky in-memory failure).
 func TestClaim3549PersistedChronology(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "chronology.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "chronology.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -19,7 +19,7 @@ func TestWorker3847RejectedAckCommitPreservesSendingAcrossRestart(t *testing.T) 
 		t.Run(failure, func(t *testing.T) {
 			ctx := context.Background()
 			path := filepath.Join(t.TempDir(), "rejected-ack.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}

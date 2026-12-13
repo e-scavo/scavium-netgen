@@ -4,16 +4,17 @@ import (
 	"context"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum"
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A deterministic RPC barrier tests policy replacement during the verification
@@ -39,7 +40,7 @@ func TestAdmin4375AuthorityPolicyReplacementWaitsForKeyedActivation(t *testing.T
 	for _, kind := range []string{"token", "campaign"} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
-			db, err := sqlite.Open(filepath.Join(t.TempDir(), "policy.db"))
+			db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "policy.db"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -116,7 +117,7 @@ func TestAdmin4375AuthorityPolicyReplacementWaitsForKeyedActivation(t *testing.T
 // activation receipt. The same key remains usable after RPC recovery.
 func TestAdmin4376CancelledRPCDoesNotConsumeActivationKey(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "cancel.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "cancel.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

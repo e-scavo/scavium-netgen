@@ -4,17 +4,17 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter2383-2386: exercise the real audited SQLite transition, not a mock.
 func TestIter2383CancelEligibilityAndScheduleParity(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "admin-transitions.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "admin-transitions.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestIter2383CancelEligibilityAndScheduleParity(t *testing.T) {
 // persisted cancellation. The durable audit must contain one row per success.
 func TestIter2386PersistedRetryAndCancellationAudit(t *testing.T) {
 	ctx := context.Background()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "retry-audit.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "retry-audit.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

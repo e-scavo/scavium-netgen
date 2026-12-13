@@ -12,7 +12,7 @@ import (
 func TestBroadcast2710CloseCannotAbandonLiveRPC(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "close-rpc.db")
-	owner, err := Open(path)
+	owner, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

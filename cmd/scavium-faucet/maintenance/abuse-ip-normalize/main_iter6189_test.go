@@ -9,14 +9,15 @@ import (
 	"testing"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	_ "modernc.org/sqlite"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestMaintenance6189PreviewReadOnlyAndMutuallyExclusive(t *testing.T) {
 	ctx := context.Background()
 	plain := filepath.Join(t.TempDir(), "preview.db")
-	s, err := sqlite.Open(plain)
+	s, err := testfixture.Open(t, plain)
 	if err != nil {
 		t.Fatal(err)
 	}

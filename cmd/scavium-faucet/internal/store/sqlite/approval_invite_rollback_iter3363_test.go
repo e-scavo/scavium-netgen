@@ -14,7 +14,7 @@ import (
 // the redemption, request and immutable policy evidence as one transaction.
 func TestApproval3363InviteSnapshotFailureRollsBackRedemption(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "invite-rollback.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "invite-rollback.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

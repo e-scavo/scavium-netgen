@@ -11,7 +11,7 @@ import (
 // A timezone-offset representation of the same instant is not corrupt.
 func TestAck6294ValidClaimTimestampOffset(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "claim-offset.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "claim-offset.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestAck6294ValidClaimTimestampOffset(t *testing.T) {
 func TestMaintenance6294AcceptsValidTimestampOffset(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "marker-offset.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

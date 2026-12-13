@@ -10,7 +10,7 @@ import (
 func TestLegacy6195PreviewMatchesExactlyWhatBackfillWillUpdate(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "matching-evidence.db")
-	writer, err := Open(path)
+	writer, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

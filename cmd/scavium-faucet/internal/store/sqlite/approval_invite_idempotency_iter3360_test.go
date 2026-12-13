@@ -15,7 +15,7 @@ import (
 func TestApproval3360InviteIdempotentReplayAcrossRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "invite-replay.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestApproval3360InviteIdempotentReplayAcrossRestart(t *testing.T) {
 // silently return another claimant's approved request.
 func TestApproval3361InviteConflictingIdempotencyKeyDoesNotMutate(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "invite-conflict.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "invite-conflict.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestApproval3361InviteConflictingIdempotencyKeyDoesNotMutate(t *testing.T) 
 func TestApproval3362InviteConcurrentIndependentHandles(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "invite-concurrent.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

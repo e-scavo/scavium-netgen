@@ -7,12 +7,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func TestIter5586WalletHTTPBudgetEligibilityBothRoutes(t *testing.T) {
@@ -22,7 +22,7 @@ func TestIter5586WalletHTTPBudgetEligibilityBothRoutes(t *testing.T) {
 	cfg.DailyBudgetWei = big.NewInt(41)
 	cfg.DefaultTokenID = "native"
 	cfg.Tokens = []config.TokenConfig{{ID: "native", Symbol: "SCAV", Type: domain.TokenTypeNative, Decimals: 18, AmountWei: big.NewInt(42), DailyBudgetWei: big.NewInt(41)}}
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "wallet-budget.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "wallet-budget.db"))
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestIter5587WalletHTTPOperationalModeAndResume(t *testing.T) {
 	cfg.DailyBudgetWei = big.NewInt(100)
 	cfg.DefaultTokenID = "native"
 	cfg.Tokens = []config.TokenConfig{{ID: "native", Symbol: "SCAV", Type: domain.TokenTypeNative, Decimals: 18, AmountWei: big.NewInt(42), DailyBudgetWei: big.NewInt(100)}}
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "wallet-mode.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "wallet-mode.db"))
 	if err != nil {
 		t.Fatalf("sqlite: %v", err)
 	}

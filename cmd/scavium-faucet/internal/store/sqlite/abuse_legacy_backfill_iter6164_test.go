@@ -13,7 +13,7 @@ import (
 
 func TestAbuse6164LegacyIPBackfillBoundedAndResumable(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "abuse-history.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "abuse-history.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestAbuse6164LegacyIPBackfillBoundedAndResumable(t *testing.T) {
 
 func TestAbuse6164LegacyIPBackfillRollsBackOnTriggerError(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "rollback.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "rollback.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestAbuse6164LegacyIPBackfillRollsBackOnTriggerError(t *testing.T) {
 }
 
 func TestAbuse6164LegacyIPBackfillRejectsUnsafeBoundsAndCancellation(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "bounds.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "bounds.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

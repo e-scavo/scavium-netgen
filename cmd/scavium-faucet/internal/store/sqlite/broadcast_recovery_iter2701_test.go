@@ -10,7 +10,7 @@ import (
 // The durable marker remains in place in both cases.
 func TestBroadcast2701VerifiedSignedRecoveryEvidence(t *testing.T) {
 	ctx := context.Background()
-	store, err := Open(filepath.Join(t.TempDir(), "verified.db"))
+	store, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "verified.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestBroadcast2701VerifiedSignedRecoveryEvidence(t *testing.T) {
 
 func TestBroadcast2702RecoveryRejectsJournalNonceDrift(t *testing.T) {
 	ctx := context.Background()
-	store, err := Open(filepath.Join(t.TempDir(), "nonce.db"))
+	store, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "nonce.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

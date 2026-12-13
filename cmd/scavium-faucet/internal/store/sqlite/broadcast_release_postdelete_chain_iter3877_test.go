@@ -40,7 +40,7 @@ func TestBroadcast3877PostDeleteChainSwitchRollsBack(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "chain.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "chain.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

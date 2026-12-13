@@ -147,7 +147,7 @@ func TestPolicy5934NewReceiptsBindAuditDetailAndTimestamp(t *testing.T) {
 func TestPolicy5935LegacyReceiptReopenAndAuditRepair(t *testing.T) {
 	ctx := context.Background()
 	db := filepath.Join(t.TempDir(), "legacy-policy.db")
-	s, err := Open(db)
+	s, err := openFreshDurableTestStore6569_6(t, db)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,12 +166,21 @@ func TestPolicy5935LegacyReceiptReopenAndAuditRepair(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var receiptGuard string
+	if err := s.db.QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE type='trigger' AND name='admin_policy_receipt_no_update'`).Scan(&receiptGuard); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.db.ExecContext(ctx, `DROP TRIGGER admin_policy_receipt_no_update`); err != nil {
 		t.Fatal(err)
 	}
 	// Emulate pre-5934 receipts (bare payload digest and separate receipt clock),
 	// without modifying the original immutable audit event.
 	if _, err := s.db.ExecContext(ctx, `UPDATE admin_runtime_policy_request_results SET payload_digest=substr(payload_digest,1,64),created_at=? WHERE request_key='legacy5935'`, formatTime(at.Add(50*time.Millisecond))); err != nil {
+		t.Fatal(err)
+	}
+	// Keep the security schema intact across Open. Only the historical row
+	// representation is under test; the current guard must protect it too.
+	if _, err := s.db.ExecContext(ctx, receiptGuard); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Close(); err != nil {

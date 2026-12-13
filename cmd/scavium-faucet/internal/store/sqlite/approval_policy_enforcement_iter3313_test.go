@@ -13,7 +13,7 @@ import (
 func TestApproval3313CapturesEnforcementBranchesAndLegacyUnknown(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "approval.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestApproval3313CapturesEnforcementBranchesAndLegacyUnknown(t *testing.T) {
 
 func TestApproval3314EnforcementSnapshotFailureRollsBack(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "failure.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "failure.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

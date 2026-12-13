@@ -11,7 +11,7 @@ import (
 
 func TestClaim3486LegacyWindowMustIncludeApprovalInstant(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "legacy-window-3486.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "legacy-window-3486.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

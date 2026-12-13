@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ import (
 // Iter2387: cancellation after the fallback dashboard validation must be
 // rejected, including when triggered by the persisted reader's clock.
 func TestIter2387PersistedDashboardClockCancellation(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "dashboard.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "dashboard.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +32,7 @@ func TestIter2387PersistedDashboardClockCancellation(t *testing.T) {
 // Iter2388: cancellation between queue's initial check and SQL reads cannot
 // turn into a successful response (even with an empty persisted queue).
 func TestIter2388PersistedQueueClockCancellation(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "queue.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "queue.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,7 @@ func TestIter2388PersistedQueueClockCancellation(t *testing.T) {
 // database close/reopen and preserve queue/dashboard/audit consistency.
 func TestIter2389PersistedAdminTransitionsSurviveReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "reopen.db")
-	db, err := storesqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

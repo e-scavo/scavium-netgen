@@ -112,7 +112,7 @@ func TestWorker3272RecoveryChild(t *testing.T) {
 func TestWorker3272AmbiguousHTTPRecoveryAcrossProcesses(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "multiprocess-rpc.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

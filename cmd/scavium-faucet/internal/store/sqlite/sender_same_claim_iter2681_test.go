@@ -18,7 +18,7 @@ import (
 func TestSender2681SameClaimConcurrentBroadcast(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "same-claim.db")
-	admin, err := Open(path)
+	admin, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

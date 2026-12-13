@@ -4,21 +4,22 @@ import (
 	"context"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // A cancelled campaign RPC must leave its idempotency key reusable and must
 // not create an activation receipt or an audit of a successful activation.
 func TestAdmin4378CancelledCampaignRPCDoesNotConsumeKey(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "campaign-cancel.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "campaign-cancel.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

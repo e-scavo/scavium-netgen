@@ -11,7 +11,7 @@ import (
 // durable ACK when its transaction lifecycle has been corrupted independently.
 func TestAck3197RejectsContradictoryTransactionLifecycle(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ack3197.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ack3197.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

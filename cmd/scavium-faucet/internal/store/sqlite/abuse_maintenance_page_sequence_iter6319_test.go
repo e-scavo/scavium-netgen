@@ -17,7 +17,7 @@ func TestMaintenance6319DirectPagesRejectSequenceDrift(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := Open(filepath.Join(t.TempDir(), "maintenance.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "maintenance.db"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -48,7 +48,7 @@ func TestMaintenance6319DirectPagesRejectSequenceDrift(t *testing.T) {
 
 func TestMaintenance6319HighWaterRejectsUnreachableRows(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "highwater.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "highwater.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestMaintenance6319HighWaterRejectsUnreachableRows(t *testing.T) {
 
 func TestMaintenance6319DirectPagesAcceptRetainedSequenceAfterDelete(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "retained.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "retained.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

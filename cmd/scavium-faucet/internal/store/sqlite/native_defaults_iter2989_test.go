@@ -10,7 +10,7 @@ import (
 // legacy native token defaults, before changing any economic-identity guard.
 func TestNative2989LegacyDefaultsReservationShape(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(t.TempDir() + "/native.db")
+	s, err := openFreshDurableTestStore6569_6(t, t.TempDir()+"/native.db")
 	if err != nil {
 		t.Fatal(err)
 	}

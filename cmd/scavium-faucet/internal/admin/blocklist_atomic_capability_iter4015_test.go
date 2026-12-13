@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Deliberately exposes legacy durable interfaces without transactional audit methods.
@@ -18,7 +18,7 @@ type legacyBlocklistIter4015 struct {
 }
 
 func TestAdmin4015BlocklistRequiresAtomicAuditCapability(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "blocklist.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "blocklist.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

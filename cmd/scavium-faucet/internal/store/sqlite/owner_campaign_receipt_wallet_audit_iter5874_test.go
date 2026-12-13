@@ -19,7 +19,7 @@ func TestIter5874WalletAuditedReceiptRepairPreservesSignedProof(t *testing.T) {
 	for _, op := range []string{"create", "update", "disable"} {
 		t.Run(op, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "wallet5874.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -134,7 +134,7 @@ func TestIter5875NoopReceiptRequiresOriginalStateAudit(t *testing.T) {
 	ctx := context.Background()
 	for _, prior := range []string{"create", "update"} {
 		t.Run(prior, func(t *testing.T) {
-			s, err := Open(filepath.Join(t.TempDir(), "noop5875.db"))
+			s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "noop5875.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

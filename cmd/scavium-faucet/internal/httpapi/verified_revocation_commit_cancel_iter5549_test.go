@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
@@ -37,7 +38,7 @@ func (s revocationCommitCancel5549) RevokeVerifiedTokenWithApproval5343(ctx cont
 // attempt rollback or allow a replay of the consumed nonce either.
 func TestVerifiedRevocation5549CancellationAfterDurableCommit(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "revocation5549.db")
-	store, err := sqlite.Open(dbPath)
+	store, err := testfixture.Open(t, dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}

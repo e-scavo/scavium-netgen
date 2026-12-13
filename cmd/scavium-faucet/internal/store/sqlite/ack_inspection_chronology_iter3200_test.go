@@ -10,7 +10,7 @@ import (
 
 func TestAck3200RejectsResolutionBeforePreparationInSnapshot(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ack3200.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ack3200.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,7 +11,7 @@ import (
 
 func TestApproval3351RejectsCorruptCampaignEligibilityWindow(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "campaign-window.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "campaign-window.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,12 +72,12 @@ func TestApproval3351RejectsCorruptCampaignEligibilityWindow(t *testing.T) {
 	}
 }
 
-// Iter3352: valid, independently captured campaign bounds survive a physical
-// SQLite restart. They are read from the immutable snapshot, not campaigns.
+// Iter3352/3490: fabricated campaign bounds remain invalid after a physical
+// SQLite restart. The reader rejects the immutable snapshot on both handles.
 func TestApproval3352CampaignWindowPersistsAcrossRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "campaign-restart.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,17 +91,18 @@ func TestApproval3352CampaignWindowPersistsAcrossRestart(t *testing.T) {
 	if err != nil || reason != "" {
 		t.Fatalf("create: %v %q", err, reason)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='claim_approval_policy_snapshots_3300' AND sql LIKE '%UPDATE%'`)
+	rows, err := s.db.QueryContext(ctx, `SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='claim_approval_policy_snapshots_3300' AND sql LIKE '%UPDATE%'`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var names []string
+	var names, definitions []string
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
+		var name, definition string
+		if err := rows.Scan(&name, &definition); err != nil {
 			t.Fatal(err)
 		}
 		names = append(names, name)
+		definitions = append(definitions, definition)
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
@@ -121,6 +122,13 @@ func TestApproval3352CampaignWindowPersistsAcrossRestart(t *testing.T) {
 	// windows. The historical reader must reject this corrupted evidence.
 	if err == nil {
 		t.Fatalf("fabricated campaign window accepted: %+v", before)
+	}
+	// Restore the original security DDL after injecting row corruption. Open
+	// correctly refuses missing guards; this test targets persisted evidence.
+	for _, definition := range definitions {
+		if _, err := s.db.ExecContext(ctx, definition); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := s.Close(); err != nil {
 		t.Fatal(err)

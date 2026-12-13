@@ -13,7 +13,7 @@ func TestMaintenance6307RejectsNonPositiveHistoricalIDs(t *testing.T) {
 		t.Run(map[bool]string{true: "zero", false: "negative"}[id == 0], func(t *testing.T) {
 			ctx := context.Background()
 			path := filepath.Join(t.TempDir(), "nonpositive-id.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -38,7 +38,7 @@ func TestMaintenance6307RejectsNonPositiveHistoricalIDs(t *testing.T) {
 func TestMaintenance6307AllowsLegitimatePositiveIdentityAndDeletedHighWater(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "positive-only.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

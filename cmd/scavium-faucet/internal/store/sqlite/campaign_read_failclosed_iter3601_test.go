@@ -12,7 +12,7 @@ import (
 
 func TestCampaign3601EmptyFilterValidatesStoredEvidence(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "usage.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "usage.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestCampaign3601EmptyFilterValidatesStoredEvidence(t *testing.T) {
 
 func TestCampaign3602InvalidPersistedOwnerFailsClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "owner.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "owner.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

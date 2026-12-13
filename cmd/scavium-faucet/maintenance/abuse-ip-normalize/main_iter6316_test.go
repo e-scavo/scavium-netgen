@@ -7,8 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	_ "modernc.org/sqlite"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A nonpositive ID is invisible to the CLI's cursor range starting at zero.
@@ -17,7 +18,7 @@ import (
 func TestMaintenance6316CLIRejectsUnreachableIDsWithoutMutation(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "negative-cli.db")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -55,7 +56,7 @@ func TestAdmin4063CASProcessHelper(t *testing.T) {
 
 func TestAdmin4063CASIndependentProcessesSingleWinner(t *testing.T) {
 	path, dir := filepath.Join(t.TempDir(), "cas.db"), t.TempDir()
-	db, err := storesqlite.Open(path)
+	db, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

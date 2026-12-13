@@ -7,10 +7,10 @@ import (
 	"math/big"
 	"path/filepath"
 	"reflect"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter2353-2355: compare observable catalog IDs and page boundaries between
@@ -19,7 +19,7 @@ import (
 func TestCatalog2353BackendParityPagesAndCancellation(t *testing.T) {
 	ctx := context.Background()
 	mem := NewInMemoryAdminService()
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "catalog-parity.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "catalog-parity.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

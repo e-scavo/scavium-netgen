@@ -14,7 +14,7 @@ import (
 // confirmation count to zero, nor prevent a safe orphan barrier release.
 func TestBroadcast2760MaxHeadDoesNotWrapConfirmations(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "max-head.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "max-head.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestBroadcast2760MaxHeadDoesNotWrapConfirmations(t *testing.T) {
 // confirmation, even when the head itself is MaxUint64.
 func TestBroadcast2762MaxHeadSingleConfirmation(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "single.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "single.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestBroadcast2762MaxHeadSingleConfirmation(t *testing.T) {
 // agree at the exact threshold, and a failed attempt must retain the marker.
 func TestBroadcast2763ExactConfirmationThreshold(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "threshold.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "threshold.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

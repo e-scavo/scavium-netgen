@@ -4,11 +4,11 @@ import (
 	"context"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // A stable first polling cycle does not authorize later cycles to reuse its
@@ -26,7 +26,7 @@ func (r *switchingBetweenPolls3410) ChainID(context.Context) (*big.Int, error) {
 	return big.NewInt(31337), nil
 }
 func TestWorker3410RPCSwitchBetweenPollingCyclesFailsClosed(t *testing.T) {
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	s, err := testfixture.Open(t, filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

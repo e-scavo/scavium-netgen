@@ -12,14 +12,15 @@ import (
 	"strings"
 	"testing"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	_ "modernc.org/sqlite"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 func createRecoveryDB6411(t *testing.T) string {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "recovery6411.db")
-	s, err := sqlite.Open(file)
+	s, err := testfixture.Open(t, file)
 	if err != nil {
 		t.Fatal(err)
 	}

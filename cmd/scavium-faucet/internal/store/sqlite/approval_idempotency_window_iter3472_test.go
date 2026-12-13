@@ -15,7 +15,7 @@ import (
 // and must not re-evaluate the current window or consume the budget twice.
 func TestApproval3472IdempotentReplayAfterAccountingWindow(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "approval.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "approval.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

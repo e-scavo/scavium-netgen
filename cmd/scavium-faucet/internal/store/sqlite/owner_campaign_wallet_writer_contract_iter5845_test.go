@@ -19,7 +19,7 @@ import (
 // skips, ignores a writer failure, or runs two writers must not burn the proof.
 func TestIter5845WalletAtomicRequiresExactlyOneSuccessfulOwnerWriter(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "contract5845.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "contract5845.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

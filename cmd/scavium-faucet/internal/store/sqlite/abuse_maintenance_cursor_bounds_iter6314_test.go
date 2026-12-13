@@ -10,7 +10,7 @@ import (
 // not report such a contradictory range as a completed maintenance job.
 func TestMaintenance6314DirectPagingRejectsInvertedHighWater(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "cursor.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "cursor.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

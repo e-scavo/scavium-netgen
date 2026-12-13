@@ -11,7 +11,7 @@ import (
 
 func TestClaim3493ActiveBudgetRequiresAccountingStatuses(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "status.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "status.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestClaim3493ActiveBudgetRequiresAccountingStatuses(t *testing.T) {
 
 func TestClaim3495CampaignOnlyBudgetRequiresAccountingStatuses(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "campaign-status.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "campaign-status.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

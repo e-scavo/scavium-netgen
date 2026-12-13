@@ -234,3 +234,32 @@ git branch -d phase-XX.Y-short-name
 - Cut 6569.5 uses 600s for each focal top-level test and all its subtests, and
   a separate 600s build budget. Override through environment variables; never
   edit a historical sealed runner to change its defaults.
+
+
+## Complete-suite test preparation — Impl26 6569.6
+
+- General validation runs all compiled tests in the normal Go process per
+  package, uncached. Do not equate independent focal test processes with a
+  full-suite run: package globals and schema caches must coexist normally.
+- For behavioral fixtures that only need the current empty schema, migrate
+  once per package process and copy into a new independent temporary file.
+  Preserve production Open, WAL/FULL/busy timeout, migrations themselves,
+  explicit reopen/second-handle calls, crash paths and upgrade/DSN fixtures.
+- Keep stale tests meaningful: fund campaign fixtures through the real funding
+  API, provide complete receipt evidence and explicit published RPC identity.
+  To test historical corrupt data, alter only a private test DB, verify the
+  current guard rejects the mutation, restore exact original trigger DDL
+  before reading/reopening, and assert the intended reader rejection.
+- The current strict runner is scripts/impl26/run_go_integral_6569_6.py. It
+  obtains the compiled inventory, preserves JSON events and rejects missing
+  completions, failures, deadlines and any skipped test/subtest. A Go exit of
+  zero with a SKIP is reported as INCOMPLETE. Install test prerequisites such
+  as nginx instead of silently waiving those cases.
+- TEST_TIMEOUT applies to the whole package (default 1800s). Package concurrency
+  defaults to TEST_PACKAGE_PARALLELISM=1 to reduce competing DB writes.
+  GO_TEST_TIMEOUT remains the separate focal/guard budget; changing it does
+  not override the complete suite. Never use an unlimited timeout.
+- Use the 6569.6 warning inventory for current source hashes/positions; all
+  108 reviewed literal nil inputs and production guards remain. Earlier
+  sealed inventories/runners are historical and replay through the current
+  delivery verifier, not by modifying their accepted hashes.

@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
@@ -29,7 +30,7 @@ func (s *supersedingModeStore4053) AppendFaucetModeIfVersion(ctx context.Context
 	return ok, err
 }
 func TestAdmin4053SupersededModeIsNotPublished(t *testing.T) {
-	db, err := storesqlite.Open(filepath.Join(t.TempDir(), "mode.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "mode.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,19 +4,21 @@ import (
 	"context"
 	"math/big"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	storesqlite "scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Two independent SQLite handles must never approve a pending registration twice.
 func TestAdmin4085ConcurrentRegistrationReviewSingleCommit(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registration-concurrent.db")
-	first, err := storesqlite.Open(path)
+	first, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +102,7 @@ func TestAdmin4085ConcurrentRegistrationReviewSingleCommit(t *testing.T) {
 // Competing opposite decisions must leave a single final decision and audit.
 func TestAdmin4086ConcurrentApproveRejectSingleDecision(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registration-opposite.db")
-	first, err := storesqlite.Open(path)
+	first, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

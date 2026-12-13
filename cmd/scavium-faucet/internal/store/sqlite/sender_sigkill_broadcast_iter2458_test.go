@@ -66,7 +66,7 @@ func TestSender2458SIGKILLDuringBroadcastRecovery(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "broadcast.db")
 	ready := filepath.Join(t.TempDir(), "broadcast.ready")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

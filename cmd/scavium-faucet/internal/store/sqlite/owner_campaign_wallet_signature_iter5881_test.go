@@ -18,7 +18,7 @@ import (
 // alternate authorization for the same Ethereum personal_sign challenge.
 func TestIter5881OwnerWalletRejectsHighSMalleableSignature(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "wallet5881.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "wallet5881.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

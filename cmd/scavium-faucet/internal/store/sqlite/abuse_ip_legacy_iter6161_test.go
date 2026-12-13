@@ -16,7 +16,7 @@ import (
 // an indexed equality predicate; backfilling those rows is a separate task.
 func TestAbuse6161LegacyExactIPSpellingsRemainQueryable(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "legacy-abuse.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "legacy-abuse.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

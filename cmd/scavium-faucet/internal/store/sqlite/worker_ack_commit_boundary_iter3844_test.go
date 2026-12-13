@@ -43,7 +43,7 @@ func TestWorker3844RealSQLiteCommitLostResponseStopsSecondPayout(t *testing.T) {
 		t.Run(map[bool]string{true: "lost-response", false: "committed-response"}[lost], func(t *testing.T) {
 			ctx := context.Background()
 			path := filepath.Join(t.TempDir(), "ack.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -11,7 +11,7 @@ import (
 // snapshot, regardless of whether policy provenance existed in that era.
 func TestHistorical5521LegacyRecipientEvidenceFailsClosed(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "legacy-recipient.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "legacy-recipient.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

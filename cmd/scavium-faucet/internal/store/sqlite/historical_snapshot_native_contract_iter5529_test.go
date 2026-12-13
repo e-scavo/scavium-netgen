@@ -10,7 +10,7 @@ import (
 // pre-migration native rows that encoded zero either as empty or zero address.
 func TestHistorical5529NativeContractContradiction(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "native-contract.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "native-contract.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

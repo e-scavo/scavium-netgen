@@ -10,7 +10,7 @@ import (
 func TestBroadcast2695DurableBarrierAcrossConnections(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "rpc-window.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestBroadcast2695DurableBarrierAcrossConnections(t *testing.T) {
 func TestBroadcast2697RestartPreservesUncertainRPCBarrier(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "rpc-crash.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

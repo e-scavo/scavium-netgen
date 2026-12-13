@@ -9,7 +9,7 @@ import (
 
 func TestBroadcast2919BeginTriggerCannotEraseDurableBarrier(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "begin-trigger.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "begin-trigger.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

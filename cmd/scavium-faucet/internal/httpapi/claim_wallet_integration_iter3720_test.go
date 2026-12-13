@@ -8,21 +8,22 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/config"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
 
 	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
-	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter3720-3721: exercise signed wallet challenge and atomic claim consumption through real HTTP, service and SQLite.
 func TestClaim3720HTTPPersistentSQLiteWalletProofAndReplay(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "wallet-integration.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "wallet-integration.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +95,7 @@ func TestClaim3720HTTPPersistentSQLiteWalletProofAndReplay(t *testing.T) {
 
 // Iter3722: an invalid signature must not consume a challenge; the correct signature can still succeed.
 func TestClaim3722HTTPInvalidWalletSignatureDoesNotConsumeChallenge(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "invalid-wallet.db"))
+	db, err := testfixture.Open(t, filepath.Join(t.TempDir(), "invalid-wallet.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

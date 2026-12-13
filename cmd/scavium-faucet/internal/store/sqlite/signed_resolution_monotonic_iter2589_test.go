@@ -10,7 +10,7 @@ import (
 func TestSignedResolution2589MonotonicAcrossRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "resolution.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestSignedResolution2589MonotonicAcrossRestart(t *testing.T) {
 // from recovery inventory, including when written from raw SQL.
 func TestSignedResolution2590RejectsEmptyMarker(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "empty.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "empty.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

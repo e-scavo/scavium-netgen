@@ -11,7 +11,7 @@ import (
 func TestMaintenance6276UnknownSchemaMarkerBlocksMaintenance(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "future-schema.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

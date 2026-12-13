@@ -1,0 +1,56 @@
+=== RUN   TestIter1530GetClaimCanceledDuringNotFoundLookup
+--- PASS: TestIter1530GetClaimCanceledDuringNotFoundLookup (0.11s)
+=== RUN   TestIter1524PersistentWalletChallengeCanceledBeforeClock
+--- PASS: TestIter1524PersistentWalletChallengeCanceledBeforeClock (0.01s)
+=== RUN   TestIter1525PersistentWalletChallengeCanceledByClock
+--- PASS: TestIter1525PersistentWalletChallengeCanceledByClock (0.01s)
+=== RUN   TestIter1527PersistentGetClaimCanceledBeforeStore
+--- PASS: TestIter1527PersistentGetClaimCanceledBeforeStore (0.01s)
+=== RUN   TestIter1526PersistentIdempotencyCanceledDuringLookup
+--- PASS: TestIter1526PersistentIdempotencyCanceledDuringLookup (0.01s)
+=== RUN   TestIter1527PersistentGetClaimCanceledDuringLookup
+=== RUN   TestIter1527PersistentGetClaimCanceledDuringLookup/legacy
+=== RUN   TestIter1527PersistentGetClaimCanceledDuringLookup/public_payment
+--- PASS: TestIter1527PersistentGetClaimCanceledDuringLookup (0.03s)
+    --- PASS: TestIter1527PersistentGetClaimCanceledDuringLookup/legacy (0.01s)
+    --- PASS: TestIter1527PersistentGetClaimCanceledDuringLookup/public_payment (0.01s)
+=== RUN   TestPersistentReadServiceGetClaimAfterRecreation
+--- PASS: TestPersistentReadServiceGetClaimAfterRecreation (0.10s)
+=== RUN   TestIter1530GetClaimCanceledDuringNotFoundLookup
+--- PASS: TestIter1530GetClaimCanceledDuringNotFoundLookup (0.01s)
+=== RUN   TestIter1524PersistentWalletChallengeCanceledBeforeClock
+--- PASS: TestIter1524PersistentWalletChallengeCanceledBeforeClock (0.01s)
+=== RUN   TestIter1525PersistentWalletChallengeCanceledByClock
+--- PASS: TestIter1525PersistentWalletChallengeCanceledByClock (0.01s)
+=== RUN   TestIter1527PersistentGetClaimCanceledBeforeStore
+--- PASS: TestIter1527PersistentGetClaimCanceledBeforeStore (0.01s)
+=== RUN   TestIter1526PersistentIdempotencyCanceledDuringLookup
+--- PASS: TestIter1526PersistentIdempotencyCanceledDuringLookup (0.01s)
+=== RUN   TestIter1527PersistentGetClaimCanceledDuringLookup
+=== RUN   TestIter1527PersistentGetClaimCanceledDuringLookup/legacy
+=== RUN   TestIter1527PersistentGetClaimCanceledDuringLookup/public_payment
+--- PASS: TestIter1527PersistentGetClaimCanceledDuringLookup (0.02s)
+    --- PASS: TestIter1527PersistentGetClaimCanceledDuringLookup/legacy (0.01s)
+    --- PASS: TestIter1527PersistentGetClaimCanceledDuringLookup/public_payment (0.01s)
+=== RUN   TestPersistentReadServiceGetClaimAfterRecreation
+--- PASS: TestPersistentReadServiceGetClaimAfterRecreation (0.09s)
+=== RUN   TestIter1530GetClaimCanceledDuringNotFoundLookup
+--- PASS: TestIter1530GetClaimCanceledDuringNotFoundLookup (0.01s)
+=== RUN   TestIter1524PersistentWalletChallengeCanceledBeforeClock
+--- PASS: TestIter1524PersistentWalletChallengeCanceledBeforeClock (0.03s)
+=== RUN   TestIter1525PersistentWalletChallengeCanceledByClock
+--- PASS: TestIter1525PersistentWalletChallengeCanceledByClock (0.08s)
+=== RUN   TestIter1527PersistentGetClaimCanceledBeforeStore
+--- PASS: TestIter1527PersistentGetClaimCanceledBeforeStore (0.03s)
+=== RUN   TestIter1526PersistentIdempotencyCanceledDuringLookup
+--- PASS: TestIter1526PersistentIdempotencyCanceledDuringLookup (0.01s)
+=== RUN   TestIter1527PersistentGetClaimCanceledDuringLookup
+=== RUN   TestIter1527PersistentGetClaimCanceledDuringLookup/legacy
+=== RUN   TestIter1527PersistentGetClaimCanceledDuringLookup/public_payment
+--- PASS: TestIter1527PersistentGetClaimCanceledDuringLookup (0.03s)
+    --- PASS: TestIter1527PersistentGetClaimCanceledDuringLookup/legacy (0.01s)
+    --- PASS: TestIter1527PersistentGetClaimCanceledDuringLookup/public_payment (0.01s)
+=== RUN   TestPersistentReadServiceGetClaimAfterRecreation
+--- PASS: TestPersistentReadServiceGetClaimAfterRecreation (0.11s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	0.760s

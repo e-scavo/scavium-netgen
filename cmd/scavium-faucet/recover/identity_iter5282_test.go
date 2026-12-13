@@ -3,15 +3,17 @@ package main
 import (
 	"bytes"
 	"context"
-	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/rpc"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 	"strings"
 	"sync"
 	"testing"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/rpc"
 )
 
 type replacingRecoveryChain5282 struct {
@@ -28,7 +30,7 @@ func (r *replacingRecoveryChain5282) GetBlockByNumber(_ context.Context, _ strin
 func TestRecovery5282RejectsDatabaseReplacementDuringRPC(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "faucet.sqlite")
-	s, err := sqlite.Open(path)
+	s, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +38,7 @@ func TestRecovery5282RejectsDatabaseReplacementDuringRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	replacement := filepath.Join(root, "replacement.sqlite")
-	s, err = sqlite.Open(replacement)
+	s, err = testfixture.Open(t, replacement)
 	if err != nil {
 		t.Fatal(err)
 	}

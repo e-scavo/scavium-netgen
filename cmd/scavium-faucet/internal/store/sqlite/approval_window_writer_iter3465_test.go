@@ -13,7 +13,7 @@ import (
 // that excludes the transaction instant. A rejected request leaves no row.
 func TestApproval3465WriterRejectsWindowOutsideApprovalInstant(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "approval.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "approval.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

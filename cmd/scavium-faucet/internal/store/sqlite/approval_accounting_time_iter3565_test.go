@@ -15,7 +15,7 @@ import (
 // retain CreatedAt semantics.
 func TestClaim3565ApprovalTimestampAccounting(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "approval-time.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "approval-time.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

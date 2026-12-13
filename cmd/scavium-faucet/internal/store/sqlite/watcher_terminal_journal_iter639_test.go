@@ -18,7 +18,7 @@ func TestWatcher639TerminalJournalMismatchRollsBack(t *testing.T) {
 	for _, action := range []string{"confirm", "revert"} {
 		t.Run(action, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "terminal.db")
-			s, err := Open(path)
+			s, err := openFreshDurableTestStore6569_6(t, path)
 			if err != nil {
 				t.Fatal(err)
 			}

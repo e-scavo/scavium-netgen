@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ import (
 
 func TestExtraordinary5395TwoKeyRolloverHTTPAndDurableFingerprint(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "rollover.db")
-	store, err := sqlite.Open(path)
+	store, err := testfixture.Open(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

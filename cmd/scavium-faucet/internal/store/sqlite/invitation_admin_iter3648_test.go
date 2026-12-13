@@ -13,7 +13,7 @@ import (
 // Iter3648: direct invitation redemption must respect administrative campaign
 // disablement, not only the approval transaction's campaign checks.
 func TestInvitation3648DirectConsumeDisabledCampaign(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "admin-invite.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "admin-invite.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestInvitation3648DirectConsumeDisabledCampaign(t *testing.T) {
 // a redemption may win before disablement, but never after it has committed.
 func TestInvitation3649ConcurrentDisableAndConsume(t *testing.T) {
 	for i := 0; i < 20; i++ {
-		s, err := Open(filepath.Join(t.TempDir(), "admin-race.db"))
+		s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "admin-race.db"))
 		if err != nil {
 			t.Fatal(err)
 		}

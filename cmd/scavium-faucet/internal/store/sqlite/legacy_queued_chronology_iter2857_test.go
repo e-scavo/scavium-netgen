@@ -20,7 +20,7 @@ func TestLegacy2857QueuedChronologyStorageFailClosed(t *testing.T) {
 		{"invalid_retry", "next_attempt_at", "not-a-date", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, err := Open(t.TempDir() + "/queue.db")
+			s, err := openFreshDurableTestStore6569_6(t, t.TempDir()+"/queue.db")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -55,7 +55,7 @@ func TestLegacy2857QueuedChronologyStorageFailClosed(t *testing.T) {
 // Iter2858: strict inventory inspection must not starve an eligible request
 // merely because another correctly encoded retry is scheduled in the future.
 func TestLegacy2858CanonicalDeferredChronologyAllowsEligibleReservation(t *testing.T) {
-	s, err := Open(t.TempDir() + "/queue.db")
+	s, err := openFreshDurableTestStore6569_6(t, t.TempDir()+"/queue.db")
 	if err != nil {
 		t.Fatal(err)
 	}

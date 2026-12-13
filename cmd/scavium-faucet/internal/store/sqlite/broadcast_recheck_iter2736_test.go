@@ -27,7 +27,7 @@ func (r *changingReceipt2736) TransactionReceipt(ctx context.Context, hash commo
 }
 func TestBroadcast2736ReorgBetweenInspectionsRetainsMarker(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "reorg.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "reorg.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func (r *changingHead2737) BlockNumber(ctx context.Context) (uint64, error) {
 }
 func TestBroadcast2737HeadRegressionRetainsMarker(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "head.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "head.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

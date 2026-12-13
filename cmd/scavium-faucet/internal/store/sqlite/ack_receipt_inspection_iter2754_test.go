@@ -11,7 +11,7 @@ import (
 // considers the value non-NULL. It must not be classified as unresolved either.
 func TestAck2754RejectsNonTextResolution(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "ack2754.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "ack2754.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

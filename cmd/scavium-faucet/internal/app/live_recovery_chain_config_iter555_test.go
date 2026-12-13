@@ -3,17 +3,17 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter554: an empty database must not make an invalid production chain
 // configuration appear safe merely because no RPC lookup is necessary.
 func TestLiveRecovery554RejectsInvalidChainConfiguration(t *testing.T) {
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "recovery.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "recovery.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestLiveRecovery554RejectsInvalidChainConfiguration(t *testing.T) {
 // Iter555: a correctly configured empty journal still passes the fenced
 // startup path; only the network identity RPC is required.
 func TestLiveRecovery555ValidChainStillStartsEmptyJournal(t *testing.T) {
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "recovery.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "recovery.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

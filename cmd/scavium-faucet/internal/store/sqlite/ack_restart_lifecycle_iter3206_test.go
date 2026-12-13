@@ -13,7 +13,7 @@ import (
 func TestAck3206RestartKeepsCommittedPayoutExclusive(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "restart.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestAck3206RestartKeepsCommittedPayoutExclusive(t *testing.T) {
 func TestAck3207RestartBeforeCommitRetainsSignedBarrier(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "pending.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

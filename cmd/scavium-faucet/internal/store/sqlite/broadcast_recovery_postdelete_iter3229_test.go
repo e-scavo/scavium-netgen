@@ -29,7 +29,7 @@ func TestBroadcast3230RecoveryDeleteTriggerMutatesJournalOrClaim(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
 			dbPath := filepath.Join(t.TempDir(), "handoff.db")
-			s, err := Open(dbPath)
+			s, err := openFreshDurableTestStore6569_6(t, dbPath)
 			if err != nil {
 				t.Fatal(err)
 			}

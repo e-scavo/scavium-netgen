@@ -45,7 +45,7 @@ func TestSignedPrepare2462SIGKILLBeforeCommit(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "prepare.db")
 	ready := filepath.Join(t.TempDir(), "ready")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

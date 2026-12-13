@@ -16,7 +16,7 @@ import (
 // are removed only inside this isolated corruption fixture.
 func TestApproval3426EligibilityEvidenceIntegrity(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "approval.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(t.TempDir(), "approval.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

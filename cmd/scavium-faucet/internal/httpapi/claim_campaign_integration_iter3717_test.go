@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"testing"
 	"time"
@@ -14,13 +15,12 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"scavium-netgen/cmd/scavium-faucet/internal/faucet"
-	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
 
 // Iter3717-3718: exercise campaign invitation and budget contracts across HTTP, service and SQLite.
 func TestClaim3717HTTPPersistentSQLiteInvitationAndCampaignBudget(t *testing.T) {
 	ctx := context.Background()
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "campaign-http.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "campaign-http.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestClaim3717HTTPPersistentSQLiteInvitationAndCampaignBudget(t *testing.T) 
 // Iter3718: campaign budget is enforced end-to-end even when the global token budget has room.
 func TestClaim3718HTTPPersistentSQLitePublicCampaignBudget(t *testing.T) {
 	ctx := context.Background()
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "public-campaign.db"))
+	store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "public-campaign.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

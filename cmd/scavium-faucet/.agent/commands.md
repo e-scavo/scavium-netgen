@@ -189,3 +189,53 @@ Expected raw residual: 108 SA1012 in Staticcheck and 108 unique gopls diagnostic
 still exit 1. Preserve that raw result; report classification does not rewrite it.
 No new warning, missing case, suppression, tool upgrade or malformed line is
 accepted automatically. No integral suite or remote operation is part of this cut.
+
+
+## Impl26 6569.6 — complete suite and historical test fixtures
+
+The commands in this section supersede the earlier 300s general-suite example.
+Apply the incremental to the complete accepted 6569.5 source. Run from DEV with
+its configured Go toolchain and nginx on PATH; no production service is started.
+
+```bash
+TEST_TIMEOUT=1800s TEST_PACKAGE_PARALLELISM=1 \
+  bash scripts/check-impl26-functional-6569.6.sh
+python3 scripts/impl26/verify_impl26_delivery_6569_6.py --check-cut-6569.6
+```
+
+For just the complete suite with a compiled inventory and explicit SKIP detection:
+
+```bash
+python3 scripts/impl26/run_go_integral_6569_6.py \
+  --timeout 1800s --package-parallelism 1
+```
+
+The runner prints the new output directory containing inventory.json, test.jsonl
+and summary.json. It runs ./... once per package, without test filters, retries
+or per-test process isolation. A missing nginx binary is an explicit incomplete
+acceptance, even if ordinary go test would return zero for the skipped test.
+For the ordinary command, with live terminal output and a trustworthy exit code:
+
+```bash
+set -o pipefail
+go test ./... -count=1 -p=1 -v -timeout=1800s 2>&1 | tee /tmp/go-test-v-6569.6.txt
+go_test_status=${PIPESTATUS[0]}
+printf 'go test exit: %s\n' "$go_test_status"
+```
+
+Do not redirect Go output to the same file before tee. The -v flag controls
+reporting; both forms have the same per-package timeout. make test now uses
+TEST_TIMEOUT (1800s default) and TEST_PACKAGE_PARALLELISM (1 default); its
+GO_TEST_TIMEOUT applies to the canonicality guard only.
+
+Current source/report classification (fresh reports required after changes):
+
+```bash
+python3 scripts/impl26/verify_warnings_6569_6.py
+python3 scripts/impl26/verify_warnings_6569_6.py \
+  --staticcheck-report logs/staticcheck-report.txt \
+  --gopls-report logs/gopls-report.txt
+```
+
+The source-only mode does not execute analyzers. The 108 intentional SA1012
+diagnostics remain; this cut introduces no suppression or analyzer upgrade.

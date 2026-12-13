@@ -11,7 +11,7 @@ import (
 func TestHistorical5528AssetIdentityAcrossConnectionsAndRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "asset-crosshandle.db")
-	writer, err := Open(path)
+	writer, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

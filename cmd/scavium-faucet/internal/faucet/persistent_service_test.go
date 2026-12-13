@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/abuse"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -690,7 +692,11 @@ func TestPersistentReadServicePersistsManualReviewHints(t *testing.T) {
 func openPersistentTestStore(t *testing.T, path string) *sqlite.Store {
 	t.Helper()
 	if path == "" {
-		path = filepath.Join(t.TempDir(), "faucet.db") + "?_pragma=synchronous(OFF)"
+		store, err := testfixture.Open(t, filepath.Join(t.TempDir(), "faucet.db"))
+		if err != nil {
+			t.Fatalf("open fixture: %v", err)
+		}
+		return store
 	}
 	store, err := sqlite.Open(path)
 	if err != nil {
