@@ -35,7 +35,9 @@ func TestAdminSignedHistory851RejectsRetryAndCancellation(t *testing.T) {
 						t.Fatal(err)
 					}
 					if resolved {
-						if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, "2026-01-01T00:00:01Z", claim.ID); err != nil { t.Fatal(err) }
+						if _, err := s.db.ExecContext(ctx, `UPDATE signed_transaction_attempts SET resolved_at=? WHERE claim_id=?`, "2026-01-01T00:00:01Z", claim.ID); err != nil {
+							t.Fatal(err)
+						}
 					}
 					var changed bool
 					if operation == "retry" {

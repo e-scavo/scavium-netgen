@@ -13,6 +13,7 @@ import (
 	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
@@ -72,7 +73,7 @@ func TestOwnerCampaign4164SignedKeyedCreateDisableReplay(t *testing.T) {
 	// Iter4167: invalid keys on PUT must be rejected before Wallet proof is consumed.
 	// A subsequent valid request can still use its own fresh challenge.
 	send(http.MethodPut, "/api/v1/wallet/campaigns/campaign4164", `"id":"campaign4164","name":"test","token_id":"token4164","scope":"public","budget_wei":"100","enabled":false,"expected_updated_at":"2026-11-28T12:00:00Z","request_key":"   "`, http.StatusBadRequest)
-	send(http.MethodPut, "/api/v1/wallet/campaigns/campaign4164", `"id":"campaign4164","name":"test","token_id":"token4164","scope":"public","budget_wei":"100","enabled":false,"expected_updated_at":"2026-11-28T12:00:00Z","request_key":"`+strings.Repeat("x",129)+`"`, http.StatusBadRequest)
+	send(http.MethodPut, "/api/v1/wallet/campaigns/campaign4164", `"id":"campaign4164","name":"test","token_id":"token4164","scope":"public","budget_wei":"100","enabled":false,"expected_updated_at":"2026-11-28T12:00:00Z","request_key":"`+strings.Repeat("x", 129)+`"`, http.StatusBadRequest)
 	c, err := db.GetCampaign(ctx, "campaign4164")
 	if err != nil {
 		t.Fatal(err)

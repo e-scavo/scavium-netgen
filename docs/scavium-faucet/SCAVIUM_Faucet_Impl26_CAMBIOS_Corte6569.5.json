@@ -1,0 +1,383 @@
+{
+  "cut": "6569.5",
+  "base": "6569.4",
+  "base_manifest_sha256": "64becd7578e03da31b1486871fb92ed818faa6be1ded353c066004b739410f84",
+  "base_audit_bytes": 2794372,
+  "base_audit_sha256": "69bbeff72378a7fa9ee9374906bd72e95a0167b22d60e533bf8b96a84d34f6a5",
+  "changed": {
+    "cmd/scavium-faucet-v0/main.go": {
+      "previous": "7236ac337f1a70ce4f79fe1dcb04b52b5942b173658711e4d17e4416bcf518f2",
+      "current": "c52f3cec8375a9e937534f606474ea3d42f93e3c2d8e79b8dd195397363158d9",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet-v0/main.go.original.txt"
+    },
+    "cmd/scavium-faucet/.agent/commands.md": {
+      "previous": "8c5636c016b0c619b0b5dfa66d55cb746db4caf59f5cd9e0a0ba2173733d2689",
+      "current": "d825f4a3b18e3e9e91b50256e534a44c4f27780978b65d384ef19cb55733801e",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/.agent/commands.md.original.txt"
+    },
+    "cmd/scavium-faucet/.agent/rules.md": {
+      "previous": "328faca57c3ec83055a589bd9210a0cae7021b6c1997b3dae58b2c3dec1d758a",
+      "current": "fa450bd2e95cbcdb8989cc14e92d174cdd0ddd1b5feaa8e0055813dc1bf43bed",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/.agent/rules.md.original.txt"
+    },
+    "cmd/scavium-faucet/internal/admin/owner_authority_iter4677_test.go": {
+      "previous": "4abd693ac2110f29ce1e01e73363afb45b9cc3c66b265610c5b9733978dc37db",
+      "current": "20dfa88cc7e89b83ad19de7aef8e431bd6fd8cc62f88b5d5ed86b0d63696a9cb",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/admin/owner_authority_iter4677_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/admin/owner_campaign_key_fallback_iter4168_test.go": {
+      "previous": "232a9c26c0e51bf6f689f10ab42c42c1ca4299e6d10df612a9224072028c88d3",
+      "current": "37b1bb1c3fe314068b37780a913f64bf6a2231f4d7e147191f94b8158547a645",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/admin/owner_campaign_key_fallback_iter4168_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/app/live_startup_barrier_rpc_error_iter3422_test.go": {
+      "previous": "5ca32d3d3d5a2515bc7e6c0d6d0c929c954a62bbdfda817ffff9892a926e8c84",
+      "current": "b6efc83009683f96b688981281317a8e3a9d79765e9907eedc07d7cb176759fc",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/app/live_startup_barrier_rpc_error_iter3422_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/app/live_worker_preflight_iter3403_test.go": {
+      "previous": "ec2edd9a9e7fb2c0b11ad7c5f81ac27852b9b4143a76b13cef5d8360dfbee5ce",
+      "current": "f2ee229dfabb16e50507339d14c89cc228ac83f4d53ebdf96018eb5f1e1908c2",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/app/live_worker_preflight_iter3403_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/chain/watcher_inventory_fence_iter2131_test.go": {
+      "previous": "57bdb8981df4a8cc688e24c59c935673ecd8a317c28e7466013da2dd12a7ceb6",
+      "current": "741df191a23b9b7eb5bc45e1e1e20a0a2c4b99c35de0f05143247d26654fb316",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/chain/watcher_inventory_fence_iter2131_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/chain/watcher_read_cycle_6488_29_test.go": {
+      "previous": "f1f09985e1ebe450334d187ae8fa8218cd60ac8fc3c735e4e040a71556c5548c",
+      "current": "fec8ed2f7244d01c03c100ff083d23270095b86db4718f9789155c8909d443a5",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/chain/watcher_read_cycle_6488_29_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/chain/watcher_test.go": {
+      "previous": "88b94ca3ecd7f9fb833115e24ec8d6df8ab3647c29b1215c9a9d8f02ce99067f",
+      "current": "f50e8faa08fb6013a81e614b32facca64e9fb25a6e5557dae7cb271e17f2614b",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/chain/watcher_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/faucet/claim_canonical_entry_iter3702_test.go": {
+      "previous": "c27aa1f719eaf5392af9205d3a6dbd582e6ed605a309fdc4106d80fad55172ac",
+      "current": "e7da8c8badbbbd543fd93dfb43cb8be85ee4992d3c6f777d5db389cd1e2d27c2",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/faucet/claim_canonical_entry_iter3702_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/faucet/parity_cancellation_iter1912_1915_test.go": {
+      "previous": "881dbe6c03dd2e0156c88407035ba6a5a3d12ee69c0570eb5da0de98a7fa931f",
+      "current": "5dac924b49ff9ff15c29c4a5afe9c46246e111973234f3f6bdeba9857df85d49",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/faucet/parity_cancellation_iter1912_1915_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/faucet/parity_config_iter1890_test.go": {
+      "previous": "06f6d72b14843fd6dc89473a4d290e6e1e6d9cbf56edaae259db0bf19e9eefc9",
+      "current": "0c1dd3aebed7b128b18004a74161b831a28243a240b150f5b4207c0276627adf",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/faucet/parity_config_iter1890_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/faucet/parity_timestamp_iter1893_test.go": {
+      "previous": "3039e0188dbb535bef4e1f672342fb7cebe357bfc5850d50625506be269f4b09",
+      "current": "b76af2bf7961a69bc64b807b299dc69558320a0e473fa8ab1e4f5e79529582c4",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/faucet/parity_timestamp_iter1893_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/httpapi/campaign_process_disable_iter4895_test.go": {
+      "previous": "111f6da0a3b648fd827b586e96844ff9a472094b8d0a9725763303477cbfb9a4",
+      "current": "f99341a04e1a94d80b707da92f6824596025fc268a9d82acafaa8e06ff0a77c8",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/httpapi/campaign_process_disable_iter4895_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/httpapi/campaign_process_iter4892_test.go": {
+      "previous": "42d8064787ebb1389ceda098d9e7180d2ff0b02f8d6ea4d6d183260da031ed1e",
+      "current": "2e3bbe374e99c3efaedadf2c72735e01ddaf1a046b789e1c66b612ce60faa341",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/httpapi/campaign_process_iter4892_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/httpapi/owner_campaign_crypto_sqlite_iter3941_test.go": {
+      "previous": "53675297f0f8b9c8e72d7d8d4165fce96f6b63992675b9a0ce3a73b4893d312d",
+      "current": "75d0a8035808ef942f56408e158820ecbe097cf08b3410be2ca7acb55bd21730",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/httpapi/owner_campaign_crypto_sqlite_iter3941_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/httpapi/owner_campaign_key_signed_iter4164_test.go": {
+      "previous": "902a6e19b35ed0d6c94d131020a4ce31d44ef31244d9b3f0930bb404027022b8",
+      "current": "61ca01a25e0b84f520695647218c1f5de1a259d9d84de16cbda9021473293c20",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/httpapi/owner_campaign_key_signed_iter4164_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/httpapi/verified_activation_parallel_iter4381_test.go": {
+      "previous": "41dd50f9ec640bcc23b8696f85e8a5f66a7dc8ff2926ce05fd3697decf6eb73a",
+      "current": "5e70fde8e4b0fe83fcdc07d9fca0ce20f75e59a3dab905861b6baefab239f882",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/httpapi/verified_activation_parallel_iter4381_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/revocationauthority/authorization_noncharacter_iter5468_test.go": {
+      "previous": "be1f0ec88258c263ee19c2e4fc76249269b9756b9382930772b8ac8e0ce873ae",
+      "current": "fdf5834dfdc959dc220ac699f79601a97909ead3b6a71ebf8962fdbbec222565",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/revocationauthority/authorization_noncharacter_iter5468_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/ack_cancel_reopen_iter2440_test.go": {
+      "previous": "fe3fd2ebbb5a55c47110a356a4e93386bb0b5504eb0286e5f65066e63887f2c2",
+      "current": "83479ca3f705625e6e906b40a4eff9a9ea2041ea1a2ec8ca6bdccafc057b23df",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/ack_cancel_reopen_iter2440_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/ack_postcommit_reopen_iter2441_test.go": {
+      "previous": "1d5f5cf8ab7e777f85bc4426c0b3b228ad1d866adfbb97ef542a96003660a583",
+      "current": "53964fe721ccdd0956e88de97dd51a7d8fce34bc9fc1ebb60aa7fd5b494aa2d1",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/ack_postcommit_reopen_iter2441_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/ack_precommit_contention_iter2308_test.go": {
+      "previous": "83535bf40fc8e9b614118da6f9a6822772fe089c2edfdd3c5c30a92a27ecb734",
+      "current": "546cab54d6615cacb58b2142d42d8ca7a1c40026ff8088091e08441e3a8f526d",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/ack_precommit_contention_iter2308_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/ack_race_iter2113_test.go": {
+      "previous": "40d2c6694dbf54c9ce3ff4ba3668f55c8631beefdfa39a6765e1d7f3aad39daf",
+      "current": "cfcb46fef0a274481e0a04761d724449884f2317d549fdfb97c9ce57750618b6",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/ack_race_iter2113_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/ack_replay_restart_iter2112_test.go": {
+      "previous": "cc5989075a04c3f487d73964b3086693ca4a0f97206d4f7cf3feb6bb8ec3a1d2",
+      "current": "3f579f71699262da867612da3c646c4a0c5e4b46c1cbe6f12bdd6fb7b9955eb4",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/ack_replay_restart_iter2112_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/ack_successor_replay_iter2115_test.go": {
+      "previous": "0f3635473035a448fedd02ce72b8e518500468fd02895a65b0fa25a2b082f8c0",
+      "current": "e1cab94677b7af28c65916579f8fb9ac29e68deb6e287f300e337f7bb81868aa",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/ack_successor_replay_iter2115_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/admin_claim_fence_iter1048_test.go": {
+      "previous": "4e838adc9505238c8ad3ac5e3756ea16d5c4c3257546b9ab4cf8f7cb67e4a49c",
+      "current": "46551c8169c3aed44b6468b6e3a28e30dba102e325a01c1342db99c89d81ed88",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/admin_claim_fence_iter1048_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/approval_campaign_scopes_iter3358_test.go": {
+      "previous": "e183914bbd8a9370647a16eee86b9ab48138bee67dd604146f8072e50768de4e",
+      "current": "e3bd877f1bae185280d3d2b9cad65012fdbc68369e933cea74e0359e0ed4f004",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/approval_campaign_scopes_iter3358_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/approval_cross_restart_integrity_iter3594_test.go": {
+      "previous": "0838928c59c26ab7ed1c817eae1dc45a69e773a82fac88bde4177097f9fba387",
+      "current": "b9f98177badc3999e05118be8dbd1810defc16f1c5cf89ef7b268b37f64fb154",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/approval_cross_restart_integrity_iter3594_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/approval_cross_writer_boundary_iter3585_test.go": {
+      "previous": "445c82c68f6b32c75bf54b9fc9b9dbc246a99592a3002e618d10a35a4cc7d042",
+      "current": "013bfc254728ba9a248123400cea2da1b4fc72baaa6e47e359a6443a7db2fba7",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/approval_cross_writer_boundary_iter3585_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/approval_invite_rollback_iter3363_test.go": {
+      "previous": "a854416b485058c387adffddf05a2ad91ab79fa87744c671705538808ad5f4a2",
+      "current": "c9e5115247e5cce45354bca0fe408bb5ee2764ecb702ecc29e400207bce1acf6",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/approval_invite_rollback_iter3363_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/authority_activation_key_iter4337_test.go": {
+      "previous": "72aefa3e4b74d02f5686b52e595cf01c1e5b134359aa0213067121339ff647e5",
+      "current": "e5155fe8c480dac5ff569ed17e4102ff2ab7a8973ff61cfc5c7f81748f74b4d8",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/authority_activation_key_iter4337_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/authority_atomic_failure_iter4909_test.go": {
+      "previous": "d534013813d83a1516538f0c109efa06b256f4875f9f7129a35d33e66e611063",
+      "current": "7643ba3bc2e77abf7e7c1e9fd1066fb6498a5cd65ea798a9e00b5a10ad6b0439",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/authority_atomic_failure_iter4909_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/authority_signed_history_iter851_test.go": {
+      "previous": "f814bf50e5a7c068359a98f32ebc1bcb1953816debf9fd59dcde5671b6f3592c",
+      "current": "6f16ab4bbd0ef64e1715a47d36d62a0b4f6b886fb17457ccc5efea6c4430978b",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/authority_signed_history_iter851_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/blocklist_key_iter4224_test.go": {
+      "previous": "4e526525c318043a7b4df5044b1802a5113ad95c3634317c9addf0f92b49185a",
+      "current": "163826e50e01bb4f75b81934f93065ec18cca75c2a3fdb3b207815d19dfea36a",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/blocklist_key_iter4224_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/campaign_excluded_amount_iter3545_test.go": {
+      "previous": "7f5c13cdb235f6b018978341f56c243eda9d52c170f4c4bf9478cffc55c69743",
+      "current": "e8f78fe3da109fc3a2b771f5c27449010c3059f266e35c2ed823ace67516bdec",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/campaign_excluded_amount_iter3545_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/claim_accounting_integrity_iter3687_test.go": {
+      "previous": "1bbe0cbac6ac73134a48ea890409e0f7adaa277713d03acb18b8cb51d325a27b",
+      "current": "ed45bef19767333dcdb90f61d995225cac42cf6fc2f705baa286a75dbfd20c9c",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/claim_accounting_integrity_iter3687_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/claim_accounting_priority_iter3681_test.go": {
+      "previous": "ecaaeee80a9e928416d928a771ef4f60383939b85f22e19a1e07057939cb454f",
+      "current": "dc6b49c7be81880dcfb2269e9ef1b8ee67e7643a60076cfc194570c9a2cb30bc",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/claim_accounting_priority_iter3681_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/claim_budget_predicate_iter3538_test.go": {
+      "previous": "6a4ab517c18e4ee794114b1397fbf31fbddc1392379f5dc7b09930143304657c",
+      "current": "f048c44aeeb05dd34ed918926febd2ef317a474f8af3c182961ebcd315cbeec5",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/claim_budget_predicate_iter3538_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/claim_crosshandle_budget_iter1657_test.go": {
+      "previous": "dcfc60db52b47c7fde94beed1abbb1ddeb48c84ebcb43c3f4e064214fa56f6fc",
+      "current": "0f3d5bacc734bf240932bc8d35e8cdcac7d25ae9de5bdcb88139b011812236a2",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/claim_crosshandle_budget_iter1657_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/claim_crosshandle_iter1656_test.go": {
+      "previous": "4cb4b8d1a8eec6e2ca882bb966a14584bc8753f452006b28d128d67ede865a36",
+      "current": "095535d1fc31d4c7bf9dc4148ba743299a7fb3720be4fc22e84ebbaa6db494f8",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/claim_crosshandle_iter1656_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/claim_restart_iter1658_test.go": {
+      "previous": "398e6de5a7d4f0dba486682fffe85a42c541555ddea26b0d552b04f06ec19c74",
+      "current": "8a45a88a9ea1a939da9d2bc7dbf07fc9abac2a3214d4c97c4c30ec4cf126d39b",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/claim_restart_iter1658_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/invitation_zero_timestamp_iter3556_test.go": {
+      "previous": "5c2de7de015b9099ea9bfe20b700bc0fa9ad6f22846863006ec175811fa42bb6",
+      "current": "78d9a36c340c0d5bbef34ad76853f8c59a709415d527ce82277938a23e14a529",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/invitation_zero_timestamp_iter3556_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/owner_campaign_request_key_iter4145_test.go": {
+      "previous": "0403b5c981a10fb52fc129106d62c1087c3cd793e8349a12808a97d8b998b114",
+      "current": "4668ffae863fe36f51f83a6ccc8a054e24b4ce5789bca0d9f5b794b81be3e474",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/owner_campaign_request_key_iter4145_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/reconciliation_fence_process_iter795_test.go": {
+      "previous": "cf58bef5984c169e82557e5f26f8e7db66bc3d3df260338770d99e448aa43510",
+      "current": "2bac5a7d6255b539588fb3551da1db3ddf626446605da7d88493c1c062828808",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/reconciliation_fence_process_iter795_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/reconciliation_multiprocess_iter2331_test.go": {
+      "previous": "cffd3796745c600e56e26b4f9041ac1f8b7d747c050d2aadd0c4a8988a544438",
+      "current": "2aa784327700831e3ea899caf0518d19d5552fcead66a78ad741c6d42f24f177",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/reconciliation_multiprocess_iter2331_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/reconciliation_operator_adversarial_iter1869_test.go": {
+      "previous": "8ca9a8c3efc0e98fe484252b270b09f95ab81e287c43fbf907fe5b8bbd26d2fa",
+      "current": "767170080190170b85f55ee44be110e5f4941aa0bb71f43547a00df8373bb826",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/reconciliation_operator_adversarial_iter1869_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/reconciliation_operator_handoff_iter2225_test.go": {
+      "previous": "750b82cc2a585df7ea9d5ef0685e4d3f57657af336f32633f404d8f07e08b651",
+      "current": "dbb388d442b06dd207fffb0ea5c6b2442040a643ada2e259b953a54b13bda3b1",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/reconciliation_operator_handoff_iter2225_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/reconciliation_reservation_gate_iter917_test.go": {
+      "previous": "c633a2cb6efdfc604b9088b46b9b608cdcb4ff061c1acd2a3f2004e56e02eb66",
+      "current": "75fb0953864fa9411f2d888a5860801a294db64480b0d3fda6366e85c1c47383",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/reconciliation_reservation_gate_iter917_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/reconciliation_resolution_process_iter5157_test.go": {
+      "previous": "d9f09d1ff3f4ddddbfca72a9d4da7f713b204c50b4ab2dc4bb94f296aba57c82",
+      "current": "5aeb2c3e6d7e52bc2145c60d664de192182e8795fbec2c3de64c71a3974de401",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/reconciliation_resolution_process_iter5157_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/reconciliation_restart_lifecycle_iter2391_test.go": {
+      "previous": "6853b2ea7f0649e6efbb43b034634d3152081c11a5e6f0140a2c461543b07cac",
+      "current": "acfc5064213389f1e925e9ac6778dac737c3e1cc9f84e6ece6c47d9fcbf451a4",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/reconciliation_restart_lifecycle_iter2391_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/reconciliation_restart_matrix_iter2315_test.go": {
+      "previous": "06b5e856a5ebdfd8e31edebccfef97141563a99509bcb6d467b38ac4b68c2fba",
+      "current": "04d54551b9ef0aa353428c05495c7bd7edf758e6cd757e9c7cc6c6c88ac69182",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/reconciliation_restart_matrix_iter2315_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/reconciliation_writer_crash_iter5172_test.go": {
+      "previous": "2a71fcd84fdbe8e9006476ea0d429c3eeda51818ab2c5988869565f2224fa05a",
+      "current": "8b1f4e642029b9968b27ac495e340dacefbcb0c089dab34de9d9f7e825d25d61",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/reconciliation_writer_crash_iter5172_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/recovery_campaign_snapshot_iter1046_test.go": {
+      "previous": "de4d66a8b16cb0429c3c413f7b12b5f29a005f1fa0ac8fc9fe68119e876b28c5",
+      "current": "584d9290f2234251ae312068e65cc788d475ef2ed8d33d8d51c954acc0d3b2e0",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/recovery_campaign_snapshot_iter1046_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/registration_activation_lifecycle_iter1163_test.go": {
+      "previous": "9ae26e6160e5af7948df1cc8fb108a8bb2b0db6473e32f98f5eebebe4f7af83d",
+      "current": "2fb470c4fe3813d5f803f45070a12be4306ebac68a26a73b0db917c0edebe938",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/registration_activation_lifecycle_iter1163_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/registration_review_concurrent_iter1165_test.go": {
+      "previous": "275e4573a72f7ec039175b81d8adf0367017af762633a16f810958d3ccb502cf",
+      "current": "7f5d0b5d369ac8281299e2cffa89ae10eb50a55701de0615699e39faf6368f1b",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/registration_review_concurrent_iter1165_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/registration_review_recovery_iter4309_test.go": {
+      "previous": "4e55364d90656fc14df856d777f7c7f51b6e5a0d2d6f69f0afdc8f1932d56f86",
+      "current": "6698410c2073e30c50fdee43b3c2b7bc7823d509c77611dad264b4ae87294ea3",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/registration_review_recovery_iter4309_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/registration_review_rollback_iter1164_test.go": {
+      "previous": "e3b5efd07ed6da187da72ba9304a57758fa546100d9f10f929618be309681b5e",
+      "current": "8ac224e402aabc7b8fb9a17b192724f4f5ba2f399c776dd0c058877bb0a18ed3",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/registration_review_rollback_iter1164_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/signed_prepare_restart_iter2104_test.go": {
+      "previous": "c9edb95f5afa1db42544c1dab335094c286e576eca3e718d742b29df5ac35379",
+      "current": "86987e65dd01d5d6c5ceb06b07b2eb9b8dd3cc22d2787975476b8adeb02a8322",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/signed_prepare_restart_iter2104_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/terminal_observed_missing_iter2032_test.go": {
+      "previous": "a851abdbd68d929c36821ca7e53cdcb65c5ac08ac7bf6f666e8c3c04b0ef6e5b",
+      "current": "a947c5437e1f453f825802b31b554dab1bc1ba9dcff5bb2acb0409f6977760dc",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/terminal_observed_missing_iter2032_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/terminal_observed_stale_iter2033_test.go": {
+      "previous": "af7cbd070f0af1b7890327976c14246dfcaefb6ccf07d54c88de4a8b7a897f8b",
+      "current": "ae5a173252edaf8532bbb7148f3fbfa9195804b834cac8729aea7834a6d42356",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/terminal_observed_stale_iter2033_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/token_create_canonical_iter4525_test.go": {
+      "previous": "65ec5b94bbd8a8597f2eadb5cac6f51df9d9322e302a0bd0f3b312bc759f3deb",
+      "current": "3448b7d578fa74c878bfb3f5169c207c2094052c4dfaed26b78df3a583e80673",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/token_create_canonical_iter4525_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/token_rollback_iter4627_test.go": {
+      "previous": "14a2d14899a76e42ec023215b3e38316dbad19a1f5f331c2bd8381ce1d2c9d74",
+      "current": "9a029b234d931fb8309912889798ee4504f74b192eff41e9a4d3bbc2fadd4fc7",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/token_rollback_iter4627_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/token_update_canonical_iter4526_test.go": {
+      "previous": "72fade5827a428ae18445c833943d510ba51f993cb0ae0f80fc5212c6bd9e2c1",
+      "current": "66945ebe4643941f74fcf77cfb16e70b362363e4b8645b2c8eaca5998d78e54c",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/token_update_canonical_iter4526_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/watcher_journal_metadata_iter657_test.go": {
+      "previous": "50001ec067f001d5c47d6c00fddafd379b6325a837b024cae2f45ceffabc9747",
+      "current": "cfab8c98094f1f1353968b8d2286af1a080c710520b9a8464406cf0863afcca1",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/store/sqlite/watcher_journal_metadata_iter657_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/worker/worker_clock_timezone_iter3143_test.go": {
+      "previous": "59131c24dc9a4ca469fb0d4a6e892521540a0bc7f8ad57a4fef475cff98dfb08",
+      "current": "7aae1392a6a0419c5c09ce0470dc4a9646c1620c70f2e2c02944d3b7f0ecd942",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/worker/worker_clock_timezone_iter3143_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/internal/worker/worker_shutdown_error_iter390_test.go": {
+      "previous": "4ec1ad4ced0495ac67de0c891a73f31c187326ef71d0ae0645831ae0ffcc1354",
+      "current": "f7e0842ddb1243bbf3cf50dbfb5e914bf2fa06ea8fd93f49e393f595d5e074f1",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/internal/worker/worker_shutdown_error_iter390_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/maintenance/check-various/main.go": {
+      "previous": "07c37075e6d4065dfdbb6eea0f29fd62be212b413f03da71c6e7d3edf062debe",
+      "current": "418731df458399db18a53b676ba658eed39c92709eef03e283a4530c9a1fc064",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/maintenance/check-various/main.go.original.txt"
+    },
+    "cmd/scavium-faucet/maintenance/recovery-inspect/detached_cli_http_6448_test.go": {
+      "previous": "70f8b31ceb2eef0a0e6cc51deda0f9a540e4191b90db951a9ed8b76d7c802048",
+      "current": "f28c57ac158e23c41930b2e5f704725b6af89d820a29f4b7600ca482e5300d86",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/maintenance/recovery-inspect/detached_cli_http_6448_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/maintenance/recovery-inspect/rpc_http_6423_test.go": {
+      "previous": "00b84aafbe5a8107ab17486454165276388f5c5fe0e35e5832e034e10b4db38a",
+      "current": "5a744168cca8d7d6755a393796351b54f57841463bc55a0899512eac33f184fd",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/maintenance/recovery-inspect/rpc_http_6423_test.go.original.txt"
+    },
+    "cmd/scavium-faucet/maintenance/rpc-rehearsal/transport_6361_test.go": {
+      "previous": "952822099ade2d37e4de93ad2cf314f22414ce1ca2e0cec20dea009dd46fd76b",
+      "current": "705f0c82d7000eb35882772ca06d7e2e62af07100b2e1e5f9ff689b52ab6d7c2",
+      "archive": "docs/scavium-faucet/historical-cuts/6569.5/cmd/scavium-faucet/maintenance/rpc-rehearsal/transport_6361_test.go.original.txt"
+    }
+  },
+  "new_files": [
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_AST_REVIEW_Corte6569.5.json",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_AUDITORIA_WARNINGS_Corte6569.5.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_CAMBIOS_Corte6569.5.json",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ENTREGA_Corte6569.5.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6569.5.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6569.5.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6569.5.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6569.5.log",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_X5_Corte6569.5.md",
+    "scripts/check-impl26-functional-6569.5.sh",
+    "scripts/impl26/focused_go_runner_6569_5.py",
+    "scripts/impl26/focused_go_selection_6569_5.json",
+    "scripts/impl26/test_verify_impl26_delivery_6569_5.py",
+    "scripts/impl26/test_verify_warnings_6569_5.py",
+    "scripts/impl26/verify_impl26_delivery_6569_5.py",
+    "scripts/impl26/verify_warnings_6569_5.py",
+    "scripts/impl26/warnings_inventory_6569_5.json"
+  ]
+}

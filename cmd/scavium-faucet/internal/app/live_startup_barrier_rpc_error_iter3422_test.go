@@ -11,6 +11,7 @@ import (
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 	_ "modernc.org/sqlite"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 )
@@ -74,4 +75,3 @@ func TestStartup3422CancelledBarrierRPCErrorPreservesMarker(t *testing.T) {
 		t.Fatalf("journal changed: %d %v", n, err)
 	}
 }
-

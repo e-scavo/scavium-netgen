@@ -141,12 +141,6 @@ var _ ChainClient = (*fakeChainForWatcher)(nil)
 
 var errNotMined = ethereum.NotFound
 
-type stringError string
-
-func (e stringError) Error() string { return string(e) }
-
-func errorf(s string) error { return stringError(s) }
-
 // successReceipt returns a receipt with Status=1 at the given block number.
 func successReceipt(blockNum uint64, gasUsed uint64) *types.Receipt {
 	return &types.Receipt{

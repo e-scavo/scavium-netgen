@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -103,7 +102,7 @@ func TestCampaign4895IndependentProcessesKeyedDisable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(audits) != 2 {
-		t.Fatal(fmt.Sprintf("expected create and one disable audit, got %d: %+v", len(audits), audits))
+		t.Fatalf("expected create and one disable audit, got %d: %+v", len(audits), audits)
 	}
 }
 

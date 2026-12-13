@@ -14,6 +14,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
@@ -52,7 +53,7 @@ func TestWatcherReadCycle6488_29HTTPFailoverAndDivergence(t *testing.T) {
 					}
 					if req.Method == "eth_sendRawTransaction" {
 						sends.Add(1)
-						http.Error(w, "broadcast forbidden", 403)
+						http.Error(w, "broadcast forbidden", http.StatusForbidden)
 						return
 					}
 					if !standby && primaryDown.Load() {

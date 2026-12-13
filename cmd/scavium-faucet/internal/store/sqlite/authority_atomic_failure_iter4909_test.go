@@ -2,12 +2,12 @@ package sqlite
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
@@ -61,7 +61,7 @@ func TestAuthority4909VerifiedCampaignAtomicFailureRecovery(t *testing.T) {
 					t.Fatal(err)
 				}
 				if count != 0 {
-					t.Fatal(fmt.Sprintf("failed grant persisted %d rows: %s", count, query))
+					t.Fatalf("failed grant persisted %d rows: %s", count, query)
 				}
 			}
 			if _, err := s.db.ExecContext(ctx, "DROP TRIGGER fail4909"); err != nil {

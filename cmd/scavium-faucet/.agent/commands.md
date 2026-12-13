@@ -160,3 +160,32 @@ validation uses the 6568.1 verifier, which reconstructs the earlier cuts.
 This adjustment changes testing infrastructure only. It does not repair the
 live claim, deploy the service, transmit transactions or change the Wallet API.
 The original accounting/HTTP operational acceptance remains in the 6568 handoff.
+
+## Impl26 6569.5 — remaining static cleanup and reviewed negative cases
+
+Apply the single cumulative incremental to the complete, accepted 6569.4 base.
+The earlier continuity ZIP is documentation and is not an installation prerequisite.
+
+```bash
+GO_BUILD_TIMEOUT=600s GO_TEST_TIMEOUT=600s bash scripts/check-impl26-functional-6569.5.sh
+python3 scripts/impl26/verify_impl26_delivery_6569_5.py --check-cut-6569.5
+```
+
+The focal inventory is fixed at 95 main tests in nine packages, run twice.
+The source classifier preserves 108 intentional nil-context diagnostics. Its
+default output explicitly says that external analyzer reports were not checked.
+
+After regenerating the normal Staticcheck and gopls reports with the operator's
+fixed tool versions, validate their exact current locations:
+
+```bash
+python3 scripts/impl26/verify_warnings_6569_5.py \
+  --staticcheck-report logs/staticcheck-report.txt \
+  --gopls-report logs/gopls-report.txt
+```
+
+Expected raw residual: 108 SA1012 in Staticcheck and 108 unique gopls diagnostics
+(216 lines if each is repeated with/without the darwin suffix). Staticcheck may
+still exit 1. Preserve that raw result; report classification does not rewrite it.
+No new warning, missing case, suppression, tool upgrade or malformed line is
+accepted automatically. No integral suite or remote operation is part of this cut.

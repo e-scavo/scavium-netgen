@@ -3,15 +3,15 @@ package worker
 import (
 	"context"
 	"errors"
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 	"strings"
 	"testing"
 	"time"
+
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 type cancelAndFailPersistence390 struct {
 	fakeQueue
-	cancel  context.CancelFunc
 	ackErr  error
 	failErr error
 }

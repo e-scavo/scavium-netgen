@@ -1,0 +1,376 @@
+{
+  "all_69_normalized_asts_equal_to_expected": true,
+  "all_expected_change_counts_match": true,
+  "counts": {
+    "fatalf_exact_args": 6,
+    "http_status_equivalent": 5,
+    "unused_declarations_removed": 4,
+    "redundant_condition_removed": 1,
+    "terminal_return_removed": 1
+  },
+  "explicit_cleanup_files": 16,
+  "files": [
+    {
+      "path": "cmd/scavium-faucet-v0/main.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/admin/owner_authority_iter4677_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/admin/owner_campaign_key_fallback_iter4168_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/app/live_startup_barrier_rpc_error_iter3422_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/app/live_worker_preflight_iter3403_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/chain/watcher_inventory_fence_iter2131_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/chain/watcher_read_cycle_6488_29_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/chain/watcher_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/faucet/claim_canonical_entry_iter3702_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/faucet/parity_cancellation_iter1912_1915_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/faucet/parity_config_iter1890_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/faucet/parity_timestamp_iter1893_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/httpapi/campaign_process_disable_iter4895_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/httpapi/campaign_process_iter4892_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/httpapi/owner_campaign_crypto_sqlite_iter3941_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/httpapi/owner_campaign_key_signed_iter4164_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/httpapi/verified_activation_parallel_iter4381_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/revocationauthority/authorization_noncharacter_iter5468_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/ack_cancel_reopen_iter2440_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/ack_postcommit_reopen_iter2441_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/ack_precommit_contention_iter2308_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/ack_race_iter2113_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/ack_replay_restart_iter2112_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/ack_successor_replay_iter2115_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/admin_claim_fence_iter1048_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/approval_campaign_scopes_iter3358_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/approval_cross_restart_integrity_iter3594_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/approval_cross_writer_boundary_iter3585_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/approval_invite_rollback_iter3363_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/authority_activation_key_iter4337_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/authority_atomic_failure_iter4909_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/authority_signed_history_iter851_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/blocklist_key_iter4224_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/campaign_excluded_amount_iter3545_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/claim_accounting_integrity_iter3687_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/claim_accounting_priority_iter3681_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/claim_budget_predicate_iter3538_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/claim_crosshandle_budget_iter1657_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/claim_crosshandle_iter1656_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/claim_restart_iter1658_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/invitation_zero_timestamp_iter3556_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/owner_campaign_request_key_iter4145_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_fence_process_iter795_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_multiprocess_iter2331_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_operator_adversarial_iter1869_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_operator_handoff_iter2225_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_reservation_gate_iter917_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_resolution_process_iter5157_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_restart_lifecycle_iter2391_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_restart_matrix_iter2315_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_writer_crash_iter5172_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/recovery_campaign_snapshot_iter1046_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/registration_activation_lifecycle_iter1163_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/registration_review_concurrent_iter1165_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/registration_review_recovery_iter4309_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/registration_review_rollback_iter1164_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/signed_prepare_restart_iter2104_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/terminal_observed_missing_iter2032_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/terminal_observed_stale_iter2033_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/token_create_canonical_iter4525_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/token_rollback_iter4627_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/token_update_canonical_iter4526_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/watcher_journal_metadata_iter657_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/worker/worker_clock_timezone_iter3143_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/worker/worker_shutdown_error_iter390_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/check-various/main.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/recovery-inspect/detached_cli_http_6448_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/recovery-inspect/rpc_http_6423_test.go",
+      "class": "explicit_cleanup",
+      "normalized_ast_equal": true
+    },
+    {
+      "path": "cmd/scavium-faucet/maintenance/rpc-rehearsal/transport_6361_test.go",
+      "class": "format_only",
+      "normalized_ast_equal": true
+    }
+  ],
+  "format_only_files": 53,
+  "note": "Static independent AST review; position/comments ignored, import order normalized, string literal runtime bytes normalized. No tests or static analyzers executed by this utility.",
+  "status": "PASS",
+  "unicode_equal_runtime_bytes": [
+    {
+      "path": "cmd/scavium-faucet/internal/revocationauthority/authorization_noncharacter_iter5468_test.go",
+      "old_literal": "\"revisión \u001f\"",
+      "new_literal": "\"revisión \\x1f\"",
+      "equal_runtime_bytes_hex": "726576697369c3b36e201f"
+    },
+    {
+      "path": "cmd/scavium-faucet/internal/store/sqlite/reconciliation_reservation_gate_iter917_test.go",
+      "old_literal": "`UPDATE reconciliation_fence SET generation=2,owner='a​b',expires_at='1970-01-01T00:00:00Z' WHERE id=1`",
+      "new_literal": "\"UPDATE reconciliation_fence SET generation=2,owner='a\\u200bb',expires_at='1970-01-01T00:00:00Z' WHERE id=1\"",
+      "equal_runtime_bytes_hex": "555044415445207265636f6e63696c696174696f6e5f66656e6365205345542067656e65726174696f6e3d322c6f776e65723d2761e2808b62272c657870697265735f61743d27313937302d30312d30315430303a30303a30305a272057484552452069643d31"
+    }
+  ]
+}

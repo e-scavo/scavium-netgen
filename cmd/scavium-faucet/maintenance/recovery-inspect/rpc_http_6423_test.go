@@ -57,7 +57,7 @@ func TestRecoveryCLI6423RealHTTPReceiptCrossObservation(t *testing.T) {
 				result = receipt
 			case "eth_sendRawTransaction":
 				forbidden.Add(1)
-				http.Error(w, "forbidden", 403)
+				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			default:
 				http.Error(w, "unknown", 400)
@@ -137,7 +137,7 @@ func TestRecoveryCLI6424HTTPForkIsNotCorroboration(t *testing.T) {
 				result = receipt
 			case "eth_sendRawTransaction":
 				t.Error("CLI attempted broadcast")
-				http.Error(w, "forbidden", 403)
+				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			default:
 				http.Error(w, "unknown", 400)

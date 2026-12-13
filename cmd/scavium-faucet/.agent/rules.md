@@ -218,3 +218,19 @@ git branch -d phase-XX.Y-short-name
 - Never fix a test timeout by weakening runtime SQLite durability, deleting
   security assertions, silently skipping cases, changing production migrations
   or rewriting a historical manifest. Deliver and verify the new subcut.
+
+## Classified static diagnostics — Impl26 6569.5
+
+- Deliberate nil-context inputs in negative tests must retain their literal
+  nil values, assertions and production guards. The 108 reviewed SA1012 sites
+  are individually documented in `scripts/impl26/warnings_inventory_6569_5.json`.
+  This is a fixed reviewed inventory, not permission to accept new warnings.
+- Never replace an invalid context with a valid one, introduce opaque helpers,
+  or disable an analyzer to make a negative test disappear from a report.
+  Raw analyzer diagnostics remain visible and their exit statuses are retained.
+- A source-inventory PASS does not mean Staticcheck or gopls ran. Fresh analyzer
+  reports must contain exactly the reviewed sites; unexpected, missing or
+  malformed findings fail the report check and require explicit review.
+- Cut 6569.5 uses 600s for each focal top-level test and all its subtests, and
+  a separate 600s build budget. Override through environment variables; never
+  edit a historical sealed runner to change its defaults.

@@ -253,9 +253,6 @@ func TestReconciliationFence795CrashExpiryTakeover(t *testing.T) {
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
 	if token.Generation <= generation {
 		t.Fatalf("generation not advanced after crash: %d <= %d", token.Generation, generation)
 	}

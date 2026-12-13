@@ -3,10 +3,10 @@ package chain
 import (
 	"context"
 	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
+
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
@@ -35,7 +35,7 @@ func TestWatcher2131InventoryValidationChecksOwnershipPerRow(t *testing.T) {
 		t.Fatalf("expected lease rejection, got %v (guard calls %d)", err, calls)
 	}
 	if calls < 5 {
-		t.Fatal(fmt.Sprintf("expected per-row guard checks, got %d", calls))
+		t.Fatalf("expected per-row guard checks, got %d", calls)
 	}
 }
 

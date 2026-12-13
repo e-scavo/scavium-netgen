@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"fmt"
 	"math/big"
 	"os"
 	"os/exec"
@@ -99,7 +98,7 @@ func TestRecovery5158FencedResolutionAcrossThreeProcesses(t *testing.T) {
 			wantUnresolved, wantObservations = 1, 0
 		}
 		if unresolved != wantUnresolved || observations != wantObservations {
-			t.Fatal(fmt.Sprintf("%s: unresolved=%d observations=%d, want %d/%d", mode, unresolved, observations, wantUnresolved, wantObservations))
+			t.Fatalf("%s: unresolved=%d observations=%d, want %d/%d", mode, unresolved, observations, wantUnresolved, wantObservations)
 		}
 		if err := reopened.Close(); err != nil {
 			t.Fatal(err)

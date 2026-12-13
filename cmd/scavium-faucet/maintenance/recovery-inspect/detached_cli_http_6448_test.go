@@ -56,7 +56,7 @@ func TestDetachedJournalCLI6448ActualHTTPDualInspection(t *testing.T) {
 				out = receipt
 			case "eth_sendRawTransaction":
 				forbidden.Add(1)
-				http.Error(w, "broadcast forbidden", 403)
+				http.Error(w, "broadcast forbidden", http.StatusForbidden)
 				return
 			default:
 				http.Error(w, "unexpected RPC method", 400)

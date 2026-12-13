@@ -62,7 +62,6 @@ func TestWatcher657JournalMetadataFailClosedAcrossRestart(t *testing.T) {
 			if err = s.db.QueryRow(`SELECT tx_hash FROM signed_transaction_attempts WHERE claim_id='second-657'`).Scan(&original); err != nil || original != hash {
 				t.Fatalf("reopened journal changed: %s %v", original, err)
 			}
-			return
 		})
 	}
 }

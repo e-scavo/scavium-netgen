@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"fmt"
 	"math/big"
 	"os"
 	"os/exec"
@@ -101,6 +100,6 @@ func TestRecovery5173WriterCrashRollbackThenDurableResolution(t *testing.T) {
 		t.Fatal(err)
 	}
 	if observations != 1 || pending != 0 {
-		t.Fatal(fmt.Sprintf("incomplete durable resolution: observations=%d pending=%d", observations, pending))
+		t.Fatalf("incomplete durable resolution: observations=%d pending=%d", observations, pending)
 	}
 }

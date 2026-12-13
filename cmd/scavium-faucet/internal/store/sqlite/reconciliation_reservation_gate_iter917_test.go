@@ -20,7 +20,7 @@ func TestReservation917CorruptFenceBlocksBothReservationPaths(t *testing.T) {
 		{"noncanonical-zone", `UPDATE reconciliation_fence SET expires_at='1970-01-01T01:00:00+01:00' WHERE id=1`},
 		{"invalid-expiry", `UPDATE reconciliation_fence SET expires_at='not-a-time' WHERE id=1`},
 		{"unicode-space", `UPDATE reconciliation_fence SET generation=2,owner='a b',expires_at='1970-01-01T00:00:00Z' WHERE id=1`},
-		{"unicode-format", `UPDATE reconciliation_fence SET generation=2,owner='a​b',expires_at='1970-01-01T00:00:00Z' WHERE id=1`},
+		{"unicode-format", "UPDATE reconciliation_fence SET generation=2,owner='a\u200bb',expires_at='1970-01-01T00:00:00Z' WHERE id=1"},
 		{"zero-generation-owner", `UPDATE reconciliation_fence SET generation=0,owner='operator',expires_at='1970-01-01T00:00:00Z' WHERE id=1`},
 		{"invalid-owner-blob", `UPDATE reconciliation_fence SET generation=2,owner=x'ff',expires_at='1970-01-01T00:00:00Z' WHERE id=1`},
 	}

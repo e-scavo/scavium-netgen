@@ -29,7 +29,7 @@ func TestSignedApproval5468RejectsUnicodeNoncharacters(t *testing.T) {
 		}
 	}
 	a := approval5338()
-	a.Reason = "revisión " // ordinary control still rejected
+	a.Reason = "revisión \x1f" // ordinary control still rejected
 	if _, err := Digest(a); !errors.Is(err, ErrInvalidAuthorization) {
 		t.Fatalf("control accepted: %v", err)
 	}

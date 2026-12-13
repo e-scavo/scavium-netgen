@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -114,6 +113,6 @@ func TestCampaign4892IndependentProcessesKeyedUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(audits) != 2 {
-		t.Fatal(fmt.Sprintf("expected create and exactly one update audit, got %d: %+v", len(audits), audits))
+		t.Fatalf("expected create and exactly one update audit, got %d: %+v", len(audits), audits)
 	}
 }
