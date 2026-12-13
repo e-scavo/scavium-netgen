@@ -1,0 +1,97 @@
+{
+  "cut": "6569.4",
+  "base": "6569.3",
+  "packages": [
+    {
+      "package": "./cmd/scavium-faucet/internal/abuse",
+      "expected": [
+        "TestIter65694ProgressiveEnforcerCounterFailuresAcrossScopes",
+        "TestIter65694ProgressiveEnforcerThresholdsAcrossScopes",
+        "TestProgressiveEnforcerAllowsBelowThreshold",
+        "TestProgressiveEnforcerBurstCountsFailedIntakeSignals",
+        "TestProgressiveEnforcerDisabledAllows",
+        "TestProgressiveEnforcerRejectsAtThreshold",
+        "TestProgressiveEnforcerRejectsHoneypotOnlyWhenEnabled",
+        "TestProgressiveEnforcerScoresRotatingIPAndAddressCluster"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/admin",
+      "expected": [
+        "TestAdmin4082RegistrationReviewRequiresAtomicPersistence",
+        "TestAdmin4662PersistentCampaignMutationsRequireAtomicAudit",
+        "TestAdmin4663InvitationAndAllowlistRequireAtomicAudit",
+        "TestInMemoryOwnerCampaignRequiresOwnedToken",
+        "TestIter5570ApprovedRegistrationAndCatalogOwnSeparateAmounts",
+        "TestOwnerCampaignMutationsRequireAtomicStoreIter1287",
+        "TestPhaseXInMemoryRegistrationSharedReviewAndDuplicate",
+        "TestZeroOwnerMutationsFailBeforeAtomicStoreIter1293"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/faucet",
+      "expected": [
+        "TestCampaignBudgetFailsClosedWithoutAtomicWriter",
+        "TestCampaignEligibilityFailsClosedWithoutAtomicWriter",
+        "TestClaim5547InMemoryCancellationDoesNotBurnWalletProof",
+        "TestClaim5548InMemoryProofExpiresBetweenVerifyAndCommit",
+        "TestIter5616InMemoryBudgetDenialDoesNotBurnWalletProof",
+        "TestIter5795OwnerReadOnlyProofCheckPreservesOneUse",
+        "TestIter6567AdmissionRequiresAtomicCapabilityAndKnownPolicy",
+        "TestPersistentReadServiceDailyBudgetBlocksExceededClaims",
+        "TestPersistentReadServiceDynamicTokenBudgetResolution",
+        "TestPersistentTokenRegistrationAuthenticatesBeforeAuthorityRPC",
+        "TestRegistration5558LegacySinkFailsClosedWithoutBurningProof",
+        "TestTokenDailyBudgetFailsClosedWithoutAtomicWriter",
+        "TestTokenRegistrationRequiresWalletProofIter44"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/httpapi",
+      "expected": [
+        "TestAdmin4254PolicyModeKeyFailClosed",
+        "TestAdmin4255PolicyModeLegacyAndDuplicateHeaders",
+        "TestIter6567AdmissionBrowserVetoAndLegacyWebCaptcha",
+        "TestIter6567AdmissionConcurrentProofIsSingleUse",
+        "TestIter6567AdmissionFundedERC20ReservesTokenAndGas",
+        "TestIter6567AdmissionInvalidProofNeverBypassesCaptcha",
+        "TestIter6567AdmissionRiskBlocklistBudgetAndCooldownRemainEffective",
+        "TestPolicy4261HTTPDurableReplayAndConflict"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/store/sqlite",
+      "expected": [
+        "TestClaimWalletChallengeAtomicRollbackAndReplayIter50",
+        "TestLifecycle1164ReviewAuditFailureRollsBackApproval",
+        "TestMaintenance6201PreflightAcceptsEquivalentIPIndexSpelling",
+        "TestMaintenance6201PreflightRejectsIPIndexDrift",
+        "TestMaintenance6204PreflightRejectsOtherLegacyLookupIndexDrift",
+        "TestMaintenance6218RejectsCollationOrDescendingAbuseIndex",
+        "TestOwnerCampaign1298UpdateCannotRepointTransferredCampaign",
+        "TestOwnerCampaign3924LifecycleAtomicAudit",
+        "TestRegistrationChallengeAndAuditRollbackIter46",
+        "TestRegistrationChallengeConcurrentSingleUseIter48",
+        "TestWalletClaimBudgetRejectionDoesNotConsumeChallengeIter53",
+        "TestWalletClaimConcurrentSingleUseIter53"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/worker",
+      "expected": [
+        "TestWorker2647TerminalReservationNeverBroadcasts",
+        "TestWorker2648CanceledTerminalReservationNeverReleases",
+        "TestWorker2649ActiveReservationStatusCompatibility",
+        "TestWorker2650InvalidReservationLifecycleFailsClosed",
+        "TestWorker2651InvalidLifecycleNeverReleased"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal",
+      "expected": [
+        "TestPX1ExactHistoricalMigrationPrefix6466",
+        "TestUpgradeBundleIndependentVerifier6333"
+      ]
+    }
+  ]
+}

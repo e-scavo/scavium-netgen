@@ -1,0 +1,62 @@
+{
+  "base": "6569.3",
+  "base_audit_bytes": 2792586,
+  "base_audit_sha256": "3d4f504cb86b3e391c4a6826666af4ad144a129de168bcdf4943296293220047",
+  "base_manifest_sha256": "8c81d6615929224508f6f9fec5bf5bca6d971e42a89d8c5aa56c4503b4682daf",
+  "changed": {
+    "cmd/scavium-faucet/internal/abuse/enforcer.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6569.4/cmd/scavium-faucet/internal/abuse/enforcer.go.original.txt",
+      "current": "137368a8a548d73fef5e6438b55533152059a81d19e62774392746466e1e38b0",
+      "previous": "28f61f2c71f076fac2bfbd98f951c10f981f2c170a6081102aa4eb40fea9b1cc"
+    },
+    "cmd/scavium-faucet/internal/admin/admin.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6569.4/cmd/scavium-faucet/internal/admin/admin.go.original.txt",
+      "current": "b0d667aecb236126498ed7d2f66cb22c0bc2ab03f18dce74a75d5acda9556744",
+      "previous": "bc994f56627d8f8a2aff5ae752c8b17b88a778e5a684db6c498bf09ad23dec2f"
+    },
+    "cmd/scavium-faucet/internal/faucet/persistent_service.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6569.4/cmd/scavium-faucet/internal/faucet/persistent_service.go.original.txt",
+      "current": "2409c426d84953d72284b97d94be65724ff0cdda97164c6da916a68723c110d2",
+      "previous": "7149b48f1dfa32b6c028012b18afdc8c84c7daf3f13f5415847d6ba1e8d15609"
+    },
+    "cmd/scavium-faucet/internal/faucet/service.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6569.4/cmd/scavium-faucet/internal/faucet/service.go.original.txt",
+      "current": "995b014f81e56acf44a31af599118804ae9a5a2f55d87c879393e1c9cd93e072",
+      "previous": "155a75f5bdaa999fc589751f2e6b4633800f1549ec6a91837b25107b6556a2f3"
+    },
+    "cmd/scavium-faucet/internal/httpapi/handler.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6569.4/cmd/scavium-faucet/internal/httpapi/handler.go.original.txt",
+      "current": "d113bc1b3abc291ea53f9ae433ff2423ffb0e587855d87452cffd2c579f60bce",
+      "previous": "0324a74cd67bceed11c0b11bcfc6f0a6f7541c4d3e40f67b2d431e9b87f1e112"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/abuse_maintenance_open_iter6178.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6569.4/cmd/scavium-faucet/internal/store/sqlite/abuse_maintenance_open_iter6178.go.original.txt",
+      "current": "db99cf69f8de700ca8efeb4bbf72e57ae1b66ebc8e46bc1731e6a7512e233c60",
+      "previous": "66fd40ac59bc30aa117e8043291035800ebfbf39f48538087b5994bb8cbe620f"
+    },
+    "cmd/scavium-faucet/internal/worker/worker.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6569.4/cmd/scavium-faucet/internal/worker/worker.go.original.txt",
+      "current": "64b1dbcdebeb7c816e7616b85a2ad6c7a056dd3a036011ff1de220d6f9eccbc2",
+      "previous": "6441eb2220ac282c12a4208d378f8bb5f4efbdcc55bef2b969fa8d7aac303ff1"
+    },
+    "cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal/main.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6569.4/cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal/main.go.original.txt",
+      "current": "1ede1879c375884f94c1f05468a0ea04c4dc7d16db0cf88d829598818dd97864",
+      "previous": "6f2b062e23dc64bbcb1e331e760ed9cb86cd961e57f180bc32093f32e189d1ea"
+    }
+  },
+  "cut": "6569.4",
+  "new_files": [
+    "cmd/scavium-faucet/internal/abuse/enforcer_scopes_iter6569_4_test.go",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_AUDITORIA_U1000_Corte6569.4.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_CAMBIOS_Corte6569.4.json",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ENTREGA_Corte6569.4.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6569.4.log",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_X5_Corte6569.4.md",
+    "scripts/check-impl26-functional-6569.4.sh",
+    "scripts/impl26/focused_go_runner_6569_4.py",
+    "scripts/impl26/focused_go_selection_6569_4.json",
+    "scripts/impl26/test_verify_impl26_delivery_6569_4.py",
+    "scripts/impl26/verify_impl26_delivery_6569_4.py"
+  ]
+}

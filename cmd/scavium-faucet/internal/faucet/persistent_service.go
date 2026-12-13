@@ -1409,32 +1409,6 @@ func budgetWriterRejection5599(reason string, used, amount, budget *big.Int) err
 	}
 }
 
-func (s *PersistentReadService) enforceDailyBudget(ctx context.Context) error {
-	budget, err := s.dailyBudgetForTokenID(ctx, "")
-	if err != nil {
-		return err
-	}
-	if budget == nil || budget.Sign() <= 0 {
-		return nil
-	}
-	store, ok := s.claims.(dailyBudgetStore)
-	if !ok {
-		return fmt.Errorf("daily budget store unavailable")
-	}
-
-	dayStart, dayEnd := utcDayWindow(s.now())
-	used, err := store.DailyClaimAmountWei(ctx, dayStart, dayEnd, dailyBudgetStatuses())
-	if err != nil {
-		return err
-	}
-	claimAmount := copyBigInt(s.cfg.DefaultToken().AmountWei)
-	nextTotal := new(big.Int).Add(used, claimAmount)
-	if nextTotal.Cmp(budget) > 0 {
-		return dailyBudgetExceededError(used, claimAmount, budget)
-	}
-	return nil
-}
-
 func (s *PersistentReadService) dailyBudgetForClaim(ctx context.Context, claim domain.Claim) (*big.Int, error) {
 	return s.dailyBudgetForTokenID(ctx, claim.TokenID)
 }
@@ -1984,18 +1958,6 @@ func (s *PersistentReadService) enforceCampaign(ctx context.Context, request Cla
 	return campaign, inviteCode, nil
 }
 
-type tokenRegistrationStore interface {
-	CreateTokenRegistration(ctx context.Context, registration domain.FaucetTokenRegistration) (domain.FaucetTokenRegistration, error)
-}
-
-type tokenRegistrationRollbackStore interface {
-	DeleteTokenRegistration(ctx context.Context, id string) error
-}
-
-type tokenRegistrationAuditStore interface {
-	AppendAdminAudit(ctx context.Context, entry domain.AdminAuditEntry) error
-}
-
 // CheckWalletProof verifies a challenge and signature without consuming them.
 // This is read-only preflight, never authorization: the consuming verifier
 // still runs after all read-only campaign checks and before the final writer.
@@ -2094,8 +2056,8 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 		return domain.FaucetTokenRegistration{}, err
 	}
 	// Reject unsupported stores before consuming a one-time wallet challenge.
-	// A registration requires an atomic registration + audit writer; the legacy
-	// tokenRegistrationStore alone is insufficient to guarantee durability.
+	// A registration requires an atomic registration + audit writer; a standalone
+	// registration writer is insufficient to guarantee durability.
 	if _, ok := s.claims.(interface {
 		CreateTokenRegistrationWithAudit(context.Context, domain.FaucetTokenRegistration, domain.AdminAuditEntry) (domain.FaucetTokenRegistration, error)
 	}); !ok {

@@ -256,14 +256,6 @@ func abuseMaintenanceWriterDSN6192(path string) string {
 	return "file:" + escaped + "?mode=rw&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
 }
 
-// verifyAbuseMaintenanceIPIndex6202 checks the actual indexed keys instead of
-// relying on a migration marker or an index name alone. It deliberately
-// permits equivalent SQL whitespace/quoting while rejecting partial/UNIQUE
-// substitutes, composite indexes, and expression-based lookalikes.
-func (s *Store) verifyAbuseMaintenanceIPIndex6202(ctx context.Context) error {
-	return s.verifyAbuseMaintenanceIndexKeys6205(ctx, "idx_abuse_signals_remote_ip", "remote_ip")
-}
-
 // verifyAbuseMaintenanceIndexes6205 checks the six index definitions from the
 // original abuse migration, without forcing a cosmetic DDL string match.
 func (s *Store) verifyAbuseMaintenanceIndexes6205(ctx context.Context) error {

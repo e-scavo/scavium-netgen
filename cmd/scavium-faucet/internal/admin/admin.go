@@ -271,15 +271,6 @@ type campaignUpdateStore interface {
 	UpdateCampaign(ctx context.Context, campaign domain.Campaign) (domain.Campaign, error)
 }
 
-// campaignRollbackStore exposes best-effort rollback primitives for campaign
-// admin writes when durable audit persistence fails after a mutation.
-type campaignRollbackStore interface {
-	DeleteCampaign(ctx context.Context, id string) error
-	SetCampaignEnabled(ctx context.Context, id string, enabled bool) error
-	DeleteInvitationCode(ctx context.Context, code string) error
-	RemoveCampaignAllowlistEntry(ctx context.Context, campaignID string, address common.Address) error
-}
-
 type RuntimePolicyStore interface {
 	GetRuntimePolicy(ctx context.Context) (domain.RuntimePolicy, error)
 	SetRuntimePolicy(ctx context.Context, policy domain.RuntimePolicy) error
@@ -3034,25 +3025,6 @@ func tokenFromRequest(req TokenRequest, now time.Time, source string) (domain.Fa
 	return domain.FaucetTokenCatalogEntry{ID: id, Symbol: symbol, Name: strings.TrimSpace(req.Name), Type: typ, Address: addr, Decimals: decimals, AmountWei: amount, DailyBudgetWei: budget, Enabled: req.Enabled, OwnerAddress: owner, Source: source, Metadata: strings.TrimSpace(req.Metadata), CreatedAt: now, UpdatedAt: now}, nil
 }
 
-func tokenRequestFromRegistration(r domain.FaucetTokenRegistration) TokenRequest {
-	budget := ""
-	if r.DailyBudgetWei != nil {
-		budget = r.DailyBudgetWei.String()
-	}
-	amount := ""
-	if r.AmountWei != nil {
-		amount = r.AmountWei.String()
-	}
-	return TokenRequest{ID: r.TokenID, Symbol: r.Symbol, Name: r.Name, Type: string(r.Type), Address: tokenAddressForAdmin(r.Address), Decimals: r.Decimals, AmountWei: amount, DailyBudgetWei: budget, Enabled: true, OwnerAddress: r.OwnerAddress.Hex()}
-}
-
-func tokenAddressForAdmin(addr common.Address) string {
-	if addr == (common.Address{}) {
-		return ""
-	}
-	return addr.Hex()
-}
-
 func (s *InMemoryAdminService) ListTokens(ctx context.Context, includeDisabled bool, limit, offset int) ([]domain.FaucetTokenCatalogEntry, error) {
 	// Iter2354: preserve SQLite parity: a canceled catalog read must not
 	// return a successful snapshot merely because this backend is in memory.
@@ -3859,16 +3831,6 @@ func (s *InMemoryAdminService) ownerCanManageTokenLocked(owner common.Address, t
 	}
 	token, ok := s.dynamicTokens[strings.TrimSpace(tokenID)]
 	return ok && token.Enabled && token.OwnerAddress == owner
-}
-
-func requireOwnerCampaignToken(req CampaignRequest, owner common.Address, allowed func(common.Address, string) bool) error {
-	if owner == (common.Address{}) || strings.TrimSpace(req.TokenID) == "" {
-		return ErrInvalidCampaign
-	}
-	if !allowed(owner, strings.TrimSpace(req.TokenID)) {
-		return ErrNotFound
-	}
-	return nil
 }
 
 func (s *InMemoryAdminService) ListOwnerCampaigns(ctx context.Context, owner common.Address, limit, offset int) ([]domain.Campaign, error) {

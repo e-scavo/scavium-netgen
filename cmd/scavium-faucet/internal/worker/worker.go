@@ -777,18 +777,13 @@ func joinWorkerCancellation1934(ctx context.Context, cause error) error {
 	return cause
 }
 
-// isPostSendOrTerminalReservation2647 centralizes the fail-closed lifecycle
-// check used by both normal reservation and canceled-reservation cleanup.
+// isActiveReservation2650 centralizes the fail-closed lifecycle check used by
+// both normal reservation and canceled-reservation cleanup.
 func isActiveReservation2650(status domain.ClaimStatus) bool {
 	// Iter2650: only queued/sending can represent an active payout lease.
 	// Received/validated/paused, unknown and empty states must not authorize
 	// Send or release during cancellation: the adapter is inconsistent.
 	return status == domain.ClaimStatusQueued || status == domain.ClaimStatusSending
-}
-
-func isPostSendOrTerminalReservation2647(status domain.ClaimStatus) bool {
-	return status == domain.ClaimStatusSent || status == domain.ClaimStatusConfirmed ||
-		status == domain.ClaimStatusFailed || status == domain.ClaimStatusRejected
 }
 
 // releaseCanceledReservation uses a fresh bounded cleanup context because the

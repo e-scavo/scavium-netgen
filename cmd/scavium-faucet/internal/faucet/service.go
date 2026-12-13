@@ -696,19 +696,6 @@ func (s *InMemoryReadService) getWalletChallenge(id string, address common.Addre
 	return c, nil
 }
 
-func (s *InMemoryReadService) consumeWalletChallenge(id string, address common.Address) (WalletChallenge, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	c, ok := s.walletChallenges[strings.TrimSpace(id)]
-	if !ok || !walletChallengeUsableAt5758(c, address, s.now()) {
-		return WalletChallenge{}, claimError(ErrClaimRejected, "invalid_wallet_challenge")
-	}
-	now := s.now()
-	c.ConsumedAt = &now
-	s.walletChallenges[c.ID] = c
-	return c, nil
-}
-
 func (s *InMemoryReadService) GetClaim(ctx context.Context, id string) (ClaimResponse, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return ClaimResponse{}, false, err
@@ -1045,12 +1032,6 @@ func randomID(prefix string) (string, error) {
 		return "", err
 	}
 	return fmt.Sprintf("%s_%s", prefix, hex.EncodeToString(b[:])), nil
-}
-
-func (s *InMemoryReadService) verifyOptionalWalletProof(request ClaimRequest) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.verifyOptionalWalletProofLocked(request)
 }
 
 // checkOptionalWalletProofLocked5547 validates a proof without mutating it.

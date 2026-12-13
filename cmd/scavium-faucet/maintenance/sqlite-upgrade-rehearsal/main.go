@@ -477,13 +477,9 @@ func hashFile6330(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// verifyBundle6333 is an independent, read-only gate for transferring an
-// upgrade rehearsal to another operator or machine. It never trusts a bare
-// status=passed field: all three copies and the migration inventory are checked.
-func verifyBundle6333(ctx context.Context, bundle string, out io.Writer) error {
-	return verifyBundleWithRequiredPrefix6466(ctx, bundle, out, 0)
-}
-
+// verifyBundleWithRequiredPrefix6466 independently checks all three database
+// copies and the migration inventory, including an optional required prefix.
+// It is read-only and never trusts a bare status=passed field.
 func verifyBundleWithRequiredPrefix6466(ctx context.Context, bundle string, out io.Writer, required int) error {
 	if err := ctx.Err(); err != nil {
 		return err

@@ -1421,21 +1421,6 @@ func handleAdminClaimDispatch(svc admin.AdminService, logger *observability.Logg
 	}
 }
 
-// rejectUnpersistedAdminKey4254 prevents clients from assuming post-commit
-// replay safety for admin mutations which do not yet persist request results.
-// A missing header retains the legacy non-idempotent behavior.
-func rejectUnpersistedAdminKey4254(w http.ResponseWriter, r *http.Request) bool {
-	_, present, valid := claimControlKey4247(w, r)
-	if !valid {
-		return true
-	}
-	if !present {
-		return false
-	}
-	WriteError(w, r, http.StatusServiceUnavailable, "admin_idempotency_unavailable", "durable idempotency is not available for this admin mutation", nil)
-	return true
-}
-
 func handleAdminSetMode(svc admin.AdminService, logger *observability.Logger, trustedProxy string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {

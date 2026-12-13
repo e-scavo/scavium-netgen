@@ -2,7 +2,6 @@ package abuse
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -180,15 +179,4 @@ func enforcementWindow(cfg config.Config) time.Duration {
 		s = int(time.Hour.Seconds())
 	}
 	return time.Duration(s) * time.Second
-}
-
-func (e *ProgressiveEnforcer) evaluateScope(ctx context.Context, scope, value string, threshold int, filter domain.AbuseSignalFilter, window time.Duration) (domain.RiskDecision, error) {
-	v, err := e.scopeScore(ctx, scope, value, threshold, filter, window)
-	if err != nil {
-		return domain.RiskDecision{}, err
-	}
-	if v > 0 {
-		return rejected(v, fmt.Sprintf("progressive abuse enforcement: %s threshold exceeded", scope)), nil
-	}
-	return domain.RiskDecision{Allowed: true, Score: v}, nil
 }
