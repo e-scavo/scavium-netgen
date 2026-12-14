@@ -51,7 +51,7 @@ func TestOwnerCampaign4102ProcessHelper(t *testing.T) {
 func TestOwnerCampaign4102IndependentProcessesNoDuplicate(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "owner.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestOwnerCampaign4103DisableProcessHelper(t *testing.T) {
 func TestOwnerCampaign4103IndependentProcessesSingleDisable(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "owner.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -54,7 +54,7 @@ func TestOwnerCampaign4118CASProcessHelper(t *testing.T) {
 func TestOwnerCampaign4118CASIndependentProcesses(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "cas.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

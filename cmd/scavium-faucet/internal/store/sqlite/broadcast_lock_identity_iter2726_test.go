@@ -12,7 +12,7 @@ import (
 // appear to own the canonical cross-process RPC lock.
 func TestBroadcast2726RejectReplacedLockIdentity(t *testing.T) {
 	dir := t.TempDir()
-	s, err := Open(filepath.Join(dir, "claims.db"))
+	s, err := openFreshDurableTestStore6569_6(t, filepath.Join(dir, "claims.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

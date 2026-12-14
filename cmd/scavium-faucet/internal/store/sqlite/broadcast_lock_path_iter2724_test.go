@@ -17,7 +17,7 @@ func TestBroadcast2724RejectSymlinkLockPath(t *testing.T) {
 	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "claims.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestBroadcast2725RejectHardlinkedLockPath(t *testing.T) {
 	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "claims.db")
-	s, err := Open(path)
+	s, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

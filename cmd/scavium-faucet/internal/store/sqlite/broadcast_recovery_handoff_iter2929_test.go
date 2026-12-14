@@ -1,7 +1,9 @@
 package sqlite
 
 import (
+	"bytes"
 	"context"
+	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,7 +13,6 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"math/big"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
@@ -23,32 +24,47 @@ func TestBroadcast2929SIGKILLRecoveryAckAndIndependentObserver(t *testing.T) {
 		t.Skip("Linux SIGKILL required")
 	}
 	path := filepath.Join(t.TempDir(), "rpc-recovery.db")
+	// The child must test the SIGKILL/RPC boundary, not spend its readiness
+	// budget rebuilding every historical migration on a fresh disk file.
+	// This independent empty schema is seeded with the existing durable
+	// fixture machinery; all signed writes remain the child's responsibility.
+	if _, err := cloneDurableTestSchema6568_1(filepath.Dir(path), filepath.Base(path)); err != nil {
+		t.Fatal(err)
+	}
 	ready := filepath.Join(t.TempDir(), "ready")
 	child := exec.Command(os.Args[0], "-test.run=^TestBroadcast2915SIGKILLChild$")
 	child.Env = append(os.Environ(), "SCAVIUM_2915_CHILD=yes", "SCAVIUM_2915_DB="+path, "SCAVIUM_2915_READY="+ready)
+	var childOutput bytes.Buffer
+	child.Stdout, child.Stderr = &childOutput, &childOutput
 	if err := child.Start(); err != nil {
 		t.Fatal(err)
 	}
+	finished := make(chan error, 1)
+	go func() { finished <- child.Wait() }()
+	childReaped := false
 	defer func() {
-		if child.ProcessState == nil {
+		if !childReaped {
 			_ = child.Process.Kill()
-			_ = child.Wait()
+			<-finished
 		}
 	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		if _, err := os.Stat(ready); err == nil {
-			break
+	// The ready marker is written only after BeginSignedBroadcast commits.
+	// Detect an early child failure rather than attributing it to a slow RPC.
+	exited, readyErr := waitFor2915SignedWindow(ready, finished, 30*time.Second)
+	if readyErr != nil {
+		if !exited {
+			_ = child.Process.Kill()
+			<-finished
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("sender never entered RPC window")
-		}
-		time.Sleep(20 * time.Millisecond)
+		childReaped = true
+		t.Fatalf("signed RPC sender readiness: %v\\nchild output:\\n%s", readyErr, childOutput.String())
 	}
 	if err := child.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
-	if err := child.Wait(); err == nil {
+	waitErr := <-finished
+	childReaped = true
+	if waitErr == nil {
 		t.Fatal("sender did not die")
 	}
 	recovery := exec.Command(os.Args[0], "-test.run=^TestBroadcast2929RecoveryChild$")

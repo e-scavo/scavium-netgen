@@ -87,6 +87,11 @@ func TestBroadcast2915SIGKILLRetainsDurableBarrierAcrossProcesses(t *testing.T) 
 		t.Skip("Linux SIGKILL and flock required")
 	}
 	path := filepath.Join(t.TempDir(), "rpc-killed.db")
+	// Migrations are orthogonal to the process-death test. Start with a
+	// distinct migrated durable schema, then let the child write the marker.
+	if _, err := cloneDurableTestSchema6568_1(filepath.Dir(path), filepath.Base(path)); err != nil {
+		t.Fatal(err)
+	}
 	ready := filepath.Join(t.TempDir(), "ready")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestBroadcast2915SIGKILLChild$")
 	cmd.Env = append(os.Environ(), "SCAVIUM_2915_CHILD=yes", "SCAVIUM_2915_DB="+path, "SCAVIUM_2915_READY="+ready)

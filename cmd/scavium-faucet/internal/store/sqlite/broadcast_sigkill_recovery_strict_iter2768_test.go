@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"bytes"
 	"context"
 	"math/big"
 	"os"
@@ -24,27 +25,37 @@ func TestBroadcast2768SIGKILLStrictChainRecoveryToDurableConfirmation(t *testing
 	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "ack.db")
+	// Seed only the migrated schema. The child still creates, signs and
+	// persists the broadcast barrier before the parent may send SIGKILL.
+	if _, err := cloneDurableTestSchema6568_1(dir, filepath.Base(path)); err != nil {
+		t.Fatal(err)
+	}
 	ready := filepath.Join(dir, "ready")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestBroadcast2712SIGKILLChild$")
 	cmd.Env = append(os.Environ(), "SCAVIUM_2712_CHILD=1", "SCAVIUM_2712_DB="+path, "SCAVIUM_2712_READY="+ready)
+	var childOutput bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &childOutput, &childOutput
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	finished := make(chan error, 1)
+	go func() { finished <- cmd.Wait() }()
+	childReaped := false
 	defer func() {
-		if cmd.ProcessState == nil {
+		if !childReaped {
 			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
+			<-finished
 		}
 	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		if _, err := os.Stat(ready); err == nil {
-			break
+	// The child, not the parent, persists the signed broadcast marker.
+	exited, readyErr := waitFor2915SignedWindow(ready, finished, 30*time.Second)
+	if readyErr != nil {
+		if !exited {
+			_ = cmd.Process.Kill()
+			<-finished
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("child not ready")
-		}
-		time.Sleep(20 * time.Millisecond)
+		childReaped = true
+		t.Fatalf("signed broadcast readiness: %v\\nchild output:\\n%s", readyErr, childOutput.String())
 	}
 	s, err := Open(path)
 	if err != nil {
@@ -70,7 +81,9 @@ func TestBroadcast2768SIGKILLStrictChainRecoveryToDurableConfirmation(t *testing
 	if err := cmd.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
-	if err := cmd.Wait(); err == nil {
+	waitErr := <-finished
+	childReaped = true
+	if waitErr == nil {
 		t.Fatal("expected SIGKILL")
 	}
 	reader.chainID = signedChainID + 1

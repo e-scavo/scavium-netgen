@@ -126,12 +126,12 @@ func TestIter5837WalletMutationRejectsCrossStoreTransaction(t *testing.T) {
 func TestIter5840NestedWalletTransactionsFailClosed(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
-	first, err := Open(filepath.Join(root, "first.db"))
+	first, err := openFreshDurableTestStore6569_6(t, filepath.Join(root, "first.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer first.Close()
-	second, err := Open(filepath.Join(root, "second.db"))
+	second, err := openFreshDurableTestStore6569_6(t, filepath.Join(root, "second.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

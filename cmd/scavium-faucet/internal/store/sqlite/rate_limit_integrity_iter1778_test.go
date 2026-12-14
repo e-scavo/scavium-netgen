@@ -88,7 +88,7 @@ func TestRateLimiter1779CorruptCountersFailClosed(t *testing.T) {
 // corruption injected by one connection must fail closed on the other.
 func TestRateLimiter1780CrossConnectionCounterIntegrity(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "shared-rate.db")
-	first, err := Open(path)
+	first, err := openFreshDurableTestStore6569_6(t, path)
 	if err != nil {
 		t.Fatal(err)
 	}

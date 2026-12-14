@@ -20642,3 +20642,16 @@ Base: ZIP acumulativo del operador 6569.7 + incremental 6570 original. El operad
 ## Corte 6571 — Registro pendiente ERC20 y transporte
 
 Base operativa 6570.1. Wallet confirma persistencia del registro SCPROV1 pending y recuperación autenticada tras HTTP 202 (11.675 s); el lector de autoridad agotó 5 s; otro challenge dio SQLITE_BUSY 5 a 5.468 s. Verificado el límite previo Go WriteTimeout de 10 s. Ensayos locales reproducen pérdida de respuesta con commit, RPC serial lento y contención SQLite real; no se atribuye retrospectivamente el incidente a un método RPC o escritor concreto sin evidencia. Se amplían únicamente los presupuestos de las rutas afectadas y se registra telemetría numérica de RPC y reserva de writer. El único reintento de challenge se limita a SQLITE_BUSY 5 antes de escritura. Nueva revalidación owner del mismo registro pending, prueba fresca y verificación completa, snapshot exacto, atomicidad, evidencia canónica final, publicación provisional y token deshabilitado. No se vuelve a insertar registro, no se autoriza distribución, no se modifican migraciones ni controles. Contrato y aceptación documentados en el corte. Histórico preservado; aceptación DEV/TESTNET y revalidación real SCPROV1 pendientes. X.5 referencia histórica 82/18.
+
+
+## Corte 6571.1 — SQLite test suite: durable fixture reuse and SIGKILL readiness
+
+Base: `6571` (operator ZIP SHA-256 `58d917571ec5e34556f6b921f1b7f924bfecbee648fdef1c676ba4ff9975290f`).
+
+- 15 Go `_test.go` files changed, with 15 exact archived preimages under `historical-cuts/6571.1`.
+- Four SIGKILL scenario parents seed only the empty migrated schema with the existing durable fixture copier; the children continue to write their own durable broadcast markers and submit to actual SIGKILL.
+- Three child readiness checks reuse existing bounded wait with early-exit diagnostics and process reaping; negative outcomes and all durability/fencing assertions stay active.
+- Fourteen independent first-open behavioral fixtures reuse `openFreshDurableTestStore6569_6`, including real production `Open` and WAL/FULL pragma checks. Second handles, restarts, migration and corruption tests continue their original paths.
+- Old manifest and audit prefix are byte-exact. The current manifest is built only after `gofmt` and canonical import grouping, and the 6571 verifier is replayed on an isolated historical shadow.
+- Go code production, migrations SQL, Go module graph and remote runtime are unchanged.
+- Scope X.5 global unchanged (historical 82%/18% reference); integral Go 1.24.13 acceptance remains an operator decision based on actual logs.
