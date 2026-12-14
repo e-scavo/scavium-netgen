@@ -1,0 +1,27 @@
+{
+  "base": "6570",
+  "base_audit_bytes": 2803547,
+  "base_audit_sha256": "f2540787ea08e7a4c3f3d541fcb942eb2bbece63e138833633586eb6c7b3dd6c",
+  "base_manifest_sha256": "2e21a7dc3e4830315b1d2b99cf3909559064b88375e07317a81f92cb9618c41d",
+  "cut": "6570.1",
+  "modified": {
+    "cmd/scavium-faucet/internal/store/sqlite/owner_catalog_iter6569.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6570.1/cmd/scavium-faucet/internal/store/sqlite/owner_catalog_iter6569.go.original.txt",
+      "current": "9bcf70da41b13de42bc7deb460007229d4599ce3445b13af63472400d940c8b8",
+      "previous": "c7f2a19e71e37facb56cff0149ded0002b12820ab82a79bd19ffc9b92b09b232"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/registration_writer_iter6570_test.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6570.1/cmd/scavium-faucet/internal/store/sqlite/registration_writer_iter6570_test.go.original.txt",
+      "current": "5a8c8de961d4fc68a34a753afe6ae413e315405ac384fbf329bd3c250faa5e1b",
+      "previous": "d1bf43c73a5ae5a88f3166ecf28d51dd6ba66e955b1d5b023f389fe71f29f310"
+    }
+  },
+  "new_files": [
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ENTREGA_Corte6570.1.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6570.1.log",
+    "scripts/check-impl26-functional-6570.1.sh",
+    "scripts/impl26/test_verify_impl26_delivery_6570_1.py",
+    "scripts/impl26/verify_impl26_delivery_6570_1.py"
+  ],
+  "scope": "exact_import_grouping_only"
+}

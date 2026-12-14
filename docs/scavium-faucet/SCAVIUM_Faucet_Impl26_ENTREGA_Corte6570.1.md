@@ -1,0 +1,9 @@
+# SCAVIUM Faucet - Implementacion 26 - corte 6570.1
+
+Correctivo exclusivamente de agrupacion de imports y sellado sobre 6570 (aplicado a 6569.7). No cambia el comportamiento de registro, autoridad RPC, SQLite, contratos HTTP, dependencias, migraciones ni inventario de pruebas. No requiere cambiar la configuracion del editor.
+
+El archivo productivo owner_catalog_iter6569.go pasa de c7f2a19e71e37facb56cff0149ded0002b12820ab82a79bd19ffc9b92b09b232 a 9bcf70da41b13de42bc7deb460007229d4599ce3445b13af63472400d940c8b8 (coincide exactamente con DEV). registration_writer_iter6570_test.go pasa de d1bf43c73a5ae5a88f3166ecf28d51dd6ba66e955b1d5b023f389fe71f29f310 a 5a8c8de961d4fc68a34a753afe6ae413e315405ac384fbf329bd3c250faa5e1b. Los otros 11 Go del corte permanecen byte a byte. Se conserva el manifiesto anterior; el nuevo verificador exige los bytes exactos y reconstruye 6570 en un shadow independiente. No se permite drift arbitrario de formato ni se reescriben manifiestos historicos.
+
+La comprobacion de agrupacion reproduce la regla observada (separar imports con punto en el primer componente dentro de un bloque mixto); no es una emulacion completa de gopls. Toolchain local Go 1.23.2. No se dispone de gopls v0.23.0 de DEV ni del ZIP completo 6570 implementado. El log de validacion registra los resultados reales. La comprobacion DEV sigue siendo necesaria.
+
+Aplicar sobre 6570, aun si los dos archivos ya fueron reorganizados exactamente como se indica. No sobrescribir ediciones diferentes. Ejecutar el verificador 6570.1 y el runner nuevo: conserva la seleccion exacta 6570, las pruebas de integridad antiguas en el shadow, los nuevos negativos, vet, canonicalidad y builds. No ejecutar el verificador 6570 directamente sobre el nuevo corte. No desplegar ni reenviar SCPROV1 hasta aceptar DEV y autorizar por separado.

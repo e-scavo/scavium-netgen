@@ -1,0 +1,8 @@
+Base: 6569.7 del operador + ZIP 6570 SHA256 e54e627f1914a9c2cb48282a8a140cca0b0b5915adc2ac52347da597bd39efba.
+Verificador 6570 sobre extraccion intacta: PASS (30 archivos).
+Inventario Go 6570: 13/13 gofmt exacto. Dos bloques mixtos identificados.
+Reproduccion SHA reportado en DEV: 9bcf70da41b13de42bc7deb460007229d4599ce3445b13af63472400d940c8b8.
+Segundo bloque mixto: 5a8c8de961d4fc68a34a753afe6ae413e315405ac384fbf329bd3c250faa5e1b.
+Los restantes 11 archivos Go no necesitan cambios. Verificacion de hashes y reconstruccion historica se ejecutan sobre el nuevo corte. Resultados de runner definitivo: log externo de aplicacion limpia.
+Ciclo de integridad inicial: se detecto separador de append incompleto en el nuevo audit; corregido antes de sellar. Prefijo 6570 intacto.
+Verificador 6570.1: PASS. 10 pruebas nuevas y 7 pruebas previas en shadow: PASS. Los dos hashes normalizados reproducen exactamente el mismatch del verificador previo. gofmt 13/13 y punto fijo de agrupacion observada 13/13: PASS.
