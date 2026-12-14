@@ -1,13 +1,20 @@
 package faucet
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // RegistrationTrace6570 is request-local diagnostic metadata. Only fixed
 // classifications are assigned by the persistent registration service.
 // Never holds payloads, proof material, RPC URLs or raw error text.
 type RegistrationTrace6570 struct {
-	Authority string
-	Persisted bool
+	Authority         string
+	Persisted         bool
+	RPCCalls6571      int
+	RPCTime6571       time.Duration
+	RPCLastMethod6571 string
+	RPCMethods6571    map[string]int64
 }
 type registrationTraceKey6570 struct{}
 

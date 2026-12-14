@@ -188,6 +188,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/wallet/tokens", handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "tokens", ""))
 	mux.HandleFunc("/api/v1/wallet/tokens/", handleOwnerTokenPath6569(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/wallet/tokens/"))
 	mux.HandleFunc("/api/v1/wallet/token-registrations", handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "registrations", ""))
+	mux.HandleFunc("/api/v1/wallet/token-registrations/", handleRegistrationReverify6571(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/wallet/token-registrations/", deps.Logger))
 	mux.HandleFunc("/api/v1/wallet/challenge", challengeHandler6567)
 	mux.HandleFunc("/api/v1/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
 	mux.HandleFunc("/api/v1/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
@@ -205,6 +206,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/faucet/wallet/tokens", handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "tokens", ""))
 	mux.HandleFunc("/api/v1/faucet/wallet/tokens/", handleOwnerTokenPath6569(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/tokens/"))
 	mux.HandleFunc("/api/v1/faucet/wallet/token-registrations", handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "registrations", ""))
+	mux.HandleFunc("/api/v1/faucet/wallet/token-registrations/", handleRegistrationReverify6571(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/token-registrations/", deps.Logger))
 	mux.HandleFunc("/api/v1/faucet/wallet/challenge", challengeHandler6567)
 	mux.HandleFunc("/api/v1/faucet/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
 	mux.HandleFunc("/api/v1/faucet/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
@@ -531,7 +533,11 @@ func handleWalletChallenge(readService faucet.ReadService, walletAllowedOrigins 
 			return
 		}
 		started6560 := time.Now()
-		challenge, err := readService.CreateWalletChallenge(r.Context(), faucet.WalletChallengeRequest{Address: address})
+		issueCtx, issueTrace := domain.WithWalletChallengeIssueTrace6571(r.Context())
+		challenge, err := readService.CreateWalletChallenge(issueCtx, faucet.WalletChallengeRequest{Address: address})
+		if issueTrace.PrewriteBusy > 0 && len(loggers) > 0 && loggers[0] != nil {
+			loggers[0].Info("wallet challenge reservation timing 6571", map[string]any{"request_id": walletSafeRequestID6560(RequestID(r)), "attempts": issueTrace.Attempts, "prewrite_busy": issueTrace.PrewriteBusy, "reservation_ms": issueTrace.ReservationTime.Milliseconds(), "writer_returned_success": err == nil})
+		}
 		if err != nil {
 			walletInfraDiagnostic6560(loggers, r, "challenge.create", err, time.Since(started6560))
 			WriteError(w, r, http.StatusServiceUnavailable, "wallet_challenge_unavailable", "wallet challenge unavailable", nil)
@@ -2234,6 +2240,10 @@ func handleWalletTokenRegistration(read faucet.ReadService, trustedProxy string,
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusAccepted)
 		if err := json.NewEncoder(w).Encode(reg); err != nil {
+			diagnostic("http.response.write", err, "unavailable")
+			return
+		}
+		if err := flushRegistrationResponse6571(w); err != nil {
 			diagnostic("http.response.write", err, "unavailable")
 			return
 		}

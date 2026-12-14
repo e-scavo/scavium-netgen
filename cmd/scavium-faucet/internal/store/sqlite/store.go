@@ -7459,11 +7459,7 @@ func (s *Store) CreateWalletChallenge(ctx context.Context, challenge domain.Wall
 		!challenge.ExpiresAt.After(challenge.CreatedAt) || challenge.ConsumedAt != nil {
 		return domain.WalletChallenge{}, domain.ErrWalletChallengeInvalid
 	}
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO wallet_challenges (id, address, nonce, message, expires_at, consumed_at, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-	`, challenge.ID, challenge.Address.Hex(), challenge.Nonce, challenge.Message, formatTime(challenge.ExpiresAt), nullableTime(challenge.ConsumedAt), formatTime(challenge.CreatedAt))
-	if err != nil {
+	if err := s.insertWalletChallenge6571(ctx, challenge); err != nil {
 		return domain.WalletChallenge{}, fmt.Errorf("create wallet challenge: %w", err)
 	}
 	return challenge, nil

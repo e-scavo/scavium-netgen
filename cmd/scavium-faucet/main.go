@@ -11,6 +11,7 @@ import (
 
 	"scavium-netgen/cmd/scavium-faucet/internal/app"
 	"scavium-netgen/cmd/scavium-faucet/internal/config"
+	"scavium-netgen/cmd/scavium-faucet/internal/httpapi"
 	"scavium-netgen/cmd/scavium-faucet/internal/observability"
 )
 
@@ -40,7 +41,7 @@ func main() {
 	}
 	server := &http.Server{
 		Addr:              application.Config.BindAddr,
-		Handler:           application.Handler,
+		Handler:           httpapi.RegistrationTiming6571(application.Handler),
 		ReadHeaderTimeout: serverReadHeaderTimeout,
 		ReadTimeout:       serverReadTimeout,
 		WriteTimeout:      serverWriteTimeout,

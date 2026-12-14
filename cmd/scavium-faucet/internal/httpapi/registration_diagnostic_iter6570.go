@@ -26,6 +26,8 @@ func registrationDiagnostic6570(loggers []*observability.Logger, r *http.Request
 		"service.start", "service.id", "service.validation", "service.catalog.read", "service.writer.binding", "service.challenge.binding", "service.challenge.read", "service.signature", "service.authority.verify", "service.writer.clock", "service.writer.verified", "service.writer.manual", "service.writer.canceled", "service.response.after_commit",
 		"sqlite.manual.preflight", "sqlite.manual.begin", "sqlite.manual.registration", "sqlite.manual.audit", "sqlite.manual.readback", "sqlite.manual.commit",
 		"sqlite.verified.preflight", "sqlite.verified.begin", "sqlite.verified.authority_freshness", "sqlite.verified.registration", "sqlite.verified.token", "sqlite.verified.publication", "sqlite.verified.audit", "sqlite.verified.commit",
+		"http.reverify", "service.reverify.preflight", "service.reverify.read", "service.reverify.write",
+		"sqlite.reverify.preflight", "sqlite.reverify.begin", "sqlite.reverify.identity", "sqlite.reverify.registration", "sqlite.reverify.token", "sqlite.reverify.publication", "sqlite.reverify.audit", "sqlite.reverify.canonical", "sqlite.reverify.commit",
 		"sqlite.challenge.consume", "sqlite.challenge.reserve", "sqlite.challenge.timestamp", "sqlite.challenge.commit_validation", "sqlite.identity.check":
 	default:
 		stage = "unknown"
@@ -53,7 +55,7 @@ func registrationDiagnostic6570(loggers []*observability.Logger, r *http.Request
 			class = "context_canceled"
 		case errors.Is(err, context.DeadlineExceeded):
 			class = "context_deadline"
-		case errors.Is(err, domain.ErrTokenRegistrationPending), errors.Is(err, domain.ErrTokenRegistrationExists6570):
+		case errors.Is(err, domain.ErrTokenRegistrationPending), errors.Is(err, domain.ErrTokenRegistrationExists6570), errors.Is(err, domain.ErrOwnerResourceConflict6569):
 			class = "conflict"
 		case errors.Is(err, faucet.ErrClaimRejected), errors.Is(err, domain.ErrWalletChallengeInvalid):
 			class = "rejected"
@@ -81,6 +83,20 @@ func registrationDiagnostic6570(loggers []*observability.Logger, r *http.Request
 		}
 	}
 	fields := map[string]any{"request_id": walletSafeRequestID6560(RequestID(r)), "operation": stage, "authority": authority, "error_class": class, "sqlite_primary": primary, "sqlite_extended": extended, "elapsed_ms": elapsed.Milliseconds(), "outcome": outcome, "writer_returned_success": persisted}
+	if trace != nil {
+		fields["authority_rpc_calls"] = trace.RPCCalls6571
+		fields["authority_rpc_elapsed_ms"] = trace.RPCTime6571.Milliseconds()
+		methods := map[string]int64{}
+		for _, name := range []string{"chain_id", "head", "header", "published_block", "code", "storage", "contract_call"} {
+			if ms, ok := trace.RPCMethods6571[name]; ok && ms >= 0 {
+				methods[name] = ms
+			}
+			if trace.RPCLastMethod6571 == name {
+				fields["authority_rpc_last_method"] = name
+			}
+		}
+		fields["authority_rpc_ms_by_method"] = methods
+	}
 	if err != nil {
 		loggers[0].Error("token registration diagnostic 6570", fields)
 	} else {

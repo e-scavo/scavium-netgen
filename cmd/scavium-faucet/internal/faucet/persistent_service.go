@@ -2112,14 +2112,16 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	var evidence *chain.AuthorityEvidence
 	if s.cfg.TokenAutoApprove {
 		trace.Authority = "reader_unavailable"
-		s.modeMu.RLock()
-		reader := s.authorityReader
-		s.modeMu.RUnlock()
+		reader := s.registrationAuthorityReader6571(trace)
 		if reader != nil {
 			// A failure is not an authorization: retain the manual review path.
-			verifyCtx, cancel := context.WithTimeout(ctx, tokenAuthorityRPCTimeout)
+			verifyCtx, cancel := context.WithTimeout(ctx, registrationAuthorityBudget6571)
 			verified, verifyErr := chain.VerifyERC20Authority(verifyCtx, reader, s.cfg.ChainID, reg.Address, reg.OwnerAddress, s.cfg.MinConfirmations, s.cfg.TokenAuthorityRole)
+			verifyDeadline := verifyCtx.Err()
 			cancel()
+			if verifyErr == nil && verifyDeadline != nil {
+				verifyErr = verifyDeadline
+			}
 			trace.Authority = "verification_failed"
 			if errors.Is(verifyErr, context.DeadlineExceeded) {
 				trace.Authority = "verification_timeout"

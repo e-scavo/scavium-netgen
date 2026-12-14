@@ -38,6 +38,11 @@ func RequestLoggingMiddleware(next http.Handler, logger *observability.Logger, t
 }
 
 func redactAccessLogPath(path string) string {
+	for _, prefix := range []string{"/api/v1/wallet/token-registrations/", "/api/v1/faucet/wallet/token-registrations/"} {
+		if _, ok := reverifyRegistrationID6571(path, prefix); ok {
+			return prefix + ":id/reverify"
+		}
+	}
 	if _, ok := pathMiddle(path, "/api/v1/address/", "/status"); ok {
 		return "/api/v1/address/:address/status"
 	}
@@ -72,3 +77,6 @@ func (r *statusRecorder) Write(b []byte) (int, error) {
 	}
 	return r.ResponseWriter.Write(b)
 }
+
+// Unwrap lets net/http ResponseController reach the actual writer.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
