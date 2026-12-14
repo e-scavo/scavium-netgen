@@ -24,15 +24,19 @@ type CatalogToken6569 struct {
 }
 
 type OwnerRegistration6569 struct {
-	ID        string `json:"id"`
-	TokenID   string `json:"token_id"`
-	Symbol    string `json:"symbol"`
-	Name      string `json:"name"`
-	Address   string `json:"address"`
-	Status    string `json:"status"`
-	Reason    string `json:"reason,omitempty"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
+	TokenType      string `json:"token_type"`
+	Decimals       int    `json:"decimals"`
+	AmountWei      string `json:"amount_wei"`
+	DailyBudgetWei string `json:"daily_budget_wei"`
+	ID             string `json:"id"`
+	TokenID        string `json:"token_id"`
+	Symbol         string `json:"symbol"`
+	Name           string `json:"name"`
+	Address        string `json:"address"`
+	Status         string `json:"status"`
+	Reason         string `json:"reason,omitempty"`
+	CreatedAt      string `json:"created_at"`
+	UpdatedAt      string `json:"updated_at"`
 }
 
 type CatalogCampaign6569 struct {

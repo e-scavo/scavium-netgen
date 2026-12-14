@@ -67,6 +67,7 @@ type Client struct {
 var _ ChainClient = (*Client)(nil)
 var _ PendingNonceClient = (*Client)(nil)
 var _ ContractCaller = (*Client)(nil)
+var _ AuthorityReader = (*Client)(nil)
 var _ CanonicalRPCBlockReader6488_18 = (*Client)(nil)
 
 // NewClient dials an Ethereum JSON-RPC endpoint and returns a ready-to-use Client.
@@ -282,6 +283,28 @@ func (c *Client) BlockNumber(ctx context.Context) (uint64, error) {
 
 func (c *Client) CallContract(ctx context.Context, msg ethereum.CallMsg, blockNumber *big.Int) ([]byte, error) {
 	return c.ec.CallContract(ctx, msg, blockNumber)
+}
+
+// CodeAt and StorageAt complete the production AuthorityReader binding.
+// Authority checks must use the explicitly pinned block, never latest/pending.
+func (c *Client) CodeAt(ctx context.Context, address common.Address, blockNumber *big.Int) ([]byte, error) {
+	if c == nil || c.ec == nil || ctx == nil || blockNumber == nil || !blockNumber.IsUint64() {
+		return nil, errors.New("authority code read requires client, context and explicit block")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return c.ec.CodeAt(ctx, address, blockNumber)
+}
+
+func (c *Client) StorageAt(ctx context.Context, address common.Address, slot common.Hash, blockNumber *big.Int) ([]byte, error) {
+	if c == nil || c.ec == nil || ctx == nil || blockNumber == nil || !blockNumber.IsUint64() {
+		return nil, errors.New("authority storage read requires client, context and explicit block")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return c.ec.StorageAt(ctx, address, slot, blockNumber)
 }
 
 // ValidateChainID checks that the node's chain ID matches the expected value.

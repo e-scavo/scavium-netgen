@@ -14,9 +14,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/ethereum/go-ethereum/common"
 	"scavium-netgen/cmd/scavium-faucet/internal/chain"
 	"scavium-netgen/cmd/scavium-faucet/internal/domain"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 var ownerResourceID6569 = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$`)
@@ -105,7 +106,7 @@ func (s *Store) ListOwnerRegistrations6569(ctx context.Context, owner common.Add
 	if owner == (common.Address{}) || !validOwnerPage6569(limit, offset) {
 		return nil, domain.ErrOwnerResourceInvalid6569
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,token_id,symbol,name,token_address,status,reason,created_at,updated_at
+	rows, err := s.db.QueryContext(ctx, `SELECT id,token_id,symbol,name,token_address,status,reason,created_at,updated_at,token_type,decimals,amount_wei,daily_budget_wei
         FROM token_registrations WHERE lower(owner_address)=lower(?) ORDER BY id LIMIT ? OFFSET ?`, owner.Hex(), limit, offset)
 	if err != nil {
 		return nil, err
@@ -114,7 +115,7 @@ func (s *Store) ListOwnerRegistrations6569(ctx context.Context, owner common.Add
 	out := []domain.OwnerRegistration6569{}
 	for rows.Next() {
 		var v domain.OwnerRegistration6569
-		if e := rows.Scan(&v.ID, &v.TokenID, &v.Symbol, &v.Name, &v.Address, &v.Status, &v.Reason, &v.CreatedAt, &v.UpdatedAt); e != nil {
+		if e := rows.Scan(&v.ID, &v.TokenID, &v.Symbol, &v.Name, &v.Address, &v.Status, &v.Reason, &v.CreatedAt, &v.UpdatedAt, &v.TokenType, &v.Decimals, &v.AmountWei, &v.DailyBudgetWei); e != nil {
 			return nil, e
 		}
 		out = append(out, v)

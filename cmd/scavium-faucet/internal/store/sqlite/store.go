@@ -8274,14 +8274,22 @@ func consumeRegistrationChallengeTx(ctx context.Context, tx *sql.Tx, reg domain.
 	if strings.TrimSpace(reg.WalletChallengeID) == "" || reg.OwnerAddress == (common.Address{}) {
 		return domain.ErrWalletChallengeInvalid
 	}
-	// Iter1814: the registration writer must use the same instant-aware
-	// validation as ConsumeWalletChallenge. julianday() rounds to milliseconds
-	// and can accept an already-expired challenge at a sub-millisecond edge.
-	// The conditional UPDATE remains single-use within the registration tx.
+	// 6570: the first statement MUST acquire the writer reservation, not
+	// establish a read snapshot. A deferred SELECT then UPDATE cannot safely
+	// upgrade a WAL snapshot while another connection writes (SQLITE_BUSY or
+	// SQLITE_BUSY_SNAPSHOT). Tentative consumption rolls back on ANY failure.
 	var expiryText, createdText, nonce, message string
-	err := tx.QueryRowContext(ctx, `SELECT expires_at, created_at, nonce, message FROM wallet_challenges WHERE id = ? AND address = ? COLLATE NOCASE AND consumed_at IS NULL AND typeof(id) = 'text' AND typeof(address) = 'text' AND typeof(nonce) = 'text' AND typeof(message) = 'text' AND typeof(expires_at) = 'text' AND typeof(created_at) = 'text'`, strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex()).Scan(&expiryText, &createdText, &nonce, &message)
-	if err != nil {
+	err := tx.QueryRowContext(ctx, `UPDATE wallet_challenges SET consumed_at = ?
+        WHERE id = ? AND address = ? COLLATE NOCASE AND consumed_at IS NULL
+          AND typeof(id) = 'text' AND typeof(address) = 'text'
+          AND typeof(nonce) = 'text' AND typeof(message) = 'text'
+          AND typeof(expires_at) = 'text' AND typeof(created_at) = 'text'
+        RETURNING expires_at, created_at, nonce, message`, formatTime(time.Now().UTC()), strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex()).Scan(&expiryText, &createdText, &nonce, &message)
+	if errors.Is(err, sql.ErrNoRows) {
 		return domain.ErrWalletChallengeInvalid
+	}
+	if err != nil {
+		return domain.RegistrationStage6570("sqlite.challenge.reserve", err)
 	}
 	expiry, expiryErr := parseTime(expiryText)
 	created, createdErr := parseTime(createdText)
@@ -8291,16 +8299,31 @@ func consumeRegistrationChallengeTx(ctx context.Context, tx *sql.Tx, reg domain.
 		!expiry.After(now) || !expiry.After(serverNow) {
 		return domain.ErrWalletChallengeInvalid
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? COLLATE NOCASE AND consumed_at IS NULL`, formatTime(serverNow), strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex())
+	// Persist the actual post-reservation time, not the pre-wait instant.
+	result, err := tx.ExecContext(ctx, `UPDATE wallet_challenges SET consumed_at = ? WHERE id = ? AND address = ? COLLATE NOCASE AND consumed_at IS NOT NULL`, formatTime(serverNow), strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex())
 	if err != nil {
-		return err
+		return domain.RegistrationStage6570("sqlite.challenge.timestamp", err)
 	}
 	rows, err := result.RowsAffected()
 	if err != nil {
-		return err
+		return domain.RegistrationStage6570("sqlite.challenge.timestamp", err)
 	}
 	if rows != 1 {
 		return domain.ErrWalletChallengeInvalid
+	}
+	return ctx.Err()
+}
+
+// Called after the challenge write has acquired the SQLite writer lock.
+// A catalog entry or approved registration may have appeared since HTTP preflight.
+func checkRegistrationIdentity6570(ctx context.Context, tx *sql.Tx, tokenID string) error {
+	var exists int
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM faucet_tokens WHERE id=? UNION ALL SELECT 1 FROM token_registrations WHERE token_id=? AND status='approved')`, tokenID, tokenID).Scan(&exists)
+	if err != nil {
+		return err
+	}
+	if exists != 0 {
+		return domain.ErrTokenRegistrationExists6570
 	}
 	return nil
 }
@@ -8315,8 +8338,11 @@ func validateConsumedChallengeAtCommit1019(ctx context.Context, tx *sql.Tx, reg 
 	}
 	var expiry, created string
 	err := tx.QueryRowContext(ctx, `SELECT expires_at, created_at FROM wallet_challenges WHERE id = ? AND address = ? COLLATE NOCASE AND consumed_at IS NOT NULL AND typeof(consumed_at) = 'text' AND typeof(id) = 'text' AND typeof(address) = 'text' AND typeof(nonce) = 'text' AND typeof(message) = 'text' AND typeof(expires_at) = 'text' AND typeof(created_at) = 'text' AND length(trim(nonce)) > 0 AND length(trim(message)) > 0`, strings.TrimSpace(reg.WalletChallengeID), reg.OwnerAddress.Hex()).Scan(&expiry, &created)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		return domain.ErrWalletChallengeInvalid
+	}
+	if err != nil {
+		return err
 	}
 	until, err := parseTime(expiry)
 	if err != nil {
@@ -8342,7 +8368,9 @@ func (s *Store) CreateTokenRegistrationWithAudit(ctx context.Context, registrati
 	return s.createTokenRegistrationWithAudit(ctx, registration, audit, nil)
 }
 
-func (s *Store) createTokenRegistrationWithAudit(ctx context.Context, registration domain.FaucetTokenRegistration, audit domain.AdminAuditEntry, challengeNow *time.Time) (domain.FaucetTokenRegistration, error) {
+func (s *Store) createTokenRegistrationWithAudit(ctx context.Context, registration domain.FaucetTokenRegistration, audit domain.AdminAuditEntry, challengeNow *time.Time) (_ domain.FaucetTokenRegistration, retErr error) {
+	stage := "sqlite.manual.preflight"
+	defer func() { retErr = domain.RegistrationStage6570(stage, retErr) }()
 	if s == nil || s.db == nil {
 		return domain.FaucetTokenRegistration{}, errors.New("registration store unavailable")
 	}
@@ -8364,16 +8392,23 @@ func (s *Store) createTokenRegistrationWithAudit(ctx context.Context, registrati
 	if registration.UpdatedAt.IsZero() {
 		registration.UpdatedAt = registration.CreatedAt
 	}
+	stage = "sqlite.manual.begin"
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
 	defer tx.Rollback()
 	if challengeNow != nil {
+		stage = "sqlite.challenge.consume"
 		if err := consumeRegistrationChallengeTx(ctx, tx, registration, *challengeNow); err != nil {
 			return domain.FaucetTokenRegistration{}, err
 		}
+		stage = "sqlite.identity.check"
+		if err := checkRegistrationIdentity6570(ctx, tx, registration.TokenID); err != nil {
+			return domain.FaucetTokenRegistration{}, err
+		}
 	}
+	stage = "sqlite.manual.registration"
 	res, err := tx.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'pending')`, registration.ID, registration.TokenID, registration.Symbol, registration.Name, string(registration.Type), tokenAddressHex(registration.Address), registration.Decimals, bigString(registration.AmountWei), bigString(registration.DailyBudgetWei), registration.OwnerAddress.Hex(), string(registration.Status), registration.Reason, registration.WalletChallengeID, registration.RemoteIP, registration.Fingerprint, formatTime(registration.CreatedAt), formatTime(registration.UpdatedAt), registration.TokenID)
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
@@ -8385,19 +8420,27 @@ func (s *Store) createTokenRegistrationWithAudit(ctx context.Context, registrati
 	if n != 1 {
 		return domain.FaucetTokenRegistration{}, fmt.Errorf("%w: pending token registration already exists for %q", domain.ErrTokenRegistrationPending, registration.TokenID)
 	}
+	stage = "sqlite.manual.audit"
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, strings.TrimSpace(audit.Action), strings.TrimSpace(audit.Actor), strings.TrimSpace(audit.Target), strings.TrimSpace(audit.Detail), strings.TrimSpace(audit.CreatedAt))
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, fmt.Errorf("append registration audit: %w", err)
 	}
+	stage = "sqlite.manual.readback"
+	persisted, err := scanTokenRegistration(tx.QueryRowContext(ctx, `SELECT id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at FROM token_registrations WHERE id = ?`, registration.ID))
+	if err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	if challengeNow != nil {
+		stage = "sqlite.challenge.commit_validation"
 		if err := validateConsumedChallengeAtCommit1019(ctx, tx, registration); err != nil {
 			return domain.FaucetTokenRegistration{}, err
 		}
 	}
+	stage = "sqlite.manual.commit"
 	if err = tx.Commit(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
-	return s.GetTokenRegistration(ctx, registration.ID)
+	return persisted, nil
 }
 
 // CreateVerifiedTokenRegistration atomically records a positively verified ERC20,
@@ -8411,7 +8454,9 @@ func (s *Store) CreateVerifiedTokenRegistration(ctx context.Context, reg domain.
 	return s.createVerifiedTokenRegistration(ctx, reg, evidence, nil)
 }
 
-func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.FaucetTokenRegistration, evidence chain.AuthorityEvidence, challengeNow *time.Time) (domain.FaucetTokenRegistration, error) {
+func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.FaucetTokenRegistration, evidence chain.AuthorityEvidence, challengeNow *time.Time) (_ domain.FaucetTokenRegistration, retErr error) {
+	stage := "sqlite.verified.preflight"
+	defer func() { retErr = domain.RegistrationStage6570(stage, retErr) }()
 	// This privileged, auto-approval path must fail closed before touching a
 	// database handle, including a typed-nil Store or a nil/cancelled context.
 	// In particular, do not let a nil context reach database/sql's BeginTx.
@@ -8443,18 +8488,25 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 	if age < -30*time.Second || age > 2*time.Minute {
 		return domain.FaucetTokenRegistration{}, errors.New("stale verified token authority evidence")
 	}
+	stage = "sqlite.verified.begin"
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
 	defer tx.Rollback()
 	if challengeNow != nil {
+		stage = "sqlite.challenge.consume"
 		if err := consumeRegistrationChallengeTx(ctx, tx, reg, *challengeNow); err != nil {
+			return domain.FaucetTokenRegistration{}, err
+		}
+		stage = "sqlite.identity.check"
+		if err := checkRegistrationIdentity6570(ctx, tx, reg.TokenID); err != nil {
 			return domain.FaucetTokenRegistration{}, err
 		}
 	}
 	// A transaction can wait for SQLite's writer lock. Do not persist a
 	// registration based on evidence that expired while waiting.
+	stage = "sqlite.verified.authority_freshness"
 	if err := ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
@@ -8471,6 +8523,7 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 	if reg.CreatedAt.IsZero() {
 		reg.CreatedAt = reg.UpdatedAt
 	}
+	stage = "sqlite.verified.registration"
 	res, err := tx.ExecContext(ctx, `INSERT INTO token_registrations (id, token_id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, owner_address, status, reason, wallet_challenge_id, remote_ip, fingerprint, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM token_registrations WHERE token_id = ? AND status = 'pending')`, reg.ID, reg.TokenID, reg.Symbol, reg.Name, string(reg.Type), tokenAddressHex(reg.Address), reg.Decimals, bigString(reg.AmountWei), bigString(reg.DailyBudgetWei), reg.OwnerAddress.Hex(), string(reg.Status), reg.Reason, reg.WalletChallengeID, reg.RemoteIP, reg.Fingerprint, formatTime(reg.CreatedAt), formatTime(reg.UpdatedAt), reg.TokenID)
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
@@ -8482,6 +8535,7 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 	if n != 1 {
 		return domain.FaucetTokenRegistration{}, fmt.Errorf("%w: pending token registration already exists", domain.ErrTokenRegistrationPending)
 	}
+	stage = "sqlite.verified.token"
 	_, err = tx.ExecContext(ctx, `INSERT INTO faucet_tokens (id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'wallet_registration', '', ?, ?)`, reg.TokenID, reg.Symbol, reg.Name, string(reg.Type), tokenAddressHex(reg.Address), reg.Decimals, bigString(reg.AmountWei), bigString(reg.DailyBudgetWei), reg.OwnerAddress.Hex(), formatTime(reg.UpdatedAt), formatTime(reg.UpdatedAt))
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
@@ -8489,6 +8543,7 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 	// 6569: verified Wallet registration publishes a provisional listing
 	// without enabling distribution. Both rows and proof commit together.
 	if challengeNow != nil {
+		stage = "sqlite.verified.publication"
 		if _, err := tx.ExecContext(ctx, `INSERT INTO wallet_token_publication_6569
 			(token_id,owner_address,token_address,listed,curation_status,updated_at)
 			VALUES (?,?,?,1,'provisional',?)`, reg.TokenID, reg.OwnerAddress.Hex(),
@@ -8499,6 +8554,7 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 	// Preserve the canonical block identity in the durable audit record. A block
 	// number alone cannot distinguish competing forks at the same height.
 	detail := fmt.Sprintf("token=%s chain=%d block=%d block_hash=%s contract=%s owner=%s mechanism=%s name=%q symbol=%q decimals=%d verified_at=%s", reg.TokenID, evidence.ChainID, evidence.Block, evidence.BlockHash.Hex(), evidence.Contract.Hex(), evidence.Owner.Hex(), evidence.Mechanism, evidence.Name, evidence.Symbol, evidence.Decimals, evidence.VerifiedAt.UTC().Format(time.RFC3339Nano))
+	stage = "sqlite.verified.audit"
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, "token_registration_auto_approved", reg.OwnerAddress.Hex(), reg.ID, detail, reg.UpdatedAt.Format(time.RFC3339))
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
@@ -8512,6 +8568,7 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 		return domain.FaucetTokenRegistration{}, errors.New("stale verified token authority evidence before commit")
 	}
 	if challengeNow != nil {
+		stage = "sqlite.challenge.commit_validation"
 		if err := validateConsumedChallengeAtCommit1019(ctx, tx, reg); err != nil {
 			return domain.FaucetTokenRegistration{}, err
 		}
@@ -8519,6 +8576,7 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 	if err = ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
+	stage = "sqlite.verified.commit"
 	if err = tx.Commit(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}

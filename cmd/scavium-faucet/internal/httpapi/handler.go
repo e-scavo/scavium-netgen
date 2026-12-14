@@ -189,7 +189,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/wallet/tokens/", handleOwnerTokenPath6569(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/wallet/tokens/"))
 	mux.HandleFunc("/api/v1/wallet/token-registrations", handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "registrations", ""))
 	mux.HandleFunc("/api/v1/wallet/challenge", challengeHandler6567)
-	mux.HandleFunc("/api/v1/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins))
+	mux.HandleFunc("/api/v1/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
 	mux.HandleFunc("/api/v1/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
 	mux.HandleFunc("/api/v1/wallet/campaigns/", routeWalletFunding6562(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/wallet/campaigns/", deps.CampaignFunding6562, deps.Logger))
 	mux.HandleFunc("/api/v1/claim-result", handleClaimResult6568(deps.ReadService))
@@ -206,7 +206,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/api/v1/faucet/wallet/tokens/", handleOwnerTokenPath6569(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/tokens/"))
 	mux.HandleFunc("/api/v1/faucet/wallet/token-registrations", handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "registrations", ""))
 	mux.HandleFunc("/api/v1/faucet/wallet/challenge", challengeHandler6567)
-	mux.HandleFunc("/api/v1/faucet/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins))
+	mux.HandleFunc("/api/v1/faucet/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
 	mux.HandleFunc("/api/v1/faucet/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
 	mux.HandleFunc("/api/v1/faucet/wallet/campaigns/", routeWalletFunding6562(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/campaigns/", deps.CampaignFunding6562, deps.Logger))
 	mux.HandleFunc("/api/v1/faucet/claim-result", handleClaimResult6568(deps.ReadService))
@@ -2153,8 +2153,14 @@ type walletOwnerCampaignRequest struct {
 	WalletSignature   string `json:"wallet_signature"`
 }
 
-func handleWalletTokenRegistration(read faucet.ReadService, trustedProxy string, allowedOrigins []string) http.HandlerFunc {
+func handleWalletTokenRegistration(read faucet.ReadService, trustedProxy string, allowedOrigins []string, loggers ...*observability.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		started := time.Now()
+		ctx, trace := faucet.WithRegistrationTrace6570(r.Context())
+		diagnostic := func(stage string, err error, outcome string) {
+			registrationDiagnostic6570(loggers, r, trace, stage, err, outcome, time.Since(started))
+		}
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
 			WriteError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", nil)
@@ -2167,11 +2173,13 @@ func handleWalletTokenRegistration(read faucet.ReadService, trustedProxy string,
 			return
 		}
 		if r.Context().Err() != nil {
+			diagnostic("http.context", r.Context().Err(), "unavailable")
 			WriteError(w, r, http.StatusServiceUnavailable, "token_registration_unavailable", "token registration unavailable", nil)
 			return
 		}
 		submitter, ok := read.(tokenRegistrationSubmitter)
 		if !ok {
+			diagnostic("http.submitter.binding", errors.New("registration adapter missing"), "unavailable")
 			WriteError(w, r, http.StatusServiceUnavailable, "token_registration_unavailable", "token registration unavailable", nil)
 			return
 		}
@@ -2208,18 +2216,28 @@ func handleWalletTokenRegistration(read faucet.ReadService, trustedProxy string,
 				return
 			}
 		}
-		reg, err := submitter.SubmitTokenRegistration(r.Context(), faucet.TokenRegistrationRequest{OwnerAddress: owner, TokenID: body.TokenID, Symbol: body.Symbol, Name: body.Name, Type: domain.TokenType(strings.TrimSpace(body.Type)), Address: tokenAddr, Decimals: body.Decimals, AmountWei: amount, DailyBudgetWei: budget, WalletChallengeID: body.WalletChallengeID, WalletSignature: body.WalletSignature, RemoteIP: iputil.RealIP(r, trustedProxy), Fingerprint: body.Fingerprint})
+		reg, err := submitter.SubmitTokenRegistration(ctx, faucet.TokenRegistrationRequest{OwnerAddress: owner, TokenID: body.TokenID, Symbol: body.Symbol, Name: body.Name, Type: domain.TokenType(strings.TrimSpace(body.Type)), Address: tokenAddr, Decimals: body.Decimals, AmountWei: amount, DailyBudgetWei: budget, WalletChallengeID: body.WalletChallengeID, WalletSignature: body.WalletSignature, RemoteIP: iputil.RealIP(r, trustedProxy), Fingerprint: body.Fingerprint})
 		if err != nil {
+			diagnostic("http.submit", err, "failed")
 			writeWalletRegistrationError5487(w, r, err)
 			return
 		}
 		// Even when a custom adapter ignores context cancellation, the
 		// HTTP boundary must not advertise a canceled submission as accepted.
 		if r.Context().Err() != nil {
+			diagnostic("http.response", r.Context().Err(), "unavailable")
 			WriteError(w, r, http.StatusServiceUnavailable, "token_registration_unavailable", "token registration unavailable", nil)
 			return
 		}
-		WriteJSON(w, http.StatusAccepted, reg)
+		// The commit is durable even if encoding/writing the response fails.
+		// Never try to emit a second HTTP status or resubmit the registration.
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		if err := json.NewEncoder(w).Encode(reg); err != nil {
+			diagnostic("http.response.write", err, "unavailable")
+			return
+		}
+		diagnostic("http.response", nil, string(reg.Status))
 	}
 }
 

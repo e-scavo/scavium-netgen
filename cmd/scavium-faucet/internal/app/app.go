@@ -212,10 +212,16 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 		}
 	}
 	readService := faucet.NewPersistentReadService(cfg, store, store, store)
-	if cfg.TokenAutoApprove {
-		if reader, ok := senderBundle.chainClient.(chain.AuthorityReader); ok {
-			readService.SetTokenAuthorityReader(reader)
-		}
+	authorityReader, authorityAvailable := senderBundle.chainClient.(chain.AuthorityReader)
+	if cfg.TokenAutoApprove && authorityAvailable {
+		readService.SetTokenAuthorityReader(authorityReader)
+	}
+	if logger != nil {
+		logger.Info("token registration authority binding 6570", map[string]any{
+			"auto_approve":               cfg.TokenAutoApprove,
+			"authority_reader_available": authorityAvailable,
+			"registration_reader_bound":  cfg.TokenAutoApprove && authorityAvailable,
+		})
 	}
 	readService.SetAbuseSignalRecorder(store)
 	readService.SetCampaignStore(store)

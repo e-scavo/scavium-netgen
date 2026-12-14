@@ -2010,15 +2010,20 @@ func (s *PersistentReadService) VerifyWalletProof(ctx context.Context, address c
 }
 
 // SubmitTokenRegistration persists a pending wallet-authenticated token registration request.
-func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req TokenRegistrationRequest) (domain.FaucetTokenRegistration, error) {
+func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req TokenRegistrationRequest) (_ domain.FaucetTokenRegistration, retErr error) {
+	stage := "service.start"
+	defer func() { retErr = domain.RegistrationStage6570(stage, retErr) }()
+	trace := registrationTrace6570(ctx)
 	// Iter1545: a canceled request must not start a wallet registration.
 	if err := ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
+	stage = "service.id"
 	id, err := randomID("tokreg")
 	if err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
+	stage = "service.validation"
 	now := s.now().UTC()
 	// Iter1546: the clock can be user-supplied in tests and cancel the request.
 	if err := ctx.Err(); err != nil {
@@ -2044,6 +2049,7 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 			return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "reserved_token_id")
 		}
 	}
+	stage = "service.catalog.read"
 	if tokenStore, ok := s.claims.(faucetTokenCatalogStore); ok {
 		if existing, err := tokenStore.GetFaucetToken(ctx, reg.TokenID); err == nil && existing.ID != "" {
 			return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "token_already_exists")
@@ -2058,6 +2064,7 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	// Reject unsupported stores before consuming a one-time wallet challenge.
 	// A registration requires an atomic registration + audit writer; a standalone
 	// registration writer is insufficient to guarantee durability.
+	stage = "service.writer.binding"
 	if _, ok := s.claims.(interface {
 		CreateTokenRegistrationWithAudit(context.Context, domain.FaucetTokenRegistration, domain.AdminAuditEntry) (domain.FaucetTokenRegistration, error)
 	}); !ok {
@@ -2065,10 +2072,12 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	}
 	// Validate ownership without consuming the challenge. Its consumption must
 	// commit atomically with the registration and audit, including auto-approval.
+	stage = "service.challenge.binding"
 	challengeStore, ok := s.claims.(walletChallengeStore)
 	if !ok {
 		return domain.FaucetTokenRegistration{}, errors.New("wallet challenge store unavailable")
 	}
+	stage = "service.challenge.read"
 	challenge, err := challengeStore.GetWalletChallenge(ctx, reg.WalletChallengeID, reg.OwnerAddress, now)
 	// Iter1550: cancellation takes precedence over a late invalid-challenge result.
 	if ctxErr := ctx.Err(); ctxErr != nil {
@@ -2084,11 +2093,13 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	if err := ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
+	stage = "service.signature"
 	if err := verifyWalletSignature(reg.OwnerAddress, challenge.Message, req.WalletSignature); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
 	// Fail closed before invoking an RPC if the store cannot atomically commit
 	// challenge consumption with either registration outcome.
+	stage = "service.writer.binding"
 	atomicRegistration, ok := s.claims.(interface {
 		CreateTokenRegistrationWithChallenge(context.Context, domain.FaucetTokenRegistration, domain.AdminAuditEntry, time.Time) (domain.FaucetTokenRegistration, error)
 		CreateVerifiedTokenRegistrationWithChallenge(context.Context, domain.FaucetTokenRegistration, chain.AuthorityEvidence, time.Time) (domain.FaucetTokenRegistration, error)
@@ -2096,8 +2107,11 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	if !ok {
 		return domain.FaucetTokenRegistration{}, errors.New("atomic wallet registration challenge writer unavailable")
 	}
+	stage = "service.authority.verify"
+	trace.Authority = "disabled"
 	var evidence *chain.AuthorityEvidence
 	if s.cfg.TokenAutoApprove {
+		trace.Authority = "reader_unavailable"
 		s.modeMu.RLock()
 		reader := s.authorityReader
 		s.modeMu.RUnlock()
@@ -2106,9 +2120,16 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 			verifyCtx, cancel := context.WithTimeout(ctx, tokenAuthorityRPCTimeout)
 			verified, verifyErr := chain.VerifyERC20Authority(verifyCtx, reader, s.cfg.ChainID, reg.Address, reg.OwnerAddress, s.cfg.MinConfirmations, s.cfg.TokenAuthorityRole)
 			cancel()
-			if verifyErr == nil && ctx.Err() == nil &&
-				verified.Name == reg.Name && verified.Symbol == reg.Symbol && int(verified.Decimals) == reg.Decimals {
-				evidence = &verified
+			trace.Authority = "verification_failed"
+			if errors.Is(verifyErr, context.DeadlineExceeded) {
+				trace.Authority = "verification_timeout"
+			}
+			if verifyErr == nil && ctx.Err() == nil {
+				trace.Authority = "metadata_mismatch"
+				if verified.Name == reg.Name && verified.Symbol == reg.Symbol && int(verified.Decimals) == reg.Decimals {
+					trace.Authority = "verified"
+					evidence = &verified
+				}
 			}
 		}
 	}
@@ -2118,23 +2139,41 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 	if err := ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
+	stage = "service.writer.clock"
 	writeNow := s.now()
 	if err := ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
 	var created domain.FaucetTokenRegistration
 	if evidence != nil {
+		stage = "service.writer.verified"
 		created, err = atomicRegistration.CreateVerifiedTokenRegistrationWithChallenge(ctx, reg, *evidence, writeNow)
 	} else {
+		stage = "service.writer.manual"
 		created, err = atomicRegistration.CreateTokenRegistrationWithChallenge(ctx, reg, domain.AdminAuditEntry{
 			Action: "token_registration_submit", Actor: req.OwnerAddress.Hex(),
 			Target: reg.ID, Detail: reg.TokenID, CreatedAt: now.Format(time.RFC3339),
 		}, writeNow)
 	}
+	trace.Persisted = err == nil
 	// Iter1920: transaction ownership belongs to the store; cancellation
 	// after commit must not be misreported as successful registration.
 	if ctxErr := ctx.Err(); ctxErr != nil {
+		stage = "service.writer.canceled"
+		if trace.Persisted {
+			stage = "service.response.after_commit"
+		}
+		// Keep the original persistence stage if the adapter already failed.
+		if err != nil {
+			var failure *domain.RegistrationFailure6570
+			if errors.As(err, &failure) {
+				stage = failure.Stage
+			}
+		}
 		return domain.FaucetTokenRegistration{}, ctxErr
+	}
+	if errors.Is(err, domain.ErrTokenRegistrationExists6570) {
+		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "token_already_exists")
 	}
 	return created, err
 }
