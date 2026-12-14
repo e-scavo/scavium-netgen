@@ -134,13 +134,36 @@ func TestBroadcast3898Child(t *testing.T) {
 	hash := common.HexToHash(os.Getenv("SCAVIUM_3898_HASH"))
 	header := &types.Header{Number: big.NewInt(100), Extra: []byte("3895")}
 	rpc := &reconciliationRPC86{chainID: 31337, height: 110, header: header, receipt: &types.Receipt{TxHash: hash, BlockNumber: big.NewInt(100), BlockHash: header.Hash(), Status: types.ReceiptStatusSuccessful, GasUsed: 21000}}
-	fence, err := s.AcquireReconciliationFence(ctx, "operator-3898-"+os.Getenv("SCAVIUM_3898_RUN"), time.Minute)
-	if err != nil {
+	// The underlying acquisition already retries BUSY on fresh transactions,
+	// but deliberately has a short fixed retry ceiling for operational use.
+	// This four-process stress test uses an explicit bounded caller retry when
+	// SQLite remains busy; stale ownership, barriers and corruption are *never*
+	// retried. Whichever process wins is still the only permitted resolver.
+	acquireCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	var fence *ReconciliationFence
+	for {
+		fence, err = s.AcquireReconciliationFence(acquireCtx, "operator-3898-"+os.Getenv("SCAVIUM_3898_RUN"), time.Minute)
+		if err == nil {
+			break
+		}
 		if strings.Contains(err.Error(), "already held") {
 			fmt.Println("RESOLVED_3898=0")
 			return
 		}
-		t.Fatal(err)
+		if !isSQLiteBusyReservation(err) {
+			t.Fatal(err)
+		}
+		if acquireCtx.Err() != nil {
+			t.Fatalf("acquire fence remained busy until deadline: %v", err)
+		}
+		timer := time.NewTimer(30 * time.Millisecond)
+		select {
+		case <-acquireCtx.Done():
+			timer.Stop()
+			t.Fatalf("acquire fence timed out under SQLite contention: %v", err)
+		case <-timer.C:
+		}
 	}
 	summary, err := s.ReconcileConfirmedSignedTransactionsFenced(ctx, rpc, 3, *fence, 1)
 	if err != nil {

@@ -20612,3 +20612,14 @@ La aceptación del ZIP exacto sobre una base limpia debe constar en el registro 
 Pendiente del operador: aceptación DEV con Go 1.24.13 y su almacenamiento real. No hubo una ejecución global con race ni una medición nueva de Staticcheck/gopls. La revisión se limita a los fallos y omisiones observados y a las fixtures intervenidas; ejecutar toda la suite no equivale a auditar cada intención histórica. X.5 conserva 82%/18%. TESTNET 6569.2 y APPLY/replay/POST-APPLY mantienen su aceptación previa, sin operaciones nuevas.
 
 Documentación actual: ENTREGA, AUDITORIA_SUITE_GENERAL, X5, HANDOFF, PROMPT_MAESTRO, PROXIMA_TAREA, REVISION_FIXTURES, VALIDACIONES y CAMBIOS/SHA256 del corte 6569.6. El verificador actual usa preimágenes y copias independientes, y exige recorrer la cadena histórica completa.
+
+
+## Corte 6569.7 - suite general historica, schema fixture y base formateada
+
+Base del operador: `scavium-netgen-phaseX.impl26.iter6569.6.implementado.zip`, SHA256 d36efa83a5597a7196b4007e698dbdcf0c6275f1ba11c5ba95f07ff8632395be. Se preserva todo el prefijo historico 6569.6.
+
+Se reutiliza `openFreshDurableTestStore6569_6` para los 20 casos historicos 6146. Las verificaciones reales de migracion faltante y reapertura permanecen. Se conservan los invariantes de campañas e idempotencia y una reconciliacion por cuatro procesos.
+
+Se reconoce el cambio puntual en la importacion del fixture 6569.6 efectuado por el editor del operador: hash anterior 8fb9aaab14d97fb55b724017e1d8283a35fee04c9fe7689ed42b01bf131a82a8, hash actual 051ad05f8c7e8137d9c61294560eb4aed64ac4bf11cb51add4385958b28da45c. La historia anterior no se reescribe: la fuente previa se preserva y se reproduce en sombra.
+
+No hay cambios en codigo productivo, migraciones SQL ni pruebas que exijan corrupcion real de datos de operacion. La suite integral es distinta de las focales; nginx no se exige para comenzar.

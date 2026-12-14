@@ -49,7 +49,11 @@ func TestMigration6146AllHistoricalReceiptGuardsRejectMissingDDL(t *testing.T) {
 		count++
 		t.Run(trigger, func(t *testing.T) {
 			dbPath := filepath.Join(t.TempDir(), "guard.db")
-			s, err := Open(dbPath)
+			// This case tests detection of a missing historical guard, not
+			// repeated bootstrap of all migration files. Start from the
+			// independent, fully migrated durable fixture used elsewhere
+			// in this package; Migrate and the reopen below stay real.
+			s, err := openFreshDurableTestStore6569_6(t, dbPath)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -1,0 +1,37 @@
+SCAVIUM Faucet - Implementacion 26 - corte 6569.7
+Base aplicada: scavium-netgen-phaseX.impl26.iter6569.6.implementado.zip
+Base ZIP SHA256: d36efa83a5597a7196b4007e698dbdcf0c6275f1ba11c5ba95f07ff8632395be
+Entorno local: Go 1.23.2 linux/amd64, dependencias offline. No testnet, wallet ni servicios remotos.
+
+1) Comprobaciones focales sobre codigo nuevo, sin suites ocultas:
+   go test ./cmd/scavium-faucet/internal/httpapi -run '^TestCampaign489(5|6)' -count=20 -timeout=600s: PASS (20 repeticiones; log externo focused6569_7_repeated.log)
+   go test ./cmd/scavium-faucet/internal/store/sqlite -run '^Test(Broadcast3898ConcurrentProcessesSingleReconciliation|Migration6146AllHistoricalReceiptGuardsRejectMissingDDL|Migration6146EquivalentReceiptDDLFormattingAccepted)$' -count=5 -timeout=600s: PASS (5 repeticiones, 20 triggers inspeccionados; log externo store_focus5_verbose.log)
+
+2) Suite Go completa y normal (sin -v, sin -json, sin filtros):
+   go test ./... -count=1 -p=1 -timeout=600s
+   RESULTADO: PASS, FULL_GO_EXIT=0
+   Paquetes con tests: 33 x ok. Sin archivos de test: 16.
+   internal/httpapi: PASS en 9.242s
+   internal/store/sqlite: PASS en 258.998s
+   internal/testfixture: PASS en 0.334s
+   Invocacion con GOPROXY=off, GOSUMDB=off, GOTOOLCHAIN=local.
+   Nota: el modo go test sin inventario no demuestra cero SKIP; la dependencia externa de nginx sigue siendo opcional y cualquier SKIP sera INCOMPLETE en el runner estricto. No se declaran subtests contabilizados por JSON en esta corrida.
+
+3) Herramientas y auditoria local:
+   go vet ./...: PASS, VET_EXIT=0
+   go run ./scripts/impl26/canonicalguard --root . --go go --timeout 600s:
+      PASS (296 archivos productivos, 49 paquetes, 47 selectores de transaction hash, una excepcion QBFT, cero violaciones)
+   go build ./cmd/scavium-faucet ./cmd/scavium-faucet-v0 ./cmd/scavium-faucet/maintenance/check-various: PASS, BUILD_EXIT=0
+   gofmt -l todos los archivos .go de cmd/: sin archivos pendientes
+   python3 scripts/impl26/verify_warnings_6569_7.py: PASS, 108 entradas nil negativas documentadas. Los analizadores externos no se ejecutaron.
+   python3 -m unittest -v scripts.impl26.test_verify_warnings_6569_6 scripts.impl26.test_verify_warnings_6569_7 scripts.impl26.test_run_go_integral_6569_6 scripts.impl26.test_run_go_integral_6569_7 scripts.impl26.test_verify_impl26_delivery_6569_7: 52/52 PASS, exit 0.
+   Una corrida Python anterior bajo la carga simultanea de la integral SQLite habia tenido 1 fallo intermitente en un test historico de apagado de subprocesos; dos repeticiones posteriores sin esa carga terminaron 52/52 PASS. No se presenta como garantia de ausencia de flakes bajo carga.
+
+4) Integridad historica:
+   Los bytes operativos de schema_6569_6_test.go son los suministrados por el operador (SHA 051ad05f...) y pasan gofmt. El SHA historico publicado (8fb9aaab...) solo se reconstruye en un shadow aislado para validar la cadena inmutable; diferencia exclusiva del orden y agrupado de imports. No se restaura ni modifica el archivo del operador. El nuevo manifiesto sella los bytes aplicados a su ZIP.
+
+5) Limitaciones:
+   El resultado local corresponde a Go 1.23.2, no sustituye la aceptacion Go 1.24.13 en DEV del operador.
+   No hay prueba go test -race integral ni despliegue TESTNET.
+   No se altero el codigo productivo ni las 115 migraciones SQL.
+   El runner estricto con inventario no se corrio en esta aceptacion, por dependencia opcional nginx ausente: no se afirma 0 SKIP.

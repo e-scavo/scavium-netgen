@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +14,7 @@ import (
 
 	"scavium-netgen/cmd/scavium-faucet/internal/admin"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
+	"scavium-netgen/cmd/scavium-faucet/internal/testfixture"
 )
 
 // Iter4895: independent operating-system processes race to disable the same
@@ -30,20 +30,35 @@ func TestCampaign4895ProcessDisableWorker(t *testing.T) {
 	}
 	defer db.Close()
 	h := handleAdminCampaignDispatch(admin.NewSQLiteReadAdminService(db), nil, "", "/api/v1/admin/campaigns/")
-	for i := 0; i < 30; i++ {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/campaigns/process4895/disable", nil)
+	// Each contender can legitimately receive the API's explicit retryable
+	// response while another process commits. Thirty 15ms sleeps gave only
+	// 450ms of retry opportunity, less than SQLite's existing 5s busy timeout.
+	// Bound the *whole* workflow, but keep the same key on every attempt and
+	// fail immediately on any response other than OK or the documented 503.
+	deadline := time.Now().Add(15 * time.Second)
+	for attempt := 1; ; attempt++ {
+		ctx, cancel := context.WithDeadline(context.Background(), deadline)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/campaigns/process4895/disable", nil).WithContext(ctx)
 		req.Header.Set(idempotencyKeyHeader, "process4895-disable-key")
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
+		cancel()
 		if rec.Code == http.StatusOK {
 			return
 		}
 		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "campaign_disable_retry_required") {
-			t.Fatalf("disable %d: %s", rec.Code, rec.Body.String())
+			t.Fatalf("disable attempt %d: %d %s", attempt, rec.Code, rec.Body.String())
 		}
-		time.Sleep(15 * time.Millisecond)
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			t.Fatalf("keyed disable never converged after %d attempts; last response: %s", attempt, rec.Body.String())
+		}
+		pause := 30 * time.Millisecond
+		if pause > remaining {
+			pause = remaining
+		}
+		time.Sleep(pause)
 	}
-	t.Fatal("disable did not converge")
 }
 
 func TestCampaign4895IndependentProcessesKeyedDisable(t *testing.T) {
