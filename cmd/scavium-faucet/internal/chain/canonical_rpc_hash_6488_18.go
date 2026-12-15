@@ -5,6 +5,7 @@ import (
 	"math/big"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/canonicalrpc"
+	"scavium-netgen/cmd/scavium-faucet/internal/observability"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -18,6 +19,7 @@ type CanonicalRPCBlockReader6488_18 = canonicalrpc.Reader
 // CanonicalRPCBlockByNumber6488_18 obtains identity and header from the SAME
 // eth_getBlockByNumber response. Missing published identity always fails closed.
 func (c *Client) CanonicalRPCBlockByNumber6488_18(ctx context.Context, number *big.Int) (CanonicalRPCBlock6488_18, error) {
+	defer observability.ObserveLifecycleRPC6572(ctx)()
 	if c == nil || c.ec == nil {
 		return CanonicalRPCBlock6488_18{}, canonicalrpc.ErrUnavailable
 	}

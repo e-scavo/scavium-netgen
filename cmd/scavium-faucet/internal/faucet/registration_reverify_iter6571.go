@@ -133,7 +133,7 @@ func (s *PersistentReadService) ReverifyRegistration6571(ctx context.Context, id
 		return domain.FaucetTokenRegistration{}, domain.ErrOwnerResourceConflict6569
 	}
 	for _, token := range s.cfg.NormalizedTokens() {
-		if token.ID == reg.TokenID || token.Type == domain.TokenTypeERC20 && token.Address == reg.Address {
+		if strings.EqualFold(token.ID, reg.TokenID) || token.Type == domain.TokenTypeERC20 && token.Address == reg.Address {
 			return domain.FaucetTokenRegistration{}, domain.ErrOwnerResourceConflict6569
 		}
 	}

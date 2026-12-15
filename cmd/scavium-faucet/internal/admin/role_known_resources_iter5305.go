@@ -23,6 +23,10 @@ func adminKnownResource5305(path string) bool {
 		"/api/v1/admin/invitations", "/api/v1/admin/allowlist", "/api/v1/admin/audit":
 		return true
 	}
+	if strings.HasPrefix(path, "/api/v1/admin/owner-lifecycle/") {
+		parts := strings.Split(strings.TrimPrefix(path, "/api/v1/admin/owner-lifecycle/"), "/")
+		return len(parts) == 2 && (parts[0] == "token" || parts[0] == "campaign") && validOperatorClaimID4698(parts[1])
+	}
 	// Single administrative resources and their enumerated actions.
 	for _, resource := range []struct {
 		prefix  string

@@ -175,7 +175,7 @@ func (s *Store) EndSignedBroadcast(ctx context.Context, claimID string, hash com
 	// Iter2924: a DELETE trigger can preserve the unresolved row while
 	// corrupting nonce, signer, chain or signed bytes. Count alone is not
 	// sufficient to release the recovery barrier.
-	if err := authorizeSignedBroadcastTx2723(ctx, tx, claimID, hash); err != nil {
+	if err := validateSignedBroadcastJournalTx6572(ctx, tx, claimID, hash); err != nil {
 		return fmt.Errorf("signed RPC journal changed during marker release: %w", err)
 	}
 	// Iter2928: a DELETE trigger may create a lease after the initial

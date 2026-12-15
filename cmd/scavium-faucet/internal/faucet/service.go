@@ -30,20 +30,21 @@ type StatusResponse struct {
 
 // ConfigResponse is returned by public faucet config endpoints.
 type ConfigResponse struct {
-	NetworkName         string                   `json:"network_name"`
-	ChainID             int64                    `json:"chain_id"`
-	Symbol              string                   `json:"symbol"`
-	AmountWei           string                   `json:"amount_wei"`
-	Tokens              []TokenResponse          `json:"tokens,omitempty"`
-	CooldownSeconds     int                      `json:"cooldown_seconds"`
-	ExplorerTxURL       string                   `json:"explorer_tx_url"`
-	WalletPublicRPCURL  string                   `json:"wallet_public_rpc_url,omitempty"`
-	DryRun              bool                     `json:"dry_run"`
-	RateLimitIPPerHour  int                      `json:"rate_limit_ip_per_hour"`
-	RateLimitAddrPerDay int                      `json:"rate_limit_addr_per_day"`
-	CaptchaProvider     string                   `json:"captcha_provider"`
-	CaptchaSiteKey      string                   `json:"captcha_site_key,omitempty"`
-	ClaimAdmission      ClaimAdmissionConfig6567 `json:"claim_admission"`
+	OwnerEconomicLifecycle6572 map[string]any           `json:"owner_economic_lifecycle,omitempty"`
+	NetworkName                string                   `json:"network_name"`
+	ChainID                    int64                    `json:"chain_id"`
+	Symbol                     string                   `json:"symbol"`
+	AmountWei                  string                   `json:"amount_wei"`
+	Tokens                     []TokenResponse          `json:"tokens,omitempty"`
+	CooldownSeconds            int                      `json:"cooldown_seconds"`
+	ExplorerTxURL              string                   `json:"explorer_tx_url"`
+	WalletPublicRPCURL         string                   `json:"wallet_public_rpc_url,omitempty"`
+	DryRun                     bool                     `json:"dry_run"`
+	RateLimitIPPerHour         int                      `json:"rate_limit_ip_per_hour"`
+	RateLimitAddrPerDay        int                      `json:"rate_limit_addr_per_day"`
+	CaptchaProvider            string                   `json:"captcha_provider"`
+	CaptchaSiteKey             string                   `json:"captcha_site_key,omitempty"`
+	ClaimAdmission             ClaimAdmissionConfig6567 `json:"claim_admission"`
 }
 
 // AddressStatusResponse describes whether an address can request funds now.

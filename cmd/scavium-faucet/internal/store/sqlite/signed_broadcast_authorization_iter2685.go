@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ethereum/go-ethereum/core/types"
 	"math/big"
+
+	"github.com/ethereum/go-ethereum/core/types"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -41,6 +42,18 @@ func (s *Store) AuthorizeSignedBroadcast(ctx context.Context, claimID string, ha
 // must share one SQLite writer epoch: otherwise journal metadata could change
 // after the public preflight but before the marker is committed.
 func authorizeSignedBroadcastTx2723(ctx context.Context, tx *sql.Tx, claimID string, hash common.Hash) error {
+	if err := validateSignedBroadcastJournalTx6572(ctx, tx, claimID, hash); err != nil {
+		return err
+	}
+	return requireLifecycleClaimGate6572(ctx, tx, claimID)
+}
+
+// A returning RPC must be allowed to release its own exact durable window
+// even if a hold/revocation was committed AFTER BeginSignedBroadcast. This
+// validates the same historical journal, fence, bytes and sending ownership;
+// it never authorizes a new network call. All begin/preflight paths use the
+// wrapper above, under the same writer reservation.
+func validateSignedBroadcastJournalTx6572(ctx context.Context, tx *sql.Tx, claimID string, hash common.Hash) error {
 	// Acquire the writer reservation before reading the fence and journal.
 	if _, err := tx.ExecContext(ctx, `UPDATE reconciliation_fence SET generation=generation WHERE id=1`); err != nil {
 		return err

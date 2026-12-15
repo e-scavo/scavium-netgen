@@ -262,7 +262,7 @@ func (s *Store) Migrate(ctx context.Context) error {
 		return fmt.Errorf("verify operator quarantine guards: %w", err)
 	}
 
-	return nil
+	return s.verifyOwner6572Schema(ctx)
 }
 
 // verifySignedRecoveryGuards6116 validates the critical signed-payout SQL
@@ -8070,7 +8070,7 @@ func (s *Store) GetFaucetToken(ctx context.Context, id string) (domain.FaucetTok
 // ListEnabledFaucetTokens reads the complete enabled catalog using a single
 // SQLite SELECT snapshot, avoiding offset-page drift during concurrent edits.
 func (s *Store) ListEnabledFaucetTokens(ctx context.Context) ([]domain.FaucetTokenCatalogEntry, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at FROM faucet_tokens WHERE enabled = 1 ORDER BY id ASC`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, symbol, name, token_type, token_address, decimals, amount_wei, daily_budget_wei, enabled, owner_address, source, metadata, created_at, updated_at FROM faucet_tokens ft WHERE enabled = 1 AND `+lifecycleTokenGateSQL6572("ft.id")+` ORDER BY id ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -8571,6 +8571,11 @@ func (s *Store) createVerifiedTokenRegistration(ctx context.Context, reg domain.
 	}
 	if err = ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
+	}
+	if challengeNow != nil {
+		if err = maybeEnrollLifecycleToken6572(ctx, tx, reg.TokenID); err != nil {
+			return domain.FaucetTokenRegistration{}, err
+		}
 	}
 	stage = "sqlite.verified.commit"
 	if err = tx.Commit(); err != nil {

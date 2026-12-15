@@ -25,6 +25,18 @@ func (s *Store) disableTokenCascadeWithAction5348(ctx context.Context, tx *sql.T
 	if action == "token_disable_extraordinary" && evidence == "" {
 		return "", fmt.Errorf("extraordinary revocation requires signed evidence")
 	}
+	var managed int
+	if err := tx.QueryRowContext(ctx, "SELECT CASE WHEN "+lifecycleManagedSQL6572("?")+" THEN 1 ELSE 0 END", id, id).Scan(&managed); err != nil {
+		return "", err
+	}
+	if managed == 1 {
+		if action != "token_disable_extraordinary" {
+			return "", errLifecycleRequired6572
+		}
+		if err := startLifecyclePermit6572(ctx, tx, id, id, "extraordinary_revocation", ""); err != nil {
+			return "", err
+		}
+	}
 	at, err := s.monotonicTokenCascadeDisable4506(ctx, tx, id)
 	if err != nil {
 		return "", err
@@ -51,6 +63,17 @@ func (s *Store) disableTokenCascadeWithAction5348(ctx context.Context, tx *sql.T
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_audit_logs (action, actor, target, detail, created_at) VALUES (?, ?, ?, ?, ?)`, action, actor, id, fmt.Sprintf("dependent_campaigns_disabled=%d%s", disabled, evidence), at)
 	if err != nil {
 		return "", fmt.Errorf("token disable audit: %w", err)
+	}
+	if managed == 1 {
+		if _, err = tx.ExecContext(ctx, `UPDATE owner_lifecycle_campaigns_6572 SET generation=generation+1,token_authorization_generation=0,state='blocked',held=0,updated_at=? WHERE token_id=?`, at, id); err != nil {
+			return "", err
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE owner_lifecycle_tokens_6572 SET generation=generation+1,state='blocked',held=0,updated_at=? WHERE token_id=?`, at, id); err != nil {
+			return "", err
+		}
+		if err = endLifecyclePermit6572(ctx, tx); err != nil {
+			return "", err
+		}
 	}
 	return at, nil
 }

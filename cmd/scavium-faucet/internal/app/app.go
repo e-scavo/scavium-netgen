@@ -27,6 +27,7 @@ import (
 	"scavium-netgen/cmd/scavium-faucet/internal/funding"
 	"scavium-netgen/cmd/scavium-faucet/internal/httpapi"
 	"scavium-netgen/cmd/scavium-faucet/internal/observability"
+	"scavium-netgen/cmd/scavium-faucet/internal/ownerintent"
 	"scavium-netgen/cmd/scavium-faucet/internal/ready"
 	"scavium-netgen/cmd/scavium-faucet/internal/store/sqlite"
 	"scavium-netgen/cmd/scavium-faucet/internal/version"
@@ -137,6 +138,20 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 			return nil, fmt.Errorf("bind live database identity: %w", err)
 		}
 	}
+	// Classify the candidate catalog before static configuration can win over
+	// an existing managed/blocked ID or an alias of its contract.
+	if err := store.PrepareOwnerLifecycle6572(ctx); err != nil {
+		_ = store.Close()
+		cancel()
+		return nil, fmt.Errorf("prepare owner lifecycle: %w", err)
+	}
+	for _, token := range cfg.NormalizedTokens() {
+		if err := store.CheckOwnerLifecycleStaticToken6572(ctx, token.ID, token.Address); err != nil {
+			_ = store.Close()
+			cancel()
+			return nil, err
+		}
+	}
 	if _, err := abuse.PruneSignalsByRetention(ctx, store, cfg.AbuseSignalRetentionDays, time.Now().UTC()); err != nil {
 		_ = store.Close()
 		cancel()
@@ -148,6 +163,36 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 		_ = store.Close()
 		cancel()
 		return nil, err
+	}
+
+	// 6562: only the configured live chain reader may validate funding deposits.
+	// No owner-supplied RPC URL and no signer/private key are exposed to Wallet.
+	var ownerFunding6562 *funding.Processor
+	if !cfg.DryRun && senderBundle.chainClient != nil && senderBundle.signer != nil {
+		verifier, okVerifier := senderBundle.chainClient.(funding.ChainReader)
+		balances, okBalances := senderBundle.chainClient.(funding.BalanceReader)
+		if okVerifier && okBalances {
+			ownerFunding6562 = funding.NewProcessor(store, verifier, balances, senderBundle.signer.Address(), cfg.ChainID, cfg.MinConfirmations, nil)
+		}
+		if liveSender, ok := senderBundle.sender.(*chain.EthSender); ok {
+			liveSender.SetFundingGuard6562(store)
+		}
+	}
+	// Bind managed lifecycle before startup recovery or worker activation. A
+	// disabled or incomplete configuration never enables managed distribution.
+	var ownerLifecycle6572 *sqlite.OwnerLifecycle6572
+	if !cfg.DryRun && cfg.TokenAutoApprove && ownerFunding6562 != nil && ownerintent.ValidAudience(cfg.PublicBaseURL) {
+		ownerLifecycle6572, err = sqlite.NewOwnerLifecycle6572(ctx, store, ownerFunding6562, cfg.PublicBaseURL, cfg.TokenAuthorityRole)
+	} else {
+		err = store.DisableOwnerLifecycleRuntime6572(ctx)
+	}
+	if err != nil {
+		_ = store.Close()
+		if senderBundle.chainClient != nil {
+			senderBundle.chainClient.Close()
+		}
+		cancel()
+		return nil, fmt.Errorf("owner lifecycle binding: %w", err)
 	}
 
 	if !cfg.DryRun {
@@ -196,19 +241,6 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 		if liveSender, ok := senderBundle.sender.(*chain.EthSender); ok {
 			liveSender.SetJournal(store)
 			liveSender.RequireDurableLiveSafety()
-		}
-	}
-	// 6562: only the configured live chain reader may validate funding deposits.
-	// No owner-supplied RPC URL and no signer/private key are exposed to Wallet.
-	var ownerFunding6562 *funding.Processor
-	if !cfg.DryRun && senderBundle.chainClient != nil && senderBundle.signer != nil {
-		verifier, okVerifier := senderBundle.chainClient.(funding.ChainReader)
-		balances, okBalances := senderBundle.chainClient.(funding.BalanceReader)
-		if okVerifier && okBalances {
-			ownerFunding6562 = funding.NewProcessor(store, verifier, balances, senderBundle.signer.Address(), cfg.ChainID, cfg.MinConfirmations, nil)
-		}
-		if liveSender, ok := senderBundle.sender.(*chain.EthSender); ok {
-			liveSender.SetFundingGuard6562(store)
 		}
 	}
 	readService := faucet.NewPersistentReadService(cfg, store, store, store)
@@ -304,6 +336,7 @@ func NewWithLogger(cfg config.Config, logger *observability.Logger) (*App, error
 			Metrics:               metrics,
 			WalletRuntimeProvider: newWalletRuntimeProvider(cfg, senderBundle, store),
 			CampaignFunding6562:   ownerFunding6562,
+			OwnerLifecycle6572:    ownerLifecycle6572,
 		}),
 		ctx:              ctx,
 		cancel:           cancel,

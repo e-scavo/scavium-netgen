@@ -148,6 +148,9 @@ func (s *Store) ReverifyPendingRegistration6571(ctx context.Context, original do
 	if err = ctx.Err(); err != nil {
 		return domain.FaucetTokenRegistration{}, err
 	}
+	if err = maybeEnrollLifecycleToken6572(ctx, tx, reg.TokenID); err != nil {
+		return domain.FaucetTokenRegistration{}, err
+	}
 	stage = "sqlite.reverify.commit"
 	if err = tx.Commit(); err != nil {
 		return domain.FaucetTokenRegistration{}, err

@@ -110,10 +110,11 @@ type WalletRuntimeProvider interface {
 
 // Dependencies groups the services and settings required to build the HTTP API.
 type Dependencies struct {
-	ReadinessChecks []ready.Check
-	ReadService     faucet.ReadService
-	VersionInfo     version.Info
-	AdminService    admin.AdminService
+	OwnerLifecycle6572 *sqlite.OwnerLifecycle6572
+	ReadinessChecks    []ready.Check
+	ReadService        faucet.ReadService
+	VersionInfo        version.Info
+	AdminService       admin.AdminService
 	// Separate privileged SQLite-only mutation capability; nil means disabled.
 	ExtraordinaryRevocationStore interface {
 		RevokeVerifiedTokenWithApproval5343(context.Context, uint64, ed25519.PublicKey, revocationauthority.Authorization, []byte, time.Time) error
@@ -180,41 +181,45 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.HandleFunc("/health", handleHealth(deps.Metrics))
 	mux.HandleFunc("/ready", handleReady(deps.ReadinessChecks))
 	mux.HandleFunc("/api/v1/status", handleFaucetStatus(deps.ReadService))
-	mux.HandleFunc("/api/v1/config", handleFaucetConfig(deps.ReadService))
+	mux.HandleFunc("/api/v1/config", handleFaucetConfig(deps.ReadService, deps.OwnerLifecycle6572))
 	mux.HandleFunc("/api/v1/tokens", handleFaucetTokens(deps.ReadService))
 	mux.HandleFunc("/api/v1/campaigns/compatibility", handlePublicCampaignCompatibility6564(deps.ReadService))
 	mux.HandleFunc("/api/v1/catalog/tokens", handleDiscovery6569(deps.ReadService, "tokens"))
 	mux.HandleFunc("/api/v1/catalog/campaigns", handleDiscovery6569(deps.ReadService, "campaigns"))
-	mux.HandleFunc("/api/v1/wallet/tokens", handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "tokens", ""))
-	mux.HandleFunc("/api/v1/wallet/tokens/", handleOwnerTokenPath6569(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/wallet/tokens/"))
+	mux.HandleFunc("/api/v1/wallet/tokens", ownerLifecycleWallet6572(deps, handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "tokens", "")))
+	mux.HandleFunc("/api/v1/wallet/tokens/", ownerLifecycleWallet6572(deps, handleOwnerTokenPath6569(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/wallet/tokens/")))
 	mux.HandleFunc("/api/v1/wallet/token-registrations", handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "registrations", ""))
 	mux.HandleFunc("/api/v1/wallet/token-registrations/", handleRegistrationReverify6571(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/wallet/token-registrations/", deps.Logger))
 	mux.HandleFunc("/api/v1/wallet/challenge", challengeHandler6567)
 	mux.HandleFunc("/api/v1/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
-	mux.HandleFunc("/api/v1/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
-	mux.HandleFunc("/api/v1/wallet/campaigns/", routeWalletFunding6562(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/wallet/campaigns/", deps.CampaignFunding6562, deps.Logger))
+	mux.HandleFunc("/api/v1/wallet/campaigns", ownerLifecycleWallet6572(deps, handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger)))
+	mux.HandleFunc("/api/v1/wallet/campaigns/", ownerLifecycleWallet6572(deps, routeWalletFunding6562(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/wallet/campaigns/", deps.CampaignFunding6562, deps.Logger)))
 	mux.HandleFunc("/api/v1/claim-result", handleClaimResult6568(deps.ReadService))
 	mux.HandleFunc("/api/v1/claim", handleCreateClaim(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger, deps.Metrics))
 	mux.HandleFunc("/api/v1/claim/", handleGetClaim(deps.ReadService, "/api/v1/claim/"))
 	mux.HandleFunc("/api/v1/address/", handleAddressDispatch(deps.ReadService, "/api/v1/address/", "/status"))
 	mux.HandleFunc("/api/v1/faucet/status", handleFaucetStatus(deps.ReadService))
-	mux.HandleFunc("/api/v1/faucet/config", handleFaucetConfig(deps.ReadService))
+	mux.HandleFunc("/api/v1/faucet/config", handleFaucetConfig(deps.ReadService, deps.OwnerLifecycle6572))
 	mux.HandleFunc("/api/v1/faucet/tokens", handleFaucetTokens(deps.ReadService))
 	mux.HandleFunc("/api/v1/faucet/campaigns/compatibility", handlePublicCampaignCompatibility6564(deps.ReadService))
 	mux.HandleFunc("/api/v1/faucet/catalog/tokens", handleDiscovery6569(deps.ReadService, "tokens"))
 	mux.HandleFunc("/api/v1/faucet/catalog/campaigns", handleDiscovery6569(deps.ReadService, "campaigns"))
-	mux.HandleFunc("/api/v1/faucet/wallet/tokens", handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "tokens", ""))
-	mux.HandleFunc("/api/v1/faucet/wallet/tokens/", handleOwnerTokenPath6569(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/tokens/"))
+	mux.HandleFunc("/api/v1/faucet/wallet/tokens", ownerLifecycleWallet6572(deps, handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "tokens", "")))
+	mux.HandleFunc("/api/v1/faucet/wallet/tokens/", ownerLifecycleWallet6572(deps, handleOwnerTokenPath6569(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/tokens/")))
 	mux.HandleFunc("/api/v1/faucet/wallet/token-registrations", handleOwnerCatalog6569(deps.ReadService, deps.WalletAllowedOrigins, "registrations", ""))
 	mux.HandleFunc("/api/v1/faucet/wallet/token-registrations/", handleRegistrationReverify6571(deps.ReadService, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/token-registrations/", deps.Logger))
 	mux.HandleFunc("/api/v1/faucet/wallet/challenge", challengeHandler6567)
 	mux.HandleFunc("/api/v1/faucet/wallet/tokens/register", handleWalletTokenRegistration(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
-	mux.HandleFunc("/api/v1/faucet/wallet/campaigns", handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger))
-	mux.HandleFunc("/api/v1/faucet/wallet/campaigns/", routeWalletFunding6562(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/campaigns/", deps.CampaignFunding6562, deps.Logger))
+	mux.HandleFunc("/api/v1/faucet/wallet/campaigns", ownerLifecycleWallet6572(deps, handleWalletOwnerCampaigns(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger)))
+	mux.HandleFunc("/api/v1/faucet/wallet/campaigns/", ownerLifecycleWallet6572(deps, routeWalletFunding6562(deps.ReadService, deps.AdminService, deps.TrustedProxy, deps.WalletAllowedOrigins, "/api/v1/faucet/wallet/campaigns/", deps.CampaignFunding6562, deps.Logger)))
 	mux.HandleFunc("/api/v1/faucet/claim-result", handleClaimResult6568(deps.ReadService))
 	mux.HandleFunc("/api/v1/faucet/claim", handleCreateClaim(deps.ReadService, deps.TrustedProxy, deps.WalletAllowedOrigins, deps.Logger, deps.Metrics))
 	mux.HandleFunc("/api/v1/faucet/claim/", handleGetClaim(deps.ReadService, "/api/v1/faucet/claim/"))
 	mux.HandleFunc("/api/v1/faucet/address/", handleAddressDispatch(deps.ReadService, "/api/v1/faucet/address/", "/eligibility"))
+	for _, prefix := range []string{"/api/v1/", "/api/v1/faucet/"} {
+		mux.HandleFunc(prefix+"wallet/intent-challenge", ownerLifecycleWallet6572(deps, handleNotFound))
+		mux.HandleFunc(prefix+"wallet/operations/", ownerLifecycleWallet6572(deps, handleNotFound))
+	}
 	mux.HandleFunc("/api/v1/version", handleVersion(deps.VersionInfo))
 	// Unknown /api/ paths get a JSON 404; everything else is served by the frontend.
 	mux.HandleFunc("/api/", handleNotFound)
@@ -222,6 +227,7 @@ func NewHandler(deps Dependencies) http.Handler {
 
 	// Admin routes — all protected by bearer-token auth.
 	adminMux := http.NewServeMux()
+	adminMux.HandleFunc("/api/v1/admin/owner-lifecycle/", ownerLifecycleAdmin6572(deps))
 	adminMux.HandleFunc("/api/v1/admin/whoami", handleAdminWhoAmI6519)
 	adminMux.HandleFunc("/api/v1/admin/dashboard", handleAdminDashboard(deps.AdminService))
 	adminMux.HandleFunc("/api/v1/admin/canonical-alerts", handleAdminCanonicalAlerts2952(deps.CanonicalAlertReader))
@@ -232,7 +238,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	adminMux.HandleFunc("/api/v1/admin/tokens", handleAdminTokens(deps.AdminService, deps.Logger, deps.TrustedProxy))
 	adminMux.HandleFunc("/api/v1/admin/publication", handleAdminPublication6569(deps.ReadService, deps.TrustedProxy))
 	adminMux.HandleFunc("/api/v1/admin/verified-revocation", handleVerifiedRevocation5352(deps))
-	adminMux.HandleFunc("/api/v1/admin/tokens/", handleAdminTokenDispatch(deps.AdminService, deps.Logger, deps.TrustedProxy, "/api/v1/admin/tokens/"))
+	adminMux.HandleFunc("/api/v1/admin/tokens/", ownerLifecycleLegacyAdmin6572(deps, "token", handleAdminTokenDispatch(deps.AdminService, deps.Logger, deps.TrustedProxy, "/api/v1/admin/tokens/")))
 	adminMux.HandleFunc("/api/v1/admin/token-registrations", handleAdminTokenRegistrations(deps.AdminService))
 	adminMux.HandleFunc("/api/v1/admin/token-registrations/", handleAdminTokenRegistrationDispatch(deps.AdminService, deps.Logger, deps.TrustedProxy, "/api/v1/admin/token-registrations/"))
 	adminMux.HandleFunc("/api/v1/admin/queue", handleAdminQueue(deps.AdminService))
@@ -246,7 +252,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	adminMux.HandleFunc("/api/v1/admin/blocklist", handleAdminBlocklist(deps.AdminService, deps.Logger, deps.TrustedProxy))
 	adminMux.HandleFunc("/api/v1/admin/campaigns", handleAdminCampaigns(deps.AdminService, deps.Logger, deps.TrustedProxy))
 	adminMux.HandleFunc("/api/v1/admin/campaigns/export.csv", handleAdminCampaignsCSV(deps.AdminService))
-	adminMux.HandleFunc("/api/v1/admin/campaigns/", handleAdminCampaignDispatch(deps.AdminService, deps.Logger, deps.TrustedProxy, "/api/v1/admin/campaigns/"))
+	adminMux.HandleFunc("/api/v1/admin/campaigns/", ownerLifecycleLegacyAdmin6572(deps, "campaign", handleAdminCampaignDispatch(deps.AdminService, deps.Logger, deps.TrustedProxy, "/api/v1/admin/campaigns/")))
 	adminMux.HandleFunc("/api/v1/admin/invitations", handleAdminInvitations(deps.AdminService, deps.Logger, deps.TrustedProxy))
 	adminMux.HandleFunc("/api/v1/admin/allowlist", handleAdminAllowlist(deps.AdminService, deps.Logger, deps.TrustedProxy))
 	adminMux.HandleFunc("/api/v1/admin/audit", handleAdminAuditLog(deps.AdminService))
@@ -344,7 +350,7 @@ func handleFaucetStatus(readService faucet.ReadService) http.HandlerFunc {
 	}
 }
 
-func handleFaucetConfig(readService faucet.ReadService) http.HandlerFunc {
+func handleFaucetConfig(readService faucet.ReadService, lifecycle ...*sqlite.OwnerLifecycle6572) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", http.MethodGet)
@@ -356,6 +362,9 @@ func handleFaucetConfig(readService faucet.ReadService) http.HandlerFunc {
 		if err != nil {
 			WriteError(w, r, http.StatusInternalServerError, "config_unavailable", "config unavailable", nil)
 			return
+		}
+		if len(lifecycle) > 0 && lifecycle[0] != nil {
+			cfg.OwnerEconomicLifecycle6572 = lifecycle[0].Capability(r.Context())
 		}
 		WriteJSON(w, http.StatusOK, cfg)
 	}

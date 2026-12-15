@@ -70,7 +70,25 @@ func (s *Store) FundingCampaign(ctx context.Context, owner common.Address, id st
 	if s == nil || s.db == nil || ctx == nil || owner == (common.Address{}) || id == "" || id != strings.TrimSpace(id) {
 		return funding.CampaignIdentity{}, funding.ErrNotOwner
 	}
-	return fundingCampaignIdentity6569(ctx, s.db, owner, id)
+	tx, e := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if e != nil {
+		return funding.CampaignIdentity{}, e
+	}
+	defer tx.Rollback()
+	c, e := fundingCampaignIdentity6569(ctx, tx, owner, id)
+	if e != nil {
+		return c, e
+	}
+	var n int
+	if e = tx.QueryRowContext(ctx, "SELECT CASE WHEN "+lifecycleManagedSQL6572("?")+" THEN 1 ELSE 0 END", c.TokenID, c.TokenID).Scan(&n); e != nil {
+		return funding.CampaignIdentity{}, e
+	}
+	// The historical processor may read credits but never issues positive
+	// instructions for managed resources, even when the new adapter is absent.
+	if n != 0 {
+		c.TokenEnabled = false
+	}
+	return c, nil
 }
 func fundingCampaignIdentity6569(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
@@ -122,6 +140,16 @@ func (s *Store) FundingSnapshot(ctx context.Context, owner common.Address, id st
 		return funding.Snapshot{}, err
 	}
 	defer tx.Rollback()
+	snap, err := fundingSnapshotTx6572(ctx, tx, owner, id)
+	if err != nil {
+		return snap, err
+	}
+	return snap, tx.Commit()
+}
+
+// The existing ledger calculation can also run inside the managed business
+// writer; a separate reader snapshot cannot authorize a concurrent mutation.
+func fundingSnapshotTx6572(ctx context.Context, tx *sql.Tx, owner common.Address, id string) (funding.Snapshot, error) {
 	ident, err := fundingCampaignIdentity6569(ctx, tx, owner, id)
 	if err != nil {
 		return funding.Snapshot{}, err
@@ -197,9 +225,6 @@ func (s *Store) FundingSnapshot(ctx context.Context, owner common.Address, id st
 		}
 		snap.LatestDepositAt = &when
 	}
-	if err := tx.Commit(); err != nil {
-		return snap, err
-	}
 	snap.TokenCreditedWei = credits.String()
 	snap.GasCreditedWei = gasCredits.String()
 	snap.TokenSpentWei = tokenSpent.String()
@@ -267,11 +292,19 @@ func (s *Store) fundingOutstanding6562(ctx context.Context, tokenID string, toke
 	if s == nil || s.db == nil || ctx == nil {
 		return nil, fmt.Errorf("missing funding store")
 	}
+	return fundingOutstandingQuery6572(ctx, s.db, tokenID, tokens)
+}
+
+type fundingQuery6572 interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+func fundingOutstandingQuery6572(ctx context.Context, q fundingQuery6572, tokenID string, tokens bool) (*big.Int, error) {
 	asset := "scv"
 	if tokens {
 		asset = "erc20"
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT amount_wei FROM owner_campaign_funding_deposits_6562 WHERE asset=? AND (?=0 OR token_id=?)`, asset, func() int {
+	rows, err := q.QueryContext(ctx, `SELECT amount_wei FROM owner_campaign_funding_deposits_6562 WHERE asset=? AND (?=0 OR token_id=?)`, asset, func() int {
 		if tokens {
 			return 1
 		}
@@ -307,9 +340,9 @@ func (s *Store) fundingOutstanding6562(ctx context.Context, tokenID string, toke
 	}
 	var spent *sql.Rows
 	if tokens {
-		spent, err = s.db.QueryContext(ctx, spendQ, tokenID)
+		spent, err = q.QueryContext(ctx, spendQ, tokenID)
 	} else {
-		spent, err = s.db.QueryContext(ctx, spendQ)
+		spent, err = q.QueryContext(ctx, spendQ)
 	}
 	if err != nil {
 		return nil, err
@@ -460,6 +493,9 @@ func (s *Store) FundingClaimReserved6562(ctx context.Context, claimID string) (b
 // SCV earmarked for campaigns. A managed claim can consume only its own gas
 // reservation, and must not spend any other campaign's ERC20 balance.
 func (s *Store) AuthorizePayoutFunding6562(ctx context.Context, claim domain.Claim, actualGasCost, nativeBalance, tokenBalance *big.Int) error {
+	if err := requireLifecycleClaimGate6572(ctx, s.db, claim.ID); err != nil {
+		return err
+	}
 	if actualGasCost == nil || actualGasCost.Sign() < 0 || nativeBalance == nil || nativeBalance.Sign() < 0 {
 		return funding.ErrInsufficient
 	}
@@ -532,10 +568,13 @@ func (s *Store) AuthorizePayoutFunding6562(ctx context.Context, claim domain.Cla
 }
 
 func (s *Store) FundingContractOutstanding6562(ctx context.Context, contract common.Address) (*big.Int, error) {
+	return fundingContractOutstandingQuery6572(ctx, s.db, contract)
+}
+func fundingContractOutstandingQuery6572(ctx context.Context, q fundingQuery6572, contract common.Address) (*big.Int, error) {
 	if contract == (common.Address{}) {
 		return new(big.Int), nil
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT d.amount_wei FROM owner_campaign_funding_deposits_6562 d JOIN faucet_tokens t ON t.id=d.token_id WHERE d.asset='erc20' AND lower(t.token_address)=lower(?)`, contract.Hex())
+	rows, err := q.QueryContext(ctx, `SELECT d.amount_wei FROM owner_campaign_funding_deposits_6562 d JOIN faucet_tokens t ON t.id=d.token_id WHERE d.asset='erc20' AND lower(t.token_address)=lower(?)`, contract.Hex())
 	if err != nil {
 		return nil, err
 	}
@@ -559,7 +598,7 @@ func (s *Store) FundingContractOutstanding6562(ctx context.Context, contract com
 	if err != nil {
 		return nil, err
 	}
-	spent, err := s.db.QueryContext(ctx, `SELECT f.reserved_token_wei FROM owner_campaign_funding_claims_6562 f JOIN requests r ON r.id=f.claim_id JOIN faucet_tokens t ON t.id=f.token_id WHERE r.status='confirmed' AND lower(t.token_address)=lower(?)`, contract.Hex())
+	spent, err := q.QueryContext(ctx, `SELECT f.reserved_token_wei FROM owner_campaign_funding_claims_6562 f JOIN requests r ON r.id=f.claim_id JOIN faucet_tokens t ON t.id=f.token_id WHERE r.status='confirmed' AND lower(t.token_address)=lower(?)`, contract.Hex())
 	if err != nil {
 		return nil, err
 	}

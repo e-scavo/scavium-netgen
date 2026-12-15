@@ -44,6 +44,17 @@ type AuthorityEvidence struct {
 	fallbackOwnerChecked bool           // only combined policy makes an initial owner decision
 }
 
+// authorityDenial6572 distinguishes a verified negative authority/policy
+// result from missing, malformed or inconsistent RPC evidence. Preserve the
+// historical error strings and owner-mismatch fallback sentinel.
+type authorityDenial6572 string
+
+func (e authorityDenial6572) Error() string { return string(e) }
+func AuthorityDenied6572(err error) bool {
+	var denial authorityDenial6572
+	return errors.Is(err, errAuthorityOwnerMismatch) || errors.As(err, &denial)
+}
+
 // VerifyERC20Authority applies the operator's authority policy consistently.
 // An Ownable match takes precedence; an explicitly configured AccessControl
 // role is a fallback. The role is never supplied by the registering wallet.
@@ -504,13 +515,13 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 		return AuthorityEvidence{}, nil, err
 	}
 	if len(code) == 0 {
-		return AuthorityEvidence{}, nil, errors.New("no contract bytecode")
+		return AuthorityEvidence{}, nil, authorityDenial6572("no contract bytecode")
 	}
 	// EIP-170 bounds deployed runtime code to 24,576 bytes. An oversized
 	// response is not safe evidence for automatic registration (including
 	// historical or nonconforming chains); require operator review.
 	if len(code) > 24576 {
-		return AuthorityEvidence{}, nil, errors.New("oversized contract bytecode requires manual review")
+		return AuthorityEvidence{}, nil, authorityDenial6572("oversized contract bytecode requires manual review")
 	}
 	// Standard EIP-1967 implementation, beacon and admin slots. A populated slot means
 	// that the contract requires a separate, explicitly reviewed proxy policy.
@@ -531,7 +542,7 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 			return AuthorityEvidence{}, nil, errors.New("invalid proxy storage ABI response")
 		}
 		if new(big.Int).SetBytes(raw).Sign() != 0 {
-			return AuthorityEvidence{}, nil, errors.New("proxy authority requires manual review")
+			return AuthorityEvidence{}, nil, authorityDenial6572("proxy authority requires manual review")
 		}
 	}
 	// ERC-1822/UUPS implementations may use the original PROXIABLE slot
@@ -553,21 +564,21 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 			return AuthorityEvidence{}, nil, errors.New("invalid legacy proxy storage ABI response")
 		}
 		if new(big.Int).SetBytes(raw).Sign() != 0 {
-			return AuthorityEvidence{}, nil, errors.New("legacy proxy authority requires manual review")
+			return AuthorityEvidence{}, nil, authorityDenial6572("legacy proxy authority requires manual review")
 		}
 	}
 	// EIP-7702 delegated accounts expose a 23-byte delegation designator,
 	// not ordinary token bytecode. A wallet delegation cannot establish
 	// token ownership through this conservative auto-approval policy.
 	if len(code) >= 2 && code[0] == 0xef && code[1] == 0x01 {
-		return AuthorityEvidence{}, nil, errors.New("delegated account code requires manual review")
+		return AuthorityEvidence{}, nil, authorityDenial6572("delegated account code requires manual review")
 	}
 	// PUSH0-based minimal proxies are a distinct runtime encoding from the
 	// classic EIP-1167 prefix. Neither may be auto-approved via owner/role.
 	push0ProxyPrefix := common.FromHex("0x365f5f375f5f365f73")
 	for i := 0; i+len(push0ProxyPrefix)+20 <= len(code); i++ {
 		if string(code[i:i+len(push0ProxyPrefix)]) == string(push0ProxyPrefix) {
-			return AuthorityEvidence{}, nil, errors.New("PUSH0 minimal proxy requires manual review")
+			return AuthorityEvidence{}, nil, authorityDenial6572("PUSH0 minimal proxy requires manual review")
 		}
 	}
 	// EIP-1167 minimal proxies delegate execution to another contract.
@@ -575,7 +586,7 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 		prefix := common.FromHex("0x363d3d373d3d3d363d73")
 		for i := 0; i+45 <= len(code); i++ {
 			if string(code[i:i+len(prefix)]) == string(prefix) {
-				return AuthorityEvidence{}, nil, errors.New("minimal proxy requires manual review")
+				return AuthorityEvidence{}, nil, authorityDenial6572("minimal proxy requires manual review")
 			}
 		}
 	}
@@ -635,7 +646,7 @@ func verifyERC20AuthorityBase(ctx context.Context, rpc AuthorityReader, chainID 
 // request. This primitive does not enable automatic registration by itself.
 func VerifyERC20Role(ctx context.Context, rpc AuthorityReader, chainID int64, contract, signer common.Address, confirmations uint64, role common.Hash) (AuthorityEvidence, error) {
 	if role == (common.Hash{}) {
-		return AuthorityEvidence{}, errors.New("default admin role cannot authorize token registration")
+		return AuthorityEvidence{}, authorityDenial6572("default admin role cannot authorize token registration")
 	}
 	base, at, err := verifyERC20AuthorityBase(ctx, rpc, chainID, contract, signer, confirmations)
 	if err != nil {
@@ -676,7 +687,7 @@ func VerifyERC20Role(ctx context.Context, rpc AuthorityReader, chainID int64, co
 
 func verifyRoleAt(ctx context.Context, rpc AuthorityReader, contract, signer common.Address, at *big.Int, role common.Hash) error {
 	if role == (common.Hash{}) {
-		return errors.New("default admin role cannot authorize token registration")
+		return authorityDenial6572("default admin role cannot authorize token registration")
 	}
 	// ERC-165 requires positive support for ERC-165 itself and a negative
 	// answer for the reserved invalid interface ID. Checking only the
@@ -703,6 +714,9 @@ func verifyRoleAt(ctx context.Context, rpc AuthorityReader, contract, signer com
 			return err
 		}
 		if !canonicalBool(response, check.want) {
+			if canonicalBool(response, !check.want) {
+				return authorityDenial6572("ERC165/AccessControl interface not positively verified")
+			}
 			return errors.New("ERC165/AccessControl interface not positively verified")
 		}
 	}
@@ -721,6 +735,9 @@ func verifyRoleAt(ctx context.Context, rpc AuthorityReader, contract, signer com
 		return err
 	}
 	if !canonicalTrue(response) {
+		if canonicalBool(response, false) {
+			return authorityDenial6572("signer lacks allowlisted AccessControl role")
+		}
 		return errors.New("signer lacks allowlisted AccessControl role")
 	}
 	if err := ctx.Err(); err != nil {
@@ -814,7 +831,7 @@ func readERC20Decimals(ctx context.Context, rpc AuthorityReader, contract common
 		}
 	}
 	if out[31] > 36 {
-		return 0, errors.New("unsupported token decimals")
+		return 0, authorityDenial6572("unsupported token decimals")
 	}
 	return out[31], nil
 }

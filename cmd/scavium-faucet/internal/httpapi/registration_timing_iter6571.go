@@ -29,21 +29,19 @@ func reverifyRegistrationID6571(path, prefix string) (string, bool) {
 
 func RegistrationTiming6571(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			next.ServeHTTP(w, r)
-			return
-		}
-		operation, write := time.Duration(0), time.Duration(0)
-		switch r.URL.Path {
-		case "/api/v1/wallet/challenge", "/api/v1/faucet/wallet/challenge":
-			operation, write = challengeOperationBudget6571, challengeWriteBudget6571
-		case "/api/v1/wallet/tokens/register", "/api/v1/faucet/wallet/tokens/register":
-			operation, write = registrationOperationBudget6571, registrationWriteBudget6571
-		default:
-			_, a := reverifyRegistrationID6571(r.URL.Path, "/api/v1/wallet/token-registrations/")
-			_, b := reverifyRegistrationID6571(r.URL.Path, "/api/v1/faucet/wallet/token-registrations/")
-			if a || b {
+		operation, write := ownerLifecycleBudget6572(r.Method, r.URL.Path)
+		if r.Method == http.MethodPost && operation == 0 {
+			switch r.URL.Path {
+			case "/api/v1/wallet/challenge", "/api/v1/faucet/wallet/challenge":
+				operation, write = challengeOperationBudget6571, challengeWriteBudget6571
+			case "/api/v1/wallet/tokens/register", "/api/v1/faucet/wallet/tokens/register":
 				operation, write = registrationOperationBudget6571, registrationWriteBudget6571
+			default:
+				_, a := reverifyRegistrationID6571(r.URL.Path, "/api/v1/wallet/token-registrations/")
+				_, b := reverifyRegistrationID6571(r.URL.Path, "/api/v1/faucet/wallet/token-registrations/")
+				if a || b {
+					operation, write = registrationOperationBudget6571, registrationWriteBudget6571
+				}
 			}
 		}
 		if operation == 0 {

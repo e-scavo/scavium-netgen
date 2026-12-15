@@ -72,7 +72,7 @@ func handleWalletFundingDispatch6562(read faucet.ReadService, p *funding.Process
 				writeFundingError6562(w, r, err)
 				return
 			}
-			WriteJSON(w, http.StatusOK, snapshot)
+			writeFundingSnapshot6572(w, r, http.StatusOK, snapshot)
 			return
 		}
 		if !requireJSONContentType(w, r) {
@@ -119,7 +119,7 @@ func handleWalletFundingDispatch6562(read faucet.ReadService, p *funding.Process
 			writeFundingError6562(w, r, err)
 			return
 		}
-		WriteJSON(w, http.StatusCreated, snap)
+		writeFundingSnapshot6572(w, r, http.StatusCreated, snap)
 	}
 }
 
@@ -247,4 +247,15 @@ func activationFundingPreflight6562(w http.ResponseWriter, r *http.Request, read
 		return false
 	}
 	return true
+}
+
+func writeFundingSnapshot6572(w http.ResponseWriter, r *http.Request, status int, s funding.Snapshot) {
+	if r.Context().Value(legacyFundingLifecycle6572{}) == true {
+		WriteJSON(w, status, struct {
+			funding.Snapshot
+			OwnerLifecycle map[string]string `json:"owner_lifecycle"`
+		}{s, map[string]string{"version": "6572", "mode": "legacy", "state": "legacy", "reason": "legacy_policy"}})
+		return
+	}
+	WriteJSON(w, status, s)
 }

@@ -11,6 +11,8 @@ import (
 	"reflect"
 	"strings"
 
+	"scavium-netgen/cmd/scavium-faucet/internal/observability"
+
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
@@ -224,14 +226,17 @@ func (c *Client) Close() { c.ec.Close() }
 
 // TransactionByHash is available to read-only funding verification; it never broadcasts.
 func (c *Client) TransactionByHash(ctx context.Context, h common.Hash) (*types.Transaction, bool, error) {
+	defer observability.ObserveLifecycleRPC6572(ctx)()
 	return c.ec.TransactionByHash(ctx, h)
 }
 
 func (c *Client) ChainID(ctx context.Context) (*big.Int, error) {
+	defer observability.ObserveLifecycleRPC6572(ctx)()
 	return c.ec.ChainID(ctx)
 }
 
 func (c *Client) BalanceAt(ctx context.Context, addr common.Address, blockNumber *big.Int) (*big.Int, error) {
+	defer observability.ObserveLifecycleRPC6572(ctx)()
 	return c.ec.BalanceAt(ctx, addr, blockNumber)
 }
 
@@ -244,6 +249,7 @@ func (c *Client) PendingNonceAt(ctx context.Context, addr common.Address) (uint6
 }
 
 func (c *Client) SuggestGasPrice(ctx context.Context) (*big.Int, error) {
+	defer observability.ObserveLifecycleRPC6572(ctx)()
 	return c.ec.SuggestGasPrice(ctx)
 }
 
@@ -270,24 +276,29 @@ func (c *Client) SendTransaction(ctx context.Context, tx *types.Transaction) err
 }
 
 func (c *Client) TransactionReceipt(ctx context.Context, txHash common.Hash) (*types.Receipt, error) {
+	defer observability.ObserveLifecycleRPC6572(ctx)()
 	return c.ec.TransactionReceipt(ctx, txHash)
 }
 
 func (c *Client) HeaderByNumber(ctx context.Context, number *big.Int) (*types.Header, error) {
+	defer observability.ObserveLifecycleRPC6572(ctx)()
 	return c.ec.HeaderByNumber(ctx, number)
 }
 
 func (c *Client) BlockNumber(ctx context.Context) (uint64, error) {
+	defer observability.ObserveLifecycleRPC6572(ctx)()
 	return c.ec.BlockNumber(ctx)
 }
 
 func (c *Client) CallContract(ctx context.Context, msg ethereum.CallMsg, blockNumber *big.Int) ([]byte, error) {
+	defer observability.ObserveLifecycleRPC6572(ctx)()
 	return c.ec.CallContract(ctx, msg, blockNumber)
 }
 
 // CodeAt and StorageAt complete the production AuthorityReader binding.
 // Authority checks must use the explicitly pinned block, never latest/pending.
 func (c *Client) CodeAt(ctx context.Context, address common.Address, blockNumber *big.Int) ([]byte, error) {
+	defer observability.ObserveLifecycleRPC6572(ctx)()
 	if c == nil || c.ec == nil || ctx == nil || blockNumber == nil || !blockNumber.IsUint64() {
 		return nil, errors.New("authority code read requires client, context and explicit block")
 	}
@@ -298,6 +309,7 @@ func (c *Client) CodeAt(ctx context.Context, address common.Address, blockNumber
 }
 
 func (c *Client) StorageAt(ctx context.Context, address common.Address, slot common.Hash, blockNumber *big.Int) ([]byte, error) {
+	defer observability.ObserveLifecycleRPC6572(ctx)()
 	if c == nil || c.ec == nil || ctx == nil || blockNumber == nil || !blockNumber.IsUint64() {
 		return nil, errors.New("authority storage read requires client, context and explicit block")
 	}

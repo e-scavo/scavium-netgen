@@ -209,6 +209,15 @@ func (s *PersistentReadService) runtimeTokens(ctx context.Context) ([]config.Tok
 		return nil, err
 	}
 	base := s.cfg.NormalizedTokens()
+	if guard, ok := s.claims.(interface {
+		CheckOwnerLifecycleStaticToken6572(context.Context, string, common.Address) error
+	}); ok {
+		for _, t := range base {
+			if err := guard.CheckOwnerLifecycleStaticToken6572(ctx, t.ID, t.Address); err != nil {
+				return nil, err
+			}
+		}
+	}
 	store, ok := s.claims.(faucetTokenCatalogStore)
 	if !ok {
 		return base, nil
@@ -2045,7 +2054,7 @@ func (s *PersistentReadService) SubmitTokenRegistration(ctx context.Context, req
 		return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "wallet_proof_incomplete")
 	}
 	for _, token := range s.cfg.NormalizedTokens() {
-		if token.ID == reg.TokenID {
+		if strings.EqualFold(token.ID, reg.TokenID) || token.Type == domain.TokenTypeERC20 && token.Address == reg.Address {
 			return domain.FaucetTokenRegistration{}, claimError(ErrClaimRejected, "reserved_token_id")
 		}
 	}

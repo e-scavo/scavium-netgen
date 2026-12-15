@@ -23,8 +23,9 @@ import (
 var ownerResourceID6569 = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$`)
 var invitationNew6569 = regexp.MustCompile(`^[a-f0-9]{32,64}$`)
 
-const catalogColumns6569 = `t.id,t.symbol,t.name,t.token_type,t.token_address,t.decimals,t.amount_wei,t.enabled,
+var catalogColumns6569 = `t.id,t.symbol,t.name,t.token_type,t.token_address,t.decimals,t.amount_wei,CASE WHEN ` + lifecycleTokenGateSQL6572("t.id") + ` THEN t.enabled ELSE 0 END,
     COALESCE(p.listed,t.enabled),COALESCE(p.curation_status,'legacy'),COALESCE(p.description,''),COALESCE(p.website,''),COALESCE(p.updated_at,t.updated_at)`
+
 const catalogJoin6569 = ` FROM faucet_tokens t LEFT JOIN wallet_token_publication_6569 p ON p.token_id=t.id `
 const catalogBinding6569 = `(p.token_id IS NULL OR (lower(p.owner_address)=lower(t.owner_address) AND lower(p.token_address)=lower(t.token_address)))`
 
@@ -129,8 +130,8 @@ func (s *Store) ListDiscoveryCampaigns6569(ctx context.Context, token string, li
 	if !ownerResourceID6569.MatchString(token) || !validOwnerPage6569(limit, offset) {
 		return nil, domain.ErrOwnerResourceInvalid6569
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,name,token_id,scope,budget_wei,enabled,starts_at,ends_at,owner_address,created_at,updated_at
-        FROM campaigns WHERE token_id=? AND scope='public' ORDER BY id LIMIT ? OFFSET ?`, token, limit, offset)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,name,token_id,scope,budget_wei,CASE WHEN `+lifecycleCampaignGateSQL6572("c.token_id", "c.id")+` THEN c.enabled ELSE 0 END,starts_at,ends_at,owner_address,created_at,updated_at
+        FROM campaigns c WHERE token_id=? AND scope='public' ORDER BY id LIMIT ? OFFSET ?`, token, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -353,6 +354,40 @@ func ownerResourceState6569(ctx context.Context, tx *sql.Tx, owner common.Addres
 	return nil, domain.ErrOwnerResourceInvalid6569
 }
 
+// The historical non-economic operations retain generic proofs and receipts,
+// but cannot change a managed resource through a hold or invalid identity.
+// Read the durable runtime in the same writer as the business mutation.
+func guardOwnerResourceLifecycle6572(ctx context.Context, tx *sql.Tx, owner common.Address, r domain.OwnerResourceRequest6569) error {
+	var active int
+	var chainID, role string
+	if e := tx.QueryRowContext(ctx, `SELECT active,chain_id,role_hash FROM owner_lifecycle_runtime_6572 WHERE id=1`).Scan(&active, &chainID, &role); e != nil {
+		return e
+	}
+	if r.Kind == "token" {
+		l, e := readLifecycleToken6572(ctx, tx, r.Target, owner, chainID, common.HexToHash(role))
+		if e != nil {
+			return e
+		}
+		if l.mode == "legacy" {
+			return nil
+		}
+		// Allow a withdrawn publication to be restored via the existing verified
+		// publication path, but never a suspended, revoked or held resource.
+		if l.mode != "managed" || active != 1 || l.held || (!l.eligible && !(l.reason == "publication_withdrawn" && r.Published != nil && *r.Published && !l.token.Enabled)) {
+			return domain.ErrOwnerResourceConflict6569
+		}
+		return nil
+	}
+	c, e := readLifecycleCampaign6572(ctx, tx, r.Target, owner, chainID, common.HexToHash(role))
+	if e != nil {
+		return e
+	}
+	if c.token.mode != "legacy" && (active != 1 || !c.eligible) {
+		return domain.ErrOwnerResourceConflict6569
+	}
+	return nil
+}
+
 // All mutations reserve the one-use challenge before the ownership read,
 // then commit ownership, change, receipt and audit through the existing
 // transaction wrapper. A replay is read-only except for its fresh proof.
@@ -401,6 +436,9 @@ func (s *Store) MutateOwnerResource6569(ctx context.Context, owner common.Addres
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
+		if err = guardOwnerResourceLifecycle6572(ctx, tx, owner, r); err != nil {
+			return err
+		}
 		now := formatTime(time.Now().UTC())
 		switch r.Kind {
 		case "token":
@@ -434,7 +472,11 @@ func (s *Store) MutateOwnerResource6569(ctx context.Context, owner common.Addres
 			if r.Published != nil {
 				listed = *r.Published
 			}
-			if old.DistributionEnabled && !listed {
+			var rawEnabled int
+			if err = tx.QueryRowContext(ctx, `SELECT enabled FROM faucet_tokens WHERE id=?`, r.Target).Scan(&rawEnabled); err != nil {
+				return err
+			}
+			if rawEnabled != 0 && !listed {
 				return domain.ErrOwnerResourceConflict6569
 			}
 			desc, site := old.Description, old.Website
@@ -524,12 +566,13 @@ func (s *Store) ModeratePublication6569(ctx context.Context, id, action, actor, 
 	if err != nil {
 		return out, err
 	}
-	if old.UpdatedAt != expected || action == "suspend" && old.DistributionEnabled {
-		return out, domain.ErrOwnerResourceConflict6569
-	}
 	var owner string
-	if err = tx.QueryRowContext(ctx, `SELECT owner_address FROM faucet_tokens WHERE id=?`, id).Scan(&owner); err != nil {
+	var rawEnabled int
+	if err = tx.QueryRowContext(ctx, `SELECT owner_address,enabled FROM faucet_tokens WHERE id=?`, id).Scan(&owner, &rawEnabled); err != nil {
 		return out, err
+	}
+	if old.UpdatedAt != expected || action == "suspend" && rawEnabled != 0 {
+		return out, domain.ErrOwnerResourceConflict6569
 	}
 	listed := old.Published
 	if old.CurationStatus == "suspended" {

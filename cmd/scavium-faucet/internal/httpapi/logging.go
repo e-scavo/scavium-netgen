@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"scavium-netgen/cmd/scavium-faucet/internal/iputil"
@@ -38,6 +39,28 @@ func RequestLoggingMiddleware(next http.Handler, logger *observability.Logger, t
 }
 
 func redactAccessLogPath(path string) string {
+	for _, prefix := range []string{"/api/v1/wallet/", "/api/v1/faucet/wallet/"} {
+		if strings.HasPrefix(path, prefix) {
+			p := strings.Split(strings.TrimPrefix(path, prefix), "/")
+			if len(p) == 2 && p[0] == "operations" {
+				return prefix + "operations/:key"
+			}
+			if len(p) >= 2 && (p[0] == "tokens" || p[0] == "campaigns") && p[1] != "register" {
+				p[1] = ":id"
+				if len(p) == 5 && p[2] == "funding" && p[3] == "deposits" {
+					p[4] = ":hash"
+				}
+				return prefix + strings.Join(p, "/")
+			}
+		}
+	}
+	if strings.HasPrefix(path, "/api/v1/admin/owner-lifecycle/") {
+		p := strings.Split(strings.TrimPrefix(path, "/api/v1/admin/owner-lifecycle/"), "/")
+		if len(p) == 2 && (p[0] == "token" || p[0] == "campaign") {
+			return "/api/v1/admin/owner-lifecycle/" + p[0] + "/:id"
+		}
+	}
+
 	for _, prefix := range []string{"/api/v1/wallet/token-registrations/", "/api/v1/faucet/wallet/token-registrations/"} {
 		if _, ok := reverifyRegistrationID6571(path, prefix); ok {
 			return prefix + ":id/reverify"
