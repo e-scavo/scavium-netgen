@@ -1,0 +1,9 @@
+# Handoff técnico — 6572.1
+
+- BASE: ZIP completo 6572 operador (SHA 04a1e8a6403e095e8830577d6051f4ba885941c8f4e37cdc998f781d7b390fc2). 6572.1 sólo generado aquí, aplicación DEV no confirmada.
+- Aceptaciones TESTNET 16-12-2026: SCPROV1 token/campaign activados; primer reclamo único (claim_978235982be99396dc00d6da826329f1 / TX 0x99ed17037a6dace8e3a94919229d1e2572274a9c1a5c66d242a4e53efc82ca42). Auditoría independiente 43/43 exit0, gastos y créditos en WALLET_ACEPTACION. No hay que rehacer verificador ni consultar otra vez por datos ya aportados.
+- Confirmado error worker→App.start→main exit1 en incidente; reproducer baseline actual BUSY(5) fail; no certeza SQL exacta rival del VPS. Nuevo Store marca sólo precommit, Worker difiere dos polls y vuelve a correr todos los preflights. Commit/rollback ambiguo mantiene fail-stop y descarta conexión. Seguridad económica intacta. Tests reales en SQLite y envío/receipt sintético, no TESTNET.
+- HTTP compatibility conserva contrato no-store, 404 uniforme, 503 infra; digest de par sólo logs, no causa atribuida a 404 históricos. Funding_read 503 anterior y autoridad histórica diferenciados.
+- Integridad: manifest previo 6572 original sobre ZIP combinado falla heredado por 6571.1; nuevo verificador valida 6571.1 15 tests y todas las entradas no audit, replay 6572 con preimágenes en sombra. Original audit 6571.1 falta (SHA en seal), documentación preservada; recuperar exacto posterior. No modificar historia.
+- QA: scripts/check-impl26-functional-6572.1.sh y verify_impl26_delivery_6572_1.py; 99 focales por pasada, dos pasadas 198/198, subtests 164/164. Suite integral no ejecutada. Go 1.23.2 offline; build 17 con flag de extracción, go vet/canonical guard PASS. Resultados race y empaquetado consultar log.
+- X.5 histórico 82/18; nuevos cierres parciales SCPROV1 económico, recuperación idempotente. Disponibilidad operativa no aceptada aún; sin nueva VPS ni gates de custodia/finalidad.

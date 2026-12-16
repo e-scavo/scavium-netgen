@@ -3228,7 +3228,7 @@ func (s *Store) Enqueue(ctx context.Context, claimID string) error {
 // RecoverReceivedClaims repairs the durable gap between a committed claim
 // and a failed or interrupted enqueue. It never changes in-flight or terminal
 // claims. The bounded selection avoids monopolizing a busy SQLite writer.
-func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, error) {
+func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (_ int, resultErr error) {
 	// Iter463: reject malformed operator calls before any recovery mutation.
 	if s == nil || s.db == nil {
 		return 0, errors.New("received recovery requires sqlite store")
@@ -3245,11 +3245,19 @@ func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, erro
 	// Iter376: the received->queued repair is a worker mutation too. Its
 	// fencing check and UPDATE must share one transaction, otherwise a
 	// reconciler can acquire the lease between them.
-	tx, err := s.db.BeginTx(ctx, nil)
+	// Pin the connection so a failed COMMIT/rollback cannot return an
+	// unknown transaction state to another HTTP or worker operation.
+	conn, err := s.db.Conn(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("begin received recovery: %w", err)
+		return 0, queueBeginError6572_1(domain.QueueRecover6572_1, err)
 	}
-	defer tx.Rollback() //nolint:errcheck
+	defer conn.Close()
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, queueBeginError6572_1(domain.QueueRecover6572_1, fmt.Errorf("begin received recovery: %w", err))
+	}
+	commitAttempted := false
+	defer finishQueueTx6572_1(conn, tx, domain.QueueRecover6572_1, &commitAttempted, &resultErr)
 	if err := rejectLiveReconciliationFence356(ctx, tx); err != nil {
 		return 0, fmt.Errorf("received recovery blocked: %w", err)
 	}
@@ -3388,6 +3396,7 @@ func (s *Store) RecoverReceivedClaims(ctx context.Context, limit int) (int, erro
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
+	commitAttempted = true
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}

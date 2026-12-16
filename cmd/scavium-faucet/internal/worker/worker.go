@@ -128,6 +128,7 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 	ticker := time.NewTicker(w.cfg.PollInterval)
 	defer ticker.Stop()
+	consecutiveQueueBusy := 0
 
 	for {
 		select {
@@ -135,6 +136,25 @@ func (w *Worker) Run(ctx context.Context) error {
 			return nil
 		case <-ticker.C:
 			if err := w.processBatch(ctx); err != nil {
+				// Only processBatch's two explicit pre-reservation branches
+				// can issue this private deferral witness. Do not inspect a
+				// generic error chain for SQLite codes: Send/ACK and fence
+				// cleanup can have ambiguous economic outcomes.
+				if deferred, ok := err.(*queuePollDeferred6572_1); ok {
+					if ctx.Err() != nil {
+						return nil // rollback already proven; no escaped reservation
+					}
+					consecutiveQueueBusy++
+					if consecutiveQueueBusy <= 2 {
+						w.log.Warn("worker: transient sqlite queue contention; deferring fresh poll",
+							"stage", deferred.busy.Stage(), "sqlite_code", deferred.busy.Code(),
+							"busy_poll", consecutiveQueueBusy, "max_deferred_polls", 2)
+						// Reset instead of consuming a tick accumulated during
+						// busy_timeout. One full poll interval is our backoff.
+						ticker.Reset(w.cfg.PollInterval)
+						continue
+					}
+				}
 				// Persistence failures and ambiguous broadcasts must not be
 				// silently retried on the next tick. In particular, a sender
 				// blocked after an uncertain broadcast would otherwise cause
@@ -148,6 +168,7 @@ func (w *Worker) Run(ctx context.Context) error {
 				w.log.Error("worker: stopping after batch error", "error", err)
 				return fmt.Errorf("worker batch stopped: %w", err)
 			}
+			consecutiveQueueBusy = 0
 		}
 	}
 }
@@ -252,7 +273,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			// Recovery implementations may serialize received->queued repair
 			// against operator reconciliation. Treat a healthy lease as
 			// temporary contention, just like payout reservation below.
-			if errors.Is(err, domain.ErrReconciliationFenceActive) {
+			if recovered == 0 && pureQueueFence6572_1(err) {
 				// Iter1555: a canceled recovery is not healthy lease contention.
 				// Never report a canceled batch as a successful deferral.
 				if cancelErr := ctx.Err(); cancelErr != nil {
@@ -264,7 +285,12 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			if w.metrics != nil {
 				w.metrics.IncWorkerBatchFailed()
 			}
-			return joinWorkerCancellation1934(ctx, err)
+			if recovered == 0 {
+				if deferred := deferQueuePoll6572_1(ctx, err, domain.QueueRecover6572_1); deferred != nil {
+					return deferred
+				}
+			}
+			return joinWorkerCancellation1934(ctx, fmt.Errorf("received-claim recovery: %w", err))
 		}
 		// A recovery implementation must not report an impossible count.
 		// Treat a broken queue contract as fatal before reserving a payout.
@@ -423,7 +449,7 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			// A healthy reconciliation lease is expected temporary contention.
 			// Stop this poll without stopping the worker or marking a claim failed.
 			// Corrupt fences and other database errors remain fatal.
-			if errors.Is(err, domain.ErrReconciliationFenceActive) {
+			if pureQueueFence6572_1(err) {
 				// Iter1557: a reservation adapter may return a healthy fence
 				// after cancellation. A canceled poll is not a normal deferral.
 				if cancelErr := ctx.Err(); cancelErr != nil {
@@ -435,7 +461,10 @@ func (w *Worker) processBatch(ctx context.Context) error {
 			if w.metrics != nil {
 				w.metrics.IncWorkerBatchFailed()
 			}
-			return joinWorkerCancellation1934(ctx, err)
+			if deferred := deferQueuePoll6572_1(ctx, err, domain.QueueReserve6572_1); deferred != nil {
+				return deferred
+			}
+			return joinWorkerCancellation1934(ctx, fmt.Errorf("payout reservation: %w", err))
 		}
 		if len(claims) == 0 {
 			// Iter1558: a canceled dequeue must not report an idle batch.

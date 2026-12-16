@@ -239,3 +239,21 @@ python3 scripts/impl26/verify_warnings_6569_6.py \
 
 The source-only mode does not execute analyzers. The 108 intentional SA1012
 diagnostics remain; this cut introduces no suppression or analyzer upgrade.
+
+## Impl26 6572.1 — focal DEV, queue contention and frozen contract
+
+Apply only on the complete operator base 6572 with 6571.1 test fixes intact.
+From repository root, using the existing local Go environment:
+
+```bash
+python3 scripts/impl26/verify_impl26_delivery_6572_1.py --check-cut-6572.1
+set -o pipefail
+FOCUSED_PASSES=2 GO_TEST_TIMEOUT=600s GO_BUILD_TIMEOUT=600s bash scripts/check-impl26-functional-6572.1.sh 2>&1 | tee /tmp/scavium-impl26-6572.1-dev.log
+resultado=${PIPESTATUS[0]}
+printf 'Resultado focal: %s\n' "$resultado"
+```
+
+No integral suite is required during this correction. No write to TESTNET,
+no new SCPROV1 claim, deposit, activation, or restart is authorized by this
+runner. The historical 6572 and 6571.1 verifiers are not direct validators of
+the combined current tree. See the 6572.1 handoff for the explicit audit gap.

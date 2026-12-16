@@ -1,0 +1,141 @@
+{
+  "cut": "6572.1",
+  "base": "6572",
+  "packages": [
+    {
+      "package": "./cmd/scavium-faucet/internal/store/sqlite",
+      "pattern": "^(TestExclusivePayout1829HistoricalNanosecondInversionFailsClosed|TestExclusivePayout1830ResolvedOffsetHistoryAllowsReservation|TestExclusivePayoutIndependentConnectionsIter96|TestExclusivePayoutJournalPreflightBeforeWrite189|TestExclusivePayoutJournalPreflightValidHistory190|TestExclusivePayoutMissingJournalFailsClosedIter96|TestExclusivePayoutPreflightEmptyPollRejectsInvalidPayload193|TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192|TestExclusivePayoutReservationBlocksAfterRestartIter95|TestExclusivePayoutReservationBlocksOtherSendingIter95|TestExclusiveReservation996CancelledContextPreservesQueue|TestExclusiveReservation997NilContextDoesNotMutateQueue|TestIter6568AckERC20EconomicPayoutAndReadback|TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout|TestIter6568AckERC20ReservationDriftFailsClosed|TestIter6568AckNativeEconomicPayoutUnchanged|TestIter6568FundedConfirmationAndFailurePaths|TestIter6568FundedRestartAndFencedRecovery|TestIter6568RecoveryRejectsMissingTransferAndFee|TestIter6568SettlementRollbackMissingGasAndTrigger|TestIter6568WorkerACKRestartWatcherFundedERC20Once|TestIter6572HoldWorkerLinearizationAndExtraordinary|TestQueue6572_1ActualSnapshotRollbackWitness|TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded|TestQueue6572_1NoLockedOrUnknownCodeWitness|TestQueueChronology859RecoveryAndDequeue|TestQueueChronology859StuckSendingAndBoundaries|TestReceivedRecovery1052ExactChronologyAcrossHandles|TestReceivedRecovery1052MalformedTimestampAtomicRollback|TestReceivedRecovery1054RejectsMalformedUpdateAtomic|TestReceivedRecovery1665RejectsInvertedUpdateChronologyAtomically|TestReceivedRecovery1666RejectsFutureCreatedAt|TestReceivedRecovery1667FuturePeerRollback|TestReceivedRecovery1668RejectsFutureUpdatedAt|TestReceivedRecovery1669FutureUpdateBlocksHealthyPeer|TestRecoverReceivedClaimsIter60|TestRecoverReceivedFence377DefersAndResumes|TestRecoverReceivedFence378RejectsCorruption|TestRecoverReceivedFence379CancelledBeforeMutation|TestRecovery1675RejectsNoncanonicalReceivedIdentityAtomically|TestRecovery1676RejectsBlankReceivedIdentity|TestTerminal6488_20DeferredReadWritePromotionReproducesSQLiteBusy|TestWorker2986SQLiteSenderHTTPRPCDurableAck|TestWorker6572_1FundedERC20ContentionExactlyOnce|TestWorkerPreflight422CancellationFailsClosed|TestWorkerPreflight422EmptyInventoryAllowsProgress|TestWorkerPreflight422HeldLeaseFailsClosed|TestWorkerPreflight422InvalidConfigFailsClosed|TestWorkerPreflight422ResolvedHistoryStillSendingFailsClosed|TestWorkerPreflight422SendingWithoutJournalFailsClosed|TestWorkerPreflight422UnresolvedFailsClosed)$",
+      "expected": [
+        "TestExclusivePayout1829HistoricalNanosecondInversionFailsClosed",
+        "TestExclusivePayout1830ResolvedOffsetHistoryAllowsReservation",
+        "TestExclusivePayoutIndependentConnectionsIter96",
+        "TestExclusivePayoutJournalPreflightBeforeWrite189",
+        "TestExclusivePayoutJournalPreflightValidHistory190",
+        "TestExclusivePayoutMissingJournalFailsClosedIter96",
+        "TestExclusivePayoutPreflightEmptyPollRejectsInvalidPayload193",
+        "TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192",
+        "TestExclusivePayoutReservationBlocksAfterRestartIter95",
+        "TestExclusivePayoutReservationBlocksOtherSendingIter95",
+        "TestExclusiveReservation996CancelledContextPreservesQueue",
+        "TestExclusiveReservation997NilContextDoesNotMutateQueue",
+        "TestIter6568AckERC20EconomicPayoutAndReadback",
+        "TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout",
+        "TestIter6568AckERC20ReservationDriftFailsClosed",
+        "TestIter6568AckNativeEconomicPayoutUnchanged",
+        "TestIter6568FundedConfirmationAndFailurePaths",
+        "TestIter6568FundedRestartAndFencedRecovery",
+        "TestIter6568RecoveryRejectsMissingTransferAndFee",
+        "TestIter6568SettlementRollbackMissingGasAndTrigger",
+        "TestIter6568WorkerACKRestartWatcherFundedERC20Once",
+        "TestIter6572HoldWorkerLinearizationAndExtraordinary",
+        "TestQueue6572_1ActualSnapshotRollbackWitness",
+        "TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded",
+        "TestQueue6572_1NoLockedOrUnknownCodeWitness",
+        "TestQueueChronology859RecoveryAndDequeue",
+        "TestQueueChronology859StuckSendingAndBoundaries",
+        "TestReceivedRecovery1052ExactChronologyAcrossHandles",
+        "TestReceivedRecovery1052MalformedTimestampAtomicRollback",
+        "TestReceivedRecovery1054RejectsMalformedUpdateAtomic",
+        "TestReceivedRecovery1665RejectsInvertedUpdateChronologyAtomically",
+        "TestReceivedRecovery1666RejectsFutureCreatedAt",
+        "TestReceivedRecovery1667FuturePeerRollback",
+        "TestReceivedRecovery1668RejectsFutureUpdatedAt",
+        "TestReceivedRecovery1669FutureUpdateBlocksHealthyPeer",
+        "TestRecoverReceivedClaimsIter60",
+        "TestRecoverReceivedFence377DefersAndResumes",
+        "TestRecoverReceivedFence378RejectsCorruption",
+        "TestRecoverReceivedFence379CancelledBeforeMutation",
+        "TestRecovery1675RejectsNoncanonicalReceivedIdentityAtomically",
+        "TestRecovery1676RejectsBlankReceivedIdentity",
+        "TestTerminal6488_20DeferredReadWritePromotionReproducesSQLiteBusy",
+        "TestWorker2986SQLiteSenderHTTPRPCDurableAck",
+        "TestWorker6572_1FundedERC20ContentionExactlyOnce",
+        "TestWorkerPreflight422CancellationFailsClosed",
+        "TestWorkerPreflight422EmptyInventoryAllowsProgress",
+        "TestWorkerPreflight422HeldLeaseFailsClosed",
+        "TestWorkerPreflight422InvalidConfigFailsClosed",
+        "TestWorkerPreflight422ResolvedHistoryStillSendingFailsClosed",
+        "TestWorkerPreflight422SendingWithoutJournalFailsClosed",
+        "TestWorkerPreflight422UnresolvedFailsClosed"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/faucet",
+      "pattern": "^(TestIter6568ClaimResultRequiresOriginalScopeAndHonorsCancellation|TestIter6568CommittedEnqueueRaceReturnsExistingSendingClaim|TestIter6568ReadbackErrorPreservesCommittedIdentity|TestIter6568UnrecoveredCommitExposesTypedIdentity)$",
+      "expected": [
+        "TestIter6568ClaimResultRequiresOriginalScopeAndHonorsCancellation",
+        "TestIter6568CommittedEnqueueRaceReturnsExistingSendingClaim",
+        "TestIter6568ReadbackErrorPreservesCommittedIdentity",
+        "TestIter6568UnrecoveredCommitExposesTypedIdentity"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/httpapi",
+      "pattern": "^(TestCampaignCompatibility6572_1PrivacySafeCorrelation|TestIter6564PublicCampaignCompatibility|TestIter6568HTTPCommittedFailureClassAndNoSecretLeak|TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim|TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess|TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials|TestRequestLoggingMiddlewareDoesNotLogClaimPayload|TestRequestLoggingMiddlewareWritesSafeFields)$",
+      "expected": [
+        "TestCampaignCompatibility6572_1PrivacySafeCorrelation",
+        "TestIter6564PublicCampaignCompatibility",
+        "TestIter6568HTTPCommittedFailureClassAndNoSecretLeak",
+        "TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim",
+        "TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess",
+        "TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials",
+        "TestRequestLoggingMiddlewareDoesNotLogClaimPayload",
+        "TestRequestLoggingMiddlewareWritesSafeFields"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/chain",
+      "pattern": "^(TestWatcher6488_19BusyDefersAndRechecksCanonicalBeforeConfirm|TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors|TestWatcher6488_19ReorgBetweenBusyAndNextPollNeverConfirms|TestWatcher6488_19SemanticTerminalErrorRemainsFatal|TestWatcher6488_19SustainedBusyFailStops)$",
+      "expected": [
+        "TestWatcher6488_19BusyDefersAndRechecksCanonicalBeforeConfirm",
+        "TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors",
+        "TestWatcher6488_19ReorgBetweenBusyAndNextPollNeverConfirms",
+        "TestWatcher6488_19SemanticTerminalErrorRemainsFatal",
+        "TestWatcher6488_19SustainedBusyFailStops"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/app",
+      "pattern": "^(TestBackgroundFailureStopsApplication471|TestBackgroundNormalCancellationDoesNotReportFailure471|TestWorker6572_1SupervisorSurvivesQueueContention)$",
+      "expected": [
+        "TestBackgroundFailureStopsApplication471",
+        "TestBackgroundNormalCancellationDoesNotReportFailure471",
+        "TestWorker6572_1SupervisorSurvivesQueueContention"
+      ]
+    },
+    {
+      "package": "./cmd/scavium-faucet/internal/worker",
+      "pattern": "^(TestIter1586PartialReservationErrorReleasesAndNeverSends|TestIter1587PartialReservationFenceCannotBeTreatedAsDeferral|TestIter1588PartialReservationCleanupFailurePreserved|TestIter1589PartialReservationPreservesConcurrentCancellation|TestIter1934RecoveryErrorAndCancellationPreserved|TestIter1935ReservationErrorAndCancellationPreserved|TestIter1936PreflightErrorAndCancellationPreserved|TestIter1937PostRepairPreflightErrorPreservesCancellation|TestIter1938SubsequentPreflightErrorPreservesCancellation|TestWorker2642RecoveryChangesDuringReservationNeverBroadcasts|TestWorker3110CanonicalAuditAfterReservationFailureStopsSend|TestWorker3111CanonicalAuditAfterReservationCancellationStopsSend|TestWorker3112CanonicalAuditAfterReservationSuccessAllowsSend|TestWorker3113RecoveryAndCanonicalAuditOrderedAcrossReservation|TestWorker3182LostAckStopsRunBeforeNextPayout|TestWorker3183LostAckInspectionBindsClaimAndHash|TestWorker3369LostAckWithDualCanonicalGates|TestWorker3370CanonicalInitialPreflightFailsClosed|TestWorker3371AmbiguousSenderStopsBatchWithDualGates|TestWorker422DefaultDoesNotInvokeRecovery|TestWorker422ExplicitNilRecoveryFailsClosed|TestWorker422RecoveryCancellationPreventsReservation|TestWorker422RecoveryFailurePreventsAnyBroadcast|TestWorker422RecoveryOptInRunsBeforeReservation|TestWorker6488_17GuardFailureNeverBroadcasts|TestWorker6488_17UsesPostReservationGateAndKeepsGeneralPreflight|TestWorker6572_1BoundedDeferralAndReset|TestWorker6572_1UnsafeErrorsRemainFatal)$",
+      "expected": [
+        "TestIter1586PartialReservationErrorReleasesAndNeverSends",
+        "TestIter1587PartialReservationFenceCannotBeTreatedAsDeferral",
+        "TestIter1588PartialReservationCleanupFailurePreserved",
+        "TestIter1589PartialReservationPreservesConcurrentCancellation",
+        "TestIter1934RecoveryErrorAndCancellationPreserved",
+        "TestIter1935ReservationErrorAndCancellationPreserved",
+        "TestIter1936PreflightErrorAndCancellationPreserved",
+        "TestIter1937PostRepairPreflightErrorPreservesCancellation",
+        "TestIter1938SubsequentPreflightErrorPreservesCancellation",
+        "TestWorker2642RecoveryChangesDuringReservationNeverBroadcasts",
+        "TestWorker3110CanonicalAuditAfterReservationFailureStopsSend",
+        "TestWorker3111CanonicalAuditAfterReservationCancellationStopsSend",
+        "TestWorker3112CanonicalAuditAfterReservationSuccessAllowsSend",
+        "TestWorker3113RecoveryAndCanonicalAuditOrderedAcrossReservation",
+        "TestWorker3182LostAckStopsRunBeforeNextPayout",
+        "TestWorker3183LostAckInspectionBindsClaimAndHash",
+        "TestWorker3369LostAckWithDualCanonicalGates",
+        "TestWorker3370CanonicalInitialPreflightFailsClosed",
+        "TestWorker3371AmbiguousSenderStopsBatchWithDualGates",
+        "TestWorker422DefaultDoesNotInvokeRecovery",
+        "TestWorker422ExplicitNilRecoveryFailsClosed",
+        "TestWorker422RecoveryCancellationPreventsReservation",
+        "TestWorker422RecoveryFailurePreventsAnyBroadcast",
+        "TestWorker422RecoveryOptInRunsBeforeReservation",
+        "TestWorker6488_17GuardFailureNeverBroadcasts",
+        "TestWorker6488_17UsesPostReservationGateAndKeepsGeneralPreflight",
+        "TestWorker6572_1BoundedDeferralAndReset",
+        "TestWorker6572_1UnsafeErrorsRemainFatal"
+      ]
+    }
+  ]
+}

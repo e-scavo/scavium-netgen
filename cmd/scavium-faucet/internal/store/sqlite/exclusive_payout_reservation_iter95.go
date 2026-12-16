@@ -27,28 +27,23 @@ func (s *Store) DequeueOneForPayout(ctx context.Context) ([]domain.Claim, error)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	// SQLite WAL cannot promote a read snapshot to a writer after another
-	// connection commits. Retry the whole transaction, never just the UPDATE,
-	// so each attempt rechecks the latest committed journal and sending state.
+	// Retry only positively rolled-back contention, with a fresh transaction.
+	// Fast WAL upgrade BUSY (including primary 5 before the competing writer
+	// commits) may clear in milliseconds. If a call already waited, defer to
+	// a fresh poll instead of multiplying the connection's busy_timeout.
+	// Never retry a COMMIT error or a mixed/ambiguous failure.
 	for attempt := 0; ; attempt++ {
+		start := time.Now()
 		claims, err := s.dequeueOneForPayoutAttempt(ctx)
-		if err == nil || !isSQLiteBusyReservation(err) || attempt >= 20 {
+		busy, safe := err.(*domain.QueueContention6572_1)
+		if len(claims) != 0 || !safe || busy.Stage() != domain.QueueReserve6572_1 ||
+			time.Since(start) >= 250*time.Millisecond || attempt >= 3 {
 			return claims, err
 		}
-		// A competing deferred reader can fail to upgrade its WAL snapshot
-		// even after the other writer commits. Start a fresh transaction.
-		// Bound retries and honor cancellation rather than treating transient
-		// cross-connection contention as a permanent reservation failure.
-		delay := time.Duration(attempt+1) * 25 * time.Millisecond
-		if delay > 250*time.Millisecond {
-			delay = 250 * time.Millisecond
-		}
-		timer := time.NewTimer(delay)
+		timer := time.NewTimer(time.Duration(attempt+1) * 25 * time.Millisecond)
 		select {
 		case <-ctx.Done():
-			if !timer.Stop() {
-				<-timer.C
-			}
+			timer.Stop()
 			return nil, ctx.Err()
 		case <-timer.C:
 		}
@@ -62,14 +57,22 @@ func isSQLiteBusyReservation(err error) bool {
 	return errors.As(err, &coded) && coded.Code()&0xff == 5
 }
 
-func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim, error) {
+func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) (_ []domain.Claim, resultErr error) {
 	reservationNow := time.Now().UTC()
 	now := formatTime(reservationNow)
-	tx, err := s.db.BeginTx(ctx, nil)
+	// Pin the connection so a failed COMMIT/rollback cannot return an
+	// unknown transaction state to another HTTP or worker operation.
+	conn, err := s.db.Conn(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("begin exclusive payout reservation: %w", err)
+		return nil, queueBeginError6572_1(domain.QueueReserve6572_1, err)
 	}
-	defer tx.Rollback() //nolint:errcheck
+	defer conn.Close()
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, queueBeginError6572_1(domain.QueueReserve6572_1, fmt.Errorf("begin exclusive payout reservation: %w", err))
+	}
+	commitAttempted := false
+	defer finishQueueTx6572_1(conn, tx, domain.QueueReserve6572_1, &commitAttempted, &resultErr)
 	// Iter173: validate the entire queued inventory and select an eligible
 	// candidate in one snapshot scan. This replaces two full queue scans while
 	// retaining fail-closed validation of deferred and ineligible claims.
@@ -101,6 +104,7 @@ func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim,
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		commitAttempted = true
 		if err := tx.Commit(); err != nil {
 			return nil, err
 		}
@@ -160,6 +164,7 @@ func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim,
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		commitAttempted = true
 		if err := tx.Commit(); err != nil {
 			return nil, err
 		}
@@ -208,6 +213,7 @@ func (s *Store) dequeueOneForPayoutAttempt(ctx context.Context) ([]domain.Claim,
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	commitAttempted = true
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}

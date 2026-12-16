@@ -263,3 +263,26 @@ git branch -d phase-XX.Y-short-name
   108 reviewed literal nil inputs and production guards remain. Earlier
   sealed inventories/runners are historical and replay through the current
   delivery verifier, not by modifying their accepted hashes.
+
+## Impl26 6572.1 — SQLite queue contention and delivery continuity
+
+- Only received recovery and exclusive payout reservation may explicitly attest
+  precommit SQLite BUSY after failed BEGIN or successful ROLLBACK. Accept the
+  concrete driver's primary/extended BUSY codes 5/261/517/773, not LOCKED,
+  arbitrary Code() providers, text matching, or mixed causes.
+- A failed COMMIT or rollback is not replay authorization. Keep the
+  connection pinned until cleanup and discard it if the outcome is uncertain.
+  Do not retry Send, signed attempts, broadcast, ACK, post-reservation guards
+  or fence cleanup at the worker/supervisor level. Preserve all prior
+  canonicality, signed journal, reservation and accounting controls.
+- A positively unwound queue poll may defer twice, with a full configured
+  poll interval before each fresh preflight; the third consecutive failure
+  remains fail-stop. Cancellation is clean only after proven rollback.
+- Preserve both historical branches 6571.1 and 6572; 6572 was sealed against
+  6571, while the applied source also contains 6571.1 test corrections.
+  Validate those tests/preimages separately; do not revert them in the
+  current tree. Replay 6572 in a shadow with 6571.1 preimages only. The
+  original 6571.1 audit snapshot is not in the supplied base; do not claim
+  its original SHA passed or rewrite a historical manifest.
+- The SCPROV1 original claim and reconciliation have independent operational
+  acceptance. Never repeat the original payment or deposit for regression.

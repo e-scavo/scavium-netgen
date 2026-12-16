@@ -1,0 +1,43 @@
+SCAVIUM Faucet Impl26 6571.1 - local validation record
+local_go_version: go version go1.23.2 linux/amd64
+base: scavium-netgen-phaseX.impl26.iter6571.implementado(1).zip
+base_verifier: PASS, original input archive (historical 6571 unchanged)
+modified_go_test_files: 15
+initial_open_preparations_changed: 18
+go_test_sqlite_command: go test -json -count=1 -p=1 -timeout=600s ./cmd/scavium-faucet/internal/store/sqlite
+sqlite_exit: 0
+sqlite_duration_seconds: 263.278
+sqlite_top_level_tests_pass: 2591
+sqlite_subtests_pass: 2679
+sqlite_failures: 0
+sqlite_skips: 0
+repeated_affected_21_command: go test -count=3 -p=1 -timeout=600s -run '^(21 selected cases)$' ./cmd/scavium-faucet/internal/store/sqlite
+repeated_affected_21_exit: 0
+repeated_affected_21_test_runs: 63
+go_vet_sqlite_exit: 0
+canonicality_check_exit: 0
+canonicality_checked_production_files: 305
+canonicality_checked_packages: 49
+gofmt_modified_go_files: 15/15 unchanged by gofmt
+negative_nil_inventory: unmodified; current verifier does not call obsolete 6569.7 warning verifier over 6571 source
+observations: Runtime in Go1.23.2 local env; DEV Go1.24.13 fsync costs can differ; no claims of DEV timeout eliminated.
+
+Canonicality output:
+==> Checking published canonical block identity
+go test -count=1 -timeout 180s ./scripts/impl26/canonicalguard
+ok  	scavium-netgen/scripts/impl26/canonicalguard	0.008s
+go run ./scripts/impl26/canonicalguard --root . --go "go" --timeout 180s
+{
+  "status": "PASS",
+  "production_files": 305,
+  "checked_packages": 49,
+  "transaction_hash_selectors": 47,
+  "reviewed_qbft_hash_exceptions": 1,
+  "violations": []
+}
+
+Focused repeat x3 output:
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	3.943s
+
+Go vet output:
+

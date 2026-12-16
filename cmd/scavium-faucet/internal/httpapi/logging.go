@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"strings"
 	"time"
@@ -26,7 +28,7 @@ func RequestLoggingMiddleware(next http.Handler, logger *observability.Logger, t
 			status = http.StatusOK
 		}
 
-		logger.Info("http request", map[string]any{
+		fields := map[string]any{
 			"request_id":     RequestID(r),
 			"correlation_id": CorrelationID(r),
 			"method":         r.Method,
@@ -34,7 +36,9 @@ func RequestLoggingMiddleware(next http.Handler, logger *observability.Logger, t
 			"status":         status,
 			"duration":       time.Since(start).String(),
 			"remote_ip":      iputil.RealIP(r, trustedProxy),
-		})
+		}
+		appendCampaignPairLog6572_1(r, status, fields)
+		logger.Info("http request", fields)
 	})
 }
 
@@ -103,3 +107,29 @@ func (r *statusRecorder) Write(b []byte) (int, error) {
 
 // Unwrap lets net/http ResponseController reach the actual writer.
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+// Correlate compatibility queries without logging their raw IDs or query
+// strings. A digest is a correlation hint, not anonymization or authority.
+func appendCampaignPairLog6572_1(r *http.Request, status int, fields map[string]any) {
+	if r.Method != http.MethodGet ||
+		(r.URL.Path != "/api/v1/campaigns/compatibility" && r.URL.Path != "/api/v1/faucet/campaigns/compatibility") {
+		return
+	}
+	query := r.URL.Query()
+	tokens, campaigns := query["token_id"], query["campaign_id"]
+	if len(tokens) != 1 || len(campaigns) != 1 || !compatID6564.MatchString(tokens[0]) || !compatID6564.MatchString(campaigns[0]) {
+		return
+	}
+	switch status {
+	case http.StatusOK:
+		fields["campaign_compatibility_result"] = "pair_found"
+	case http.StatusNotFound:
+		fields["campaign_compatibility_result"] = "pair_not_found"
+	case http.StatusServiceUnavailable:
+		fields["campaign_compatibility_result"] = "unavailable"
+	default:
+		return
+	}
+	digest := sha256.Sum256([]byte("campaign-pair-v1\x00" + tokens[0] + "\x00" + campaigns[0]))
+	fields["campaign_pair_sha256"] = hex.EncodeToString(digest[:])
+}

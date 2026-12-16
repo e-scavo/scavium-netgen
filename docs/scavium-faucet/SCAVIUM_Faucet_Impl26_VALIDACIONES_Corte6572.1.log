@@ -1,0 +1,1629 @@
+Impl26 corte 6572.1 — evidencia local de desarrollo (2026-12-16)
+Go 1.23.2 offline; todos los RPC son fixtures; sin efectos remotos.
+
+===== 6572-baseline-reproducer.log =====
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention/received
+2026/12/16 18:22:05 ERROR worker: stopping after batch error error="database is locked (5) (SQLITE_BUSY)"
+    worker_queue_contention_iter6572_1_test.go:118: observed driver contention: database is locked (5) (SQLITE_BUSY)
+    worker_queue_contention_iter6572_1_test.go:128: transient contention terminated application: worker stopped: worker batch stopped: database is locked (5) (SQLITE_BUSY)
+--- FAIL: TestWorker6572_1SupervisorSurvivesQueueContention (0.39s)
+    --- FAIL: TestWorker6572_1SupervisorSurvivesQueueContention/received (0.39s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/app	0.399s
+FAIL
+
+===== 6572.1-base-verifier.log =====
+{
+  "cut": "6572",
+  "diagnostic": {
+    "condition": "verification_failed",
+    "type": "IntegrityError"
+  },
+  "status": "FAIL"
+}
+
+===== 6572.1-initial-sqlite.log =====
+=== RUN   TestExclusivePayoutIndependentConnectionsIter96
+--- PASS: TestExclusivePayoutIndependentConnectionsIter96 (0.18s)
+=== RUN   TestRecoverReceivedClaimsIter60
+--- PASS: TestRecoverReceivedClaimsIter60 (0.02s)
+=== RUN   TestIter6568WorkerACKRestartWatcherFundedERC20Once
+2026/12/16 18:21:44 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0xb0f7f4e0e99fc16c69ab2a6173c28d7bb0f62219b3a3afde7252e7cf8fb83287 error="context canceled"
+--- PASS: TestIter6568WorkerACKRestartWatcherFundedERC20Once (0.06s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.270s
+
+===== 6572.1-app.log =====
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention/received
+    worker_queue_contention_iter6572_1_test.go:118: observed driver contention: received_recovery precommit SQLite contention (code 5): database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:21:54 WARN worker: transient sqlite queue contention; deferring fresh poll stage=received_recovery sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:21:54 ERROR worker: stopping after batch error error="unsafe reserved payout claim: invalid identity, recipient or amount"
+    worker_queue_contention_iter6572_1_test.go:149: worker stopped: worker stopped: worker batch stopped: unsafe reserved payout claim: invalid identity, recipient or amount
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention/queued
+2026/12/16 18:21:54 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:118: observed driver contention: payout_reservation precommit SQLite contention (code 5): reserve exclusive payout: database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:21:55 ERROR worker: stopping after batch error error="unsafe reserved payout claim: invalid identity, recipient or amount"
+    worker_queue_contention_iter6572_1_test.go:149: worker stopped: worker stopped: worker batch stopped: unsafe reserved payout claim: invalid identity, recipient or amount
+--- FAIL: TestWorker6572_1SupervisorSurvivesQueueContention (1.38s)
+    --- FAIL: TestWorker6572_1SupervisorSurvivesQueueContention/received (0.69s)
+    --- FAIL: TestWorker6572_1SupervisorSurvivesQueueContention/queued (0.69s)
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/app	1.392s
+FAIL
+
+===== 6572.1-integration.log =====
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention/received
+2026/12/16 18:22:33 WARN worker: transient sqlite queue contention; deferring fresh poll stage=received_recovery sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:118: observed driver contention: received_recovery precommit SQLite contention (code 5): database is locked (5) (SQLITE_BUSY)
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention/queued
+2026/12/16 18:22:34 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:118: observed driver contention: payout_reservation precommit SQLite contention (code 5): reserve exclusive payout: database is locked (5) (SQLITE_BUSY)
+--- PASS: TestWorker6572_1SupervisorSurvivesQueueContention (1.36s)
+    --- PASS: TestWorker6572_1SupervisorSurvivesQueueContention/received (0.67s)
+    --- PASS: TestWorker6572_1SupervisorSurvivesQueueContention/queued (0.69s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	1.377s
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce/received
+2026/12/16 18:22:49 WARN worker: transient sqlite queue contention; deferring fresh poll stage=received_recovery sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:100: real writer contention: received_recovery precommit SQLite contention (code 5): database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:22:49 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0xff9defa0b0c3b4978c5c4fc1ea0389da45dd97032c547f6621c7a6e6077e2cba error="context canceled"
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce/queued
+2026/12/16 18:22:50 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:100: real writer contention: payout_reservation precommit SQLite contention (code 5): reserve exclusive payout: database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:22:50 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x73b413b279897e2939b4c288d2d9bb2ce0cf6ceb18538314c088dd719054f306 error="context canceled"
+--- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce (1.59s)
+    --- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce/received (0.69s)
+    --- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce/queued (0.90s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.604s
+
+===== 6572.1-pinned.log =====
+=== RUN   TestExclusivePayoutIndependentConnectionsIter96
+--- PASS: TestExclusivePayoutIndependentConnectionsIter96 (0.18s)
+=== RUN   TestQueue6572_1ActualSnapshotRollbackWitness
+--- PASS: TestQueue6572_1ActualSnapshotRollbackWitness (0.00s)
+=== RUN   TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded
+--- PASS: TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded (0.08s)
+=== RUN   TestQueue6572_1NoLockedOrUnknownCodeWitness
+--- PASS: TestQueue6572_1NoLockedOrUnknownCodeWitness (0.00s)
+=== RUN   TestRecoverReceivedClaimsIter60
+--- PASS: TestRecoverReceivedClaimsIter60 (0.02s)
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce/received
+2026/12/16 18:24:18 WARN worker: transient sqlite queue contention; deferring fresh poll stage=received_recovery sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:100: real writer contention: received_recovery precommit SQLite contention (code 5): database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:24:18 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0xea32d5cbc71db9a6fd092f71e0a1185624378416500bd47faa2c16ce3b82d68b error="context canceled"
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce/queued
+2026/12/16 18:24:19 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:100: real writer contention: payout_reservation precommit SQLite contention (code 5): reserve exclusive payout: database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:24:19 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x8a9afb5bfe151274880da0ca7cfc7a59335f6e5834cd9377c7957c29af621f74 error="context canceled"
+--- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce (1.36s)
+    --- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce/received (0.64s)
+    --- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce/queued (0.72s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.649s
+
+===== 6572.1-guards.log =====
+=== RUN   TestWorker6572_1BoundedDeferralAndReset
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/persistent
+2026/12/16 18:23:10 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:23:10 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/reset_after_success
+2026/12/16 18:23:10 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:23:10 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:23:10 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:23:10 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/cancellation_during_proven_busy
+--- PASS: TestWorker6572_1BoundedDeferralAndReset (0.02s)
+    --- PASS: TestWorker6572_1BoundedDeferralAndReset/persistent (0.01s)
+    --- PASS: TestWorker6572_1BoundedDeferralAndReset/reset_after_success (0.01s)
+    --- PASS: TestWorker6572_1BoundedDeferralAndReset/cancellation_during_proven_busy (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/raw_busy
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="payout reservation: SQLite code 5"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/locked
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="payout reservation: SQLite code 262"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/wrong_stage
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="payout reservation: received_recovery precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/joined_busy
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="payout reservation: payout_reservation precommit SQLite contention (code 5): driver busy fixture\ncleanup failed"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/joined_fence
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="payout reservation: active reconciliation fence blocks payout reservation\ncleanup failed"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/partial_repair
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="received-claim recovery: received_recovery precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/partial_fence
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="received-claim recovery: active reconciliation fence blocks payout reservation"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/preflight
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="confirmed signed recovery preflight: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/postreservation
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="confirmed signed recovery after reservation for claim c: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/send
+2026/12/16 18:23:10 WARN worker: send failed claim_id=c error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="claim c requires on-chain reconciliation: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/ack
+2026/12/16 18:23:10 ERROR worker: ack claim claim_id=c error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+2026/12/16 18:23:10 ERROR worker: stopping after batch error error="persist acknowledgement for claim c: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal (0.02s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/raw_busy (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/locked (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/wrong_stage (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/joined_busy (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/joined_fence (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/partial_repair (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/partial_fence (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/preflight (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/postreservation (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/send (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/ack (0.00s)
+=== RUN   TestIter1934RecoveryErrorAndCancellationPreserved
+--- PASS: TestIter1934RecoveryErrorAndCancellationPreserved (0.00s)
+=== RUN   TestIter1935ReservationErrorAndCancellationPreserved
+--- PASS: TestIter1935ReservationErrorAndCancellationPreserved (0.00s)
+=== RUN   TestIter1936PreflightErrorAndCancellationPreserved
+--- PASS: TestIter1936PreflightErrorAndCancellationPreserved (0.00s)
+=== RUN   TestIter1937PostRepairPreflightErrorPreservesCancellation
+--- PASS: TestIter1937PostRepairPreflightErrorPreservesCancellation (0.00s)
+=== RUN   TestIter1938SubsequentPreflightErrorPreservesCancellation
+--- PASS: TestIter1938SubsequentPreflightErrorPreservesCancellation (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/worker	0.044s
+=== RUN   TestCampaignCompatibility6572_1PrivacySafeCorrelation
+--- PASS: TestCampaignCompatibility6572_1PrivacySafeCorrelation (0.00s)
+=== RUN   TestIter6564PublicCampaignCompatibility
+--- PASS: TestIter6564PublicCampaignCompatibility (0.11s)
+=== RUN   TestRequestLoggingMiddlewareWritesSafeFields
+--- PASS: TestRequestLoggingMiddlewareWritesSafeFields (0.00s)
+=== RUN   TestRequestLoggingMiddlewareDoesNotLogClaimPayload
+--- PASS: TestRequestLoggingMiddlewareDoesNotLogClaimPayload (0.00s)
+=== RUN   TestRequestLoggingMiddlewareRedactsAddressStatusPath
+--- PASS: TestRequestLoggingMiddlewareRedactsAddressStatusPath (0.00s)
+=== RUN   TestRequestLoggingMiddlewareRedactsAddressHistoryPath
+--- PASS: TestRequestLoggingMiddlewareRedactsAddressHistoryPath (0.00s)
+=== RUN   TestRequestLoggingMiddlewareRedactsFaucetAddressHistoryPath
+--- PASS: TestRequestLoggingMiddlewareRedactsFaucetAddressHistoryPath (0.00s)
+=== RUN   TestRequestLoggingMiddlewareRedactsFaucetEligibilityPath
+--- PASS: TestRequestLoggingMiddlewareRedactsFaucetEligibilityPath (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.130s
+
+===== 6572.1-focal.log =====
+==> compile ./cmd/scavium-faucet/internal/store/sqlite; executable=/tmp/scavium-go/go/bin/go; budget=600s
+==> compiled ./cmd/scavium-faucet/internal/store/sqlite; elapsed=4.648s; budget=600s
+==> inventory ./cmd/scavium-faucet/internal/store/sqlite: 51 exact tests
+==> compile ./cmd/scavium-faucet/internal/faucet; executable=/tmp/scavium-go/go/bin/go; budget=600s
+==> compiled ./cmd/scavium-faucet/internal/faucet; elapsed=6.831s; budget=600s
+==> inventory ./cmd/scavium-faucet/internal/faucet: 4 exact tests
+==> compile ./cmd/scavium-faucet/internal/httpapi; executable=/tmp/scavium-go/go/bin/go; budget=600s
+==> compiled ./cmd/scavium-faucet/internal/httpapi; elapsed=8.208s; budget=600s
+==> inventory ./cmd/scavium-faucet/internal/httpapi: 8 exact tests
+==> compile ./cmd/scavium-faucet/internal/chain; executable=/tmp/scavium-go/go/bin/go; budget=600s
+==> compiled ./cmd/scavium-faucet/internal/chain; elapsed=3.850s; budget=600s
+==> inventory ./cmd/scavium-faucet/internal/chain: 5 exact tests
+==> compile ./cmd/scavium-faucet/internal/app; executable=/tmp/scavium-go/go/bin/go; budget=600s
+==> compiled ./cmd/scavium-faucet/internal/app; elapsed=5.490s; budget=600s
+==> inventory ./cmd/scavium-faucet/internal/app: 3 exact tests
+==> compile ./cmd/scavium-faucet/internal/worker; executable=/tmp/scavium-go/go/bin/go; budget=600s
+==> compiled ./cmd/scavium-faucet/internal/worker; elapsed=1.477s; budget=600s
+==> inventory ./cmd/scavium-faucet/internal/worker: 28 exact tests
+==> pass 1/2 test 1/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayout1829HistoricalNanosecondInversionFailsClosed; budget=120s
+=== RUN   TestExclusivePayout1829HistoricalNanosecondInversionFailsClosed
+--- PASS: TestExclusivePayout1829HistoricalNanosecondInversionFailsClosed (0.14s)
+PASS
+==> pass 1/2 test 2/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayout1830ResolvedOffsetHistoryAllowsReservation; budget=120s
+=== RUN   TestExclusivePayout1830ResolvedOffsetHistoryAllowsReservation
+--- PASS: TestExclusivePayout1830ResolvedOffsetHistoryAllowsReservation (0.15s)
+PASS
+==> pass 1/2 test 3/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutIndependentConnectionsIter96; budget=120s
+=== RUN   TestExclusivePayoutIndependentConnectionsIter96
+--- PASS: TestExclusivePayoutIndependentConnectionsIter96 (0.20s)
+PASS
+==> pass 1/2 test 4/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutJournalPreflightBeforeWrite189; budget=120s
+=== RUN   TestExclusivePayoutJournalPreflightBeforeWrite189
+--- PASS: TestExclusivePayoutJournalPreflightBeforeWrite189 (0.15s)
+PASS
+==> pass 1/2 test 5/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutJournalPreflightValidHistory190; budget=120s
+=== RUN   TestExclusivePayoutJournalPreflightValidHistory190
+--- PASS: TestExclusivePayoutJournalPreflightValidHistory190 (0.16s)
+PASS
+==> pass 1/2 test 6/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutMissingJournalFailsClosedIter96; budget=120s
+=== RUN   TestExclusivePayoutMissingJournalFailsClosedIter96
+--- PASS: TestExclusivePayoutMissingJournalFailsClosedIter96 (0.13s)
+PASS
+==> pass 1/2 test 7/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutPreflightEmptyPollRejectsInvalidPayload193; budget=120s
+=== RUN   TestExclusivePayoutPreflightEmptyPollRejectsInvalidPayload193
+--- PASS: TestExclusivePayoutPreflightEmptyPollRejectsInvalidPayload193 (0.14s)
+PASS
+==> pass 1/2 test 8/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192; budget=120s
+=== RUN   TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192
+=== RUN   TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/text-payload
+--- PASS: TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/text-payload (0.13s)
+=== RUN   TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/empty-payload
+--- PASS: TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/empty-payload (0.04s)
+=== RUN   TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/bad-chain
+--- PASS: TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/bad-chain (0.03s)
+--- PASS: TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192 (0.20s)
+PASS
+==> pass 1/2 test 9/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutReservationBlocksAfterRestartIter95; budget=120s
+=== RUN   TestExclusivePayoutReservationBlocksAfterRestartIter95
+--- PASS: TestExclusivePayoutReservationBlocksAfterRestartIter95 (0.30s)
+PASS
+==> pass 1/2 test 10/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutReservationBlocksOtherSendingIter95; budget=120s
+=== RUN   TestExclusivePayoutReservationBlocksOtherSendingIter95
+--- PASS: TestExclusivePayoutReservationBlocksOtherSendingIter95 (0.15s)
+PASS
+==> pass 1/2 test 11/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusiveReservation996CancelledContextPreservesQueue; budget=120s
+=== RUN   TestExclusiveReservation996CancelledContextPreservesQueue
+--- PASS: TestExclusiveReservation996CancelledContextPreservesQueue (0.10s)
+PASS
+==> pass 1/2 test 12/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusiveReservation997NilContextDoesNotMutateQueue; budget=120s
+=== RUN   TestExclusiveReservation997NilContextDoesNotMutateQueue
+--- PASS: TestExclusiveReservation997NilContextDoesNotMutateQueue (0.14s)
+PASS
+==> pass 1/2 test 13/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20EconomicPayoutAndReadback; budget=120s
+=== RUN   TestIter6568AckERC20EconomicPayoutAndReadback
+--- PASS: TestIter6568AckERC20EconomicPayoutAndReadback (0.12s)
+PASS
+==> pass 1/2 test 14/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout; budget=120s
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination (0.13s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero (0.03s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver (0.04s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount (0.03s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender (0.03s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type (0.03s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract (0.03s)
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout (0.31s)
+PASS
+==> pass 1/2 test 15/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20ReservationDriftFailsClosed; budget=120s
+=== RUN   TestIter6568AckERC20ReservationDriftFailsClosed
+--- PASS: TestIter6568AckERC20ReservationDriftFailsClosed (0.12s)
+PASS
+==> pass 1/2 test 16/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckNativeEconomicPayoutUnchanged; budget=120s
+=== RUN   TestIter6568AckNativeEconomicPayoutUnchanged
+--- PASS: TestIter6568AckNativeEconomicPayoutUnchanged (0.14s)
+PASS
+==> pass 1/2 test 17/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568FundedConfirmationAndFailurePaths; budget=120s
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-confirm
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-confirm (0.12s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm (0.02s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-fail
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-fail (0.03s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-fail
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-fail (0.03s)
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths (0.20s)
+PASS
+==> pass 1/2 test 18/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568FundedRestartAndFencedRecovery; budget=120s
+=== RUN   TestIter6568FundedRestartAndFencedRecovery
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/restart
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/restart (0.24s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/fenced
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/fenced (0.06s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/batch
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/batch (0.05s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/direct
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/direct (0.03s)
+--- PASS: TestIter6568FundedRestartAndFencedRecovery (0.38s)
+PASS
+==> pass 1/2 test 19/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568RecoveryRejectsMissingTransferAndFee; budget=120s
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer (0.12s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount (0.06s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price (0.04s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap (0.03s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed (0.04s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt (0.03s)
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee (0.33s)
+PASS
+==> pass 1/2 test 20/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568SettlementRollbackMissingGasAndTrigger; budget=120s
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price (0.19s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas (0.02s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/trigger
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/trigger (0.03s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token (0.03s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation (0.04s)
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger (0.31s)
+PASS
+==> pass 1/2 test 21/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568WorkerACKRestartWatcherFundedERC20Once; budget=120s
+=== RUN   TestIter6568WorkerACKRestartWatcherFundedERC20Once
+2026/12/16 18:26:08 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x5128ee98a6d3be30d32220ba8787b62e5b2718e01a0507c5ca2c5a44d52547d1 error="context canceled"
+--- PASS: TestIter6568WorkerACKRestartWatcherFundedERC20Once (0.21s)
+PASS
+==> pass 1/2 test 22/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6572HoldWorkerLinearizationAndExtraordinary; budget=120s
+=== RUN   TestIter6572HoldWorkerLinearizationAndExtraordinary
+=== RUN   TestIter6572HoldWorkerLinearizationAndExtraordinary/before-signature
+--- PASS: TestIter6572HoldWorkerLinearizationAndExtraordinary/before-signature (0.48s)
+=== RUN   TestIter6572HoldWorkerLinearizationAndExtraordinary/before-broadcast
+--- PASS: TestIter6572HoldWorkerLinearizationAndExtraordinary/before-broadcast (0.35s)
+=== RUN   TestIter6572HoldWorkerLinearizationAndExtraordinary/in-flight
+--- PASS: TestIter6572HoldWorkerLinearizationAndExtraordinary/in-flight (0.34s)
+--- PASS: TestIter6572HoldWorkerLinearizationAndExtraordinary (1.17s)
+PASS
+==> pass 1/2 test 23/99: ./cmd/scavium-faucet/internal/store/sqlite::TestQueue6572_1ActualSnapshotRollbackWitness; budget=120s
+=== RUN   TestQueue6572_1ActualSnapshotRollbackWitness
+--- PASS: TestQueue6572_1ActualSnapshotRollbackWitness (0.00s)
+PASS
+==> pass 1/2 test 24/99: ./cmd/scavium-faucet/internal/store/sqlite::TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded; budget=120s
+=== RUN   TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded
+--- PASS: TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded (0.07s)
+PASS
+==> pass 1/2 test 25/99: ./cmd/scavium-faucet/internal/store/sqlite::TestQueue6572_1NoLockedOrUnknownCodeWitness; budget=120s
+=== RUN   TestQueue6572_1NoLockedOrUnknownCodeWitness
+--- PASS: TestQueue6572_1NoLockedOrUnknownCodeWitness (0.00s)
+PASS
+==> pass 1/2 test 26/99: ./cmd/scavium-faucet/internal/store/sqlite::TestQueueChronology859RecoveryAndDequeue; budget=120s
+=== RUN   TestQueueChronology859RecoveryAndDequeue
+--- PASS: TestQueueChronology859RecoveryAndDequeue (0.12s)
+PASS
+==> pass 1/2 test 27/99: ./cmd/scavium-faucet/internal/store/sqlite::TestQueueChronology859StuckSendingAndBoundaries; budget=120s
+=== RUN   TestQueueChronology859StuckSendingAndBoundaries
+--- PASS: TestQueueChronology859StuckSendingAndBoundaries (0.14s)
+PASS
+==> pass 1/2 test 28/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1052ExactChronologyAcrossHandles; budget=120s
+=== RUN   TestReceivedRecovery1052ExactChronologyAcrossHandles
+--- PASS: TestReceivedRecovery1052ExactChronologyAcrossHandles (0.30s)
+PASS
+==> pass 1/2 test 29/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1052MalformedTimestampAtomicRollback; budget=120s
+=== RUN   TestReceivedRecovery1052MalformedTimestampAtomicRollback
+--- PASS: TestReceivedRecovery1052MalformedTimestampAtomicRollback (0.13s)
+PASS
+==> pass 1/2 test 30/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1054RejectsMalformedUpdateAtomic; budget=120s
+=== RUN   TestReceivedRecovery1054RejectsMalformedUpdateAtomic
+--- PASS: TestReceivedRecovery1054RejectsMalformedUpdateAtomic (0.19s)
+PASS
+==> pass 1/2 test 31/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1665RejectsInvertedUpdateChronologyAtomically; budget=120s
+=== RUN   TestReceivedRecovery1665RejectsInvertedUpdateChronologyAtomically
+--- PASS: TestReceivedRecovery1665RejectsInvertedUpdateChronologyAtomically (0.11s)
+PASS
+==> pass 1/2 test 32/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1666RejectsFutureCreatedAt; budget=120s
+=== RUN   TestReceivedRecovery1666RejectsFutureCreatedAt
+--- PASS: TestReceivedRecovery1666RejectsFutureCreatedAt (0.11s)
+PASS
+==> pass 1/2 test 33/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1667FuturePeerRollback; budget=120s
+=== RUN   TestReceivedRecovery1667FuturePeerRollback
+--- PASS: TestReceivedRecovery1667FuturePeerRollback (0.14s)
+PASS
+==> pass 1/2 test 34/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1668RejectsFutureUpdatedAt; budget=120s
+=== RUN   TestReceivedRecovery1668RejectsFutureUpdatedAt
+--- PASS: TestReceivedRecovery1668RejectsFutureUpdatedAt (0.12s)
+PASS
+==> pass 1/2 test 35/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1669FutureUpdateBlocksHealthyPeer; budget=120s
+=== RUN   TestReceivedRecovery1669FutureUpdateBlocksHealthyPeer
+--- PASS: TestReceivedRecovery1669FutureUpdateBlocksHealthyPeer (0.13s)
+PASS
+==> pass 1/2 test 36/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecoverReceivedClaimsIter60; budget=120s
+=== RUN   TestRecoverReceivedClaimsIter60
+--- PASS: TestRecoverReceivedClaimsIter60 (0.14s)
+PASS
+==> pass 1/2 test 37/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecoverReceivedFence377DefersAndResumes; budget=120s
+=== RUN   TestRecoverReceivedFence377DefersAndResumes
+--- PASS: TestRecoverReceivedFence377DefersAndResumes (0.22s)
+PASS
+==> pass 1/2 test 38/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecoverReceivedFence378RejectsCorruption; budget=120s
+=== RUN   TestRecoverReceivedFence378RejectsCorruption
+--- PASS: TestRecoverReceivedFence378RejectsCorruption (0.13s)
+PASS
+==> pass 1/2 test 39/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecoverReceivedFence379CancelledBeforeMutation; budget=120s
+=== RUN   TestRecoverReceivedFence379CancelledBeforeMutation
+--- PASS: TestRecoverReceivedFence379CancelledBeforeMutation (0.16s)
+PASS
+==> pass 1/2 test 40/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecovery1675RejectsNoncanonicalReceivedIdentityAtomically; budget=120s
+=== RUN   TestRecovery1675RejectsNoncanonicalReceivedIdentityAtomically
+--- PASS: TestRecovery1675RejectsNoncanonicalReceivedIdentityAtomically (0.52s)
+PASS
+==> pass 1/2 test 41/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecovery1676RejectsBlankReceivedIdentity; budget=120s
+=== RUN   TestRecovery1676RejectsBlankReceivedIdentity
+--- PASS: TestRecovery1676RejectsBlankReceivedIdentity (0.20s)
+PASS
+==> pass 1/2 test 42/99: ./cmd/scavium-faucet/internal/store/sqlite::TestTerminal6488_20DeferredReadWritePromotionReproducesSQLiteBusy; budget=120s
+=== RUN   TestTerminal6488_20DeferredReadWritePromotionReproducesSQLiteBusy
+--- PASS: TestTerminal6488_20DeferredReadWritePromotionReproducesSQLiteBusy (0.18s)
+PASS
+==> pass 1/2 test 43/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorker2986SQLiteSenderHTTPRPCDurableAck; budget=120s
+=== RUN   TestWorker2986SQLiteSenderHTTPRPCDurableAck
+=== RUN   TestWorker2986SQLiteSenderHTTPRPCDurableAck/accepted
+--- PASS: TestWorker2986SQLiteSenderHTTPRPCDurableAck/accepted (0.28s)
+=== RUN   TestWorker2986SQLiteSenderHTTPRPCDurableAck/uncertain
+2026/12/16 18:26:14 WARN worker: send failed claim_id=worker-2986-uncertain error="transaction broadcast outcome uncertain (hash 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7): controlled RPC timeout"
+2026/12/16 18:26:14 ERROR worker: stopping after batch error error="claim worker-2986-uncertain requires on-chain reconciliation: transaction broadcast outcome uncertain (hash 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7): controlled RPC timeout"
+--- PASS: TestWorker2986SQLiteSenderHTTPRPCDurableAck/uncertain (0.13s)
+=== RUN   TestWorker2986SQLiteSenderHTTPRPCDurableAck/wrong_hash
+2026/12/16 18:26:14 WARN worker: send failed claim_id=worker-2986-wrong_hash error="transaction broadcast outcome uncertain (hash 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7): broadcast RPC returned transaction hash 0x0000000000000000000000000000000000000000000000000000000000001234, expected 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7; reconciliation required"
+2026/12/16 18:26:14 ERROR worker: stopping after batch error error="claim worker-2986-wrong_hash requires on-chain reconciliation: transaction broadcast outcome uncertain (hash 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7): broadcast RPC returned transaction hash 0x0000000000000000000000000000000000000000000000000000000000001234, expected 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7; reconciliation required"
+--- PASS: TestWorker2986SQLiteSenderHTTPRPCDurableAck/wrong_hash (0.13s)
+=== RUN   TestWorker2986SQLiteSenderHTTPRPCDurableAck/native_defaults
+--- PASS: TestWorker2986SQLiteSenderHTTPRPCDurableAck/native_defaults (0.13s)
+--- PASS: TestWorker2986SQLiteSenderHTTPRPCDurableAck (0.67s)
+PASS
+==> pass 1/2 test 44/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorker6572_1FundedERC20ContentionExactlyOnce; budget=120s
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce/received
+2026/12/16 18:26:14 WARN worker: transient sqlite queue contention; deferring fresh poll stage=received_recovery sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:100: real writer contention: received_recovery precommit SQLite contention (code 5): database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:26:15 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0xbd1fb1c6acdcc5b32881ac261eba60942068c92908d92a3af375ff100a140801 error="context canceled"
+--- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce/received (0.65s)
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce/queued
+2026/12/16 18:26:15 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:100: real writer contention: payout_reservation precommit SQLite contention (code 5): reserve exclusive payout: database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:26:15 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x367a0c40fa5e252c95d17714ba9156c0af1a6697e36a97db51c80e60c20e8344 error="context canceled"
+--- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce/queued (0.75s)
+--- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce (1.39s)
+PASS
+==> pass 1/2 test 45/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422CancellationFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422CancellationFailsClosed
+--- PASS: TestWorkerPreflight422CancellationFailsClosed (0.16s)
+PASS
+==> pass 1/2 test 46/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422EmptyInventoryAllowsProgress; budget=120s
+=== RUN   TestWorkerPreflight422EmptyInventoryAllowsProgress
+--- PASS: TestWorkerPreflight422EmptyInventoryAllowsProgress (0.24s)
+PASS
+==> pass 1/2 test 47/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422HeldLeaseFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422HeldLeaseFailsClosed
+--- PASS: TestWorkerPreflight422HeldLeaseFailsClosed (0.25s)
+PASS
+==> pass 1/2 test 48/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422InvalidConfigFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422InvalidConfigFailsClosed
+--- PASS: TestWorkerPreflight422InvalidConfigFailsClosed (0.16s)
+PASS
+==> pass 1/2 test 49/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422ResolvedHistoryStillSendingFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422ResolvedHistoryStillSendingFailsClosed
+--- PASS: TestWorkerPreflight422ResolvedHistoryStillSendingFailsClosed (0.13s)
+PASS
+==> pass 1/2 test 50/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422SendingWithoutJournalFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422SendingWithoutJournalFailsClosed
+--- PASS: TestWorkerPreflight422SendingWithoutJournalFailsClosed (0.15s)
+PASS
+==> pass 1/2 test 51/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422UnresolvedFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422UnresolvedFailsClosed
+--- PASS: TestWorkerPreflight422UnresolvedFailsClosed (0.21s)
+PASS
+==> pass 1/2 test 52/99: ./cmd/scavium-faucet/internal/faucet::TestIter6568ClaimResultRequiresOriginalScopeAndHonorsCancellation; budget=120s
+=== RUN   TestIter6568ClaimResultRequiresOriginalScopeAndHonorsCancellation
+--- PASS: TestIter6568ClaimResultRequiresOriginalScopeAndHonorsCancellation (0.32s)
+PASS
+==> pass 1/2 test 53/99: ./cmd/scavium-faucet/internal/faucet::TestIter6568CommittedEnqueueRaceReturnsExistingSendingClaim; budget=120s
+=== RUN   TestIter6568CommittedEnqueueRaceReturnsExistingSendingClaim
+--- PASS: TestIter6568CommittedEnqueueRaceReturnsExistingSendingClaim (0.13s)
+PASS
+==> pass 1/2 test 54/99: ./cmd/scavium-faucet/internal/faucet::TestIter6568ReadbackErrorPreservesCommittedIdentity; budget=120s
+=== RUN   TestIter6568ReadbackErrorPreservesCommittedIdentity
+--- PASS: TestIter6568ReadbackErrorPreservesCommittedIdentity (0.13s)
+PASS
+==> pass 1/2 test 55/99: ./cmd/scavium-faucet/internal/faucet::TestIter6568UnrecoveredCommitExposesTypedIdentity; budget=120s
+=== RUN   TestIter6568UnrecoveredCommitExposesTypedIdentity
+--- PASS: TestIter6568UnrecoveredCommitExposesTypedIdentity (0.13s)
+PASS
+==> pass 1/2 test 56/99: ./cmd/scavium-faucet/internal/httpapi::TestCampaignCompatibility6572_1PrivacySafeCorrelation; budget=120s
+=== RUN   TestCampaignCompatibility6572_1PrivacySafeCorrelation
+--- PASS: TestCampaignCompatibility6572_1PrivacySafeCorrelation (0.00s)
+PASS
+==> pass 1/2 test 57/99: ./cmd/scavium-faucet/internal/httpapi::TestIter6564PublicCampaignCompatibility; budget=120s
+=== RUN   TestIter6564PublicCampaignCompatibility
+--- PASS: TestIter6564PublicCampaignCompatibility (0.14s)
+PASS
+==> pass 1/2 test 58/99: ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPCommittedFailureClassAndNoSecretLeak; budget=120s
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other (0.00s)
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak (0.00s)
+PASS
+==> pass 1/2 test 59/99: ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim; budget=120s
+=== RUN   TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim
+--- PASS: TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim (0.16s)
+PASS
+==> pass 1/2 test 60/99: ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess; budget=120s
+=== RUN   TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess
+--- PASS: TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess (0.00s)
+PASS
+==> pass 1/2 test 61/99: ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials; budget=120s
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden (0.00s)
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials (0.13s)
+PASS
+==> pass 1/2 test 62/99: ./cmd/scavium-faucet/internal/httpapi::TestRequestLoggingMiddlewareDoesNotLogClaimPayload; budget=120s
+=== RUN   TestRequestLoggingMiddlewareDoesNotLogClaimPayload
+--- PASS: TestRequestLoggingMiddlewareDoesNotLogClaimPayload (0.00s)
+PASS
+==> pass 1/2 test 63/99: ./cmd/scavium-faucet/internal/httpapi::TestRequestLoggingMiddlewareWritesSafeFields; budget=120s
+=== RUN   TestRequestLoggingMiddlewareWritesSafeFields
+--- PASS: TestRequestLoggingMiddlewareWritesSafeFields (0.00s)
+PASS
+==> pass 1/2 test 64/99: ./cmd/scavium-faucet/internal/chain::TestWatcher6488_19BusyDefersAndRechecksCanonicalBeforeConfirm; budget=120s
+=== RUN   TestWatcher6488_19BusyDefersAndRechecksCanonicalBeforeConfirm
+2026/12/16 18:26:18 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=confirmed-6488.19 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:18 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=confirmed-6488.19 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:26:18 INFO watcher: transaction confirmed claim_id=confirmed-6488.19 tx_hash=0x0000000000000000000000000000000000000000000000000000000000648819 block=100
+--- PASS: TestWatcher6488_19BusyDefersAndRechecksCanonicalBeforeConfirm (0.00s)
+PASS
+==> pass 1/2 test 65/99: ./cmd/scavium-faucet/internal/chain::TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors; budget=120s
+=== RUN   TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors
+=== RUN   TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/primary-busy
+2026/12/16 18:26:18 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=claim busy_poll=1 max_deferred_polls=2
+--- PASS: TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/primary-busy (0.00s)
+=== RUN   TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/extended-busy
+2026/12/16 18:26:18 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=claim busy_poll=1 max_deferred_polls=2
+--- PASS: TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/extended-busy (0.00s)
+=== RUN   TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/locked-not-busy
+--- PASS: TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/locked-not-busy (0.00s)
+=== RUN   TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/malformed
+--- PASS: TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/malformed (0.00s)
+--- PASS: TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors (0.00s)
+PASS
+==> pass 1/2 test 66/99: ./cmd/scavium-faucet/internal/chain::TestWatcher6488_19ReorgBetweenBusyAndNextPollNeverConfirms; budget=120s
+=== RUN   TestWatcher6488_19ReorgBetweenBusyAndNextPollNeverConfirms
+2026/12/16 18:26:18 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=confirmed-6488.19 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:18 WARN watcher: receipt not verified on canonical chain claim_id=confirmed-6488.19 receipt_block_hash=0x00000000000000000000000000000000000000000000000000000000deadcafe canonical_match=false
+--- PASS: TestWatcher6488_19ReorgBetweenBusyAndNextPollNeverConfirms (0.00s)
+PASS
+==> pass 1/2 test 67/99: ./cmd/scavium-faucet/internal/chain::TestWatcher6488_19SemanticTerminalErrorRemainsFatal; budget=120s
+=== RUN   TestWatcher6488_19SemanticTerminalErrorRemainsFatal
+2026/12/16 18:26:18 ERROR watcher: confirm transaction claim_id=confirmed-6488.19 tx_hash=0x0000000000000000000000000000000000000000000000000000000000648819 error="observed receipt hash changed"
+--- PASS: TestWatcher6488_19SemanticTerminalErrorRemainsFatal (0.00s)
+PASS
+==> pass 1/2 test 68/99: ./cmd/scavium-faucet/internal/chain::TestWatcher6488_19SustainedBusyFailStops; budget=120s
+=== RUN   TestWatcher6488_19SustainedBusyFailStops
+2026/12/16 18:26:18 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=confirmed-6488.19 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:18 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=confirmed-6488.19 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:26:18 ERROR watcher: confirm transaction claim_id=confirmed-6488.19 tx_hash=0x0000000000000000000000000000000000000000000000000000000000648819 error="persist receipt: sqlite writer busy"
+--- PASS: TestWatcher6488_19SustainedBusyFailStops (0.00s)
+PASS
+==> pass 1/2 test 69/99: ./cmd/scavium-faucet/internal/app::TestBackgroundFailureStopsApplication471; budget=120s
+=== RUN   TestBackgroundFailureStopsApplication471
+=== RUN   TestBackgroundFailureStopsApplication471/error
+--- PASS: TestBackgroundFailureStopsApplication471/error (0.00s)
+=== RUN   TestBackgroundFailureStopsApplication471/unexpected-nil
+--- PASS: TestBackgroundFailureStopsApplication471/unexpected-nil (0.00s)
+--- PASS: TestBackgroundFailureStopsApplication471 (0.00s)
+PASS
+==> pass 1/2 test 70/99: ./cmd/scavium-faucet/internal/app::TestBackgroundNormalCancellationDoesNotReportFailure471; budget=120s
+=== RUN   TestBackgroundNormalCancellationDoesNotReportFailure471
+--- PASS: TestBackgroundNormalCancellationDoesNotReportFailure471 (0.00s)
+PASS
+==> pass 1/2 test 71/99: ./cmd/scavium-faucet/internal/app::TestWorker6572_1SupervisorSurvivesQueueContention; budget=120s
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention/received
+2026/12/16 18:26:19 WARN worker: transient sqlite queue contention; deferring fresh poll stage=received_recovery sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:118: observed driver contention: received_recovery precommit SQLite contention (code 5): database is locked (5) (SQLITE_BUSY)
+--- PASS: TestWorker6572_1SupervisorSurvivesQueueContention/received (0.62s)
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention/queued
+2026/12/16 18:26:19 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:118: observed driver contention: payout_reservation precommit SQLite contention (code 5): reserve exclusive payout: database is locked (5) (SQLITE_BUSY)
+--- PASS: TestWorker6572_1SupervisorSurvivesQueueContention/queued (0.74s)
+--- PASS: TestWorker6572_1SupervisorSurvivesQueueContention (1.37s)
+PASS
+==> pass 1/2 test 72/99: ./cmd/scavium-faucet/internal/worker::TestIter1586PartialReservationErrorReleasesAndNeverSends; budget=120s
+=== RUN   TestIter1586PartialReservationErrorReleasesAndNeverSends
+--- PASS: TestIter1586PartialReservationErrorReleasesAndNeverSends (0.00s)
+PASS
+==> pass 1/2 test 73/99: ./cmd/scavium-faucet/internal/worker::TestIter1587PartialReservationFenceCannotBeTreatedAsDeferral; budget=120s
+=== RUN   TestIter1587PartialReservationFenceCannotBeTreatedAsDeferral
+--- PASS: TestIter1587PartialReservationFenceCannotBeTreatedAsDeferral (0.00s)
+PASS
+==> pass 1/2 test 74/99: ./cmd/scavium-faucet/internal/worker::TestIter1588PartialReservationCleanupFailurePreserved; budget=120s
+=== RUN   TestIter1588PartialReservationCleanupFailurePreserved
+--- PASS: TestIter1588PartialReservationCleanupFailurePreserved (0.00s)
+PASS
+==> pass 1/2 test 75/99: ./cmd/scavium-faucet/internal/worker::TestIter1589PartialReservationPreservesConcurrentCancellation; budget=120s
+=== RUN   TestIter1589PartialReservationPreservesConcurrentCancellation
+--- PASS: TestIter1589PartialReservationPreservesConcurrentCancellation (0.00s)
+PASS
+==> pass 1/2 test 76/99: ./cmd/scavium-faucet/internal/worker::TestIter1934RecoveryErrorAndCancellationPreserved; budget=120s
+=== RUN   TestIter1934RecoveryErrorAndCancellationPreserved
+--- PASS: TestIter1934RecoveryErrorAndCancellationPreserved (0.00s)
+PASS
+==> pass 1/2 test 77/99: ./cmd/scavium-faucet/internal/worker::TestIter1935ReservationErrorAndCancellationPreserved; budget=120s
+=== RUN   TestIter1935ReservationErrorAndCancellationPreserved
+--- PASS: TestIter1935ReservationErrorAndCancellationPreserved (0.00s)
+PASS
+==> pass 1/2 test 78/99: ./cmd/scavium-faucet/internal/worker::TestIter1936PreflightErrorAndCancellationPreserved; budget=120s
+=== RUN   TestIter1936PreflightErrorAndCancellationPreserved
+--- PASS: TestIter1936PreflightErrorAndCancellationPreserved (0.00s)
+PASS
+==> pass 1/2 test 79/99: ./cmd/scavium-faucet/internal/worker::TestIter1937PostRepairPreflightErrorPreservesCancellation; budget=120s
+=== RUN   TestIter1937PostRepairPreflightErrorPreservesCancellation
+--- PASS: TestIter1937PostRepairPreflightErrorPreservesCancellation (0.00s)
+PASS
+==> pass 1/2 test 80/99: ./cmd/scavium-faucet/internal/worker::TestIter1938SubsequentPreflightErrorPreservesCancellation; budget=120s
+=== RUN   TestIter1938SubsequentPreflightErrorPreservesCancellation
+--- PASS: TestIter1938SubsequentPreflightErrorPreservesCancellation (0.00s)
+PASS
+==> pass 1/2 test 81/99: ./cmd/scavium-faucet/internal/worker::TestWorker2642RecoveryChangesDuringReservationNeverBroadcasts; budget=120s
+=== RUN   TestWorker2642RecoveryChangesDuringReservationNeverBroadcasts
+--- PASS: TestWorker2642RecoveryChangesDuringReservationNeverBroadcasts (0.00s)
+PASS
+==> pass 1/2 test 82/99: ./cmd/scavium-faucet/internal/worker::TestWorker3110CanonicalAuditAfterReservationFailureStopsSend; budget=120s
+=== RUN   TestWorker3110CanonicalAuditAfterReservationFailureStopsSend
+--- PASS: TestWorker3110CanonicalAuditAfterReservationFailureStopsSend (0.00s)
+PASS
+==> pass 1/2 test 83/99: ./cmd/scavium-faucet/internal/worker::TestWorker3111CanonicalAuditAfterReservationCancellationStopsSend; budget=120s
+=== RUN   TestWorker3111CanonicalAuditAfterReservationCancellationStopsSend
+--- PASS: TestWorker3111CanonicalAuditAfterReservationCancellationStopsSend (0.00s)
+PASS
+==> pass 1/2 test 84/99: ./cmd/scavium-faucet/internal/worker::TestWorker3112CanonicalAuditAfterReservationSuccessAllowsSend; budget=120s
+=== RUN   TestWorker3112CanonicalAuditAfterReservationSuccessAllowsSend
+--- PASS: TestWorker3112CanonicalAuditAfterReservationSuccessAllowsSend (0.00s)
+PASS
+==> pass 1/2 test 85/99: ./cmd/scavium-faucet/internal/worker::TestWorker3113RecoveryAndCanonicalAuditOrderedAcrossReservation; budget=120s
+=== RUN   TestWorker3113RecoveryAndCanonicalAuditOrderedAcrossReservation
+--- PASS: TestWorker3113RecoveryAndCanonicalAuditOrderedAcrossReservation (0.00s)
+PASS
+==> pass 1/2 test 86/99: ./cmd/scavium-faucet/internal/worker::TestWorker3182LostAckStopsRunBeforeNextPayout; budget=120s
+=== RUN   TestWorker3182LostAckStopsRunBeforeNextPayout
+=== RUN   TestWorker3182LostAckStopsRunBeforeNextPayout/durable-commit-visible
+2026/12/16 18:26:20 ERROR worker: ack claim claim_id=first-3182 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost ACK response"
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="persist acknowledgement for claim first-3182: ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost ACK response"
+--- PASS: TestWorker3182LostAckStopsRunBeforeNextPayout/durable-commit-visible (0.00s)
+=== RUN   TestWorker3182LostAckStopsRunBeforeNextPayout/durable-commit-unverified
+2026/12/16 18:26:20 ERROR worker: ack claim claim_id=first-3182 error="ACK response failed and matching durable commit was not observed; stop for reconciliation: simulated lost ACK response"
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="persist acknowledgement for claim first-3182: ACK response failed and matching durable commit was not observed; stop for reconciliation: simulated lost ACK response"
+--- PASS: TestWorker3182LostAckStopsRunBeforeNextPayout/durable-commit-unverified (0.00s)
+=== RUN   TestWorker3182LostAckStopsRunBeforeNextPayout/readback-failed
+2026/12/16 18:26:20 ERROR worker: ack claim claim_id=first-3182 error="simulated lost ACK response\ndurable ACK inspection inconclusive: readback failed"
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="persist acknowledgement for claim first-3182: simulated lost ACK response\ndurable ACK inspection inconclusive: readback failed"
+--- PASS: TestWorker3182LostAckStopsRunBeforeNextPayout/readback-failed (0.00s)
+--- PASS: TestWorker3182LostAckStopsRunBeforeNextPayout (0.00s)
+PASS
+==> pass 1/2 test 87/99: ./cmd/scavium-faucet/internal/worker::TestWorker3183LostAckInspectionBindsClaimAndHash; budget=120s
+=== RUN   TestWorker3183LostAckInspectionBindsClaimAndHash
+2026/12/16 18:26:20 ERROR worker: ack claim claim_id=bind-3183 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost ACK response"
+--- PASS: TestWorker3183LostAckInspectionBindsClaimAndHash (0.00s)
+PASS
+==> pass 1/2 test 88/99: ./cmd/scavium-faucet/internal/worker::TestWorker3369LostAckWithDualCanonicalGates; budget=120s
+=== RUN   TestWorker3369LostAckWithDualCanonicalGates
+=== RUN   TestWorker3369LostAckWithDualCanonicalGates/verified
+2026/12/16 18:26:20 ERROR worker: ack claim claim_id=first-3369 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost ACK response"
+--- PASS: TestWorker3369LostAckWithDualCanonicalGates/verified (0.00s)
+=== RUN   TestWorker3369LostAckWithDualCanonicalGates/not-yet-visible
+2026/12/16 18:26:20 ERROR worker: ack claim claim_id=first-3369 error="ACK response failed and matching durable commit was not observed; stop for reconciliation: simulated lost ACK response"
+--- PASS: TestWorker3369LostAckWithDualCanonicalGates/not-yet-visible (0.00s)
+=== RUN   TestWorker3369LostAckWithDualCanonicalGates/inspection-error
+2026/12/16 18:26:20 ERROR worker: ack claim claim_id=first-3369 error="simulated lost ACK response\ndurable ACK inspection inconclusive: sqlite unavailable"
+--- PASS: TestWorker3369LostAckWithDualCanonicalGates/inspection-error (0.00s)
+--- PASS: TestWorker3369LostAckWithDualCanonicalGates (0.00s)
+PASS
+==> pass 1/2 test 89/99: ./cmd/scavium-faucet/internal/worker::TestWorker3370CanonicalInitialPreflightFailsClosed; budget=120s
+=== RUN   TestWorker3370CanonicalInitialPreflightFailsClosed
+=== RUN   TestWorker3370CanonicalInitialPreflightFailsClosed/recovery
+--- PASS: TestWorker3370CanonicalInitialPreflightFailsClosed/recovery (0.00s)
+=== RUN   TestWorker3370CanonicalInitialPreflightFailsClosed/audit
+--- PASS: TestWorker3370CanonicalInitialPreflightFailsClosed/audit (0.00s)
+--- PASS: TestWorker3370CanonicalInitialPreflightFailsClosed (0.00s)
+PASS
+==> pass 1/2 test 90/99: ./cmd/scavium-faucet/internal/worker::TestWorker3371AmbiguousSenderStopsBatchWithDualGates; budget=120s
+=== RUN   TestWorker3371AmbiguousSenderStopsBatchWithDualGates
+2026/12/16 18:26:20 WARN worker: send failed claim_id=first-3371 error="RPC timeout after possible broadcast"
+--- PASS: TestWorker3371AmbiguousSenderStopsBatchWithDualGates (0.00s)
+PASS
+==> pass 1/2 test 91/99: ./cmd/scavium-faucet/internal/worker::TestWorker422DefaultDoesNotInvokeRecovery; budget=120s
+=== RUN   TestWorker422DefaultDoesNotInvokeRecovery
+--- PASS: TestWorker422DefaultDoesNotInvokeRecovery (0.00s)
+PASS
+==> pass 1/2 test 92/99: ./cmd/scavium-faucet/internal/worker::TestWorker422ExplicitNilRecoveryFailsClosed; budget=120s
+=== RUN   TestWorker422ExplicitNilRecoveryFailsClosed
+--- PASS: TestWorker422ExplicitNilRecoveryFailsClosed (0.00s)
+PASS
+==> pass 1/2 test 93/99: ./cmd/scavium-faucet/internal/worker::TestWorker422RecoveryCancellationPreventsReservation; budget=120s
+=== RUN   TestWorker422RecoveryCancellationPreventsReservation
+--- PASS: TestWorker422RecoveryCancellationPreventsReservation (0.00s)
+PASS
+==> pass 1/2 test 94/99: ./cmd/scavium-faucet/internal/worker::TestWorker422RecoveryFailurePreventsAnyBroadcast; budget=120s
+=== RUN   TestWorker422RecoveryFailurePreventsAnyBroadcast
+--- PASS: TestWorker422RecoveryFailurePreventsAnyBroadcast (0.00s)
+PASS
+==> pass 1/2 test 95/99: ./cmd/scavium-faucet/internal/worker::TestWorker422RecoveryOptInRunsBeforeReservation; budget=120s
+=== RUN   TestWorker422RecoveryOptInRunsBeforeReservation
+--- PASS: TestWorker422RecoveryOptInRunsBeforeReservation (0.00s)
+PASS
+==> pass 1/2 test 96/99: ./cmd/scavium-faucet/internal/worker::TestWorker6488_17GuardFailureNeverBroadcasts; budget=120s
+=== RUN   TestWorker6488_17GuardFailureNeverBroadcasts
+--- PASS: TestWorker6488_17GuardFailureNeverBroadcasts (0.00s)
+PASS
+==> pass 1/2 test 97/99: ./cmd/scavium-faucet/internal/worker::TestWorker6488_17UsesPostReservationGateAndKeepsGeneralPreflight; budget=120s
+=== RUN   TestWorker6488_17UsesPostReservationGateAndKeepsGeneralPreflight
+--- PASS: TestWorker6488_17UsesPostReservationGateAndKeepsGeneralPreflight (0.00s)
+PASS
+==> pass 1/2 test 98/99: ./cmd/scavium-faucet/internal/worker::TestWorker6572_1BoundedDeferralAndReset; budget=120s
+=== RUN   TestWorker6572_1BoundedDeferralAndReset
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/persistent
+2026/12/16 18:26:20 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:20 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1BoundedDeferralAndReset/persistent (0.01s)
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/reset_after_success
+2026/12/16 18:26:20 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:20 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:26:20 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:20 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+--- PASS: TestWorker6572_1BoundedDeferralAndReset/reset_after_success (0.02s)
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/cancellation_during_proven_busy
+--- PASS: TestWorker6572_1BoundedDeferralAndReset/cancellation_during_proven_busy (0.00s)
+--- PASS: TestWorker6572_1BoundedDeferralAndReset (0.02s)
+PASS
+==> pass 1/2 test 99/99: ./cmd/scavium-faucet/internal/worker::TestWorker6572_1UnsafeErrorsRemainFatal; budget=120s
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/raw_busy
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="payout reservation: SQLite code 5"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/raw_busy (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/locked
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="payout reservation: SQLite code 262"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/locked (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/wrong_stage
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="payout reservation: received_recovery precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/wrong_stage (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/joined_busy
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="payout reservation: payout_reservation precommit SQLite contention (code 5): driver busy fixture\ncleanup failed"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/joined_busy (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/joined_fence
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="payout reservation: active reconciliation fence blocks payout reservation\ncleanup failed"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/joined_fence (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/partial_repair
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="received-claim recovery: received_recovery precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/partial_repair (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/partial_fence
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="received-claim recovery: active reconciliation fence blocks payout reservation"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/partial_fence (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/preflight
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="confirmed signed recovery preflight: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/preflight (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/postreservation
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="confirmed signed recovery after reservation for claim c: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/postreservation (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/send
+2026/12/16 18:26:20 WARN worker: send failed claim_id=c error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="claim c requires on-chain reconciliation: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/send (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/ack
+2026/12/16 18:26:20 ERROR worker: ack claim claim_id=c error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+2026/12/16 18:26:20 ERROR worker: stopping after batch error error="persist acknowledgement for claim c: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/ack (0.00s)
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal (0.02s)
+PASS
+PASS focal 6572.1 pass=1 top_level=99 subtests=82 failed=0 skipped=0
+==> pass 2/2 test 1/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayout1829HistoricalNanosecondInversionFailsClosed; budget=120s
+=== RUN   TestExclusivePayout1829HistoricalNanosecondInversionFailsClosed
+--- PASS: TestExclusivePayout1829HistoricalNanosecondInversionFailsClosed (0.14s)
+PASS
+==> pass 2/2 test 2/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayout1830ResolvedOffsetHistoryAllowsReservation; budget=120s
+=== RUN   TestExclusivePayout1830ResolvedOffsetHistoryAllowsReservation
+--- PASS: TestExclusivePayout1830ResolvedOffsetHistoryAllowsReservation (0.13s)
+PASS
+==> pass 2/2 test 3/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutIndependentConnectionsIter96; budget=120s
+=== RUN   TestExclusivePayoutIndependentConnectionsIter96
+--- PASS: TestExclusivePayoutIndependentConnectionsIter96 (0.21s)
+PASS
+==> pass 2/2 test 4/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutJournalPreflightBeforeWrite189; budget=120s
+=== RUN   TestExclusivePayoutJournalPreflightBeforeWrite189
+--- PASS: TestExclusivePayoutJournalPreflightBeforeWrite189 (0.16s)
+PASS
+==> pass 2/2 test 5/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutJournalPreflightValidHistory190; budget=120s
+=== RUN   TestExclusivePayoutJournalPreflightValidHistory190
+--- PASS: TestExclusivePayoutJournalPreflightValidHistory190 (0.13s)
+PASS
+==> pass 2/2 test 6/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutMissingJournalFailsClosedIter96; budget=120s
+=== RUN   TestExclusivePayoutMissingJournalFailsClosedIter96
+--- PASS: TestExclusivePayoutMissingJournalFailsClosedIter96 (0.12s)
+PASS
+==> pass 2/2 test 7/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutPreflightEmptyPollRejectsInvalidPayload193; budget=120s
+=== RUN   TestExclusivePayoutPreflightEmptyPollRejectsInvalidPayload193
+--- PASS: TestExclusivePayoutPreflightEmptyPollRejectsInvalidPayload193 (0.14s)
+PASS
+==> pass 2/2 test 8/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192; budget=120s
+=== RUN   TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192
+=== RUN   TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/text-payload
+--- PASS: TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/text-payload (0.11s)
+=== RUN   TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/empty-payload
+--- PASS: TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/empty-payload (0.04s)
+=== RUN   TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/bad-chain
+--- PASS: TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192/bad-chain (0.04s)
+--- PASS: TestExclusivePayoutPreflightRejectsInvalidResolvedPayload192 (0.20s)
+PASS
+==> pass 2/2 test 9/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutReservationBlocksAfterRestartIter95; budget=120s
+=== RUN   TestExclusivePayoutReservationBlocksAfterRestartIter95
+--- PASS: TestExclusivePayoutReservationBlocksAfterRestartIter95 (0.26s)
+PASS
+==> pass 2/2 test 10/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusivePayoutReservationBlocksOtherSendingIter95; budget=120s
+=== RUN   TestExclusivePayoutReservationBlocksOtherSendingIter95
+--- PASS: TestExclusivePayoutReservationBlocksOtherSendingIter95 (0.12s)
+PASS
+==> pass 2/2 test 11/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusiveReservation996CancelledContextPreservesQueue; budget=120s
+=== RUN   TestExclusiveReservation996CancelledContextPreservesQueue
+--- PASS: TestExclusiveReservation996CancelledContextPreservesQueue (0.14s)
+PASS
+==> pass 2/2 test 12/99: ./cmd/scavium-faucet/internal/store/sqlite::TestExclusiveReservation997NilContextDoesNotMutateQueue; budget=120s
+=== RUN   TestExclusiveReservation997NilContextDoesNotMutateQueue
+--- PASS: TestExclusiveReservation997NilContextDoesNotMutateQueue (0.14s)
+PASS
+==> pass 2/2 test 13/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20EconomicPayoutAndReadback; budget=120s
+=== RUN   TestIter6568AckERC20EconomicPayoutAndReadback
+--- PASS: TestIter6568AckERC20EconomicPayoutAndReadback (0.15s)
+PASS
+==> pass 2/2 test 14/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout; budget=120s
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_destination (0.13s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/envelope_native_zero (0.04s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_receiver (0.03s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_amount (0.03s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_sender (0.02s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/native_token_type (0.03s)
+=== RUN   TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout/different_contract (0.03s)
+--- PASS: TestIter6568AckERC20RejectsEnvelopeAndContradictoryPayout (0.31s)
+PASS
+==> pass 2/2 test 15/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckERC20ReservationDriftFailsClosed; budget=120s
+=== RUN   TestIter6568AckERC20ReservationDriftFailsClosed
+--- PASS: TestIter6568AckERC20ReservationDriftFailsClosed (0.13s)
+PASS
+==> pass 2/2 test 16/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568AckNativeEconomicPayoutUnchanged; budget=120s
+=== RUN   TestIter6568AckNativeEconomicPayoutUnchanged
+--- PASS: TestIter6568AckNativeEconomicPayoutUnchanged (0.13s)
+PASS
+==> pass 2/2 test 17/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568FundedConfirmationAndFailurePaths; budget=120s
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-confirm
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-confirm (0.14s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-confirm (0.03s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/observed-fail
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/observed-fail (0.03s)
+=== RUN   TestIter6568FundedConfirmationAndFailurePaths/legacy-fail
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths/legacy-fail (0.04s)
+--- PASS: TestIter6568FundedConfirmationAndFailurePaths (0.24s)
+PASS
+==> pass 2/2 test 18/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568FundedRestartAndFencedRecovery; budget=120s
+=== RUN   TestIter6568FundedRestartAndFencedRecovery
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/restart
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/restart (0.17s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/fenced
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/fenced (0.03s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/batch
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/batch (0.05s)
+=== RUN   TestIter6568FundedRestartAndFencedRecovery/direct
+--- PASS: TestIter6568FundedRestartAndFencedRecovery/direct (0.03s)
+--- PASS: TestIter6568FundedRestartAndFencedRecovery (0.28s)
+PASS
+==> pass 2/2 test 19/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568RecoveryRejectsMissingTransferAndFee; budget=120s
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-transfer (0.15s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/wrong-amount (0.06s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/missing-price (0.04s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-over-cap (0.14s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/price-under-fixed (0.06s)
+=== RUN   TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee/no-private-receipt (0.03s)
+--- PASS: TestIter6568RecoveryRejectsMissingTransferAndFee (0.48s)
+PASS
+==> pass 2/2 test 20/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568SettlementRollbackMissingGasAndTrigger; budget=120s
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/missing-price (0.16s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/mismatched-gas (0.04s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/trigger
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/trigger (0.03s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/wrong-token (0.03s)
+=== RUN   TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger/lost-reservation (0.03s)
+--- PASS: TestIter6568SettlementRollbackMissingGasAndTrigger (0.29s)
+PASS
+==> pass 2/2 test 21/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6568WorkerACKRestartWatcherFundedERC20Once; budget=120s
+=== RUN   TestIter6568WorkerACKRestartWatcherFundedERC20Once
+2026/12/16 18:26:25 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x95552386a2379629a7ae0de887fd778ab532b9accf4ff3cf00058aaffdef3712 error="context canceled"
+--- PASS: TestIter6568WorkerACKRestartWatcherFundedERC20Once (0.17s)
+PASS
+==> pass 2/2 test 22/99: ./cmd/scavium-faucet/internal/store/sqlite::TestIter6572HoldWorkerLinearizationAndExtraordinary; budget=120s
+=== RUN   TestIter6572HoldWorkerLinearizationAndExtraordinary
+=== RUN   TestIter6572HoldWorkerLinearizationAndExtraordinary/before-signature
+--- PASS: TestIter6572HoldWorkerLinearizationAndExtraordinary/before-signature (0.36s)
+=== RUN   TestIter6572HoldWorkerLinearizationAndExtraordinary/before-broadcast
+--- PASS: TestIter6572HoldWorkerLinearizationAndExtraordinary/before-broadcast (0.30s)
+=== RUN   TestIter6572HoldWorkerLinearizationAndExtraordinary/in-flight
+--- PASS: TestIter6572HoldWorkerLinearizationAndExtraordinary/in-flight (0.27s)
+--- PASS: TestIter6572HoldWorkerLinearizationAndExtraordinary (0.93s)
+PASS
+==> pass 2/2 test 23/99: ./cmd/scavium-faucet/internal/store/sqlite::TestQueue6572_1ActualSnapshotRollbackWitness; budget=120s
+=== RUN   TestQueue6572_1ActualSnapshotRollbackWitness
+--- PASS: TestQueue6572_1ActualSnapshotRollbackWitness (0.00s)
+PASS
+==> pass 2/2 test 24/99: ./cmd/scavium-faucet/internal/store/sqlite::TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded; budget=120s
+=== RUN   TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded
+--- PASS: TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded (0.08s)
+PASS
+==> pass 2/2 test 25/99: ./cmd/scavium-faucet/internal/store/sqlite::TestQueue6572_1NoLockedOrUnknownCodeWitness; budget=120s
+=== RUN   TestQueue6572_1NoLockedOrUnknownCodeWitness
+--- PASS: TestQueue6572_1NoLockedOrUnknownCodeWitness (0.00s)
+PASS
+==> pass 2/2 test 26/99: ./cmd/scavium-faucet/internal/store/sqlite::TestQueueChronology859RecoveryAndDequeue; budget=120s
+=== RUN   TestQueueChronology859RecoveryAndDequeue
+--- PASS: TestQueueChronology859RecoveryAndDequeue (0.12s)
+PASS
+==> pass 2/2 test 27/99: ./cmd/scavium-faucet/internal/store/sqlite::TestQueueChronology859StuckSendingAndBoundaries; budget=120s
+=== RUN   TestQueueChronology859StuckSendingAndBoundaries
+--- PASS: TestQueueChronology859StuckSendingAndBoundaries (0.14s)
+PASS
+==> pass 2/2 test 28/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1052ExactChronologyAcrossHandles; budget=120s
+=== RUN   TestReceivedRecovery1052ExactChronologyAcrossHandles
+--- PASS: TestReceivedRecovery1052ExactChronologyAcrossHandles (0.37s)
+PASS
+==> pass 2/2 test 29/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1052MalformedTimestampAtomicRollback; budget=120s
+=== RUN   TestReceivedRecovery1052MalformedTimestampAtomicRollback
+--- PASS: TestReceivedRecovery1052MalformedTimestampAtomicRollback (0.13s)
+PASS
+==> pass 2/2 test 30/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1054RejectsMalformedUpdateAtomic; budget=120s
+=== RUN   TestReceivedRecovery1054RejectsMalformedUpdateAtomic
+--- PASS: TestReceivedRecovery1054RejectsMalformedUpdateAtomic (0.12s)
+PASS
+==> pass 2/2 test 31/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1665RejectsInvertedUpdateChronologyAtomically; budget=120s
+=== RUN   TestReceivedRecovery1665RejectsInvertedUpdateChronologyAtomically
+--- PASS: TestReceivedRecovery1665RejectsInvertedUpdateChronologyAtomically (0.16s)
+PASS
+==> pass 2/2 test 32/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1666RejectsFutureCreatedAt; budget=120s
+=== RUN   TestReceivedRecovery1666RejectsFutureCreatedAt
+--- PASS: TestReceivedRecovery1666RejectsFutureCreatedAt (0.11s)
+PASS
+==> pass 2/2 test 33/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1667FuturePeerRollback; budget=120s
+=== RUN   TestReceivedRecovery1667FuturePeerRollback
+--- PASS: TestReceivedRecovery1667FuturePeerRollback (0.13s)
+PASS
+==> pass 2/2 test 34/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1668RejectsFutureUpdatedAt; budget=120s
+=== RUN   TestReceivedRecovery1668RejectsFutureUpdatedAt
+--- PASS: TestReceivedRecovery1668RejectsFutureUpdatedAt (0.18s)
+PASS
+==> pass 2/2 test 35/99: ./cmd/scavium-faucet/internal/store/sqlite::TestReceivedRecovery1669FutureUpdateBlocksHealthyPeer; budget=120s
+=== RUN   TestReceivedRecovery1669FutureUpdateBlocksHealthyPeer
+--- PASS: TestReceivedRecovery1669FutureUpdateBlocksHealthyPeer (0.13s)
+PASS
+==> pass 2/2 test 36/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecoverReceivedClaimsIter60; budget=120s
+=== RUN   TestRecoverReceivedClaimsIter60
+--- PASS: TestRecoverReceivedClaimsIter60 (0.16s)
+PASS
+==> pass 2/2 test 37/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecoverReceivedFence377DefersAndResumes; budget=120s
+=== RUN   TestRecoverReceivedFence377DefersAndResumes
+--- PASS: TestRecoverReceivedFence377DefersAndResumes (0.19s)
+PASS
+==> pass 2/2 test 38/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecoverReceivedFence378RejectsCorruption; budget=120s
+=== RUN   TestRecoverReceivedFence378RejectsCorruption
+--- PASS: TestRecoverReceivedFence378RejectsCorruption (0.17s)
+PASS
+==> pass 2/2 test 39/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecoverReceivedFence379CancelledBeforeMutation; budget=120s
+=== RUN   TestRecoverReceivedFence379CancelledBeforeMutation
+--- PASS: TestRecoverReceivedFence379CancelledBeforeMutation (0.15s)
+PASS
+==> pass 2/2 test 40/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecovery1675RejectsNoncanonicalReceivedIdentityAtomically; budget=120s
+=== RUN   TestRecovery1675RejectsNoncanonicalReceivedIdentityAtomically
+--- PASS: TestRecovery1675RejectsNoncanonicalReceivedIdentityAtomically (0.28s)
+PASS
+==> pass 2/2 test 41/99: ./cmd/scavium-faucet/internal/store/sqlite::TestRecovery1676RejectsBlankReceivedIdentity; budget=120s
+=== RUN   TestRecovery1676RejectsBlankReceivedIdentity
+--- PASS: TestRecovery1676RejectsBlankReceivedIdentity (0.17s)
+PASS
+==> pass 2/2 test 42/99: ./cmd/scavium-faucet/internal/store/sqlite::TestTerminal6488_20DeferredReadWritePromotionReproducesSQLiteBusy; budget=120s
+=== RUN   TestTerminal6488_20DeferredReadWritePromotionReproducesSQLiteBusy
+--- PASS: TestTerminal6488_20DeferredReadWritePromotionReproducesSQLiteBusy (0.15s)
+PASS
+==> pass 2/2 test 43/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorker2986SQLiteSenderHTTPRPCDurableAck; budget=120s
+=== RUN   TestWorker2986SQLiteSenderHTTPRPCDurableAck
+=== RUN   TestWorker2986SQLiteSenderHTTPRPCDurableAck/accepted
+--- PASS: TestWorker2986SQLiteSenderHTTPRPCDurableAck/accepted (0.26s)
+=== RUN   TestWorker2986SQLiteSenderHTTPRPCDurableAck/uncertain
+2026/12/16 18:26:29 WARN worker: send failed claim_id=worker-2986-uncertain error="transaction broadcast outcome uncertain (hash 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7): controlled RPC timeout"
+2026/12/16 18:26:29 ERROR worker: stopping after batch error error="claim worker-2986-uncertain requires on-chain reconciliation: transaction broadcast outcome uncertain (hash 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7): controlled RPC timeout"
+--- PASS: TestWorker2986SQLiteSenderHTTPRPCDurableAck/uncertain (0.10s)
+=== RUN   TestWorker2986SQLiteSenderHTTPRPCDurableAck/wrong_hash
+2026/12/16 18:26:29 WARN worker: send failed claim_id=worker-2986-wrong_hash error="transaction broadcast outcome uncertain (hash 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7): broadcast RPC returned transaction hash 0x0000000000000000000000000000000000000000000000000000000000001234, expected 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7; reconciliation required"
+2026/12/16 18:26:29 ERROR worker: stopping after batch error error="claim worker-2986-wrong_hash requires on-chain reconciliation: transaction broadcast outcome uncertain (hash 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7): broadcast RPC returned transaction hash 0x0000000000000000000000000000000000000000000000000000000000001234, expected 0x2256a23b49d06e74b9c5dfbd00fcf59b484facc60294745ce55abf97dacc68f7; reconciliation required"
+--- PASS: TestWorker2986SQLiteSenderHTTPRPCDurableAck/wrong_hash (0.12s)
+=== RUN   TestWorker2986SQLiteSenderHTTPRPCDurableAck/native_defaults
+--- PASS: TestWorker2986SQLiteSenderHTTPRPCDurableAck/native_defaults (0.11s)
+--- PASS: TestWorker2986SQLiteSenderHTTPRPCDurableAck (0.59s)
+PASS
+==> pass 2/2 test 44/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorker6572_1FundedERC20ContentionExactlyOnce; budget=120s
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce/received
+2026/12/16 18:26:30 WARN worker: transient sqlite queue contention; deferring fresh poll stage=received_recovery sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:100: real writer contention: received_recovery precommit SQLite contention (code 5): database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:26:30 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x53e32f20ac6947317d25ecde9b176ff174a06670acf0ee6d84e2d4bbdee79fdf error="context canceled"
+--- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce/received (0.66s)
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce/queued
+2026/12/16 18:26:31 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:100: real writer contention: payout_reservation precommit SQLite contention (code 5): reserve exclusive payout: database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:26:31 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x9f98302c357d54ad903c9d1aad9591174d2257024a2771f513321bba997f19b5 error="context canceled"
+--- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce/queued (0.75s)
+--- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce (1.41s)
+PASS
+==> pass 2/2 test 45/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422CancellationFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422CancellationFailsClosed
+--- PASS: TestWorkerPreflight422CancellationFailsClosed (0.12s)
+PASS
+==> pass 2/2 test 46/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422EmptyInventoryAllowsProgress; budget=120s
+=== RUN   TestWorkerPreflight422EmptyInventoryAllowsProgress
+--- PASS: TestWorkerPreflight422EmptyInventoryAllowsProgress (0.14s)
+PASS
+==> pass 2/2 test 47/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422HeldLeaseFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422HeldLeaseFailsClosed
+--- PASS: TestWorkerPreflight422HeldLeaseFailsClosed (0.13s)
+PASS
+==> pass 2/2 test 48/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422InvalidConfigFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422InvalidConfigFailsClosed
+--- PASS: TestWorkerPreflight422InvalidConfigFailsClosed (0.14s)
+PASS
+==> pass 2/2 test 49/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422ResolvedHistoryStillSendingFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422ResolvedHistoryStillSendingFailsClosed
+--- PASS: TestWorkerPreflight422ResolvedHistoryStillSendingFailsClosed (0.13s)
+PASS
+==> pass 2/2 test 50/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422SendingWithoutJournalFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422SendingWithoutJournalFailsClosed
+--- PASS: TestWorkerPreflight422SendingWithoutJournalFailsClosed (0.14s)
+PASS
+==> pass 2/2 test 51/99: ./cmd/scavium-faucet/internal/store/sqlite::TestWorkerPreflight422UnresolvedFailsClosed; budget=120s
+=== RUN   TestWorkerPreflight422UnresolvedFailsClosed
+--- PASS: TestWorkerPreflight422UnresolvedFailsClosed (0.15s)
+PASS
+==> pass 2/2 test 52/99: ./cmd/scavium-faucet/internal/faucet::TestIter6568ClaimResultRequiresOriginalScopeAndHonorsCancellation; budget=120s
+=== RUN   TestIter6568ClaimResultRequiresOriginalScopeAndHonorsCancellation
+--- PASS: TestIter6568ClaimResultRequiresOriginalScopeAndHonorsCancellation (0.14s)
+PASS
+==> pass 2/2 test 53/99: ./cmd/scavium-faucet/internal/faucet::TestIter6568CommittedEnqueueRaceReturnsExistingSendingClaim; budget=120s
+=== RUN   TestIter6568CommittedEnqueueRaceReturnsExistingSendingClaim
+--- PASS: TestIter6568CommittedEnqueueRaceReturnsExistingSendingClaim (0.14s)
+PASS
+==> pass 2/2 test 54/99: ./cmd/scavium-faucet/internal/faucet::TestIter6568ReadbackErrorPreservesCommittedIdentity; budget=120s
+=== RUN   TestIter6568ReadbackErrorPreservesCommittedIdentity
+--- PASS: TestIter6568ReadbackErrorPreservesCommittedIdentity (0.15s)
+PASS
+==> pass 2/2 test 55/99: ./cmd/scavium-faucet/internal/faucet::TestIter6568UnrecoveredCommitExposesTypedIdentity; budget=120s
+=== RUN   TestIter6568UnrecoveredCommitExposesTypedIdentity
+--- PASS: TestIter6568UnrecoveredCommitExposesTypedIdentity (0.14s)
+PASS
+==> pass 2/2 test 56/99: ./cmd/scavium-faucet/internal/httpapi::TestCampaignCompatibility6572_1PrivacySafeCorrelation; budget=120s
+=== RUN   TestCampaignCompatibility6572_1PrivacySafeCorrelation
+--- PASS: TestCampaignCompatibility6572_1PrivacySafeCorrelation (0.00s)
+PASS
+==> pass 2/2 test 57/99: ./cmd/scavium-faucet/internal/httpapi::TestIter6564PublicCampaignCompatibility; budget=120s
+=== RUN   TestIter6564PublicCampaignCompatibility
+--- PASS: TestIter6564PublicCampaignCompatibility (0.13s)
+PASS
+==> pass 2/2 test 58/99: ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPCommittedFailureClassAndNoSecretLeak; budget=120s
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/busy (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/locked (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/deadline (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/missing (0.00s)
+=== RUN   TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak/other (0.00s)
+--- PASS: TestIter6568HTTPCommittedFailureClassAndNoSecretLeak (0.00s)
+PASS
+==> pass 2/2 test 59/99: ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim; budget=120s
+=== RUN   TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim
+--- PASS: TestIter6568HTTPReadOnlyResultRecoversConsumedProofWithoutNewClaim (0.14s)
+PASS
+==> pass 2/2 test 60/99: ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess; budget=120s
+=== RUN   TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess
+--- PASS: TestIter6568HTTPResultFailureCannotBecomeAbsenceOrSuccess (0.00s)
+PASS
+==> pass 2/2 test 61/99: ./cmd/scavium-faucet/internal/httpapi::TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials; budget=120s
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/no-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-address (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/key-in-query (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/request-id-not-key (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/malformed-query (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/padded-token (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/duplicate-invitation (0.00s)
+=== RUN   TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials/post-forbidden (0.00s)
+--- PASS: TestIter6568HTTPResultRejectsMalformedQueriesAndDuplicateCredentials (0.15s)
+PASS
+==> pass 2/2 test 62/99: ./cmd/scavium-faucet/internal/httpapi::TestRequestLoggingMiddlewareDoesNotLogClaimPayload; budget=120s
+=== RUN   TestRequestLoggingMiddlewareDoesNotLogClaimPayload
+--- PASS: TestRequestLoggingMiddlewareDoesNotLogClaimPayload (0.00s)
+PASS
+==> pass 2/2 test 63/99: ./cmd/scavium-faucet/internal/httpapi::TestRequestLoggingMiddlewareWritesSafeFields; budget=120s
+=== RUN   TestRequestLoggingMiddlewareWritesSafeFields
+--- PASS: TestRequestLoggingMiddlewareWritesSafeFields (0.00s)
+PASS
+==> pass 2/2 test 64/99: ./cmd/scavium-faucet/internal/chain::TestWatcher6488_19BusyDefersAndRechecksCanonicalBeforeConfirm; budget=120s
+=== RUN   TestWatcher6488_19BusyDefersAndRechecksCanonicalBeforeConfirm
+2026/12/16 18:26:33 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=confirmed-6488.19 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:33 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=confirmed-6488.19 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:26:33 INFO watcher: transaction confirmed claim_id=confirmed-6488.19 tx_hash=0x0000000000000000000000000000000000000000000000000000000000648819 block=100
+--- PASS: TestWatcher6488_19BusyDefersAndRechecksCanonicalBeforeConfirm (0.00s)
+PASS
+==> pass 2/2 test 65/99: ./cmd/scavium-faucet/internal/chain::TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors; budget=120s
+=== RUN   TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors
+=== RUN   TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/primary-busy
+2026/12/16 18:26:33 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=claim busy_poll=1 max_deferred_polls=2
+--- PASS: TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/primary-busy (0.00s)
+=== RUN   TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/extended-busy
+2026/12/16 18:26:33 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=claim busy_poll=1 max_deferred_polls=2
+--- PASS: TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/extended-busy (0.00s)
+=== RUN   TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/locked-not-busy
+--- PASS: TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/locked-not-busy (0.00s)
+=== RUN   TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/malformed
+--- PASS: TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors/malformed (0.00s)
+--- PASS: TestWatcher6488_19NeverDefersAuthorityOrSemanticErrors (0.00s)
+PASS
+==> pass 2/2 test 66/99: ./cmd/scavium-faucet/internal/chain::TestWatcher6488_19ReorgBetweenBusyAndNextPollNeverConfirms; budget=120s
+=== RUN   TestWatcher6488_19ReorgBetweenBusyAndNextPollNeverConfirms
+2026/12/16 18:26:33 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=confirmed-6488.19 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:33 WARN watcher: receipt not verified on canonical chain claim_id=confirmed-6488.19 receipt_block_hash=0x00000000000000000000000000000000000000000000000000000000deadcafe canonical_match=false
+--- PASS: TestWatcher6488_19ReorgBetweenBusyAndNextPollNeverConfirms (0.00s)
+PASS
+==> pass 2/2 test 67/99: ./cmd/scavium-faucet/internal/chain::TestWatcher6488_19SemanticTerminalErrorRemainsFatal; budget=120s
+=== RUN   TestWatcher6488_19SemanticTerminalErrorRemainsFatal
+2026/12/16 18:26:33 ERROR watcher: confirm transaction claim_id=confirmed-6488.19 tx_hash=0x0000000000000000000000000000000000000000000000000000000000648819 error="observed receipt hash changed"
+--- PASS: TestWatcher6488_19SemanticTerminalErrorRemainsFatal (0.00s)
+PASS
+==> pass 2/2 test 68/99: ./cmd/scavium-faucet/internal/chain::TestWatcher6488_19SustainedBusyFailStops; budget=120s
+=== RUN   TestWatcher6488_19SustainedBusyFailStops
+2026/12/16 18:26:33 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=confirmed-6488.19 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:33 WARN watcher: transient sqlite terminal contention; deferring until fresh canonical poll claim_id=confirmed-6488.19 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:26:33 ERROR watcher: confirm transaction claim_id=confirmed-6488.19 tx_hash=0x0000000000000000000000000000000000000000000000000000000000648819 error="persist receipt: sqlite writer busy"
+--- PASS: TestWatcher6488_19SustainedBusyFailStops (0.00s)
+PASS
+==> pass 2/2 test 69/99: ./cmd/scavium-faucet/internal/app::TestBackgroundFailureStopsApplication471; budget=120s
+=== RUN   TestBackgroundFailureStopsApplication471
+=== RUN   TestBackgroundFailureStopsApplication471/error
+--- PASS: TestBackgroundFailureStopsApplication471/error (0.00s)
+=== RUN   TestBackgroundFailureStopsApplication471/unexpected-nil
+--- PASS: TestBackgroundFailureStopsApplication471/unexpected-nil (0.00s)
+--- PASS: TestBackgroundFailureStopsApplication471 (0.00s)
+PASS
+==> pass 2/2 test 70/99: ./cmd/scavium-faucet/internal/app::TestBackgroundNormalCancellationDoesNotReportFailure471; budget=120s
+=== RUN   TestBackgroundNormalCancellationDoesNotReportFailure471
+--- PASS: TestBackgroundNormalCancellationDoesNotReportFailure471 (0.00s)
+PASS
+==> pass 2/2 test 71/99: ./cmd/scavium-faucet/internal/app::TestWorker6572_1SupervisorSurvivesQueueContention; budget=120s
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention/received
+2026/12/16 18:26:34 WARN worker: transient sqlite queue contention; deferring fresh poll stage=received_recovery sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:118: observed driver contention: received_recovery precommit SQLite contention (code 5): database is locked (5) (SQLITE_BUSY)
+--- PASS: TestWorker6572_1SupervisorSurvivesQueueContention/received (0.68s)
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention/queued
+2026/12/16 18:26:34 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:118: observed driver contention: payout_reservation precommit SQLite contention (code 5): reserve exclusive payout: database is locked (5) (SQLITE_BUSY)
+--- PASS: TestWorker6572_1SupervisorSurvivesQueueContention/queued (0.69s)
+--- PASS: TestWorker6572_1SupervisorSurvivesQueueContention (1.38s)
+PASS
+==> pass 2/2 test 72/99: ./cmd/scavium-faucet/internal/worker::TestIter1586PartialReservationErrorReleasesAndNeverSends; budget=120s
+=== RUN   TestIter1586PartialReservationErrorReleasesAndNeverSends
+--- PASS: TestIter1586PartialReservationErrorReleasesAndNeverSends (0.00s)
+PASS
+==> pass 2/2 test 73/99: ./cmd/scavium-faucet/internal/worker::TestIter1587PartialReservationFenceCannotBeTreatedAsDeferral; budget=120s
+=== RUN   TestIter1587PartialReservationFenceCannotBeTreatedAsDeferral
+--- PASS: TestIter1587PartialReservationFenceCannotBeTreatedAsDeferral (0.00s)
+PASS
+==> pass 2/2 test 74/99: ./cmd/scavium-faucet/internal/worker::TestIter1588PartialReservationCleanupFailurePreserved; budget=120s
+=== RUN   TestIter1588PartialReservationCleanupFailurePreserved
+--- PASS: TestIter1588PartialReservationCleanupFailurePreserved (0.00s)
+PASS
+==> pass 2/2 test 75/99: ./cmd/scavium-faucet/internal/worker::TestIter1589PartialReservationPreservesConcurrentCancellation; budget=120s
+=== RUN   TestIter1589PartialReservationPreservesConcurrentCancellation
+--- PASS: TestIter1589PartialReservationPreservesConcurrentCancellation (0.00s)
+PASS
+==> pass 2/2 test 76/99: ./cmd/scavium-faucet/internal/worker::TestIter1934RecoveryErrorAndCancellationPreserved; budget=120s
+=== RUN   TestIter1934RecoveryErrorAndCancellationPreserved
+--- PASS: TestIter1934RecoveryErrorAndCancellationPreserved (0.00s)
+PASS
+==> pass 2/2 test 77/99: ./cmd/scavium-faucet/internal/worker::TestIter1935ReservationErrorAndCancellationPreserved; budget=120s
+=== RUN   TestIter1935ReservationErrorAndCancellationPreserved
+--- PASS: TestIter1935ReservationErrorAndCancellationPreserved (0.00s)
+PASS
+==> pass 2/2 test 78/99: ./cmd/scavium-faucet/internal/worker::TestIter1936PreflightErrorAndCancellationPreserved; budget=120s
+=== RUN   TestIter1936PreflightErrorAndCancellationPreserved
+--- PASS: TestIter1936PreflightErrorAndCancellationPreserved (0.00s)
+PASS
+==> pass 2/2 test 79/99: ./cmd/scavium-faucet/internal/worker::TestIter1937PostRepairPreflightErrorPreservesCancellation; budget=120s
+=== RUN   TestIter1937PostRepairPreflightErrorPreservesCancellation
+--- PASS: TestIter1937PostRepairPreflightErrorPreservesCancellation (0.00s)
+PASS
+==> pass 2/2 test 80/99: ./cmd/scavium-faucet/internal/worker::TestIter1938SubsequentPreflightErrorPreservesCancellation; budget=120s
+=== RUN   TestIter1938SubsequentPreflightErrorPreservesCancellation
+--- PASS: TestIter1938SubsequentPreflightErrorPreservesCancellation (0.00s)
+PASS
+==> pass 2/2 test 81/99: ./cmd/scavium-faucet/internal/worker::TestWorker2642RecoveryChangesDuringReservationNeverBroadcasts; budget=120s
+=== RUN   TestWorker2642RecoveryChangesDuringReservationNeverBroadcasts
+--- PASS: TestWorker2642RecoveryChangesDuringReservationNeverBroadcasts (0.00s)
+PASS
+==> pass 2/2 test 82/99: ./cmd/scavium-faucet/internal/worker::TestWorker3110CanonicalAuditAfterReservationFailureStopsSend; budget=120s
+=== RUN   TestWorker3110CanonicalAuditAfterReservationFailureStopsSend
+--- PASS: TestWorker3110CanonicalAuditAfterReservationFailureStopsSend (0.00s)
+PASS
+==> pass 2/2 test 83/99: ./cmd/scavium-faucet/internal/worker::TestWorker3111CanonicalAuditAfterReservationCancellationStopsSend; budget=120s
+=== RUN   TestWorker3111CanonicalAuditAfterReservationCancellationStopsSend
+--- PASS: TestWorker3111CanonicalAuditAfterReservationCancellationStopsSend (0.00s)
+PASS
+==> pass 2/2 test 84/99: ./cmd/scavium-faucet/internal/worker::TestWorker3112CanonicalAuditAfterReservationSuccessAllowsSend; budget=120s
+=== RUN   TestWorker3112CanonicalAuditAfterReservationSuccessAllowsSend
+--- PASS: TestWorker3112CanonicalAuditAfterReservationSuccessAllowsSend (0.00s)
+PASS
+==> pass 2/2 test 85/99: ./cmd/scavium-faucet/internal/worker::TestWorker3113RecoveryAndCanonicalAuditOrderedAcrossReservation; budget=120s
+=== RUN   TestWorker3113RecoveryAndCanonicalAuditOrderedAcrossReservation
+--- PASS: TestWorker3113RecoveryAndCanonicalAuditOrderedAcrossReservation (0.00s)
+PASS
+==> pass 2/2 test 86/99: ./cmd/scavium-faucet/internal/worker::TestWorker3182LostAckStopsRunBeforeNextPayout; budget=120s
+=== RUN   TestWorker3182LostAckStopsRunBeforeNextPayout
+=== RUN   TestWorker3182LostAckStopsRunBeforeNextPayout/durable-commit-visible
+2026/12/16 18:26:35 ERROR worker: ack claim claim_id=first-3182 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost ACK response"
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="persist acknowledgement for claim first-3182: ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost ACK response"
+--- PASS: TestWorker3182LostAckStopsRunBeforeNextPayout/durable-commit-visible (0.00s)
+=== RUN   TestWorker3182LostAckStopsRunBeforeNextPayout/durable-commit-unverified
+2026/12/16 18:26:35 ERROR worker: ack claim claim_id=first-3182 error="ACK response failed and matching durable commit was not observed; stop for reconciliation: simulated lost ACK response"
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="persist acknowledgement for claim first-3182: ACK response failed and matching durable commit was not observed; stop for reconciliation: simulated lost ACK response"
+--- PASS: TestWorker3182LostAckStopsRunBeforeNextPayout/durable-commit-unverified (0.00s)
+=== RUN   TestWorker3182LostAckStopsRunBeforeNextPayout/readback-failed
+2026/12/16 18:26:35 ERROR worker: ack claim claim_id=first-3182 error="simulated lost ACK response\ndurable ACK inspection inconclusive: readback failed"
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="persist acknowledgement for claim first-3182: simulated lost ACK response\ndurable ACK inspection inconclusive: readback failed"
+--- PASS: TestWorker3182LostAckStopsRunBeforeNextPayout/readback-failed (0.00s)
+--- PASS: TestWorker3182LostAckStopsRunBeforeNextPayout (0.01s)
+PASS
+==> pass 2/2 test 87/99: ./cmd/scavium-faucet/internal/worker::TestWorker3183LostAckInspectionBindsClaimAndHash; budget=120s
+=== RUN   TestWorker3183LostAckInspectionBindsClaimAndHash
+2026/12/16 18:26:35 ERROR worker: ack claim claim_id=bind-3183 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost ACK response"
+--- PASS: TestWorker3183LostAckInspectionBindsClaimAndHash (0.00s)
+PASS
+==> pass 2/2 test 88/99: ./cmd/scavium-faucet/internal/worker::TestWorker3369LostAckWithDualCanonicalGates; budget=120s
+=== RUN   TestWorker3369LostAckWithDualCanonicalGates
+=== RUN   TestWorker3369LostAckWithDualCanonicalGates/verified
+2026/12/16 18:26:35 ERROR worker: ack claim claim_id=first-3369 error="ACK response failed but matching durable commit was verified; stop for reconciliation: simulated lost ACK response"
+--- PASS: TestWorker3369LostAckWithDualCanonicalGates/verified (0.00s)
+=== RUN   TestWorker3369LostAckWithDualCanonicalGates/not-yet-visible
+2026/12/16 18:26:35 ERROR worker: ack claim claim_id=first-3369 error="ACK response failed and matching durable commit was not observed; stop for reconciliation: simulated lost ACK response"
+--- PASS: TestWorker3369LostAckWithDualCanonicalGates/not-yet-visible (0.00s)
+=== RUN   TestWorker3369LostAckWithDualCanonicalGates/inspection-error
+2026/12/16 18:26:35 ERROR worker: ack claim claim_id=first-3369 error="simulated lost ACK response\ndurable ACK inspection inconclusive: sqlite unavailable"
+--- PASS: TestWorker3369LostAckWithDualCanonicalGates/inspection-error (0.00s)
+--- PASS: TestWorker3369LostAckWithDualCanonicalGates (0.00s)
+PASS
+==> pass 2/2 test 89/99: ./cmd/scavium-faucet/internal/worker::TestWorker3370CanonicalInitialPreflightFailsClosed; budget=120s
+=== RUN   TestWorker3370CanonicalInitialPreflightFailsClosed
+=== RUN   TestWorker3370CanonicalInitialPreflightFailsClosed/recovery
+--- PASS: TestWorker3370CanonicalInitialPreflightFailsClosed/recovery (0.00s)
+=== RUN   TestWorker3370CanonicalInitialPreflightFailsClosed/audit
+--- PASS: TestWorker3370CanonicalInitialPreflightFailsClosed/audit (0.00s)
+--- PASS: TestWorker3370CanonicalInitialPreflightFailsClosed (0.00s)
+PASS
+==> pass 2/2 test 90/99: ./cmd/scavium-faucet/internal/worker::TestWorker3371AmbiguousSenderStopsBatchWithDualGates; budget=120s
+=== RUN   TestWorker3371AmbiguousSenderStopsBatchWithDualGates
+2026/12/16 18:26:35 WARN worker: send failed claim_id=first-3371 error="RPC timeout after possible broadcast"
+--- PASS: TestWorker3371AmbiguousSenderStopsBatchWithDualGates (0.00s)
+PASS
+==> pass 2/2 test 91/99: ./cmd/scavium-faucet/internal/worker::TestWorker422DefaultDoesNotInvokeRecovery; budget=120s
+=== RUN   TestWorker422DefaultDoesNotInvokeRecovery
+--- PASS: TestWorker422DefaultDoesNotInvokeRecovery (0.00s)
+PASS
+==> pass 2/2 test 92/99: ./cmd/scavium-faucet/internal/worker::TestWorker422ExplicitNilRecoveryFailsClosed; budget=120s
+=== RUN   TestWorker422ExplicitNilRecoveryFailsClosed
+--- PASS: TestWorker422ExplicitNilRecoveryFailsClosed (0.00s)
+PASS
+==> pass 2/2 test 93/99: ./cmd/scavium-faucet/internal/worker::TestWorker422RecoveryCancellationPreventsReservation; budget=120s
+=== RUN   TestWorker422RecoveryCancellationPreventsReservation
+--- PASS: TestWorker422RecoveryCancellationPreventsReservation (0.00s)
+PASS
+==> pass 2/2 test 94/99: ./cmd/scavium-faucet/internal/worker::TestWorker422RecoveryFailurePreventsAnyBroadcast; budget=120s
+=== RUN   TestWorker422RecoveryFailurePreventsAnyBroadcast
+--- PASS: TestWorker422RecoveryFailurePreventsAnyBroadcast (0.00s)
+PASS
+==> pass 2/2 test 95/99: ./cmd/scavium-faucet/internal/worker::TestWorker422RecoveryOptInRunsBeforeReservation; budget=120s
+=== RUN   TestWorker422RecoveryOptInRunsBeforeReservation
+--- PASS: TestWorker422RecoveryOptInRunsBeforeReservation (0.00s)
+PASS
+==> pass 2/2 test 96/99: ./cmd/scavium-faucet/internal/worker::TestWorker6488_17GuardFailureNeverBroadcasts; budget=120s
+=== RUN   TestWorker6488_17GuardFailureNeverBroadcasts
+--- PASS: TestWorker6488_17GuardFailureNeverBroadcasts (0.00s)
+PASS
+==> pass 2/2 test 97/99: ./cmd/scavium-faucet/internal/worker::TestWorker6488_17UsesPostReservationGateAndKeepsGeneralPreflight; budget=120s
+=== RUN   TestWorker6488_17UsesPostReservationGateAndKeepsGeneralPreflight
+--- PASS: TestWorker6488_17UsesPostReservationGateAndKeepsGeneralPreflight (0.00s)
+PASS
+==> pass 2/2 test 98/99: ./cmd/scavium-faucet/internal/worker::TestWorker6572_1BoundedDeferralAndReset; budget=120s
+=== RUN   TestWorker6572_1BoundedDeferralAndReset
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/persistent
+2026/12/16 18:26:35 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:35 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1BoundedDeferralAndReset/persistent (0.01s)
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/reset_after_success
+2026/12/16 18:26:35 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:35 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:26:35 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:35 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+--- PASS: TestWorker6572_1BoundedDeferralAndReset/reset_after_success (0.02s)
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/cancellation_during_proven_busy
+--- PASS: TestWorker6572_1BoundedDeferralAndReset/cancellation_during_proven_busy (0.00s)
+--- PASS: TestWorker6572_1BoundedDeferralAndReset (0.03s)
+PASS
+==> pass 2/2 test 99/99: ./cmd/scavium-faucet/internal/worker::TestWorker6572_1UnsafeErrorsRemainFatal; budget=120s
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/raw_busy
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="payout reservation: SQLite code 5"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/raw_busy (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/locked
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="payout reservation: SQLite code 262"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/locked (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/wrong_stage
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="payout reservation: received_recovery precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/wrong_stage (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/joined_busy
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="payout reservation: payout_reservation precommit SQLite contention (code 5): driver busy fixture\ncleanup failed"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/joined_busy (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/joined_fence
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="payout reservation: active reconciliation fence blocks payout reservation\ncleanup failed"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/joined_fence (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/partial_repair
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="received-claim recovery: received_recovery precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/partial_repair (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/partial_fence
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="received-claim recovery: active reconciliation fence blocks payout reservation"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/partial_fence (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/preflight
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="confirmed signed recovery preflight: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/preflight (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/postreservation
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="confirmed signed recovery after reservation for claim c: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/postreservation (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/send
+2026/12/16 18:26:35 WARN worker: send failed claim_id=c error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="claim c requires on-chain reconciliation: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/send (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/ack
+2026/12/16 18:26:35 ERROR worker: ack claim claim_id=c error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+2026/12/16 18:26:35 ERROR worker: stopping after batch error error="persist acknowledgement for claim c: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/ack (0.00s)
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal (0.02s)
+PASS
+PASS focal 6572.1 pass=2 top_level=99 subtests=82 failed=0 skipped=0
+PASS focal 6572.1 total=198 subtests=164
+
+===== 6572.1-race.log =====
+=== RUN   TestWorker6572_1BoundedDeferralAndReset
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/persistent
+2026/12/16 18:26:25 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:25 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/reset_after_success
+2026/12/16 18:26:25 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:25 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+2026/12/16 18:26:25 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:26:25 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=2 max_deferred_polls=2
+=== RUN   TestWorker6572_1BoundedDeferralAndReset/cancellation_during_proven_busy
+--- PASS: TestWorker6572_1BoundedDeferralAndReset (0.03s)
+    --- PASS: TestWorker6572_1BoundedDeferralAndReset/persistent (0.01s)
+    --- PASS: TestWorker6572_1BoundedDeferralAndReset/reset_after_success (0.02s)
+    --- PASS: TestWorker6572_1BoundedDeferralAndReset/cancellation_during_proven_busy (0.00s)
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/raw_busy
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="payout reservation: SQLite code 5"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/locked
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="payout reservation: SQLite code 262"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/wrong_stage
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="payout reservation: received_recovery precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/joined_busy
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="payout reservation: payout_reservation precommit SQLite contention (code 5): driver busy fixture\ncleanup failed"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/joined_fence
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="payout reservation: active reconciliation fence blocks payout reservation\ncleanup failed"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/partial_repair
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="received-claim recovery: received_recovery precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/partial_fence
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="received-claim recovery: active reconciliation fence blocks payout reservation"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/preflight
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="confirmed signed recovery preflight: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/postreservation
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="confirmed signed recovery after reservation for claim c: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/send
+2026/12/16 18:26:25 WARN worker: send failed claim_id=c error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="claim c requires on-chain reconciliation: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+=== RUN   TestWorker6572_1UnsafeErrorsRemainFatal/ack
+2026/12/16 18:26:25 ERROR worker: ack claim claim_id=c error="payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+2026/12/16 18:26:25 ERROR worker: stopping after batch error error="persist acknowledgement for claim c: payout_reservation precommit SQLite contention (code 5): driver busy fixture"
+--- PASS: TestWorker6572_1UnsafeErrorsRemainFatal (0.02s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/raw_busy (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/locked (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/wrong_stage (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/joined_busy (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/joined_fence (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/partial_repair (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/partial_fence (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/preflight (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/postreservation (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/send (0.00s)
+    --- PASS: TestWorker6572_1UnsafeErrorsRemainFatal/ack (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/worker	1.072s
+=== RUN   TestQueue6572_1ActualSnapshotRollbackWitness
+--- PASS: TestQueue6572_1ActualSnapshotRollbackWitness (0.01s)
+=== RUN   TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded
+--- PASS: TestQueue6572_1CommitBusyIsFatalAndConnectionDiscarded (0.08s)
+=== RUN   TestQueue6572_1NoLockedOrUnknownCodeWitness
+--- PASS: TestQueue6572_1NoLockedOrUnknownCodeWitness (0.00s)
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce/received
+    worker_queue_contention_iter6572_1_test.go:100: real writer contention: received_recovery precommit SQLite contention (code 5): database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:27:39 WARN worker: transient sqlite queue contention; deferring fresh poll stage=received_recovery sqlite_code=5 busy_poll=1 max_deferred_polls=2
+2026/12/16 18:27:40 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x3b0c6fb91fcd13599ea0a2500587895f5a55c923172a4de64f50e86ce71ee4fe error="context canceled"
+=== RUN   TestWorker6572_1FundedERC20ContentionExactlyOnce/queued
+2026/12/16 18:27:42 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:100: real writer contention: payout_reservation precommit SQLite contention (code 5): reserve exclusive payout: database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:27:42 ERROR watcher: confirm transaction claim_id=funded-6568 tx_hash=0x69153cd35e8aa89ed77e075642310a26b2055ec0df777ba7b1e2d831a7217fc0 error="context canceled"
+--- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce (7.18s)
+    --- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce/received (4.82s)
+    --- PASS: TestWorker6572_1FundedERC20ContentionExactlyOnce/queued (2.35s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	8.312s
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention/received
+    worker_queue_contention_iter6572_1_test.go:118: observed driver contention: received_recovery precommit SQLite contention (code 5): database is locked (5) (SQLITE_BUSY)
+2026/12/16 18:27:39 WARN worker: transient sqlite queue contention; deferring fresh poll stage=received_recovery sqlite_code=5 busy_poll=1 max_deferred_polls=2
+=== RUN   TestWorker6572_1SupervisorSurvivesQueueContention/queued
+2026/12/16 18:27:40 WARN worker: transient sqlite queue contention; deferring fresh poll stage=payout_reservation sqlite_code=5 busy_poll=1 max_deferred_polls=2
+    worker_queue_contention_iter6572_1_test.go:118: observed driver contention: payout_reservation precommit SQLite contention (code 5): reserve exclusive payout: database is locked (5) (SQLITE_BUSY)
+--- PASS: TestWorker6572_1SupervisorSurvivesQueueContention (5.53s)
+    --- PASS: TestWorker6572_1SupervisorSurvivesQueueContention/received (4.19s)
+    --- PASS: TestWorker6572_1SupervisorSurvivesQueueContention/queued (1.34s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	6.561s
+=== RUN   TestCampaignCompatibility6572_1PrivacySafeCorrelation
+--- PASS: TestCampaignCompatibility6572_1PrivacySafeCorrelation (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	1.028s
+
+===== 6572.1-vet-build.log =====
+go version go1.23.2 linux/amd64
+go vet PASS
+==> Checking published canonical block identity
+go test -count=1 -timeout 600s ./scripts/impl26/canonicalguard
+ok  	scavium-netgen/scripts/impl26/canonicalguard	0.010s
+go run ./scripts/impl26/canonicalguard --root . --go "go" --timeout 600s
+{
+  "status": "PASS",
+  "production_files": 323,
+  "checked_packages": 50,
+  "transaction_hash_selectors": 47,
+  "reviewed_qbft_hash_exceptions": 1,
+  "violations": []
+}
+==> Building scavium-netgen
+go build -o /tmp/scavium-6572-1-binaries/scavium-netgen ./cmd/scavium-netgen
+error obtaining VCS status: exit status 128
+	Use -buildvcs=false to disable VCS stamping.
+make: *** [Makefile:63: /tmp/scavium-6572-1-binaries/scavium-netgen] Error 1
+
+===== 6572.1-build-retry.log =====
+go version go1.23.2 linux/amd64
+Extracted ZIP has no standalone VCS metadata; buildvcs=false for offline analysis only
+==> Building scavium-netgen
+go build -o /tmp/scavium-6572-1-binaries/scavium-netgen ./cmd/scavium-netgen
+==> Building wallet-new
+go build -o /tmp/scavium-6572-1-binaries/wallet-new ./cmd/wallet-new
+==> Building wallet-balance
+go build -o /tmp/scavium-6572-1-binaries/wallet-balance ./cmd/wallet-balance
+==> Building tx-send
+go build -o /tmp/scavium-6572-1-binaries/tx-send ./cmd/tx-send
+==> Building tx-receipt
+go build -o /tmp/scavium-6572-1-binaries/tx-receipt ./cmd/tx-receipt
+==> Building faucet-send
+go build -o /tmp/scavium-6572-1-binaries/faucet-send ./cmd/faucet-send
+==> Building scavium-net-inspect
+go build -o /tmp/scavium-6572-1-binaries/scavium-net-inspect ./cmd/scavium-net-inspect
+==> Building scavium-faucet
+go build -o /tmp/scavium-6572-1-binaries/scavium-faucet ./cmd/scavium-faucet
+==> Building scavium-stress-test
+go build -o /tmp/scavium-6572-1-binaries/scavium-stress-test ./cmd/scavium-stress-test
+==> Building maintenance accounting-reconcile
+go build -o /tmp/scavium-6572-1-binaries/accounting-reconcile ./cmd/scavium-faucet/maintenance/accounting-reconcile
+==> Building maintenance abuse-ip-normalize
+go build -o /tmp/scavium-6572-1-binaries/abuse-ip-normalize ./cmd/scavium-faucet/maintenance/abuse-ip-normalize
+==> Building maintenance approver-rollover
+go build -o /tmp/scavium-6572-1-binaries/approver-rollover ./cmd/scavium-faucet/maintenance/approver-rollover
+==> Building maintenance recovery-inspect
+go build -o /tmp/scavium-6572-1-binaries/recovery-inspect ./cmd/scavium-faucet/maintenance/recovery-inspect
+==> Building maintenance sending-quarantine
+go build -o /tmp/scavium-6572-1-binaries/sending-quarantine ./cmd/scavium-faucet/maintenance/sending-quarantine
+==> Building maintenance rpc-rehearsal
+go build -o /tmp/scavium-6572-1-binaries/rpc-rehearsal ./cmd/scavium-faucet/maintenance/rpc-rehearsal
+==> Building maintenance sqlite-upgrade-rehearsal
+go build -o /tmp/scavium-6572-1-binaries/sqlite-upgrade-rehearsal ./cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal
+==> Building maintenance staging-acceptance
+go build -o /tmp/scavium-6572-1-binaries/staging-acceptance ./cmd/scavium-faucet/maintenance/staging-acceptance
+abuse-ip-normalize
+accounting-reconcile
+approver-rollover
+faucet-send
+recovery-inspect
+rpc-rehearsal
+scavium-faucet
+scavium-net-inspect
+scavium-netgen
+scavium-stress-test
+sending-quarantine
+sqlite-upgrade-rehearsal
+staging-acceptance
+tx-receipt
+tx-send
+wallet-balance
+wallet-new
+build PASS (17 binaries)
+
+===== 6572.1-contract.log =====
+SCAVIUM_Faucet_Impl26_CONTRATO_OWNER_ECONOMICO_Corte6572.md: OK
+SCAVIUM_Faucet_Impl26_FIXTURES_OWNER_ECONOMICO_Corte6572.json: OK
+verify_contract_6572_fixtures.py: OK
+DOCUMENTARY FIXTURES: PASS
+HTTP examples: 96
+Signed intent vectors: 10
+Negative vectors: 26
+Recovery sequences: 6
+Scope: static offline reference only; no backend, Flutter, SQLite or TESTNET executed.
