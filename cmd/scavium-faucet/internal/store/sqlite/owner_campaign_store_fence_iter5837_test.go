@@ -8,11 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"scavium-netgen/cmd/scavium-faucet/internal/domain"
-
 	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
+	"scavium-netgen/cmd/scavium-faucet/internal/domain"
 )
 
 // A Wallet transaction may not be lent across two SQLite Store instances.

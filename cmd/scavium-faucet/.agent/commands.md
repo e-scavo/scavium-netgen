@@ -257,3 +257,22 @@ No integral suite is required during this correction. No write to TESTNET,
 no new SCPROV1 claim, deposit, activation, or restart is authorized by this
 runner. The historical 6572 and 6571.1 verifiers are not direct validators of
 the combined current tree. See the 6572.1 handoff for the explicit audit gap.
+
+## Impl26 6573 — TESTNET RC functional closeout
+
+Read `docs/scavium-faucet/SCAVIUM_Faucet_Impl26_TESTNET_RC.md` and the current
+HANDOFF / PROXIMA_TAREA / X5. Apply only over operator base 6572.1. From root:
+
+```bash
+python3 scripts/impl26/verify_impl26_delivery_6573.py --check-cut-6573
+set -o pipefail
+FOCUSED_PASSES=2 GO_TEST_TIMEOUT=180s bash scripts/check-impl26-functional-6573.sh 2>&1 | tee /tmp/scavium-impl26-6573-dev.log
+resultado=${PIPESTATUS[0]}
+printf 'Resultado focal: %s\n' "$resultado"
+```
+
+Node.js is required only for the frontend fixture tests. No production writes,
+new claims, deposits, automatic deployment or integral suite in this runner.
+If PASS, normal DEV build and separately authorized Phase30 deployment;
+smoke read-only. Use an isolated, approved fixture for any later state-changing
+acceptance, not the economically reconciled SCPROV1 pilot.

@@ -1,0 +1,8 @@
+# Próxima tarea — cierre de RC1/RC2 desde 6573
+
+Referencia obligatoria: `SCAVIUM_Faucet_Impl26_TESTNET_RC.md`. Prioridad: terminar producto TESTNET; no ampliar alcance P2/P3.
+
+1. Aplicar 6573 en DEV sobre 6572.1, verificar entrega y runner focal; construir binarios normalmente. Si se detecta P0/P1 del corte, corregir en 6573.1 antes de aceptación; si sólo P2/P3, anotar y avanzar.
+2. Tras PASS DEV y autorización, Phase30 plan/execute/postdeploy con backup/rollback y smoke GETs. Verificar `/admin/` y `/admin/managed-lifecycle-6573.js`, acceso y roles, leer token/campaña y publicación con credencial admin. No mutar SCPROV1 ni repetir pago/financiación. Validar visualmente controles, estado y ausencia de escritura en lectura/cancelación. Si se autorizan transiciones reales, utilizar recurso de prueba separado; registrar request key/version/audit y estados antes/después.
+3. RC1/RC2: Wallet ya implementa edición, desactivación, reactivación y recursos owner; la prueba local nueva cubre backend en un escenario completo. Contrastar UI Wallet para flujos aún no aceptados (incluye privada/invite/allowlist y hold/release; retiro/devolución autónoma fuera del alcance RC); sólo solicitar ajustes Wallet si hay incompatibilidad o defecto P0/P1 observado. No exigir depósitos/reclamos adicionales del piloto anterior. Confirmar permisos y coherencia de las dos interfaces. Cerrar los gates con evidencias, no sólo código.
+4. Preparar RC3 (Windows/Linux/Android/Web; iOS diferido) y RC4 (build/instalación/documentación de testers, integrales/race general según operador). Priorizar tareas realizables en paralelo. Mantener backlog de Mainnet y limitaciones externas de documento RC.

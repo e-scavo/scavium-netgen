@@ -52,8 +52,22 @@
     </div>
     <p><button id="createCampaign">Create campaign</button></p>
   </section>
+  <section>
+    <h2>Owner–Admin controls (6572)</h2>
+    <p class="muted">Managed hold/release and catalog moderation are separate. Release does not enable distribution or campaigns; the owner must explicitly reauthorize. A campaign may inherit a token hold. Suspension requires raw distribution authorization to be disabled, not just an effective hold.</p>
+    <div class="grid">
+      <label>Resource type <select id="managedKind"><option value="token">Token</option><option value="campaign">Campaign</option><option value="publication">Token publication</option></select></label>
+      <label>Resource ID <input id="managedId" maxlength="96" autocomplete="off"></label>
+      <label>Audit reason <input id="managedReason" maxlength="2000" autocomplete="off"></label>
+    </div>
+    <p><button id="managedRead">Load current state</button> <button id="managedHold" disabled>Place hold</button> <button id="managedRelease" disabled>Release hold</button></p>
+    <pre id="managedState" aria-live="polite">Load the current resource before any change.</pre>
+    <p class="muted">If a response is uncertain, inspect the current state and administrative audit using the saved request key (managed) or token/action/version (publication). Do not repeat the operation automatically.</p>
+    <button id="managedResolve" hidden disabled>Acknowledge independently reconciled operation</button>
+  </section>
   <section><h2>Response</h2><pre id="out">Ready.</pre></section>
 </main>
 <script src="/admin/admin.js"></script>
+<script src="/admin/managed-lifecycle-6573.js"></script>
 </body>
 </html>

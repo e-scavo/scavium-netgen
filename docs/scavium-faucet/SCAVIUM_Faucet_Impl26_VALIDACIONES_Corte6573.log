@@ -1,0 +1,206 @@
+go version go1.23.2 linux/amd64
+v22.16.0
+==> focused pass 1: embedded admin frontend
+PASS: managed admin UI, explicit CAS, auth change, cancellation, session recovery marker, no replay, reconciliation, conflict
+PASS: distinct publication moderation, correct CAS wire, active suspension blocked, restoration, mismatched response recovery
+PASS: inherited hold, authorization refusal and corrupt recovery storage fail closed
+PASS: admin create/update 0, blank default, 6 decimals
+PASS: invalid decimals fail closed before privileged requests; boundaries accepted
+=== RUN   TestAdminERC20ZeroDecimals1274
+--- PASS: TestAdminERC20ZeroDecimals1274 (0.00s)
+=== RUN   TestIter6573ManagedAdminEmbeddedControls
+--- PASS: TestIter6573ManagedAdminEmbeddedControls (0.00s)
+=== RUN   TestAdmin1643NoSecretEditing
+--- PASS: TestAdmin1643NoSecretEditing (0.00s)
+=== RUN   TestAdmin1644StaticDispatch
+--- PASS: TestAdmin1644StaticDispatch (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	0.021s
+PASS exact Go inventory: 4 top-level, 0 subtests, no skips
+==> focused pass 1: signed owner/admin HTTP
+=== RUN   TestIter6569HTTPDiscoveryAndSignedOwnerRoutes
+--- PASS: TestIter6569HTTPDiscoveryAndSignedOwnerRoutes (0.30s)
+=== RUN   TestIter6572ManagedHTTPEconomicRecovery
+--- PASS: TestIter6572ManagedHTTPEconomicRecovery (0.72s)
+=== RUN   TestIter6572ManagedHTTPDraftReceiptHold
+--- PASS: TestIter6572ManagedHTTPDraftReceiptHold (0.14s)
+=== RUN   TestIter6572TimingExactRoutes
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/operations/safe-key
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/operations/deposit:0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns
+=== RUN   TestIter6572TimingExactRoutes/PUT/api/v1/faucet/wallet/campaigns/draft-a
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/token-a/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/tokens/token-a/disable
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/disable
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/funding/deposits
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+=== RUN   TestIter6572TimingExactRoutes/PUT/api/v1/admin/owner-lifecycle/token/token-a
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/admin/owner-lifecycle/campaign/draft-a
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/operations/safe-key
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/a/b/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding/deposits/bad
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/claim
+=== RUN   TestIter6572TimingExactRoutes/GET/health
+--- PASS: TestIter6572TimingExactRoutes (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/operations/safe-key (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/operations/deposit:0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/PUT/api/v1/faucet/wallet/campaigns/draft-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/token-a/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/tokens/token-a/disable (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/disable (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/funding/deposits (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/PUT/api/v1/admin/owner-lifecycle/token/token-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/admin/owner-lifecycle/campaign/draft-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/operations/safe-key (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/a/b/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding/deposits/bad (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/claim (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/health (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	1.176s
+PASS exact Go inventory: 4 top-level, 21 subtests, no skips
+==> focused pass 1: real SQLite, synthetic RPC lifecycle and private resources
+=== RUN   TestIter6569PublicationIndependentFromDistribution
+--- PASS: TestIter6569PublicationIndependentFromDistribution (0.17s)
+=== RUN   TestIter6569OwnerResourcesAtomicAndPrivate
+--- PASS: TestIter6569OwnerResourcesAtomicAndPrivate (0.06s)
+=== RUN   TestIter6572LifecycleEconomicCreditActivation
+--- PASS: TestIter6572LifecycleEconomicCreditActivation (0.37s)
+=== RUN   TestIter6572LifecycleDraftIntentAndReceipt
+--- PASS: TestIter6572LifecycleDraftIntentAndReceipt (0.18s)
+=== RUN   TestIter6572LifecycleAdminHoldRelease
+--- PASS: TestIter6572LifecycleAdminHoldRelease (0.15s)
+=== RUN   TestIter6573ManagedTransversalLifecycle
+--- PASS: TestIter6573ManagedTransversalLifecycle (1.15s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.096s
+PASS exact Go inventory: 6 top-level, 0 subtests, no skips
+==> focused pass 2: embedded admin frontend
+PASS: managed admin UI, explicit CAS, auth change, cancellation, session recovery marker, no replay, reconciliation, conflict
+PASS: distinct publication moderation, correct CAS wire, active suspension blocked, restoration, mismatched response recovery
+PASS: inherited hold, authorization refusal and corrupt recovery storage fail closed
+PASS: admin create/update 0, blank default, 6 decimals
+PASS: invalid decimals fail closed before privileged requests; boundaries accepted
+=== RUN   TestAdminERC20ZeroDecimals1274
+--- PASS: TestAdminERC20ZeroDecimals1274 (0.00s)
+=== RUN   TestIter6573ManagedAdminEmbeddedControls
+--- PASS: TestIter6573ManagedAdminEmbeddedControls (0.00s)
+=== RUN   TestAdmin1643NoSecretEditing
+--- PASS: TestAdmin1643NoSecretEditing (0.00s)
+=== RUN   TestAdmin1644StaticDispatch
+--- PASS: TestAdmin1644StaticDispatch (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	0.009s
+PASS exact Go inventory: 4 top-level, 0 subtests, no skips
+==> focused pass 2: signed owner/admin HTTP
+=== RUN   TestIter6569HTTPDiscoveryAndSignedOwnerRoutes
+--- PASS: TestIter6569HTTPDiscoveryAndSignedOwnerRoutes (0.26s)
+=== RUN   TestIter6572ManagedHTTPEconomicRecovery
+--- PASS: TestIter6572ManagedHTTPEconomicRecovery (0.74s)
+=== RUN   TestIter6572ManagedHTTPDraftReceiptHold
+--- PASS: TestIter6572ManagedHTTPDraftReceiptHold (0.14s)
+=== RUN   TestIter6572TimingExactRoutes
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/operations/safe-key
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/operations/deposit:0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns
+=== RUN   TestIter6572TimingExactRoutes/PUT/api/v1/faucet/wallet/campaigns/draft-a
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/token-a/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/tokens/token-a/disable
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/disable
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/funding/deposits
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+=== RUN   TestIter6572TimingExactRoutes/PUT/api/v1/admin/owner-lifecycle/token/token-a
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/admin/owner-lifecycle/campaign/draft-a
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/operations/safe-key
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/a/b/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding/deposits/bad
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/claim
+=== RUN   TestIter6572TimingExactRoutes/GET/health
+--- PASS: TestIter6572TimingExactRoutes (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/operations/safe-key (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/operations/deposit:0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/PUT/api/v1/faucet/wallet/campaigns/draft-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/token-a/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/tokens/token-a/disable (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/disable (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/funding/deposits (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/PUT/api/v1/admin/owner-lifecycle/token/token-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/admin/owner-lifecycle/campaign/draft-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/operations/safe-key (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/a/b/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding/deposits/bad (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/claim (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/health (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	1.155s
+PASS exact Go inventory: 4 top-level, 21 subtests, no skips
+==> focused pass 2: real SQLite, synthetic RPC lifecycle and private resources
+=== RUN   TestIter6569PublicationIndependentFromDistribution
+--- PASS: TestIter6569PublicationIndependentFromDistribution (0.15s)
+=== RUN   TestIter6569OwnerResourcesAtomicAndPrivate
+--- PASS: TestIter6569OwnerResourcesAtomicAndPrivate (0.06s)
+=== RUN   TestIter6572LifecycleEconomicCreditActivation
+--- PASS: TestIter6572LifecycleEconomicCreditActivation (0.37s)
+=== RUN   TestIter6572LifecycleDraftIntentAndReceipt
+--- PASS: TestIter6572LifecycleDraftIntentAndReceipt (0.18s)
+=== RUN   TestIter6572LifecycleAdminHoldRelease
+--- PASS: TestIter6572LifecycleAdminHoldRelease (0.20s)
+=== RUN   TestIter6573ManagedTransversalLifecycle
+--- PASS: TestIter6573ManagedTransversalLifecycle (1.03s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	1.990s
+PASS exact Go inventory: 6 top-level, 0 subtests, no skips
+SCAVIUM_Faucet_Impl26_CONTRATO_OWNER_ECONOMICO_Corte6572.md: OK
+SCAVIUM_Faucet_Impl26_FIXTURES_OWNER_ECONOMICO_Corte6572.json: OK
+verify_contract_6572_fixtures.py: OK
+DOCUMENTARY FIXTURES: PASS
+HTTP examples: 96
+Signed intent vectors: 10
+Negative vectors: 26
+Recovery sequences: 6
+Scope: static offline reference only; no backend, Flutter, SQLite or TESTNET executed.
+PASS: focused 6573; no remote operations; no integral suite
+PASS: go vet affected/tested packages
+PASS: local Faucet binary compiled (not delivered, no VCS metadata)
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/create
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/update
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/disable
+--- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction (0.20s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/create (0.00s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/update (0.00s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/disable (0.00s)
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/create
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/update
+=== RUN   TestIter5837WalletMutationRejectsCrossStoreTransaction/disable
+--- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction (0.07s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/create (0.00s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/update (0.01s)
+    --- PASS: TestIter5837WalletMutationRejectsCrossStoreTransaction/disable (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	0.287s

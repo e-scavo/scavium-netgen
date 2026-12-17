@@ -1,0 +1,47 @@
+{
+  "base": "6572.1",
+  "base_audit_bytes": 2811803,
+  "base_audit_sha256": "da9b9c4883a5d95389d4692408a7052aa835b2e26b96efded749a91c73dbac0c",
+  "base_manifest_sha256": "abbca33acdd7e43b29e157dfb466107b6e4619b5db72342d7cb70588ab911203",
+  "base_zip_sha256": "36a2c12de0e5daf84bab90b4d46ad6ef3222c3be375a8e4c5485786adef71dc3",
+  "cut": "6573",
+  "frozen_contract": "6572 r2",
+  "historical_6571_1_original_audit_available": false,
+  "modified": {
+    "cmd/scavium-faucet/.agent/commands.md": {
+      "archive": "docs/scavium-faucet/historical-cuts/6573/cmd/scavium-faucet/.agent/commands.md.original.txt",
+      "current": "7f5495c6439f615eabb05c945f9bd1e1080ab1c0baecfaac4cc799a5380bc8a7",
+      "previous": "c34f5e3c83d5fbf05b756b61fdaab8fb70ac158abd29f044801ade30c9ac832e"
+    },
+    "cmd/scavium-faucet/.agent/rules.md": {
+      "archive": "docs/scavium-faucet/historical-cuts/6573/cmd/scavium-faucet/.agent/rules.md.original.txt",
+      "current": "74709d692c263ecca7bd34c36f99e301ecfbb292cbe2771dcd767b59cd8327d4",
+      "previous": "a8198a023ef08d2c210df1a2f895ff51ae10613bebc4a1af1bfa9f8695c2bbdb"
+    },
+    "cmd/scavium-faucet/internal/frontend/admin/index.html": {
+      "archive": "docs/scavium-faucet/historical-cuts/6573/cmd/scavium-faucet/internal/frontend/admin/index.html.original.txt",
+      "current": "fb97266b57a4d95cf32fcaf64ad6cc5ad6ba124e76ad49465f99c4c3760efa7e",
+      "previous": "6e6b3d97798199ac1fc949db5b59fb8bc17990153e731a825b4721230ae783b2"
+    },
+    "cmd/scavium-faucet/internal/store/sqlite/owner_campaign_store_fence_iter5837_test.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6573/cmd/scavium-faucet/internal/store/sqlite/owner_campaign_store_fence_iter5837_test.go.original.txt",
+      "current": "0e1f59a070db2659a56171896be79bf869a25b604ba8cf2c13a8ce2fc114e4b1",
+      "previous": "1aad91e8ce91d618ad85d9165269e223dfc2606a2a1c4bafcd2051dafc8b486b"
+    }
+  },
+  "new_files": [
+    "cmd/scavium-faucet/internal/frontend/admin/managed-lifecycle-6573.js",
+    "cmd/scavium-faucet/internal/frontend/admin_lifecycle_iter6573_test.go",
+    "cmd/scavium-faucet/internal/store/sqlite/owner_lifecycle_transversal_iter6573_test.go",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ENTREGA_Corte6573.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6573.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6573.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6573.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_TESTNET_RC.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6573.log",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_X5_Corte6573.md",
+    "scripts/check-impl26-functional-6573.sh",
+    "scripts/impl26/verify_impl26_delivery_6573.py",
+    "scripts/test-impl26-iter6573-managed-admin.js"
+  ]
+}

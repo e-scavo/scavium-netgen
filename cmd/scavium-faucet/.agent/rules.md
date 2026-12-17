@@ -286,3 +286,21 @@ git branch -d phase-XX.Y-short-name
   its original SHA passed or rewrite a historical manifest.
 - The SCPROV1 original claim and reconciliation have independent operational
   acceptance. Never repeat the original payment or deposit for regression.
+
+## Impl26 6573 — TESTNET Release Candidate, product completion
+
+- Read `docs/scavium-faucet/SCAVIUM_Faucet_Impl26_TESTNET_RC.md` from repository
+  root before selecting the next cut. This is the agreed completion objective;
+  the current X.5 and handoff track evidence without silently changing scope.
+- Close complete functional gates first. Fix P0 (security, accounting, fund
+  loss, unauthorized access) and P1 (essential workflow blocked) in the same
+  development cycle. Record P2/P3 with evidence, impact and post-RC owner;
+  do not keep expanding hardening instead of delivering the product.
+- Preserve the frozen Faucet-Wallet 6572 r2 contract, accepted SCPROV1 payment,
+  append-only history, and prior security invariants. No live economic replay.
+- Treat TESTNET RC and Mainnet acceptance separately. Do not waive critical
+  controls; do not make a second Faucet VPS or deferred historical authority
+  an unconditional TESTNET RC blocker. Keep these pending in X.5.
+- An administrator hold/release and publication moderation are distinct;
+  release never reactivates managed authorization. Browser pending markers are
+  session-scoped, not server receipts. Do not auto-replay a mutation.
