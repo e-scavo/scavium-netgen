@@ -304,3 +304,23 @@ git branch -d phase-XX.Y-short-name
 - An administrator hold/release and publication moderation are distinct;
   release never reactivates managed authorization. Browser pending markers are
   session-scoped, not server receipts. Do not auto-replay a mutation.
+
+## Impl26 6574 — RC12 accepted, Web transport and coordinated closure
+
+- The operator applied DEV/TESTNET 6573 and accepted SCPROV1 RC12 52/52 PASS.
+  Read the complementary evidence under docs/scavium-faucet/evidence/6573-rc12;
+  do not rerun its economic or administrative operations. Preserve historical seals.
+- Fix RC3-WEB-01 only at the two existing Wallet edit routes (token metadata and
+  campaign update, both aliases): exact-origin CORS PUT preflight, without
+  credentialed CORS or any admin route exposure. Actual authorization stays
+  in existing owner proof / managed LP1 CAS and SQLite guards.
+- Prior roles identity acceptance (6533), actual RC12 transitions and local
+  6574 negative role matrix are complementary evidence. Do not generate live
+  privileged mutations solely to certify a matrix. Complete the remaining
+  private scopes/edition and platform smoke on a separate approved fixture.
+- Use RC_MATRIZ and RC_RUNBOOK 6574 for RC1–RC4; defer P2/P3 and keep the
+  global X.5 historical percentage until a weighted re-assessment. No new
+  Wallet cut unless there is a demonstrated defect requiring that repository.
+- RC4 prepared build is not external RC. The delivery manifest digest
+  identifies the delta, not a Git commit. Require strict integral/race,
+  platform builds/smoke and operator acceptance before external distribution.

@@ -1,0 +1,5 @@
+PASS synthetic SQLite snapshot and unchanged bytes
+PASS rejects Managed resources disabled, no hold, no campaign authorization
+PASS rejects Curate, suspend and restore audit sequence
+PASS rejects Preserved erc20 credit
+PASS restored fixture True

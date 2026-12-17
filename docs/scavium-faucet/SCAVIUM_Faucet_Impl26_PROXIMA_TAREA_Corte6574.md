@@ -1,0 +1,6 @@
+# Próxima tarea — consolidar 6574 hacia TESTNET RC
+
+1. Operador aplica incremental sobre 6573 y aporta verificador, focal doble y build. Si PASS, plan/execute Phase30 autorizado con backup y rollback, sin cambios ENV/nginx por defecto. Confirmar origin real de Wallet, ejecutar script CORS 22 checks de sólo OPTIONS/GET. No repetir SCPROV1. Corregir sólo si P0/P1.
+2. Sesión coordinada RC1/RC2 en fixture aislado: edición borrador/metadatos, invite/allowlist y lectura coherencia efectiva token/campaña. No transferencia o activación necesaria para esos huecos; SCV refill real si requerido se autoriza aparte en otro fixture. Reusar roles históricos 6533 + nuevas negativas locales y admin transitions 52/52. Confirmar RC2 con el estado visible, no repetir escrituras.
+3. En paralelo, Wallet impl26.1 Linux/Android/Web build y smoke firma/journal/recovery/precision/CORS según RC_RUNBOOK; iOS diferido. No generar delta si no hay defecto. Windows circuito aceptado, no repetir pagos.
+4. RC4: artefactos versión identificada, hashes, firma/instalación/actualización, backup/rollback y guía tester; runner integral estricto 6569_7 normal y race (más canonicalguard, suite Wallet). Acta operador cuando RC0–RC4 satisfechos sin P0/P1. No declarar RC externo antes. Continuar documentación append-only y X.5 íntegra.

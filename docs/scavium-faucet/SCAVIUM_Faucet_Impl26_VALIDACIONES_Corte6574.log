@@ -1,0 +1,912 @@
+=== 6574 base and environment ===
+go version go1.23.2 linux/amd64
+Base ZIP 4000c5dcc81d30ddab6b12407b7110b83c2dcf6e7625c8f6bd4f8ec22ccddf90; 6573 integrity direct PASS (23 verified files; historical 6571.1 audit original unavailable).
+=== RED against original 6573 CORS ===
+--- FAIL: TestIter6574WalletBrowserPreflight (0.00s)
+    --- FAIL: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example (0.00s)
+        rc_browser_roles_iter6574_test.go:68: incorrect PUT advertisement map[Access-Control-Allow-Headers:[Content-Type, Idempotency-Key, Authorization, X-Request-ID, X-Correlation-ID, X-Claim-Invitation-Code] Access-Control-Allow-Methods:[GET, POST, OPTIONS] Access-Control-Allow-Origin:[https://wallet.example] Content-Security-Policy:[default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://js.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net; frame-src https://hcaptcha.com https://*.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://js.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net] Cross-Origin-Resource-Policy:[same-origin] Permissions-Policy:[camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()] Referrer-Policy:[no-referrer] Vary:[Origin] X-Content-Type-Options:[nosniff] X-Correlation-Id:[b07e0ee2a9c2039fc97bf9d4994cb210] X-Frame-Options:[DENY] X-Request-Id:[b07e0ee2a9c2039fc97bf9d4994cb210]]
+    --- FAIL: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example (0.00s)
+        rc_browser_roles_iter6574_test.go:68: incorrect PUT advertisement map[Access-Control-Allow-Headers:[Content-Type, Idempotency-Key, Authorization, X-Request-ID, X-Correlation-ID, X-Claim-Invitation-Code] Access-Control-Allow-Methods:[GET, POST, OPTIONS] Access-Control-Allow-Origin:[https://wallet.example] Content-Security-Policy:[default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://js.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net; frame-src https://hcaptcha.com https://*.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://js.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net] Cross-Origin-Resource-Policy:[same-origin] Permissions-Policy:[camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()] Referrer-Policy:[no-referrer] Vary:[Origin] X-Content-Type-Options:[nosniff] X-Correlation-Id:[8daca1748f1dec2ab624a7f70afe5e96] X-Frame-Options:[DENY] X-Request-Id:[8daca1748f1dec2ab624a7f70afe5e96]]
+    --- FAIL: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example (0.00s)
+        rc_browser_roles_iter6574_test.go:68: incorrect PUT advertisement map[Access-Control-Allow-Headers:[Content-Type, Idempotency-Key, Authorization, X-Request-ID, X-Correlation-ID, X-Claim-Invitation-Code] Access-Control-Allow-Methods:[GET, POST, OPTIONS] Access-Control-Allow-Origin:[https://wallet.example] Content-Security-Policy:[default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://js.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net; frame-src https://hcaptcha.com https://*.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://js.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net] Cross-Origin-Resource-Policy:[same-origin] Permissions-Policy:[camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()] Referrer-Policy:[no-referrer] Vary:[Origin] X-Content-Type-Options:[nosniff] X-Correlation-Id:[018e64d8fee6e73d2d32102956a4cfb9] X-Frame-Options:[DENY] X-Request-Id:[018e64d8fee6e73d2d32102956a4cfb9]]
+    --- FAIL: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example (0.00s)
+        rc_browser_roles_iter6574_test.go:68: incorrect PUT advertisement map[Access-Control-Allow-Headers:[Content-Type, Idempotency-Key, Authorization, X-Request-ID, X-Correlation-ID, X-Claim-Invitation-Code] Access-Control-Allow-Methods:[GET, POST, OPTIONS] Access-Control-Allow-Origin:[https://wallet.example] Content-Security-Policy:[default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://js.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net; frame-src https://hcaptcha.com https://*.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://js.hcaptcha.com https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net] Cross-Origin-Resource-Policy:[same-origin] Permissions-Policy:[camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()] Referrer-Policy:[no-referrer] Vary:[Origin] X-Content-Type-Options:[nosniff] X-Correlation-Id:[344130f60c7ee7dd1c927239a09f694b] X-Frame-Options:[DENY] X-Request-Id:[344130f60c7ee7dd1c927239a09f694b]]
+FAIL
+FAIL	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.019s
+FAIL
+RED expected exit 1; four exact PUT paths rejected by browser negotiation.
+=== GREEN after correction and initial role test ===
+=== RUN   TestIter6574WalletBrowserPreflight
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example.invalid
+--- PASS: TestIter6574WalletBrowserPreflight (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example.invalid (0.00s)
+=== RUN   TestIter6574BrowserSignedOwnerAndAdminRoles
+--- PASS: TestIter6574BrowserSignedOwnerAndAdminRoles (0.26s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.271s
+=== GREEN after second cycle including signed metadata PUT ===
+=== RUN   TestIter6574BrowserSignedOwnerAndAdminRoles
+--- PASS: TestIter6574BrowserSignedOwnerAndAdminRoles (0.34s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.352s
+=== Final focal runner double pass (exit 0) ===
+go version go1.23.2 linux/amd64
+v24.24.0
+==> focused pass 1: embedded admin frontend
+PASS: managed admin UI, explicit CAS, auth change, cancellation, session recovery marker, no replay, reconciliation, conflict
+PASS: distinct publication moderation, correct CAS wire, active suspension blocked, restoration, mismatched response recovery
+PASS: inherited hold, authorization refusal and corrupt recovery storage fail closed
+PASS: admin create/update 0, blank default, 6 decimals
+PASS: invalid decimals fail closed before privileged requests; boundaries accepted
+=== RUN   TestAdminERC20ZeroDecimals1274
+--- PASS: TestAdminERC20ZeroDecimals1274 (0.00s)
+=== RUN   TestIter6573ManagedAdminEmbeddedControls
+--- PASS: TestIter6573ManagedAdminEmbeddedControls (0.01s)
+=== RUN   TestAdmin1643NoSecretEditing
+--- PASS: TestAdmin1643NoSecretEditing (0.00s)
+=== RUN   TestAdmin1644StaticDispatch
+--- PASS: TestAdmin1644StaticDispatch (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	0.015s
+PASS exact Go inventory: 4 top-level, 0 subtests, no skips
+==> focused pass 1: signed owner/admin HTTP
+=== RUN   TestIter6569HTTPDiscoveryAndSignedOwnerRoutes
+--- PASS: TestIter6569HTTPDiscoveryAndSignedOwnerRoutes (0.18s)
+=== RUN   TestIter6572ManagedHTTPEconomicRecovery
+--- PASS: TestIter6572ManagedHTTPEconomicRecovery (1.07s)
+=== RUN   TestIter6572ManagedHTTPDraftReceiptHold
+--- PASS: TestIter6572ManagedHTTPDraftReceiptHold (0.28s)
+=== RUN   TestIter6572TimingExactRoutes
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/operations/safe-key
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/operations/deposit:0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns
+=== RUN   TestIter6572TimingExactRoutes/PUT/api/v1/faucet/wallet/campaigns/draft-a
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/token-a/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/tokens/token-a/disable
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/disable
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/funding/deposits
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+=== RUN   TestIter6572TimingExactRoutes/PUT/api/v1/admin/owner-lifecycle/token/token-a
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/admin/owner-lifecycle/campaign/draft-a
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/operations/safe-key
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/a/b/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding/deposits/bad
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/claim
+=== RUN   TestIter6572TimingExactRoutes/GET/health
+--- PASS: TestIter6572TimingExactRoutes (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/operations/safe-key (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/operations/deposit:0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/PUT/api/v1/faucet/wallet/campaigns/draft-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/token-a/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/tokens/token-a/disable (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/disable (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/funding/deposits (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/PUT/api/v1/admin/owner-lifecycle/token/token-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/admin/owner-lifecycle/campaign/draft-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/operations/safe-key (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/a/b/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding/deposits/bad (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/claim (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/health (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	1.555s
+PASS exact Go inventory: 4 top-level, 21 subtests, no skips
+==> focused pass 1: real SQLite, synthetic RPC lifecycle and private resources
+=== RUN   TestIter6569PublicationIndependentFromDistribution
+--- PASS: TestIter6569PublicationIndependentFromDistribution (0.38s)
+=== RUN   TestIter6569OwnerResourcesAtomicAndPrivate
+--- PASS: TestIter6569OwnerResourcesAtomicAndPrivate (0.05s)
+=== RUN   TestIter6572LifecycleEconomicCreditActivation
+--- PASS: TestIter6572LifecycleEconomicCreditActivation (0.37s)
+=== RUN   TestIter6572LifecycleDraftIntentAndReceipt
+--- PASS: TestIter6572LifecycleDraftIntentAndReceipt (0.20s)
+=== RUN   TestIter6572LifecycleAdminHoldRelease
+--- PASS: TestIter6572LifecycleAdminHoldRelease (0.16s)
+=== RUN   TestIter6573ManagedTransversalLifecycle
+--- PASS: TestIter6573ManagedTransversalLifecycle (1.02s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.183s
+PASS exact Go inventory: 6 top-level, 0 subtests, no skips
+==> focused pass 2: embedded admin frontend
+PASS: managed admin UI, explicit CAS, auth change, cancellation, session recovery marker, no replay, reconciliation, conflict
+PASS: distinct publication moderation, correct CAS wire, active suspension blocked, restoration, mismatched response recovery
+PASS: inherited hold, authorization refusal and corrupt recovery storage fail closed
+PASS: admin create/update 0, blank default, 6 decimals
+PASS: invalid decimals fail closed before privileged requests; boundaries accepted
+=== RUN   TestAdminERC20ZeroDecimals1274
+--- PASS: TestAdminERC20ZeroDecimals1274 (0.00s)
+=== RUN   TestIter6573ManagedAdminEmbeddedControls
+--- PASS: TestIter6573ManagedAdminEmbeddedControls (0.00s)
+=== RUN   TestAdmin1643NoSecretEditing
+--- PASS: TestAdmin1643NoSecretEditing (0.00s)
+=== RUN   TestAdmin1644StaticDispatch
+--- PASS: TestAdmin1644StaticDispatch (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	0.007s
+PASS exact Go inventory: 4 top-level, 0 subtests, no skips
+==> focused pass 2: signed owner/admin HTTP
+=== RUN   TestIter6569HTTPDiscoveryAndSignedOwnerRoutes
+--- PASS: TestIter6569HTTPDiscoveryAndSignedOwnerRoutes (0.16s)
+=== RUN   TestIter6572ManagedHTTPEconomicRecovery
+--- PASS: TestIter6572ManagedHTTPEconomicRecovery (0.69s)
+=== RUN   TestIter6572ManagedHTTPDraftReceiptHold
+--- PASS: TestIter6572ManagedHTTPDraftReceiptHold (0.13s)
+=== RUN   TestIter6572TimingExactRoutes
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/operations/safe-key
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/operations/deposit:0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns
+=== RUN   TestIter6572TimingExactRoutes/PUT/api/v1/faucet/wallet/campaigns/draft-a
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/token-a/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/tokens/token-a/disable
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/disable
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/funding/deposits
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+=== RUN   TestIter6572TimingExactRoutes/PUT/api/v1/admin/owner-lifecycle/token/token-a
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/admin/owner-lifecycle/campaign/draft-a
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/intent-challenge
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/operations/safe-key
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/a/b/enable-verified
+=== RUN   TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding/deposits/bad
+=== RUN   TestIter6572TimingExactRoutes/POST/api/v1/claim
+=== RUN   TestIter6572TimingExactRoutes/GET/health
+--- PASS: TestIter6572TimingExactRoutes (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/operations/safe-key (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/operations/deposit:0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/PUT/api/v1/faucet/wallet/campaigns/draft-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/token-a/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/faucet/wallet/tokens/token-a/disable (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/disable (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/campaigns/draft-a/funding/deposits (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/PUT/api/v1/admin/owner-lifecycle/token/token-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/admin/owner-lifecycle/campaign/draft-a (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/intent-challenge (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/operations/safe-key (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/wallet/tokens/a/b/enable-verified (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/api/v1/wallet/campaigns/draft-a/funding/deposits/bad (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/POST/api/v1/claim (0.00s)
+    --- PASS: TestIter6572TimingExactRoutes/GET/health (0.00s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.993s
+PASS exact Go inventory: 4 top-level, 21 subtests, no skips
+==> focused pass 2: real SQLite, synthetic RPC lifecycle and private resources
+=== RUN   TestIter6569PublicationIndependentFromDistribution
+--- PASS: TestIter6569PublicationIndependentFromDistribution (0.14s)
+=== RUN   TestIter6569OwnerResourcesAtomicAndPrivate
+--- PASS: TestIter6569OwnerResourcesAtomicAndPrivate (0.03s)
+=== RUN   TestIter6572LifecycleEconomicCreditActivation
+--- PASS: TestIter6572LifecycleEconomicCreditActivation (0.31s)
+=== RUN   TestIter6572LifecycleDraftIntentAndReceipt
+--- PASS: TestIter6572LifecycleDraftIntentAndReceipt (0.17s)
+=== RUN   TestIter6572LifecycleAdminHoldRelease
+--- PASS: TestIter6572LifecycleAdminHoldRelease (0.16s)
+=== RUN   TestIter6573ManagedTransversalLifecycle
+--- PASS: TestIter6573ManagedTransversalLifecycle (1.33s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	2.147s
+PASS exact Go inventory: 6 top-level, 0 subtests, no skips
+SCAVIUM_Faucet_Impl26_CONTRATO_OWNER_ECONOMICO_Corte6572.md: OK
+SCAVIUM_Faucet_Impl26_FIXTURES_OWNER_ECONOMICO_Corte6572.json: OK
+verify_contract_6572_fixtures.py: OK
+DOCUMENTARY FIXTURES: PASS
+HTTP examples: 96
+Signed intent vectors: 10
+Negative vectors: 26
+Recovery sequences: 6
+Scope: static offline reference only; no backend, Flutter, SQLite or TESTNET executed.
+PASS: focused 6573; no remote operations; no integral suite
+==> RC2 roles / RC3 CORS pass 1
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly/anonymous
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly/invalid
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly/admin
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly/operator
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly/viewer
+--- PASS: TestAdmin6519WhoAmIRolesReadOnly (0.00s)
+    --- PASS: TestAdmin6519WhoAmIRolesReadOnly/anonymous (0.00s)
+    --- PASS: TestAdmin6519WhoAmIRolesReadOnly/invalid (0.00s)
+    --- PASS: TestAdmin6519WhoAmIRolesReadOnly/admin (0.00s)
+    --- PASS: TestAdmin6519WhoAmIRolesReadOnly/operator (0.00s)
+    --- PASS: TestAdmin6519WhoAmIRolesReadOnly/viewer (0.00s)
+=== RUN   TestAdmin6519WhoAmIFailClosedAndLegacy
+=== RUN   TestAdmin6519WhoAmIFailClosedAndLegacy/legacy_admin_only
+--- PASS: TestAdmin6519WhoAmIFailClosedAndLegacy (0.00s)
+    --- PASS: TestAdmin6519WhoAmIFailClosedAndLegacy/legacy_admin_only (0.00s)
+=== RUN   TestIter6568HTTPRecoveryCORSRemainsExactOrigin
+--- PASS: TestIter6568HTTPRecoveryCORSRemainsExactOrigin (0.00s)
+=== RUN   TestIter1492AdminRootIsNotPublicCORS
+--- PASS: TestIter1492AdminRootIsNotPublicCORS (0.00s)
+=== RUN   TestIter1493CORSNamespaceBoundaries
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/admin
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/admin/
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/admin/dashboard
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/admin/audit
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/administrator
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/administer
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/claims
+=== RUN   TestIter1493CORSNamespaceBoundaries//health
+=== RUN   TestIter1493CORSNamespaceBoundaries//ready
+=== RUN   TestIter1493CORSNamespaceBoundaries//internal
+--- PASS: TestIter1493CORSNamespaceBoundaries (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/admin (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/admin/ (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/admin/dashboard (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/admin/audit (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/administrator (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/administer (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/claims (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//health (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//ready (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//internal (0.00s)
+=== RUN   TestIter1494AdminCORSDoesNotBypassAuth
+--- PASS: TestIter1494AdminCORSDoesNotBypassAuth (0.00s)
+=== RUN   TestIter1495PublicCORSUnchanged
+--- PASS: TestIter1495PublicCORSUnchanged (0.00s)
+=== RUN   TestCORSDisabledByDefault
+--- PASS: TestCORSDisabledByDefault (0.00s)
+=== RUN   TestCORSAllowsExactOrigin
+--- PASS: TestCORSAllowsExactOrigin (0.00s)
+=== RUN   TestCORSRejectsNonExactOrigin
+--- PASS: TestCORSRejectsNonExactOrigin (0.00s)
+=== RUN   TestCORSPreflightForAllowedOrigin
+--- PASS: TestCORSPreflightForAllowedOrigin (0.00s)
+=== RUN   TestCORSPreflightPreservesIncomingRequestID
+--- PASS: TestCORSPreflightPreservesIncomingRequestID (0.00s)
+=== RUN   TestCORSSkipsAdminPaths
+--- PASS: TestCORSSkipsAdminPaths (0.00s)
+=== RUN   TestIter6574WalletBrowserPreflight
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example.invalid
+--- PASS: TestIter6574WalletBrowserPreflight (0.01s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example.invalid (0.00s)
+=== RUN   TestIter6574BrowserSignedOwnerAndAdminRoles
+--- PASS: TestIter6574BrowserSignedOwnerAndAdminRoles (0.33s)
+=== RUN   TestAdmin5418RouteRoleDenialMatrix
+    role_full_matrix_iter5418_test.go:80: checked 306 denied requests over 33 routes and 3 roles
+--- PASS: TestAdmin5418RouteRoleDenialMatrix (0.01s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.360s
+PASS exact Go inventory: 16 top-level, 80 subtests, no skips
+test_exact_inventory (__main__.Edge.test_exact_inventory) ... ok
+test_negative_defects (__main__.Edge.test_negative_defects) ... ok
+test_origin (__main__.Edge.test_origin) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+OK
+==> RC2 roles / RC3 CORS pass 2
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly/anonymous
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly/invalid
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly/admin
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly/operator
+=== RUN   TestAdmin6519WhoAmIRolesReadOnly/viewer
+--- PASS: TestAdmin6519WhoAmIRolesReadOnly (0.00s)
+    --- PASS: TestAdmin6519WhoAmIRolesReadOnly/anonymous (0.00s)
+    --- PASS: TestAdmin6519WhoAmIRolesReadOnly/invalid (0.00s)
+    --- PASS: TestAdmin6519WhoAmIRolesReadOnly/admin (0.00s)
+    --- PASS: TestAdmin6519WhoAmIRolesReadOnly/operator (0.00s)
+    --- PASS: TestAdmin6519WhoAmIRolesReadOnly/viewer (0.00s)
+=== RUN   TestAdmin6519WhoAmIFailClosedAndLegacy
+=== RUN   TestAdmin6519WhoAmIFailClosedAndLegacy/legacy_admin_only
+--- PASS: TestAdmin6519WhoAmIFailClosedAndLegacy (0.00s)
+    --- PASS: TestAdmin6519WhoAmIFailClosedAndLegacy/legacy_admin_only (0.00s)
+=== RUN   TestIter6568HTTPRecoveryCORSRemainsExactOrigin
+--- PASS: TestIter6568HTTPRecoveryCORSRemainsExactOrigin (0.00s)
+=== RUN   TestIter1492AdminRootIsNotPublicCORS
+--- PASS: TestIter1492AdminRootIsNotPublicCORS (0.00s)
+=== RUN   TestIter1493CORSNamespaceBoundaries
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/admin
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/admin/
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/admin/dashboard
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/admin/audit
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/administrator
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/administer
+=== RUN   TestIter1493CORSNamespaceBoundaries//api/v1/claims
+=== RUN   TestIter1493CORSNamespaceBoundaries//health
+=== RUN   TestIter1493CORSNamespaceBoundaries//ready
+=== RUN   TestIter1493CORSNamespaceBoundaries//internal
+--- PASS: TestIter1493CORSNamespaceBoundaries (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/admin (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/admin/ (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/admin/dashboard (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/admin/audit (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/administrator (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/administer (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//api/v1/claims (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//health (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//ready (0.00s)
+    --- PASS: TestIter1493CORSNamespaceBoundaries//internal (0.00s)
+=== RUN   TestIter1494AdminCORSDoesNotBypassAuth
+--- PASS: TestIter1494AdminCORSDoesNotBypassAuth (0.00s)
+=== RUN   TestIter1495PublicCORSUnchanged
+--- PASS: TestIter1495PublicCORSUnchanged (0.00s)
+=== RUN   TestCORSDisabledByDefault
+--- PASS: TestCORSDisabledByDefault (0.00s)
+=== RUN   TestCORSAllowsExactOrigin
+--- PASS: TestCORSAllowsExactOrigin (0.00s)
+=== RUN   TestCORSRejectsNonExactOrigin
+--- PASS: TestCORSRejectsNonExactOrigin (0.00s)
+=== RUN   TestCORSPreflightForAllowedOrigin
+--- PASS: TestCORSPreflightForAllowedOrigin (0.00s)
+=== RUN   TestCORSPreflightPreservesIncomingRequestID
+--- PASS: TestCORSPreflightPreservesIncomingRequestID (0.00s)
+=== RUN   TestCORSSkipsAdminPaths
+--- PASS: TestCORSSkipsAdminPaths (0.00s)
+=== RUN   TestIter6574WalletBrowserPreflight
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example.invalid
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example
+=== RUN   TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example.invalid
+--- PASS: TestIter6574WalletBrowserPreflight (0.03s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/register/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/tokens/token-a/disable/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example (0.01s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/operations/key-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/intent-challenge/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft-a//https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/wallet/campaigns/draft%2Fa/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/claim-result/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/catalog/tokens/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/register/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/invitations/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/allowlist/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a/funding/deposits/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/tokens/token-a/disable/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/operations/key-a/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/intent-challenge/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft-a//https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/wallet/campaigns/draft%2Fa/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/claim-result/https://wallet.example.invalid (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example (0.00s)
+    --- PASS: TestIter6574WalletBrowserPreflight//api/v1/faucet/catalog/tokens/https://wallet.example.invalid (0.00s)
+=== RUN   TestIter6574BrowserSignedOwnerAndAdminRoles
+--- PASS: TestIter6574BrowserSignedOwnerAndAdminRoles (0.62s)
+=== RUN   TestAdmin5418RouteRoleDenialMatrix
+    role_full_matrix_iter5418_test.go:80: checked 306 denied requests over 33 routes and 3 roles
+--- PASS: TestAdmin5418RouteRoleDenialMatrix (0.01s)
+PASS
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	0.689s
+PASS exact Go inventory: 16 top-level, 80 subtests, no skips
+test_exact_inventory (__main__.Edge.test_exact_inventory) ... ok
+test_negative_defects (__main__.Edge.test_negative_defects) ... ok
+test_origin (__main__.Edge.test_origin) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+OK
+PASS: focused 6574; no remote operations; no integral or race suite
+=== Initial clean/build (exit 2; no VCS in ZIP workspace) ===
+==> Cleaning build artifacts
+rm -rf bin dist
+==> Building scavium-netgen
+go build -o bin/scavium-netgen ./cmd/scavium-netgen
+error obtaining VCS status: exit status 128
+	Use -buildvcs=false to disable VCS stamping.
+make: *** [Makefile:63: bin/scavium-netgen] Error 1
+=== clean/build with GOFLAGS=-buildvcs=false (exit 0) ===
+==> Cleaning build artifacts
+rm -rf bin dist
+==> Building scavium-netgen
+go build -o bin/scavium-netgen ./cmd/scavium-netgen
+==> Building wallet-new
+go build -o bin/wallet-new ./cmd/wallet-new
+==> Building wallet-balance
+go build -o bin/wallet-balance ./cmd/wallet-balance
+==> Building tx-send
+go build -o bin/tx-send ./cmd/tx-send
+==> Building tx-receipt
+go build -o bin/tx-receipt ./cmd/tx-receipt
+==> Building faucet-send
+go build -o bin/faucet-send ./cmd/faucet-send
+==> Building scavium-net-inspect
+go build -o bin/scavium-net-inspect ./cmd/scavium-net-inspect
+==> Building scavium-faucet
+go build -o bin/scavium-faucet ./cmd/scavium-faucet
+==> Building scavium-stress-test
+go build -o bin/scavium-stress-test ./cmd/scavium-stress-test
+==> Building maintenance accounting-reconcile
+go build -o bin/accounting-reconcile ./cmd/scavium-faucet/maintenance/accounting-reconcile
+==> Building maintenance abuse-ip-normalize
+go build -o bin/abuse-ip-normalize ./cmd/scavium-faucet/maintenance/abuse-ip-normalize
+==> Building maintenance approver-rollover
+go build -o bin/approver-rollover ./cmd/scavium-faucet/maintenance/approver-rollover
+==> Building maintenance recovery-inspect
+go build -o bin/recovery-inspect ./cmd/scavium-faucet/maintenance/recovery-inspect
+==> Building maintenance sending-quarantine
+go build -o bin/sending-quarantine ./cmd/scavium-faucet/maintenance/sending-quarantine
+==> Building maintenance rpc-rehearsal
+go build -o bin/rpc-rehearsal ./cmd/scavium-faucet/maintenance/rpc-rehearsal
+==> Building maintenance sqlite-upgrade-rehearsal
+go build -o bin/sqlite-upgrade-rehearsal ./cmd/scavium-faucet/maintenance/sqlite-upgrade-rehearsal
+==> Building maintenance staging-acceptance
+go build -o bin/staging-acceptance ./cmd/scavium-faucet/maintenance/staging-acceptance
+=== 17 actual executable build results (local hashes, NOT release assets) ===
+5d51e1eef826a6d51b223613dbc0d99b34b0e152b417f5dae89761073a299e43  abuse-ip-normalize
+d6099e10a1bd262c90bd95940e3bcc89d68ce08fc29918207a7a83ceb829c9e8  accounting-reconcile
+bb5af49ccbb640931ad80699f86e5eab9cde57b4d0b5631597d206c71ec1c663  approver-rollover
+ea752566b4bdb2ecf95f0a9df43023ee6c0faf5da7ee7a1a6fd542b22ec3d315  faucet-send
+dbb5237415de437e92311b0c5b4a0b2322652862d03106e9dfae50a5df434540  recovery-inspect
+629d7bc526b4211775ab30900998a36f7b55db80cecbf3c0257f42c684ec70eb  rpc-rehearsal
+0c70790f0da1611175dad46de3af067d7feed39ac57b2f4550cd4afdeac6c289  scavium-faucet
+3aff408b55eafc0538d91b3dae8bbcf9adaa37b3593fcec331fc3e7e96beee0b  scavium-net-inspect
+61241ab8ba97f2079b3c1a84c03a6434d2ec38e7e98eeae940ef6adc856f0cae  scavium-netgen
+46b56a822aebf4402e783ddf3d0a2766574e5e06f4236f7e750ecac32e2fa54a  scavium-stress-test
+7a0f47cd676d56ae93edaeaaa98f017cfec40c6af171f0cee3e7fa630c2219dd  sending-quarantine
+20e97bff924a3bf3c7ca8bf87f64099aed5bc6b18a0d645247d4eae145a2aabb  sqlite-upgrade-rehearsal
+a39f4062258078d61458ee99ff3ccd4cffbe12fcd1b39705f9bcb603fd1643bc  staging-acceptance
+c4711762999dbb56602a65344c2bbd01316122fa166a42246150c77eba9670bc  tx-receipt
+5bec2d3c61620da5936f2b6088bcdd63a490acd21fc27aa3e99876d17ca1954f  tx-send
+fd996b2ae9a2fe3ad934efd4d90fd36e7ccecdeae7f86065ab9db2b225e2d35c  wallet-balance
+5ca927bac2622797ace0306b8745525c76e4ad9a21508b13c914694ab842463d  wallet-new
+=== Wallet impl26.1 ZIP source identity ===
+04a6e7254bd4bc62956f3c001f8e1e1e729e2eacfd009b5d573bf0d36a09251c  scavium-wallet-impl26.1.implementado.zip
+=== Wallet delivery verifier (original base) ===
+Flutter 3.41.5 • channel stable • https://github.com/flutter/flutter.git
+Framework • revision 2c9eb20739 (9 months ago) • 2026-03-17 16:14:01 -0700
+Engine • hash c1db59d880ca73dd86cec08a6663f287522d9f39 (revision 052f31d115) (8 months ago) • 2026-03-17 20:29:11.000Z
+Tools • Dart 3.11.3 • DevTools 2.54.2
+DOCUMENTARY FIXTURES: PASS
+HTTP examples: 96
+Signed intent vectors: 10
+Negative vectors: 26
+Recovery sequences: 6
+Scope: static offline reference only; no backend, Flutter, SQLite or TESTNET executed.
+PASS: frozen bytes SCAVIUM_Faucet_Impl26_CONTRATO_OWNER_ECONOMICO_Corte6572.md
+PASS: frozen bytes SCAVIUM_Faucet_Impl26_FIXTURES_OWNER_ECONOMICO_Corte6572.json
+PASS: frozen bytes verify_contract_6572_fixtures.py
+PASS: normative fixture verifier
+PASS: frozen r2 and normative fixtures
+PASS: historical manifest unchanged
+PASS: original acceptance evidence bytes
+PASS: delivery identity
+PASS: delta .agent/commands.md
+PASS: delta .agent/current.md
+PASS: delta .agent/step10.26.1.md
+PASS: delta docs/phase10_impl26_1_transversal_acceptance.md
+PASS: delta docs/phase10_impl26_faucet_acceptance_6572_1.md
+PASS: delta docs/phase10_scavium_wallet.md
+PASS: delta lib/features/faucet/domain/faucet_campaign_diagnostic.dart
+PASS: delta lib/features/faucet/domain/faucet_campaign_funding.dart
+PASS: delta lib/features/faucet/presentation/campaign_funding_panel.dart
+PASS: delta lib/features/faucet/presentation/faucet_intent_ui_6572.dart
+PASS: delta lib/features/faucet/presentation/faucet_my_tokens_panel.dart
+PASS: delta lib/features/faucet/presentation/funding_amount_dialog.dart
+PASS: delta test/features/faucet/campaign_funding_panel_test.dart
+PASS: delta test/features/faucet/faucet_campaign_diagnostic_test.dart
+PASS: delta test/features/faucet/faucet_campaign_funding_test.dart
+PASS: delta test/features/faucet/faucet_intent_ui_6572_test.dart
+PASS: delta test/features/faucet/funding_amount_dialog_test.dart
+PASS: delta tool/verify_phase10_impl26_1_contract.py
+PASS: retained impl26 lib/features/assets/application/assets_controller.dart
+PASS: retained impl26 lib/features/assets/domain/asset_item.dart
+PASS: retained impl26 lib/features/assets/presentation/assets_screen.dart
+PASS: retained impl26 lib/features/blockchain/data/scavium_rpc_service.dart
+PASS: retained impl26 lib/features/faucet/application/faucet_funding_recovery_service.dart
+PASS: retained impl26 lib/features/faucet/application/faucet_funding_transfer_service.dart
+PASS: retained impl26 lib/features/faucet/application/faucet_intent_service_6572.dart
+PASS: retained impl26 lib/features/faucet/application/faucet_owner_repository.dart
+PASS: retained impl26 lib/features/faucet/data/faucet_client.dart
+PASS: retained impl26 lib/features/faucet/data/faucet_intent_journal_6572.dart
+PASS: retained impl26 lib/features/faucet/domain/faucet_funding_recovery.dart
+PASS: retained impl26 lib/features/faucet/domain/faucet_funding_transfer.dart
+PASS: retained impl26 lib/features/faucet/domain/faucet_intent_6572.dart
+PASS: retained impl26 lib/features/faucet/domain/faucet_owner_catalog.dart
+PASS: retained impl26 lib/features/faucet/domain/faucet_owner_models.dart
+PASS: retained impl26 lib/features/faucet/domain/faucet_policy_6564.dart
+PASS: retained impl26 lib/features/faucet/presentation/faucet_owner_screen.dart
+PASS: retained impl26 lib/features/faucet/presentation/tracked_contracts_panel.dart
+PASS: retained impl26 test/assets_exact_balance_6572_test.dart
+PASS: retained impl26 test/features/faucet/faucet_intent_6572_test.dart
+PASS: retained impl26 test/features/faucet/faucet_intent_service_6572_test.dart
+PASS: retained impl26 docs/faucet6572_contract/SCAVIUM_Faucet_Impl26_CONTRATO_OWNER_ECONOMICO_Corte6572.md
+PASS: retained impl26 docs/faucet6572_contract/SCAVIUM_Faucet_Impl26_FIXTURES_OWNER_ECONOMICO_Corte6572.json
+PASS: retained impl26 docs/faucet6572_contract/SHA256SUMS-CONTRATO-6572
+PASS: retained impl26 docs/faucet6572_contract/verify_contract_6572_fixtures.py
+PASS: retained impl26 docs/phase10_impl26_handoff.md
+PASS: retained impl26 tool/verify_phase10_impl26_contract.py
+PASS: retained impl26 .agent/step10.26.0.md
+RESULT: PASS
+Initial Flutter pub get attempt stopped due startup lock; did not complete.
+=== Dart offline dependency resolution ===
+Resolving dependencies...
+Downloading packages...
+  js 0.6.7 (0.7.2 available)
+  json_rpc_2 3.0.3 (4.0.0 available)
+Got dependencies!
+2 packages have newer versions incompatible with dependency constraints.
+Try `dart pub outdated` for more information.
+=== Dart analyze ===
+=== DART ANALYZE ===
+Analyzing scavium-wallet...
+No issues found!
+DART_ANALYZE_EXIT=0
+=== Reattempt Flutter test (no-pub; independent SDK snapshot) ===
+
+Failed to update packages.
+FLUTTER_TEST_EXIT=124
+Fresh test incomplete, not counted. Earlier 267 PASS is accepted operator evidence. No Linux Android Web release build or platform smoke here (SDK archive is analysis Linux; browser SDK, Android SDK and Linux native build prerequisites not provisioned).
+=== exact contract files both repositories ===
+9e292cfa66df0207ecba84963f674a98275126c023fac66905d2a7119b7df973  docs/scavium-faucet/contrato-6572/SCAVIUM_Faucet_Impl26_CONTRATO_OWNER_ECONOMICO_Corte6572.md
+e40d24579d9a8bcc09fc14ce9303f97056cd0ad4c1abe940dfd757b77a0acadd  docs/scavium-faucet/contrato-6572/SCAVIUM_Faucet_Impl26_FIXTURES_OWNER_ECONOMICO_Corte6572.json
+04022aa311a54d83816b005b812324b53bb33b35344b9c30434c3918f995ed25  docs/scavium-faucet/contrato-6572/SHA256SUMS-CONTRATO-6572
+c095106339432db3055939d3baed45b1ee32bc7009deb0e2e380cbf1005b4078  docs/scavium-faucet/contrato-6572/verify_contract_6572_fixtures.py
+PASS exact four contract files in Wallet and Faucet
+No remote writes, claims, deposits, administrative actions, integral suite or race general.

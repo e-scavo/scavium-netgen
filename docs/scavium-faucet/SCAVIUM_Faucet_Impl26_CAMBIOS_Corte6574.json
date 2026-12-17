@@ -1,0 +1,53 @@
+{
+  "base": "6573",
+  "base_audit_bytes": 2814575,
+  "base_audit_sha256": "d34ef8cfe570d4ba2c5ad42dda942536130234d84b4966ffe16568b46d70796d",
+  "base_manifest_sha256": "a1d66cb644076ffa15e63e6e8a8c3674f87c8e1c5620ad97a0aa8eb552bdbde9",
+  "base_zip_sha256": "4000c5dcc81d30ddab6b12407b7110b83c2dcf6e7625c8f6bd4f8ec22ccddf90",
+  "cut": "6574",
+  "frozen_contract": "6572 r2",
+  "historical_6571_1_original_audit_available": false,
+  "modified": {
+    "cmd/scavium-faucet/.agent/commands.md": {
+      "archive": "docs/scavium-faucet/historical-cuts/6574/cmd/scavium-faucet/.agent/commands.md.original.txt",
+      "current": "1a724894d0e0564322a3e6b14269d5e80d8e5b4b115cb428e8e0a36d8f0ce8e5",
+      "previous": "7f5495c6439f615eabb05c945f9bd1e1080ab1c0baecfaac4cc799a5380bc8a7"
+    },
+    "cmd/scavium-faucet/.agent/rules.md": {
+      "archive": "docs/scavium-faucet/historical-cuts/6574/cmd/scavium-faucet/.agent/rules.md.original.txt",
+      "current": "366efffa974b926f2520a270aa499f6d101b18b9046d0bf05b805b78952c2a8a",
+      "previous": "74709d692c263ecca7bd34c36f99e301ecfbb292cbe2771dcd767b59cd8327d4"
+    },
+    "cmd/scavium-faucet/internal/httpapi/cors.go": {
+      "archive": "docs/scavium-faucet/historical-cuts/6574/cmd/scavium-faucet/internal/httpapi/cors.go.original.txt",
+      "current": "04c33334a8a901dc57a7b3fd710b29c1c61271e87f9e15a1d500a706fb5fd47b",
+      "previous": "b5ebec0cb1fe1c3fbf5f33eda25ecaa9e3a62a7fca89245c9089230705bd5302"
+    }
+  },
+  "new_files": [
+    "cmd/scavium-faucet/internal/httpapi/rc_browser_roles_iter6574_test.go",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ENTREGA_Corte6574.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6574.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6574.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6574.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_RC_MATRIZ_Corte6574.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_RC_RUNBOOK_Corte6574.md",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_VALIDACIONES_Corte6574.log",
+    "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_X5_Corte6574.md",
+    "docs/scavium-faucet/evidence/6573-rc12/SCAVIUM_Faucet_Impl26_RC12_HANDOFF_Corte6573.md",
+    "docs/scavium-faucet/evidence/6573-rc12/SCAVIUM_Faucet_Impl26_RC12_TESTNET_Corte6573.log",
+    "docs/scavium-faucet/evidence/6573-rc12/SCAVIUM_Faucet_Impl26_RC12_verifier_local.log",
+    "scripts/accept-impl26-rc-web-readonly-6574.py",
+    "scripts/check-impl26-functional-6574.sh",
+    "scripts/impl26/verify_impl26_delivery_6574.py",
+    "scripts/prepare-impl26-testnet-build-6574.sh",
+    "scripts/scavium-scprov1-6573-rc12-readonly.py",
+    "scripts/test_accept_impl26_rc_web_readonly_6574.py"
+  ],
+  "rc12_evidence_sha256": {
+    "docs/scavium-faucet/evidence/6573-rc12/SCAVIUM_Faucet_Impl26_RC12_HANDOFF_Corte6573.md": "cbf2de31a917f188a402a69bdaa941171bb5f0741b1b7ffa9e5c6bdc25b40a32",
+    "docs/scavium-faucet/evidence/6573-rc12/SCAVIUM_Faucet_Impl26_RC12_TESTNET_Corte6573.log": "682589df7fb1333f08cde32807da9935a95013668d6decffedfc32a298711f01",
+    "docs/scavium-faucet/evidence/6573-rc12/SCAVIUM_Faucet_Impl26_RC12_verifier_local.log": "f39f5780d15cea25d0cef3ef4ff8ee5d91c7d9787a7f41d12a53992fd4dbe4cb",
+    "scripts/scavium-scprov1-6573-rc12-readonly.py": "6041bc2789bcbcda0064a59691ab9db1ba49431e511fb16ed4350ffc8b397f9e"
+  }
+}

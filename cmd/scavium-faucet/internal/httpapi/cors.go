@@ -28,7 +28,11 @@ func CORSHandler(next http.Handler, allowedOrigins []string) http.Handler {
 			header := w.Header()
 			addVary(header, "Origin")
 			header.Set("Access-Control-Allow-Origin", origin)
-			header.Set("Access-Control-Allow-Methods", corsAllowedMethods)
+			methods := corsAllowedMethods
+			if walletCORSPutRoute6574(r) {
+				methods += ", PUT"
+			}
+			header.Set("Access-Control-Allow-Methods", methods)
 			header.Set("Access-Control-Allow-Headers", corsAllowedHeaders)
 		}
 
@@ -39,6 +43,31 @@ func CORSHandler(next http.Handler, allowedOrigins []string) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+// Only the two existing owner edit routes require cross-origin PUT. The
+// native client could reach them before this RC fix, but a browser rejects
+// the preflight unless PUT is advertised. Keep admin and other endpoints on
+// the original method inventory. This is transport negotiation only:
+// owner proofs, managed intent CAS, origin checks and SQLite guards still
+// run in the actual mutation handlers. Never grant PUT to a path alias
+// created by URL decoding or a ServeMux redirect.
+func walletCORSPutRoute6574(r *http.Request) bool {
+	path := r.URL.Path
+	if r.URL.EscapedPath() != path {
+		return false
+	}
+	for _, prefix := range []string{"/api/v1/", "/api/v1/faucet/"} {
+		for _, kind := range []string{"campaigns/", "tokens/"} {
+			base := prefix + "wallet/" + kind
+			if !strings.HasPrefix(path, base) {
+				continue
+			}
+			id := strings.TrimPrefix(path, base)
+			return compatID6564.MatchString(id) && !(kind == "tokens/" && id == "register")
+		}
+	}
+	return false
 }
 
 func exactOriginSet(origins []string) map[string]struct{} {

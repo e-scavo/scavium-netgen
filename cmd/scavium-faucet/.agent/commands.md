@@ -276,3 +276,33 @@ new claims, deposits, automatic deployment or integral suite in this runner.
 If PASS, normal DEV build and separately authorized Phase30 deployment;
 smoke read-only. Use an isolated, approved fixture for any later state-changing
 acceptance, not the economically reconciled SCPROV1 pilot.
+
+## Impl26 6574 — RC12 consolidation and RC3 Web CORS
+
+Apply only on the confirmed complete 6573 base. Retain prior sealed assets and
+the accepted RC12 evidence. No economic replay or automatic deploy.
+
+```bash
+python3 -B scripts/impl26/verify_impl26_delivery_6574.py --check-cut-6574
+set -o pipefail
+FOCUSED_PASSES=2 GO_TEST_TIMEOUT=180s bash scripts/check-impl26-functional-6574.sh 2>&1 | tee /tmp/scavium-impl26-6574-dev.log
+resultado=${PIPESTATUS[0]}
+printf 'Resultado focal: %s\n' "$resultado"
+```
+
+If PASS, normal DEV build; optionally prepare the staging artifact using
+`bash scripts/prepare-impl26-testnet-build-6574.sh /tmp/scavium-6574-candidate`
+(new destination). Use approved Phase30 plan/execute, with backup and rollback,
+to deploy the new Faucet binary. Do not alter live ENV/Nginx without approval.
+Then run the no-write CORS / availability check with actual approved HTTPS
+Wallet origin, replacing the placeholder (22 checks):
+
+```bash
+python3 scripts/accept-impl26-rc-web-readonly-6574.py --origin 'https://ORIGEN-WALLET-REAL'
+```
+
+Follow SCAVIUM_Faucet_Impl26_RC_MATRIZ_Corte6574.md and RC_RUNBOOK_Corte6574.md
+for remaining isolated fixture, platform and final release acceptance. Do not
+repeat SCPROV1, do not treat prepare as release, and do not run historical
+integrals on every focal cut. At RC4 use run_go_integral_6569_7.py normal and
+--race with strict inventory; log status and any incomplete tests.

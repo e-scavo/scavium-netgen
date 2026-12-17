@@ -1,0 +1,205 @@
+suario@dev:~/scavium/scavium-netgen$ cd ~/scavium/scavium-netgen
+
+scp scripts/scavium-scprov1-6573-rc12-readonly.py \
+  usuario@faucet.testnet.scavium.network:/tmp/
+scp: stat local "scripts/scavium-scprov1-6573-rc12-readonly.py": No such file or directory
+usuario@dev:~/scavium/scavium-netgen$ scp scripts/scavium-scprov1-6573-rc12-readonly.py   usuario@faucet.testnet.scavium.network:/tmp/
+usuario@faucet.testnet.scavium.network's password: 
+scavium-scprov1-6573-rc12-readonly.py                                                                                                                                                                                                                  100%   25KB   8.2MB/s   00:00    
+usuario@dev:~/scavium/scavium-netgen$ set -o pipefail
+
+ssh -tt usuario@faucet.testnet.scavium.network \
+  'sudo python3 /tmp/scavium-scprov1-6573-rc12-readonly.py' \
+  2>&1 | tee /tmp/scavium-impl26-6573-rc12-testnet.log
+
+echo "Resultado final: ${PIPESTATUS[0]}"
+usuario@faucet.testnet.scavium.network's password: 
+[sudo] password for usuario: 
+Managed resources disabled, no hold, no campaign authorization: PASS
+Restored curated publication, distribution remains disabled: PASS
+Four unique administrative hold/release receipts: PASS
+Curate, suspend and restore audit sequence: PASS
+{
+  "administrative_audit": [
+    {
+      "id": 19,
+      "action": "admin_owner_lifecycle_hold_6572",
+      "target": "scprov1-pilot-1",
+      "detail": "kind=campaign;request_key=admin-web-1109c6ac-e52e-4a5c-9fc4-98fb92a23556;request_sha256=27f1645bda27b7bcbd1e3e2dde0469720a1acbc3d7cd9f86932c5d1ee980a977;reason=\"TESTNET RC2 - Campaign administrative hold acceptance\"",
+      "created_at": "2026-12-17T01:04:33.475993068Z",
+      "kind": "campaign",
+      "request_key": "admin-web-1109c6ac-e52e-4a5c-9fc4-98fb92a23556",
+      "result_version": "sha256:f7e4e5d57e71a0b9459f93859bc0649e3898349a5a8e709655ee3204ef19ac69",
+      "request_sha256": "27f1645bda27b7bcbd1e3e2dde0469720a1acbc3d7cd9f86932c5d1ee980a977",
+      "audit_actor": "172.16.88.10",
+      "receipt_actor": "172.16.88.10",
+      "receipt_at": "2026-12-17T01:04:33.475993068Z"
+    },
+    {
+      "id": 20,
+      "action": "admin_owner_lifecycle_hold_6572",
+      "target": "sctest-provisional-1",
+      "detail": "kind=token;request_key=admin-web-daf7d006-7128-441c-b72e-6128f816afa7;request_sha256=828d49bf590f1bd7504e0f87ec1234ad0338ebae037478835fc3b1e8375cf1a4;reason=\"TESTNET RC2 - Token administrative hold acceptance\"",
+      "created_at": "2026-12-17T11:39:15.302481926Z",
+      "kind": "token",
+      "request_key": "admin-web-daf7d006-7128-441c-b72e-6128f816afa7",
+      "result_version": "sha256:769ede1f9899843fbdfc416118ceef7e5754025fb5359a1c4610057ccf3331c2",
+      "request_sha256": "828d49bf590f1bd7504e0f87ec1234ad0338ebae037478835fc3b1e8375cf1a4",
+      "audit_actor": "172.16.88.10",
+      "receipt_actor": "172.16.88.10",
+      "receipt_at": "2026-12-17T11:39:15.302481926Z"
+    },
+    {
+      "id": 21,
+      "action": "admin_owner_lifecycle_release_6572",
+      "target": "scprov1-pilot-1",
+      "detail": "kind=campaign;request_key=admin-web-d17d7165-9438-4628-b0fe-8c7b5cb62051;request_sha256=2d8769f4e89bddb8266e106ba8b2609278b309369ed075719661413efa146b9a;reason=\"TESTNET RC2 - Campaign release acceptance\"",
+      "created_at": "2026-12-17T12:41:36.498747544Z",
+      "kind": "campaign",
+      "request_key": "admin-web-d17d7165-9438-4628-b0fe-8c7b5cb62051",
+      "result_version": "sha256:62093ae0e00407bd59a976e903e351cf2c20d9d0ad1a0722e7b7724ea65f3a54",
+      "request_sha256": "2d8769f4e89bddb8266e106ba8b2609278b309369ed075719661413efa146b9a",
+      "audit_actor": "172.16.88.10",
+      "receipt_actor": "172.16.88.10",
+      "receipt_at": "2026-12-17T12:41:36.498747544Z"
+    },
+    {
+      "id": 22,
+      "action": "admin_owner_lifecycle_release_6572",
+      "target": "sctest-provisional-1",
+      "detail": "kind=token;request_key=admin-web-ec17e3a2-b490-4cfd-bb52-b648c551d80a;request_sha256=d9e8f2504c38b978f5cb2806f7a63e638a55eb39b8fcae3b9acccfa2af5c395a;reason=\"TESTNET RC2 - Token release acceptance\"",
+      "created_at": "2026-12-17T12:43:20.302892236Z",
+      "kind": "token",
+      "request_key": "admin-web-ec17e3a2-b490-4cfd-bb52-b648c551d80a",
+      "result_version": "sha256:68c86e5a7fff948efaed2b02306c7eb5213864f82b1a18355c96b43dc82cbdea",
+      "request_sha256": "d9e8f2504c38b978f5cb2806f7a63e638a55eb39b8fcae3b9acccfa2af5c395a",
+      "audit_actor": "172.16.88.10",
+      "receipt_actor": "172.16.88.10",
+      "receipt_at": "2026-12-17T12:43:20.302892236Z"
+    }
+  ],
+  "moderation_audit": [
+    {
+      "id": 25,
+      "action": "token_publication_curate",
+      "actor": "172.16.88.10",
+      "target": "sctest-provisional-1",
+      "detail": "curated",
+      "created_at": "2026-12-17T13:58:26.08793367Z"
+    },
+    {
+      "id": 27,
+      "action": "token_publication_suspend",
+      "actor": "172.16.88.10",
+      "target": "sctest-provisional-1",
+      "detail": "suspended",
+      "created_at": "2026-12-17T14:02:25.947948753Z"
+    },
+    {
+      "id": 28,
+      "action": "token_publication_curate",
+      "actor": "172.16.88.10",
+      "target": "sctest-provisional-1",
+      "detail": "curated",
+      "created_at": "2026-12-17T14:03:27.02613302Z"
+    }
+  ]
+}
+Exactly one SCPROV1 claim, all statuses and recipients: PASS
+Original durable claim confirmed, exact economic identity: PASS
+Unique durable original idempotency key (not printed): PASS
+Unique confirmed transaction journal: PASS
+Unique resolved signed journal, no unresolved payout for original claim: PASS
+Gas settled, zero active token/gas reservations; historical ceilings retained: PASS
+Exactly three deposits, including new refill: PASS
+Preserved erc20 credit: PASS
+Preserved scv credit: PASS
+Preserved erc20 credit: PASS
+Nine managed receipts preserved including refill and reactivations: PASS
+Deposit receipts bind exact credited hashes: PASS
+No active owner intent for SCPROV1: PASS
+Three owner transition audits linked to receipts: PASS
+Observed cross-role transition order: PASS
+No post-confirmation accounting repair: PASS
+Any durable reconciliation evidence agrees: PASS
+Valid protected ERC20 contract: PASS
+Valid protected ERC20 contract: PASS
+Shared outstanding obligations recomputed: PASS
+SCPROV1 refill outstanding and prior other-contract credit protected: PASS
+{
+  "claim_id": "claim_978235982be99396dc00d6da826329f1",
+  "tx_hash": "0x99ed17037a6dace8e3a94919229d1e2572274a9c1a5c66d242a4e53efc82ca42",
+  "nonce": 2311,
+  "gas_used": 46727,
+  "erc20_credited_wei": 2000000000000000000,
+  "erc20_spent_wei": 1000000000000000000,
+  "erc20_available_wei": 1000000000000000000,
+  "credited_token_capacity": 1,
+  "gas_credited_wei": 600000000,
+  "gas_reserved_ceiling_wei": 300000000,
+  "gas_spent_wei": 46727000,
+  "gas_available_wei": 553273000,
+  "active_token_reserve_wei": 0,
+  "active_gas_reserve_wei": 0,
+  "shared_native_due_wei": 1101746000,
+  "shared_token_due_wei": {
+    "0x5bd9c106c62c47c19b61613e03e38ab952ef765e": 1000000000000000000,
+    "0xe8169c2f1285302629a0a99cb852a9f9829047e9": 1000000000000000000
+  },
+  "confirmations": 1,
+  "new_deposit": {
+    "tx_hash": "0x48997ab81abd44ddf015d547c8421a18d3cb2e3fb788650be520ea8b460fc619",
+    "block_number": 9485816,
+    "block_hash": "0x152c8bd1e1e95b210ea23587993095727bde4b6bf84c1443884ad46aa94bafca"
+  },
+  "reconciliation_hash": null,
+  "idempotency_key_present": true
+}
+Common confirmed block includes original payment: PASS
+R01 chain: PASS
+R01 canonical direct ERC20 transfer calldata and nonce: PASS
+R01 successful canonical receipt: PASS
+R01 canonical refill exact transfer: PASS
+R01 exact single Transfer event: PASS
+R01 exact receipt gas settlement: PASS
+R01 shared ERC20 solvency 0x5bd9c106c62c47c19b61613e03e38ab952ef765e: PASS
+R01 shared ERC20 solvency 0xe8169c2f1285302629a0a99cb852a9f9829047e9: PASS
+R01 shared native solvency: PASS
+R01 exactly one distributor-to-recipient Transfer in acceptance window: PASS
+R02 chain: PASS
+R02 canonical direct ERC20 transfer calldata and nonce: PASS
+R02 successful canonical receipt: PASS
+R02 canonical refill exact transfer: PASS
+R02 exact single Transfer event: PASS
+R02 exact receipt gas settlement: PASS
+R02 shared ERC20 solvency 0x5bd9c106c62c47c19b61613e03e38ab952ef765e: PASS
+R02 shared ERC20 solvency 0xe8169c2f1285302629a0a99cb852a9f9829047e9: PASS
+R02 shared native solvency: PASS
+R02 exactly one distributor-to-recipient Transfer in acceptance window: PASS
+Dual RPC receipt, gas and common balances agree: PASS
+R01 final canonical reread: PASS
+R02 final canonical reread: PASS
+{
+  "claim_block_hash": "0xaa354dc0edd90950e3e0e6dae9d64c0a06fee4230e7f6ac7791d258f43a7123c",
+  "common_height": 9488239,
+  "common_hash": "0xbf64f4d1fc733246ba887e0920e0d3e4fbdce55eaf9927944fca3d5a68a13504",
+  "gas_used": 46727,
+  "effective_gas_price_wei": 1000,
+  "distributor_token_balances_wei": {
+    "0x5bd9c106c62c47c19b61613e03e38ab952ef765e": 1000000000000000000,
+    "0xe8169c2f1285302629a0a99cb852a9f9829047e9": 1000000000000000000
+  },
+  "distributor_native_balance_wei": 9994666876889496045746000,
+  "log_index": 0,
+  "duplicate_scan_from": 9446578
+}
+/api/v1/claim/claim_978235982be99396dc00d6da826329f1 original result recovered, no submission: PASS
+/api/v1/claim-result original result recovered, no submission: PASS
+Final relevant SQLite snapshot unchanged: PASS
+SCPROV1 ORIGINAL CLAIM SQLITE, DUAL RPC RECEIPT, ECONOMICS: PASS 52 checks
+SCPROV1 RC1/RC2 SCOPED READ-ONLY ACCEPTANCE: PASS
+Scope: tested SCPROV1 transitions and accounting only; not full RC1/RC2, role matrix or multiplatform acceptance.
+Publication moderation has no free-text reason in this API; separate documented limitation.
+Connection to faucet.testnet.scavium.network closed.
+Resultado final: 0
+usuario@dev:~/scavium/scavium-netgen$ 

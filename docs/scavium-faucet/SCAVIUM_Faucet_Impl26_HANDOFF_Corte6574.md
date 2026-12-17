@@ -1,0 +1,7 @@
+# HANDOFF — Impl26 PhaseX / 6574
+
+Fuente aplicada: 6573, TESTNET y DEV aceptados, SHA ZIP 4000c5dcc81d30ddab6b12407b7110b83c2dcf6e7625c8f6bd4f8ec22ccddf90. Leer el documento normativo TESTNET_RC, evidencia RC12 preservada en evidence/6573-rc12, matriz y runbook 6574. La evidencia 52/52 scoped exit 0 cierra SCPROV1 para el alcance real; no repetir pago, recarga, hold/release ni moderación. El estado final permanece curated/published, sin hold, distribución deshabilitada y no autorización campaña. No se repitió ninguna operación en esta sesión.
+
+6574 corrige P1 Web por falta de PUT en preflight CORS para token metadata/campaign update en aliases Wallet, exact origin sin cambiar permisos, DTO, firma ni ledger. Reproductor rojo y tests focales verdes, 17 ejecutables build DEV local. Nueva matriz real Router/SQLite, roles de 6533 y transiciones reales RC12 se consolidan sin nueva escritura. Wallet impl26.1 validada source y analyze, sin delta. Flutter nuevo run no completado por cache/setup; preservados 267 PASS previos. Pendiente aceptación Web real y plataformas Linux/Android, huecos scopes/edición y SCV refill según operador, así como RC4 final estricto. Entrega local, 6574 aún no aplicado por operador. X.5 permanece 82/18; histórico 6571.1 audit original no disponible.
+
+P0/P1 exclusivamente, P2/P3 en handoff RC12 y RC_MATRIZ. Ver RC_RUNBOOK para única sesión coordinada y artefactos. No publicar RC externo hasta completar gates y acta. Segunda VPS Faucet no equivale a doble RPC.
