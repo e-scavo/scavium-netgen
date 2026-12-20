@@ -1,0 +1,30 @@
+?   	scavium-netgen/cmd/faucet-send	[no test files]
+?   	scavium-netgen/cmd/scavium-faucet	[no test files]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	1.050s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	14.201s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	90.966s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/captcha	1.053s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	1.352s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/config	1.038s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/domain	1.031s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	94.167s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	1.068s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	10.723s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	1.043s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/observability	1.036s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/ready	1.029s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	308.644s
+?   	scavium-netgen/cmd/scavium-faucet/internal/version	[no test files]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/worker	1.083s
+?   	scavium-netgen/cmd/scavium-faucet/migrations	[no test files]
+?   	scavium-netgen/cmd/scavium-faucet-v0	[no test files]
+?   	scavium-netgen/cmd/scavium-net-inspect	[no test files]
+?   	scavium-netgen/cmd/scavium-netgen	[no test files]
+?   	scavium-netgen/cmd/scavium-stress-test	[no test files]
+?   	scavium-netgen/cmd/tx-receipt	[no test files]
+?   	scavium-netgen/cmd/tx-send	[no test files]
+?   	scavium-netgen/cmd/wallet-balance	[no test files]
+?   	scavium-netgen/cmd/wallet-new	[no test files]
+?   	scavium-netgen/internal/cli	[no test files]
+?   	scavium-netgen/internal/ethutil	[no test files]
+?   	scavium-netgen/internal/output	[no test files]

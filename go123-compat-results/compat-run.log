@@ -1,0 +1,62 @@
+=== BASELINE ===
+go version go1.24.13 linux/amd64
+module scavium-netgen
+
+go 1.24.0
+
+require (
+=== CANDIDATE: go-ethereum 1.15.11, x/sys 0.35.0 ===
+go: downloading github.com/ethereum/go-ethereum v1.15.11
+go: downloading github.com/cockroachdb/pebble v1.1.2
+go: downloading github.com/ferranbt/fastssz v0.1.2
+go: downloading github.com/golang-jwt/jwt/v4 v4.5.1
+go: downloading github.com/matttproud/golang_protobuf_extensions v1.0.2-0.20181231171920-c182affec369
+go: downloading github.com/prometheus/client_golang v1.12.0
+go: downloading github.com/prometheus/client_model v0.2.1-0.20210607210712-147c58e9608a
+go: downgraded github.com/ethereum/go-ethereum v1.16.5 => v1.15.11
+go: downgraded golang.org/x/sys v0.36.0 => v0.35.0
+go: downloading github.com/crate-crypto/go-kzg-4844 v1.1.0
+=== DEPENDENCY GO REQUIREMENTS (Go 1.24 toolchain) ===
+=== GO 1.23.2 VERSION ===
+go version go1.23.2 linux/amd64
+=== GO 1.23.2 TESTS ===
+?   	scavium-netgen/cmd/faucet-send	[no test files]
+?   	scavium-netgen/cmd/scavium-faucet	[no test files]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/abuse	0.043s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/admin	6.368s
+?   	scavium-netgen/cmd/scavium-faucet/internal/version	[no test files]
+?   	scavium-netgen/cmd/scavium-faucet/migrations	[no test files]
+?   	scavium-netgen/cmd/scavium-faucet-v0	[no test files]
+?   	scavium-netgen/cmd/scavium-net-inspect	[no test files]
+?   	scavium-netgen/cmd/scavium-netgen	[no test files]
+?   	scavium-netgen/cmd/scavium-stress-test	[no test files]
+?   	scavium-netgen/cmd/tx-receipt	[no test files]
+?   	scavium-netgen/cmd/tx-send	[no test files]
+?   	scavium-netgen/cmd/wallet-balance	[no test files]
+?   	scavium-netgen/cmd/wallet-new	[no test files]
+?   	scavium-netgen/internal/cli	[no test files]
+?   	scavium-netgen/internal/ethutil	[no test files]
+?   	scavium-netgen/internal/output	[no test files]
+ok  	scavium-netgen/cmd/scavium-faucet/internal/app	41.864s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/captcha	0.029s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/chain	0.230s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/config	0.011s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/domain	0.016s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/faucet	39.164s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/frontend	0.133s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/httpapi	4.915s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/iputil	0.009s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/observability	0.011s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/ready	0.006s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/store/sqlite	163.682s
+ok  	scavium-netgen/cmd/scavium-faucet/internal/worker	0.046s
+=== GO 1.23.2 VET ===
+=== FINAL MOD ===
+module scavium-netgen
+
+go 1.23.2
+
+require (
+	github.com/ethereum/go-ethereum v1.15.11
+	modernc.org/sqlite v1.37.0
+)
