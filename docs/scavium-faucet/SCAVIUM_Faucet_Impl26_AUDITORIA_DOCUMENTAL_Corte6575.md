@@ -1,0 +1,7 @@
+# Auditoría documental 6575
+
+Inventario de corpus histórico: 3020 documentos Markdown/RST/AsciiDoc, 49429691 bytes, 2578 con marcadores de pendientes/diferimientos; 0 no decodificables estrictamente UTF-8. Barrido automatizado de todas esas rutas; revisión semántica focalizada de las fuentes normativas y actas vigentes de la sección 2 del registro, X.5/handoffs recientes y reglas/roadmap locales. No se afirma revisión humana exhaustiva de cada iteración histórica ni que cada mención antigua sea una obligación actual. Conservación byte a byte de todo material no intervenido; preimágenes de cada documento modificado incluidas. Referencias y IDs sujetos a verificador local.
+
+Ciclo 1: comprobar CRC/SHA de ZIP, verificadores base y contrato congelado; localizar contradicciones de estados (despliegue CORS, plataformas, firmas exactas, RC conjunto y X.5).
+Ciclo 2: registro único con estados, prioridades, criterios de cierre, límites y fuentes; referencias desde entradas activas y auditoría append-only. Distinguir mantenimiento propuesto del aprobado, evidencia del operador de verificación independiente.
+Ciclo 3: replay incremental, verificar hashes, inventario, igualdad del registro, preimágenes, contrato y diff completo. Pruebas negativas sobre copias temporales; resultados reales en log externo. No pruebas nuevas de runtime, no operaciones remotas, no cambio de código funcional, no certificación Mainnet.

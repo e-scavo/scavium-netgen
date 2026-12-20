@@ -1,0 +1,6 @@
+# Impl26 — X5 6575
+
+82% completado / 18% pendiente histórico sin recálculo. RC0 cerrado; RC1/RC2 F-01..07; RC3 C-04/C-05/C-08 aceptados con límites; RC4 F-08..11, F-20, J-09. RC externo NO certificado. F-12..27, W-01..20, J-01..09 según registro compartido; no contar todos como defectos. No nuevo PASS operativo.
+
+## Coordinación documental 6575 — entrada vigente
+Leer obligatoriamente `docs/scavium_coordination_register.md` antes de seleccionar cualquier tarea. Registro revisión 1 compartido Wallet 26.5.2 / Faucet 6575; los procedimientos y restricciones de seguridad históricos se conservan. En caso de estados históricos incompatibles prevalece evidencia más reciente únicamente en el alcance acreditado; nunca convertir diferidos en PASS. IDs permanentes, etapas, dependencias, criterios de retorno y protocolo de continuidad allí definidos. No reabrir Phase 10, no repetir SCPROV1/SCTEST1, no tags/deploy/publicación/operaciones económicas por este corte. Verificar el incremental documental con `python3 -B scripts/impl26/verify_impl26_delivery_6575.py`. Antes de modificar runtime identificar ID y autorización, actualizar estado con evidencia y reconciliar contraparte antes de acta conjunta. Las tareas anteriores son historia, no nuevas órdenes de ejecución.

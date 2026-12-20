@@ -1,0 +1,221 @@
+{
+  "project": "scavium-netgen",
+  "cut": "6575",
+  "base_sha256": "69222ab71abd8561416ead050501cb98f9b4917ad872ead18801f7fa42a24e58",
+  "frozen_owner_contract": "6572 r2",
+  "register_sha256": "157e213c8e48d59dddf5c6d5c81226582657495fef1b9fc4850ad068f849e9fd",
+  "files": [
+    {
+      "path": "cmd/scavium-faucet/.agent/commands.md",
+      "action": "modified",
+      "kind": "text",
+      "sha256": "7b5701077d8ac0316cf7ee575d1b59ad38dc56bffc6ddda73691f622e30e6c5b",
+      "size": 13019,
+      "normalized_sha256": "7b5701077d8ac0316cf7ee575d1b59ad38dc56bffc6ddda73691f622e30e6c5b",
+      "normalized_size": 13019,
+      "preimage": "docs/scavium-faucet/historical-cuts/6575/cmd/scavium-faucet/.agent/commands.md.original.txt",
+      "previous_sha256": "1a724894d0e0564322a3e6b14269d5e80d8e5b4b115cb428e8e0a36d8f0ce8e5"
+    },
+    {
+      "path": "cmd/scavium-faucet/.agent/current-prompt.md",
+      "action": "modified",
+      "kind": "text",
+      "sha256": "9b93fe491cfe879d1b62d4fe30d47b4e6c3cc46238691b42731f5192499f3ad0",
+      "size": 2187,
+      "normalized_sha256": "9b93fe491cfe879d1b62d4fe30d47b4e6c3cc46238691b42731f5192499f3ad0",
+      "normalized_size": 2187,
+      "preimage": "docs/scavium-faucet/historical-cuts/6575/cmd/scavium-faucet/.agent/current-prompt.md.original.txt",
+      "previous_sha256": "045863968604dc51cbbfe2bf5a765c480a8088914a2659dabb71a29d2bcf2019"
+    },
+    {
+      "path": "cmd/scavium-faucet/.agent/roadmap.md",
+      "action": "modified",
+      "kind": "text",
+      "sha256": "4ba197ef5696a017baf68e5fb862d4fb39b0074bf2f9a7729820e7360683f932",
+      "size": 2552,
+      "normalized_sha256": "4ba197ef5696a017baf68e5fb862d4fb39b0074bf2f9a7729820e7360683f932",
+      "normalized_size": 2552,
+      "preimage": "docs/scavium-faucet/historical-cuts/6575/cmd/scavium-faucet/.agent/roadmap.md.original.txt",
+      "previous_sha256": "827e8e9145a45799c6ccf4aab4303104dcb76e6d6660c223b884134c668bfabb"
+    },
+    {
+      "path": "cmd/scavium-faucet/.agent/rules.md",
+      "action": "modified",
+      "kind": "text",
+      "sha256": "02ef43735770dd9a6f46ffa7f23a6e53ea5fe57e32faf38f47ce9939d81678c6",
+      "size": 17645,
+      "normalized_sha256": "02ef43735770dd9a6f46ffa7f23a6e53ea5fe57e32faf38f47ce9939d81678c6",
+      "normalized_size": 17645,
+      "preimage": "docs/scavium-faucet/historical-cuts/6575/cmd/scavium-faucet/.agent/rules.md.original.txt",
+      "previous_sha256": "366efffa974b926f2520a270aa499f6d101b18b9046d0bf05b805b78952c2a8a"
+    },
+    {
+      "path": "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_AUDITORIA_DOCUMENTAL_Corte6575.md",
+      "action": "added",
+      "kind": "text",
+      "sha256": "f731ae6a94cafb7dc704db78785a9d0ccf9cd176fd71b51b0c92b309c8f6ad50",
+      "size": 1442,
+      "normalized_sha256": "f731ae6a94cafb7dc704db78785a9d0ccf9cd176fd71b51b0c92b309c8f6ad50",
+      "normalized_size": 1442
+    },
+    {
+      "path": "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_ENTREGA_Corte6575.md",
+      "action": "added",
+      "kind": "text",
+      "sha256": "6883ba1d0bd7bbe8c3827ff3550868b60f748c44a1219bf605327a0e17e17d6f",
+      "size": 1362,
+      "normalized_sha256": "6883ba1d0bd7bbe8c3827ff3550868b60f748c44a1219bf605327a0e17e17d6f",
+      "normalized_size": 1362
+    },
+    {
+      "path": "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_HANDOFF_Corte6575.md",
+      "action": "added",
+      "kind": "text",
+      "sha256": "053d5b9f9a115675ad2a6f14695ffc1c6f9ccd4cd2fc14f8d7e5576604df45ef",
+      "size": 1308,
+      "normalized_sha256": "053d5b9f9a115675ad2a6f14695ffc1c6f9ccd4cd2fc14f8d7e5576604df45ef",
+      "normalized_size": 1308
+    },
+    {
+      "path": "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROMPT_MAESTRO_Corte6575.md",
+      "action": "added",
+      "kind": "text",
+      "sha256": "cc511a73c2604a329ff5b868c3b37a986f603711db958b0d58070e8ea639c58b",
+      "size": 1368,
+      "normalized_sha256": "cc511a73c2604a329ff5b868c3b37a986f603711db958b0d58070e8ea639c58b",
+      "normalized_size": 1368
+    },
+    {
+      "path": "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_PROXIMA_TAREA_Corte6575.md",
+      "action": "added",
+      "kind": "text",
+      "sha256": "05853d707d6d2ea4780b11ee7f642e33dcf7aa1364694f7b47e367ddbd74e681",
+      "size": 1367,
+      "normalized_sha256": "05853d707d6d2ea4780b11ee7f642e33dcf7aa1364694f7b47e367ddbd74e681",
+      "normalized_size": 1367
+    },
+    {
+      "path": "docs/scavium-faucet/SCAVIUM_Faucet_Impl26_X5_Corte6575.md",
+      "action": "added",
+      "kind": "text",
+      "sha256": "2440f0f01f46f2c837339512364053aa7a5b38eb1164b0e63f47e549ca48c77e",
+      "size": 1293,
+      "normalized_sha256": "2440f0f01f46f2c837339512364053aa7a5b38eb1164b0e63f47e549ca48c77e",
+      "normalized_size": 1293
+    },
+    {
+      "path": "docs/scavium-faucet/historical-cuts/6575/cmd/scavium-faucet/.agent/commands.md.original.txt",
+      "action": "added",
+      "kind": "binary",
+      "sha256": "1a724894d0e0564322a3e6b14269d5e80d8e5b4b115cb428e8e0a36d8f0ce8e5",
+      "size": 12045,
+      "normalized_sha256": "1a724894d0e0564322a3e6b14269d5e80d8e5b4b115cb428e8e0a36d8f0ce8e5",
+      "normalized_size": 12045
+    },
+    {
+      "path": "docs/scavium-faucet/historical-cuts/6575/cmd/scavium-faucet/.agent/current-prompt.md.original.txt",
+      "action": "added",
+      "kind": "binary",
+      "sha256": "045863968604dc51cbbfe2bf5a765c480a8088914a2659dabb71a29d2bcf2019",
+      "size": 1030,
+      "normalized_sha256": "045863968604dc51cbbfe2bf5a765c480a8088914a2659dabb71a29d2bcf2019",
+      "normalized_size": 1030
+    },
+    {
+      "path": "docs/scavium-faucet/historical-cuts/6575/cmd/scavium-faucet/.agent/roadmap.md.original.txt",
+      "action": "added",
+      "kind": "binary",
+      "sha256": "827e8e9145a45799c6ccf4aab4303104dcb76e6d6660c223b884134c668bfabb",
+      "size": 1578,
+      "normalized_sha256": "827e8e9145a45799c6ccf4aab4303104dcb76e6d6660c223b884134c668bfabb",
+      "normalized_size": 1578
+    },
+    {
+      "path": "docs/scavium-faucet/historical-cuts/6575/cmd/scavium-faucet/.agent/rules.md.original.txt",
+      "action": "added",
+      "kind": "binary",
+      "sha256": "366efffa974b926f2520a270aa499f6d101b18b9046d0bf05b805b78952c2a8a",
+      "size": 16671,
+      "normalized_sha256": "366efffa974b926f2520a270aa499f6d101b18b9046d0bf05b805b78952c2a8a",
+      "normalized_size": 16671
+    },
+    {
+      "path": "docs/scavium-faucet/historical-cuts/6575/docs/scavium-faucet/index.md.original.txt",
+      "action": "added",
+      "kind": "binary",
+      "sha256": "2d123471130630091f28f04d525865a783071f748cb758c38ab1832d558e55de",
+      "size": 29399,
+      "normalized_sha256": "2d123471130630091f28f04d525865a783071f748cb758c38ab1832d558e55de",
+      "normalized_size": 29399
+    },
+    {
+      "path": "docs/scavium-faucet/historical-cuts/6575/docs/scavium-faucet/phasex-extensions-roadmap.md.original.txt",
+      "action": "added",
+      "kind": "binary",
+      "sha256": "a06c9e45d80e8604854c1b8ec5a7e13c1162ae369a0252ecef15d46b20cf3478",
+      "size": 28075,
+      "normalized_sha256": "a06c9e45d80e8604854c1b8ec5a7e13c1162ae369a0252ecef15d46b20cf3478",
+      "normalized_size": 28075
+    },
+    {
+      "path": "docs/scavium-faucet/historical-cuts/6575/docs/scavium-faucet/phasex-impl26-static-implementation-audit.md.original.txt",
+      "action": "added",
+      "kind": "binary",
+      "sha256": "f9c7d7ea4acffa823ea22c8e9f725fabf6807aa047ab2e4f7bf02618b071e8da",
+      "size": 2817194,
+      "normalized_sha256": "f9c7d7ea4acffa823ea22c8e9f725fabf6807aa047ab2e4f7bf02618b071e8da",
+      "normalized_size": 2817194
+    },
+    {
+      "path": "docs/scavium-faucet/index.md",
+      "action": "modified",
+      "kind": "text",
+      "sha256": "d278f318de8a3294d0dd9eeee940860f36cde1b2cc2f4ca4fa1c5e950bf0bd92",
+      "size": 30373,
+      "normalized_sha256": "d278f318de8a3294d0dd9eeee940860f36cde1b2cc2f4ca4fa1c5e950bf0bd92",
+      "normalized_size": 30373,
+      "preimage": "docs/scavium-faucet/historical-cuts/6575/docs/scavium-faucet/index.md.original.txt",
+      "previous_sha256": "2d123471130630091f28f04d525865a783071f748cb758c38ab1832d558e55de"
+    },
+    {
+      "path": "docs/scavium-faucet/phasex-extensions-roadmap.md",
+      "action": "modified",
+      "kind": "text",
+      "sha256": "48e187aca95f3519f44c6cc12c884aba7238d67e6f35576ba8a12844f4893e84",
+      "size": 29049,
+      "normalized_sha256": "48e187aca95f3519f44c6cc12c884aba7238d67e6f35576ba8a12844f4893e84",
+      "normalized_size": 29049,
+      "preimage": "docs/scavium-faucet/historical-cuts/6575/docs/scavium-faucet/phasex-extensions-roadmap.md.original.txt",
+      "previous_sha256": "a06c9e45d80e8604854c1b8ec5a7e13c1162ae369a0252ecef15d46b20cf3478"
+    },
+    {
+      "path": "docs/scavium-faucet/phasex-impl26-static-implementation-audit.md",
+      "action": "modified",
+      "kind": "text",
+      "sha256": "edf74a531e6b44dbb66097ffdb75d5946bd1d4b0f03c9b2165631ef3a2c5ad0d",
+      "size": 2818046,
+      "normalized_sha256": "edf74a531e6b44dbb66097ffdb75d5946bd1d4b0f03c9b2165631ef3a2c5ad0d",
+      "normalized_size": 2818046,
+      "preimage": "docs/scavium-faucet/historical-cuts/6575/docs/scavium-faucet/phasex-impl26-static-implementation-audit.md.original.txt",
+      "previous_sha256": "f9c7d7ea4acffa823ea22c8e9f725fabf6807aa047ab2e4f7bf02618b071e8da"
+    },
+    {
+      "path": "docs/scavium_coordination_register.md",
+      "action": "added",
+      "kind": "text",
+      "sha256": "157e213c8e48d59dddf5c6d5c81226582657495fef1b9fc4850ad068f849e9fd",
+      "size": 25086,
+      "normalized_sha256": "157e213c8e48d59dddf5c6d5c81226582657495fef1b9fc4850ad068f849e9fd",
+      "normalized_size": 25086
+    },
+    {
+      "path": "scripts/impl26/verify_impl26_delivery_6575.py",
+      "action": "added",
+      "kind": "text",
+      "sha256": "f423910859df3ef0b20e54d8006a25ea08bb53066e934985ccf98834e2e75fd6",
+      "size": 8353,
+      "normalized_sha256": "f423910859df3ef0b20e54d8006a25ea08bb53066e934985ccf98834e2e75fd6",
+      "normalized_size": 8353
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# Impl26 — PROMPT_MAESTRO 6575
+
+Retomar desde últimos ZIP aplicados, no memoria. Identificar revisión del registro y los IDs a ejecutar, respetar F-RC, contrato r2, prioridades, autorización y evidencia. Cerrar huecos reales, múltiples ciclos focales, audit append-only, manifiestos, preimágenes. No repetir operaciones aceptadas. No aumentar X.5 arbitrariamente. Ver PROXIMA_TAREA 6575.
+
+## Coordinación documental 6575 — entrada vigente
+Leer obligatoriamente `docs/scavium_coordination_register.md` antes de seleccionar cualquier tarea. Registro revisión 1 compartido Wallet 26.5.2 / Faucet 6575; los procedimientos y restricciones de seguridad históricos se conservan. En caso de estados históricos incompatibles prevalece evidencia más reciente únicamente en el alcance acreditado; nunca convertir diferidos en PASS. IDs permanentes, etapas, dependencias, criterios de retorno y protocolo de continuidad allí definidos. No reabrir Phase 10, no repetir SCPROV1/SCTEST1, no tags/deploy/publicación/operaciones económicas por este corte. Verificar el incremental documental con `python3 -B scripts/impl26/verify_impl26_delivery_6575.py`. Antes de modificar runtime identificar ID y autorización, actualizar estado con evidencia y reconciliar contraparte antes de acta conjunta. Las tareas anteriores son historia, no nuevas órdenes de ejecución.
